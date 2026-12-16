@@ -19,8 +19,14 @@
     <div class="summary-row memory">
       <span>Memory / device</span>
       <span v-if="group.devices && group.bytes">
-        {{ formatMemory(group.bytes) }}
-        <span v-if="group.fraction && group.memory.type !== 'whole'" class="suffix">({{ percent }})</span>
+        <template v-if="group.exceededCapacity">
+          <span class="exceeded">{{ formatMemory(group.bytes) }}</span>
+          / {{ formatMemory({ low: group.exceededCapacity, high: group.exceededCapacity }) }}
+        </template>
+        <template v-else>
+          {{ formatMemory(group.bytes) }}
+          <span v-if="group.fraction && group.memory.type !== 'whole'" class="suffix">({{ percent }})</span>
+        </template>
       </span>
       <span v-else-if="!group.devices || group.role" class="suffix">({{ percent }})</span>
       <span v-else>{{ percent }}</span>

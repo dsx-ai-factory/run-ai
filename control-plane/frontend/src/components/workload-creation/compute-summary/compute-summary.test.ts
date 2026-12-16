@@ -36,16 +36,14 @@ function render(estimate: TComputeEstimate, options: { loading?: boolean; asset?
 }
 
 describe("ComputeSummary", () => {
-  it("retains the requested total while the quota loads, fails and is retried", async () => {
+  it("retains the requested total while the quota loads, fails and recovers", async () => {
     const wrapper = render(estimate(single, []), { loading: true });
     expect(wrapper.get("[role=status]").text()).toContain("Loading quota");
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
     await wrapper.setProps({ loading: false, error: true });
     expect(wrapper.get("[role=status]").text()).toContain("Project quota could not be loaded");
-    const retry = wrapper.get("[aid=retry-project-quota]");
-    expect(retry.text()).toBe("Reload project quota");
-    await retry.trigger("click");
-    expect(wrapper.emitted("retry")).toHaveLength(1);
+    expect(wrapper.get("[role=status]").text()).toBe("Project quota could not be loaded.");
+    expect(wrapper.find("[aid=project-quota] button").exists()).toBe(false);
     await wrapper.setProps({ error: false, estimate: estimate(single) });
     expect(wrapper.find("[role=status]").exists()).toBe(false);
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
@@ -132,7 +130,7 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=project-quota]").text()).toContain("— / 4");
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
     await wrapper.setProps({ estimate: estimate(single, []) });
-    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.get("[aid=project-quota] .summary-row span:last-child").text()).toBe("—");
     expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
   });
 
@@ -141,13 +139,34 @@ describe("ComputeSummary", () => {
     const spec = { ...single, gpuType: "H100" };
     const wrapper = render(estimate(spec));
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
-    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
     expect(wrapper.find("[role=status]").exists()).toBe(false);
-    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(true);
 
     await wrapper.setProps({ estimate: estimate(spec, [pool, other]) });
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
     expect(wrapper.find("[role=status]").exists()).toBe(false);
+  });
+
+  it("retains the quota warning when the request also exceeds per-node capacity", () => {
+    const wrapper = render(estimate({ compute: { gpuDevicesRequest: 17 } }, [{ ...pool, allocated: 0 }]));
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("17 / 4");
+    expect(wrapper.get("[aid=project-quota] .exceeded").text()).toBe("17");
+    expect(wrapper.get("[aid=quota-warning]").text()).toContain("Requested GPUs exceed");
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(true);
+  });
+
+  it("keeps the guarantee without inventing a fraction for oversized GPU memory", () => {
+    const compute = { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "90G" };
+    const wrapper = render(
+      estimate({ compute }, [{ ...pool, gpuTypes: [{ type: "A100", totalDevices: 4, gpuMemoryBytes: 80e9 }] }]),
+    );
+    expect(wrapper.get(".memory .exceeded").text()).toBe("90 GB");
+    expect(wrapper.get(".memory").text()).toContain("90 GB / 80 GB");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("—");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("— / 4");
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
   });
 
   it("keeps PyTorch worker and master totals without a warning for incompatible ranked and weighted pools", () => {
@@ -162,7 +181,7 @@ describe("ComputeSummary", () => {
     );
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("3");
     expect(wrapper.text()).toContain("2 workers × 1 GPU + master × 1 GPU");
-    expect(wrapper.get("[aid=project-quota]").text()).toContain("GPU quota estimate unavailable");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("—");
     expect(wrapper.find("[role=status]").exists()).toBe(false);
     expect(wrapper.text()).not.toContain("qa3988-");
   });

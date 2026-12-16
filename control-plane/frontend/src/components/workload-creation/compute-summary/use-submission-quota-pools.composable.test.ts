@@ -273,7 +273,11 @@ describe("submission quota pools", () => {
     expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects a mismatched project lookup for both quota and GPU choices and retries", async () => {
+  it("rejects a mismatched project lookup for both quota and GPU choices and retries automatically", async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => vi.useRealTimers());
     vi.mocked(orgUnitService.getProject)
       .mockResolvedValueOnce({ ...project, id: "other" })
       .mockResolvedValueOnce(project);
@@ -285,7 +289,7 @@ describe("submission quota pools", () => {
     expect(state.error.value).toBe(true);
     expect(state.pools.value).toEqual([]);
     expect(state.worker.gpuTypes.value).toEqual([]);
-    state.retry();
+    await vi.advanceTimersByTimeAsync(30_000);
     await flushPromises();
     expect(state.error.value).toBe(false);
     expect(state.worker.gpuTypes.value).toEqual(["A100"]);
@@ -603,7 +607,7 @@ describe("quota changes while a submission is open", () => {
     expect(form.error.value).toBe(true);
     expect(form.pools.value[0].allocated).toBeUndefined();
     expect(form.worker.gpuTypes.value).toEqual(["A100"]);
-    form.retry();
+    await vi.advanceTimersByTimeAsync(30_000);
     await flushPromises();
     expect(form.error.value).toBe(false);
     expect(form.pools.value[0].allocated).toBe(0.5);

@@ -25,7 +25,6 @@ function nonNegative(value?: number | null) {
 function useQuotaSnapshot(source: () => Project | undefined) {
   const project = shallowRef<Project>();
   const error = ref(false);
-  let retry: (() => void) | undefined;
 
   watch(
     source,
@@ -60,12 +59,10 @@ function useQuotaSnapshot(source: () => Project | undefined) {
           if (active) timer = window.setTimeout(refresh, EIntervalTime.ThirtySeconds);
         }
       }
-      retry = refresh;
       document.addEventListener("visibilitychange", refresh);
       window.addEventListener("online", refresh);
       onCleanup(() => {
         active = false;
-        retry = undefined;
         window.clearTimeout(timer);
         document.removeEventListener("visibilitychange", refresh);
         window.removeEventListener("online", refresh);
@@ -74,7 +71,7 @@ function useQuotaSnapshot(source: () => Project | undefined) {
     { immediate: true, flush: "sync" },
   );
 
-  return { project, error, retry: () => error.value && retry?.() };
+  return { project, error };
 }
 
 interface ISubmissionQuotaOptions extends ISubmissionInventoryScope {
@@ -84,6 +81,14 @@ interface ISubmissionQuotaOptions extends ISubmissionInventoryScope {
 
 export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
   const source = useSubmissionInventory(options);
+  // A failed initial lookup has no project snapshot to refresh yet.
+  watch(source.error, (failed, _, onCleanup) => {
+    if (!failed || options.isAsset()) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) source.retry();
+    }, EIntervalTime.ThirtySeconds);
+    onCleanup(() => window.clearInterval(timer));
+  });
   const quota = useQuotaSnapshot(() => (options.isAsset() ? undefined : (source.project.value ?? undefined)));
 
   // Pool membership can change along with usage. Selectors and estimates need the same
@@ -160,9 +165,5 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
     pools,
     loading: source.loading,
     error: computed(() => source.error.value || quota.error.value),
-    retry() {
-      source.retry();
-      quota.retry();
-    },
   };
 }

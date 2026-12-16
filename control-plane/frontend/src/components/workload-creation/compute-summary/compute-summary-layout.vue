@@ -25,14 +25,14 @@
       <slot />
       <template #right-sidebar>
         <q-resize-observer :debounce="0" @resize="summaryHeight = $event.height" />
-        <compute-summary v-bind="panel" @retry="retry" />
+        <compute-summary v-bind="panel" />
       </template>
     </runai-wizard-layout>
     <div v-else class="submission-columns">
       <div class="form-content"><slot /></div>
       <runai-panel-container width="100%" class="summary-panel">
         <q-resize-observer :debounce="0" @resize="summaryHeight = $event.height" />
-        <compute-summary v-bind="panel" @retry="retry" />
+        <compute-summary v-bind="panel" />
       </runai-panel-container>
     </div>
   </section>
@@ -117,7 +117,7 @@ provide(
   computed(() => !props.templateMode),
 );
 const input = computed(() => computeSummaryInput(props.spec, props.master));
-const { pools, loading, error, retry } = provideSubmissionQuotaPools({
+const { pools, loading, error } = provideSubmissionQuotaPools({
   getProject: () => (props.templateMode ? undefined : props.project),
   getClusterId: () => (props.templateMode ? undefined : props.clusterId),
   getProjectId: () => (props.templateMode ? undefined : props.projectId),

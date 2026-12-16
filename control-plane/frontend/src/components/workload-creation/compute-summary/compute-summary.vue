@@ -35,10 +35,7 @@
     <div v-if="!asset" class="block-section" aid="project-quota">
       <h3>Project Quota</h3>
       <div v-if="loading" role="status">Loading quota…</div>
-      <div v-else-if="error" role="status">
-        Project quota could not be loaded.
-        <runai-btn aid="retry-project-quota" flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
-      </div>
+      <div v-else-if="error" role="status">Project quota could not be loaded.</div>
       <template v-else-if="quota">
         <div class="summary-row">
           <span>GPU memory</span>
@@ -62,7 +59,7 @@
           Quota shows the highest estimate across matching GPUs.
         </div>
       </template>
-      <div v-else>GPU quota estimate unavailable</div>
+      <div v-else class="summary-row"><span>GPU memory</span><span>—</span></div>
       <div v-if="warning" class="quota-warning" role="status">
         <notification-alert-bar aid="quota-warning" :variant="ENotificationBarVariant.Warning">
           {{ warning }}
@@ -97,7 +94,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ENotificationBarVariant, NotificationAlertBar } from "@/components/common/notification-alert-bar";
-import { RunaiBtn } from "@/components/common/runai-btn";
 import DOCS from "@/constants/docs";
 import { exceedsGpu, formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
 import { quotaWarning } from "./quota-warning";
@@ -111,7 +107,6 @@ const props = defineProps<{
   loading?: boolean;
   error?: boolean;
 }>();
-defineEmits<{ retry: [] }>();
 
 const first = computed(() => props.estimate.groups[0]);
 const perReplica = computed(() => props.estimate.scaling === "replicas");
@@ -211,8 +206,9 @@ h3 {
     text-align: right;
   }
 }
-.exceeded {
+.compute-summary :deep(.exceeded) {
   color: var(--text-warning);
+  font-weight: 700;
 }
 .elasticity {
   display: flex;

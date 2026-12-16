@@ -75,8 +75,9 @@ function scalingWarning(
 export function quotaWarning(estimate: TComputeEstimate): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
   if (!quota || !max?.high || !min) return;
-  // A quota computed from just one role cannot describe the whole workload.
-  if (groups.some((group) => group.devices > 0 && !group.eligible.length)) return;
+  // If only some roles match, the quota covers only part of the workload.
+  const gpuGroups = groups.filter((group) => group.devices > 0);
+  if (gpuGroups.some((group) => group.eligible.length) && gpuGroups.some((group) => !group.eligible.length)) return;
 
   const first = groups[0];
   const distributedInference = first.role === "leader";

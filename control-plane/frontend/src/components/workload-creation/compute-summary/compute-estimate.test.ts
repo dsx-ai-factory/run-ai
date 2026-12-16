@@ -43,6 +43,13 @@ const fractional = {
 const whole = { gpuDevicesRequest: 1 };
 
 describe("compute estimate", () => {
+  it("only falls back to quota from selected pools when no node fits", () => {
+    const input = computeSummaryInput({ compute: { gpuDevicesRequest: 17 }, nodePools: ["mixed"] });
+    const result = estimateCompute(input, [mixed, { ...mixed, name: "other", guaranteed: 20 }]);
+    expect(result.groups[0].eligible).toEqual([]);
+    expect(result.quota).toMatchObject({ guaranteed: 3, inUse: 0.25 });
+  });
+
   it("charges whole devices and translates only a selected model into per-device memory", () => {
     const any = estimateCompute(computeSummaryInput({ compute: whole }), [mixed]);
     expect(any.requested).toEqual({ low: 1, high: 1 });
@@ -89,6 +96,16 @@ describe("compute estimate", () => {
     expect(estimate.groups[0].eligible).toEqual(["large"]);
   });
 
+  it("shows the largest per-device capacity only when all otherwise matching cards are too small", () => {
+    const compute = { ...memory, gpuDevicesRequest: 1, gpuMemoryRequest: "90G" };
+    const input = computeSummaryInput({ gpuType: "A100", compute });
+    expect(estimateCompute(input, [mixed]).groups[0].exceededCapacity).toBe(80e9);
+    const unknown = { ...mixed, name: "unknown", gpuTypes: [{ type: "A100", totalDevices: 1 }] };
+    expect(estimateCompute(input, [mixed, unknown]).groups[0].exceededCapacity).toBeUndefined();
+    const anyModel = computeSummaryInput({ compute });
+    expect(estimateCompute(anyModel, [mixed]).groups[0].exceededCapacity).toBeUndefined();
+  });
+
   it("excludes undersized cards, accepting exact memory and per-node device boundaries", () => {
     const input = computeSummaryInput({ gpuType: "A100", compute: { ...memory, gpuMemoryRequest: "80G" } });
     expect(estimateCompute(input, [mixed]).requested).toEqual({ low: 2, high: 2 });
@@ -102,7 +119,7 @@ describe("compute estimate", () => {
   ])("excludes pools that cannot meet the model, memory or per-node count for %j", (spec) => {
     const result = estimateCompute(computeSummaryInput(spec), [mixed, { ...mixed, name: "cpu", gpuTypes: [] }]);
     expect(result.groups[0].eligible).toEqual([]);
-    expect(result.quota).toBeUndefined();
+    expect(result.quota?.guaranteed).toBe(6);
   });
 
   it("keeps a zero replica minimum and marks unknown memory costs unavailable", () => {

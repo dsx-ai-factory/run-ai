@@ -50,6 +50,7 @@ function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGrou
   const matchingPools: ISubmissionQuotaPool[] = [];
   let smallest = Infinity;
   let largest = 0;
+  let largestUndersized = 0;
   let unknownCapacity = false;
 
   for (const pool of pools) {
@@ -65,7 +66,10 @@ function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGrou
       if (gpuType && gpu.type !== gpuType) continue;
       if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) continue;
       const bytes = gpu.gpuMemoryBytes;
-      if (memory.type === "memory" && bytes && bytes < memory.bytes) continue;
+      if (memory.type === "memory" && bytes && bytes < memory.bytes) {
+        largestUndersized = Math.max(largestUndersized, bytes);
+        continue;
+      }
       matches = true;
       if (!bytes) {
         unknownCapacity = true;
@@ -79,12 +83,14 @@ function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGrou
 
   // Missing capacity is unknown, never a zero-cost request.
   const capacity = !unknownCapacity && largest ? { low: smallest, high: largest } : undefined;
-  return { matchingPools, capacity };
+  // An unknown capacity is also a potential match. Only show a confirmed shortfall.
+  const exceededCapacity = !matchingPools.length && largestUndersized > 0 ? largestUndersized : undefined;
+  return { matchingPools, capacity, exceededCapacity };
 }
 
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory } = group;
-  const { matchingPools, capacity } = matchPools(group, pools);
+  const { matchingPools, capacity, exceededCapacity } = matchPools(group, pools);
   // An absolute request can consume different fractions on different cards.
   let fraction: IGpuRange | undefined;
   let bytes: IGpuRange | undefined;
@@ -98,7 +104,7 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
   }
   const eligible = matchingPools.map((pool) => pool.name);
   const limit = group.role && eligible.length ? gpuLimit(matchingPools) : undefined;
-  return { ...group, fraction, bytes, perPod: multiply(fraction, devices), eligible, limit };
+  return { ...group, fraction, bytes, exceededCapacity, perPod: multiply(fraction, devices), eligible, limit };
 }
 
 export type TGroupEstimate = ReturnType<typeof estimateGroup>;
@@ -145,13 +151,16 @@ export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQ
   const gpuGroups = groups.filter((group) => group.devices > 0);
   // A pool may serve multiple roles. Count its quota only once.
   const eligibleNames = new Set(gpuGroups.flatMap((group) => group.eligible));
-  const eligible = gpuGroups.length ? pools.filter((pool) => eligibleNames.has(pool.name)) : pools;
+  // When no hardware matches, the selected pools still define the project's quota.
+  // Keep eligibility and the GPU cost independent of that display fallback.
+  const quotaNames = eligibleNames.size ? eligibleNames : new Set(input.nodePools);
+  const quotaPools = quotaNames.size ? pools.filter((pool) => quotaNames.has(pool.name)) : pools;
   const first = groups[0];
   const replicas = first.unit === "replica" && !first.role && (first.min !== first.max || first.max > 1);
   return {
     groups,
     preemptibility: input.preemptibility,
-    quota: projectQuota(eligible),
+    quota: projectQuota(quotaPools),
     requested: total(groups, (group) => group.count),
     min: total(groups, (group) => group.min),
     max: total(groups, (group) => group.max),
