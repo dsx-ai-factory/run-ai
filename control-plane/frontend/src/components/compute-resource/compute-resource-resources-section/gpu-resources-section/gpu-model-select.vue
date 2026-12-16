@@ -23,7 +23,7 @@
     />
   </div>
   <div v-if="failed" role="status" class="text-b-body1">
-    GPU types could not be loaded.
+    {{ ErrorAlert.failedLoadingMessage("GPU types") }}.
     <q-btn flat dense no-caps label="Retry" @click="emit('retry')" />
   </div>
 </template>
@@ -32,6 +32,7 @@
 import { computed } from "vue";
 import { RunaiSelect } from "@/components/common/runai-select";
 import type { StringRules } from "@/swagger-models/workloads-client";
+import { ErrorAlert } from "@/utils/error-alert.util";
 
 const props = defineProps<{
   modelValue?: string | null;

@@ -428,9 +428,10 @@ for (const viewport of gpuParityViewports) {
                         } else await route.fallback();
                     });
                     await openInference();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeVisible();
+                    const inventoryError = page.getByText(/^GPU types couldn't be loaded\./);
+                    await expect(inventoryError).toBeVisible();
                     await page.getByRole('button', { name: 'Retry' }).click();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeHidden();
+                    await expect(inventoryError).toBeHidden();
                     await selectGpuModel(page, 'H100');
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
                     await expect(table.locator('tbody tr td:nth-child(2)')).toHaveText(['h100-west']);

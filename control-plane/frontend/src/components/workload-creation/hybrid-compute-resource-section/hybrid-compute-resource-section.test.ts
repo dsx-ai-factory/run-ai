@@ -299,7 +299,7 @@ describe("hybrid-compute-resource-section.vue", () => {
         nodePoolsResources: [{ value: "outside" }, { value: "cpu" }],
       });
       await flushPromises();
-      expect(wrapper.get('[role="status"]').text()).toContain("GPU types could not be loaded");
+      expect(wrapper.get('[role="status"]').text()).toContain("GPU types couldn't be loaded.");
       expect(wrapper.getComponent(NodePoolsResourceSection).getComponent(RunaiDropdown).props("options")).toEqual([
         { id: "cpu", name: "cpu" },
       ]);

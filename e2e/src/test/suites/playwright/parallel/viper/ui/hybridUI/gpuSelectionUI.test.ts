@@ -1209,9 +1209,10 @@ for (const viewport of gpuParityViewports) {
                         } else await route.fallback();
                     });
                     await openTraining(true);
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeVisible();
+                    const inventoryError = page.getByText(/^GPU types couldn't be loaded\./);
+                    await expect(inventoryError).toBeVisible();
                     await page.getByRole('button', { name: 'Retry' }).click();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeHidden();
+                    await expect(inventoryError).toBeHidden();
                     await selectGpuModel(page, model);
                     await expect(
                         page
