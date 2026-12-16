@@ -207,6 +207,7 @@ async function persist(): Promise<boolean> {
     if (!(await form.value?.validate()) || !canSave.value) return false;
     if (description.value !== (current.description ?? "")) {
       const saved = await clusterService.patchNodepool(current.id, { description: description.value });
+      pool.value = saved;
       useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
       $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
     }
@@ -232,8 +233,11 @@ async function save(destination: "close" | "continue") {
 </script>
 
 <style scoped lang="scss">
-.identity-wizard {
-  padding-inline: 20px;
+.identity-wizard :deep(.wizard-step-item) {
+  padding-block: 7px;
+}
+.identity-wizard :deep(.wizard-step-title) {
+  white-space: nowrap;
 }
 .locked-field {
   cursor: not-allowed;

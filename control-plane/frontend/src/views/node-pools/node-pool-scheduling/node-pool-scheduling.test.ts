@@ -22,7 +22,7 @@ import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import { ForbiddenError, NotFoundError } from "@/models/http-response.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
-import { ResourceType } from "@/swagger-models/authorization-client";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
 import { useGuidedTourStore } from "@/stores/guided-tour.store";
@@ -55,7 +55,7 @@ vi.mock("@/services/authorization/permission.service/permission.service", () => 
 }));
 const pool = { ...createNodePoolDraft("cluster"), id: "one", name: "training", clusterName: "Tokyo" } as Nodepool;
 const proportionalPool = { ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES } };
-async function render(realStep = false, access?: "editor" | "pool-only") {
+async function render(realStep = false, access?: "editor" | "pool-only" | "department-reader") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -68,7 +68,10 @@ async function render(realStep = false, access?: "editor" | "pool-only") {
   const pinia = createTestingPinia({ createSpy: vi.fn });
   if (access) {
     vi.mocked(usePermissionStore(pinia).hasPermission).mockImplementation(
-      (resource) => resource === ResourceType.Nodepools || access === "editor",
+      (resource, action) =>
+        resource === ResourceType.Nodepools ||
+        access === "editor" ||
+        (access === "department-reader" && resource === ResourceType.Department && action === Action.Read),
     );
   }
   const wrapper = mount(RouterView, {
@@ -257,17 +260,29 @@ describe("scheduling route", () => {
     expect(wrapper.text()).toContain("Pool list");
     wrapper.unmount();
   });
-  it("opens topology for a pool-only editor without a department write", async () => {
-    vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
-    const { wrapper, router } = await render(true, "pool-only");
-    await flushPromises();
-    await wrapper.get('[aid="scheduling-continue"]').trigger("click");
-    await flushPromises();
-    expect(router.currentRoute.value.query.stepName).toBe("topology");
-    expect(router.currentRoute.value.params.id).toBe(pool.id);
-    expect(clusterService.patchNodepool).not.toHaveBeenCalled();
-    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
-    wrapper.unmount();
+  describe.each(["pool-only", "department-reader"] as const)("view-only scheduling for %s", (access) => {
+    it.each(["close", "continue"])("navigates on %s without saving", async (action) => {
+      vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+      const { wrapper, router } = await render(true, access);
+      try {
+        await flushPromises();
+        expect(wrapper.getComponent(Step).props("canViewDepartments")).toBe(access === "department-reader");
+        await wrapper.get('[aid="scheduling-' + action + '"]').trigger("click");
+        await flushPromises();
+        if (action === "close") {
+          expect(router.currentRoute.value.name).toBe(NODE_POOL_ROUTE_NAMES.NODE_POOL_INDEX);
+          expect(wrapper.text()).toContain("Pool list");
+        } else {
+          expect(router.currentRoute.value.query.stepName).toBe("topology");
+          expect(router.currentRoute.value.params.id).toBe(pool.id);
+        }
+        expect(clusterService.patchNodepool).not.toHaveBeenCalled();
+        expect(clusterService.updateNodepool).not.toHaveBeenCalled();
+        expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+      }
+    });
   });
 
   it("asks to save or discard a dirty draft on a stepper click, and navigates without saving on discard", async () => {

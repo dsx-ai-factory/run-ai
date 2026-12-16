@@ -37,6 +37,7 @@
     @pool-saved="pool = $event"
     @open-identity="openStep('identity')"
     @open-topology="openStep('topology')"
+    @close="finish(pool)"
     @saved="finish"
   />
 </template>

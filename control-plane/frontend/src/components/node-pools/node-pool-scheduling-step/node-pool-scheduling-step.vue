@@ -32,18 +32,19 @@
             disable-closing
             body-no-padding
           >
-            <template #header
-              ><span>Scheduling mode</span
-              ><span v-if="departmentsReadOnly" class="view-only"
-                ><q-icon name="ph-fill ph-eye" /> View only</span
-              ></template
-            >
             <div class="scheduling-overview">
               <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
               <div class="capacity" aid="pool-gpu-capacity">
                 <template v-if="resources?.gpus != null && resources.nodes !== 0">
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
+                <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
+                <span
+                  v-else-if="resources?.nodes || (!resources && pool.status?.nodes?.length)"
+                  class="capacity-number"
+                  aria-label="GPU capacity unavailable"
+                  >—</span
+                >
                 <span v-else class="capacity-number">Empty</span>
               </div>
               <div class="mode-selector">
@@ -115,6 +116,7 @@
             <div class="department-scheduling-body">
               <div class="scheduling-content">
                 <node-pool-department-table
+                  node-pool-wizard
                   :pool-id="pool.id"
                   :department-pages="departmentPages"
                   :rows="rows"
@@ -127,10 +129,12 @@
                   :readonly="saving || discarding || departmentsReadOnly"
                   :can-view="canViewDepartments"
                   :settings-open="showSettings"
+                  :settings-readonly="customWeightsReadOnly"
                   :totals-complete="totalsComplete"
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
                   :loading="!!loading"
+                  :loading-rows="5"
                   :has-error="!!loadError"
                   :search-term="searchTerm"
                   :rank-filter="rankFilter"
@@ -181,9 +185,18 @@
     <template #content-footer>
       <div class="scheduling-footer">
         <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
-        <div class="row justify-end q-gutter-md">
+        <div class="row justify-end">
           <runai-btn
-            v-if="!departmentsReadOnly"
+            v-if="departmentsReadOnly"
+            aid="scheduling-close"
+            label="Close"
+            flat
+            color="primary"
+            :disable="navigationDisabled"
+            @click="emit('close')"
+          />
+          <runai-btn
+            v-else
             aid="scheduling-save-close"
             label="Save & close"
             flat
@@ -230,7 +243,8 @@ import {
 import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
@@ -305,6 +319,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{
   "leave-approved": [];
+  close: [];
   saved: [pool: Nodepool, destination?: "close" | "continue"];
   "pool-saved": [Nodepool];
   "open-topology": [];
@@ -330,6 +345,14 @@ const modeExplanations: Record<string, string> = {
 const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
+provide(VIEW_ONLY_SECTIONS_KEY, departmentsReadOnly);
+const customWeightsReadOnly = computed(
+  () =>
+    departmentsReadOnly.value ||
+    !props.canSavePool ||
+    (!props.canResetResources &&
+      switchingToCustomWeights(props.pool.schedulingCapabilities, { quota: true, adjustableWeights: true })),
+);
 function onStepClick({ name }: { name: string }) {
   if (navigationDisabled.value || (name !== "identity" && name !== "topology")) return;
   void requestStep(() => {
@@ -627,6 +650,7 @@ async function persist(): Promise<Nodepool | undefined> {
       }
     }
     const pool = await saver.save(draft.value);
+    emit("pool-saved", pool);
     saving.value = false;
     emit("saving", false);
     markNodePoolStepComplete(pool.id, "scheduling");
@@ -818,6 +842,24 @@ async function persist(): Promise<Nodepool | undefined> {
 }
 .scheduling-footer > .row {
   margin-left: auto;
+  gap: 16px;
+}
+.scheduling-footer :deep(.runai-btn) {
+  min-height: 38px;
+  padding: 0 10px;
+  line-height: 20px;
+}
+.scheduling-footer :deep([aid="scheduling-close"]) {
+  min-width: 63px;
+}
+.scheduling-footer :deep([aid="scheduling-continue"]) {
+  min-width: 89px;
+}
+.scheduling-footer :deep([aid="scheduling-save-close"]) {
+  min-width: 113px;
+}
+.scheduling-footer :deep([aid="scheduling-save-continue"]) {
+  min-width: 139px;
 }
 .scheduling-content {
   display: block;
@@ -864,13 +906,12 @@ async function persist(): Promise<Nodepool | undefined> {
   animation: none;
   background-color: var(--b-bg-secondary-default);
 }
-.view-only {
-  margin-left: 10px;
-  border: 1px solid var(--border-default);
-  color: var(--b-text-sub);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 2px;
+.scheduling-mode-section :deep(.runai-view-only-badge) {
+  padding: 2px 15px;
+  cursor: default;
+}
+.scheduling-mode-section :deep(.runai-expansion-header:has(.runai-view-only-badge:hover) > .q-focus-helper) {
+  opacity: 0;
 }
 .mode-cards :deep(.runai-segment--disabled) {
   background: var(--bg-primary-hover);

@@ -23,8 +23,12 @@
   />
 </template>
 <script lang="ts">
-import { computed, defineAsyncComponent, defineComponent, onMounted, ref, watch } from "vue";
+import { computed, inject, defineComponent, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter, onBeforeRouteLeave } from "vue-router";
+import { nodePoolWizardStateKey } from "@/composables/node-pool/node-pool-wizard-state";
+import NodePoolTopology from "../node-pool-topology/node-pool-topology.vue";
+import NodePoolIdentity from "../node-pool-identity/node-pool-identity.vue";
+import NodePoolScheduling from "../node-pool-scheduling/node-pool-scheduling.vue";
 import { useQuasar } from "quasar";
 import { NodePoolEditFormV2, ENodePoolFormDestination } from "@/components/node-pools/node-pool-edit-form-v2";
 import { errorMessages } from "@/common/error-message.constant";
@@ -48,12 +52,13 @@ export default defineComponent({
   components: {
     NodePoolEditFormV2,
     ExploreNewExperienceDialog,
-    NodePoolTopology: defineAsyncComponent(() => import("../node-pool-topology/node-pool-topology.vue")),
-    NodePoolIdentity: defineAsyncComponent(() => import("../node-pool-identity/node-pool-identity.vue")),
-    NodePoolScheduling: defineAsyncComponent(() => import("../node-pool-scheduling/node-pool-scheduling.vue")),
+    NodePoolTopology,
+    NodePoolIdentity,
+    NodePoolScheduling,
   },
   setup() {
     const route = useRoute();
+    const wizard = inject(nodePoolWizardStateKey, undefined);
     const router = useRouter();
     const $q = useQuasar();
     const savingV2 = ref(false);
@@ -101,7 +106,10 @@ export default defineComponent({
     }
     async function onCreatedV2(pool: Nodepool, _draft: INodePoolFormDraft, destination: ENodePoolFormDestination) {
       useClusterStore().setSelectedClusterById(pool.clusterId);
-      if (destination === ENodePoolFormDestination.Continue) markNodePoolStepComplete(pool.id, "identity");
+      if (destination === ENodePoolFormDestination.Continue) {
+        if (wizard) wizard.pool.value = pool;
+        markNodePoolStepComplete(pool.id, "identity");
+      }
       if (guidedTourStore.isNodePoolTourActive) {
         if (destination === ENodePoolFormDestination.Close) guidedTourStore.destroy();
         else guidedTourStore.continueNodePoolTourAfterCreate(pool.id);

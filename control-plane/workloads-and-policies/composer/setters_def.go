@@ -141,3 +141,12 @@ type NodePoolsInfo struct {
 }
 
 type FnNodePoolsSetter func(*NodePoolsInfo, any, any) *workloadsApi.Error
+
+// WorkflowWrapperInfo is what the workflow wrapper runs a task's command with: its image, which the cluster reports, and
+// its options for the task's exit codes, which come before the command.
+type WorkflowWrapperInfo struct {
+	Image           string
+	ExitCodeOptions []string
+}
+
+type FnWorkflowWrapperSetter func(*WorkflowWrapperInfo, any, any) *workloadsApi.Error
