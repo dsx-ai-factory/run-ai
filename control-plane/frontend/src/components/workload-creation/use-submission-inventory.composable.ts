@@ -59,8 +59,8 @@ function useScopedData<T>(source: () => string | undefined, load: (id: string, c
     data: computed(() => (result.value?.id === source() ? result.value?.value : undefined)),
     loading,
     error,
-    retry: () => {
-      if (error.value) attempt.value++;
+    refresh() {
+      attempt.value++;
     },
   };
 }
@@ -97,9 +97,10 @@ export function useSubmissionInventory({ getClusterId, getProjectId, getProject 
     inventory: pools.data,
     loading: computed(() => pools.loading.value || fallback.loading.value),
     error: computed(() => pools.error.value || fallback.error.value),
+    refreshInventory: pools.refresh,
     retry() {
-      fallback.retry();
-      pools.retry();
+      if (fallback.error.value) fallback.refresh();
+      if (pools.error.value) pools.refresh();
     },
   };
 }

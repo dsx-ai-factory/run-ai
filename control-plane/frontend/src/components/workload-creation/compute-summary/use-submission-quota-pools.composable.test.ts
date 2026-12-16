@@ -445,12 +445,59 @@ describe("quota changes while a submission is open", () => {
     expect(form.error.value).toBe(false);
   });
 
-  it("updates default pools and both selectors together when project membership changes", async () => {
+  it("reloads missing inventory once when a new project pool becomes the default", async () => {
+    const added = { ...pool("added"), gpuTypes: [{ type: "H100", totalDevices: 4 }] };
+    const updated = {
+      ...project,
+      resources: [...project.resources, { nodePool: { id: added.id }, gpu: { deserved: 4 } }],
+      effective: { ...project.effective, defaultNodePools: [added.name] },
+    } as Project;
+    vi.mocked(clusterService.getNodepoolsMinimal)
+      .mockResolvedValueOnce([pool("guaranteed")])
+      .mockResolvedValue([pool("guaranteed"), added]);
+    vi.mocked(orgUnitService.getProject)
+      .mockResolvedValueOnce(updated)
+      .mockResolvedValue({ ...updated, resources: [...updated.resources] });
+    const form = setup(project);
+    await flushPromises();
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.pools.value).toMatchObject([{ name: added.name, guaranteed: 4, gpuTypes: added.gpuTypes }]);
+    expect(form.worker.gpuTypes.value).toEqual(["A100", "H100"]);
+    expect(form.master.gpuTypes.value).toEqual([]);
+    expect(form.supplied.value?.resources).toEqual(project.resources);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not keep refetching when the inventory still lacks a new member", async () => {
+    const resources = [...project.resources, { nodePool: { id: "id-added" }, gpu: { deserved: 4 } }];
+    vi.mocked(orgUnitService.getProject).mockImplementation(
+      async () => ({ ...project, resources: [...resources] }) as Project,
+    );
+    const form = setup(project);
+    form.names.value = ["added"];
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(90_000);
+
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(3);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(2);
+    expect(form.pools.value[0].gpuTypes).toBeUndefined();
+    expect(form.pools.value[0].guaranteed).toBeUndefined();
+  });
+
+  it("reuses cached hardware when project pools change to other known members", async () => {
     const extra = {
       ...pool("new"),
       gpuTypes: [{ type: "H100", totalDevices: 4, gpuMemoryBytes: 80e9 }],
     };
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("ranked"), pool("guaranteed"), extra]);
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      pool("ranked"),
+      pool("guaranteed"),
+      pool("proportional", Mode.Proportional),
+      extra,
+    ]);
     const updated = {
       ...project,
       resources: [{ nodePool: { id: extra.id }, gpu: { deserved: 1 } }],

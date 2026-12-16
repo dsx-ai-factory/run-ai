@@ -91,6 +91,20 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
   const project = computed(() => (options.isAsset() ? source.project.value : quota.project.value));
   provide(submissionInventoryKey, { ...source, project });
 
+  // Check newly granted pools only. A missing pool must not trigger a reload on every usage poll.
+  const inventoryIds = computed(() => new Set(source.inventory.value?.map(({ id }) => id)));
+  watch(
+    () => quota.project.value?.resources,
+    (resources, previous) => {
+      if (!previous || !resources || !source.inventory.value) return;
+      const previousIds = new Set(previous.map(({ nodePool }) => nodePool?.id));
+      const needsInventory = resources.some(
+        ({ nodePool }) => nodePool?.id && !previousIds.has(nodePool.id) && !inventoryIds.value.has(nodePool.id),
+      );
+      if (needsInventory) source.refreshInventory();
+    },
+  );
+
   // Form edits can replace the selection array on every keystroke. Only reindex when the data changes.
   const byName = computed(() => new Map(source.inventory.value?.map((pool) => [pool.name, pool])));
   const indexes = computed(() => {
