@@ -6,7 +6,7 @@
 <template>
   <section class="compute-summary text-b-body1" aid="compute-summary" aria-label="Compute summary">
     <h2 class="text-b-subtitle1">Compute summary</h2>
-    <div class="block-section" :class="{ distributed: first.role }">
+    <div class="block-section workload" :class="{ distributed: first.role }">
       <h3 v-if="!asset">This workload</h3>
       <template v-for="group in estimate.groups" :key="group.role ?? 'single'">
         <compute-group :group="group" :precision="precision" />
@@ -182,25 +182,22 @@ h3 {
   text-transform: uppercase;
 }
 .block-section {
-  padding: var(--space-m);
+  padding: var(--space-s) var(--space-m);
   & + & {
     box-shadow: inset 0 2px var(--bg-primary-hover);
   }
 }
-.distributed {
-  padding-block: var(--space-s);
-  h3 {
-    margin-bottom: var(--space-s);
-  }
-  & + .block-section {
-    padding-top: var(--space-s);
-  }
+.workload h3 {
+  margin-bottom: 0;
+}
+.block-section:last-child {
+  padding-bottom: var(--space-m);
 }
 .separated,
 .compute-group + .compute-group,
 .separated + .compute-group {
-  margin-top: var(--space-l);
-  padding-top: var(--space-l);
+  margin-top: var(--space-s);
+  padding-top: var(--space-s);
   box-shadow: inset 0 2px var(--bg-primary-hover);
 }
 .compute-summary :deep(.summary-row) {
@@ -234,7 +231,7 @@ h3 {
 }
 .formula {
   color: var(--b-text-sub);
-  margin-top: var(--space-s);
+  margin-top: var(--space-2xs);
 }
 .memory-warning {
   padding: 0 var(--space-m) var(--space-m);
