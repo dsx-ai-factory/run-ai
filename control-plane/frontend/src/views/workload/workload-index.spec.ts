@@ -3,16 +3,204 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { assert, describe, expect, it, vi } from "vitest";
-import { EWorkloadType } from "@/models/workload.model";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
+import { flushPromises, shallowMount } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import { Quasar } from "quasar";
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from "vue-router";
+import { EWorkloadAction, EWorkloadType } from "@/models/workload.model";
 import { INFERENCE_ROUTE_NAMES } from "@/router/inference.routes/inference.routes.names";
 import { TRAINING_ROUTE_NAMES } from "@/router/training.routes/training.routes.names";
 import { WORKSPACE_ROUTE_NAMES } from "@/router/workspace.routes/workspace.routes.names";
-import { Source, type Workload } from "@/swagger-models/workloads-client";
+import { Phase, Source, SourceApi, type Workload } from "@/swagger-models/workloads-client";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { WorkloadUpdateState, type WorkloadV2GetResponse } from "@/swagger-models/workloads-manager-client";
+import { workloadService } from "@/services/cluster/workload.service/workload.service";
+import { workloadRoutes } from "@/router/workloads.routes/workloads.routes";
+import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
 import { workloadIndexMock } from "./workload-index.mock";
 import WorkloadIndex from "./workload-index.vue";
 
 const assetBasedWorkload = workloadIndexMock.workloads[0];
+
+describe("Update selection", () => {
+  const a = { ...assetBasedWorkload, id: "a", sourceApi: SourceApi.WorkloadsV2, phase: Phase.Running };
+  const b = { ...a, id: "b" };
+  const inference = {
+    ...assetBasedWorkload,
+    id: "inference",
+    type: EWorkloadType.Inference,
+    environments: [],
+    phase: Phase.Running,
+  };
+  const result = (state: WorkloadUpdateState) =>
+    ({ updateInfo: { updateStatus: { state, updateCount: 130 } } }) as WorkloadV2GetResponse;
+
+  function mountGrid(actions = [Action.Read, Action.Update]) {
+    const cluster = { uuid: a.clusterId, version: "3.1.0" };
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      stubActions: false,
+      initialState: {
+        Cluster: { clusters: [cluster], selectedCluster: cluster },
+        Setting: { yamlSubmissionSetting: { enabled: true } },
+        Auth: { orgUnits: [{ type: ResourceType.Project, id: a.projectId }] },
+        Permission: { resourceTypeMap: { [ResourceType.Workloads]: { actions } } },
+        WorkloadStore: { workloads: [a, b, assetBasedWorkload, inference] },
+      },
+    });
+    const router = createRouter({ history: createMemoryHistory(), routes: [workloadRoutes] as RouteRecordRaw[] });
+    // Drive the list refresh directly instead of starting the page timers.
+    const grid = Object.assign({}, WorkloadIndex, { created: vi.fn() });
+    const wrapper = shallowMount(grid, {
+      props: { viewType: EWorkloadViewType.Active },
+      global: { plugins: [Quasar, router, pinia] },
+    });
+    const select = async (...selectedWorkloads: Workload[]) => {
+      await wrapper.setData({ selectedWorkloads });
+      await flushPromises();
+    };
+    return { page: wrapper.vm, select };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens the YAML editor for the selected tracked workload", async () => {
+    vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValueOnce(result(WorkloadUpdateState.Accepted));
+    const { page, select } = mountGrid();
+    const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
+    await select(a);
+    page.handleWorkloadAction(EWorkloadAction.update);
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
+      params: { id: a.id },
+    });
+    expect(page.$router.resolve(push.mock.calls[0][0]).path).toBe("/workloads/update/yaml/a");
+  });
+
+  it("opens the existing inference editor for native inference", async () => {
+    const { page, select } = mountGrid();
+    const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
+    await select(inference);
+    page.handleWorkloadAction(EWorkloadAction.update);
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: INFERENCE_ROUTE_NAMES.INFERENCE_FLAT_UPDATE,
+      query: { updateWorkloadId: inference.id },
+    });
+  });
+
+  it("doesn't open either editor for a v2 workload without update tracking", async () => {
+    vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValueOnce({} as WorkloadV2GetResponse);
+    const { page, select } = mountGrid();
+    const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
+    await select(a);
+    page.handleWorkloadAction(EWorkloadAction.update);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("checks only a single v2 selection and reuses the result for each ID, including native workloads", async () => {
+    const get = vi
+      .spyOn(workloadService, "getWorkloadV2ById")
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Accepted))
+      .mockResolvedValueOnce({} as WorkloadV2GetResponse);
+    const { page, select } = mountGrid();
+    await select(assetBasedWorkload);
+    await select(a, b);
+    expect(get).not.toHaveBeenCalled();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Accepted);
+    await select(b);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Accepted);
+    await select(b);
+    expect(get.mock.calls).toEqual([["a"], ["b"]]);
+  });
+
+  it.each([Action.Read, Action.Update])("does not fetch a manifest with only %s permission", async (action) => {
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById");
+    const { select } = mountGrid([action]);
+    await select(a);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("keeps the current workload disabled when the previously selected workload responds late", async () => {
+    let resolveA!: (value: WorkloadV2GetResponse) => void;
+    const first = new Promise<WorkloadV2GetResponse>((resolve) => (resolveA = resolve));
+    vi.spyOn(workloadService, "getWorkloadV2ById")
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Pending));
+    const { page, select } = mountGrid();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    await select(b);
+    resolveA(result(WorkloadUpdateState.Accepted));
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+  });
+
+  it("avoids overlapping GETs for the same workload on reselection and refresh", async () => {
+    let resolveA!: (value: WorkloadV2GetResponse) => void;
+    const first = new Promise<WorkloadV2GetResponse>((resolve) => (resolveA = resolve));
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById").mockReturnValue(first);
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    await select();
+    await select(a);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    resolveA(result(WorkloadUpdateState.Pending));
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+  });
+
+  it.each(["reselection", "refresh"])("keeps Update disabled after a failed GET and retries on %s", async (retry) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(workloadService, "getWorkloadV2ById")
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Delivered));
+    const { page, select } = mountGrid();
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBeNull();
+    if (retry === "refresh") {
+      vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+      await page.loadWorkloads();
+      await flushPromises();
+    } else {
+      await select();
+      await select(a);
+    }
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Delivered);
+  });
+
+  it("doesn't retry a successful GET without update tracking on refresh", async () => {
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValue({} as WorkloadV2GetResponse);
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(page.selectedYamlUpdateState).toBeNull();
+  });
+
+  it("stops refreshing a selected Pending workload once its result arrives", async () => {
+    const get = vi
+      .spyOn(workloadService, "getWorkloadV2ById")
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Pending))
+      .mockResolvedValueOnce(result(WorkloadUpdateState.Failed));
+    const { page, select } = mountGrid();
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([a, b]);
+    await select(a);
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Pending);
+    await page.loadWorkloads();
+    await flushPromises();
+    expect(page.selectedYamlUpdateState).toBe(WorkloadUpdateState.Failed);
+    await page.loadWorkloads();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+});
 
 function copyWorkload(type: EWorkloadType, overrides: Partial<Workload> = {}) {
   const methods = WorkloadIndex.methods;
