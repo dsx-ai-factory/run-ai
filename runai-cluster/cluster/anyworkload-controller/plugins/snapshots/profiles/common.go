@@ -7,6 +7,7 @@ package profiles
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -23,6 +24,11 @@ const (
 
 	release030 = "0.3.0"
 )
+
+// SignalPortAnnotation is the port of the routes a profile has Snapshot call on
+// the engine: a number, or the name of one of the container's ports. Unset, it
+// is the container's only port.
+const SignalPortAnnotation = "run.ai/snapshot-signal-port"
 
 // signal is how Snapshot learns the engine is safe to capture, or tells a
 // restored one to resume: a file, an HTTP route, or neither, which leaves it to
@@ -86,6 +92,27 @@ func enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, captureArgs []string, rea
 	if config.CheckpointReadinessProbe != nil || config.Lifecycle != nil {
 		snapshotJob.Spec.PodSnapshotTemplate.Containers = []snapshotv1alpha1.ContainerSnapshotConfig{config}
 	}
+}
+
+// signalPort is the port SignalPortAnnotation names, or the container's only one.
+func signalPort(container *corev1.Container, annotated string) (intstr.IntOrString, error) {
+	if annotated == "" {
+		if len(container.Ports) != 1 {
+			return intstr.IntOrString{}, fmt.Errorf("set %s: container %s declares %d ports, not one",
+				SignalPortAnnotation, container.Name, len(container.Ports))
+		}
+		return intstr.FromInt32(container.Ports[0].ContainerPort), nil
+	}
+	port := intstr.Parse(annotated)
+	valid := port.IntVal >= 1 && port.IntVal <= math.MaxUint16
+	if port.Type == intstr.String {
+		valid = declaresPort(container, annotated)
+	}
+	if !valid {
+		return port, fmt.Errorf("%s must be a port from 1 to 65535 or the name of one of container %s's ports, not %q",
+			SignalPortAnnotation, container.Name, annotated)
+	}
+	return port, nil
 }
 
 // declaresPort reports whether the container has a port of that name, which
