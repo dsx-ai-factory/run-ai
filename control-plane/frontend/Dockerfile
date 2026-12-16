@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 ARG NGINX_IMAGE=nginx:1.31.10
-ARG GO_IMAGE=golang:1.22-alpine
+ARG GO_VERSION=1.27.3
+ARG DOCKERHUB_PROXY=
 FROM ${NGINX_IMAGE} AS nginx-source
 
-FROM ${GO_IMAGE} AS entrypoint-builder
+FROM ${DOCKERHUB_PROXY}library/golang:${GO_VERSION}-alpine AS entrypoint-builder
 WORKDIR /src
 COPY entrypoint/go.mod entrypoint/main.go ./
 RUN CGO_ENABLED=0 go build -o /entrypoint .
@@ -50,7 +51,7 @@ RUN mkdir -p /var/cache/nginx/client_temp \
              /var/lib/nginx/tmp/client_body \
              /var/log/nginx \
              /nginx-run/pid && \
-    touch /var/lib/nginx/.keep /var/log/nginx/.keep /nginx-run/pid/nginx.pid /nginx-run/listen-ipv6.conf && \
+    touch /var/lib/nginx/.keep /var/log/nginx/.keep /nginx-run/pid/nginx.pid /nginx-run/pid/listen-ipv6.conf && \
     chown -R 1001:0 /var/cache/nginx /var/lib/nginx /var/log/nginx /nginx-run && \
     chmod -R g+rwX /var/cache/nginx /var/lib/nginx /var/log/nginx /nginx-run
 
