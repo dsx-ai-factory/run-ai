@@ -211,7 +211,7 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - --reschedule
+        - --complete
         - 5-5
         - --exit-markers-dir
         - /runai

@@ -280,7 +280,8 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.ComposeWorkflowWrapper(wrapperExitCodeOptions(task), template, workflowWrapperToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
-		// A group of several tasks will restart as a whole, so only the task of a single-task group retries on its own.
+		// A group of several tasks will restart as a whole, so its tasks can't have a retry, and the validation rejects
+		// one. Only the task of a single-task group retries on its own.
 		if len(group.Tasks) == 1 {
 			runner.Run(wc.composeTaskRetry(task.Retry.Get(), template, taskRetryToTemplate, nil))
 		}

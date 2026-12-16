@@ -21,11 +21,9 @@ groups:
   - name: robot
     image: nvcr.io/nvidia/isaac-sim:4.5.0
     command: ./run-robot.sh
-    retry:
-      limit: 2
-      onExitCodes:
-      - from: 5
-        to: 5
+    successExitCodes:
+    - from: 5
+      to: 5
   - name: monitor
     image: busybox:1.37
     command: ./monitor.sh

@@ -127,7 +127,7 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "security",
 			expectedFname: "security",
 		}),
-		Entry("exit codes that the wrapper maps, and retries only of single-task groups with a limit", composerTest{
+		Entry("exit codes that the wrapper maps, and a retry only with a limit", composerTest{
 			specFname:     "exit-codes",
 			expectedFname: "exit-codes",
 		}),
@@ -453,6 +453,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("an exit code that both succeeds and retries",
 			"overlapping-exit-codes",
 			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
+		),
+		Entry("a retry of a task in a group of several tasks",
+			"retry-in-group",
+			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks",
 		),
 	)
 })

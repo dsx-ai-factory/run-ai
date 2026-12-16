@@ -200,6 +200,10 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
 	}
+	// A group of several tasks will restart as a whole, which isn't supported yet, so its tasks can't retry.
+	if retry := task.GetRetry(); len(group.Tasks) > 1 && (retry.GetLimit() > 0 || len(retry.OnExitCodes) > 0) {
+		return badRequest(location + ": retry is not supported yet in a group of several tasks")
+	}
 	if err := validateExitCodes(location, task); err != nil {
 		return err
 	}

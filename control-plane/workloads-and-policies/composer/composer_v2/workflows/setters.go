@@ -241,10 +241,15 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 	if src == nil {
 		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperToTemplate: wrapper info cannot be nil")
 	}
-	// A mount on the wrapper's paths would hide the wrapper, or the exit markers that the task's outputs read.
-	wrapperPaths := []string{wrapperMountPath, path.Dir(wrapperPath), wrapperPath, exitCodePath, dontReschedulePath}
+	// A mount on the wrapper's paths, or under them, would hide the wrapper or the exit markers that the task's outputs
+	// read, or turn a marker into a directory. Other mounts under the shared directory leave them in place.
+	wrapperPaths := []string{path.Dir(wrapperPath), wrapperPath, exitCodePath, dontReschedulePath}
 	for _, mount := range template.Container.VolumeMounts {
-		if slices.Contains(wrapperPaths, path.Clean(mount.MountPath)) {
+		mountPath := path.Clean(mount.MountPath)
+		underWrapperPath := slices.ContainsFunc(wrapperPaths, func(reserved string) bool {
+			return mountPath == reserved || strings.HasPrefix(mountPath, reserved+"/")
+		})
+		if mountPath == wrapperMountPath || underWrapperPath {
 			return badRequest(fmt.Sprintf("mount path '%s' conflicts with the workflow wrapper", mount.MountPath))
 		}
 	}
