@@ -61,7 +61,7 @@ var _ = Describe("Scheduling flags", func() {
 		Expect(pool.AllowQuota).To(Equal(quota))
 		Expect(pool.AllowRanks).To(Equal(ranks))
 		Expect(pool.AllowLimits).To(Equal(limits))
-		Expect(pool.AllowCpuQuota).To(Equal(cpu && quota))
+		Expect(pool.AllowCpuQuota).To(Equal(cpu))
 		Expect(pool.AllowAdjustableWeights).To(Equal(weights))
 	},
 		Entry("legacy Custom with inactive CPU data", false, false, []string{"HAS_QUOTA", "HAS_LIMIT"}, false, false, false),
@@ -160,6 +160,43 @@ var _ = Describe("Scheduling migration", func() {
 				Expect(err).To(MatchError(ContainSubstring("missing or null")))
 			}
 		}
+	})
+	It("keeps a concurrent weight edit without restarting the tenant", func() {
+		conf.TenantsToMigrate = []string{"1"}
+		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
+			if id == "1" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA {
+				Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = NOT allow_adjustable_weights WHERE id = ?", 1).Error).To(Succeed())
+			}
+			return false, nil
+		}
+		var before, after bool
+		read := func(target *bool) {
+			Expect(db.Raw("SELECT allow_adjustable_weights FROM nodepools WHERE id = ?", 1).Scan(target).Error).To(Succeed())
+		}
+		read(&before)
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+		read(&after)
+		Expect(after).To(Equal(!before))
+	})
+	It("rolls back stale CPU decisions and uses the new filters on retry", func() {
+		conf.TenantsToMigrate = []string{"1"}
+		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
+			if id == "4" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA {
+				Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE id = ?", true, 4).Error).To(Succeed())
+			}
+			return filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA, nil
+		}
+		Expect(migrateScheduling(ctx, db, conf, client)).To(MatchError(ContainSubstring("pool 4")))
+		var pools []cluster.Nodepool
+		Expect(db.Where("tenant_id = ?", 1).Order("id").Find(&pools).Error).To(Succeed())
+		Expect(pools).To(HaveLen(4))
+		Expect(pools[0].AllowQuota).To(BeTrue())
+		Expect(pools[3].AllowCpuQuota).To(BeTrue())
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+		Expect(db.Where("tenant_id = ?", 1).Order("id").Find(&pools).Error).To(Succeed())
+		Expect(pools[0].AllowQuota).To(BeFalse())
+		Expect(pools[3].AllowCpuQuota).To(BeTrue())
+		Expect(pools[3].AllowQuota).To(BeTrue())
 	})
 	It("uses the summary snapshot if a GPU cap changes before persistence", func() {
 		// Activation must coordinate org-unit edits. A target transaction cannot lock remote rows.

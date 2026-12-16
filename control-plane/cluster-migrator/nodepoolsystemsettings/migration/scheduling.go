@@ -119,7 +119,7 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		return err
 	}
 	var pools []cluster.Nodepool
-	if err = eligiblePools(db, tenant, cutoff).Select("id", cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).Order("id").Find(&pools).Error; err != nil {
+	if err = eligiblePools(db, tenant, cutoff).Select("id", cluster.CpuQuotaColumn).Order("id").Find(&pools).Error; err != nil {
 		return fmt.Errorf("list pools: %w", err)
 	}
 	if !ready && len(pools) > 0 {
@@ -145,19 +145,21 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 		updatedAt := time.Now()
 		for _, pool := range pools {
-			result := eligiblePools(tx, tenant, cutoff).Where("id = ?", pool.ID).UpdateColumns(map[string]any{
-				cluster.UpdatedAtColumn:         updatedAt,
-				cluster.QuotaColumn:             pool.AllowQuota,
-				cluster.RanksColumn:             pool.AllowRanks,
-				cluster.LimitsColumn:            pool.AllowLimits,
-				cluster.CpuQuotaColumn:          pool.AllowCpuQuota,
-				cluster.AdjustableWeightsColumn: pool.AllowAdjustableWeights,
-			})
+			// Retry if the CPU setting used to choose the summary filters changed.
+			result := eligiblePools(tx, tenant, cutoff).
+				Where("id = ? AND allow_cpu_quota = ?", pool.ID, pool.AllowCpuQuota).
+				UpdateColumns(map[string]any{
+					cluster.UpdatedAtColumn: updatedAt,
+					cluster.QuotaColumn:     pool.AllowQuota,
+					cluster.RanksColumn:     pool.AllowRanks,
+					cluster.LimitsColumn:    pool.AllowLimits,
+					cluster.CpuQuotaColumn:  pool.AllowCpuQuota && pool.AllowQuota,
+				})
 			if result.Error != nil {
 				return fmt.Errorf("update pool %d: %w", pool.ID, result.Error)
 			}
 			if result.RowsAffected != 1 {
-				return fmt.Errorf("pool %d no longer eligible", pool.ID)
+				return fmt.Errorf("pool %d is no longer eligible or its CPU quota setting changed", pool.ID)
 			}
 		}
 		return nil
@@ -207,7 +209,6 @@ func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.N
 	if pool.AllowLimits, err = has(limit); err != nil {
 		return err
 	}
-	pool.AllowCpuQuota = pool.AllowCpuQuota && pool.AllowQuota
 	pool.AllowRanks = pool.AllowQuota
 	if !pool.AllowQuota {
 		pool.AllowRanks, err = has(api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK)
