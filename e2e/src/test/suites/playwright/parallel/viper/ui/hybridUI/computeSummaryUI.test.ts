@@ -331,7 +331,7 @@ for (const viewport of gpuParityViewports) {
                 await fillNumber(page, 'min-rep-input', 0);
                 await fillNumber(page, 'max-rep-input', 1);
                 await expect(page.locator('[aid=quota-breakdown]')).toHaveAccessibleName(
-                    'Quota 4, In use 5, Min replicas 0, Max replicas 1, Free 0'
+                    'Quota 4, In use 5, Min replicas 0, Additional replicas 1, Free 0'
                 );
 
                 await page.locator('[aid=general-expansion-label]').click();

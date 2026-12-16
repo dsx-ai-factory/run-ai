@@ -178,7 +178,7 @@ describe("ComputeSummary", () => {
     expect(wrapper.get(".scaling-rows").text()).toContain("1 device");
     expect(wrapper.get(".scaling-rows").text()).toContain("2.5 devices");
     expect(wrapper.get("[aid=quota-breakdown]").attributes("aria-label")).toBe(
-      "Quota 4, In use 1, Min replicas 1, Max replicas 1.5, Free 0.5",
+      "Quota 4, In use 1, Min replicas 1, Additional replicas 1.5, Free 0.5",
     );
   });
 

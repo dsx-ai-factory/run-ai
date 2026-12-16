@@ -74,7 +74,7 @@ const segments = computed(() => {
       ? [segment("This workload", request, "var(--quota-request)")]
       : [
           segment("Min replicas", minimum, "var(--quota-minimum)"),
-          segment("Max replicas", Math.max(0, request - minimum), "var(--quota-request)"),
+          segment("Additional replicas", Math.max(0, request - minimum), "var(--quota-request)"),
         ];
   return [
     segment("In use", inUse, CHART_COLOR_PALETTE.PURPLE),
