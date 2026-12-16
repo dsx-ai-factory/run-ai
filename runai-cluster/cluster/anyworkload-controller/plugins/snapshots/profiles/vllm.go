@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
@@ -46,16 +47,21 @@ func (Vllm) Validate(annotations map[string]string, installedSnapshot string) er
 	return nil
 }
 
+// unreleasedBuild is how Snapshot versions what it builds between releases,
+// from main or a branch, whatever release the build follows.
+const unreleasedBuild = "v0.0.0-"
+
 // installedSnapshotBefore is false for what tells nothing: no version, not a
-// version, or 0.0.0, which every build of Snapshot's main branch carries
-// whatever release it follows.
+// version, or an unreleased build.
 func installedSnapshotBefore(installedSnapshot string) bool {
-	release := version.MustParseSemantic(supportedFrom)
+	if strings.HasPrefix(installedSnapshot, unreleasedBuild) {
+		return false
+	}
 	installed, err := version.ParseSemantic(installedSnapshot)
 	if err != nil {
 		return false
 	}
-	return installed.Major()+installed.Minor()+installed.Patch() != 0 && installed.LessThan(release)
+	return installed.LessThan(version.MustParseSemantic(supportedFrom))
 }
 
 // Enrich has the capture pod's engine prepare for a checkpoint as soon as it

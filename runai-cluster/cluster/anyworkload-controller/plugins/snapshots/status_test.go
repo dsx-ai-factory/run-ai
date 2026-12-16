@@ -146,8 +146,10 @@ var _ = Describe("Status", func() {
 			ReasonIneligible, "v0.3.0-rc.1 is installed"),
 		Entry("vllm on the first Snapshot that does", "v0.3.0", profileVLLM, ReasonEnabled, ""),
 		Entry("vllm on a later Snapshot", "1.2.0", profileVLLM, ReasonEnabled, ""),
-		// Every build of Snapshot's main branch is 0.0.0, whatever release it follows.
+		// Every build between Snapshot's releases is v0.0.0-, whatever release it follows.
 		Entry("vllm on a build of Snapshot's main branch", "v0.0.0-g232361e5", profileVLLM, ReasonEnabled, ""),
+		Entry("vllm on a build of a Snapshot branch", "v0.0.0-feat-lifecycle-hooks-enable-g232361e5", profileVLLM,
+			ReasonEnabled, ""),
 		Entry("vllm when the operator reports no version", "", profileVLLM, ReasonEnabled, ""),
 		Entry("vllm when what it reports is not a version", "latest", profileVLLM, ReasonEnabled, ""),
 		Entry("files on any Snapshot", "v0.2.0", profileFiles, ReasonEnabled, ""),
