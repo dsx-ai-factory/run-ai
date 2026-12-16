@@ -344,7 +344,13 @@ export class InferenceUtils {
         } catch (error) {
             waitError = error;
         }
-        const logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        // After a deadline timeout Kubernetes can already have removed the pod, so reading its logs can fail.
+        let logs: string;
+        try {
+            logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        } catch (error) {
+            logs = `(logs of client job ${jobName} are not available: ${error})`;
+        }
         if (waitError !== undefined) {
             throw new Error(`client job ${jobName} did not finish: ${waitError}\n${logs}`);
         }

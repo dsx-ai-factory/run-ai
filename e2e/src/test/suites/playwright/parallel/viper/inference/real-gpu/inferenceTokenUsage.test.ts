@@ -60,6 +60,8 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
             const COLLECTION_INTERVAL_SECONDS = 30;
             const IDLE_POLL_TIMEOUT_SECONDS = 5 * 60;
             const POST_TRAFFIC_WAIT_SECONDS = 4 * COLLECTION_INTERVAL_SECONDS;
+            // Both range checks below need a long period, so a fast idle step must not shorten it.
+            const MIN_PERIOD_SECONDS = 200;
             const API_POLL_TIMEOUT_SECONDS = 180;
             const API_POLL_DELAY_SECONDS = 10;
             // The API takes increase() over the period, which extrapolates the growth measured between the first
@@ -69,7 +71,8 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
 
             // Two cold prompts that share nothing, then three that reuse the second one's prefix. Each prefix is
             // about 600 tokens, so the cold prompts are about the same size and about 60% of all prompt tokens
-            // are served from the cache. Only the openings differ, so no cold prompt can hit the other's cache.
+            // are served from the cache. Only the openings differ, so the cold prompts share no long prefix (they can still
+            // share a short chat-template prefix, which only adds a few cached tokens).
             const COLD_PREFIX_A = Array.from(
                 { length: 40 },
                 (_, i) =>
@@ -334,6 +337,13 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                         `waiting ${POST_TRAFFIC_WAIT_SECONDS}s so that collections after the traffic reach the API`
                     );
                     await waitUtils.sleep(POST_TRAFFIC_WAIT_SECONDS * 1000);
+                    const elapsedSeconds = (Date.now() - idleStart.getTime()) / 1000;
+                    if (elapsedSeconds < MIN_PERIOD_SECONDS) {
+                        logger.info(
+                            `waiting ${MIN_PERIOD_SECONDS - elapsedSeconds}s more so that the period is long enough`
+                        );
+                        await waitUtils.sleep((MIN_PERIOD_SECONDS - elapsedSeconds) * 1000);
+                    }
                     // The traffic window starts with the idle window. Nothing was served in it, so the totals
                     // of the whole window are the totals of the traffic.
                     const window: TimeWindow = { start: idleStart, end: new Date() };
