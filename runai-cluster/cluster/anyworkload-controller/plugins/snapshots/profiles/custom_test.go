@@ -26,10 +26,19 @@ var _ = Describe("Custom", func() {
 		})
 	})
 
+	// signals is the two annotations. An empty resume is a workload that doesn't set it.
+	signals := func(ready, resume string) map[string]string {
+		annotations := map[string]string{ReadyAnnotation: ready}
+		if resume != "" {
+			annotations[ResumeAnnotation] = resume
+		}
+		return annotations
+	}
+
 	enrich := func(ready, resume, captureArgs string) error {
-		return Custom{}.Enrich(job, map[string]string{
-			ReadyAnnotation: ready, ResumeAnnotation: resume, CaptureArgsAnnotation: captureArgs,
-		})
+		annotations := signals(ready, resume)
+		annotations[CaptureArgsAnnotation] = captureArgs
+		return Custom{}.Enrich(job, annotations)
 	}
 
 	port8000, port9000, named := intstr.FromInt32(8000), intstr.FromInt32(9000), intstr.FromString("http")
@@ -47,14 +56,13 @@ var _ = Describe("Custom", func() {
 		Entry("files at its own paths", "file:/tmp/ready-to-checkpoint", "file:/tmp/resume",
 			hooksOf(readyFile("/tmp/ready-to-checkpoint"), resumeFile("/tmp/resume"))),
 		Entry("a port by its name, and no path", "http:http", "http:http", hooksOf(getOn(named, ""), postOn(named, ""))),
-		Entry("Snapshot's file for the readiness only", "file", "http:8000/resume", hooksOf(nil, postOn(port8000, "/resume"))),
-		Entry("Snapshot's file for the resume only", "http:8000/ready", "file", hooksOf(getOn(port8000, "/ready"), nil)),
-		Entry("no resume call", "http:8000/ready", "none", hooksOf(getOn(port8000, "/ready"), nil)),
-		Entry("Snapshot's files for both", "file", "file", nil),
+		Entry("a route for the readiness and a file for the resume", "http:8000/ready", "file:/tmp/resume",
+			hooksOf(getOn(port8000, "/ready"), resumeFile("/tmp/resume"))),
+		Entry("no resume", "http:8000/ready", "", hooksOf(getOn(port8000, "/ready"), nil)),
 	)
 
 	It("starts the capture pod's engine with the capture args", func() {
-		Expect(enrich("file", "none", "--my-prepare-flag  --level 2")).To(Succeed())
+		Expect(enrich("http:8000/ready", "", "--my-prepare-flag  --level 2")).To(Succeed())
 
 		Expect(job.Spec.PodTemplate.Spec.Containers[0].Args).To(Equal(
 			[]string{"--model", "llama", "--my-prepare-flag", "--level", "2"}))
@@ -70,12 +78,12 @@ var _ = Describe("Custom", func() {
 		func(ready, resume, want string) {
 			Expect(enrich(ready, resume, "")).To(MatchError(And(ContainSubstring(want), ContainSubstring(`"metrics"`))))
 		},
-		Entry("for the readiness", "http:metrics/ready", "none", ReadyAnnotation),
-		Entry("for the resume", "file", "http:metrics/resume", ResumeAnnotation),
+		Entry("for the readiness", "http:metrics/ready", "", ReadyAnnotation),
+		Entry("for the resume", "http:8000/ready", "http:metrics/resume", ResumeAnnotation),
 	)
 
 	validate := func(ready, resume, installedSnapshot string) error {
-		return Custom{}.Validate(map[string]string{ReadyAnnotation: ready, ResumeAnnotation: resume}, installedSnapshot)
+		return Custom{}.Validate(signals(ready, resume), installedSnapshot)
 	}
 
 	// 4096 characters each, the longest path Snapshot takes.
@@ -86,15 +94,17 @@ var _ = Describe("Custom", func() {
 			Expect(validate(ready, resume, installedSnapshot)).To(Succeed())
 		},
 		Entry("from the first Snapshot that takes a workload's own", "http:8000/ready", "file:/tmp/resume", "v0.3.0"),
-		Entry("when the operator reports no version", "http:8000/ready", "none", ""),
+		Entry("when the operator reports no version", "http:8000/ready", "http:8000/resume", ""),
+		Entry("with no resume", "http:8000/ready", "", ""),
 		Entry("routes with no path", "http:8000", "http:8000", ""),
 		Entry("routes with an escape and a query", "http:8000/ready%20now", "http:8000/resume?wait=true", ""),
 		Entry("files at the longest paths Snapshot takes", "file:"+longestReady, "file:"+longestResume, ""),
 		Entry("the file the engine writes for Snapshot, as the readiness",
-			"file:/snapshot-control/ready-for-snapshot", "none", ""),
-		Entry("a file Snapshot writes, as the readiness it only reads", "file:/snapshot-control/restore-complete", "none", ""),
-		Entry("the name of a file Snapshot writes, in another directory", "file", "file:/tmp/restore-complete", ""),
-		Entry("a file of the engine's own beside Snapshot's", "file", "file:/snapshot-control/resume", ""),
+			"file:/snapshot-control/ready-for-snapshot", "", ""),
+		Entry("a file Snapshot writes, as the readiness it only reads", "file:/snapshot-control/restore-complete", "", ""),
+		Entry("the name of a file Snapshot writes, in another directory",
+			"http:8000/ready", "file:/tmp/restore-complete", ""),
+		Entry("a file of the engine's own beside Snapshot's", "http:8000/ready", "file:/snapshot-control/resume", ""),
 	)
 
 	DescribeTable("refuses a Snapshot from before it took a workload's own signals, whatever the workload's are",
@@ -102,9 +112,9 @@ var _ = Describe("Custom", func() {
 			Expect(validate(ready, resume, "v0.2.0")).To(MatchError(
 				"custom profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"))
 		},
-		Entry("a route", "http:8000/ready", "none"),
+		Entry("a route and no resume", "http:8000/ready", ""),
 		Entry("files of its own", "file:/tmp/ready", "file:/tmp/resume"),
-		Entry("Snapshot's files", "file", "file"),
+		Entry("signals it couldn't use anyway", "file", "none"),
 	)
 
 	DescribeTable("refuses a signal Snapshot couldn't use, naming its annotation",
@@ -113,40 +123,45 @@ var _ = Describe("Custom", func() {
 
 			Expect(err).To(MatchError(ContainSubstring(want)))
 		},
-		Entry("no readiness", "", "none", ReadyAnnotation),
-		Entry("no resume", "file", "", ResumeAnnotation),
-		Entry("none as the readiness", "none", "none", ReadyAnnotation),
-		Entry("a readiness form it doesn't know", "exec:/bin/true", "none", ReadyAnnotation),
-		Entry("a resume form it doesn't know", "file", "later", ResumeAnnotation),
-		Entry("a file with no path", "file:", "none", ReadyAnnotation),
-		Entry("a relative file", "file:tmp/ready", "none", ReadyAnnotation),
-		Entry("the root as the file", "file:/", "none", ReadyAnnotation),
-		Entry("a file with a trailing slash", "file:/tmp/ready/", "none", ReadyAnnotation),
-		Entry("a file with an empty part", "file:/tmp//ready", "none", ReadyAnnotation),
-		Entry("a file with .. in it", "file:/tmp/../ready", "none", ReadyAnnotation),
-		Entry("a readiness file with a path longer than Snapshot takes", "file:"+longestReady+"x", "none",
+		Entry("no readiness", "", "", ReadyAnnotation),
+		Entry("no readiness, with a resume", "", "http:8000/resume", ReadyAnnotation),
+		Entry("a file with no path as the readiness", "file", "", ReadyAnnotation),
+		Entry("a file with no path as the resume", "http:8000/ready", "file", ResumeAnnotation),
+		Entry("none as the readiness", "none", "", ReadyAnnotation),
+		Entry("none as the resume", "http:8000/ready", "none",
+			ResumeAnnotation+` must be one of ["file:<path>" "http:<port><path>"], not "none"`),
+		Entry("a readiness form it doesn't know", "exec:/bin/true", "", ReadyAnnotation),
+		Entry("a resume form it doesn't know", "http:8000/ready", "later", ResumeAnnotation),
+		Entry("a file with a colon and no path", "file:", "", ReadyAnnotation),
+		Entry("a relative file", "file:tmp/ready", "", ReadyAnnotation),
+		Entry("the root as the file", "file:/", "", ReadyAnnotation),
+		Entry("a file with a trailing slash", "file:/tmp/ready/", "", ReadyAnnotation),
+		Entry("a file with an empty part", "file:/tmp//ready", "", ReadyAnnotation),
+		Entry("a file with .. in it", "file:/tmp/../ready", "", ReadyAnnotation),
+		Entry("a readiness file with a path longer than Snapshot takes", "file:"+longestReady+"x", "",
 			ReadyAnnotation+": the file's path must be at most 4096 characters, and has 4097"),
-		Entry("a resume file with a path longer than Snapshot takes", "file", "file:"+longestResume+"x",
+		Entry("a resume file with a path longer than Snapshot takes", "http:8000/ready", "file:"+longestResume+"x",
 			ResumeAnnotation+": the file's path must be at most 4096 characters, and has 4097"),
-		Entry("a resume file that is Snapshot's own sign of a restore", "file", "file:/snapshot-control/restore-complete",
+		Entry("a resume file that is Snapshot's own sign of a restore",
+			"http:8000/ready", "file:/snapshot-control/restore-complete",
 			ResumeAnnotation+" must not name /snapshot-control/restore-complete"),
-		Entry("a resume file that is Snapshot's own sign of a failed restore", "file", "file:/snapshot-control/restore-failed",
-			ResumeAnnotation),
-		Entry("a resume file that is Snapshot's restore proxy", "file", "file:/snapshot-control/snapshot-restore-proxy",
-			ResumeAnnotation),
-		Entry("a resume file that is Snapshot's CUDA job file", "file", "file:/snapshot-control/cuda-checkpoint-job",
-			ResumeAnnotation),
-		Entry("a route with no port", "file", "http:/resume", ResumeAnnotation),
-		Entry("a readiness route whose path has a broken escape", "http:8000/ready%zz", "none",
+		Entry("a resume file that is Snapshot's own sign of a failed restore",
+			"http:8000/ready", "file:/snapshot-control/restore-failed", ResumeAnnotation),
+		Entry("a resume file that is Snapshot's restore proxy",
+			"http:8000/ready", "file:/snapshot-control/snapshot-restore-proxy", ResumeAnnotation),
+		Entry("a resume file that is Snapshot's CUDA job file",
+			"http:8000/ready", "file:/snapshot-control/cuda-checkpoint-job", ResumeAnnotation),
+		Entry("a route with no port", "http:8000/ready", "http:/resume", ResumeAnnotation),
+		Entry("a readiness route whose path has a broken escape", "http:8000/ready%zz", "",
 			ReadyAnnotation+": the route's path doesn't parse"),
-		Entry("a resume route whose path has a broken escape", "file", "http:8000/resume%zz",
+		Entry("a resume route whose path has a broken escape", "http:8000/ready", "http:8000/resume%zz",
 			ResumeAnnotation+": the route's path doesn't parse"),
-		Entry("a route whose path has a line break", "http:8000/ready\n", "none", ReadyAnnotation),
-		Entry("port 0", "http:0/ready", "none", ReadyAnnotation),
-		Entry("a port above the range", "http:65536/ready", "none", ReadyAnnotation),
+		Entry("a route whose path has a line break", "http:8000/ready\n", "", ReadyAnnotation),
+		Entry("port 0", "http:0/ready", "", ReadyAnnotation),
+		Entry("a port above the range", "http:65536/ready", "", ReadyAnnotation),
 		// 2^32 + 8000, which is 8000 once cut to 32 bits.
-		Entry("a port too large to be a number", "http:4294975296/ready", "none", ReadyAnnotation),
-		Entry("a port name Kubernetes wouldn't take", "http:Metrics/ready", "none", ReadyAnnotation),
+		Entry("a port too large to be a number", "http:4294975296/ready", "", ReadyAnnotation),
+		Entry("a port name Kubernetes wouldn't take", "http:Metrics/ready", "", ReadyAnnotation),
 		Entry("one file for both", "file:/tmp/signal", "file:/tmp/signal", "the same file"),
 	)
 })

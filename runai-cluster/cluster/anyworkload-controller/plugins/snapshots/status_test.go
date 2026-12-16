@@ -108,21 +108,29 @@ var _ = Describe("Status", func() {
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{
 					optInAnnotation: "true", profileAnnotation: profileCustom,
-					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "none",
+					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "http:8000/resume",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the custom profile without a resume signal", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ReadyAnnotation: "http:8000/ready",
 				}, gpu)
 			},
 			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
 		Entry("the custom profile without its readiness signal", deploymentKarta(),
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{
-					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ResumeAnnotation: "none",
+					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ResumeAnnotation: "http:8000/resume",
 				}, gpu)
 			},
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ReadyAnnotation),
-		Entry("the custom profile without its resume signal", deploymentKarta(),
+		Entry("the custom profile with a resume signal Snapshot couldn't use", deploymentKarta(),
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{
-					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ReadyAnnotation: "file",
+					optInAnnotation: "true", profileAnnotation: profileCustom,
+					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "none",
 				}, gpu)
 			},
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ResumeAnnotation),

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/url"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -26,7 +25,7 @@ const (
 	// Required.
 	ReadyAnnotation = "run.ai/snapshot-ready"
 	// ResumeAnnotation is how Snapshot tells a restored engine to resume.
-	// Required.
+	// Unset, Snapshot tells it nothing.
 	ResumeAnnotation = "run.ai/snapshot-resume"
 	// CaptureArgsAnnotation is args, separated by spaces, that only the capture
 	// pod's engine starts with.
@@ -35,10 +34,6 @@ const (
 
 // What ReadyAnnotation and ResumeAnnotation can say.
 const (
-	// signalDefaultFile is Snapshot's own sentinel file, which takes no hook.
-	signalDefaultFile = "file"
-	// signalNone, for the resume only, is an engine that waits for nothing.
-	signalNone     = "none"
 	signalFileForm = "file:<path>"
 	signalHTTPForm = "http:<port><path>"
 	// maxFilePathLength is the longest file path Snapshot's CRDs take.
@@ -47,10 +42,15 @@ const (
 
 // customHooks reads the custom profile's two signals.
 func customHooks(ready, resume string) (readySignal, resumeSignal signal, err error) {
-	if readySignal, err = parseSignal(ReadyAnnotation, ready, signalDefaultFile); err != nil {
+	if readySignal, err = parseSignal(ReadyAnnotation, ready); err != nil {
 		return signal{}, signal{}, err
 	}
-	if resumeSignal, err = parseSignal(ResumeAnnotation, resume, signalDefaultFile, signalNone); err != nil {
+	// Only the resume can be left out: an engine may have nothing to wait for
+	// after a restore, and Snapshot can't capture without a readiness.
+	if resume == "" {
+		return readySignal, signal{}, nil
+	}
+	if resumeSignal, err = parseSignal(ResumeAnnotation, resume); err != nil {
 		return signal{}, signal{}, err
 	}
 	// Snapshot refuses, at restore, to create a file it writes itself. It only
@@ -68,13 +68,9 @@ func customHooks(ready, resume string) (readySignal, resumeSignal signal, err er
 	return readySignal, resumeSignal, nil
 }
 
-// parseSignal reads one annotation. Each of defaults leaves the signal to
-// Snapshot, with no hook.
-func parseSignal(annotation, value string, defaults ...string) (signal, error) {
+// parseSignal reads one annotation.
+func parseSignal(annotation, value string) (signal, error) {
 	parsed := signal{annotation: annotation}
-	if slices.Contains(defaults, value) {
-		return parsed, nil
-	}
 	form, target, _ := strings.Cut(value, ":")
 	switch form {
 	case "file":
@@ -109,7 +105,7 @@ func parseSignal(annotation, value string, defaults ...string) (signal, error) {
 		return parsed, nil
 	}
 	return parsed, fmt.Errorf("%s must be one of %q, not %q",
-		annotation, append(defaults, signalFileForm, signalHTTPForm), value)
+		annotation, []string{signalFileForm, signalHTTPForm}, value)
 }
 
 // parsePort reads a port as Snapshot takes one: a number, or a port name.

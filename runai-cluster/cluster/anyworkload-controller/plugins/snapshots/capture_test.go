@@ -192,7 +192,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{
 					optInAnnotation: "true", profileAnnotation: profileCustom,
-					profiles.ReadyAnnotation: "http:metrics/ready", profiles.ResumeAnnotation: "none",
+					profiles.ReadyAnnotation: "http:metrics/ready",
 				}, gpu)
 			}, oneReady, profiles.ReadyAnnotation),
 	)
