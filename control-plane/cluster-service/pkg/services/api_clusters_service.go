@@ -513,20 +513,21 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 	}
 
 	installationData := clusterinstallation.InstallationData{
-		RepoURL:              helmRepo.URL,
-		HelmRegistryUsername: helmRepo.Username,
-		PasswordPlaceholder:  helmRepo.PasswordPlaceholder,
-		IngressClass:         clusterInfo.ingressClass,
-		LastLiveness:         clusterInfo.lastLiveness,
-		FipsMode:             installationConfig.FipsMode,
-		CustomCAEnabled:      installationConfig.CustomCAEnabled,
-		Host:                 tenantUrl,
-		BootstrapToken:       bootstrapToken,
-		Uuid:                 clusterUuid,
-		ClusterName:          clusterInfo.name,
-		CurrentVersion:       installationConfig.Version,
-		RemoteClusterUrl:     clusterUrl,
-		Version:              version,
+		RepoURL:                  helmRepo.URL,
+		HelmRegistryUsername:     helmRepo.Username,
+		PasswordPlaceholder:      helmRepo.PasswordPlaceholder,
+		IngressClass:             clusterInfo.ingressClass,
+		LastLiveness:             clusterInfo.lastLiveness,
+		FipsMode:                 installationConfig.FipsMode,
+		CustomCAEnabled:          installationConfig.CustomCAEnabled,
+		ControlPlaneIngressClass: installationConfig.ControlPlaneIngressClass,
+		Host:                     tenantUrl,
+		BootstrapToken:           bootstrapToken,
+		Uuid:                     clusterUuid,
+		ClusterName:              clusterInfo.name,
+		CurrentVersion:           installationConfig.Version,
+		RemoteClusterUrl:         clusterUrl,
+		Version:                  version,
 	}
 
 	installStr, err := s.clusterInstallService.GetInstallationString(installationType, &installationData)
