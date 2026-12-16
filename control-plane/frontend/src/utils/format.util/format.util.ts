@@ -24,6 +24,12 @@ export const formatUtil = {
   formatCompactNumber,
 };
 
+const wholePercentFormatter = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 0,
+  useGrouping: false,
+});
+
 export function numberFormat(val: string | number, formatOnlyIfFloat = false, suffix?: string): string {
   const isInt = Number.isInteger(Number(val));
   if (formatOnlyIfFloat && isInt) {
@@ -129,8 +135,8 @@ export function toPercent(val: string | number, compareVal: string | number): st
 }
 
 export function portionToPercent(portion: number, includePercentSign = true): string {
-  const percent = (portion * 100).toFixed(0);
-  return includePercentSign ? `${percent}%` : percent;
+  const percent = wholePercentFormatter.format(portion === 0 ? 0 : portion);
+  return includePercentSign ? percent : percent.replace("%", "");
 }
 
 export function formatToFixedOrZero(num: number): number {
