@@ -120,6 +120,7 @@ pkg/api/model_node_pool_assigned_resources_v1.go
 pkg/api/model_node_pool_assigned_resources_v1_response.go
 pkg/api/model_node_pool_assigned_resources_v1_response_node_pool.go
 pkg/api/model_node_pool_resources_patch_request.go
+pkg/api/model_node_pool_resources_rank_sum.go
 pkg/api/model_node_type.go
 pkg/api/model_node_type_create_request.go
 pkg/api/model_node_type_update_request.go

@@ -4,6 +4,7 @@
  */
 
 import { expect } from 'chai';
+import { checkNfsMount, nfsTest } from '../../../../../../helpers/nfsShare';
 import {
     config,
     crds,
@@ -28,6 +29,7 @@ import { isOCP } from '../../../../../../../modules/helpers/utils/EnvironmentUti
 import {
     Platform,
     shouldRunNativeWorkloadCrdTests,
+    unsupportedPlatforms,
     unsupportedPlatformsAsync
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import { test, TestInfo } from '@playwright/test';
@@ -246,32 +248,26 @@ test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.
         });
 
         test.describe('volume (training job)', function () {
-            // if this case fails, it might be because the nfs server is not available
-            // check with devops if the nfs server is up (3.235.197.16/sgw-2023-03-08-f99b5)
-            test('should be able to mount the volume content to file system', async function ({}, testInfo: TestInfo) {
-                await skipRedirectedGap(
-                    testInfo,
-                    'CLI exec cannot locate the redirected training workload'
-                );
-                await unsupportedPlatformsAsync([Platform.RKE2])(async function () {
+            unsupportedPlatforms([Platform.RKE2])(() =>
+                nfsTest('should be able to mount the volume content to file system', async function ({ nfsShare }) {
                     submitFlags[SubmitFlagsMerged.image] = publicUbuntuImage;
                     submitFlags[SubmitFlagsMerged.nfs] =
-                        'server=3.235.197.16,path=/sgw-2023-03-08-f99b5,mountpath=/volume1path';
+                        `server=${nfsShare.server},path=${nfsShare.path},mountpath=/volume1path`;
                     submitFlags[SubmitFlagsMerged.command] = `-- ${sleepInfinity}`;
                     runaiCliV2.submit(submitFlags, workload.name, cliV2WorkloadType.training);
                     const pods = await waitUtils.waitForPods(jobName, namespace, 1, 120, ['Running']);
                     expect(pods.length).to.equal(1);
                     await waitUtils.waitForBackendWorkloadPhase(jobName, project.id, Phase.Running);
 
-                    const execFlag = {
-                        [execFlags.project]: projectName,
-                        [execFlags.command]: 'ls /volume1path'
-                    } as Partial<typeof execFlags>;
-                    const resultLs = runaiCliV2.exec(execFlag, workload.name, cliV2WorkloadType.training);
-                    logger.debug(`result of ls /volume1path: ${resultLs.stdout}`);
-                    expect(resultLs.stdout.trim()).to.include('succeeded.txt');
-                });
-            });
+                    checkNfsMount(
+                        `${nfsShare.server}:${nfsShare.path}`,
+                        projectName,
+                        pods[0].metadata.name,
+                        jobName,
+                        cliV2WorkloadType.training
+                    );
+                })
+            );
         });
 
         test.describe('cpu', function () {
@@ -656,22 +652,20 @@ test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.
             });
         });
 
-        // if this case fails, it might be because the nfs server is not available
-        // check with devops if the nfs server is up (3.235.197.16/sgw-2023-03-08-f99b5)
         shouldRunNativeWorkloadCrdTests(() =>
-        test('submit mount-propagation', async function () {
-            workload.command = 'sleep infinity';
-            workload.mountPropagation = true;
-            workload.nfs = {
-                'nfs-0': {
-                    sourcePath: '/sgw-2023-03-08-f99b5',
-                    targetPath: '/volume1path',
-                    readOnly: true,
-                    nfsServer: '3.235.197.16'
-                }
-            };
-            await kubeCli.createWorkload(workload);
-            const pods = await waitUtils.waitForPods(jobName, namespace, 1, 120, [PodStatus.RUNNING]);
+            nfsTest('submit mount-propagation', async function ({ nfsShare }) {
+                workload.command = 'sleep infinity';
+                workload.mountPropagation = true;
+                workload.nfs = {
+                    'nfs-0': {
+                        sourcePath: nfsShare.path,
+                        targetPath: '/volume1path',
+                        readOnly: true,
+                        nfsServer: nfsShare.server
+                    }
+                };
+                await kubeCli.createWorkload(workload);
+                const pods = await waitUtils.waitForPods(jobName, namespace, 1, 120, [PodStatus.RUNNING]);
                 expect(pods[0].spec.containers[0].volumeMounts[0].mountPropagation).to.contain(
                     'HostToContainer'
                 );

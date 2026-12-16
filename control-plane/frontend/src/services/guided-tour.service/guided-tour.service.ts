@@ -1336,6 +1336,8 @@ function lockScrolling(config: TourConfig, state: TourState): void {
 
   // Create keydown handler for preventing navigation keys
   const keydownHandler = (e: Event) => {
+    // A focused control uses these keys itself, e.g. Space activates the popup's Next button.
+    if (e.target instanceof Element && e.target.closest(INTERACTIVE_CONTROL_SELECTOR)) return;
     if (
       ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", " "].includes(
         (e as KeyboardEvent).key,
@@ -1362,6 +1364,9 @@ function lockScrolling(config: TourConfig, state: TourState): void {
   document.body.style.left = `-${scrollX}px`;
   document.body.style.width = "100%";
 }
+
+const INTERACTIVE_CONTROL_SELECTOR =
+  "button, input, textarea, select, [contenteditable='true'], [role='button'], [role='switch'], [role='checkbox'], [role='radio'], [role='option'], [role='menuitem'], [role='tab'], [role='slider'], [role='combobox']";
 
 /**
  * Unlocks page scrolling and restores original scroll position

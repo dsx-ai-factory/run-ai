@@ -24,7 +24,7 @@
       @leave-page="emit('leave-approved')"
     >
       <fieldset :disabled="saving || discarding" class="scheduling-fields">
-        <runai-expansion-wrapper no-first-top-padding>
+        <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
           <runai-expansion-item
             class="scheduling-mode-section"
             label="Scheduling mode"
@@ -113,11 +113,6 @@
               </div>
             </div>
             <div class="department-scheduling-body">
-              <q-banner v-if="loadError" class="text-negative q-ma-md" role="alert"
-                >{{ loadError
-                }}<template #action
-                  ><runai-btn aid="retry-departments" flat label="Retry" @click="emit('refresh')" /></template
-              ></q-banner>
               <div class="scheduling-content">
                 <node-pool-department-table
                   :pool-id="pool.id"
@@ -132,7 +127,6 @@
                   :readonly="saving || discarding || departmentsReadOnly"
                   :can-view="canViewDepartments"
                   :settings-open="showSettings"
-                  :can-discard="hasChanges"
                   :totals-complete="totalsComplete"
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
@@ -148,7 +142,7 @@
                   @automatic-weights="draft.automaticWeights = $event"
                   @advanced-settings="showSettings = !showSettings"
                   @close-settings="showSettings = false"
-                  @new-department="showNewDepartment = true"
+                  @new-org-unit="showNewDepartment = true"
                 >
                   <template #settings
                     ><node-pool-scheduling-settings
@@ -177,21 +171,16 @@
         </runai-expansion-wrapper>
       </fieldset>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardStepChanges"
+    />
     <template #content-footer>
       <div class="scheduling-footer">
-        <p v-if="saveError || validationError" class="text-negative" role="alert">{{ saveError || validationError }}</p>
-        <p
-          v-else-if="
-            saver.resetPending &&
-            !departmentsReadOnly &&
-            previewPool.schedulingCapabilities?.quota &&
-            previewPool.schedulingCapabilities.adjustableWeights &&
-            !saving
-          "
-          role="status"
-        >
-          Save to finish initializing weights for departments and projects.
-        </p>
+        <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
         <div class="row justify-end q-gutter-md">
           <runai-btn
             v-if="!departmentsReadOnly"
@@ -230,31 +219,36 @@
 </template>
 
 <script setup lang="ts">
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
+import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
 import {
-  NODE_POOL_IMMUTABLE_TOOLTIP,
-  getNodePoolWizardSteps,
-  ENodePoolSchedulingMode as ESchedulingMode,
-} from "@/models/node-pool.model";
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
   useNodePoolSchedulingSave,
 } from "@/composables/node-pool/use-node-pool-scheduling-save.composable";
 import { isEqual } from "@/utils/common.util";
-import { extractErrorMessages } from "@/utils/error-alert.util";
-import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
+import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
 import { ENotificationBarVariant } from "@/components/common/notification-alert-bar/notification-alert-bar.model";
-import { NodePoolDepartmentTable } from "@/components/node-pools/node-pool-department-table";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { NodePoolNewDepartmentDialog } from "@/components/node-pools/node-pool-new-department-dialog";
 import { useNodePoolSchedulingDraft } from "@/composables/node-pool/use-node-pool-scheduling-draft.composable";
 import {
   createSchedulingDraft,
+  ESchedulingValidationMessage,
   toSchedulingCapabilities,
   weightFromGuaranteedQuota,
   isDepartmentLimitBelowQuota,
@@ -272,7 +266,7 @@ import RunaiSectionTitle from "@/components/common/runai-section-title/runai-sec
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolWizardSummary from "../node-pool-wizard-summary/node-pool-wizard-summary.vue";
-import { isSupportedSchedulingMode, getSchedulingMode, type INodePoolSummaryResources } from "@/models/node-pool.model";
+import { type INodePoolSummaryResources } from "@/models/node-pool.model";
 import type { Nodepool, SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client";
 
 const props = withDefaults(
@@ -320,6 +314,9 @@ const emit = defineEmits<{
   search: [string];
   "filter-rank": [string | undefined];
 }>();
+useNodePoolErrorNotification(() =>
+  props.loadError ? ErrorAlert.failedLoadingMessage("scheduling settings") : undefined,
+);
 const showSettings = ref(false);
 const showNewDepartment = ref(false);
 const modeExplanations: Record<string, string> = {
@@ -330,12 +327,16 @@ const modeExplanations: Record<string, string> = {
   [ESchedulingMode.Guaranteed]:
     "Each department has a guaranteed GPU quota. Any unused quota is redistributed by rank and weight.",
 };
-const steps = getNodePoolWizardSteps("scheduling");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
 function onStepClick({ name }: { name: string }) {
-  if (!navigationDisabled.value && name === "identity") emit("open-identity");
-  if (name === "topology") openTopology();
+  if (navigationDisabled.value || (name !== "identity" && name !== "topology")) return;
+  void requestStep(() => {
+    emit("leave-approved");
+    if (name === "identity") emit("open-identity");
+    else emit("open-topology");
+  });
 }
 function openTopology() {
   if (!navigationDisabled.value) emit("open-topology");
@@ -389,26 +390,9 @@ const modeIcons: Record<string, string> = {
   [ESchedulingMode.Ranked]: "ph ph-ranking",
   [ESchedulingMode.Guaranteed]: "ph ph-shield-check",
 };
-const savedDraft = computed(() => {
-  const savedMode = getSchedulingMode(props.pool.schedulingCapabilities);
-  const mode = isSupportedSchedulingMode(savedMode) ? savedMode : undefined;
-  return createSchedulingDraft({
-    mode,
-    automaticWeights:
-      mode === ESchedulingMode.Guaranteed ? props.pool.schedulingCapabilities?.adjustableWeights === false : true,
-    cpuQuota: props.pool.schedulingCapabilities?.cpuQuota === true,
-    maxAllocation: props.pool.schedulingCapabilities?.limits === true,
-    timeFairshare: props.pool.schedulingConfiguration?.timeBasedFairShare?.enabled === true,
-    historicalWeight: props.pool.schedulingConfiguration?.timeBasedFairShare?.historicalUsageWeight ?? 1,
-    historicalWindow: schedulingDurationToFields(
-      props.pool.schedulingConfiguration?.timeBasedFairShare?.windowDuration ?? "7d",
-      false,
-    ),
-    minimumRuntime: schedulingDurationToFields(props.pool.schedulingConfiguration?.minGuaranteedRuntime),
-    capabilities: props.pool.schedulingCapabilities,
-    departments: {},
-  });
-});
+const savedDraft = computed(() =>
+  savedSchedulingDraft(props.pool.schedulingCapabilities, props.pool.schedulingConfiguration),
+);
 const { draft, requestMode } = useNodePoolSchedulingDraft(savedDraft.value);
 watch(
   () => draft.value.automaticWeights,
@@ -524,6 +508,7 @@ function onDepartmentSaving(value: boolean) {
   emit("saving", saving.value || value);
 }
 const saveError = ref("");
+useNodePoolErrorNotification(() => saveError.value);
 const saver = useNodePoolSchedulingSave(() => props.pool);
 function usesWeightsWithoutQuota(capabilities?: SchedulingCapabilitiesNullable): boolean {
   return capabilities?.adjustableWeights === true && capabilities.quota === false;
@@ -539,10 +524,7 @@ const validationError = computed(() => {
     const capabilities = toSchedulingCapabilities(draft.value);
     if (!props.canResetResources) {
       const saved = props.pool.schedulingCapabilities;
-      if (
-        switchingToCustomWeights(saved, capabilities) ||
-        (saver.resetPending && capabilities.quota && capabilities.adjustableWeights)
-      )
+      if (switchingToCustomWeights(saved, capabilities))
         return "Switching weights to Custom requires update permission for all departments and projects in this cluster.";
       if ((saved?.cpuQuota && !capabilities.cpuQuota) || (saved?.limits && !capabilities.limits))
         return "Turning off CPU quota or Max GPU allocation requires update permission for all departments and projects in this cluster.";
@@ -556,11 +538,11 @@ const validationError = computed(() => {
       const quota = edit.quota ?? original?.deserved;
       const limit = edit.limit === undefined ? original?.limit : edit.limit;
       if (capabilities.quota && capabilities.limits && isDepartmentLimitBelowQuota(limit, quota))
-        return "Maximum allocation must be at least guaranteed GPUs.";
+        return ESchedulingValidationMessage.LimitBelowQuota;
     }
     return "";
   } catch (error) {
-    return extractErrorMessages(error).join("; ");
+    return error instanceof Error ? error.message : ErrorAlert.failedToValidateMessage("scheduling settings");
   }
 });
 watch(
@@ -588,7 +570,43 @@ const saveDisabled = computed(
     editedRowsPending.value ||
     !!validationError.value,
 );
+const {
+  dialogOpen,
+  requestStep,
+  saveChanges,
+  discardChanges: discardStepChanges,
+  cancelChanges,
+} = useNodePoolStepGuard("scheduling", {
+  isDirty: () => hasChanges.value,
+  validate: () => !hasChanges.value || !validationError.value,
+  save: async () => {
+    if (saveDisabled.value) {
+      await notifySaveBlocked();
+      return false;
+    }
+    return !!(await persist());
+  },
+  discard: discardChanges,
+});
+const saveBlockedReason = computed(() => {
+  if (validationError.value) return validationError.value;
+  if (!props.canSavePool) return "You do not have permission to update this node pool.";
+  if (departmentsReadOnly.value) return "You do not have permission to update the departments in this node pool.";
+  if (editedRowsPending.value)
+    return "Some edited departments are still loading. Wait for them to load, then save again.";
+  return "Scheduling settings are still loading or saving. Wait for them to finish, then save again.";
+});
+async function notifySaveBlocked() {
+  // Clearing first lets the same reason notify again after the user dismissed it.
+  saveError.value = "";
+  await nextTick();
+  saveError.value = saveBlockedReason.value;
+}
 async function save(destination: "close" | "continue" = "close") {
+  const pool = await persist();
+  if (pool) emit("saved", pool, destination);
+}
+async function persist(): Promise<Nodepool | undefined> {
   if (saveDisabled.value) return;
   saving.value = true;
   emit("saving", true);
@@ -597,29 +615,30 @@ async function save(destination: "close" | "continue" = "close") {
     if (draft.value.mode === ESchedulingMode.Guaranteed) {
       for (const edit of Object.values(draft.value.departments)) {
         if (edit.quota === undefined) continue;
-        if (!props.loadQuotaContext) throw new Error("Project quota validation is unavailable. Try again.");
-        const context = await props.loadQuotaContext(edit.id);
-        if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
-          throw new Error("Guaranteed GPUs cannot be below the child project quota sum.");
+        const context = await props.loadQuotaContext?.(edit.id).catch(() => undefined);
+        if (!context || (context.enforceChildQuota && context.childQuotaSum == null)) {
+          saveError.value = ErrorAlert.failedToValidateMessage("project quotas");
+          return;
+        }
+        if (context.enforceChildQuota && context.childQuotaSum != null && edit.quota < context.childQuotaSum) {
+          saveError.value = "Guaranteed GPUs cannot be below the child project quota sum.";
+          return;
+        }
       }
     }
     const pool = await saver.save(draft.value);
     saving.value = false;
     emit("saving", false);
-    emit("saved", pool, destination);
-  } catch (error) {
+    markNodePoolStepComplete(pool.id, "scheduling");
+    return pool;
+  } catch {
     if (saver.savedPool) {
       needsSavedRefresh.value = true;
       emit("pool-saved", saver.savedPool);
     }
-    saveError.value =
-      (saver.poolSettingsSaved && saver.resetPending
-        ? "Pool settings were saved. Retry to finish initializing weights for departments and projects. "
-        : saver.poolSettingsSaved
-          ? "Pool settings were saved, but some department changes remain unsaved. "
-          : saver.savedPool
-            ? "Current pool settings were not saved. Some changes were saved in an earlier attempt. "
-            : "") + extractErrorMessages(error, "Could not save scheduling.").join("; ");
+    saveError.value = saver.poolSettingsSaved
+      ? "Pool settings were saved, but some department changes remain unsaved."
+      : ErrorAlert.failedUpdateMessage("scheduling settings");
   } finally {
     saving.value = false;
     emit("saving", false);

@@ -45,6 +45,8 @@ import { Phase } from '../../../../../modules/api/apis/workloadsApi/generated/mo
 import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrudUtils';
 import { DepartmentPageV2 } from '../../../../../modules/ui/runaiV2/pages/DepartmentPageV2';
 import { ProjectPageV2 } from '../../../../../modules/ui/runaiV2/pages/ProjectPageV2';
+import { skipPlaywrightTest } from '../../../../../modules/helpers/utils/SkippedTestUtils';
+import { TestInfo } from '@playwright/test';
 
 test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.resource.nodepools} ${tags.teams.loong}, debugTags: ${DEBUG_TAGS.SYSTEM_LOGS}`, () => {
     supportedFrom(SupportedVersions.V2_18)(function () {
@@ -337,8 +339,11 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     nodePoolList: nodePoolList,
                     nodeAffinity: nodeAffinity,
                     envTemplate: envTemplate,
-                    computeTemplate: computeTemplate
+                    computeTemplate: computeTemplate,
+                    preemptibility: 'Preemptible'
                 });
+                // Preserve cleanup targets if a later submission or status wait fails.
+                currentWorkloadNames.push(workloadName);
                 logger.info(`Submitted ${i + 1} of ${count} workload ${workloadName}`);
             }
             for (const name of workloadNames) {
@@ -490,6 +495,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Fill node pool with workloads', async () => {
@@ -526,6 +532,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Fill node pool with workloads', async () => {
@@ -576,7 +583,6 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
         test('T4060005: Node pool with node affinity test', async function () {
             test.setTimeout(300 * 1000);
             videoName = 'T4060005-nodepool-node-affinity';
-            let workloadNames: string[] = [];
             const NODE_AFFINITY_LABEL_KEY = TEST_NODE_AFFINITY_LABEL_KEY;
             const NODE_AFFINITY_LABEL_VALUE = 'nodepooltest';
             const WORKLOAD_COUNT = 3;
@@ -603,6 +609,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     TEST_NODE_POOL_LABEL_KEY,
                     TEST_NODE_POOL_LABEL_VALUE
                 );
+                await waitUtils.waitForNodeLabel(TEST_NODE_POOL_LABEL_KEY, TEST_NODE_POOL_LABEL_VALUE);
             });
 
             await test.step('Add node affinity label for one of the 2 nodes', async () => {
@@ -631,7 +638,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                 await loginAsUser(authPage, loginUi, flowRootState.users.l1_researcher);
                 await workloadPage.navigateToWorkloads();
 
-                workloadNames = await createAndWaitWorkloads(
+                currentWorkloadNames = await createAndWaitWorkloads(
                     hybridForm,
                     workloadPage,
                     WORKLOAD_COUNT,
@@ -645,7 +652,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
 
             await test.step('Check that all workloads are running on the node with affinity', async () => {
                 logger.info('Verifying all workloads run on the node with affinity label');
-                for (const workloadName of workloadNames) {
+                for (const workloadName of currentWorkloadNames) {
                     const nodeName = await workloadUtils.getNodeNameByJob(namespace, {
                         name: workloadName
                     } as any);
@@ -655,7 +662,13 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             });
         });
 
-        test('T4060000: Department node pool priority', async function () {
+        test('T4060000: Department node pool priority', async function ({}, testInfo: TestInfo) {
+            skipPlaywrightTest(
+                test,
+                testInfo,
+                'Creates its department and project through the V2 form steps, which the V3 forms replace'
+            );
+
             test.setTimeout(300 * 1000);
             videoName = 'nodepool-department-priority';
 
@@ -666,6 +679,9 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             let priorityNamespace: string;
             const customLabelKey = 'nodepool1';
             const customLabelValue = 'nptest1';
+            const workloadCount = 3;
+            // createAndWaitWorkloads uses the two-gpus compute template by default.
+            const gpuQuota = workloadCount * 2;
 
             await test.step('Setup: Label worker node for node pool affinity', async () => {
                 const nodes = await nodeUtils.getAllNodes();
@@ -673,9 +689,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                 expect(workerNodeName).not.toBeUndefined();
 
                 await kubeCli.labelNode(workerNodeName, customLabelKey, customLabelValue);
-
-                const nodeLabels = await kubeCli.getNodeLabels(workerNodeName);
-                expect(nodeLabels[customLabelKey]).toBe(customLabelValue);
+                await waitUtils.waitForNodeLabel(customLabelKey, customLabelValue);
             });
 
             try {
@@ -692,6 +706,16 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     };
                     await nodePoolPage.createBasicNodePool(nodePoolRequest);
                     expect(await nodePoolPage.isTableIncludeNodePool(nodePoolName)).toBe(true);
+                    await nodePoolUtils.waitForNodePoolCrdProperty(
+                        nodePoolName,
+                        'status',
+                        (status) =>
+                            status?.phase === NodePool.StatusEnum.Ready &&
+                            status.nodes?.some(
+                                (node) =>
+                                    node.name === workerNodeName && node.status === NodePool.StatusEnum.Ready
+                            )
+                    );
 
                     const createdNodePool = (await waitUtils.waitForObject(
                         async () => {
@@ -713,7 +737,9 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     const departmentName = objectGenerator.generateNameByPrefix('dept-priority');
 
                     await departmentPage.goToPage();
-                    await departmentPage.createDepartment(departmentName, undefined, [{ [nodePoolName]: 3 }]);
+                    await departmentPage.createDepartment(departmentName, undefined, [
+                        { [nodePoolName]: gpuQuota }
+                    ]);
 
                     createdDepartment = (await waitUtils.waitForObject(
                         async () => {
@@ -736,7 +762,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     await projectPage.createProject(
                         priorityProjectName,
                         undefined,
-                        [{ [nodePoolName]: 3 }],
+                        [{ [nodePoolName]: gpuQuota }],
                         undefined,
                         undefined,
                         undefined,
@@ -767,7 +793,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     currentWorkloadNames = await createAndWaitWorkloads(
                         hybridForm,
                         workloadPage,
-                        3,
+                        workloadCount,
                         [nodePoolName],
                         priorityProjectName,
                         flowRootState.cluster.name,

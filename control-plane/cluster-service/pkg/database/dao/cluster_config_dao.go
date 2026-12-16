@@ -19,7 +19,14 @@ import (
 	"github.com/google/uuid"
 )
 
-func GetClusterConfigByClusterId(ctx context.Context, tenantId int32, clusterIdStr string) (*models.ClusterConfig, error) {
+type ClusterConfigDao struct {
+}
+
+func NewClusterConfigDao() *ClusterConfigDao {
+	return &ClusterConfigDao{}
+}
+
+func (d *ClusterConfigDao) GetClusterConfigByClusterId(ctx context.Context, tenantId int32, clusterIdStr string) (*models.ClusterConfig, error) {
 	tx := runaidb.DB().WithContext(ctx)
 
 	clusterId, err := uuid.Parse(clusterIdStr)
@@ -43,7 +50,7 @@ func GetClusterConfigByClusterId(ctx context.Context, tenantId int32, clusterIdS
 	return cc, err
 }
 
-func SetClusterConfig(ctx context.Context, tenantId int32, clusterId string, clusterConfig *models.ClusterConfigData) (*models.ClusterConfig, error) {
+func (d *ClusterConfigDao) SetClusterConfig(ctx context.Context, tenantId int32, clusterId string, clusterConfig *models.ClusterConfigData) (*models.ClusterConfig, error) {
 	config := models.NewClusterConfig(tenantId, clusterId)
 	tx := runaidb.DB().WithContext(ctx).Begin().Clauses(clause.Locking{Strength: "SHARE"})
 	committed := false
@@ -68,7 +75,7 @@ func SetClusterConfig(ctx context.Context, tenantId int32, clusterId string, clu
 	return config, nil
 }
 
-func SetClusterConfigStatus(ctx context.Context, tenantId int32, clusterId string, clusterConfigStatus *models.ClusterConfigStatus) (*models.ClusterConfig, error) {
+func (d *ClusterConfigDao) SetClusterConfigStatus(ctx context.Context, tenantId int32, clusterId string, clusterConfigStatus *models.ClusterConfigStatus) (*models.ClusterConfig, error) {
 	// Invalidate cache when config status changes (dependency status like LWS/Knative)
 	defer invalidateClusterMetadataAndLog(ctx, tenantId, clusterId)
 
@@ -94,7 +101,7 @@ func SetClusterConfigStatus(ctx context.Context, tenantId int32, clusterId strin
 	return config, nil
 }
 
-func SetClusterUserConfig(ctx context.Context, tenantId int32, clusterId string, clusterUserConfig *models.ClusterUserConfigData) (*models.ClusterConfig, error) {
+func (d *ClusterConfigDao) SetClusterUserConfig(ctx context.Context, tenantId int32, clusterId string, clusterUserConfig *models.ClusterUserConfigData) (*models.ClusterConfig, error) {
 	existingConfigModel := models.NewClusterConfig(tenantId, clusterId)
 	tx := runaidb.DB().WithContext(ctx).Begin().Clauses(clause.Locking{Strength: "SHARE"})
 	committed := false
@@ -117,7 +124,7 @@ func SetClusterUserConfig(ctx context.Context, tenantId int32, clusterId string,
 	return existingConfigModel, nil
 }
 
-func DeleteClusterConfig(ctx context.Context, tenantId int32, clusterId string) error {
+func (d *ClusterConfigDao) DeleteClusterConfig(ctx context.Context, tenantId int32, clusterId string) error {
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)

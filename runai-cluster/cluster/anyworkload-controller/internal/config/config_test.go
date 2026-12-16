@@ -50,6 +50,21 @@ var _ = Describe("SnapshotEnabled", func() {
 	})
 })
 
+var _ = Describe("SnapshotSeccompProfileApplied", func() {
+	It("defaults to applied when the env is unset", func() {
+		Expect(rcpconfig.Register[*Config]()).To(Succeed())
+		Expect(rcpconfig.Get[*Config]().SnapshotSeccompProfileApplied).To(BeTrue(),
+			"an operator that does not report it must leave restore pods as they were")
+	})
+
+	It("is turned off by SNAPSHOT_SECCOMP_PROFILE_APPLIED=false", func() {
+		GinkgoT().Setenv("SNAPSHOT_SECCOMP_PROFILE_APPLIED", "false")
+
+		Expect(rcpconfig.Register[*Config]()).To(Succeed())
+		Expect(rcpconfig.Get[*Config]().SnapshotSeccompProfileApplied).To(BeFalse())
+	})
+})
+
 var _ = Describe("AgentNodeSelector", func() {
 	DescribeTable("parses the operator's comma-separated list",
 		func(raw string, expected map[string]string) {

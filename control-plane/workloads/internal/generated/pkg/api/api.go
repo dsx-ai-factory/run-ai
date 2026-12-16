@@ -186,9 +186,12 @@ type UnifiedAPIRouter interface {
 // The WorkflowsAPIRouter implementation should parse necessary information from the http request,
 // pass the data to a WorkflowsAPIServicer to perform the required actions, then write the service results to the http response.
 type WorkflowsAPIRouter interface {
+	UpdateWorkflowProgress(http.ResponseWriter, *http.Request)
 	CreateWorkflow(http.ResponseWriter, *http.Request)
 	GetWorkflow(http.ResponseWriter, *http.Request)
 	DeleteWorkflow(http.ResponseWriter, *http.Request)
+	GetWorkflowProgress(http.ResponseWriter, *http.Request)
+	SyncWorkflowProgress(http.ResponseWriter, *http.Request)
 }
 
 // WorkloadActionsAPIRouter defines the required methods for binding the api requests to a responses for the WorkloadActionsAPI
@@ -277,6 +280,8 @@ type WorkloadsAPIRouter interface {
 	DeleteWorkload(http.ResponseWriter, *http.Request)
 	PatchWorkloadPhase(http.ResponseWriter, *http.Request)
 	InternalPatchWorkloadPhase(http.ResponseWriter, *http.Request)
+	InternalGetManifestSnapshot(http.ResponseWriter, *http.Request)
+	InternalSaveManifestSnapshot(http.ResponseWriter, *http.Request)
 	CountWorkloads(http.ResponseWriter, *http.Request)
 	GetWorkloadsTelemetry(http.ResponseWriter, *http.Request)
 	GetInternalWorkloadsTelemetry(http.ResponseWriter, *http.Request)
@@ -487,9 +492,12 @@ type UnifiedAPIServicer interface {
 // while the service implementation can be ignored with the .openapi-generator-ignore file
 // and updated with the logic required for the API.
 type WorkflowsAPIServicer interface {
+	UpdateWorkflowProgress(context.Context, string, WorkflowProgressUpdateRequest) (ImplResponse, error)
 	CreateWorkflow(context.Context, WorkflowCreationRequest) (ImplResponse, error)
 	GetWorkflow(context.Context, string) (ImplResponse, error)
 	DeleteWorkflow(context.Context, string) (ImplResponse, error)
+	GetWorkflowProgress(context.Context, string, int32, int32) (ImplResponse, error)
+	SyncWorkflowProgress(context.Context, []WorkflowProgressSyncRequest) (ImplResponse, error)
 }
 
 // WorkloadActionsAPIServicer defines the api actions for the WorkloadActionsAPI service
@@ -582,6 +590,8 @@ type WorkloadsAPIServicer interface {
 	DeleteWorkload(context.Context, string) (ImplResponse, error)
 	PatchWorkloadPhase(context.Context, string, WorkloadPatchFields) (ImplResponse, error)
 	InternalPatchWorkloadPhase(context.Context, string, WorkloadPatchFields) (ImplResponse, error)
+	InternalGetManifestSnapshot(context.Context, string, int64) (ImplResponse, error)
+	InternalSaveManifestSnapshot(context.Context, string, int64, ManifestSnapshotRequest) (ImplResponse, error)
 	CountWorkloads(context.Context, bool, []string, string, bool) (ImplResponse, error)
 	GetWorkloadsTelemetry(context.Context, WorkloadTelemetryType, string, string, string, string, []string, []Phase, []string) (ImplResponse, error)
 	GetInternalWorkloadsTelemetry(context.Context, WorkloadTelemetryType, string, string, string, string, []string, []Phase, []string) (ImplResponse, error)

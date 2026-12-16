@@ -22,10 +22,10 @@ var _ MappedNullable = &WorkflowStorageRefInput{}
 
 // WorkflowStorageRefInput The outputs of another task that the task reads.
 type WorkflowStorageRefInput struct {
-	// The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
-	Group NullableString `json:"group,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	// The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
-	Task NullableString `json:"task,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+	Group NullableString `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	// The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
+	Task NullableString `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// The path of the folder in the task's container. (mandatory)
 	MountPath NullableString `json:"mountPath,omitempty" validate:"regexp=.*"`
 }

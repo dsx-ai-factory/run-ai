@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { createTestingPinia } from "@pinia/testing";
@@ -12,16 +14,18 @@ import NodePoolEdit from "../node-pool-edit/node-pool-edit.vue";
 import { NodePoolSchedulingStep as Step } from "@/components/node-pools/node-pool-scheduling-step";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
-import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
-import { GUARANTEED_QUOTA_CAPABILITIES, PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
+import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import { ForbiddenError, NotFoundError } from "@/models/http-response.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { ResourceType } from "@/swagger-models/authorization-client";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { useAppStore } from "@/stores/app.store";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
@@ -80,6 +84,20 @@ async function render(realStep = false, access?: "editor" | "pool-only") {
   });
   return { wrapper, router };
 }
+
+function findNotification(message: string) {
+  return Array.from(document.querySelectorAll(".q-notification")).find(
+    (notification) => notification.querySelector(".q-notification__message")?.textContent === message,
+  );
+}
+
+function dismissNotification(message: string) {
+  const buttons = findNotification(message)?.querySelectorAll("button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons?.[0].querySelector(".ph-x")).not.toBeNull();
+  buttons?.[0].click();
+}
+
 beforeEach(() => vi.clearAllMocks());
 describe("scheduling route", () => {
   it("discards edits in place while preserving filters, scroll and the settings panel", async () => {
@@ -89,7 +107,11 @@ describe("scheduling route", () => {
       await flushPromises();
       const reset = wrapper.get('[aid="reset-scheduling"]');
       expect(reset.text()).toBe("Reset");
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
+      await reset.trigger("click");
+      await flushPromises();
+      expect(wrapper.get('[aid="mode-proportional"]').attributes("aria-checked")).toBe("true");
+      expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       await wrapper.get('[aid="advanced-settings"]').trigger("click");
       const table = wrapper.get(".department-table-content").element;
       table.scrollTop = 120;
@@ -108,7 +130,7 @@ describe("scheduling route", () => {
       expect(wrapper.get(".department-table-content").element).toBe(table);
       expect(table.scrollTop).toBe(120);
       expect(wrapper.get('[aid="advanced-settings"]').attributes("aria-expanded")).toBe("true");
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
       expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
       expect(wrapper.get('[aid="mode-proportional"]').attributes("aria-checked")).toBe("true");
       expect(clusterService.patchNodepool).not.toHaveBeenCalled();
@@ -156,12 +178,12 @@ describe("scheduling route", () => {
       table.vm.$emit("edit", { id: "b", weight: 6 });
       await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
       await flushPromises();
-      expect(wrapper.text()).toContain("remain unsaved");
+      expect(findNotification("Pool settings were saved, but some department changes remain unsaved.")).toBeDefined();
       const reset = wrapper.get('[aid="reset-scheduling"]');
       vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Connection interrupted"));
       await reset.trigger("click");
       await flushPromises();
-      expect(wrapper.text()).toContain("Connection interrupted");
+      expect(findNotification("Scheduling settings couldn't be loaded")).toBeDefined();
       expect(table.props("draft").departments.b.weight).toBe(6);
       expect(reset.attributes("disabled")).toBeUndefined();
       await reset.trigger("click");
@@ -170,7 +192,7 @@ describe("scheduling route", () => {
       expect(table.props("settingsOpen")).toBe(true);
       expect(table.props("draft").departments).toEqual({});
       expect(table.props("rows").map((r) => r.resources.gpu?.overQuotaWeight)).toEqual([8, 2]);
-      expect(reset.attributes("disabled")).toBeDefined();
+      expect(reset.attributes("disabled")).toBeUndefined();
       expect(clusterService.patchNodepool).toHaveBeenCalledTimes(1);
       expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
       expect(await requestToLeave()).toBe(true);
@@ -198,6 +220,7 @@ describe("scheduling route", () => {
     expect(wrapper.find(".runai-default-loader").exists()).toBe(false);
     expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
     wrapper.unmount();
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
   });
 
   it.each(["loading", "error"])("allows header Close in the %s state", async (state) => {
@@ -247,7 +270,7 @@ describe("scheduling route", () => {
     wrapper.unmount();
   });
 
-  it("asks before leaving a dirty scheduling draft and navigates without saving on discard", async () => {
+  it("asks to save or discard a dirty draft on a stepper click, and navigates without saving on discard", async () => {
     vi.mocked(clusterService.getNodepool).mockResolvedValue(proportionalPool);
     const { wrapper, router } = await render(true, "editor");
     await flushPromises();
@@ -255,13 +278,14 @@ describe("scheduling route", () => {
     const topology = wrapper.get('[aid="wizard-step-item-topology"]');
     await topology.trigger("click");
     await flushPromises();
-    (document.querySelector('[aid="leave-page-modal-stay-btn"]') as HTMLButtonElement).click();
+    expect(document.querySelector('[aid="leave-page-modal-stay-btn"]')).toBeNull();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("update:model-value", false);
     await flushPromises();
     expect(router.currentRoute.value.fullPath).toBe("/node-pools/edit/one?stepName=scheduling");
     expect(wrapper.get('[aid="mode-guaranteed"]').attributes("aria-checked")).toBe("true");
     await topology.trigger("click");
     await flushPromises();
-    (document.querySelector('[aid="leave-page-modal-cancel-btn"]') as HTMLButtonElement).click();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
     await flushPromises();
     expect(router.currentRoute.value.query.stepName).toBe("topology");
     expect(clusterService.patchNodepool).not.toHaveBeenCalled();
@@ -315,19 +339,67 @@ describe("scheduling route", () => {
     wrapper.unmount();
   });
 
-  it("shows a load failure and retries without a stale screen", async () => {
-    vi.mocked(clusterService.getNodepool)
-      .mockRejectedValueOnce(new Error("Service unavailable"))
-      .mockResolvedValueOnce(pool);
+  it("lets a waiting guided tour continue once the pool has loaded, or ends it when the pool can't load", async () => {
+    vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+    const loaded = await render();
+    const tour = useGuidedTourStore();
+    tour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(tour.nodePoolSchedulingReady).toHaveBeenCalledWith("one");
+    loaded.wrapper.unmount();
+
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Service unavailable"));
+    const failed = await render();
+    const failedTour = useGuidedTourStore();
+    failedTour.awaitingNodePoolScheduling = true;
+    await flushPromises();
+    expect(failedTour.destroy).toHaveBeenCalled();
+    expect(failedTour.nodePoolSchedulingReady).not.toHaveBeenCalled();
+    dismissNotification("Node pool couldn't be loaded");
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
+    failed.wrapper.unmount();
+  });
+
+  it("dismisses a load failure without reloading or showing stale data", async () => {
+    vi.mocked(clusterService.getNodepool).mockRejectedValueOnce(new Error("Service unavailable"));
     const { wrapper } = await render();
     await flushPromises();
-    expect(wrapper.find('[role="alert"]').text()).toContain("Service unavailable");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.findComponent(Step).exists()).toBe(false);
-    await wrapper.get('[aid="retry-scheduling-pool"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.findComponent(Step).props("pool").id).toBe("one");
+    dismissNotification("Node pool couldn't be loaded");
+    await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
+    expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
+    expect(wrapper.findComponent(Step).exists()).toBe(false);
     wrapper.unmount();
   });
+
+  it.each(["node pool lookup", "permission evaluation"])(
+    "shows a dismiss-only notification when scheduling fails with a %s error",
+    async (failure) => {
+      const message =
+        failure === "node pool lookup" ? "Failed to retrieve node pools" : "Failed to evaluate subject test@example.com";
+      vi.mocked(clusterService.getNodepool).mockResolvedValue(pool);
+      const request =
+        failure === "node pool lookup"
+          ? orgUnitService.getDepartmentNodePoolResources
+          : permissionService.getPermittedScopesForAction;
+      vi.mocked(request).mockRejectedValueOnce(new Error(message));
+      const { wrapper } = await render(true, "editor");
+      try {
+        await flushPromises();
+        const notification = findNotification("Scheduling settings couldn't be loaded");
+        expect(notification).toBeDefined();
+        expect(notification?.textContent).not.toContain(message);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper.get('[aid="reset-scheduling"]').attributes("disabled")).toBeUndefined();
+        dismissNotification("Scheduling settings couldn't be loaded");
+        await vi.waitFor(() => expect(findNotification("Scheduling settings couldn't be loaded")).toBeUndefined());
+        expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
 
   it.each([new ForbiddenError(), new NotFoundError()])(
     "removes the saved editor when refreshing the same pool returns $statusCode",
@@ -340,17 +412,16 @@ describe("scheduling route", () => {
       wrapper.findComponent(Step).vm.$emit("refresh");
       await flushPromises();
       expect(wrapper.find('[aid="scheduling-save-close"]').exists()).toBe(false);
-      expect(wrapper.get('[role="alert"]').text()).toContain(error.message);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(useAppStore().setPageTitleOverride).toHaveBeenLastCalledWith(null);
 
-      await wrapper.get('[aid="retry-scheduling-pool"]').trigger("click");
-      await flushPromises();
-      expect(clusterService.getNodepool).toHaveBeenCalledTimes(3);
+      expect(clusterService.getNodepool).toHaveBeenCalledTimes(2);
       expect(clusterService.getNodepool).toHaveBeenLastCalledWith(pool.id);
-      expect(wrapper.get('[role="alert"]').text()).toContain(error.message);
+      expect(findNotification("Node pool couldn't be loaded")).toBeDefined();
       expect(wrapper.find('[aid="scheduling-save-close"]').exists()).toBe(false);
       expect(clusterService.updateNodepool).not.toHaveBeenCalled();
       wrapper.unmount();
+      await vi.waitFor(() => expect(findNotification("Node pool couldn't be loaded")).toBeUndefined());
     },
   );
 

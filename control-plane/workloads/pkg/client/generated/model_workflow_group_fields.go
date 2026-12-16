@@ -25,9 +25,9 @@ type WorkflowGroupFields struct {
 	// The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn't start.
 	DependsOn []*string `json:"dependsOn,omitempty"`
 	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
-	Leader NullableString `json:"leader,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	// The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
-	Name NullableString `json:"name,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	Leader NullableString `json:"leader,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+	Name NullableString `json:"name,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
 	NodePools         []string                  `json:"nodePools,omitempty"`
 	SynchronizedStart NullableSynchronizedStart `json:"synchronizedStart,omitempty"`

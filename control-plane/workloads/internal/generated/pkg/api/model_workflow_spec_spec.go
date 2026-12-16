@@ -64,10 +64,9 @@ type WorkflowSpecSpec struct {
 	Placement []WorkflowPlacementProfile `json:"placement,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Defines the workflow storage profiles.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Storage []WorkflowStorageProfile `json:"storage,omitempty"`
-	Storage []WorkflowStorageProfile `json:"storage,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
+	//Storage *WorkflowStorageProfile `json:"storage,omitempty"`
+	Storage *WorkflowStorageProfile `json:"storage,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
@@ -88,8 +87,8 @@ func AssertWorkflowSpecSpecRequired(obj WorkflowSpecSpec) error {
 			return err
 		}
 	}
-	for _, el := range obj.Storage {
-		if err := AssertWorkflowStorageProfileRequired(el); err != nil {
+	if obj.Storage != nil {
+		if err := AssertWorkflowStorageProfileRequired(*obj.Storage); err != nil {
 			return err
 		}
 	}
@@ -170,15 +169,12 @@ func AssertWorkflowSpecSpecConstraints(obj WorkflowSpecSpec) error {
 		}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if maxItemsErr := runaihttp.AssertMaxItems(obj.Storage, "Storage", 100); maxItemsErr != nil {
-		return &ParsingError{Param: "Storage", Err: maxItemsErr}
-	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
-	for _, el := range obj.Storage {
-		if err := AssertWorkflowStorageProfileConstraints(el); err != nil {
+	if obj.Storage != nil {
+		if err := AssertWorkflowStorageProfileConstraints(*obj.Storage); err != nil {
 			return err
 		}
 	}

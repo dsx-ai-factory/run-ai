@@ -1,0 +1,4 @@
+type: string
+nullable: true
+description: The name of the node that the pod of a task runs on.
+maxLength: 253

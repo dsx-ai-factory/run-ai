@@ -937,6 +937,24 @@ var _ = Describe("WorkloadRunnerController", Serial, Ordered, func() {
 						Value:     nil,
 					}))
 			})
+
+			It("records the generation of the spec it reconciled", func() {
+				before := &dromosv1alpha1.WorkloadRunner{}
+				Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), before)).To(Succeed())
+				jobset := newJobSet(workloadName)
+				jobset.Spec.ReplicatedJobs[0].Replicas = int32(2)
+				Eventually(func() error { return updateAttachedResource(k8sClient, runnerName, jobset) }, timeout, interval).Should(Succeed())
+
+				Eventually(func(g Gomega) {
+					current := &dromosv1alpha1.WorkloadRunner{}
+					g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+					g.Expect(current.Generation).To(BeNumerically(">", before.Generation))
+					condition := meta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+					g.Expect(condition).NotTo(BeNil())
+					g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+					g.Expect(condition.ObservedGeneration).To(Equal(current.Generation))
+				}, timeout, interval).Should(Succeed())
+			})
 		})
 	})
 })

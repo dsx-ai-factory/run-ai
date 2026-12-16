@@ -13,6 +13,7 @@ get:
   parameters:
     - $ref: "../../parameters/NodepoolIdQuery.yaml"
     - $ref: "../../parameters/DepartmentNodePoolResourcesSumFilterBy.yaml"
+    - $ref: "../../parameters/NodePoolResourcesSumGroupBy.yaml"
   responses:
     200:
       description: ok

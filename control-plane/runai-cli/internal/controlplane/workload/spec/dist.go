@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api"
@@ -19,6 +20,8 @@ import (
 	nodes "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/node"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/utils/ptr"
 )
 
@@ -112,28 +115,71 @@ func GenerateMasterSpec(gs *GeneralSpec, ctx context.Context, clusterId string, 
 	if err != nil {
 		return nil, err
 	}
+	// The CLI's shared placement flags describe the workers. A dedicated
+	// CPU-only master, including the MPI launcher, needs no accelerator.
+	if gs.framework == api.MPI || requestsZeroGPUs(&gs.fullSpec) {
+		gs.fullSpec.UnsetGpuType()
+		gs.fullSpec.UnsetAccelerator()
+	}
 	return generateMasterSpec(&gs.fullSpec)
 }
 
-func GenerateWorkerSpec(gs *GeneralSpec, ctx context.Context, clusterId string, nodesService *nodes.BackendNodeService) (*openapi.DistributedSpecSpec, error) {
-	// Preserve original flags so worker-specific overrides don't leak back
-	originalFlags := gs.flags
-	restoreFlags := func() {
-		gs.flags = originalFlags
+// An omitted size may come from a template or policy. Only discard inherited
+// placement when the role's effective compute explicitly asks for zero GPUs.
+func requestsZeroGPUs(spec *GeneralFullSpec) bool {
+	compute := spec.Compute.Get()
+	if compute == nil || (!compute.HasGpuDevicesRequest() && !compute.HasGpuPortionRequest() && !compute.HasGpuMemoryPortionRequest()) {
+		return false
 	}
+	if compute.GetGpuDevicesRequest() > 0 || compute.GetGpuPortionRequest() > 0 || compute.GetGpuMemoryPortionRequest() > 0 || compute.GetGpuMemoryRequest() != "" {
+		return false
+	}
+	resourceName := clusterconstants.NvidiaGpuResourceName
+	if selected := spec.Accelerator.Get(); selected != nil && selected.ResourceName.Get() != nil {
+		resourceName = selected.GetResourceName()
+	}
+	for _, extended := range compute.ExtendedResources {
+		if extended.GetResource() == resourceName && !extended.GetExclude() {
+			quantity, err := resource.ParseQuantity(extended.GetQuantity())
+			if err == nil && quantity.Sign() > 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
 
-	updateWorkerFlags(gs, gs.flags.DistributedInference.WorkerAsLeader)
+func GenerateWorkerSpec(gs *GeneralSpec, ctx context.Context, clusterId string, nodesService *nodes.BackendNodeService) (*openapi.DistributedSpecSpec, error) {
+	originalFlags := gs.flags
+	defer func() { gs.flags = originalFlags }()
+	inherit := gs.flags.DistributedInference.WorkerAsLeader
+	updateWorkerFlags(gs, inherit)
 
-	err := gs.generateSpec(ctx, clusterId, nodesService)
-	if err != nil {
-		restoreFlags()
+	if err := gs.generateSpec(ctx, clusterId, nodesService); err != nil {
 		return nil, err
 	}
-
+	cpuOnly := requestsZeroGPUs(&gs.fullSpec)
+	if !inherit || cpuOnly {
+		gs.fullSpec.UnsetGpuType()
+		gs.fullSpec.UnsetAccelerator()
+	}
+	devices := originalFlags.Compute.WorkerGpuDevicesRequest.Get()
+	if devices != nil && *devices == 0 && cpuOnly && gs.GetTemplateName() != "" &&
+		!inheritsFractionalGPU(gs.fullSpec.Compute.Get(), gs.templateWorkerCompute) {
+		// The API merges template fields before resolving "any". Omitting
+		// gpuType here would restore the template's model on a CPU worker.
+		gs.fullSpec.SetGpuType("any")
+	}
 	workerSpec := gs.fullSpec.DistributedSpecSpec
-	restoreFlags()
-
 	return &workerSpec, nil
+}
+
+// The API merges individual compute fields, so a zero device count can
+// coexist with a fractional GPU request inherited from the worker template.
+func inheritsFractionalGPU(override, template *openapi.WorkspaceSpecSpecAllOfCompute) bool {
+	return !override.HasGpuMemoryPortionRequest() && template.GetGpuMemoryPortionRequest() > 0 ||
+		!override.HasGpuPortionRequest() && template.GetGpuPortionRequest() > 0 ||
+		!override.HasGpuMemoryRequest() && template.GetGpuMemoryRequest() != ""
 }
 
 func updateWorkerSpec(gs *GeneralSpec) error {
@@ -361,26 +407,7 @@ func updateWorkerFlags(gs *GeneralSpec, workerAsLeader bool) {
 		container.CreateHomeDir = container.WorkerCreateHomeDir
 	}
 
-	if compute.WorkerGpuDevicesRequest.IsSet() && *compute.WorkerGpuDevicesRequest.Get() > 0 {
-		compute.GpuDeviceRequest.Set(compute.WorkerGpuDevicesRequest.Get())
-	}
-	if compute.WorkerGpuPortionRequest.IsSet() && *compute.WorkerGpuPortionRequest.Get() > 0 || compute.WorkerGpuMemoryPortionRequest.IsSet() {
-		compute.GpuPortionRequest = compute.WorkerGpuPortionRequest
-		compute.GpuMemoryPortionRequest = compute.WorkerGpuMemoryPortionRequest
-	}
-	if compute.WorkerGpuPortionLimit.IsSet() && *compute.WorkerGpuPortionLimit.Get() > 0 || compute.WorkerGpuMemoryPortionLimit.IsSet() {
-		compute.GpuPortionLimit = compute.WorkerGpuPortionLimit
-		compute.GpuMemoryPortionLimit = compute.WorkerGpuMemoryPortionLimit
-	}
-	if compute.WorkerGpuComputeMode != "" {
-		compute.GpuComputeMode = compute.WorkerGpuComputeMode
-	}
-	if compute.WorkerGpuMemoryRequest != "" {
-		compute.GpuMemoryRequest = compute.WorkerGpuMemoryRequest
-	}
-	if compute.WorkerGpuMemoryLimit != "" {
-		compute.GpuMemoryLimit = compute.WorkerGpuMemoryLimit
-	}
+	updateWorkerGPUFlags(compute, workerAsLeader, gs.flags.Scheduling.Accelerator)
 	if compute.WorkerCpuCoreRequest.IsSet() && *compute.WorkerCpuCoreRequest.Get() > 0 {
 		compute.CpuCoreRequest.Set(compute.WorkerCpuCoreRequest.Get())
 	}
@@ -393,10 +420,6 @@ func updateWorkerFlags(gs *GeneralSpec, workerAsLeader bool) {
 	if compute.WorkerCpuMemoryLimit != "" {
 		compute.CpuMemoryLimit = compute.WorkerCpuMemoryLimit
 	}
-	if len(compute.WorkerExtendedResources) > 0 {
-		compute.ExtendedResources = compute.WorkerExtendedResources
-	}
-
 	if len(storage.WorkerExistingPvc) > 0 {
 		storage.ExistingPvc = storage.WorkerExistingPvc
 	}
@@ -465,6 +488,39 @@ func updateWorkerFlags(gs *GeneralSpec, workerAsLeader bool) {
 	}
 }
 
+func updateWorkerGPUFlags(compute *submit.Compute, workerAsLeader bool, accelerator string) {
+	devices := compute.WorkerGpuDevicesRequest.Get()
+	// An explicit zero replaces the leader's GPU sizing. The worker can still
+	// request its own fractional GPU, memory, or extended resource.
+	inheritGPU := workerAsLeader && (devices == nil || *devices > 0)
+	if !inheritGPU {
+		compute.GpuRequestType = ""
+	}
+	if !inheritGPU || devices != nil {
+		compute.GpuDeviceRequest = compute.WorkerGpuDevicesRequest
+	}
+	if !inheritGPU || convutils.Deref(compute.WorkerGpuPortionRequest.Get(), 0) > 0 || compute.WorkerGpuMemoryPortionRequest.IsSet() {
+		compute.GpuPortionRequest = compute.WorkerGpuPortionRequest
+		compute.GpuMemoryPortionRequest = compute.WorkerGpuMemoryPortionRequest
+	}
+	if !inheritGPU || convutils.Deref(compute.WorkerGpuPortionLimit.Get(), 0) > 0 || compute.WorkerGpuMemoryPortionLimit.IsSet() {
+		compute.GpuPortionLimit = compute.WorkerGpuPortionLimit
+		compute.GpuMemoryPortionLimit = compute.WorkerGpuMemoryPortionLimit
+	}
+	compute.GpuComputeMode = overrideOrClear(compute.GpuComputeMode, compute.WorkerGpuComputeMode, inheritGPU)
+	compute.GpuMemoryRequest = overrideOrClear(compute.GpuMemoryRequest, compute.WorkerGpuMemoryRequest, inheritGPU)
+	compute.GpuMemoryLimit = overrideOrClear(compute.GpuMemoryLimit, compute.WorkerGpuMemoryLimit, inheritGPU)
+
+	if len(compute.WorkerExtendedResources) > 0 {
+		compute.ExtendedResources = compute.WorkerExtendedResources
+	} else if !inheritGPU {
+		compute.ExtendedResources = slices.DeleteFunc(slices.Clone(compute.ExtendedResources), func(entry string) bool {
+			name, _, _ := strings.Cut(entry, "=")
+			return name == clusterconstants.NvidiaGpuResourceName || name == accelerator
+		})
+	}
+}
+
 func generateMasterSpec(gs *GeneralFullSpec) (*openapi.MasterSpec, error) {
 	masterSpec := openapi.MasterSpec{}
 	bytes, err := json.Marshal(gs)
@@ -530,7 +586,7 @@ func uniqueWorkerSpecRequired(gf *GeneralFlags) bool {
 	if gf.Compute.WorkerGpuMemoryPortionRequest.IsSet() ||
 		gf.Compute.WorkerGpuMemoryPortionLimit.IsSet() ||
 		gf.Compute.WorkerGpuComputeMode != "" ||
-		gf.Compute.WorkerGpuDevicesRequest.IsSet() && *gf.Compute.WorkerGpuDevicesRequest.Get() > 0 ||
+		gf.Compute.WorkerGpuDevicesRequest.IsSet() ||
 		gf.Compute.WorkerGpuPortionRequest.IsSet() && *gf.Compute.WorkerGpuPortionRequest.Get() > 0 ||
 		gf.Compute.WorkerGpuPortionLimit.IsSet() && *gf.Compute.WorkerGpuPortionLimit.Get() > 0 ||
 		gf.Compute.WorkerGpuMemoryRequest != "" ||

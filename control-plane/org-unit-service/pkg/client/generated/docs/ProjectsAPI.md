@@ -1324,7 +1324,7 @@ Name | Type | Description  | Notes
 
 ## SumProjectNodePoolResources
 
-> SumResponse SumProjectNodePoolResources(ctx).NodepoolId(nodepoolId).FilterBy(filterBy).Execute()
+> SumResponse SumProjectNodePoolResources(ctx).NodepoolId(nodepoolId).FilterBy(filterBy).GroupBy(groupBy).Execute()
 
 sum projects node pool resources
 
@@ -1345,10 +1345,11 @@ import (
 func main() {
 	nodepoolId := "17" // string | The unique id identifying the Node Pool.
 	filterBy := []string{"Inner_example"} // []string | Filter results by a parameter. Use the format field-name operator value. Operators are == Equals, != Not equals, <= Less than or equal, >= Greater than or equal, =@ contains, !@ Does not contains, =^ Starts with and =$ Ends with. Dates are in ISO 8601 timestamp format and available for operators ==, !=, <= and >=. (optional)
+	groupBy := "groupBy_example" // string | Also return the sums for each rank, in `ranks`. (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ProjectsAPI.SumProjectNodePoolResources(context.Background()).NodepoolId(nodepoolId).FilterBy(filterBy).Execute()
+	resp, r, err := apiClient.ProjectsAPI.SumProjectNodePoolResources(context.Background()).NodepoolId(nodepoolId).FilterBy(filterBy).GroupBy(groupBy).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `ProjectsAPI.SumProjectNodePoolResources``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -1371,6 +1372,7 @@ Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **nodepoolId** | **string** | The unique id identifying the Node Pool. | 
  **filterBy** | **[]string** | Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;. | 
+ **groupBy** | **string** | Also return the sums for each rank, in &#x60;ranks&#x60;. | 
 
 ### Return type
 

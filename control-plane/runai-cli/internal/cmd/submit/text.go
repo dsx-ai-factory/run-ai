@@ -26,6 +26,12 @@ Command and Arguments:
 - Note: If both --arguments and -- are used, positional args (--) take precedence
 - Use --worker-command and --worker-arguments to override worker's command/args`
 
+	gpuModelExample = `
+
+# Request a specific GPU model when submitting a template
+# If the selected pools do not report the model, submission still succeeds with a warning.
+runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name> -g 1 --gpu-type <model>`
+
 	BaseExampleMsg = `# Submit a workload
 runai {{.CommandType}} submit <workload-name> -p <project-name> -i ubuntu
 
@@ -33,7 +39,7 @@ runai {{.CommandType}} submit <workload-name> -p <project-name> -i ubuntu
 runai {{.CommandType}} submit <workload-name> -p <project-name> -i ubuntu -- ls -la
 
 # Submit a workload with a template
-runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>
+runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>` + gpuModelExample + `
 
 # Submit a workload with an environment asset
 runai {{.CommandType}} submit <workload-name> -p <project-name> --environment <environment-asset-name>
@@ -58,7 +64,7 @@ runai {{.CommandType}} submit <workload-name> -p <project-name> -i ghcr.io/knati
 runai {{.CommandType}} submit <workload-name> -p <project-name> -i vllm/vllm-openai:latest --gpu-devices-request 1 --serving-port=8000 -- --model Qwen/Qwen3-0.6B
 
 # Submit a workload with a template
-runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>
+runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>` + gpuModelExample + `
 
 # Submit a workload with an asset
 runai {{.CommandType}} submit <workload-name> -p <project-name> --environment <environment-asset-name>
@@ -75,7 +81,7 @@ runai {{.CommandType}} submit <workload-name> -p <project-name> -i ghcr.io/knati
 runai {{.CommandType}} submit <workload-name> -p <project-name> -i tiangolo/uvicorn-gunicorn-fastapi:python3.9 --replicas 2 --workers 3 -g 1 --serving-port 80
 
 # Submit a workload with a template
-runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>
+runai {{.CommandType}} submit <workload-name> -p <project-name> --template <template-name>` + gpuModelExample + `
 
 # Submit a workload where workers inherit leader settings but override specific fields
 runai {{.CommandType}} submit <workload-name> -p <project-name> -i tiangolo/uvicorn-gunicorn-fastapi:python3.9 \

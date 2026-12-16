@@ -32,6 +32,12 @@ type WorkloadV2MetadataAutoFill struct {
 	Id string `json:"id" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//UpdateCount int64 `json:"updateCount,omitempty"`
+	UpdateCount int64 `json:"updateCount,omitempty" gorm:"not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Gvk Gvk `json:"gvk"`
 	Gvk Gvk `json:"gvk" gorm:"serializer:json; type:jsonb;not null;"`
@@ -133,6 +139,11 @@ func AssertWorkloadV2MetadataAutoFillRequired(obj WorkloadV2MetadataAutoFill) er
 
 // AssertWorkloadV2MetadataAutoFillConstraints checks if the values respects the defined constraints
 func AssertWorkloadV2MetadataAutoFillConstraints(obj WorkloadV2MetadataAutoFill) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

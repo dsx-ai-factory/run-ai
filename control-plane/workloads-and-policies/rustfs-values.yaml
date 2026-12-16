@@ -1,0 +1,18 @@
+fullnameOverride: s3
+mode:
+  standalone:
+    enabled: true
+    strategy:
+      type: Recreate
+  distributed:
+    enabled: false
+secret:
+  existingSecret: s3-root-credentials
+ingress:
+  enabled: false
+storageclass:
+  name: ""            # the cluster's default StorageClass
+  dataStorageSize: 10Gi
+config:
+  rustfs:
+    obs_log_directory: ""

@@ -1,7 +1,7 @@
-description: The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+description: The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
 type: string
 minLength: 1
 maxLength: 63
 example: hil
 nullable: true
-pattern: "^[a-z][-a-z0-9]{0,62}$"
+pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"

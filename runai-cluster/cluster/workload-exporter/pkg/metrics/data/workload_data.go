@@ -18,6 +18,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"slices"
+	"sort"
 )
 
 const (
@@ -38,6 +40,10 @@ func GetWorkloadId(workloadUid types.UID, annotations map[string]string) string 
 	return topowner.GetRunaiWorkloadId(workloadUid, annotations)
 }
 
+// GetNodePoolOfWorkload returns the node pool a workload is reported under.
+// The pod list is unordered, and a distributed workload can have GPU-less pods (e.g. a master)
+// in a different pool than its GPU workers. So the pool is taken from a GPU-requesting pod
+// (any pod if none request GPUs), choosing by pod name to keep the result stable.
 func GetNodePoolOfWorkload(ctx context.Context,
 	podsOfWorkload []corev1.Pod,
 	readerClient client.Reader) (string, error) {
@@ -45,8 +51,18 @@ func GetNodePoolOfWorkload(ctx context.Context,
 		return "", nil
 	}
 
-	podDetailedPhase := GetPodDetailedPhase(&podsOfWorkload[0])
-	return GetNodePoolOfPod(ctx, &podsOfWorkload[0], podDetailedPhase, readerClient)
+	pods := slices.Clone(podsOfWorkload)
+	sort.Slice(pods, func(i, j int) bool { return pods[i].Name < pods[j].Name })
+
+	chosen := &pods[0]
+	for i := range pods {
+		if requests, _ := GetPodResources(&pods[i]); requests.Gpus > 0 || requests.GpuMemoryMegaBytes > 0 {
+			chosen = &pods[i]
+			break
+		}
+	}
+
+	return GetNodePoolOfPod(ctx, chosen, GetPodDetailedPhase(chosen), readerClient)
 }
 
 func getWorkloadTypeFromPodGroups(ctx context.Context, podGroupsOfWorkload []*kaiv2alpha2.PodGroup,

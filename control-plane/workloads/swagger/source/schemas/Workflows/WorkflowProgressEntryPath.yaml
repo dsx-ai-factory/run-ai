@@ -1,0 +1,7 @@
+type: string
+description: >
+  The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot,
+  such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no
+  attempt yet has no index in its path, such as train.worker.
+example: train(1).worker
+maxLength: 512

@@ -33,20 +33,10 @@ import (
 
 const (
 	DefaultResourceRank      = models.DefaultResourceRank
-	DefaultResourceRankValue = 100
+	DefaultResourceRankValue = models.DefaultResourceRankValue
 )
 
-var RankValuesMap = map[string]int32{
-	"Highest":    255,
-	"VeryHigh":   240,
-	"High":       210,
-	"MediumHigh": 180,
-	"Medium":     150,
-	"MediumLow":  DefaultResourceRankValue,
-	"Low":        50,
-	"VeryLow":    20,
-	"Lowest":     1,
-}
+var RankValuesMap = models.RankValues
 
 type OrgUnitApiService struct {
 	AuthorizationClient   authorization_client.IAuthorizationClient

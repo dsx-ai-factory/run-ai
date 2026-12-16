@@ -461,11 +461,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	if anyWorkloadSubmission != nil {
-		if submissionErr := sendSubmissionToWorkloadMgr(ctx, params, anyWorkloadSubmission); submissionErr != nil {
+		updateCount, submissionErr := sendSubmissionToWorkloadMgr(ctx, params, anyWorkloadSubmission)
+		if submissionErr != nil {
 			return submissionErr
 		}
 		sanitizeSegmentedNativeResponse(responseSpec, responseMasterSpec, segmentResponseState)
-		persistWorkloadV2Snapshot(ctx, wc)
+		persistWorkloadV2Snapshot(ctx, wc, updateCount)
 		return nil
 	}
 
@@ -567,12 +568,13 @@ func assignWorkloadIdentity(ctx context.Context, params *createWorkloadParams, t
 	return nil
 }
 
-func persistWorkloadV2Snapshot(ctx context.Context, wc *workloadContext) {
+func persistWorkloadV2Snapshot(ctx context.Context, wc *workloadContext, updateCount int64) {
 	if wc == nil || wc.create == nil || wc.create.createParams == nil || wc.create.createParams.Response.Spec == nil {
 		return
 	}
 
 	snapshot := NewWorkloadV2SnapshotFromWorkloadParams(wc.create.createParams, wc.create.assetsMapping, wc.create.namespace)
+	snapshot.UpdateCount = updateCount
 	// Note: Failing to persist the V2 workload snapshot here does not block or impact the main workload creation flow;
 	// the error is logged but not returned. However, it may have downstream impact: users who later attempt to make
 	// a copy of this V2 workload will rely on the snapshot's existence. If snapshot persistence fails, subsequent copy

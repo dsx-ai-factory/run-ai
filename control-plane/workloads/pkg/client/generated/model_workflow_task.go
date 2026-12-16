@@ -41,8 +41,8 @@ type WorkflowTask struct {
 	ImagePullSecrets []ImagePullSecret `json:"imagePullSecrets,omitempty"`
 	// Set of labels to populate into the container running the workload.
 	Labels []Label `json:"labels,omitempty"`
-	// The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
-	Name NullableString `json:"name,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	// The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
+	Name NullableString `json:"name,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
 	PlacementRef NullableString                         `json:"placementRef,omitempty" validate:"regexp=.*"`
 	Probes       NullableProbes                         `json:"probes,omitempty"`

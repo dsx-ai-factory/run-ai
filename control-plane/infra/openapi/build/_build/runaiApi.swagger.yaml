@@ -899,6 +899,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
+        - $ref: '#/components/parameters/ClusterInstallationType'
       responses:
         '200':
           description: Executed successfully.
@@ -906,6 +907,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -10846,7 +10849,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400.
       tags:
         - Workloads V2
       parameters:
@@ -10864,12 +10867,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -13271,6 +13278,10 @@ components:
           nullable: true
           description: indicates if Gateway API HTTPRoute resources should be created for workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -14661,6 +14672,16 @@ components:
         - cloud.provider.com/topology-block
         - cloud.provider.com/topology-rack
         - kubernetes.io/hostname
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -14671,6 +14692,8 @@ components:
       properties:
         installationStr:
           type: string
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
         repositoryName:
           type: string
         chartRepoURL:
@@ -17789,6 +17812,13 @@ components:
         - portion
         - memory
       nullable: true
+    ComputeAssetGpuType:
+      description: Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string "any" is reserved and rejected.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
       type: boolean
@@ -17824,6 +17854,8 @@ components:
           $ref: '#/components/schemas/GpuPortionRequest'
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          $ref: '#/components/schemas/ComputeAssetGpuType'
         largeShmRequest:
           $ref: '#/components/schemas/LargeShmRequest'
       type: object
@@ -30136,7 +30168,19 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: |
+        Specify which metric data to request.
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens.
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period.
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -30175,6 +30219,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -31309,13 +31361,13 @@ components:
           $ref: '#/components/schemas/PriorityClass'
       type: object
     GroupName:
-      description: The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+      description: The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
       type: string
       minLength: 1
       maxLength: 63
       example: hil
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     GroupDependsOn:
       description: The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn't start.
       type: array
@@ -31332,7 +31384,7 @@ components:
       maxLength: 63
       example: train
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     SynchronizedStartPort:
       description: The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
       type: integer
@@ -31385,13 +31437,13 @@ components:
       nullable: true
       pattern: .*
     TaskName:
-      description: The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group's name.
+      description: The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
       type: string
       minLength: 1
       maxLength: 63
       example: train
       nullable: true
-      pattern: ^[a-z][-a-z0-9]{0,62}$
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     TaskRetryLimit:
       description: The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
       type: integer
@@ -31478,8 +31530,8 @@ components:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
           nullable: true
-        outputs:
-          description: The folder in which the task writes its outputs. Its files are kept in the storage, in a folder of the task's own.
+        output:
+          description: The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
           properties:
             mountPath:
               $ref: '#/components/schemas/WorkflowS3MountPath'
@@ -31700,12 +31752,6 @@ components:
         s3:
           $ref: '#/components/schemas/WorkflowS3Items'
       type: object
-    WorkflowStorageProfiles:
-      description: Defines the workflow storage profiles.
-      type: array
-      items:
-        $ref: '#/components/schemas/WorkflowStorageProfile'
-      maxItems: 100
     WorkflowSpecSpec:
       description: The specifications of the workflow.
       type: object
@@ -31720,7 +31766,7 @@ components:
             placement:
               $ref: '#/components/schemas/WorkflowPlacementProfiles'
             storage:
-              $ref: '#/components/schemas/WorkflowStorageProfiles'
+              $ref: '#/components/schemas/WorkflowStorageProfile'
     WorkflowSpec:
       description: The specifications of the workflow to be created.
       type: object
@@ -34575,6 +34621,32 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+    WorkloadV2MetadataUpdateConfiguration:
+      type: object
+      description: |
+        Specifies the features configuration to apply to a workload update.
+        When this object is supplied, public workload updates preserve omitted networking.
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+            - $ref: '#/components/schemas/MnnvlMode'
+            - default: None
+          type: string
+          nullable: true
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          type: array
+          nullable: true
+          maxItems: 1000
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+        pvcsConfig:
+          nullable: true
+          description: Configuration applied to PVCs that are created and reconciled alongside the workload.
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
     WorkloadV2MetadataUpdateParams:
       type: object
       properties:
@@ -34586,7 +34658,7 @@ components:
           type: object
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/WorkloadV2Configuration'
+            - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
     WorkloadV2UpdateRequest:
       type: object
       properties:
@@ -36425,6 +36497,15 @@ components:
       schema:
         type: string
         example: https://cluster.runai
+    ClusterInstallationType:
+      name: installationType
+      in: query
+      required: false
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      schema:
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     NodesSortBy:
       name: sortBy
       in: query

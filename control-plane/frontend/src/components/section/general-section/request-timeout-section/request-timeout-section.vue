@@ -26,7 +26,6 @@
       :disable="disable"
       :policy-rules="policyRules?.requestTimeoutSeconds || null"
       :min="REQUEST_TIMEOUT_DEFAULTS.min"
-      :max="REQUEST_TIMEOUT_DEFAULTS.max"
     />
   </section>
 </template>
@@ -58,7 +57,6 @@ export const REQUEST_TIMEOUT_DEFAULTS = {
   tooltipText:
     "The maximum time allowed to process an end-user request. If no response is returned within this time, the request will be ignored.",
   min: 5,
-  max: 600, // 10 minutes
 };
 
 export default defineComponent({

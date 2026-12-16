@@ -7,25 +7,23 @@ package cleaners_test
 
 import (
 	"context"
-	"strconv"
+	"net/http"
 	"testing"
 	"time"
 
 	clusterdeletemocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete/mocks"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/testutils"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	clustercleaner "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners"
+	cleanermocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	authorizationapi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
-	authorizationUtils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/stretchr/testify/mock"
+	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 )
@@ -35,14 +33,31 @@ const (
 )
 
 type ClusterCleanerMocks struct {
-	clusterDeleter *clusterdeletemocks.ClusterDeleter
+	pendingDeletionClustersGetter *cleanermocks.PendingDeletionClustersGetter
+	clusterDeleter                *clusterdeletemocks.ClusterDeleter
 }
 
 func initService() (*clustercleaner.ClusterCleaner, *ClusterCleanerMocks) {
 	mocks := &ClusterCleanerMocks{
-		clusterDeleter: &clusterdeletemocks.ClusterDeleter{},
+		pendingDeletionClustersGetter: cleanermocks.NewPendingDeletionClustersGetter(GinkgoT()),
+		clusterDeleter:                clusterdeletemocks.NewClusterDeleter(GinkgoT()),
 	}
-	return clustercleaner.NewClusterCleaner(mocks.clusterDeleter, 30*time.Minute, 3*time.Second), mocks
+	return clustercleaner.NewClusterCleaner(mocks.pendingDeletionClustersGetter, mocks.clusterDeleter, 30*time.Minute, 3*time.Second), mocks
+}
+
+func newPendingDeletionCluster(name string, deleteRequestedAt time.Time) models.Cluster {
+	return models.Cluster{
+		ID:                uuid.New(),
+		Name:              name,
+		TenantId:          tenantId,
+		DeleteRequestedAt: ptr.To(deleteRequestedAt),
+	}
+}
+
+func matchClusterID(id uuid.UUID) interface{} {
+	return mock.MatchedBy(func(cluster *models.Cluster) bool {
+		return cluster.ID == id
+	})
 }
 
 func TestServices(t *testing.T) {
@@ -56,80 +71,62 @@ func TestServices(t *testing.T) {
 
 	_ = runai_config.Register[*authorization_client.Config]()
 
-	testutils.RegisterPostgresSuite(config.Schema, "file://../database/migrations")
-
 	RunSpecs(t, "Cluster cleaner Suite")
 }
 
 var _ = Describe("CleanClusters", func() {
 	var ctx context.Context
 	BeforeEach(func() {
-		tenantIdStr := strconv.Itoa(tenantId)
-		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, tenantIdStr)
-		ctx = context.WithValue(ctx, authorizationUtils.PermittedScopesKey, &authorizationapi.PermittedScopes{
-			Tenants: []string{tenantIdStr},
-		})
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(context.Background())
+		DeferCleanup(cancel)
 	})
 	Describe("cluster cleaner", func() {
 		It("One cluster should be deleted", func() {
 			clusterCleaner, mocks := initService()
-			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Once()
-			cluster1Name := "clusterDeleted1"
-			cluster2Name := "clusterDeleted2"
+			expiredCluster := newPendingDeletionCluster("clusterDeleted1", time.Now().Add(-5*time.Hour))
+			recentCluster := newPendingDeletionCluster("clusterDeleted2", time.Now())
+			clusters := []models.Cluster{expiredCluster, recentCluster}
+			mocks.pendingDeletionClustersGetter.On("GetPendingDeletionClusters", mock.Anything).Return(clusters, nil).Once()
+			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, matchClusterID(expiredCluster.ID)).Return(nil).Once()
 
-			cluster1Model := &models.Cluster{
-				Name:     cluster1Name,
-				Domain:   "cluster-11",
-				Version:  "",
-				TenantId: tenantId,
-			}
-
-			cluster2Model := &models.Cluster{
-				Name:     cluster2Name,
-				Domain:   "cluster-22",
-				Version:  "",
-				TenantId: tenantId,
-			}
-			cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-			cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
-
-			requestDeletion := time.Now().Add(-5 * time.Hour)
-
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, requestDeletion)
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
 			clusterCleaner.Init(ctx)
-			mocks.clusterDeleter.AssertExpectations(GinkgoT())
-			dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
-			dao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
+
+			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, matchClusterID(recentCluster.ID))
 		})
 		It("No clusters should be deleted", func() {
 			clusterCleaner, mocks := initService()
-			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, mock.Anything).Return(nil).Once()
-			cluster1Name := "clusterDeleted1"
-			cluster2Name := "clusterDeleted2"
-
-			cluster1Model := &models.Cluster{
-				Name:     cluster1Name,
-				Domain:   "cluster-11",
-				Version:  "",
-				TenantId: tenantId,
+			clusters := []models.Cluster{
+				newPendingDeletionCluster("clusterDeleted1", time.Now()),
+				newPendingDeletionCluster("clusterDeleted2", time.Now()),
 			}
+			mocks.pendingDeletionClustersGetter.On("GetPendingDeletionClusters", mock.Anything).Return(clusters, nil).Once()
 
-			cluster2Model := &models.Cluster{
-				Name:     cluster2Name,
-				Domain:   "cluster-22",
-				Version:  "",
-				TenantId: tenantId,
-			}
-			cluster1, _ := dao.CreateCluster(ctx, cluster1Model)
-			cluster2, _ := dao.CreateCluster(ctx, cluster2Model)
-
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster1.ID.String(), tenantId, time.Now())
-			dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster2.ID.String(), tenantId, time.Now())
 			clusterCleaner.Init(ctx)
+
 			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
-			dao.DeleteCluster(ctx, cluster1.ID.String(), tenantId)
-			dao.DeleteCluster(ctx, cluster2.ID.String(), tenantId)
+		})
+		It("No clusters should be deleted when getting pending deletion clusters fails", func() {
+			clusterCleaner, mocks := initService()
+			getErr := &api.Error{Code: http.StatusInternalServerError, Message: "failed"}
+			mocks.pendingDeletionClustersGetter.On("GetPendingDeletionClusters", mock.Anything).Return(nil, getErr).Once()
+
+			clusterCleaner.Init(ctx)
+
+			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, mock.Anything)
+		})
+		It("Stops deleting after a force delete failure", func() {
+			clusterCleaner, mocks := initService()
+			failingCluster := newPendingDeletionCluster("clusterDeleted1", time.Now().Add(-5*time.Hour))
+			nextCluster := newPendingDeletionCluster("clusterDeleted2", time.Now().Add(-5*time.Hour))
+			clusters := []models.Cluster{failingCluster, nextCluster}
+			deleteErr := &api.Error{Code: http.StatusInternalServerError, Message: "failed"}
+			mocks.pendingDeletionClustersGetter.On("GetPendingDeletionClusters", mock.Anything).Return(clusters, nil).Once()
+			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, matchClusterID(failingCluster.ID)).Return(deleteErr).Once()
+
+			clusterCleaner.Init(ctx)
+
+			mocks.clusterDeleter.AssertNotCalled(GinkgoT(), "ForceDeleteCluster", mock.Anything, matchClusterID(nextCluster.ID))
 		})
 	})
 })

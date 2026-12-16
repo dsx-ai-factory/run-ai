@@ -7,12 +7,16 @@ import { expect, type Locator, type Page, test as base } from '@playwright/test'
 import { NodepoolPhase } from '../../../../../../../modules/api/apis/clusterApi/generated/model/nodepoolPhase';
 import type { Nodepool } from '../../../../../../../modules/api/apis/clusterApi/generated/model/nodepool';
 
+import { clusterApi } from '../../../../../../../modules/api';
+import { kubeCli } from '../../../../../../../modules/cli';
 import { AuthPage } from '../../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { NodePoolPage } from '../../../../../../../modules/ui/runaiV2/pages/NodePoolPage';
 import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
-import { flowRootState, objectGenerator } from '../../../../../../../modules/helpers';
+import { flowRootState, nodeUtils, objectGenerator } from '../../../../../../../modules/helpers';
 
 const poolsApi = '/api/v1/node-pools';
+// Keep fixture keys near the start of the alphabetically paginated dropdown.
+const labelKeyPrefix = '0.e2e.run.ai/';
 
 export const test = base.extend<{ wizard: Page; poolName: string }>({
     wizard: async ({}, use, testInfo) => {
@@ -42,7 +46,7 @@ export const test = base.extend<{ wizard: Page; poolName: string }>({
             const { nodepools = [] }: { nodepools?: Nodepool[] } = await result.json();
             for (const pool of nodepools) {
                 expect(pool.name).toBe(name);
-                expect(pool.labelKey).toBe('e2e.run.ai/' + name);
+                expect(pool.labelKey).toBe(labelKeyPrefix + name);
                 expect(pool.isDefault).toBe(false);
                 if (pool.phase === NodepoolPhase.Deleting) continue;
                 await expect(
@@ -76,11 +80,27 @@ export async function createPool(
     await option.click();
     await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
     await page.getByRole('textbox', { name: 'Description', exact: true }).fill('Wizard E2E');
-    const key = 'e2e.run.ai/' + name;
-    await page.getByRole('combobox', { name: 'Key', exact: true }).fill(key);
-    await page.getByRole('option', { name: key + ' (new key)', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Value', exact: true }).fill(name);
-    await page.getByRole('option', { name: name + ' (new value)', exact: true }).click();
+    const key = labelKeyPrefix + name;
+    const [node] = await nodeUtils.getWorkerNodeNames();
+    expect(node, 'a ready worker is required to seed the label dropdown').toBeTruthy();
+    try {
+        await kubeCli.labelNode(node, key, name);
+        await expect
+            .poll(
+                async () =>
+                    (await clusterApi.nodesApi.getNodeLabelValues(flowRootState.cluster.uuid, key)).body,
+                { timeout: 60_000 }
+            )
+            .toContain(name);
+        await page.getByRole('combobox', { name: 'Key', exact: true }).click();
+        await page.getByRole('option', { name: key, exact: true }).click();
+        await page.getByRole('combobox', { name: 'Value', exact: true }).click();
+        await page.getByRole('option', { name, exact: true }).click();
+    } finally {
+        // Remove the selector before creating the pool so the worker stays in its original pool.
+        await kubeCli.unLabelNode(node, key);
+        expect((await kubeCli.getNodeLabels(node))[key]).toBeUndefined();
+    }
     const [created] = await Promise.all([
         page.waitForResponse(
             (response) =>
