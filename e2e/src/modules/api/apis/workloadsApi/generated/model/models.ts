@@ -1,4 +1,4 @@
-import localVarRequest from '../../../apiRequest';
+import localVarRequest from 'request';
 
 export * from './aIApplication';
 export * from './aIApplicationAllocatedResources';

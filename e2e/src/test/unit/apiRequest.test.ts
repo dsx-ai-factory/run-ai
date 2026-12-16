@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { createServer, IncomingMessage } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { NodesApi } from '../../modules/api/apis/clusterApi/generated/api/nodesApi';
-import apiRequest from '../../modules/api/apis/apiRequest';
+import apiRequest from 'request';
 
 test.describe('Generated API transport', () => {
     const server = createServer(async (req, res) => {

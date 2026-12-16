@@ -1,4 +1,4 @@
-import localVarRequest from '../../../apiRequest';
+import localVarRequest from 'request';
 
 export * from './auditLog';
 export * from './getAuditLogs200Response';

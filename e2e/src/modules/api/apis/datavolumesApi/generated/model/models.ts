@@ -1,4 +1,4 @@
-import localVarRequest from '../../../apiRequest';
+import localVarRequest from 'request';
 
 export * from './ancestors';
 export * from './baseFields';

@@ -1,0 +1,13 @@
+{
+    "name": "@runai/generated-client-transport",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "main": "./index.mjs",
+    "types": "./index.d.ts",
+    "peerDependencies": {
+        "axios": "^0.34.0",
+        "form-data": "^4.0.6",
+        "qs": "6.16.1"
+    }
+}
