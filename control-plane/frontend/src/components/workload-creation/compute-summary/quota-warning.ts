@@ -5,7 +5,7 @@
 
 import type { PreemptibilityRules } from "@/swagger-models/policy-service-client";
 import { Preemptibility } from "@/swagger-models/workloads-client";
-import { exceedsGpu, formatGpu, GPU_TOLERANCE, type TComputeEstimate } from "./compute-estimate";
+import { exceedsGpu, formatGpu, GPU_TOLERANCE, type IGpuRange, type TComputeEstimate } from "./compute-estimate";
 
 export function canSetPreemptible(supported?: boolean, rule?: PreemptibilityRules | null): boolean {
   if (!supported || rule?.blocked || rule?.canEdit === false) return false;
@@ -31,6 +31,10 @@ function roleLimitWarning(groups: TComputeEstimate["groups"], projectLimit = Inf
   return exceedsGpu(minimum, projectLimit) ? undefined : scalingWarning;
 }
 
+function dependsOnGpuModel(range: IGpuRange, threshold: number) {
+  return !exceedsGpu(range.low, threshold) && exceedsGpu(range.high, threshold);
+}
+
 export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boolean): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
   // A known role limit still applies when another role prevents a complete estimate.
@@ -39,12 +43,16 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
 
   const roleWarning = roleLimitWarning(groups, quota.limit, min.low);
   if (roleWarning) return roleWarning;
+  // Starting from zero still requires capacity for one replica.
+  const startup = scaling && !min.high ? (groups[0].perPod ?? max) : min;
   if (quota.inUse == null) {
     // Even an empty project cannot fit a request whose cheapest placement exceeds its limit.
-    if (exceedsGpu(min.low, quota.limit))
+    if (exceedsGpu(startup.low, quota.limit))
       return "Requested GPUs exceed the project GPU limit. Reduce the GPU request or select other node pools.";
     if (exceedsGpu(max.low, quota.limit)) return "The project GPU limit prevents scaling to the maximum.";
-    if (exceedsGpu(max.high, quota.guaranteed) && !exceedsGpu(max.low, quota.guaranteed))
+    if (scaling && exceedsGpu(max.low, quota.guaranteed) && dependsOnGpuModel(min, quota.guaranteed))
+      return `Maximum ${scaling} exceed the project GPU quota. Whether the minimum fits depends on the GPU model and current usage.`;
+    if (dependsOnGpuModel(max, quota.guaranteed))
       return "Depending on the GPU model, the request may exceed the project quota. Current GPU usage is unavailable.";
   }
   const available = quota.guaranteed - (quota.inUse ?? 0);
@@ -52,15 +60,18 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   const nonPreemptible = preemptibility === Preemptibility.NonPreemptible;
   const distributedInference = groups[0].role === "leader";
   const distributedTraining = groups[0].role === "worker";
-  // A scale-to-zero deployment still needs room for its first replica.
-  const startup = scaling ? min.high || groups[0].perPod?.high || max.high : max.high;
   // Switching priority cannot free capacity already in use. Only the absolute limit
   // can prevent scaling permanently, even after other workloads release their GPUs.
   const maximumRemaining = quota.limit - quota.knownAllocated;
-  const canStartOverQuota = quota.overQuotaAllowed && !exceedsGpu(startup, maximumRemaining);
+  if (
+    quota.overQuotaAllowed &&
+    (dependsOnGpuModel(startup, maximumRemaining) || dependsOnGpuModel(max, maximumRemaining))
+  )
+    return "Whether the GPU request fits within the project GPU limit depends on the GPU model and current usage.";
+  const canStartOverQuota = quota.overQuotaAllowed && !exceedsGpu(startup.high, maximumRemaining);
   const canScaleOverQuota = quota.overQuotaAllowed && !exceedsGpu(max.high, maximumRemaining);
   const scaleLimit =
-    canStartOverQuota && exceedsGpu(max.high, quota.limit)
+    canStartOverQuota && exceedsGpu(max.low, quota.limit)
       ? "The project GPU limit prevents scaling to the maximum."
       : undefined;
   const startupNote = scaleLimit ? ` ${scaleLimit}` : "";

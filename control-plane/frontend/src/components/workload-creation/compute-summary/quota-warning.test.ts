@@ -82,6 +82,37 @@ describe("project quota warnings", () => {
     expect(warning(single, missing)).toBeUndefined();
   });
 
+  it.each([0, 1])("keeps a model-dependent hard limit conditional with %i guaranteed GPUs", (guaranteed) => {
+    const compute = { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
+    const missing = { guaranteed, allocated: undefined };
+    // A 30 GB request on four 40 or 80 GB cards needs between 1.5 and 3 GPUs.
+    for (const limit of [1.5, 2]) {
+      const message = warning({ compute }, { ...missing, limit });
+      expect(message).toContain("GPU model");
+      expect(message).not.toContain("will remain pending");
+      expect(message).not.toContain("up to");
+    }
+    expect(warning({ compute }, { ...missing, limit: 1 })).toContain("exceed the project GPU limit");
+    expect(warning({ compute }, { ...missing, limit: 3 })).toContain("may be pending or preempted");
+  });
+
+  it("checks the cheapest startup and maximum separately when memory varies by card", () => {
+    const compute = { gpuDevicesRequest: 4, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" };
+    const scaled = (minReplicas: number, maxReplicas: number, limit: number) =>
+      warning({ compute, autoscaling: { minReplicas, maxReplicas } }, { guaranteed: 1, allocated: undefined, limit });
+    expect(scaled(0, 2, 1)).toContain("Requested GPUs exceed the project GPU limit");
+    expect(scaled(1, 2, 4)).toContain("GPU model");
+    expect(scaled(1, 3, 4)).toContain("prevents scaling to the maximum");
+    expect(scaled(1, 2, 4)).not.toContain("up to");
+    const partial = warning(
+      { compute: { ...compute, gpuDevicesRequest: 1 }, autoscaling: { minReplicas: 2, maxReplicas: 4 } },
+      { guaranteed: 1, allocated: undefined, limit: 4 },
+    );
+    expect(partial).toContain("Maximum replicas exceed");
+    expect(partial).toContain("GPU model");
+    expect(partial).not.toContain("Minimum replicas exceed");
+  });
+
   it("distinguishes an impossible maximum from an impossible start when usage is missing", () => {
     const missingUsage = { allocated: undefined, limit: 4 };
     const scaled = (minReplicas: number) =>
