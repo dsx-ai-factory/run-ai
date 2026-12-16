@@ -92,6 +92,9 @@ export default defineComponent({
     },
   },
   computed: {
+    defaultPortionRequest(): number {
+      return this.policyDefaults?.gpuPortionRequest || 0.5;
+    },
     isFractioning(): boolean {
       return !!this.modelValue.gpuRequestType;
     },
@@ -147,7 +150,7 @@ export default defineComponent({
       this.$emit(EEmitNames.UpdateModelValue, {
         ...this.modelValue,
         gpuRequestType: value ? GpuRequestType.Portion : undefined,
-        gpuPortionRequest: value ? this.policyDefaults?.gpuPortionRequest || 0.5 : undefined,
+        gpuPortionRequest: value ? this.defaultPortionRequest : undefined,
         gpuPortionLimit: value ? defaultPortionLimit : undefined,
         gpuMemoryRequest: undefined,
         gpuMemoryLimit: undefined,
@@ -181,9 +184,9 @@ export default defineComponent({
           next.gpuRequestType = GpuRequestType.Memory;
           next.gpuMemoryRequest = defaults.gpuMemoryRequest;
           if (this.supportGpuLimit) next.gpuMemoryLimit = defaults.gpuMemoryLimit;
-        } else if ((defaults.gpuPortionRequest ?? 0) < 1) {
+        } else if (this.defaultPortionRequest < 1) {
           next.gpuRequestType = GpuRequestType.Portion;
-          next.gpuPortionRequest = defaults.gpuPortionRequest;
+          next.gpuPortionRequest = this.defaultPortionRequest;
           if (this.supportGpuLimit) next.gpuPortionLimit = defaults.gpuPortionLimit;
         }
       }

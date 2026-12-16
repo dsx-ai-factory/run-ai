@@ -175,6 +175,21 @@ describe("gpu-devices-section.vue", () => {
       expect(wrapper.emitted("update:model-value")).toEqual([[{ gpuDevicesRequest: 1, ...request }]]);
     });
 
+    it.each([
+      { mode: "required", rule: required, policyDefaults: { gpuRequestType: "portion" } },
+      { mode: "locked", rule: locked, policyDefaults: { gpuRequestType: "portion", gpuPortionRequest: null } },
+    ])("restores a $mode GPU fraction at 50% when no amount is set", async ({ rule, policyDefaults }) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 0 },
+        policyRules: { gpuRequestType: rule },
+        policyDefaults,
+      });
+      await wrapper.getComponent({ name: "policy-number-input" }).vm.$emit("update:model-value", 1);
+      expect(wrapper.emitted("update:model-value")).toEqual([
+        [{ gpuDevicesRequest: 1, gpuRequestType: "portion", gpuPortionRequest: 0.5 }],
+      ]);
+    });
+
     it.each([portion, memory])(
       "preserves the $gpuRequestType draft while rejecting an unsupported second device",
       async (request) => {
