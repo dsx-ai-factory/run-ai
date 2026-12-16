@@ -112,8 +112,8 @@ func (client *OrgUnitClient) NodePoolSummary(ctx context.Context, nodePoolId str
 	if resp != nil && resp.StatusCode >= http.StatusBadRequest {
 		return nil, fmt.Errorf("NodePoolSummary returned status %d", resp.StatusCode)
 	}
-	if response == nil || response.OrgUnitsNodepoolSummary == nil {
-		return nil, errors.New("NodePoolSummary response is missing orgUnitsNodepoolSummary or contains null")
+	if response == nil {
+		return nil, errors.New("NodePoolSummary returned an empty response")
 	}
 	return response.OrgUnitsNodepoolSummary, nil
 }

@@ -20,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-	"k8s.io/utils/ptr"
 )
 
 const schedulingVersion = "nodepool-scheduling-v2"
@@ -31,7 +30,9 @@ type schedulingCutoff struct {
 }
 
 // InitializeSchedulingCutoff must run after draining legacy writers and before
-// allowing creation under new defaults. A retry must never advance the cutoff.
+// allowing creation under new defaults. Account for clock skew on both sides
+// of the cutoff because cluster-service timestamps pools using its own clock.
+// A retry must never advance the cutoff.
 func InitializeSchedulingCutoff(ctx context.Context) (time.Time, error) {
 	var cutoff schedulingCutoff
 	err := runaidb.DB().Actual().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -59,7 +60,10 @@ type summaryClient interface {
 
 // MigrateScheduling is deliberately separate from the v1 settings copy.
 func MigrateScheduling(ctx context.Context, conf *config.ConfigData, client summaryClient) error {
-	db := runaidb.DB().Actual().WithContext(ctx)
+	return migrateScheduling(ctx, runaidb.DB().Actual().WithContext(ctx), conf, client)
+}
+
+func migrateScheduling(ctx context.Context, db *gorm.DB, conf *config.ConfigData, client summaryClient) error {
 	done, err := database.MigrationCompleted(db, schedulingVersion, nil)
 	if err != nil || done {
 		return err
@@ -74,7 +78,7 @@ func MigrateScheduling(ctx context.Context, conf *config.ConfigData, client summ
 	}
 	var failures error
 	for _, tenant := range tenants {
-		if err := migrateSchedulingTenant(ctx, db, client, tenant.Id, cutoff.CutoffAt); err != nil {
+		if err := migrateSchedulingTenant(ctx, db, client, tenant.Id, cutoff.CutoffAt, conf.MigrationVersion); err != nil {
 			failures = errors.Join(failures, fmt.Errorf("tenant %d: %w", tenant.Id, err))
 		}
 	}
@@ -88,7 +92,7 @@ func eligiblePools(db *gorm.DB, tenant int32, cutoff time.Time) *gorm.DB {
 	return db.Table(cluster.NodepoolTable).Where("tenant_id = ? AND deleted_at IS NULL AND created_at < ?", tenant, cutoff)
 }
 
-func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, cutoff time.Time) (err error) {
+func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, cutoff time.Time, settingsVersion string) (err error) {
 	// Retries can resume STARTED or FAILED, but must never reopen COMPLETED.
 	start := db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "version"}, {Name: "tenant_id"}},
@@ -108,9 +112,18 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 			err = reconcileFailure(db, tenant, err)
 		}
 	}()
-	pools, err := legacyPools(db, tenant, cutoff)
+	// Read v1 status first so a concurrent settings copy cannot leave us
+	// using the NOT NULL defaults from before it committed.
+	ready, err := database.MigrationCompleted(db, settingsVersion, &tenant)
 	if err != nil {
 		return err
+	}
+	var pools []cluster.Nodepool
+	if err = eligiblePools(db, tenant, cutoff).Select("id", cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).Order("id").Find(&pools).Error; err != nil {
+		return fmt.Errorf("list pools: %w", err)
+	}
+	if !ready && len(pools) > 0 {
+		return fmt.Errorf("nodepool settings migration %s is incomplete", settingsVersion)
 	}
 	ctx = context.WithValue(ctx, runaictx.CfTenantId, fmt.Sprint(tenant))
 	for i := range pools {
@@ -130,8 +143,10 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		if transition.RowsAffected != 1 {
 			return errors.New("scheduling migration is no longer in STARTED state")
 		}
+		updatedAt := time.Now()
 		for _, pool := range pools {
 			result := eligiblePools(tx, tenant, cutoff).Where("id = ?", pool.ID).UpdateColumns(map[string]any{
+				cluster.UpdatedAtColumn:         updatedAt,
 				cluster.QuotaColumn:             pool.AllowQuota,
 				cluster.RanksColumn:             pool.AllowRanks,
 				cluster.LimitsColumn:            pool.AllowLimits,
@@ -168,39 +183,16 @@ func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
 	return cause
 }
 
-func legacyPools(db *gorm.DB, tenant int32, cutoff time.Time) ([]cluster.Nodepool, error) {
-	// A false flag is authoritative, even without a v1 completion record.
-	// Only genuinely unset legacy values may inherit tenant settings.
-	var rows []struct {
-		ID                     int32
-		AllowCpuQuota          *bool
-		AllowAdjustableWeights *bool
-	}
-	if err := eligiblePools(db, tenant, cutoff).Select("id", cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).Order("id").Find(&rows).Error; err != nil {
-		return nil, fmt.Errorf("list pools: %w", err)
-	}
-	pools := make([]cluster.Nodepool, len(rows))
-	var settings map[string]bool
-	for i, row := range rows {
-		if settings == nil && (row.AllowCpuQuota == nil || row.AllowAdjustableWeights == nil) {
-			var err error
-			settings, err = database.GetTenantSettingsMap(tenant)
-			if err != nil {
-				return nil, fmt.Errorf("pool %d tenant settings: %w", row.ID, err)
-			}
-		}
-		pools[i].ID = row.ID
-		pools[i].AllowCpuQuota = ptr.Deref(row.AllowCpuQuota, settings[database.CpuQuotaSystemSettingFlag])
-		pools[i].AllowAdjustableWeights = ptr.Deref(row.AllowAdjustableWeights, settings[database.WeightsSystemSettingFlag])
-	}
-	return pools, nil
-}
-
 func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.Nodepool) error {
 	has := func(filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
 		rows, err := client.NodePoolSummary(ctx, fmt.Sprint(pool.ID), filter)
 		if err != nil {
 			return false, fmt.Errorf("summary %s: %w", filter, err)
+		}
+		// Older servers return null for empty results. The migration requires
+		// an explicit array so a missing field cannot disable a capability.
+		if rows == nil {
+			return false, fmt.Errorf("summary %s: missing or null orgUnitsNodepoolSummary", filter)
 		}
 		return len(rows) > 0, nil
 	}

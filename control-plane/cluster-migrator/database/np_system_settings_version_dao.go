@@ -54,7 +54,11 @@ func IsNodepoolSystemSettingsMigrationCompleted() bool {
 }
 
 func SetNodepoolSystemSettingsMigrationStatusForTenant(tenantId int32, status models.MigrationStatus) error {
-	return SetMigrationStatus(targetClient.Actual(), conf.MigrationVersion, &tenantId, status)
+	err := SetMigrationStatus(targetClient.Actual(), conf.MigrationVersion, &tenantId, status)
+	if err != nil {
+		logging.Errorf("Failed to record nodepool settings migration status for tenant %d: %v", tenantId, err)
+	}
+	return err
 }
 
 func SetNodepoolSystemSettingsMigrationFinished(hadFailure bool) error {
