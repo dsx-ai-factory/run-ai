@@ -104,6 +104,7 @@ ARG TARGETOS
 ARG TARGETARCH
 ARG X_TEXT_VERSION
 ARG X_NET_VERSION
+ARG OTEL_VERSION=1.47.0
 ARG KUBECTL_VERSION=1.37.1
 WORKDIR /src
 COPY <<'EOF' main.go
@@ -154,7 +155,7 @@ func main() {
 EOF
 RUN M="v0.${KUBECTL_VERSION#1.}" \
     && go mod init kubectl \
-    && go get k8s.io/kubectl@$M k8s.io/component-base@$M k8s.io/client-go@$M \
+    && go get go.opentelemetry.io/otel/trace@v${OTEL_VERSION} k8s.io/kubectl@$M k8s.io/component-base@$M k8s.io/client-go@$M \
               golang.org/x/text@v${X_TEXT_VERSION} golang.org/x/net@v${X_NET_VERSION} \
     && go mod tidy
 # Version strings as the upstream release build stamps them, so
@@ -167,6 +168,7 @@ RUN V="v${KUBECTL_VERSION}" && MINOR="$(echo "$KUBECTL_VERSION" | cut -d. -f2)" 
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       go build -trimpath -ldflags "$LD" -o /out/kubectl . \
     && go version -m /out/kubectl > /tmp/buildinfo \
+    && grep -E "go.opentelemetry.io/otel/trace[[:space:]]+v${OTEL_VERSION}[[:space:]]" /tmp/buildinfo \
     && grep -E "golang.org/x/text[[:space:]]+v${X_TEXT_VERSION}([[:space:]]|$)" /tmp/buildinfo \
     && grep -E "golang.org/x/net[[:space:]]+v${X_NET_VERSION}([[:space:]]|$)" /tmp/buildinfo
 

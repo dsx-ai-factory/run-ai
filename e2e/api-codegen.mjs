@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,6 +116,11 @@ function main() {
         const result = spawnSync(command, commandArgs, { stdio: 'inherit' });
         if (result.error) throw result.error;
         if (result.status !== 0) throw new Error(`Generation failed for ${name}.`);
+        // The generator emits the authentication types outside our API template.
+        const models = path.join(output, 'model/models.ts');
+        writeFileSync(models, readFileSync(models, 'utf8').replace(
+            "import localVarRequest from 'request';", "import localVarRequest from '../../../apiRequest';"
+        ));
         copyFileSync(path.join(templates, 'httpError.ts'), path.join(output, 'api/httpError.ts'));
     }
 }

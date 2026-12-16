@@ -1,4 +1,4 @@
-import localVarRequest from 'request';
+import localVarRequest from '../../../apiRequest';
 
 export * from './agentNetworkingConfiguration';
 export * from './agentNetworkingService';

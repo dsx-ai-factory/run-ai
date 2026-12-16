@@ -1,4 +1,4 @@
-import localVarRequest from 'request';
+import localVarRequest from '../../../apiRequest';
 
 export * from './connectSlackWorkspace200Response';
 export * from './createSlackAppRequestBody';

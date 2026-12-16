@@ -12,7 +12,7 @@
  */
 
 
-import localVarRequest from 'request';
+import localVarRequest from '../../../apiRequest';
 import http from 'http';
 
 /* tslint:disable:no-unused-locals */
