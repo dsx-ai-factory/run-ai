@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,47 +25,96 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 func TestPatchDeployment_UsesDeployedOperatorImage(t *testing.T) {
+	const olderOperatorTag = "v1-04f9f13"
+
 	for _, tc := range []struct {
-		tag string
-		jax bool
+		name         string
+		tag          string
+		jax          bool
+		stalePatches int
+		forbidden    bool
+		invalid      bool
+		wantError    bool
+		wantAttempts int
 	}{
-		{tag: "v1-04f9f13"},
-		{tag: "v1-93c5489", jax: true},
+		{name: "older operator", tag: olderOperatorTag, wantAttempts: 1},
+		{name: "current operator", tag: "v1-93c5489", jax: true, wantAttempts: 1},
+		{name: "stale version refreshes image", tag: olderOperatorTag, stalePatches: 1, jax: true, wantAttempts: 2},
+		{name: "stale retries are bounded", tag: olderOperatorTag, stalePatches: retry.DefaultRetry.Steps, wantError: true, wantAttempts: retry.DefaultRetry.Steps},
+		{name: "permission error is not retried", tag: olderOperatorTag, forbidden: true, wantError: true, wantAttempts: 1},
+		{name: "non-stale invalid patch is not retried", tag: olderOperatorTag, invalid: true, wantError: true, wantAttempts: 1},
 	} {
-		t.Run(tc.tag, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			type patchOperation struct {
 				Path  string          `json:"path"`
 				Value json.RawMessage `json:"value"`
 			}
 
-			patches := make(chan []patchOperation, 1)
-			deployment := &appsv1.Deployment{
-				TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
-				ObjectMeta: metav1.ObjectMeta{ResourceVersion: "1"},
-				Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
-					Containers: []corev1.Container{
-						{Name: "sidecar", Image: "sidecar:latest"},
-						{Name: trainingOperatorContainerName, Image: "ghcr.io/kubeflow/training-v1/training-operator:" + tc.tag},
-					},
-				}}},
-			}
+			patches := make(chan []patchOperation, retry.DefaultRetry.Steps)
+
+			var attempts atomic.Int32
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 
 				if r.Method == http.MethodPatch {
+					attempt := attempts.Add(1)
 					var patch []patchOperation
 					if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
 						http.Error(w, err.Error(), http.StatusBadRequest)
 						return
 					}
+
 					patches <- patch
+
+					if tc.forbidden || tc.invalid || int(attempt) <= tc.stalePatches {
+						code := http.StatusUnprocessableEntity
+						reason := metav1.StatusReasonInvalid
+
+						if tc.forbidden {
+							code = http.StatusForbidden
+							reason = metav1.StatusReasonForbidden
+						}
+
+						w.WriteHeader(code)
+
+						if err := json.NewEncoder(w).Encode(&metav1.Status{
+							TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+							Status:   metav1.StatusFailure, Reason: reason, Code: int32(code), Message: "patch rejected",
+						}); err != nil {
+							t.Error(err)
+						}
+
+						return
+					}
 				}
 
+				imageTag := tc.tag
+				if tc.stalePatches > 0 && attempts.Load() > 0 {
+					imageTag = "v1-93c5489"
+				}
+
+				resourceVersion := fmt.Sprint(attempts.Load() + 1)
+				if tc.invalid {
+					resourceVersion = "1"
+				}
+
+				deployment := &appsv1.Deployment{
+					TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
+					ObjectMeta: metav1.ObjectMeta{Name: trainingOperatorContainerName, ResourceVersion: resourceVersion},
+					Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+						Containers: []corev1.Container{
+							{Name: "sidecar", Image: "sidecar:latest"},
+							{Name: trainingOperatorContainerName, Image: "ghcr.io/kubeflow/training-v1/training-operator:" + imageTag},
+						},
+					}}},
+				}
 				if err := json.NewEncoder(w).Encode(deployment); err != nil {
 					t.Error(err)
 				}
@@ -75,25 +125,37 @@ func TestPatchDeployment_UsesDeployedOperatorImage(t *testing.T) {
 			clients := k8smocks.NewMockK8sClients(t)
 			clients.On("GetConfig").Return(&rest.Config{Host: server.URL})
 
-			require.NoError(t, patchDeployment(clients))
-			select {
-			case patch := <-patches:
-				require.Len(t, patch, 2)
-				require.Equal(t, "/metadata/resourceVersion", patch[0].Path)
-				require.Equal(t, "/spec/template/spec/containers/1/args", patch[1].Path)
+			err := patchDeployment(clients)
 
-				var args []string
+			require.Equal(t, int32(tc.wantAttempts), attempts.Load())
 
-				require.NoError(t, json.Unmarshal(patch[1].Value, &args))
-				require.NotContains(t, args, "--enable-scheme=mpijob")
+			if tc.wantError {
+				require.Error(t, err)
+				return
+			}
 
-				if tc.jax {
-					require.Contains(t, args, "--enable-scheme=jaxjob")
-				} else {
-					require.NotContains(t, args, "--enable-scheme=jaxjob")
-				}
-			default:
-				t.Fatal("training operator deployment was not patched")
+			require.NoError(t, err)
+
+			var patch []patchOperation
+
+			for range tc.wantAttempts {
+				patch = <-patches
+			}
+
+			require.Len(t, patch, 2)
+			require.Equal(t, "/metadata/resourceVersion", patch[0].Path)
+			require.Equal(t, "/spec/template/spec/containers/1/args", patch[1].Path)
+			require.JSONEq(t, fmt.Sprintf("%q", fmt.Sprint(tc.wantAttempts)), string(patch[0].Value))
+
+			var args []string
+
+			require.NoError(t, json.Unmarshal(patch[1].Value, &args))
+			require.NotContains(t, args, "--enable-scheme=mpijob")
+
+			if tc.jax {
+				require.Contains(t, args, "--enable-scheme=jaxjob")
+			} else {
+				require.NotContains(t, args, "--enable-scheme=jaxjob")
 			}
 		})
 	}
