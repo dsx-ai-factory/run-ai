@@ -110,7 +110,7 @@ var _ = Describe("workflows service validations", func() {
 		authMock.AllowedProjectsToContext(&ctx)
 
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
-			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionNativeSubmission, nil)))
+			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, nil)))
 		checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
 
 		org_unit.SetMock(org_unit.NewSimpleMock().WithProject(randoms.ProjectIdStr, GetProjectResponse(*randoms)))
@@ -174,6 +174,16 @@ var _ = Describe("workflows service validations", func() {
 			reportedCluster.Status.Get().Config.Get().SetWorkflowWrapperImage("")
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("rejects a cluster older than 3.1 before queueing", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, "3.0.99", nil)))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(managerMock.createRequest).To(BeNil())
 		})
 
