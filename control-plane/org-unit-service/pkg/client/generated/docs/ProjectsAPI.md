@@ -854,7 +854,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**projectId** | **string** | The project id | 
+**projectId** | **string** | The project id |
 
 ### Other Parameters
 
@@ -1616,7 +1616,7 @@ import (
 
 func main() {
 	projectId := "575c19e8-c7c3-45b0-8290-2f47397a8383" // string | The project id
-	quotaSourceUpdateRequest := *openapiclient.NewQuotaSourceUpdateRequest("Source_example", int64(123)) // QuotaSourceUpdateRequest | 
+	quotaSourceUpdateRequest := *openapiclient.NewQuotaSourceUpdateRequest("Source_example", int64(123)) // QuotaSourceUpdateRequest |
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1636,7 +1636,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**projectId** | **string** | The project id | 
+**projectId** | **string** | The project id |
 
 ### Other Parameters
 
@@ -1646,7 +1646,7 @@ Other parameters are passed through a pointer to a apiUpdateProjectQuotaSourceRe
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
- **quotaSourceUpdateRequest** | [**QuotaSourceUpdateRequest**](QuotaSourceUpdateRequest.md) |  | 
+ **quotaSourceUpdateRequest** | [**QuotaSourceUpdateRequest**](QuotaSourceUpdateRequest.md) |  |
 
 ### Return type
 

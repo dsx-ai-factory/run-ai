@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**KubernetesUid** | Pointer to **string** | Actual Kubernetes object UID, reported only by authenticated cluster-sync. | [optional] 
+**KubernetesUid** | Pointer to **string** | Actual Kubernetes object UID, reported only by authenticated cluster-sync. | [optional]
 **LastUpdatedTime** | Pointer to **NullableTime** |  | [optional] 
 
 ## Methods

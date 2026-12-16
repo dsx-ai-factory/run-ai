@@ -11,7 +11,7 @@ Name | Type | Description | Notes
 **Name** | **string** | The unique name of the department within the cluster. Must be a valid Kubernetes name (lowercase, alphanumeric, hyphens allowed). | 
 **ClusterId** | **string** | The id of the cluster. | 
 **OvertimeData** | Pointer to [**OvertimeData**](OvertimeData.md) |  | [optional] 
-**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional] 
+**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional]
 **Id** | **string** |  | 
 **CreatedAt** | **time.Time** |  | 
 **UpdatedAt** | **time.Time** |  | 

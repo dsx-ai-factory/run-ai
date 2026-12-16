@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional] 
+**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional]
 **Id** | **string** | The unique ID of the resources. | 
 **OrgUnitId** | **string** | The project/department ID. | 
 **OrgUnitName** | **string** | The project/department name. | 

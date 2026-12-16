@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**QuotaManagementRevision** | Pointer to **int64** |  | [optional] 
+**QuotaManagementRevision** | Pointer to **int64** |  | [optional]
 **NodePool** | Pointer to [**NullableResourcesNodePool**](ResourcesNodePool.md) |  | [optional] 
 **Gpu** | Pointer to [**ResourcesNullableGpu**](ResourcesNullableGpu.md) |  | [optional] 
 **Cpu** | Pointer to [**NullableResourcesCpu**](ResourcesCpu.md) |  | [optional] 

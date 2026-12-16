@@ -874,7 +874,7 @@ export interface Department {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof Department
      */
@@ -947,7 +947,7 @@ export interface DepartmentAllOf {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof DepartmentAllOf
      */
@@ -1341,7 +1341,7 @@ export interface DepartmentForList {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof DepartmentForList
      */
@@ -1408,7 +1408,7 @@ export interface DepartmentForListAllOf {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof DepartmentForListAllOf
      */
@@ -1749,7 +1749,7 @@ export interface DepartmentMetricsV1Response {
  */
 export interface DepartmentNodePoolResources {
     /**
-     * 
+     *
      * @type {QuotaManagement}
      * @memberof DepartmentNodePoolResources
      */
@@ -1899,7 +1899,7 @@ export interface DepartmentStatus {
  */
 export interface DepartmentStatusUpdateRequest {
     /**
-     * 
+     *
      * @type {QuotaSnapshot}
      * @memberof DepartmentStatusUpdateRequest
      */
@@ -1955,7 +1955,7 @@ export interface DepartmentSync {
      */
     'quotaOwnership'?: QuotaOwnership | null;
     /**
-     * 
+     *
      * @type {string}
      * @memberof DepartmentSync
      */
@@ -2029,7 +2029,7 @@ export interface DepartmentUpdateRequest {
      */
     'nodeTypes'?: NodeTypesPerWorkload;
     /**
-     * 
+     *
      * @type {number}
      * @memberof DepartmentUpdateRequest
      */
@@ -2048,7 +2048,7 @@ export interface DepartmentUpdateRequest {
  */
 export interface DepartmentUpdateRequestAllOf {
     /**
-     * 
+     *
      * @type {number}
      * @memberof DepartmentUpdateRequestAllOf
      */
@@ -3720,7 +3720,7 @@ export interface NodePoolAssignedResourcesV1ResponseNodePool {
  */
 export interface NodePoolResourcesPatchRequest {
     /**
-     * 
+     *
      * @type {number}
      * @memberof NodePoolResourcesPatchRequest
      */
@@ -4356,7 +4356,7 @@ export interface Project {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof Project
      */
@@ -4566,7 +4566,7 @@ export interface ProjectAllOf {
      */
     'quotaManagement'?: QuotaManagement;
     /**
-     * 
+     *
      * @type {string}
      * @memberof ProjectAllOf
      */
@@ -5083,7 +5083,7 @@ export interface ProjectMetricsV1Response {
  */
 export interface ProjectNodePoolResources {
     /**
-     * 
+     *
      * @type {QuotaManagement}
      * @memberof ProjectNodePoolResources
      */
@@ -5301,7 +5301,7 @@ export interface ProjectStatusUpdateRequest {
      */
     'quotaSnapshot'?: QuotaSnapshot | null;
     /**
-     * 
+     *
      * @type {string}
      * @memberof ProjectStatusUpdateRequest
      */
@@ -5332,7 +5332,7 @@ export interface ProjectSync {
      */
     'quotaOwnership'?: QuotaOwnership | null;
     /**
-     * 
+     *
      * @type {string}
      * @memberof ProjectSync
      */
@@ -5481,7 +5481,7 @@ export interface ProjectUpdateRequest {
      */
     'nodeTypes'?: NodeTypesPerWorkload;
     /**
-     * 
+     *
      * @type {number}
      * @memberof ProjectUpdateRequest
      */
@@ -5506,7 +5506,7 @@ export interface ProjectUpdateRequest {
  */
 export interface ProjectUpdateRequestAllOf {
     /**
-     * 
+     *
      * @type {number}
      * @memberof ProjectUpdateRequestAllOf
      */
@@ -6509,37 +6509,37 @@ export interface ProjectsResourcesResetRequestAllOf {
     'parentId'?: string;
 }
 /**
- * 
+ *
  * @export
  * @interface QuotaManagement
  */
 export interface QuotaManagement {
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaManagement
      */
     'source': QuotaManagementSourceEnum;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaManagement
      */
     'requestedSource': QuotaManagementRequestedSourceEnum;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaManagement
      */
     'revision': number;
     /**
-     * 
+     *
      * @type {boolean}
      * @memberof QuotaManagement
      */
     'canEditQuotas': boolean;
     /**
-     * 
+     *
      * @type {QuotaManagementSyncStatus}
      * @memberof QuotaManagement
      */
@@ -6560,25 +6560,25 @@ export const QuotaManagementRequestedSourceEnum = {
 export type QuotaManagementRequestedSourceEnum = typeof QuotaManagementRequestedSourceEnum[keyof typeof QuotaManagementRequestedSourceEnum];
 
 /**
- * 
+ *
  * @export
  * @interface QuotaManagementSyncStatus
  */
 export interface QuotaManagementSyncStatus {
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaManagementSyncStatus
      */
     'phase': QuotaManagementSyncStatusPhaseEnum;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaManagementSyncStatus
      */
     'message'?: string;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaManagementSyncStatus
      */
@@ -6606,31 +6606,31 @@ export interface QuotaOwnership {
      */
     'source'?: QuotaOwnershipSourceEnum;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnership
      */
     'phase'?: QuotaOwnershipPhaseEnum;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaOwnership
      */
     'revision'?: number;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnership
      */
     'epoch': string;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnership
      */
     'kubernetesUid': string;
     /**
-     * 
+     *
      * @type {Array<QuotaOwnershipPool>}
      * @memberof QuotaOwnership
      */
@@ -6652,25 +6652,25 @@ export const QuotaOwnershipPhaseEnum = {
 export type QuotaOwnershipPhaseEnum = typeof QuotaOwnershipPhaseEnum[keyof typeof QuotaOwnershipPhaseEnum];
 
 /**
- * 
+ *
  * @export
  * @interface QuotaOwnershipPool
  */
 export interface QuotaOwnershipPool {
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnershipPool
      */
     'nodePoolId': string;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnershipPool
      */
     'nodePoolName': string;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaOwnershipPool
      */
@@ -6683,43 +6683,43 @@ export interface QuotaOwnershipPool {
  */
 export interface QuotaSnapshot {
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSnapshot
      */
     'controlRevision'?: number;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSnapshot
      */
     'controlPhase'?: QuotaSnapshotControlPhaseEnum;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSnapshot
      */
     'source'?: QuotaSnapshotSourceEnum;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSnapshot
      */
     'epoch': string;
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSnapshot
      */
     'kubernetesUid': string;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSnapshot
      */
     'generation': number;
     /**
-     * 
+     *
      * @type {Array<QuotaSnapshotPool>}
      * @memberof QuotaSnapshot
      */
@@ -6741,31 +6741,31 @@ export const QuotaSnapshotSourceEnum = {
 export type QuotaSnapshotSourceEnum = typeof QuotaSnapshotSourceEnum[keyof typeof QuotaSnapshotSourceEnum];
 
 /**
- * 
+ *
  * @export
  * @interface QuotaSnapshotPool
  */
 export interface QuotaSnapshotPool {
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSnapshotPool
      */
     'nodePoolId': string;
     /**
-     * 
+     *
      * @type {QuotaSnapshotResource}
      * @memberof QuotaSnapshotPool
      */
     'gpu': QuotaSnapshotResource;
     /**
-     * 
+     *
      * @type {QuotaSnapshotResource}
      * @memberof QuotaSnapshotPool
      */
     'cpu': QuotaSnapshotResource;
     /**
-     * 
+     *
      * @type {QuotaSnapshotResource}
      * @memberof QuotaSnapshotPool
      */
@@ -6778,38 +6778,38 @@ export interface QuotaSnapshotPool {
  */
 export interface QuotaSnapshotResource {
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSnapshotResource
      */
     'deserved': number | null;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSnapshotResource
      */
     'limit': number | null;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSnapshotResource
      */
     'overQuotaWeight': number | null;
 }
 /**
- * 
+ *
  * @export
  * @interface QuotaSourceUpdateRequest
  */
 export interface QuotaSourceUpdateRequest {
     /**
-     * 
+     *
      * @type {string}
      * @memberof QuotaSourceUpdateRequest
      */
     'source': QuotaSourceUpdateRequestSourceEnum;
     /**
-     * 
+     *
      * @type {number}
      * @memberof QuotaSourceUpdateRequest
      */
@@ -7581,7 +7581,7 @@ export interface ResourcesNullable {
      */
     'quotaManagementRevision'?: number;
     /**
-     * 
+     *
      * @type {ResourcesNodePool}
      * @memberof ResourcesNullable
      */
@@ -8612,7 +8612,7 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * 
+         *
          * @summary Get department quota source
          * @param {string} departmentId The id of the department.
          * @param {*} [options] Override http request option.
@@ -8639,7 +8639,7 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
 
-    
+
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -9073,10 +9073,10 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * 
+         *
          * @summary Set department quota source for all node pools
          * @param {string} departmentId The id of the department.
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -9103,7 +9103,7 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
 
-    
+
             localVarHeaderParameter['Content-Type'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -9337,7 +9337,7 @@ export const DepartmentsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
+         *
          * @summary Get department quota source
          * @param {string} departmentId The id of the department.
          * @param {*} [options] Override http request option.
@@ -9455,10 +9455,10 @@ export const DepartmentsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
+         *
          * @summary Set department quota source for all node pools
          * @param {string} departmentId The id of the department.
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -9613,7 +9613,7 @@ export const DepartmentsApiFactory = function (configuration?: Configuration, ba
             return localVarFp.getDepartmentNodePoolResources(filterBy, sortBy, sortOrder, offset, limit, search, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         *
          * @summary Get department quota source
          * @param {string} departmentId The id of the department.
          * @param {*} [options] Override http request option.
@@ -9722,10 +9722,10 @@ export const DepartmentsApiFactory = function (configuration?: Configuration, ba
             return localVarFp.updateDepartment(departmentId, departmentUpdateRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         *
          * @summary Set department quota source for all node pools
          * @param {string} departmentId The id of the department.
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -9897,7 +9897,7 @@ export class DepartmentsApi extends BaseAPI {
     }
 
     /**
-     * 
+     *
      * @summary Get department quota source
      * @param {string} departmentId The id of the department.
      * @param {*} [options] Override http request option.
@@ -10024,10 +10024,10 @@ export class DepartmentsApi extends BaseAPI {
     }
 
     /**
-     * 
+     *
      * @summary Set department quota source for all node pools
      * @param {string} departmentId The id of the department.
-     * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+     * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof DepartmentsApi
@@ -12406,7 +12406,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * 
+         *
          * @summary Get project quota source
          * @param {string} projectId The project id
          * @param {*} [options] Override http request option.
@@ -12433,7 +12433,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
 
-    
+
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -12985,10 +12985,10 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * 
+         *
          * @summary Set project quota source for all node pools
          * @param {string} projectId The project id
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -13015,7 +13015,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
 
-    
+
             localVarHeaderParameter['Content-Type'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -13266,7 +13266,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
+         *
          * @summary Get project quota source
          * @param {string} projectId The project id
          * @param {*} [options] Override http request option.
@@ -13414,10 +13414,10 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
+         *
          * @summary Set project quota source for all node pools
          * @param {string} projectId The project id
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -13591,7 +13591,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.getProjectNodePoolResources(filterBy, sortBy, sortOrder, offset, limit, search, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         *
          * @summary Get project quota source
          * @param {string} projectId The project id
          * @param {*} [options] Override http request option.
@@ -13728,10 +13728,10 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.updateProject(projectId, projectUpdateRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         *
          * @summary Set project quota source for all node pools
          * @param {string} projectId The project id
-         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+         * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -13924,7 +13924,7 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * 
+     *
      * @summary Get project quota source
      * @param {string} projectId The project id
      * @param {*} [options] Override http request option.
@@ -14083,10 +14083,10 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * 
+     *
      * @summary Set project quota source for all node pools
      * @param {string} projectId The project id
-     * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest 
+     * @param {QuotaSourceUpdateRequest} quotaSourceUpdateRequest
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ProjectsApi

@@ -362,8 +362,10 @@ func (a *DepartmentsAPIService) BatchPatchDepartmentNodePoolResources(ctx contex
 }
 
 // Execute executes the request
-//  @return BatchPatchDepartmentResourcesResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return BatchPatchDepartmentResourcesResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) BatchPatchDepartmentNodePoolResourcesExecute(r ApiBatchPatchDepartmentNodePoolResourcesRequest) (*BatchPatchDepartmentResourcesResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPost
@@ -536,8 +538,10 @@ func (a *DepartmentsAPIService) CountDepartmentNodePoolResources(ctx context.Con
 }
 
 // Execute executes the request
-//  @return CountResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return CountResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) CountDepartmentNodePoolResourcesExecute(r ApiCountDepartmentNodePoolResourcesRequest) (*CountResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -693,8 +697,10 @@ func (a *DepartmentsAPIService) CountDepartments(ctx context.Context) ApiCountDe
 }
 
 // Execute executes the request
-//  @return CountResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return CountResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) CountDepartmentsExecute(r ApiCountDepartmentsRequest) (*CountResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -847,8 +853,10 @@ func (a *DepartmentsAPIService) CreateDepartment(ctx context.Context) ApiCreateD
 }
 
 // Execute executes the request
-//  @return Department
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Department
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) CreateDepartmentExecute(r ApiCreateDepartmentRequest) (*Department, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPost
@@ -1010,7 +1018,7 @@ func (a *DepartmentsAPIService) DeleteDepartment(ctx context.Context, department
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) DeleteDepartmentExecute(r ApiDeleteDepartmentRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodDelete
@@ -1159,7 +1167,7 @@ func (a *DepartmentsAPIService) DepartmentsResetResources(ctx context.Context) A
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) DepartmentsResetResourcesExecute(r ApiDepartmentsResetResourcesRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodPost
@@ -1311,8 +1319,10 @@ func (a *DepartmentsAPIService) GetDepartment(ctx context.Context, departmentId 
 }
 
 // Execute executes the request
-//  @return Department
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Department
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentExecute(r ApiGetDepartmentRequest) (*Department, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1457,8 +1467,10 @@ func (a *DepartmentsAPIService) GetDepartmentAncestors(ctx context.Context, depa
 }
 
 // Execute executes the request
-//  @return Ancestors
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Ancestors
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentAncestorsExecute(r ApiGetDepartmentAncestorsRequest) (*Ancestors, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1636,8 +1648,10 @@ func (a *DepartmentsAPIService) GetDepartmentMetrics(ctx context.Context, depart
 }
 
 // Execute executes the request
-//  @return MetricsResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return MetricsResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentMetricsExecute(r ApiGetDepartmentMetricsRequest) (*MetricsResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1872,8 +1886,10 @@ func (a *DepartmentsAPIService) GetDepartmentNodePoolResources(ctx context.Conte
 }
 
 // Execute executes the request
-//  @return GetDepartmentNodePoolResources200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetDepartmentNodePoolResources200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentNodePoolResourcesExecute(r ApiGetDepartmentNodePoolResourcesRequest) (*GetDepartmentNodePoolResources200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2041,8 +2057,10 @@ func (a *DepartmentsAPIService) GetDepartmentQuotaSource(ctx context.Context, de
 }
 
 // Execute executes the request
-//  @return QuotaManagement
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return QuotaManagement
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentQuotaSourceExecute(r ApiGetDepartmentQuotaSourceRequest) (*QuotaManagement, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2206,8 +2224,10 @@ func (a *DepartmentsAPIService) GetDepartments(ctx context.Context) ApiGetDepart
 }
 
 // Execute executes the request
-//  @return GetDepartments200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetDepartments200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentsExecute(r ApiGetDepartmentsRequest) (*GetDepartments200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2379,8 +2399,10 @@ func (a *DepartmentsAPIService) GetDepartmentsDescendants(ctx context.Context) A
 }
 
 // Execute executes the request
-//  @return Descendants
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Descendants
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentsDescendantsExecute(r ApiGetDepartmentsDescendantsRequest) (*Descendants, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2546,8 +2568,10 @@ func (a *DepartmentsAPIService) GetDepartmentsRanking(ctx context.Context) ApiGe
 }
 
 // Execute executes the request
-//  @return GetDepartmentsRanking200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetDepartmentsRanking200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentsRankingExecute(r ApiGetDepartmentsRankingRequest) (*GetDepartmentsRanking200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2738,8 +2762,10 @@ func (a *DepartmentsAPIService) GetDepartmentsTelemetry(ctx context.Context) Api
 }
 
 // Execute executes the request
-//  @return TelemetryResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return TelemetryResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetDepartmentsTelemetryExecute(r ApiGetDepartmentsTelemetryRequest) (*TelemetryResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2923,8 +2949,10 @@ func (a *DepartmentsAPIService) GetSyncDepartments(ctx context.Context) ApiGetSy
 }
 
 // Execute executes the request
-//  @return GetSyncDepartments200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetSyncDepartments200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) GetSyncDepartmentsExecute(r ApiGetSyncDepartmentsRequest) (*GetSyncDepartments200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3093,8 +3121,10 @@ func (a *DepartmentsAPIService) PatchDepartmentResources(ctx context.Context, de
 }
 
 // Execute executes the request
-//  @return []Resources
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return []Resources
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) PatchDepartmentResourcesExecute(r ApiPatchDepartmentResourcesRequest) ([]Resources, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPatch
@@ -3286,8 +3316,10 @@ func (a *DepartmentsAPIService) SumDepartmentNodePoolResources(ctx context.Conte
 }
 
 // Execute executes the request
-//  @return DepartmentSumResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return DepartmentSumResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) SumDepartmentNodePoolResourcesExecute(r ApiSumDepartmentNodePoolResourcesRequest) (*DepartmentSumResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3450,8 +3482,10 @@ func (a *DepartmentsAPIService) UpdateDepartment(ctx context.Context, department
 }
 
 // Execute executes the request
-//  @return Department
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Department
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) UpdateDepartmentExecute(r ApiUpdateDepartmentRequest) (*Department, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -3618,8 +3652,10 @@ func (a *DepartmentsAPIService) UpdateDepartmentQuotaSource(ctx context.Context,
 }
 
 // Execute executes the request
-//  @return QuotaManagement
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return QuotaManagement
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) UpdateDepartmentQuotaSourceExecute(r ApiUpdateDepartmentQuotaSourceRequest) (*QuotaManagement, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -3778,8 +3814,10 @@ func (a *DepartmentsAPIService) UpdateDepartmentResources(ctx context.Context, d
 }
 
 // Execute executes the request
-//  @return []Resources
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return []Resources
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) UpdateDepartmentResourcesExecute(r ApiUpdateDepartmentResourcesRequest) ([]Resources, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -3958,7 +3996,7 @@ func (a *DepartmentsAPIService) UpdateDepartmentStatus(ctx context.Context, depa
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *DepartmentsAPIService) UpdateDepartmentStatusExecute(r ApiUpdateDepartmentStatusRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodPut

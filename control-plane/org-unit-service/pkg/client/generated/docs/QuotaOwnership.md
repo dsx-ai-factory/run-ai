@@ -4,12 +4,12 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Source** | Pointer to **string** | Target authority. Absent means legacy Kubernetes ownership. | [optional] 
-**Phase** | Pointer to **string** |  | [optional] 
-**Revision** | Pointer to **int64** |  | [optional] 
-**Epoch** | **string** |  | 
-**KubernetesUid** | **string** |  | 
-**Pools** | [**[]QuotaOwnershipPool**](QuotaOwnershipPool.md) |  | 
+**Source** | Pointer to **string** | Target authority. Absent means legacy Kubernetes ownership. | [optional]
+**Phase** | Pointer to **string** |  | [optional]
+**Revision** | Pointer to **int64** |  | [optional]
+**Epoch** | **string** |  |
+**KubernetesUid** | **string** |  |
+**Pools** | [**[]QuotaOwnershipPool**](QuotaOwnershipPool.md) |  |
 
 ## Methods
 
@@ -167,5 +167,3 @@ SetPools sets Pools field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

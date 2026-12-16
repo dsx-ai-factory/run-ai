@@ -4,10 +4,10 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**NodePoolId** | **string** |  | 
-**Gpu** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  | 
-**Cpu** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  | 
-**Memory** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  | 
+**NodePoolId** | **string** |  |
+**Gpu** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  |
+**Cpu** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  |
+**Memory** | [**QuotaSnapshotResource**](QuotaSnapshotResource.md) |  |
 
 ## Methods
 
@@ -110,5 +110,3 @@ SetMemory sets Memory field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

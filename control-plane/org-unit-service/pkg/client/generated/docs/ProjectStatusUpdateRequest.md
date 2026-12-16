@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**QuotaSnapshot** | Pointer to [**NullableQuotaSnapshot**](QuotaSnapshot.md) |  | [optional] 
+**QuotaSnapshot** | Pointer to [**NullableQuotaSnapshot**](QuotaSnapshot.md) |  | [optional]
 **Id** | **string** |  | 
 **ClusterId** | **string** | The id of the cluster. | 
 **Status** | [**ProjectStatus**](ProjectStatus.md) |  | 

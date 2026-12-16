@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Phase** | **string** |  | 
-**Message** | Pointer to **string** |  | [optional] 
-**LastSyncedAt** | Pointer to **NullableTime** |  | [optional] 
+**Phase** | **string** |  |
+**Message** | Pointer to **string** |  | [optional]
+**LastSyncedAt** | Pointer to **NullableTime** |  | [optional]
 
 ## Methods
 
@@ -109,5 +109,3 @@ HasLastSyncedAt returns a boolean if a field has been set.
 UnsetLastSyncedAt ensures that no value is present for LastSyncedAt, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

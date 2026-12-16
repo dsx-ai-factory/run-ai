@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**KubernetesUid** | Pointer to **string** | Actual Kubernetes object UID, reported only by authenticated cluster-sync. | [optional] 
+**KubernetesUid** | Pointer to **string** | Actual Kubernetes object UID, reported only by authenticated cluster-sync. | [optional]
 **Namespace** | Pointer to **NullableString** | the project&#39;s namespace | [optional] 
 **Phase** | Pointer to [**ProjectPhase**](ProjectPhase.md) |  | [optional] 
 **PhaseMessage** | Pointer to **NullableString** | the project&#39;s phase message | [optional] 

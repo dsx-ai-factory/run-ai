@@ -8,7 +8,7 @@ Name | Type | Description | Notes
 **SchedulingRules** | Pointer to [**NullableSchedulingRules**](SchedulingRules.md) |  | [optional] 
 **DefaultNodePools** | Pointer to **[]string** | An ordered list of node pools that defines the default scheduling preference for workloads in this project. The Scheduler will attempt to schedule workloads on node pools in this order. This setting is enforced if no node pool list is defined in the workload policy. | [optional] 
 **NodeTypes** | Pointer to [**NodeTypesPerWorkload**](NodeTypesPerWorkload.md) |  | [optional] 
-**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional] 
+**QuotaManagement** | Pointer to [**QuotaManagement**](QuotaManagement.md) |  | [optional]
 **Id** | **string** |  | 
 **Name** | **string** |  | 
 **ClusterId** | **string** | The id of the cluster. | 

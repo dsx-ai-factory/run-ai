@@ -4,13 +4,13 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**ControlRevision** | Pointer to **int64** |  | [optional] 
-**ControlPhase** | Pointer to **string** |  | [optional] 
-**Source** | Pointer to **string** |  | [optional] 
-**Epoch** | **string** |  | 
-**KubernetesUid** | **string** |  | 
-**Generation** | **int64** |  | 
-**Pools** | [**[]QuotaSnapshotPool**](QuotaSnapshotPool.md) |  | 
+**ControlRevision** | Pointer to **int64** |  | [optional]
+**ControlPhase** | Pointer to **string** |  | [optional]
+**Source** | Pointer to **string** |  | [optional]
+**Epoch** | **string** |  |
+**KubernetesUid** | **string** |  |
+**Generation** | **int64** |  |
+**Pools** | [**[]QuotaSnapshotPool**](QuotaSnapshotPool.md) |  |
 
 ## Methods
 
@@ -188,5 +188,3 @@ SetPools sets Pools field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

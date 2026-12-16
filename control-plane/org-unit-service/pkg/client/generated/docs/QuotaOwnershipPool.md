@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**NodePoolId** | **string** |  | 
-**NodePoolName** | **string** |  | 
-**QueueName** | **string** |  | 
+**NodePoolId** | **string** |  |
+**NodePoolName** | **string** |  |
+**QueueName** | **string** |  |
 
 ## Methods
 
@@ -89,5 +89,3 @@ SetQueueName sets QueueName field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

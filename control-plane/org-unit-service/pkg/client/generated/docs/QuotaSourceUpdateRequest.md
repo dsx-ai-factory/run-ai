@@ -4,8 +4,8 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Source** | **string** |  | 
-**ExpectedRevision** | **int64** |  | 
+**Source** | **string** |  |
+**ExpectedRevision** | **int64** |  |
 
 ## Methods
 
@@ -68,5 +68,3 @@ SetExpectedRevision sets ExpectedRevision field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

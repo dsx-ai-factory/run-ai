@@ -406,8 +406,10 @@ func (a *ProjectsAPIService) BatchPatchProjectNodePoolResources(ctx context.Cont
 }
 
 // Execute executes the request
-//  @return BatchPatchProjectResourcesResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return BatchPatchProjectResourcesResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) BatchPatchProjectNodePoolResourcesExecute(r ApiBatchPatchProjectNodePoolResourcesRequest) (*BatchPatchProjectResourcesResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPost
@@ -580,8 +582,10 @@ func (a *ProjectsAPIService) CountInternalProjects(ctx context.Context) ApiCount
 }
 
 // Execute executes the request
-//  @return CountResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return CountResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) CountInternalProjectsExecute(r ApiCountInternalProjectsRequest) (*CountResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -744,8 +748,10 @@ func (a *ProjectsAPIService) CountProjectNodePoolResources(ctx context.Context) 
 }
 
 // Execute executes the request
-//  @return CountResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return CountResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) CountProjectNodePoolResourcesExecute(r ApiCountProjectNodePoolResourcesRequest) (*CountResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -908,8 +914,10 @@ func (a *ProjectsAPIService) CountProjects(ctx context.Context) ApiCountProjects
 }
 
 // Execute executes the request
-//  @return CountResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return CountResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) CountProjectsExecute(r ApiCountProjectsRequest) (*CountResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1065,8 +1073,10 @@ func (a *ProjectsAPIService) CreateProject(ctx context.Context) ApiCreateProject
 }
 
 // Execute executes the request
-//  @return Project
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Project
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) CreateProjectExecute(r ApiCreateProjectRequest) (*Project, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPost
@@ -1242,7 +1252,7 @@ func (a *ProjectsAPIService) DeleteProject(ctx context.Context, projectId string
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) DeleteProjectExecute(r ApiDeleteProjectRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodDelete
@@ -1453,8 +1463,10 @@ func (a *ProjectsAPIService) GetInternalProjectsTelemetry(ctx context.Context) A
 }
 
 // Execute executes the request
-//  @return TelemetryResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return TelemetryResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetInternalProjectsTelemetryExecute(r ApiGetInternalProjectsTelemetryRequest) (*TelemetryResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1622,8 +1634,10 @@ func (a *ProjectsAPIService) GetProject(ctx context.Context, projectId string) A
 }
 
 // Execute executes the request
-//  @return Project
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Project
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectExecute(r ApiGetProjectRequest) (*Project, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1768,8 +1782,10 @@ func (a *ProjectsAPIService) GetProjectAncestors(ctx context.Context, projectId 
 }
 
 // Execute executes the request
-//  @return Ancestors
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Ancestors
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectAncestorsExecute(r ApiGetProjectAncestorsRequest) (*Ancestors, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -1947,8 +1963,10 @@ func (a *ProjectsAPIService) GetProjectMetrics(ctx context.Context, projectId st
 }
 
 // Execute executes the request
-//  @return MetricsResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return MetricsResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectMetricsExecute(r ApiGetProjectMetricsRequest) (*MetricsResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2183,8 +2201,10 @@ func (a *ProjectsAPIService) GetProjectNodePoolResources(ctx context.Context) Ap
 }
 
 // Execute executes the request
-//  @return GetProjectNodePoolResources200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetProjectNodePoolResources200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectNodePoolResourcesExecute(r ApiGetProjectNodePoolResourcesRequest) (*GetProjectNodePoolResources200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2352,8 +2372,10 @@ func (a *ProjectsAPIService) GetProjectQuotaSource(ctx context.Context, projectI
 }
 
 // Execute executes the request
-//  @return QuotaManagement
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return QuotaManagement
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectQuotaSourceExecute(r ApiGetProjectQuotaSourceRequest) (*QuotaManagement, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2517,8 +2539,10 @@ func (a *ProjectsAPIService) GetProjects(ctx context.Context) ApiGetProjectsRequ
 }
 
 // Execute executes the request
-//  @return GetProjects200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetProjects200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectsExecute(r ApiGetProjectsRequest) (*GetProjects200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2727,8 +2751,10 @@ func (a *ProjectsAPIService) GetProjectsMetadata(ctx context.Context) ApiGetProj
 }
 
 // Execute executes the request
-//  @return GetProjectsMetadata200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetProjectsMetadata200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectsMetadataExecute(r ApiGetProjectsMetadataRequest) (*GetProjectsMetadata200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -2929,8 +2955,10 @@ func (a *ProjectsAPIService) GetProjectsRanking(ctx context.Context) ApiGetProje
 }
 
 // Execute executes the request
-//  @return GetProjectsRanking200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetProjectsRanking200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectsRankingExecute(r ApiGetProjectsRankingRequest) (*GetProjectsRanking200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3133,8 +3161,10 @@ func (a *ProjectsAPIService) GetProjectsTelemetry(ctx context.Context) ApiGetPro
 }
 
 // Execute executes the request
-//  @return TelemetryResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return TelemetryResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetProjectsTelemetryExecute(r ApiGetProjectsTelemetryRequest) (*TelemetryResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3327,8 +3357,10 @@ func (a *ProjectsAPIService) GetSyncProjects(ctx context.Context) ApiGetSyncProj
 }
 
 // Execute executes the request
-//  @return GetSyncProjects200Response
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return GetSyncProjects200Response
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) GetSyncProjectsExecute(r ApiGetSyncProjectsRequest) (*GetSyncProjects200Response, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3500,8 +3532,10 @@ func (a *ProjectsAPIService) PatchProjectResources(ctx context.Context, projectI
 }
 
 // Execute executes the request
-//  @return []Resources
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return []Resources
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) PatchProjectResourcesExecute(r ApiPatchProjectResourcesRequest) ([]Resources, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPatch
@@ -3665,7 +3699,7 @@ func (a *ProjectsAPIService) ProjectsResetResources(ctx context.Context) ApiProj
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) ProjectsResetResourcesExecute(r ApiProjectsResetResourcesRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodPost
@@ -3835,8 +3869,10 @@ func (a *ProjectsAPIService) SumProjectNodePoolResources(ctx context.Context) Ap
 }
 
 // Execute executes the request
-//  @return SumResponse
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return SumResponse
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) SumProjectNodePoolResourcesExecute(r ApiSumProjectNodePoolResourcesRequest) (*SumResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
@@ -3994,7 +4030,7 @@ func (a *ProjectsAPIService) SyncProjects(ctx context.Context) ApiSyncProjectsRe
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) SyncProjectsExecute(r ApiSyncProjectsRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodPost
@@ -4142,8 +4178,10 @@ func (a *ProjectsAPIService) UpdateProject(ctx context.Context, projectId string
 }
 
 // Execute executes the request
-//  @return Project
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return Project
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) UpdateProjectExecute(r ApiUpdateProjectRequest) (*Project, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -4310,8 +4348,10 @@ func (a *ProjectsAPIService) UpdateProjectQuotaSource(ctx context.Context, proje
 }
 
 // Execute executes the request
-//  @return QuotaManagement
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return QuotaManagement
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) UpdateProjectQuotaSourceExecute(r ApiUpdateProjectQuotaSourceRequest) (*QuotaManagement, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -4470,8 +4510,10 @@ func (a *ProjectsAPIService) UpdateProjectResources(ctx context.Context, project
 }
 
 // Execute executes the request
-//  @return []Resources
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+//
+//	@return []Resources
+//
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) UpdateProjectResourcesExecute(r ApiUpdateProjectResourcesRequest) ([]Resources, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
@@ -4636,7 +4678,7 @@ func (a *ProjectsAPIService) UpdateProjectStatus(ctx context.Context) ApiUpdateP
 }
 
 // Execute executes the request
-///////// RUNAI (remove isResponseFile filter on pointer)//////////
+// /////// RUNAI (remove isResponseFile filter on pointer)//////////
 func (a *ProjectsAPIService) UpdateProjectStatusExecute(r ApiUpdateProjectStatusRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodPut

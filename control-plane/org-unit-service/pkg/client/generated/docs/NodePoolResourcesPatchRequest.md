@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**QuotaManagementRevision** | Pointer to **int64** |  | [optional] 
+**QuotaManagementRevision** | Pointer to **int64** |  | [optional]
 **OrgUnitId** | **string** | The project/department ID. | 
 **NodePoolId** | **string** |  | 
 **Rank** | Pointer to **NullableString** |  | [optional] 

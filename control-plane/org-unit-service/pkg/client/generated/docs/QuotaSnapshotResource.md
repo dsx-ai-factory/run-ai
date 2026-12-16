@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Deserved** | **NullableFloat64** |  | 
-**Limit** | **NullableFloat64** |  | 
-**OverQuotaWeight** | **NullableFloat64** |  | 
+**Deserved** | **NullableFloat64** |  |
+**Limit** | **NullableFloat64** |  |
+**OverQuotaWeight** | **NullableFloat64** |  |
 
 ## Methods
 
@@ -119,5 +119,3 @@ SetOverQuotaWeight sets OverQuotaWeight field to given value.
 UnsetOverQuotaWeight ensures that no value is present for OverQuotaWeight, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

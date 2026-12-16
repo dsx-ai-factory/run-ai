@@ -761,7 +761,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**departmentId** | **string** | The id of the department. | 
+**departmentId** | **string** | The id of the department. |
 
 ### Other Parameters
 
@@ -1379,7 +1379,7 @@ import (
 
 func main() {
 	departmentId := "1" // string | The id of the department.
-	quotaSourceUpdateRequest := *openapiclient.NewQuotaSourceUpdateRequest("Source_example", int64(123)) // QuotaSourceUpdateRequest | 
+	quotaSourceUpdateRequest := *openapiclient.NewQuotaSourceUpdateRequest("Source_example", int64(123)) // QuotaSourceUpdateRequest |
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1399,7 +1399,7 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**departmentId** | **string** | The id of the department. | 
+**departmentId** | **string** | The id of the department. |
 
 ### Other Parameters
 
@@ -1409,7 +1409,7 @@ Other parameters are passed through a pointer to a apiUpdateDepartmentQuotaSourc
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 
- **quotaSourceUpdateRequest** | [**QuotaSourceUpdateRequest**](QuotaSourceUpdateRequest.md) |  | 
+ **quotaSourceUpdateRequest** | [**QuotaSourceUpdateRequest**](QuotaSourceUpdateRequest.md) |  |
 
 ### Return type
 

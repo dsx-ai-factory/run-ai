@@ -4,11 +4,11 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Source** | **string** |  | 
-**RequestedSource** | **string** |  | 
-**Revision** | **int64** |  | 
-**CanEditQuotas** | **bool** |  | 
-**SyncStatus** | [**QuotaManagementSyncStatus**](QuotaManagementSyncStatus.md) |  | 
+**Source** | **string** |  |
+**RequestedSource** | **string** |  |
+**Revision** | **int64** |  |
+**CanEditQuotas** | **bool** |  |
+**SyncStatus** | [**QuotaManagementSyncStatus**](QuotaManagementSyncStatus.md) |  |
 
 ## Methods
 
@@ -131,5 +131,3 @@ SetSyncStatus sets SyncStatus field to given value.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
-
-

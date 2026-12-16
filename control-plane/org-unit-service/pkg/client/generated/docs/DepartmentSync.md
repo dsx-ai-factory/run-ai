@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**QuotaOwnership** | Pointer to [**NullableQuotaOwnership**](QuotaOwnership.md) |  | [optional] 
+**QuotaOwnership** | Pointer to [**NullableQuotaOwnership**](QuotaOwnership.md) |  | [optional]
 **Id** | **string** |  | 
 **Name** | Pointer to **string** |  | [optional] 
 **ClusterId** | Pointer to **string** | The id of the cluster. | [optional] 
