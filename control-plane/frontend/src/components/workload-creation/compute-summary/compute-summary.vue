@@ -37,7 +37,7 @@
       <div v-if="loading" role="status">Loading quota…</div>
       <div v-else-if="error" role="status">
         Project quota could not be loaded.
-        <q-btn flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
+        <q-btn aid="retry-project-quota" flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
       </div>
       <template v-else-if="quota">
         <div class="summary-row">
@@ -75,12 +75,18 @@
     <div v-if="gpuLimit || cpuLimit" class="memory-warning" role="status">
       <notification-alert-bar aid="memory-limit-warning" :variant="ENotificationBarVariant.Warning">
         {{ limitMessage }} The workload may be preempted. A larger gap raises this risk. For more information, see the
-        <a v-if="gpuLimit" :href="DOCS.PLATFORM_MANAGEMENT.DYNAMIC_FRACTION" target="_blank" rel="noopener">{{
-          gpuGuideLabel
-        }}</a>
+        <a
+          v-if="gpuLimit"
+          aid="gpu-memory-fractions-guide"
+          :href="DOCS.PLATFORM_MANAGEMENT.DYNAMIC_FRACTION"
+          target="_blank"
+          rel="noopener"
+          >{{ gpuGuideLabel }}</a
+        >
         <span v-if="gpuLimit && cpuLimit"> and </span>
         <a
           v-if="cpuLimit"
+          aid="resource-requests-limits-guide"
           href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#requests-and-limits"
           target="_blank"
           rel="noopener"

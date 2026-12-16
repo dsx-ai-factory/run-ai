@@ -41,8 +41,9 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
     await wrapper.setProps({ loading: false, error: true });
     expect(wrapper.get("[role=status]").text()).toContain("Project quota could not be loaded");
-    expect(wrapper.get("[aid=project-quota] button").text()).toBe("Reload project quota");
-    await wrapper.get("[aid=project-quota] button").trigger("click");
+    const retry = wrapper.get("[aid=retry-project-quota]");
+    expect(retry.text()).toBe("Reload project quota");
+    await retry.trigger("click");
     expect(wrapper.emitted("retry")).toHaveLength(1);
     await wrapper.setProps({ error: false, estimate: estimate(single) });
     expect(wrapper.find("[role=status]").exists()).toBe(false);
@@ -248,10 +249,8 @@ describe("ComputeSummary", () => {
     const compute = { ...gpu, cpuMemoryRequest: "1G", cpuMemoryLimit: "2G" };
     const wrapper = render(estimate({ compute }));
     const warning = wrapper.get("[aid=memory-limit-warning]");
-    expect(warning.findAll("a").map((link) => link.text())).toEqual([
-      "Dynamic GPU Memory Fractions",
-      "Requests and limits guide",
-    ]);
+    expect(warning.get("a[aid=gpu-memory-fractions-guide]").text()).toBe("Dynamic GPU Memory Fractions");
+    expect(warning.get("a[aid=resource-requests-limits-guide]").text()).toBe("Requests and limits guide");
     expect(warning.text()).toContain("Dynamic GPU Memory Fractions and Requests and limits guide.");
     for (const spec of [
       { compute: gpu },
