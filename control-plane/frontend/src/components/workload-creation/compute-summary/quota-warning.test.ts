@@ -63,9 +63,23 @@ describe("project quota warnings", () => {
       "Requested GPUs exceed the project GPU limit",
     );
     expect(warning(request, missingUsage)).toBeUndefined();
-    expect(warning(request, { ...missingUsage, guaranteed: 2 })).toBeUndefined();
+    expect(warning(request, { ...missingUsage, guaranteed: 2 })).toContain("Requested GPUs exceed the project quota");
     const variable = { compute: { ...request.compute, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "30G" } };
-    expect(warning(variable, { ...missingUsage, guaranteed: 2, limit: 2 })).toBeUndefined();
+    expect(warning(variable, { ...missingUsage, guaranteed: 2, limit: 2 })).toContain("may exceed the project quota");
+  });
+
+  it("warns above a known guarantee without suggesting a budget from unknown usage", () => {
+    const missing = { guaranteed: 2, allocated: undefined };
+    const fixed = warning({ compute: { gpuDevicesRequest: 5 } }, missing);
+    expect(fixed).toContain("Requested GPUs exceed the project quota");
+    expect(fixed).not.toContain("up to");
+    const scaled = (minReplicas: number) =>
+      warning({ ...single, autoscaling: { minReplicas, maxReplicas: 5 } }, missing);
+    expect(scaled(2)).toContain("Maximum replicas exceed");
+    expect(scaled(2)).not.toContain("up to");
+    expect(scaled(3)).toContain("Minimum replicas exceed");
+    expect(scaled(3)).not.toContain("up to");
+    expect(warning(single, missing)).toBeUndefined();
   });
 
   it("distinguishes an impossible maximum from an impossible start when usage is missing", () => {

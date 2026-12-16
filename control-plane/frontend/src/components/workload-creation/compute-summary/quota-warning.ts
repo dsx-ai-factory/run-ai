@@ -44,7 +44,8 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
     if (exceedsGpu(min.low, quota.limit))
       return "Requested GPUs exceed the project GPU limit. Reduce the GPU request or select other node pools.";
     if (exceedsGpu(max.low, quota.limit)) return "The project GPU limit prevents scaling to the maximum.";
-    if (quota.guaranteed) return;
+    if (exceedsGpu(max.high, quota.guaranteed) && !exceedsGpu(max.low, quota.guaranteed))
+      return "Depending on the GPU model, the request may exceed the project quota. Current GPU usage is unavailable.";
   }
   const available = quota.guaranteed - (quota.inUse ?? 0);
   if (!exceedsGpu(max.high, available)) return;
@@ -84,7 +85,8 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   const outcome = canBurst ? "may be pending or preempted" : "will remain pending";
   const restriction = "Non-preemptible workloads can't use over-quota GPUs";
   // A suggested upper bound must fit. Rounding 0.499989 to 0.5 would repeat the warning.
-  const maxSuggested = Math.floor((available + GPU_TOLERANCE) * 1e6) / 1e6;
+  // With unknown usage, the guarantee is an upper bound, not a safe budget.
+  const maxSuggested = quota.inUse == null ? 0 : Math.floor((available + GPU_TOLERANCE) * 1e6) / 1e6;
   const amount = formatGpu(maxSuggested, 6);
   const budget = `${amount} ${amount === "1" ? "GPU" : "GPUs"}`;
   const unit = scaling === "workers" ? "pod" : "replica";
