@@ -31,6 +31,7 @@ func TestLoad_GeneratedValues(t *testing.T) {
 	require.NoError(t, res.err)
 	assert.Contains(t, res.pusher.Pushes, destination+"/karta/operator:0.2.6")
 	assert.Contains(t, res.pusher.Pushes, destination+"/kai-scheduler/operator:v0.16.8")
+	assert.Contains(t, res.pusher.Pushes, destination+"/gpu-fractioning/fractiond:v0.1.9")
 
 	for _, name := range []string{"control-plane-airgap-values.yaml", "cluster-airgap-values.yaml"} {
 		got, err := os.ReadFile(filepath.Join(res.valuesDir, name))
@@ -87,6 +88,14 @@ func bindingsLock() *artifactlock.ArtifactLock {
 			Version: "v0.16.8",
 			Images: []artifactlock.Image{
 				lockImage("operator", "ghcr.io/kai-scheduler/kai-scheduler/operator", "v0.16.8"),
+			},
+		},
+		{
+			Name:    "gpu-fractioning",
+			Version: "v0.1.9",
+			Images: []artifactlock.Image{
+				lockImage("fractiond", "ghcr.io/kai-scheduler/gpu-fractioning/fractiond", "v0.1.9"),
+				lockImage("operator", "ghcr.io/kai-scheduler/gpu-fractioning/operator", "v0.1.9"),
 			},
 		},
 	}
