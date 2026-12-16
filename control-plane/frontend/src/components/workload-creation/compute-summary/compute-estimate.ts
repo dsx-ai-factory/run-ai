@@ -31,7 +31,7 @@ export interface IGpuRange {
 export interface IQuotaEstimate {
   guaranteed: number;
   inUse?: number;
-  totalAllocated?: number;
+  knownAllocated: number;
   overQuotaAllowed: boolean;
   limit: number;
 }
@@ -135,7 +135,8 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
   return {
     guaranteed,
     inUse: allocatedGpus(guaranteedPools),
-    totalAllocated: allocatedGpus(pools),
+    // Partial data still gives a lower bound on the usage across all scheduling modes.
+    knownAllocated: pools.reduce((sum, pool) => sum + (pool.allocated ?? 0), 0),
     limit,
     overQuotaAllowed: exceedsGpu(limit, guaranteed),
   };

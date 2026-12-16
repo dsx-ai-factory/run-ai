@@ -56,9 +56,9 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   const startup = scaling ? min.high || groups[0].perPod?.high || max.high : max.high;
   // Switching priority cannot free capacity already in use. Only the absolute limit
   // can prevent scaling permanently, even after other workloads release their GPUs.
-  const remaining = quota.limit === Infinity ? Infinity : quota.limit - (quota.totalAllocated ?? quota.limit);
-  const canStartOverQuota = quota.overQuotaAllowed && !exceedsGpu(startup, remaining);
-  const canScaleOverQuota = quota.overQuotaAllowed && !exceedsGpu(max.high, remaining);
+  const maximumRemaining = quota.limit - quota.knownAllocated;
+  const canStartOverQuota = quota.overQuotaAllowed && !exceedsGpu(startup, maximumRemaining);
+  const canScaleOverQuota = quota.overQuotaAllowed && !exceedsGpu(max.high, maximumRemaining);
   const scaleLimit =
     canStartOverQuota && exceedsGpu(max.high, quota.limit)
       ? "The project GPU limit prevents scaling to the maximum."

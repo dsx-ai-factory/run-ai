@@ -125,7 +125,7 @@ describe("compute estimate", () => {
     expect(missing.quota).toBeUndefined();
     const ranked = { ...mixed, name: "ranked", mode: Mode.Ranked, guaranteed: 0, allocated: undefined };
     const partial = estimateCompute(input, [mixed, ranked]);
-    expect(partial.quota).toMatchObject({ guaranteed: 3, inUse: 0.25, totalAllocated: undefined });
+    expect(partial.quota).toMatchObject({ guaranteed: 3, inUse: 0.25, knownAllocated: 0.25 });
   });
 
   it("counts eligible guarantees and allocation once across a mixed scheduling-mode selection", () => {
@@ -139,7 +139,7 @@ describe("compute estimate", () => {
     expect(estimateCompute(input, pools).quota).toMatchObject({
       guaranteed: 3,
       inUse: 0.25,
-      totalAllocated: 1.75,
+      knownAllocated: 1.75,
       overQuotaAllowed: true,
     });
     expect(estimateCompute(input, [mixed]).quota?.overQuotaAllowed).toBe(false);

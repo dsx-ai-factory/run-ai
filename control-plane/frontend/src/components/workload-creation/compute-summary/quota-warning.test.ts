@@ -90,6 +90,27 @@ describe("project quota warnings", () => {
     expect(scaled(5)).toContain("Requested GPUs exceed the project GPU limit");
   });
 
+  it("allows possible over-quota use when a finite limit has no allocation data", () => {
+    const missing = { guaranteed: 0, allocated: undefined, limit: 4 };
+    const two = { compute: { gpuDevicesRequest: 2 } };
+    expect(warning(two, missing)).toContain("may be pending or preempted");
+    expect(warning({ ...two, ...nonPreemptible }, missing)).toContain("will remain pending");
+    expect(warning(request, { ...missing, guaranteed: 2 })).toContain("may be pending or preempted");
+    expect(warning(request, { ...missing, guaranteed: 2 })).not.toContain("up to");
+  });
+
+  it("uses all known allocation as a lower bound when one pool is unavailable", () => {
+    const pools = [
+      { ...pool, guaranteed: 2, limit: 3 },
+      { ...pool, mode: ESchedulingMode.Ranked, name: "other", guaranteed: 0, allocated: 1, limit: 2 },
+      { ...pool, mode: ESchedulingMode.Proportional, name: "missing", guaranteed: 0, allocated: undefined, limit: 0 },
+    ];
+    const message = (gpuDevicesRequest: number) =>
+      quotaWarning(estimateCompute(computeSummaryInput({ compute: { gpuDevicesRequest } }), pools), true);
+    expect(message(3)).toContain("may be pending or preempted");
+    expect(message(4)).toContain("will remain pending");
+  });
+
   it.each([ESchedulingMode.Ranked, ESchedulingMode.Proportional])(
     "keeps %s usage out of the guarantee but counts it against the hard limit",
     (mode) => {
