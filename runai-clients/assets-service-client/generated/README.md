@@ -490,6 +490,7 @@ Class | Method | HTTP request | Description
  - [S3UpdateRequest](docs/S3UpdateRequest.md)
  - [ScaleDownDelayField](docs/ScaleDownDelayField.md)
  - [ScaleToZeroRetentionField](docs/ScaleToZeroRetentionField.md)
+ - [ScaleWindowField](docs/ScaleWindowField.md)
  - [Scope](docs/Scope.md)
  - [ScopeType](docs/ScopeType.md)
  - [SeccompProfileType](docs/SeccompProfileType.md)

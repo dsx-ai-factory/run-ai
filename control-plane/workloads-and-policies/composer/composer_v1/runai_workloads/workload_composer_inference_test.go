@@ -163,6 +163,12 @@ var inferenceTests = []TableEntry{
 		expectedFname: "autoscaling_inf",
 	}),
 
+	Entry("inference autoscaling - scaleWindowSeconds is rejected on the legacy path", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_INFERENCE),
+		specFname:     "autoscaling_scale_window",
+		expectedError: "autoscaling: scaleWindowSeconds is not supported on this cluster version",
+	}),
+
 	Entry("inference autoscaling vs min", ComposerTest{
 		workloadType:  string(workloadsApi.WORKLOADTYPE_INFERENCE),
 		specFname:     "autoscaling_active_vs_min",

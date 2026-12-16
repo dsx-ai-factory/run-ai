@@ -471,6 +471,7 @@ docs/S3sDefaults.md
 docs/S3sRules.md
 docs/ScaleDownDelayField.md
 docs/ScaleToZeroRetentionField.md
+docs/ScaleWindowField.md
 docs/SchedulingCondition.md
 docs/SchedulingConditionQueueDetails.md
 docs/ScopeType.md
@@ -1136,6 +1137,7 @@ model_s3s_defaults.go
 model_s3s_rules.go
 model_scale_down_delay_field.go
 model_scale_to_zero_retention_field.go
+model_scale_window_field.go
 model_scheduling_condition.go
 model_scheduling_condition_queue_details.go
 model_scope_type.go

@@ -17283,6 +17283,18 @@
           }
         }
       },
+      "ScaleWindowField": {
+        "properties": {
+          "scaleWindowSeconds": {
+            "description": "The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 6,
+            "maximum": 3600,
+            "nullable": true
+          }
+        }
+      },
       "InitializationTimeoutField": {
         "properties": {
           "initializationTimeoutSeconds": {
@@ -17320,6 +17332,9 @@
           },
           {
             "$ref": "#/components/schemas/ScaleDownDelayField"
+          },
+          {
+            "$ref": "#/components/schemas/ScaleWindowField"
           },
           {
             "$ref": "#/components/schemas/InitializationTimeoutField"
@@ -23804,6 +23819,9 @@
             "$ref": "#/components/schemas/IntegerRules"
           },
           "scaleDownDelaySeconds": {
+            "$ref": "#/components/schemas/IntegerRules"
+          },
+          "scaleWindowSeconds": {
             "$ref": "#/components/schemas/IntegerRules"
           },
           "initializationTimeoutSeconds": {

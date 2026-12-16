@@ -683,6 +683,7 @@ Class | Method | HTTP request | Description
  - [S3sRules](docs/S3sRules.md)
  - [ScaleDownDelayField](docs/ScaleDownDelayField.md)
  - [ScaleToZeroRetentionField](docs/ScaleToZeroRetentionField.md)
+ - [ScaleWindowField](docs/ScaleWindowField.md)
  - [SchedulingCondition](docs/SchedulingCondition.md)
  - [SchedulingConditionQueueDetails](docs/SchedulingConditionQueueDetails.md)
  - [ScopeType](docs/ScopeType.md)

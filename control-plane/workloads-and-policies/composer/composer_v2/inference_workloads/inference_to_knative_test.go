@@ -87,8 +87,58 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 				Expect(ann["autoscaling.knative.dev/metric"]).To(Equal("rps"))
 				Expect(ann["autoscaling.knative.dev/target"]).To(Equal("100"))
 				Expect(ann["autoscaling.knative.dev/scale-to-zero-pod-retention-period"]).To(Equal("200s"))
+				Expect(ann).NotTo(HaveKey("autoscaling.knative.dev/window"))
 				Expect(target.Service.Spec.Template.Spec.ContainerConcurrency).NotTo(BeNil())
 				Expect(*target.Service.Spec.Template.Spec.ContainerConcurrency).To(Equal(int64(50)))
+			},
+		}),
+
+		Entry("autoscaling scaleWindowSeconds sets the Knative window", composerCase{
+			specFile:     "autoscaling_scale_window",
+			expectedFile: "autoscaling_scale_window",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.ObjectMeta.Annotations
+				Expect(ann["autoscaling.knative.dev/window"]).To(Equal("300s"))
+			},
+		}),
+
+		Entry("autoscaling scaleWindowSeconds below the Knative minimum is rejected", composerCase{
+			specFile:      "autoscaling_scale_window_too_short",
+			expectErr:     "autoscaling: scaleWindowSeconds (5) must be between 6 and 3600",
+			expectErrCode: http.StatusBadRequest,
+		}),
+
+		Entry("autoscaling scaleWindowSeconds above the Knative maximum is rejected", composerCase{
+			specFile:      "autoscaling_scale_window_too_long",
+			expectErr:     "autoscaling: scaleWindowSeconds (3601) must be between 6 and 3600",
+			expectErrCode: http.StatusBadRequest,
+		}),
+
+		Entry("autoscaling scaleWindowSeconds accepts the Knative minimum", composerCase{
+			specFile: "autoscaling_scale_window_min",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.ObjectMeta.Annotations
+				Expect(ann["autoscaling.knative.dev/window"]).To(Equal("6s"))
+			},
+		}),
+
+		Entry("autoscaling scaleWindowSeconds accepts the Knative maximum", composerCase{
+			specFile: "autoscaling_scale_window_max",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.ObjectMeta.Annotations
+				Expect(ann["autoscaling.knative.dev/window"]).To(Equal("3600s"))
+			},
+		}),
+
+		// With the HPA class Knative copies the window into the HPA's scale-up and
+		// scale-down stabilizationWindowSeconds, so the annotation is still written.
+		Entry("autoscaling scaleWindowSeconds is kept with an HPA metric", composerCase{
+			specFile: "autoscaling_scale_window_hpa",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.ObjectMeta.Annotations
+				Expect(ann["autoscaling.knative.dev/class"]).To(Equal("hpa.autoscaling.knative.dev"))
+				Expect(ann["autoscaling.knative.dev/metric"]).To(Equal("knative_revision_request_latency"))
+				Expect(ann["autoscaling.knative.dev/window"]).To(Equal("120s"))
 			},
 		}),
 

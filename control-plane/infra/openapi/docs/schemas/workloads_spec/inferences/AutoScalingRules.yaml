@@ -19,6 +19,8 @@ properties:
     $ref: "../../policy_rules/IntegerRules.yaml"
   scaleDownDelaySeconds:
     $ref: "../../policy_rules/IntegerRules.yaml"
+  scaleWindowSeconds:
+    $ref: "../../policy_rules/IntegerRules.yaml"
   initializationTimeoutSeconds:
     allOf:
       - $ref: "../../policy_rules/IntegerRules.yaml"

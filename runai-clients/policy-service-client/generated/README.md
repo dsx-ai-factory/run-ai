@@ -539,6 +539,7 @@ Class | Method | HTTP request | Description
  - [S3sRules](docs/S3sRules.md)
  - [ScaleDownDelayField](docs/ScaleDownDelayField.md)
  - [ScaleToZeroRetentionField](docs/ScaleToZeroRetentionField.md)
+ - [ScaleWindowField](docs/ScaleWindowField.md)
  - [ScopeType](docs/ScopeType.md)
  - [SeccompProfileType](docs/SeccompProfileType.md)
  - [SeccompProfileTypeOptions](docs/SeccompProfileTypeOptions.md)
