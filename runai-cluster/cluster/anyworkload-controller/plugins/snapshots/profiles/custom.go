@@ -7,11 +7,14 @@ package profiles
 
 import (
 	"fmt"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -38,6 +41,8 @@ const (
 	signalNone     = "none"
 	signalFileForm = "file:<path>"
 	signalHTTPForm = "http:<port><path>"
+	// maxFilePathLength is the longest file path Snapshot's CRDs take.
+	maxFilePathLength = 4096
 )
 
 // customHooks reads the custom profile's two signals.
@@ -47,6 +52,13 @@ func customHooks(ready, resume string) (readySignal, resumeSignal signal, err er
 	}
 	if resumeSignal, err = parseSignal(ResumeAnnotation, resume, signalDefaultFile, signalNone); err != nil {
 		return signal{}, signal{}, err
+	}
+	// Snapshot refuses, at restore, to create a file it writes itself. It only
+	// reads the readiness file, which can be any.
+	if path.Dir(resumeSignal.file) == podcontract.SnapshotControlMountPath &&
+		podcontract.IsReservedControlFile(path.Base(resumeSignal.file)) {
+		return signal{}, signal{}, fmt.Errorf("%s must not name %s, a file Snapshot writes itself",
+			ResumeAnnotation, resumeSignal.file)
 	}
 	// Snapshot refuses a capture that waits for the file it creates on restore.
 	if readySignal.file != "" && readySignal.file == resumeSignal.file {
@@ -66,6 +78,11 @@ func parseSignal(annotation, value string, defaults ...string) (signal, error) {
 	form, target, _ := strings.Cut(value, ":")
 	switch form {
 	case "file":
+		// Checked first, so that no error quotes a path that long.
+		if length := utf8.RuneCountInString(target); length > maxFilePathLength {
+			return parsed, fmt.Errorf("%s: the file's path must be at most %d characters, and has %d",
+				annotation, maxFilePathLength, length)
+		}
 		// Snapshot's rule for a path, under which equal files have equal paths.
 		if !strings.HasPrefix(target, "/") || target == "/" || path.Clean(target) != target {
 			return parsed, fmt.Errorf("%s: %q must be an absolute path with no trailing slash and no empty, . or .. parts",
@@ -83,6 +100,10 @@ func parseSignal(annotation, value string, defaults ...string) (signal, error) {
 		if !valid {
 			return parsed, fmt.Errorf("%s: %q must be a port from 1 to 65535 or the name of one of the container's ports",
 				annotation, port)
+		}
+		// Snapshot parses the path at each call, and fails the call when it can't.
+		if _, err := url.Parse(urlPath); err != nil {
+			return parsed, fmt.Errorf("%s: the route's path doesn't parse: %w", annotation, err)
 		}
 		parsed.route = &route{port: parsedPort, path: urlPath}
 		return parsed, nil

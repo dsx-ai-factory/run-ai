@@ -6,6 +6,8 @@
 package profiles
 
 import (
+	"strings"
+
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -76,12 +78,23 @@ var _ = Describe("Custom", func() {
 		return Custom{}.Validate(map[string]string{ReadyAnnotation: ready, ResumeAnnotation: resume}, installedSnapshot)
 	}
 
+	// 4096 characters each, the longest path Snapshot takes.
+	longestReady, longestResume := strings.Repeat("/ready-1", 512), strings.Repeat("/resume1", 512)
+
 	DescribeTable("accepts signals Snapshot can use",
 		func(ready, resume, installedSnapshot string) {
 			Expect(validate(ready, resume, installedSnapshot)).To(Succeed())
 		},
 		Entry("from the first Snapshot that takes a workload's own", "http:8000/ready", "file:/tmp/resume", "v0.3.0"),
 		Entry("when the operator reports no version", "http:8000/ready", "none", ""),
+		Entry("routes with no path", "http:8000", "http:8000", ""),
+		Entry("routes with an escape and a query", "http:8000/ready%20now", "http:8000/resume?wait=true", ""),
+		Entry("files at the longest paths Snapshot takes", "file:"+longestReady, "file:"+longestResume, ""),
+		Entry("the file the engine writes for Snapshot, as the readiness",
+			"file:/snapshot-control/ready-for-snapshot", "none", ""),
+		Entry("a file Snapshot writes, as the readiness it only reads", "file:/snapshot-control/restore-complete", "none", ""),
+		Entry("the name of a file Snapshot writes, in another directory", "file", "file:/tmp/restore-complete", ""),
+		Entry("a file of the engine's own beside Snapshot's", "file", "file:/snapshot-control/resume", ""),
 	)
 
 	DescribeTable("refuses a Snapshot from before it took a workload's own signals, whatever the workload's are",
@@ -111,7 +124,24 @@ var _ = Describe("Custom", func() {
 		Entry("a file with a trailing slash", "file:/tmp/ready/", "none", ReadyAnnotation),
 		Entry("a file with an empty part", "file:/tmp//ready", "none", ReadyAnnotation),
 		Entry("a file with .. in it", "file:/tmp/../ready", "none", ReadyAnnotation),
+		Entry("a readiness file with a path longer than Snapshot takes", "file:"+longestReady+"x", "none",
+			ReadyAnnotation+": the file's path must be at most 4096 characters, and has 4097"),
+		Entry("a resume file with a path longer than Snapshot takes", "file", "file:"+longestResume+"x",
+			ResumeAnnotation+": the file's path must be at most 4096 characters, and has 4097"),
+		Entry("a resume file that is Snapshot's own sign of a restore", "file", "file:/snapshot-control/restore-complete",
+			ResumeAnnotation+" must not name /snapshot-control/restore-complete"),
+		Entry("a resume file that is Snapshot's own sign of a failed restore", "file", "file:/snapshot-control/restore-failed",
+			ResumeAnnotation),
+		Entry("a resume file that is Snapshot's restore proxy", "file", "file:/snapshot-control/snapshot-restore-proxy",
+			ResumeAnnotation),
+		Entry("a resume file that is Snapshot's CUDA job file", "file", "file:/snapshot-control/cuda-checkpoint-job",
+			ResumeAnnotation),
 		Entry("a route with no port", "file", "http:/resume", ResumeAnnotation),
+		Entry("a readiness route whose path has a broken escape", "http:8000/ready%zz", "none",
+			ReadyAnnotation+": the route's path doesn't parse"),
+		Entry("a resume route whose path has a broken escape", "file", "http:8000/resume%zz",
+			ResumeAnnotation+": the route's path doesn't parse"),
+		Entry("a route whose path has a line break", "http:8000/ready\n", "none", ReadyAnnotation),
 		Entry("port 0", "http:0/ready", "none", ReadyAnnotation),
 		Entry("a port above the range", "http:65536/ready", "none", ReadyAnnotation),
 		// 2^32 + 8000, which is 8000 once cut to 32 bits.
