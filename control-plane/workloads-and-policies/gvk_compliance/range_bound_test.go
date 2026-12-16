@@ -34,9 +34,13 @@ func TestRangeEnforcementBoundEqualValue(t *testing.T) {
 		{name: "value equal to max 0.3", rng: `{"max": 0.3}`, value: "0.3"},
 		{name: "value equal to min 0.3", rng: `{"min": 0.3}`, value: "0.3"},
 		{name: "value on step 0.1 from min 0.1", rng: `{"min": 0.1, "step": 0.1}`, value: "0.7"},
+		{name: "value equal to integer max 1073741824", rng: `{"max": 1073741824}`, value: "1073741824"},
+		{name: "quantity value 1001m equal to max 1.001", rng: `{"max": 1.001}`, value: `"1001m"`},
 		{name: "control: exact float32 bound 0.5", rng: `{"max": 0.5}`, value: "0.5"},
 		{name: "control: value above max 0.9", rng: `{"max": 0.9}`, value: "0.95", wantError: true},
 		{name: "control: value below min 0.1", rng: `{"min": 0.1}`, value: "0.05", wantError: true},
+		{name: "control: quantity value 1002m above max 1.001", rng: `{"max": 1.001}`, value: `"1002m"`, wantError: true},
+		{name: "control: value not a number", rng: `{"max": 1}`, value: `"abc"`, wantError: true},
 		{name: "control: value off step 0.1", rng: `{"min": 0.1, "step": 0.1}`, value: "0.75", wantError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

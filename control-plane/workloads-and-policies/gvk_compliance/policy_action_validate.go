@@ -81,19 +81,25 @@ func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *fl
 }
 
 // decimalBound widens a float32 bound through its shortest decimal form, so a
-// bound of 0.9 compares as 0.9 and not as 0.8999999761581421.
+// bound of 0.9 compares as 0.9 and not as 0.8999999761581421. Integral bounds
+// are already exact and are widened as is, since their shortest float32 form
+// can drop digits (1073741824 prints as 1.0737418e+09).
 func decimalBound(v float32) float64 {
-	f, err := strconv.ParseFloat(strconv.FormatFloat(float64(v), 'g', -1, 32), 64)
-	if err != nil {
-		return float64(v)
+	f := float64(v)
+	if f == math.Trunc(f) {
+		return f
+	}
+	if d, err := strconv.ParseFloat(strconv.FormatFloat(f, 'g', -1, 32), 64); err == nil {
+		return d
 	}
 	return f
 }
 
-// decimalElement parses a plain decimal string or json.Number with ParseFloat.
-// validation.ToFloat reads them as k8s quantities, whose AsApproximateFloat64
-// can be off in the last bit ("0.3" becomes 0.30000000000000004), so a value
-// equal to a bound would fail. Anything else, such as "500m", is left as is.
+// decimalElement converts a numeric string or json.Number to float64 at
+// decimal precision. validation.ToFloat reads them through the quantity's
+// AsApproximateFloat64, which can be off in the last bit ("0.3" becomes
+// 0.30000000000000004), so a value equal to a bound would fail. Strings that
+// are neither a number nor a quantity are left for validation.ToFloat to reject.
 func decimalElement(element any) any {
 	var s string
 	switch e := element.(type) {
@@ -104,11 +110,17 @@ func decimalElement(element any) any {
 	default:
 		return element
 	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+	if f, err := strconv.ParseFloat(s, 64); err == nil {
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return element
+		}
+		return f
+	}
+	q, err := resource.ParseQuantity(s)
+	if err != nil {
 		return element
 	}
-	return f
+	return q.AsFloat64Slow()
 }
 
 // ValidateQuantityRangeBounds checks min <= max, step > 0, and step <= max-min when all three set.
