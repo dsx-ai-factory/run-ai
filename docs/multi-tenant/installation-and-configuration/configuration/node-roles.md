@@ -51,7 +51,7 @@ NVIDIA Run:ai worker nodes run user-submitted workloads and system-level [Daemon
 
 By default (`restrictScheduling: false`), KAI Scheduler uses advertised GPU capacity to place GPU workloads. Nodes advertise this capacity through the NVIDIA device plugin or through Dynamic Resource Allocation (DRA) `ResourceSlice` objects. The NVIDIA GPU Operator sets `nvidia.com/gpu.present=true` when Node Feature Discovery detects NVIDIA GPUs. GPU fractioning uses this label to select nodes for its DaemonSets.
 
-When you set `clusterConfig.global.nodeAffinity.restrictScheduling` to `true` in the [Advanced cluster configurations](cluster-config.md), KAI Scheduler checks worker role labels during scheduling:
+Set `clusterConfig.global.nodeAffinity.restrictScheduling` to `true` in the [Advanced cluster configurations](cluster-config.md) to restrict scheduling by worker role. KAI Scheduler enforces worker roles directly in its node filter, independently of any node affinity configured on the workload pod.
 
 * GPU workloads require nodes with the `node-role.kubernetes.io/runai-gpu-worker` label.
 * CPU-only workloads require nodes with the `node-role.kubernetes.io/runai-cpu-worker` label.
