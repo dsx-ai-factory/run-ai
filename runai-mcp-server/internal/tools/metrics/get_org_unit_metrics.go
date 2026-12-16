@@ -37,6 +37,9 @@ const (
 	metricGPUMemoryUtilization = "gpuMemoryUtilization"
 	metricCPUUtilization       = "cpuUtilization"
 	metricCPUMemoryUtilization = "cpuMemoryUtilization"
+
+	metricVLLMPromptTokensTotal     = "vllmPromptTokensTotal"
+	metricVLLMGenerationTokensTotal = "vllmGenerationTokensTotal"
 )
 
 var orgMetricCatalog = map[string]seriesKind{
@@ -47,6 +50,9 @@ var orgMetricCatalog = map[string]seriesKind{
 	metricGPUMemoryUtilization: {orgunit.ORGUNITMETRICTYPE_GPU_MEMORY_UTILIZATION, 1, false},
 	metricCPUUtilization:       {orgunit.ORGUNITMETRICTYPE_CPU_UTILIZATION, 1, false},
 	metricCPUMemoryUtilization: {orgunit.ORGUNITMETRICTYPE_CPU_MEMORY_UTILIZATION, 1, false},
+
+	metricVLLMPromptTokensTotal:     {orgunit.ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL, 1, true},
+	metricVLLMGenerationTokensTotal: {orgunit.ORGUNITMETRICTYPE_VLLM_GENERATION_TOKENS_TOTAL, 1, true},
 }
 
 var defaultMetricTypes = []string{metricGPUAllocation, metricGPUUtilization, metricGPUMemoryUtilization}
@@ -58,12 +64,12 @@ type getOrgUnitMetricsInput struct {
 	OrgID           string   `json:"orgId,omitempty"           jsonschema:"Project or department ID. Mutually exclusive with orgName; one of the two is required."`
 	OrgName         string   `json:"orgName,omitempty"         jsonschema:"Project or department name. Mutually exclusive with orgId; resolved to an ID. Returns ambiguous_org_unit if the name matches multiple."`
 	ClusterID       string   `json:"clusterId,omitempty"       jsonschema:"Cluster ID. Used to disambiguate orgName resolution; if omitted, name resolution spans all accessible clusters."`
-	MetricTypes     []string `json:"metricTypes,omitempty"     jsonschema:"Metrics to return; allocation/utilization for gpu, cpu, cpuMemory, plus gpuMemoryUtilization. Default: gpu trio."`
+	MetricTypes     []string `json:"metricTypes,omitempty"     jsonschema:"Metrics to return; allocation/utilization for gpu, cpu, cpuMemory, plus gpuMemoryUtilization and the vLLM token totals. Default: gpu trio."`
 	Window          string   `json:"window,omitempty"          jsonschema:"Convenience time range ending now. One of: last_1h, last_24h, last_7d, last_30d. Defaults to last_24h. Ignored when start and end are both set."`
 	Start           string   `json:"start,omitempty"           jsonschema:"Explicit range start (RFC3339). Overrides window; must be paired with end."`
 	End             string   `json:"end,omitempty"             jsonschema:"Explicit range end (RFC3339). Overrides window; must be paired with start."`
 	NumberOfSamples int32    `json:"numberOfSamples,omitempty" jsonschema:"Number of evenly spaced points across the range. Defaults to 20, capped at 1000."`
-	NodePoolName    string   `json:"nodePoolName,omitempty"    jsonschema:"Scope the series to a single node pool by name. If omitted, spans the whole org unit."`
+	NodePoolName    string   `json:"nodePoolName,omitempty"    jsonschema:"Scope the series to a single node pool by name. If omitted, spans the whole org unit. Not supported with the vLLM token metrics."`
 }
 
 func (in getOrgUnitMetricsInput) Validate() error {
@@ -76,6 +82,10 @@ func (in getOrgUnitMetricsInput) Validate() error {
 	for _, m := range in.MetricTypes {
 		if _, ok := orgMetricCatalog[m]; !ok {
 			return fmt.Errorf("unknown metric type %q", m)
+		}
+		// The token totals always span the whole org unit, so a node pool scope would be reported but not applied.
+		if in.NodePoolName != "" && (m == metricVLLMPromptTokensTotal || m == metricVLLMGenerationTokensTotal) {
+			return fmt.Errorf("nodePoolName is not supported with %s", m)
 		}
 	}
 	if in.Window != "" {
@@ -106,6 +116,9 @@ type orgUnitSeries struct {
 	GPUMemoryUtilization []point `json:"gpuMemoryUtilization,omitempty" jsonschema:"GPU memory utilization over time, in percent (0-100)."`
 	CPUUtilization       []point `json:"cpuUtilization,omitempty"       jsonschema:"CPU utilization over time, in percent (0-100)."`
 	CPUMemoryUtilization []point `json:"cpuMemoryUtilization,omitempty" jsonschema:"System memory utilization over time, in percent (0-100)."`
+
+	VLLMPromptTokensTotal     []point `json:"vllmPromptTokensTotal,omitempty"     jsonschema:"vLLM input tokens, cached included. One point: the range total, at its end. Absent if no vLLM workloads ran. Cluster 3.1+."`
+	VLLMGenerationTokensTotal []point `json:"vllmGenerationTokensTotal,omitempty" jsonschema:"vLLM output tokens. One point: the range total, at its end. Absent if no vLLM workloads ran. Cluster 3.1+."`
 }
 
 type getOrgUnitMetricsOutput struct {
@@ -124,7 +137,9 @@ func registerGetOrgUnitMetrics(r *runaimcp.Registry, client *runaiclient.Client)
 		Name: "get_org_unit_metrics",
 		Description: "Get a project's or department's resource consumption over time — allocation and utilization trends for GPU, CPU, and memory. " +
 			"Use when the user asks how an org unit has been using resources over a period (e.g. \"how has my team's GPU utilization trended this week?\"). " +
-			"Returns time-series points per requested metric. " +
+			"Also answers how many input and output tokens its vLLM inference workloads used in a period " +
+			"(metric types vllmPromptTokensTotal and vllmGenerationTokensTotal). " +
+			"Returns time-series points per requested metric; each vLLM token metric returns one total for the whole range. " +
 			"Use get_workload_metrics for one workload and list_workloads for per-workload allocated or requested GPU-count filters. " +
 			"Resolve an ambiguous org-unit name with cluster context. " +
 			"This aggregate tool cannot identify individual workloads above a utilization threshold. " +
@@ -315,5 +330,9 @@ func assignSeries(s *orgUnitSeries, name string, points []point) {
 		s.CPUUtilization = points
 	case metricCPUMemoryUtilization:
 		s.CPUMemoryUtilization = points
+	case metricVLLMPromptTokensTotal:
+		s.VLLMPromptTokensTotal = points
+	case metricVLLMGenerationTokensTotal:
+		s.VLLMGenerationTokensTotal = points
 	}
 }
