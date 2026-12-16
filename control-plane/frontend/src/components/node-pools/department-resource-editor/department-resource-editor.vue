@@ -223,8 +223,12 @@ function capacityMessage() {
     return quotaBudget.value
       ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${quotaBudget.value.available} GPUs.`
       : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
-  return quotaBudget.value
-    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
+  // Unlimited peers do not reserve a fixed GPU count. Only the wizard warning uses this upper bound.
+  const budget = wizardQuota.value
+    ? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true })
+    : quotaBudget.value;
+  return budget
+    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${budget.available} GPUs.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
 }
 function warningMessage(message: string) {

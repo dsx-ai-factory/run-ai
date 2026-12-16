@@ -45,15 +45,38 @@
             <section class="mnnvl-section">
               <runai-radio-options
                 aid="topology-mnnvl"
-                title-tooltip-width="300px"
                 tooltip-width="300px"
                 title="Define whether MNNVL is present on this node pool"
-                :title-tooltip="mnnvlTooltip"
                 :options="NODE_POOL_NETWORK_DISCOVERY_OPTIONS"
                 :model-value="effectiveDetection"
                 :disable="busy || !canSave || !supports.mnnvl"
                 @update:model-value="draft.gpuNetworkAccelerationDetection = $event"
-              />
+              >
+                <template #title="{ title }">
+                  <scheduling-section-title
+                    :title="title"
+                    :tooltip-text="mnnvlTooltip"
+                    interactive-tooltip
+                    @keydown.tab.exact="focusGuide($event, mnnvlGuide)"
+                  >
+                    <template #tooltip-content>
+                      {{ mnnvlTooltip }}
+                      <span class="topology-guide">
+                        For more information, see the
+                        <a
+                          ref="mnnvlGuide"
+                          :href="DOCS.TOPOLOGIES.GB200"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          @keydown.tab="returnToHelp"
+                          @keydown.esc="returnToHelp"
+                          >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
+                        >.
+                      </span>
+                    </template>
+                  </scheduling-section-title>
+                </template>
+              </runai-radio-options>
               <p v-if="!supports.mnnvl" class="text-b-body1" role="status">
                 MNNVL detection settings require Run:ai cluster version {{ MIN_CLUSTER_VERSION_FOR_MNNVL_DETECTION }} or
                 later.
@@ -87,32 +110,35 @@
                 </template>
               </q-input>
             </runai-section>
-            <p class="topology-help text-b-subtitle2 italic">
-              For more information, see the
-              <a :href="DOCS.TOPOLOGIES.GB200" target="_blank" rel="noopener noreferrer"
-                >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
-              >
-            </p>
             <section v-if="supports.numa" class="numa-section">
-              <div class="numa-control">
-                <runai-toggle
-                  aid="topology-numa"
-                  v-model="draft.numaAwareScheduling"
-                  label="NUMA-aware scheduling"
-                  left-label
-                  :disable="busy || !canSave"
-                /><runai-tooltip :tooltip-text="numaTooltip" width="300px" tooltip-position="right">
-                  <template #content
-                    ><span class="numa-tooltip-content">{{ numaTooltip }}</span></template
-                  >
-                </runai-tooltip>
-              </div>
-              <p class="topology-help text-b-subtitle2 italic">
-                For more information on the prerequisites and configuration requirements, see the
-                <a :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING" target="_blank" rel="noopener noreferrer"
-                  >Configuring NUMA-Aware Scheduling guide</a
-                >
-              </p>
+              <runai-toggle
+                aid="topology-numa"
+                v-model="draft.numaAwareScheduling"
+                label="NUMA-aware scheduling"
+                left-label
+                :disable="busy || !canSave"
+              />
+              <scheduling-help-tooltip
+                :tooltip-text="numaTooltip"
+                interactive
+                @keydown.tab.exact="focusGuide($event, numaGuide)"
+              >
+                <template #content>
+                  <span class="numa-tooltip-content">{{ numaTooltip }}</span>
+                  <span class="topology-guide">
+                    For more information on the prerequisites and configuration requirements, see the
+                    <a
+                      ref="numaGuide"
+                      :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      @keydown.tab="returnToHelp"
+                      @keydown.esc="returnToHelp"
+                      >Configuring NUMA-Aware Scheduling guide</a
+                    >.
+                  </span>
+                </template>
+              </scheduling-help-tooltip>
             </section>
             <runai-folding-sub-section
               label="Placement strategy"
@@ -198,7 +224,8 @@ import RunaiExpansionItem from "@/components/common/runai-expansion-item/runai-e
 import RunaiSection from "@/components/common/runai-section/runai-section.vue";
 import RunaiRadioOptions from "@/components/common/runai-radio-options/runai-radio-options.vue";
 import RunaiToggle from "@/components/common/runai-toggle/runai-toggle.vue";
-import RunaiTooltip from "@/components/common/runai-tooltip/runai-tooltip.vue";
+import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-tooltip";
+import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import RunaiFoldingSubSection from "@/components/common/runai-folding-sub-section/runai-folding-sub-section.vue";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import NetworkTopologySelection from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
@@ -286,6 +313,22 @@ const previewPool = computed(() => ({
   },
 }));
 const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
+// Quasar mounts tooltips outside the form. Keep the links next to their triggers in the tab order.
+const mnnvlGuide = ref<HTMLAnchorElement>();
+const numaGuide = ref<HTMLAnchorElement>();
+let helpTrigger: HTMLElement | undefined;
+function focusGuide(event: KeyboardEvent, link?: HTMLAnchorElement) {
+  if (!link || !(event.target instanceof HTMLElement)) return;
+  event.preventDefault();
+  helpTrigger = event.target;
+  link.focus();
+}
+function returnToHelp(event: KeyboardEvent) {
+  if (!helpTrigger) return;
+  if (event.shiftKey) event.preventDefault();
+  helpTrigger.focus();
+  helpTrigger = undefined;
+}
 const mnnvlTooltip =
   "If this node pool is configured as Multi-Node NVLink (MNNVL) capable, NVIDIA Run:ai leverages its high-bandwidth GPU interconnects to accelerate workloads.";
 const numaTooltip =
@@ -366,6 +409,13 @@ async function save() {
 .topology-selection {
   margin-bottom: 0;
 }
+.topology-selection,
+.mnnvl-label-section {
+  min-height: 126px;
+}
+.mnnvl-section {
+  min-height: 162px;
+}
 .topology-selection :deep(.runai-select) {
   width: 250px;
   max-width: 100%;
@@ -381,17 +431,23 @@ async function save() {
 .numa-tooltip-content {
   white-space: pre-line;
 }
-.topology-help {
-  margin: 0;
+.topology-guide {
+  display: block;
+  margin-top: var(--space-xs);
+  font-style: italic;
 }
 .numa-section {
-  margin-top: 4px; // This group follows the GB200 help text with a 30px gap.
-}
-.numa-control {
+  margin-top: 4px;
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 8px;
+  min-height: 32px;
+}
+.numa-section :deep(.q-toggle__inner) {
+  margin-block: -4px;
+}
+.placement-section :deep(.runai-folding-sub-section > .q-expansion-item__container > .q-item) {
+  min-height: 24px;
 }
 .placement-group {
   display: flex;

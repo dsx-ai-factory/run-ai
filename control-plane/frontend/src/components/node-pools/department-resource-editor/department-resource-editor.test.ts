@@ -303,7 +303,47 @@ describe("department resource editor", () => {
     expect(wrapper.get("p.text-warning").text()).toContain("up to 120 GPUs");
     wrapper.unmount();
   });
-  it("does not invent a remaining maximum when other quotas are unlimited or aggregates are incomplete", async () => {
+  it.each([
+    { value: 0, finiteQuotaSum: 0, unlimitedQuotaCount: 1, available: 144 },
+    { value: 6, finiteQuotaSum: 147, unlimitedQuotaCount: 1, available: 3 },
+    { value: -1, finiteQuotaSum: 150, unlimitedQuotaCount: 2, available: 0 },
+  ])(
+    "shows the wizard warning with $available GPUs left alongside Unlimited",
+    async ({ value, available, ...totals }) => {
+      const wrapper = mount(Editor, {
+        props: {
+          value,
+          kind: EResourceEditorKind.Quota,
+          id: "a",
+          nodePoolWizard: true,
+          context: { childQuotaSum: 0, capacity: 144, totalsComplete: true, ...totals },
+        },
+        global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+      });
+      await wrapper.get("input").setValue("200");
+      expect(wrapper.get("p.text-warning").text()).toBe(
+        `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${available} GPUs.`,
+      );
+      expect(wrapper.getComponent(popup).props("isSubmitDisabled")).toBe(false);
+      wrapper.unmount();
+    },
+  );
+  it("keeps a general wizard warning when the totals are incomplete", async () => {
+    const wrapper = mount(Editor, {
+      props: {
+        value: 6,
+        kind: EResourceEditorKind.Quota,
+        id: "a",
+        nodePoolWizard: true,
+        context: { childQuotaSum: 0, capacity: 144, finiteQuotaSum: 30, unlimitedQuotaCount: 1, totalsComplete: false },
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    await wrapper.get("input").setValue("200");
+    expect(wrapper.get("p.text-warning").text()).not.toContain("up to");
+    wrapper.unmount();
+  });
+  it("omits a remaining maximum outside the wizard when other quotas are unlimited or aggregates are incomplete", async () => {
     const wrapper = mount(Editor, {
       props: {
         value: 6,

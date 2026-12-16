@@ -8,6 +8,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { Quasar, Notify } from "quasar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Step from "./node-pool-topology-step.vue";
+import { DOCS } from "@/constants/docs";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import {
@@ -58,6 +59,43 @@ describe("node pool topology step", () => {
       await flushPromises();
       expect(wrapper.emitted("open-identity")).toHaveLength(1);
       expect(patchNodepool).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it.each([
+    {
+      trigger: ".mnnvl-section .runai-section-title button",
+      text: "high-bandwidth GPU interconnects",
+      href: DOCS.TOPOLOGIES.GB200,
+      guide: "Using GB200 NVL72 and Multi-Node NVLink Domains guide",
+    },
+    {
+      trigger: ".numa-section button",
+      text: "without considering NUMA topology",
+      href: DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING,
+      guide: "Configuring NUMA-Aware Scheduling guide",
+    },
+  ])("shows the $guide only inside the interactive tooltip", async ({ trigger, text, href, guide }) => {
+    const wrapper = await render();
+    try {
+      expect(wrapper.get(".topology-fields").text()).not.toContain("For more information");
+      expect(wrapper.get('.mnnvl-section [role="radiogroup"]').attributes("aria-label")).toBe(
+        "Define whether MNNVL is present on this node pool",
+      );
+      const button = wrapper.get(trigger);
+      await button.trigger("focusin");
+      await vi.waitFor(() => {
+        const tooltip = document.querySelector(".q-tooltip.all-pointer-events");
+        expect(tooltip?.textContent).toContain(text);
+        const link = tooltip?.querySelector("a");
+        expect(link?.textContent?.trim()).toBe(guide);
+        expect(link?.getAttribute("href")).toBe(href);
+        expect(link?.target).toBe("_blank");
+        expect(link?.rel).toBe("noopener noreferrer");
+      });
+      await button.trigger("keydown", { key: "Tab" });
+      expect(document.activeElement?.textContent?.trim()).toBe(guide);
     } finally {
       wrapper.unmount();
     }
