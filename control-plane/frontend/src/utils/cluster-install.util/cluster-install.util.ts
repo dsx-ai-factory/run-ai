@@ -108,7 +108,15 @@ export function buildInstallerDownloadCommand(version?: string, platform?: TInst
   const release = version && /^\d+\.\d+\.\d+/.test(version) ? version : "<VERSION>";
   return [
     `# ${label}`,
-    `curl -Lo runai-installer ${INSTALLER_RELEASES_URL}/${release}/runai-installer-${asset}`,
-    "chmod +x runai-installer",
+    `curl -fLo runai-installer ${INSTALLER_RELEASES_URL}/${release}/runai-installer-${asset} && chmod +x runai-installer`,
   ].join("\n");
+}
+
+export function resolveInstallationClusterUrl(
+  installationType: ClusterInstallationTypeEnum | undefined,
+  formClusterUrl: string | undefined,
+  savedDomain: string | null | undefined,
+): string | undefined {
+  if (installationType === ClusterInstallationTypeEnum.Installer) return savedDomain || undefined;
+  return formClusterUrl;
 }

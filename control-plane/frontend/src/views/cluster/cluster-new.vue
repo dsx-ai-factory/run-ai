@@ -84,6 +84,7 @@ import {
   getDefaultInstallationType,
   getInstallVariant,
   getSavedInstallationType,
+  resolveInstallationClusterUrl,
   saveInstallationType,
 } from "@/utils/cluster-install.util";
 // models
@@ -283,7 +284,7 @@ export default defineComponent({
       this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
       const installationType = this.clusterFormModel.installationType;
-      const clusterUrl = this.clusterFormModel.prerequisites.clusterUrl;
+      const clusterUrl = this.getInstallationClusterUrl();
       const clusterUuid = this.createdCluster?.uuid;
       if (!clusterUuid || !this.operatorVersionsMap || !version) return;
       try {
@@ -298,7 +299,7 @@ export default defineComponent({
         if (
           this.clusterFormModel.installationType !== installationType ||
           this.clusterFormModel.version !== version ||
-          this.clusterFormModel.prerequisites.clusterUrl !== clusterUrl ||
+          this.getInstallationClusterUrl() !== clusterUrl ||
           this.createdCluster?.uuid !== clusterUuid
         ) {
           return;
@@ -310,6 +311,13 @@ export default defineComponent({
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }
+    },
+    getInstallationClusterUrl(): string | undefined {
+      return resolveInstallationClusterUrl(
+        this.clusterFormModel.installationType,
+        this.clusterFormModel.prerequisites.clusterUrl,
+        this.createdCluster?.domain,
+      );
     },
     goBack(): void {
       this.currentStep = 1;

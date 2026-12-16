@@ -85,7 +85,7 @@ describe("cluster-installation-section variants", () => {
     expect(wrapper.find('[aid="bootstrap-token-expiry-notice"]').exists()).toBe(true);
     expect(wrapper.find('[aid="guided-download-box"]').text()).toContain("1. Download the installer");
     expect(wrapper.find('[aid="guided-download-box"]').text()).toContain(
-      "curl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.0.0/runai-installer-",
+      "curl -fLo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.0.0/runai-installer-",
     );
     expect(wrapper.find('[aid="guided-install-box"]').text()).toContain("2. Install the cluster");
     expect(wrapper.find('[aid="guided-install-box"]').text()).toContain("cat > cluster.yaml");

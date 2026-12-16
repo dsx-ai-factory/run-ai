@@ -14,6 +14,7 @@ import {
   getSavedInstallationType,
   isGuidedInstallerSupported,
   removeSavedInstallationType,
+  resolveInstallationClusterUrl,
   saveInstallationType,
 } from "./cluster-install.util";
 import { CLUSTER_INSTALLATION_TYPES } from "@/common/storage.constant";
@@ -148,7 +149,7 @@ describe("detectInstallerPlatform", () => {
 describe("buildInstallerDownloadCommand", () => {
   it("renders the download for the requested platform", () => {
     expect(buildInstallerDownloadCommand("3.1.0", "linux-x86")).toBe(
-      "# Linux, AMD64 (x86_64)\ncurl -Lo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64\nchmod +x runai-installer",
+      "# Linux, AMD64 (x86_64)\ncurl -fLo runai-installer https://github.com/dsx-ai-factory/run-ai/releases/download/3.1.0/runai-installer-linux-amd64 && chmod +x runai-installer",
     );
   });
 
@@ -157,7 +158,9 @@ describe("buildInstallerDownloadCommand", () => {
     ["mac-x86", "darwin-amd64"],
     ["mac-arm", "darwin-arm64"],
   ] as const)("maps %s to the %s asset", (platform, asset) => {
-    expect(buildInstallerDownloadCommand("3.1.0", platform)).toContain(`/runai-installer-${asset}\n`);
+    expect(buildInstallerDownloadCommand("3.1.0", platform)).toContain(
+      `/runai-installer-${asset} && chmod +x runai-installer`,
+    );
   });
 
   it("defaults to macOS ARM64 when the platform is unknown", () => {
@@ -167,5 +170,24 @@ describe("buildInstallerDownloadCommand", () => {
   it("keeps a <VERSION> placeholder when the version is not a release", () => {
     expect(buildInstallerDownloadCommand(">0.0.0-0", "mac-arm")).toContain("/download/<VERSION>/");
     expect(buildInstallerDownloadCommand(undefined, "mac-arm")).toContain("/download/<VERSION>/");
+  });
+});
+
+describe("resolveInstallationClusterUrl", () => {
+  it("never sends the form URL for Guided, only the saved domain of an existing cluster", () => {
+    const guided = ClusterInstallationTypeEnum.Installer;
+
+    expect(resolveInstallationClusterUrl(guided, "wrong.example.org:invalid", undefined)).toBeUndefined();
+    expect(resolveInstallationClusterUrl(guided, "wrong.example.org:invalid", "")).toBeUndefined();
+    expect(resolveInstallationClusterUrl(guided, "wrong.example.org:invalid", "remote.example.com")).toBe(
+      "remote.example.com",
+    );
+  });
+
+  it("sends the form URL for Manual Helm and when no type is chosen", () => {
+    expect(resolveInstallationClusterUrl(ClusterInstallationTypeEnum.Helm, "remote.example.com", "old.com")).toBe(
+      "remote.example.com",
+    );
+    expect(resolveInstallationClusterUrl(undefined, "remote.example.com", undefined)).toBe("remote.example.com");
   });
 });

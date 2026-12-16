@@ -11,5 +11,6 @@ export {
   getSavedInstallationType,
   isGuidedInstallerSupported,
   removeSavedInstallationType,
+  resolveInstallationClusterUrl,
   saveInstallationType,
 } from "./cluster-install.util";

@@ -327,7 +327,7 @@ describe("cluster-new.vue", () => {
     });
   }
 
-  test("guided install of a remote cluster sends its saved URL instead of an empty one", async () => {
+  test("guided install of a new cluster does not send the URL typed for Manual Helm", async () => {
     vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
     vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValue({
       data: { installationStr: "guided-command" },
@@ -341,11 +341,35 @@ describe("cluster-new.vue", () => {
     expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
       "new-id",
       "3.0.1",
-      "remote.example.com",
+      undefined,
       ClusterInstallationTypeEnum.Installer,
     );
     expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "guided-command" });
     expect(getSavedInstallationType("new-id")).toBe(ClusterInstallationTypeEnum.Installer);
+  });
+
+  test("guided edit of a remote cluster sends its saved domain, not an invalid Manual Helm draft", async () => {
+    vi.mocked(clusterStore.getClusterById).mockImplementation(() => ({
+      ...clusters[0],
+      version: "3.0.1",
+      domain: "remote.example.com",
+    }));
+    vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValue({
+      data: { installationStr: "guided-command" },
+    } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>);
+    mountComponent({}, { id: clusters[0].uuid }, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await flushPromises();
+    clusterNewCmp.vm.clusterFormModel.prerequisites.clusterUrl = "wrong.example.org:invalid";
+    clusterNewCmp.vm.clusterFormModel.installationType = ClusterInstallationTypeEnum.Installer;
+
+    await clusterNewCmp.vm.loadInstallationInstructions();
+
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
+      clusters[0].uuid,
+      "3.0.1",
+      "remote.example.com",
+      ClusterInstallationTypeEnum.Installer,
+    );
   });
 
   test("drops a preloaded response when the installation type changed while it was loading", async () => {

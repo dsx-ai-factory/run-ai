@@ -62,7 +62,11 @@ import { HelmInstallationCommands } from "./helm-installation-commands";
 import { HelmInstallationIntro } from "./helm-installation-intro";
 import { EClusterInstallVariant } from "@/models/cluster.model";
 import type { IClusterInstalltionModel, TInstallerPlatform } from "@/models/cluster.model";
-import { buildInstallerDownloadCommand, detectInstallerPlatform } from "@/utils/cluster-install.util";
+import {
+  buildInstallerDownloadCommand,
+  detectInstallerPlatform,
+  resolveInstallationClusterUrl,
+} from "@/utils/cluster-install.util";
 // types
 import type { PropType } from "vue";
 import { defineComponent } from "vue";
@@ -161,7 +165,11 @@ export default defineComponent({
       const response = await clusterService.getClusterInstallationInfo(
         this.createdCluster?.uuid as string,
         String(this.getClusterVersion),
-        this.selectedInstallationModel.prerequisites.clusterUrl,
+        resolveInstallationClusterUrl(
+          this.selectedInstallationModel.installationType,
+          this.selectedInstallationModel.prerequisites.clusterUrl,
+          this.createdCluster?.domain,
+        ),
         this.selectedInstallationModel.installationType,
       );
       return response?.data;
