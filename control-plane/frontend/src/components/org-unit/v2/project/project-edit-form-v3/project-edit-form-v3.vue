@@ -54,6 +54,7 @@
           :is-new-project="isNewProject"
           :cluster-id="localProject.clusterId"
           :parent-id="localProject.parentId"
+          :read-only="readOnly"
           @update-scope="emit('update-scope', $event)"
         />
         <runai-expansion-item

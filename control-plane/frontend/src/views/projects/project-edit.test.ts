@@ -18,6 +18,9 @@ import { useClusterStore } from "@/stores/cluster.store";
 import { useSettingStore } from "@/stores/setting.store";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
+import { Action } from "@/swagger-models/authorization-client";
 import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 // ============================================================================
@@ -53,7 +56,15 @@ vi.mock("@/constants/org-unit.constants", () => ({
 vi.mock("@/components/org-unit/v2/project/project-edit-form-v3", () => ({
   ProjectEditFormV3: {
     name: "ProjectEditFormV3",
-    props: ["project", "department", "isNewProject", "isProjectSubmitting", "isScopeLoading", "nodePoolsMinimal"],
+    props: [
+      "project",
+      "department",
+      "isNewProject",
+      "isProjectSubmitting",
+      "isScopeLoading",
+      "readOnly",
+      "nodePoolsMinimal",
+    ],
     emits: ["on-cancel", "on-save", "update-scope"],
     template: "<div />",
   },
@@ -61,6 +72,9 @@ vi.mock("@/components/org-unit/v2/project/project-edit-form-v3", () => ({
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/infra/router.service/router.service");
+vi.mock("@/services/authorization/permission.service/permission.service", () => ({
+  permissionService: { getPermittedScopesForAction: vi.fn() },
+}));
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
   accessRuleService: {
     getAccessRulesCount: vi.fn().mockResolvedValue(0),
@@ -98,6 +112,7 @@ vi.mock("vue-router", () => ({
 describe("ProjectEdit", () => {
   let wrapper: VueWrapper<InstanceType<typeof ProjectEdit>>;
   let notifyMock: ReturnType<typeof vi.fn>;
+  let hasProjectUpdatePermission = true;
 
   const mountComponent = async (routeOverrides = {}) => {
     mockRoute = createMockRoute(routeOverrides);
@@ -106,6 +121,7 @@ describe("ProjectEdit", () => {
     const clusterStore = useClusterStore(pinia);
     clusterStore.$patch({ clusters: mockClusters });
     clusterStore.$patch({ selectedCluster: mockClusters[0] });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(hasProjectUpdatePermission);
 
     wrapper = mount(ProjectEdit, {
       global: {
@@ -128,7 +144,11 @@ describe("ProjectEdit", () => {
 
   beforeEach(() => {
     orgUnitFormsV3Gate.enabled = false;
+    hasProjectUpdatePermission = true;
     vi.clearAllMocks();
+    vi.mocked(permissionService.getPermittedScopesForAction).mockResolvedValue({
+      [Action.Update]: { system: true },
+    } as never);
 
     // Default mock implementations
     vi.mocked(orgUnitService.getDefaultDepartment).mockResolvedValue(mockDepartment as Department);
@@ -371,6 +391,54 @@ describe("ProjectEdit", () => {
       const byPool = (id: string) => resources.find((resource) => resource.nodePool?.id === id);
       expect(byPool(mockCpuEnabledNodePool.id)?.cpu).toBeTruthy();
       expect(byPool(mockCpuDisabledNodePool.id)).toMatchObject({ cpu: null, memory: null });
+    });
+
+    describe("review mode", () => {
+      const editRoute = { name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } };
+      const scopes = (update: object) =>
+        vi.mocked(permissionService.getPermittedScopesForAction).mockResolvedValue({ [Action.Update]: update } as never);
+
+      it.each([
+        { name: "the project itself", update: { projects: [PROJECT_ID] } },
+        { name: "the project's department", update: { departments: [DEPARTMENT_ID] } },
+        { name: "the project's cluster", update: { clusters: [CLUSTER_ID] } },
+      ])("opens for editing when the user can update $name", async ({ update }) => {
+        scopes(update);
+        await mountComponent(editRoute);
+
+        expect(v3Form().props("readOnly")).toBe(false);
+        expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenCalledWith("Edit project: Test Project");
+      });
+
+      it("opens for review when the user can update only other projects", async () => {
+        scopes({ projects: ["another-project"] });
+        await mountComponent(editRoute);
+
+        expect(v3Form().props("readOnly")).toBe(true);
+        expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenCalledWith("Review project: Test Project");
+      });
+
+      it("opens for review without asking for scopes when the user can't update any project", async () => {
+        hasProjectUpdatePermission = false;
+        await mountComponent(editRoute);
+
+        expect(v3Form().props("readOnly")).toBe(true);
+        expect(permissionService.getPermittedScopesForAction).not.toHaveBeenCalled();
+      });
+
+      it("stays editable when the scopes can't be read", async () => {
+        vi.mocked(permissionService.getPermittedScopesForAction).mockRejectedValue(new Error("Unavailable"));
+        await mountComponent(editRoute);
+
+        expect(v3Form().props("readOnly")).toBe(false);
+      });
+
+      it("keeps a new project editable", async () => {
+        hasProjectUpdatePermission = false;
+        await mountComponent();
+
+        expect(v3Form().props("readOnly")).toBe(false);
+      });
     });
 
     describe("when the node pools fail to load", () => {

@@ -13,6 +13,7 @@
       :is-new-project="isNewProject"
       :is-project-submitting="isProjectSubmitting"
       :is-scope-loading="isScopeLoading"
+      :read-only="isReadOnly"
       :node-pools-minimal="nodePoolsMinimal"
       @update-scope="updateScope"
       @on-cancel="onCancel"
@@ -47,12 +48,14 @@ import { ProjectEditFormV3 } from "@/components/org-unit/v2/project/project-edit
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
 
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useSettingStore } from "@/stores/setting.store";
 import { useClusterStore } from "@/stores/cluster.store";
+import { usePermissionStore } from "@/stores/permissions.store";
 
 // utils
 import { alertUtil } from "@/utils/alert.util";
@@ -70,6 +73,8 @@ import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload } from "@/models/org-unit-forms.model";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { isProjectInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const route = useRoute();
 const router = useRouter();
@@ -78,6 +83,7 @@ const appStore = useAppStore();
 const authStore = useAuthStore();
 const settingStore = useSettingStore();
 const clusterStore = useClusterStore();
+const permissionStore = usePermissionStore();
 
 // null means "inherit from department"; the form always pre-fills a display value, so we
 // track both the raw API value and what was displayed to detect whether the user changed it.
@@ -93,6 +99,7 @@ const department = ref<Department | null>(null);
 const project = ref<Project | ProjectCreationRequest | null>(null);
 const clusterId = ref("");
 const nodePoolsMinimal = ref<NodepoolMinimal[]>([]);
+const canUpdateProject = ref(true);
 
 // Computed
 const formKey = computed(() => route.query.t?.toString() || "default");
@@ -105,6 +112,8 @@ const isNewProject = computed(() => {
 });
 
 const projectId = computed(() => route.params.id as string);
+const isReadOnly = computed(() => ENABLE_ORG_UNIT_FORMS_V3 && !isNewProject.value && !canUpdateProject.value);
+const editTitle = (name: string): string => `${isReadOnly.value ? "Review" : "Edit"} project: ${name}`;
 const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 
 // Methods
@@ -254,11 +263,32 @@ const loadNewProject = async (clusterId: string, parentId?: string, isCurrent = 
   project.value = initializeProjectNodePools(emptyProject);
 };
 
+// The update permission alone doesn't say which projects it covers; the permitted scopes do.
+const loadEditAccess = async (loadedProject: Project): Promise<void> => {
+  if (!ENABLE_ORG_UNIT_FORMS_V3) return;
+  if (!permissionStore.hasPermission(ResourceType.Project, Action.Update)) {
+    canUpdateProject.value = false;
+    return;
+  }
+  try {
+    const scopes = await permissionService.getPermittedScopesForAction(ResourceType.Project, Action.Update);
+    canUpdateProject.value = isProjectInScopes(
+      scopes[Action.Update],
+      { id: loadedProject.id, parentId: loadedProject.parentId, clusterId: loadedProject.clusterId },
+      authStore.currentUser.tenantId,
+    );
+  } catch {
+    // The server still rejects a save the user isn't allowed to make.
+    canUpdateProject.value = true;
+  }
+};
+
 const loadExistingProject = async (): Promise<void> => {
   const loadedProject: Project = await orgUnitService.getProject(projectId.value);
   rawProjectDefaultNodePools = loadedProject.defaultNodePools?.length ? [...loadedProject.defaultNodePools] : null;
+  await loadEditAccess(loadedProject);
   project.value = initializeProjectNodePools(loadedProject);
-  appStore.setPageTitleOverride(`Edit project: ${loadedProject.name}`);
+  appStore.setPageTitleOverride(editTitle(loadedProject.name));
   if (loadedProject.parentId) {
     await loadDepartment(loadedProject.parentId);
   }
@@ -430,7 +460,7 @@ const handleSaveSuccess = (savedProject: Project, action: ESaveOrgUnitAction): v
   project.value = initializeProjectNodePools(savedProject);
 
   if (ENABLE_ORG_UNIT_FORMS_V3 && wasNew && action !== ESaveOrgUnitAction.Close) {
-    appStore.setPageTitleOverride(`Edit project: ${savedProject.name}`);
+    appStore.setPageTitleOverride(editTitle(savedProject.name));
     // Without this a refresh reopens an empty create form, and creating again makes a duplicate.
     router.replace({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: savedProject.id }, query: route.query });
     return;

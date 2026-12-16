@@ -20,6 +20,7 @@
       :description="description"
       :namespace="computedNamespace"
       :is-new-project="isNewProject"
+      :read-only="readOnly"
       @update:project-name="handleProjectNameUpdate"
       @update:description="handleDescriptionUpdate"
       @update:namespace="handleNamespaceUpdate"
@@ -45,6 +46,7 @@ export interface Props {
   name?: string;
   description?: string;
   namespace?: string | null | undefined;
+  readOnly?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -54,6 +56,7 @@ const props = withDefaults(defineProps<Props>(), {
   name: "",
   description: "",
   namespace: undefined,
+  readOnly: false,
 });
 
 // Emits

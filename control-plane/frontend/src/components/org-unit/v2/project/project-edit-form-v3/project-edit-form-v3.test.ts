@@ -266,6 +266,14 @@ describe("ProjectEditFormV3", () => {
       expect(wrapper.findComponent(AdministratorsFieldsStub).props("defaultRole")).toBe(PROJECT_ADMINISTRATOR_ROLE);
     });
 
+    it("locks the description and hides the administrators in review mode", async () => {
+      const wrapper = mountForm({ project: twoPoolProject, isNewProject: false, readOnly: true });
+      await flushPromises();
+
+      expect(wrapper.findComponent(ScopeNameStep).props("readOnly")).toBe(true);
+      expect(wrapper.findComponent(AdministratorsFieldsStub).exists()).toBe(false);
+    });
+
     it("creates the project, saves its administrators and moves to the GPU allocation step", async () => {
       const wrapper = mountForm();
       await flushPromises();
