@@ -2181,6 +2181,72 @@ create_namespace_and_secrets() {
   log "Namespaces and TLS secrets ready (${CP_NAMESPACE}, ${RC_NAMESPACE})"
 }
 
+# Prints every dependency Helm does not report as ok/unpacked (missing, wrong version,
+# too many matches, ...), and every tarball in charts/ that Chart.yaml does not declare.
+# Helm loads every tarball in charts/, so an undeclared one has no condition to gate it
+# and renders unconditionally.
+_chart_dep_problems() {
+  local chart="$1"
+  local out
+  if ! out="$(helm dependency list "${chart}" 2>&1)"; then
+    echo "${out}"
+    return 0
+  fi
+  awk '/^WARNING: .* is not in Chart\.yaml/ { print; next }
+       $1 == "NAME" && $NF == "STATUS" { in_table = 1; next }
+       in_table && NF >= 4 && $NF != "ok" && $NF != "unpacked" { print }' <<<"${out}"
+}
+
+# Fetches chart dependencies via 'helm dependency update' if _chart_dep_problems
+# reports any unsatisfied dependencies or undeclared subchart tarballs.
+# Streams live output to stdout while filtering noise, captures the exit code,
+# and terminates with actionable error advice if dependencies remain unsatisfied.
+# An optional pre_update callback is executed only when an update is required.
+_chart_dep_update() {
+  local chart="$1"
+  local label="$2"
+  local pre_update="${3:-}"
+
+  local dep_problems
+  dep_problems="$(_chart_dep_problems "${chart}")"
+  if [[ -z "${dep_problems}" ]]; then
+    log "All ${label} chart dependencies present locally — skipping helm dep update"
+    return 0
+  fi
+
+  log "Fetching ${label} chart dependencies..."
+  echo "${dep_problems}"
+
+  if [[ -n "${pre_update}" ]]; then
+    "${pre_update}"
+  fi
+
+  local dep_out_file dep_rc=0
+  dep_out_file="$(mktemp)"
+
+  # `update`, not `build`: Chart.lock is gitignored, so a local copy left over from an
+  # older Chart.yaml makes `build` refuse to run ("lock file is out of sync").
+  # Pulls the subcharts from their repositories, resolving version ranges, and replaces
+  # anything outdated or undeclared in charts/.
+  helm dependency update "${chart}" 2>&1 \
+    | tee "${dep_out_file}" \
+    | grep -v '^Saving\|^Deleting\|^$' || dep_rc=${PIPESTATUS[0]}
+
+  local dep_out
+  dep_out="$(cat "${dep_out_file}")"
+  rm -f "${dep_out_file}"
+
+  dep_problems="$(_chart_dep_problems "${chart}")"
+  if [[ ${dep_rc} -ne 0 || -n "${dep_problems}" ]]; then
+    [[ -n "${dep_problems}" ]] && echo "${dep_problems}" >&2
+    if grep -qiE 'unauthorized|forbidden|denied' <<<"${dep_out}"; then
+      warn "Helm received an authentication or authorization error (401/403) from a chart registry/repository."
+      warn "For OCI registries, refresh credentials with 'helm registry login <registry>' or log out with 'helm registry logout <registry>' to pull public charts anonymously."
+    fi
+    die "${label} chart dependencies are not satisfied (see above and the helm output). Fix the cause, then retry: helm dependency update ${chart}"
+  fi
+}
+
 deploy_control_plane() {
   log "Deploying control-plane chart..."
 
@@ -2257,47 +2323,13 @@ deploy_control_plane() {
     )
   fi
 
-  # Skip helm dep build when all tarballs are already present locally.
-  # helm upgrade --install reads charts/ tarballs directly — no dep build needed.
-  # Also checks that Chart.lock is not stale relative to Chart.yaml: if Chart.yaml
-  # lists a dependency absent from Chart.lock, the lock needs to be regenerated.
-  if ! python3 - "${cp_chart}/Chart.yaml" "${cp_chart}/Chart.lock" "${cp_chart}/charts" <<'PYEOF' 2>/dev/null
-import sys, re, os
-chart_yaml_file, lock_file, charts_dir = sys.argv[1], sys.argv[2], sys.argv[3]
-if not os.path.exists(lock_file):
-    sys.exit(1)
-# Extract dependency names from Chart.yaml to detect stale Chart.lock.
-with open(chart_yaml_file) as f:
-    yaml_content = f.read()
-yaml_dep_names = set(re.findall(r'^\s*-\s*name:\s*(\S+)', yaml_content, re.MULTILINE))
-with open(lock_file) as f:
-    lock_content = f.read()
-lock_dep_names = set(re.findall(r'name:\s*(\S+)', lock_content))
-stale = yaml_dep_names - lock_dep_names
-if stale:
-    print(f"Chart.lock is stale — missing deps: {stale}", file=sys.stderr)
-    sys.exit(1)
-blocks = re.split(r'\n- ', lock_content)
-for block in blocks[1:]:
-    name = re.search(r'name:\s*(\S+)', block)
-    version = re.search(r'version:\s*(\S+)', block)
-    if not (name and version):
-        continue
-    tarball = f"{name.group(1)}-{version.group(1)}.tgz"
-    if not os.path.exists(os.path.join(charts_dir, tarball)):
-        print(f"Missing: {tarball}", file=sys.stderr)
-        sys.exit(1)
-PYEOF
-  then
-    log "Chart tarballs missing — fetching dependencies..."
+  _cp_repo_add() {
     helm repo add bitnami       https://charts.bitnami.com/bitnami             2>/dev/null || true
     helm repo add codecentric   https://codecentric.github.io/helm-charts       2>/dev/null || true
     helm repo add unleash       https://docs.getunleash.io/helm-charts           2>/dev/null || true
-    helm dependency build "${cp_chart}" 2>&1 \
-      | grep -v '^Saving\|^Deleting\|^$' || true
-  else
-    log "All chart tarballs present locally — skipping helm dep build"
-  fi
+  }
+
+  _chart_dep_update "${cp_chart}" "control-plane" _cp_repo_add
 
   local is_fresh_install=0
   [[ -z "${cp_status}" ]] && is_fresh_install=1
@@ -2653,37 +2685,7 @@ ${DOMAIN}:53 {
     fi
   done
 
-  # Prints every dependency Helm does not report as ok/unpacked (missing, wrong version,
-  # too many matches, ...), and every tarball in charts/ that Chart.yaml does not declare.
-  # Helm loads every tarball in charts/, so an undeclared one (e.g. runai-engine) has no
-  # condition to gate it and renders unconditionally.
-  _rc_dep_problems() {
-    local out
-    if ! out="$(helm dependency list "${rc_chart}" 2>&1)"; then
-      echo "${out}"
-      return 0
-    fi
-    awk '/^WARNING: .* is not in Chart\.yaml/ { print; next }
-         NR > 1 && NF >= 4 && $NF != "ok" && $NF != "unpacked" { print }' <<<"${out}"
-  }
-
-  local dep_problems
-  dep_problems="$(_rc_dep_problems)"
-  if [[ -n "${dep_problems}" ]]; then
-    log "  Fetching runai-cluster chart dependencies..."
-    echo "${dep_problems}"
-    # Pulls the subcharts from their repositories, resolving version ranges, and replaces
-    # anything outdated or undeclared in charts/.
-    # `update`, not `build`: Chart.lock is gitignored, so a local copy left over from an
-    # older Chart.yaml makes `build` refuse to run ("lock file is out of sync").
-    helm dependency update "${rc_chart}" 2>&1 \
-      | grep -v '^Saving\|^Deleting\|^$' || true
-    dep_problems="$(_rc_dep_problems)"
-    if [[ -n "${dep_problems}" ]]; then
-      echo "${dep_problems}" >&2
-      die "runai-cluster chart dependencies are not satisfied (see above and the helm output). Fix the cause, then retry: helm dependency update ${rc_chart}"
-    fi
-  fi
+  _chart_dep_update "${rc_chart}" "runai-cluster"
 
   local scheduler_args=(
     --set runai-engine.enabled=false
