@@ -64,6 +64,24 @@ function notificationText() {
 }
 
 describe("temporarily restricted scheduling modes", () => {
+  it("limits the loading placeholders to the department rows and respects view access", async () => {
+    const wrapper = render();
+    try {
+      await wrapper.setProps({ loading: true, resources: { gpus: 16 } });
+      expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("16 GPUs");
+      expect(wrapper.findAll(".scheduling-loading-row")).toHaveLength(5);
+      expect(wrapper.text()).not.toContain("No departments yet");
+      await wrapper.setProps({ canViewDepartments: false });
+      expect(wrapper.find(".scheduling-loading-rows").exists()).toBe(false);
+      expect(wrapper.text()).toContain("missing permissions to view departments");
+      await wrapper.setProps({ canViewDepartments: true, loading: false });
+      expect(wrapper.find(".scheduling-loading-rows").exists()).toBe(false);
+      expect(wrapper.text()).toContain("No departments yet");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("shows a view-only badge and keeps simulation available only when departments are visible", async () => {
     const wrapper = render({
       ...pool,
@@ -812,6 +830,7 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.emitted("open-topology")).toBeUndefined();
     finishDepartments({ succeeded: [{ orgUnitId: "a", nodePoolId: "pool-1" }], failed: [], totalFailed: 0 });
     await flushPromises();
+    expect(wrapper.emitted("pool-saved")).toEqual([[wrapper.emitted("saved")?.[0]?.[0]]]);
     expect(wrapper.emitted("saved")?.[0]?.[1]).toBe("continue");
     wrapper.unmount();
   });

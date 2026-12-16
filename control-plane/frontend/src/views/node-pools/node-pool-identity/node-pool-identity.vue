@@ -207,6 +207,7 @@ async function persist(): Promise<boolean> {
     if (!(await form.value?.validate()) || !canSave.value) return false;
     if (description.value !== (current.description ?? "")) {
       const saved = await clusterService.patchNodepool(current.id, { description: description.value });
+      pool.value = saved;
       useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
       $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
     }

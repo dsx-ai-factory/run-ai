@@ -134,6 +134,7 @@
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
                   :loading="!!loading"
+                  :loading-rows="5"
                   :has-error="!!loadError"
                   :search-term="searchTerm"
                   :rank-filter="rankFilter"
@@ -649,6 +650,7 @@ async function persist(): Promise<Nodepool | undefined> {
       }
     }
     const pool = await saver.save(draft.value);
+    emit("pool-saved", pool);
     saving.value = false;
     emit("saving", false);
     markNodePoolStepComplete(pool.id, "scheduling");

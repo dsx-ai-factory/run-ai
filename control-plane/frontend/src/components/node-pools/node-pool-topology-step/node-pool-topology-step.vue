@@ -270,6 +270,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   saved: [Nodepool];
+  "pool-saved": [Nodepool];
   saving: [boolean];
   "leave-approved": [];
   back: [];
@@ -381,6 +382,7 @@ async function persist(): Promise<Nodepool | undefined> {
     const saved = Object.keys(patch).length ? await clusterService.patchNodepool(props.pool.id, patch) : props.pool;
     form.value?.initFirstState();
     form.value?.updateDirtyState();
+    emit("pool-saved", saved);
     markNodePoolStepComplete(saved.id, "topology");
     useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
     $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));

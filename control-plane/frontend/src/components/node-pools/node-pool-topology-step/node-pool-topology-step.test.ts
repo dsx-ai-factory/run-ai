@@ -158,6 +158,7 @@ describe("node pool topology step", () => {
       await wrapper.get('[aid="topology-mnnvl-label"]').setValue("example.com/Edited");
       await wrapper.get('[aid="topology-save-close"]').trigger("click");
       await flushPromises();
+      expect(wrapper.emitted("pool-saved")).toEqual([[pool]]);
       expect(wrapper.emitted("saved")).toEqual([[pool]]);
       expect(useNodePoolStore().removeNodePoolsByClusterId).toHaveBeenCalledExactlyOnceWith(pool.clusterId);
       expect(notify).toHaveBeenCalledExactlyOnceWith(
