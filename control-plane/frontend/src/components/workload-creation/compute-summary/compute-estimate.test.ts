@@ -118,14 +118,14 @@ describe("compute estimate", () => {
     expect(result.incompatible).toEqual([]);
   });
 
-  it("keeps fixed costs when hardware metadata is unavailable and avoids partial quota totals", () => {
+  it("keeps known guarantees when only a ranked allocation is unavailable", () => {
     const input = computeSummaryInput({ compute: fractional });
     const missing = estimateCompute(input, []);
     expect(missing.requested).toEqual({ low: 0.5, high: 0.5 });
     expect(missing.quota).toBeUndefined();
     const ranked = { ...mixed, name: "ranked", mode: Mode.Ranked, guaranteed: 0, allocated: undefined };
     const partial = estimateCompute(input, [mixed, ranked]);
-    expect(partial.quota).toMatchObject({ guaranteed: 3, inUse: undefined });
+    expect(partial.quota).toMatchObject({ guaranteed: 3, inUse: 0.25, totalAllocated: undefined });
   });
 
   it("counts eligible guarantees and allocation once across a mixed scheduling-mode selection", () => {
@@ -136,7 +136,12 @@ describe("compute estimate", () => {
       { ...mixed, mode: Mode.Proportional, name: "proportional", guaranteed: 0, allocated: 1 },
       { ...mixed, name: "unselected" },
     ];
-    expect(estimateCompute(input, pools).quota).toMatchObject({ guaranteed: 3, inUse: 1.75, overQuotaAllowed: true });
+    expect(estimateCompute(input, pools).quota).toMatchObject({
+      guaranteed: 3,
+      inUse: 0.25,
+      totalAllocated: 1.75,
+      overQuotaAllowed: true,
+    });
     expect(estimateCompute(input, [mixed]).quota?.overQuotaAllowed).toBe(false);
   });
 

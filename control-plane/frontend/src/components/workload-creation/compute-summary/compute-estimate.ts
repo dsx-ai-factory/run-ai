@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ESchedulingMode } from "@/models/scheduling-mode.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
 
@@ -31,6 +31,7 @@ export interface IGpuRange {
 export interface IQuotaEstimate {
   guaranteed: number;
   inUse?: number;
+  totalAllocated?: number;
   overQuotaAllowed: boolean;
   limit: number;
 }
@@ -116,18 +117,28 @@ function total(groups: TGroupEstimate[], getCount: (group: TGroupEstimate) => nu
   return { low, high };
 }
 
-function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined {
-  if (!pools.length) return;
-  let guaranteed = 0;
-  let inUse: number | undefined = 0;
-  const limit = gpuLimit(pools);
+function allocatedGpus(pools: ISubmissionQuotaPool[]) {
+  let total = 0;
   for (const pool of pools) {
-    if (pool.guaranteed == null) return;
-    guaranteed += pool.guaranteed;
-    // Missing usage must not hide a known guarantee or imply that the full quota is free.
-    inUse = inUse != null && pool.allocated != null ? inUse + pool.allocated : undefined;
+    if (pool.allocated == null) return;
+    total += pool.allocated;
   }
-  return { guaranteed, inUse, limit, overQuotaAllowed: exceedsGpu(limit, guaranteed) };
+  return total;
+}
+
+function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined {
+  if (!pools.length || pools.some((pool) => pool.guaranteed == null)) return;
+  // Only Guaranteed pools spend the guarantee. Every eligible pool counts toward the hard limit.
+  const guaranteedPools = pools.filter((pool) => pool.mode === ESchedulingMode.Guaranteed);
+  const guaranteed = guaranteedPools.reduce((sum, pool) => sum + (pool.guaranteed ?? 0), 0);
+  const limit = gpuLimit(pools);
+  return {
+    guaranteed,
+    inUse: allocatedGpus(guaranteedPools),
+    totalAllocated: allocatedGpus(pools),
+    limit,
+    overQuotaAllowed: exceedsGpu(limit, guaranteed),
+  };
 }
 
 export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {

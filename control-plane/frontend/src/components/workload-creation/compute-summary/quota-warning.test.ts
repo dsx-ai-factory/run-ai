@@ -57,6 +57,24 @@ describe("project quota warnings", () => {
     ).toBeUndefined();
   });
 
+  it.each([ESchedulingMode.Ranked, ESchedulingMode.Proportional])(
+    "keeps %s usage out of the guarantee but counts it against the hard limit",
+    (mode) => {
+      const pools = [
+        { ...pool, limit: 4 },
+        { ...pool, name: "other", mode, guaranteed: 0, allocated: 4, limit: 4 },
+      ];
+      const input = computeSummaryInput({ compute: { gpuDevicesRequest: 3 } });
+      expect(quotaWarning(estimateCompute(input, pools), true)).toBeUndefined();
+
+      const larger = computeSummaryInput({ ...request, ...nonPreemptible });
+      expect(quotaWarning(estimateCompute(larger, pools), true)).toContain("will remain pending");
+      expect(quotaWarning(estimateCompute(larger, pools), true)).not.toContain("set the workload as preemptible");
+      pools[1].allocated = 3;
+      expect(quotaWarning(estimateCompute(larger, pools), true)).toContain("set the workload as preemptible");
+    },
+  );
+
   it("respects exact headroom including floating point noise in fractional requests", () => {
     expect(warning({ ...single, autoscaling: { minReplicas: 1, maxReplicas: 3 } })).toBeUndefined();
     expect(

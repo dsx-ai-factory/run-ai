@@ -55,7 +55,12 @@ for (const viewport of gpuParityViewports) {
                 page,
                 openTraining
             }) => {
-                await mockPoolInventory(page, pools, names);
+                const mixedPools = pools.map((pool) =>
+                    pool.name === 'guaranteed'
+                        ? pool
+                        : { ...pool, projectGpu: { ...pool.projectGpu, allocated: 4 } }
+                );
+                await mockPoolInventory(page, mixedPools, names);
                 await openTraining();
                 const quota = page.locator('[aid=project-quota]');
                 const warning = page.locator('[aid=quota-warning]');
