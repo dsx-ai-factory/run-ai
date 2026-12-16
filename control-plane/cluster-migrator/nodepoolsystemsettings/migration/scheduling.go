@@ -131,6 +131,10 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 			return fmt.Errorf("pool %d: %w", pools[i].ID, err)
 		}
 	}
+	return commitScheduling(db, tenant, cutoff, pools)
+}
+
+func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []cluster.Nodepool) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		// A competing worker may have failed during the HTTP calls. Only a
 		// completed worker owns the result. Claim the row before writing pools.
@@ -168,23 +172,22 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 	})
 }
 
-// A lost commit acknowledgement may mean the flags and COMPLETED are already durable.
 func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
-	completed, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
-	if err != nil {
-		return errors.Join(cause, err)
+	result := db.Model(&models.NodepoolSystemSettingsMigrationControl{}).
+		Where("version = ? AND tenant_id = ? AND status = ?", schedulingVersion, tenant, models.STARTED).
+		UpdateColumn("status", models.FAILED)
+	if result.Error != nil {
+		return errors.Join(cause, fmt.Errorf("mark scheduling migration failed: %w", result.Error))
 	}
+	if result.RowsAffected != 0 {
+		return cause
+	}
+	// A competing worker or a commit with a lost acknowledgement may have finished.
+	completed, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
 	if completed {
 		return nil
 	}
-	// A commit still in flight can finish between the read and this write.
-	err = db.Model(&models.NodepoolSystemSettingsMigrationControl{}).
-		Where("version = ? AND tenant_id = ? AND status = ?", schedulingVersion, tenant, models.STARTED).
-		UpdateColumn("status", models.FAILED).Error
-	if err != nil {
-		return errors.Join(cause, fmt.Errorf("mark scheduling migration failed: %w", err))
-	}
-	return cause
+	return errors.Join(cause, err)
 }
 
 func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.Nodepool) error {

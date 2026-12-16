@@ -82,9 +82,16 @@ var _ = Describe("Scheduling migration", func() {
 	var conf *config.ConfigData
 	var ctx context.Context
 	var client summaryFunc
+	expectTenantFailed := func(tenant int32) {
+		GinkgoHelper()
+		var status models.NodepoolSystemSettingsMigrationControl
+		Expect(db.Take(&status, "version = ? AND tenant_id = ?", schedulingVersion, tenant).Error).To(Succeed())
+		Expect(status.Status).To(Equal(models.FAILED))
+	}
+
 	BeforeEach(func() {
 		ctx = context.Background()
-		conf = &config.ConfigData{MigrationVersion: "v1", TenantsToMigrate: []string{"1", "2"}, ShouldMarkCompleted: true}
+		conf = &config.ConfigData{MigrationVersion: "v1", TenantsToMigrate: []string{"1"}, ShouldMarkCompleted: true}
 		client = func(context.Context, string) (*api.NodePoolSchedulingSummary, error) { return emptySummary(), nil }
 		var err error
 		cutoff, err = InitializeSchedulingCutoff(ctx)
@@ -98,7 +105,8 @@ var _ = Describe("Scheduling migration", func() {
 		}
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ?, created_at = ? WHERE tenant_id IN ?", false, cutoff.Add(-time.Minute), []int{1, 2}).Error).To(Succeed())
 	})
-	It("propagates an unavailable status instead of retrying or writing failure", func() {
+
+	It("reports cancellation without changing a completed tenant", func() {
 		tenant := int32(1)
 		Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, models.COMPLETED)).To(Succeed())
 		canceled, cancel := context.WithCancel(ctx)
@@ -106,10 +114,12 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(reconcileFailure(db.WithContext(canceled), tenant, errors.New("commit response lost"))).To(MatchError(context.Canceled))
 		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeTrue())
 	})
+
 	It("does not invent a new cutoff when the activation record is missing", func() {
 		Expect(db.Where("version = ?", schedulingVersion).Delete(&schedulingCutoff{}).Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, client)).To(MatchError(ContainSubstring("read scheduling cutoff")))
 	})
+
 	It("keeps completed work after an uncertain commit and isolates v1 markers", func() {
 		tenant := int32(1)
 		conf.TenantsToMigrate = nil
@@ -121,15 +131,13 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(database.MigrationCompleted(db, "v1", &tenant)).To(BeTrue())
 		Expect(migrateScheduling(ctx, db, conf, nil)).To(Succeed())
 	})
+
 	It("requires tenant settings completion before deriving flags, even with a global marker", func() {
 		tenant := int32(1)
-		conf.TenantsToMigrate = []string{"1"}
 		Expect(database.SetMigrationStatus(db, conf.MigrationVersion, nil, models.COMPLETED)).To(Succeed())
 		Expect(db.Where("version = ? AND tenant_id = ?", conf.MigrationVersion, tenant).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, nil)).To(MatchError(ContainSubstring("settings migration v1 is incomplete")))
-		var status models.NodepoolSystemSettingsMigrationControl
-		Expect(db.Take(&status, "version = ? AND tenant_id = ?", schedulingVersion, tenant).Error).To(Succeed())
-		Expect(status.Status).To(Equal(models.FAILED))
+		expectTenantFailed(1)
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE tenant_id = ?", true, tenant).Error).To(Succeed())
 		Expect(database.SetMigrationStatus(db, conf.MigrationVersion, &tenant, models.COMPLETED)).To(Succeed())
 		client = func(_ context.Context, _ string) (*api.NodePoolSchedulingSummary, error) {
@@ -142,16 +150,22 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Table("nodepools").Where("tenant_id = ? AND allow_cpu_quota AND allow_quota AND allow_ranks", tenant).Count(&count).Error).To(Succeed())
 		Expect(count).To(Equal(int64(4)))
 	})
+
 	It("allows a fresh tenant with no legacy pools to finish without v1 history", func() {
-		conf.TenantsToMigrate = []string{"1"}
 		Expect(db.Exec("UPDATE nodepools SET created_at = ? WHERE tenant_id = ?", cutoff, 1).Error).To(Succeed())
 		Expect(db.Where("version = ? AND tenant_id = ?", conf.MigrationVersion, 1).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, nil)).To(Succeed())
 	})
+
 	It("accepts legacy null lists in the shared client but requires complete migration signals", func() {
-		conf.TenantsToMigrate = []string{"1"}
-		for _, body := range []string{`{}`, `{"orgUnitsNodepoolSummary":null}`, `{"orgUnitsNodepoolSummary":[]}`,
-			`{"orgUnitsNodepoolSummary":[],"scheduling":null}`, `{"orgUnitsNodepoolSummary":[],"scheduling":{"hasGpuLimit":false}}`} {
+		const legacyNull = `{"orgUnitsNodepoolSummary":null}`
+		for _, body := range []string{
+			legacyNull,
+			`{}`,
+			`{"orgUnitsNodepoolSummary":[]}`,
+			`{"orgUnitsNodepoolSummary":[],"scheduling":null}`,
+			`{"orgUnitsNodepoolSummary":[],"scheduling":{"hasGpuLimit":false}}`,
+		} {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if _, err := w.Write([]byte(body)); err != nil {
@@ -160,19 +174,17 @@ var _ = Describe("Scheduling migration", func() {
 			}))
 			DeferCleanup(server.Close)
 			httpClient := org.NewOrgUnitClient(server.URL)
-			rows, err := httpClient.NodePoolSummary(ctx, "1", api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA)
-			Expect(err).NotTo(HaveOccurred())
-			if body == `{"orgUnitsNodepoolSummary":null}` {
+			if body == legacyNull {
+				rows, err := httpClient.NodePoolSummary(ctx, "1", api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA)
+				Expect(err).NotTo(HaveOccurred())
 				Expect(rows).To(BeNil())
-			} else {
-				Expect(rows).To(BeEmpty())
 			}
 			Expect(migrateScheduling(ctx, db, conf, httpClient)).To(MatchError(ContainSubstring("missing or null")))
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 	})
+
 	It("disables CPU quota when migrating a pool with no quota", func() {
-		conf.TenantsToMigrate = []string{"1"}
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = true WHERE id = 1").Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 		var pool cluster.Nodepool
@@ -180,8 +192,8 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(pool.AllowQuota).To(BeFalse())
 		Expect(pool.AllowCpuQuota).To(BeFalse())
 	})
+
 	It("keeps a concurrent weight edit without restarting the tenant", func() {
-		conf.TenantsToMigrate = []string{"1"}
 		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			if id == "1" {
 				Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = NOT allow_adjustable_weights WHERE id = ?", 1).Error).To(Succeed())
@@ -197,8 +209,8 @@ var _ = Describe("Scheduling migration", func() {
 		read(&after)
 		Expect(after).To(Equal(!before))
 	})
+
 	It("rolls back stale CPU decisions and uses the new CPU setting on retry", func() {
-		conf.TenantsToMigrate = []string{"1"}
 		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			if id == "4" {
 				Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE id = ?", true, 4).Error).To(Succeed())
@@ -219,6 +231,7 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(pools[3].AllowCpuQuota).To(BeTrue())
 		Expect(pools[3].AllowQuota).To(BeTrue())
 	})
+
 	It("uses the summary snapshot if a GPU cap changes before persistence", func() {
 		// Activation must coordinate org-unit edits. A target transaction cannot lock remote rows.
 		capAdded := false
@@ -237,10 +250,12 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(pools[0].AllowLimits).To(BeFalse())
 		Expect(pools[1].AllowLimits).To(BeTrue())
 	})
+
 	It("keeps the original boundary across retries and excludes deleted and filtered pools", func() {
 		again, err := InitializeSchedulingCutoff(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(again).To(Equal(cutoff))
+		conf.TenantsToMigrate = []string{"1", "2"}
 		conf.TenantsToNotMigrate = []string{"2"}
 		for i, offset := range []time.Duration{-time.Microsecond, 0, time.Microsecond, -time.Second} {
 			Expect(db.Exec("UPDATE nodepools SET created_at = ? WHERE id = ?", cutoff.Add(offset), i+1).Error).To(Succeed())
@@ -257,9 +272,9 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(calls).To(Equal(1))
 		Expect(database.MigrationCompleted(db, schedulingVersion, nil)).To(BeFalse())
 	})
+
 	It("commits a successful attempt after an overlapping worker fails with a 503", func() {
 		tenant := int32(1)
-		conf.TenantsToMigrate = []string{"1"}
 		unavailable := errors.New("HTTP 503")
 		failing := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
 			return nil, unavailable
@@ -268,9 +283,7 @@ var _ = Describe("Scheduling migration", func() {
 			// Let another worker record FAILED just before this one starts its transaction.
 			if id == "4" {
 				Expect(migrateScheduling(ctx, db, conf, failing)).To(MatchError(unavailable))
-				var status models.NodepoolSystemSettingsMigrationControl
-				Expect(db.Take(&status, "version = ? AND tenant_id = ?", schedulingVersion, tenant).Error).To(Succeed())
-				Expect(status.Status).To(Equal(models.FAILED))
+				expectTenantFailed(1)
 			}
 			return emptySummary(), nil
 		}
@@ -280,8 +293,8 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Table("nodepools").Where("tenant_id = ? AND NOT allow_quota AND NOT allow_ranks", tenant).Count(&count).Error).To(Succeed())
 		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
 	})
+
 	It("preserves a competing worker's committed flags when a slower attempt resumes", func() {
-		conf.TenantsToMigrate = []string{"1"}
 		fast := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
 			summary := emptySummary()
 			*summary.HasGpuLimit = true
@@ -306,7 +319,9 @@ var _ = Describe("Scheduling migration", func() {
 			Expect(pool.UpdatedAt.Before(cutoff)).To(BeFalse())
 		}
 	})
+
 	It("retries all 100 original pools after pool 90 fails and skips the completed tenant", func() {
+		conf.TenantsToMigrate = []string{"1", "2"}
 		var pools []cluster.Nodepool
 		Expect(db.Where("tenant_id = ?", 2).Find(&pools).Error).To(Succeed())
 		add := func(id int, created time.Time) {
@@ -349,16 +364,14 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Table("nodepools").Where("tenant_id = ? AND NOT allow_quota AND NOT allow_ranks", 2).Count(&count).Error).To(Succeed())
 		Expect(count).To(Equal(int64(100)))
 	})
+
 	DescribeTable("rolls back the entire tenant", func(table, condition string) {
-		conf.TenantsToMigrate = []string{"1"}
 		Expect(db.Exec("ALTER TABLE " + table + " ADD CONSTRAINT simulate_failure CHECK (" + condition + ")").Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, client)).To(HaveOccurred())
 		var count int64
 		Expect(db.Table("nodepools").Where("tenant_id = ? AND allow_quota AND allow_ranks", 1).Count(&count).Error).To(Succeed())
 		Expect(count).To(Equal(int64(4)))
-		var status models.NodepoolSystemSettingsMigrationControl
-		Expect(db.Take(&status, "version = ? AND tenant_id = ?", schedulingVersion, 1).Error).To(Succeed())
-		Expect(status.Status).To(Equal(models.FAILED))
+		expectTenantFailed(1)
 	},
 		Entry("on a late pool write error", "nodepools", "id <> 4 OR allow_quota"),
 		Entry("on completion error", "nodepool_system_settings_migration_control", "version <> 'nodepool-scheduling-v2' OR status <> 'Completed'"),

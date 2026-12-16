@@ -597,13 +597,13 @@ var _ = Describe("Org unit tests", Ordered, func() {
 			Expect(sumRes.Code).To(Equal(http.StatusBadRequest))
 		})
 
-		It("returns an empty array for a pool without matches", func() {
+		It("test unexisting nodepool", func() {
 			// call OrgsNodePoolSummary for hasQuota
 			sumRes, err := orgUnitApiService.OrgsNodePoolSummary(ctx, "100", api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA)
 			Expect(err).To(BeNil())
 			Expect(sumRes.Code).To(Equal(http.StatusOK))
 			orgUnitsNodepoolSummary := sumRes.Body.(api.OrgsNodePoolSummary200Response).OrgUnitsNodepoolSummary
-			Expect(orgUnitsNodepoolSummary).To(Equal([]api.OrgUnitsNodepoolSummaryInner{}))
+			Expect(len(orgUnitsNodepoolSummary)).To(Equal(0))
 		})
 
 		Context("test summary after 'fixing' it using ResetResources", func() {

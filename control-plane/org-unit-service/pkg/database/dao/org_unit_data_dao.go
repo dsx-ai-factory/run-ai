@@ -57,7 +57,7 @@ func updateUpdatedAt(ctx context.Context, orgUnitDataIds []string, tx orm.DB, su
 }
 
 func GetOrgUnitsNodepoolSummary(ctx context.Context, tenantId, nodepoolId string, nodepoolSummaryType api.OrgUnitsNodepoolSummaryType) ([]api.OrgUnitsNodepoolSummaryInner, error) {
-	result := make([]api.OrgUnitsNodepoolSummaryInner, 0)
+	var result []api.OrgUnitsNodepoolSummaryInner
 
 	projectsSummary, err := getOrgUnitsNodepoolSummaryInternal(ctx, tenantId, nodepoolId, nodepoolSummaryType, true)
 	if err != nil {
