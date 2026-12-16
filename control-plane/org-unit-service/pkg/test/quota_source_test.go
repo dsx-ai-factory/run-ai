@@ -132,6 +132,48 @@ var _ = Describe("Native quota source", func() {
 		return services.ImportQuotaSnapshot(ctx, TestTenant, cluster, kind, objectID(kind), s, resources(kind), pools)
 	}
 
+	It("keeps never-managed project and department peer quotas editable", func() {
+		values := models.ResourcesPerNodePool{GpuDeserved: ptr.To(1.5), GpuOverQuotaWeight: ptr.To(2.0)}
+		p := services.MapModelProjectNodePoolResourcesToApi(models.ProjectNodePoolResources{
+			TenantId: TestTenant, ClusterId: uuid.MustParse(cluster), OrgUnitId: project.Id,
+			NodePoolId: "1", ResourcesPerNodePool: values,
+		}, pools)
+		d := services.MapModelDepartmentNodePoolResourcesToApi(models.DepartmentNodePoolResources{
+			TenantId: TestTenant, ClusterId: uuid.MustParse(cluster), OrgUnitId: department.Id,
+			NodePoolId: "1", ResourcesPerNodePool: values,
+		}, pools)
+		for _, management := range []api.QuotaManagement{p.QuotaManagement, d.QuotaManagement} {
+			Expect(management.Source).To(Equal("runai"))
+			Expect(management.Revision).To(BeZero())
+			Expect(management.CanEditQuotas).To(BeTrue())
+		}
+		Expect(p.Resources.Gpu.Deserved).To(Equal(ptr.To(1.5)))
+		Expect(d.Resources.Gpu.Deserved).To(Equal(ptr.To(1.5)))
+	})
+
+	DescribeTable("mirrors finite owned limits when the pool disables limits",
+		func(kind string) {
+			for key, pool := range pools {
+				capabilities := *pool.SchedulingCapabilities
+				capabilities.Limits = false
+				pool.SchedulingCapabilities = &capabilities
+				pools[key] = pool
+			}
+			Expect(dao.BindQuotaUID(ctx, TestTenant, cluster, kind, objectID(kind), uuid.NewString())).To(Succeed())
+			transfer(kind, "kubernetes", 0)
+			ownedPools := services.QuotaNodePoolsMetadata(TestTenant, cluster, kind, objectID(kind), pools)
+			Expect(ownedPools["1"].SchedulingCapabilities.Limits).To(BeTrue())
+			Expect(pools["1"].SchedulingCapabilities.Limits).To(BeFalse())
+			for range 3 {
+				Expect(observe(kind, snapshot(kind, 1))).To(Succeed())
+			}
+			transfer(kind, "runai", 3)
+			for range 3 {
+				Expect(observe(kind, snapshot(kind, 1))).To(Succeed())
+			}
+		}, Entry("project", "project"), Entry("department", "department"),
+	)
+
 	DescribeTable("preserves all effective numbers on first native freeze",
 		func(kind string, legacy, cpuQuota bool) {
 			client.ExpectedCalls[0].Unset()

@@ -74,11 +74,11 @@ func quotaMemoryUnits(units models.Units) models.Units {
 
 func quotaNumbersEqual(a, b models.Resources) bool {
 	return quotaPtrEqual(a.GpuDeserved, b.GpuDeserved, -1) && quotaPtrEqual(a.GpuLimit, b.GpuLimit, -1) &&
-		quotaPtrEqual(a.GpuOverQuotaWeight, b.GpuOverQuotaWeight, models.DefaultOverQuotaWeight) &&
+		quotaPtrEqual(a.GpuOverQuotaWeight, b.GpuOverQuotaWeight, models.AgentDefaultOverQuotaWeight) &&
 		quotaPtrEqual(a.CpuDeserved, b.CpuDeserved, -1) && quotaPtrEqual(a.CpuLimit, b.CpuLimit, -1) &&
-		quotaPtrEqual(a.CpuOverQuotaWeight, b.CpuOverQuotaWeight, models.DefaultOverQuotaWeight) &&
+		quotaPtrEqual(a.CpuOverQuotaWeight, b.CpuOverQuotaWeight, models.AgentDefaultOverQuotaWeight) &&
 		quotaPtrEqual(a.MemoryDeserved, b.MemoryDeserved, -1) && quotaPtrEqual(a.MemoryLimit, b.MemoryLimit, -1) &&
-		quotaPtrEqual(a.MemoryOverQuotaWeight, b.MemoryOverQuotaWeight, models.DefaultOverQuotaWeight)
+		quotaPtrEqual(a.MemoryOverQuotaWeight, b.MemoryOverQuotaWeight, models.AgentDefaultOverQuotaWeight)
 }
 
 func guardQuotaUpdate(tx orm.DB, tenantId, clusterId, kind string, id int64, proposed []models.Resources, revision ...int64) error {
@@ -164,7 +164,7 @@ func persistedQuotaNumbersEqual(a, b models.Resources) bool {
 		old, next := value.(*float64), right[key].(*float64)
 		defaultValue := float64(-1)
 		if strings.HasSuffix(key, "over_quota_weight") {
-			defaultValue = models.DefaultOverQuotaWeight
+			defaultValue = models.AgentDefaultOverQuotaWeight
 		}
 		av, bv := defaultValue, defaultValue
 		if old != nil {
@@ -379,7 +379,7 @@ func guardQuotaPatch(tx orm.DB, tenantId, clusterId, departmentId, nodePoolId st
 			}
 			nilValue := float64(-1)
 			if strings.HasSuffix(key, "over_quota_weight") {
-				nilValue = models.DefaultOverQuotaWeight
+				nilValue = models.AgentDefaultOverQuotaWeight
 			}
 			if !quotaPtrEqual(stored.(*float64), v, nilValue) {
 				return ErrKubernetesQuota
@@ -549,9 +549,23 @@ func guardQuotaReset(tx orm.DB, tenantId, clusterId, departmentId string, nodepo
 					zero, weight := float64(0), models.DefaultOverQuotaWeight
 					switch action {
 					case QuotasToDefault:
-						proposed.GpuDeserved, proposed.GpuLimit = &zero, nil
+						proposed.GpuDeserved = &zero
 						proposed.CpuDeserved, proposed.CpuLimit = nil, nil
 						proposed.MemoryDeserved, proposed.MemoryLimit = nil, nil
+					case LimitsToDefault:
+						proposed.GpuLimit, proposed.CpuLimit, proposed.MemoryLimit = nil, nil, nil
+					case NegativeWeightsToDefault:
+						if r.GpuOverQuotaWeight != nil && *r.GpuOverQuotaWeight < 0 {
+							proposed.GpuOverQuotaWeight = &weight
+						}
+					case WeightsFromQuota:
+						// Use the reset's SQL expressions so NULL handling and memory
+						// conversion, truncation and numeric rounding cannot diverge.
+						weights := fmt.Sprintf("%s AS gpu_over_quota_weight, %s AS cpu_over_quota_weight, %s AS memory_over_quota_weight",
+							weightFromQuota("gpu_deserved"), weightFromQuota("cpu_deserved"), weightFromQuota(memoryDeservedMb))
+						if err := tx.Table(models.ResourcesTable).Where("id = ?", r.ID).Select(weights).First(&proposed); err != nil {
+							return err
+						}
 					case WeightsToDefault:
 						proposed.GpuOverQuotaWeight = &weight
 						if r.CpuOverQuotaWeight != nil {

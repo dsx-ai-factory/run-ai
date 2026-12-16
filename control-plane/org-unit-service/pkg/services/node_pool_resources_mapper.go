@@ -65,7 +65,7 @@ func quotaPeerSnapshot(tenant, cluster, kind, objectID, poolID string, existing 
 			return models.ResourcesPerNodePool{GpuDeserved: r.GpuDeserved, GpuLimit: r.GpuLimit, GpuOverQuotaWeight: r.GpuOverQuotaWeight, CpuDeserved: r.CpuDeserved, CpuLimit: r.CpuLimit, CpuOverQuotaWeight: r.CpuOverQuotaWeight, MemoryDeserved: r.MemoryDeserved, MemoryLimit: r.MemoryLimit, MemoryOverQuotaWeight: r.MemoryOverQuotaWeight, MemoryUnits: r.MemoryUnits}, management
 		}
 	}
-	if id != 0 {
+	if id != 0 && resources != nil {
 		management.CanEditQuotas = false
 	}
 	return existing, management

@@ -328,6 +328,95 @@ var _ = Describe("Kubernetes quota ownership", func() {
 		Expect(resource(readProject().OrgUnitData.Resources, "1").UpdatedAt).To(Equal(before.UpdatedAt))
 	})
 
+	DescribeTable("matches reset SQL without bypassing managed quota fencing",
+		func(kind, state string) {
+			Expect(importSnapshot(ctx, kind, snapshot(kind, 1, 1.0))).To(Succeed())
+			r, objectID := resource(readProject().OrgUnitData.Resources, "1"), readProject().ID
+			if kind == "department" {
+				r, objectID = resource(readDepartment().OrgUnitData.Resources, "1"), readDepartment().ID
+			}
+			if state != "legacy" {
+				control := map[string]interface{}{"source": "kubernetes", "target_source": "kubernetes", "phase": "stable", "revision": 3, "observed_revision": 3, "legacy_state": ""}
+				switch state {
+				case "freeze":
+					control["source"], control["phase"], control["observed_revision"] = "runai", "freeze", 2
+				case "returning":
+					control["target_source"], control["phase"], control["revision"] = "runai", "freeze", 4
+				case "returned":
+					control["source"], control["target_source"] = "runai", "runai"
+					control["revision"], control["observed_revision"] = 6, 6
+				}
+				_, err := runaidb.DB().Table("quota_control").Where("tenant_id = ? AND cluster_id = ? AND kind = ? AND org_unit_id = ?", TestTenant, cluster, kind, objectID).UpdateColumns(control)
+				Expect(err).NotTo(HaveOccurred())
+			}
+			cases := []struct {
+				name    string
+				action  dao.ResetResourcesAction
+				columns map[string]interface{}
+				change  map[string]interface{}
+			}{
+				{"GPU limits", dao.LimitsToDefault, map[string]interface{}{"gpu_limit": nil}, map[string]interface{}{"gpu_limit": 7.0}},
+				{"CPU limits", dao.LimitsToDefault, map[string]interface{}{"gpu_limit": nil}, map[string]interface{}{"cpu_limit": 7.0}},
+				{"memory limits", dao.LimitsToDefault, map[string]interface{}{"gpu_limit": nil}, map[string]interface{}{"memory_limit": 7.0}},
+				{"unlimited limits", dao.LimitsToDefault, map[string]interface{}{"gpu_limit": -1.0, "cpu_limit": -1.0, "memory_limit": -1.0}, map[string]interface{}{"gpu_limit": 7.0}},
+				{"zero quota preserves finite GPU limit", dao.QuotasToDefault, nil, map[string]interface{}{"gpu_deserved": 1.0}},
+				{"negative weights preserve zero", dao.NegativeWeightsToDefault, map[string]interface{}{"gpu_over_quota_weight": 0.0}, map[string]interface{}{"gpu_over_quota_weight": -1.0}},
+				{"negative weights preserve null", dao.NegativeWeightsToDefault, map[string]interface{}{"gpu_over_quota_weight": nil}, map[string]interface{}{"gpu_over_quota_weight": -0.01}},
+				{"negative weights preserve positive", dao.NegativeWeightsToDefault, nil, map[string]interface{}{"gpu_over_quota_weight": -2.0}},
+				{"weights from null CPU and memory quotas", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01}, map[string]interface{}{"cpu_over_quota_weight": 3.0}},
+				{"weights from positive GPU quota reject implicit weight", dao.WeightsFromQuota, map[string]interface{}{"gpu_deserved": 2.0, "gpu_over_quota_weight": 2.0}, map[string]interface{}{"gpu_over_quota_weight": nil}},
+				{"weights from positive CPU quota reject implicit weight", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "cpu_deserved": 2.0, "cpu_over_quota_weight": 2.0}, map[string]interface{}{"cpu_over_quota_weight": nil}},
+				{"weights from positive memory quota reject implicit weight", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 2.0, "memory_over_quota_weight": 2.0}, map[string]interface{}{"memory_over_quota_weight": nil}},
+				{"default weights reject implicit GPU weight", dao.WeightsToDefault, nil, map[string]interface{}{"gpu_over_quota_weight": nil}},
+				{"weights from negative quotas", dao.WeightsFromQuota, map[string]interface{}{"gpu_deserved": -1.0, "cpu_deserved": -1.0, "cpu_over_quota_weight": 2.0, "memory_deserved": -1.0, "memory_over_quota_weight": 2.0}, map[string]interface{}{"gpu_over_quota_weight": 3.0}},
+				{"weights from zero quotas", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "cpu_deserved": 0.0, "cpu_over_quota_weight": 0.01, "memory_deserved": 0.0, "memory_over_quota_weight": 0.01}, map[string]interface{}{"memory_over_quota_weight": 2.0}},
+				{"weights from positive quotas in MB", dao.WeightsFromQuota, map[string]interface{}{"gpu_deserved": 1.25, "gpu_over_quota_weight": 1.25, "cpu_deserved": 1.234, "cpu_over_quota_weight": 1.234, "memory_deserved": 1.234, "memory_over_quota_weight": 1.234}, map[string]interface{}{"cpu_over_quota_weight": 2.0}},
+				{"weights from truncated GB", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 1.999, "memory_over_quota_weight": 1000.0, "memory_units": models.GB}, map[string]interface{}{"memory_over_quota_weight": 1999.0}},
+				{"weights from GB truncated to zero", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 0.999, "memory_over_quota_weight": 0.01, "memory_units": models.GB}, map[string]interface{}{"memory_over_quota_weight": 999.0}},
+				{"weights from negative GB truncated to zero", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": -0.999, "memory_over_quota_weight": 0.01, "memory_units": models.GB}, map[string]interface{}{"memory_over_quota_weight": 2.0}},
+				{"weights from rounded MiB", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 1.234, "memory_over_quota_weight": 1.294, "memory_units": models.Mib}, map[string]interface{}{"memory_over_quota_weight": 1.234}},
+				{"weights from MiB rounding up", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 1.001, "memory_over_quota_weight": 1.05, "memory_units": models.Mib}, map[string]interface{}{"memory_over_quota_weight": 1.049}},
+				{"weights from null units use MiB", dao.WeightsFromQuota, map[string]interface{}{"gpu_over_quota_weight": 0.01, "memory_deserved": 1.234, "memory_over_quota_weight": 1.294, "memory_units": nil}, map[string]interface{}{"memory_over_quota_weight": 1.234}},
+			}
+			for _, tc := range cases {
+				By(tc.name)
+				columns := map[string]interface{}{
+					"gpu_deserved": 0.0, "gpu_limit": 7.0, "gpu_over_quota_weight": 2.0,
+					"cpu_deserved": nil, "cpu_limit": nil, "cpu_over_quota_weight": nil,
+					"memory_deserved": nil, "memory_limit": nil, "memory_over_quota_weight": nil, "memory_units": models.MB,
+				}
+				for key, value := range tc.columns {
+					columns[key] = value
+				}
+				_, err := runaidb.DB().Table(models.ResourcesTable).Where("id = ?", r.ID).UpdateColumns(columns)
+				Expect(err).NotTo(HaveOccurred())
+				read := func() models.Resources {
+					var row models.Resources
+					Expect(runaidb.DB().Table(models.ResourcesTable).Where("id = ?", r.ID).First(&row)).To(Succeed())
+					return row
+				}
+				before := read()
+				Expect(dao.ResetResources(ctx, TestTenant, cluster, "", []string{"1"}, api.ResourcesResetAction(tc.action), kind == "project")).To(Succeed())
+				Expect(read()).To(Equal(before))
+				_, err = runaidb.DB().Table(models.ResourcesTable).Where("id = ?", r.ID).UpdateColumns(tc.change)
+				Expect(err).NotTo(HaveOccurred())
+				before = read()
+				Expect(dao.ResetResources(ctx, TestTenant, cluster, "", []string{"1"}, api.ResourcesResetAction(tc.action), kind == "project")).To(MatchError(dao.ErrKubernetesQuota))
+				Expect(read()).To(Equal(before))
+			}
+		},
+		Entry("legacy project", "project", "legacy"),
+		Entry("legacy department", "department", "legacy"),
+		Entry("project frozen", "project", "freeze"),
+		Entry("department frozen", "department", "freeze"),
+		Entry("project Kubernetes-owned", "project", "kubernetes"),
+		Entry("department Kubernetes-owned", "department", "kubernetes"),
+		Entry("project returning to Runai", "project", "returning"),
+		Entry("department returning to Runai", "department", "returning"),
+		Entry("project returned to Runai", "project", "returned"),
+		Entry("department returned to Runai", "department", "returned"),
+	)
+
 	It("protects indirect resets and resource membership without blocking harmless resets", func() {
 		s := snapshot("project", 1, 1.5)
 		Expect(importSnapshot(ctx, "project", s)).To(Succeed())

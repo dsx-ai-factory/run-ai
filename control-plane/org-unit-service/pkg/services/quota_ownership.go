@@ -98,7 +98,7 @@ func QuotaNodePoolsMetadata(tenantId, clusterId, kind string, id int64, metadata
 			continue
 		}
 		copy := *caps
-		copy.Quota, copy.CpuQuota, copy.AdjustableWeights = true, true, true
+		copy.Quota, copy.CpuQuota, copy.AdjustableWeights, copy.Limits = true, true, true, true
 		entry.SchedulingCapabilities = &copy
 		result[pool.NodePoolId] = entry
 	}
