@@ -25,6 +25,14 @@ func TestGPUMemoryAssetSelectorCompatibility(t *testing.T) {
 		{"wrong selector", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryPortionRequest":0.25}`, true},
 		{"selector omitted", `{"gpuDevicesRequest":1,"gpuMemoryPortionRequest":0.25}`, true},
 		{"invalid limit", `{"gpuDevicesRequest":1,"gpuRequestType":"portion","gpuMemoryPortionRequest":0.5,"gpuMemoryPortionLimit":0.25}`, true},
+		{"memory request valid, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5M"}`, false},
+		{"memory request invalid, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5MM"}`, true},
+		{"memory request invalid exponent, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"1e"}`, true},
+		{"memory request negative, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"-1"}`, true},
+		{"memory request negative, valid limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"-1","gpuMemoryLimit":"1G"}`, true},
+		{"memory request invalid, valid limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5MM","gpuMemoryLimit":"10G"}`, true},
+		{"memory request equals limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"1G","gpuMemoryLimit":"1G"}`, false},
+		{"memory limit below request", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"1G","gpuMemoryLimit":"999M"}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var spec api.ComputeAssetSpec

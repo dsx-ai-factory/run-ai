@@ -453,6 +453,22 @@ var _ = Describe("compute asset specific tests", func() {
 			Expect(createHttpResp.Body.String()).To(ContainSubstring("value for GpuMemoryRequest must comply to the pattern"))
 		})
 
+		It("rejects an unparsable gpu memory request without a limit", func() {
+			computeCreation := buildRandomProjectCompute(randoms)
+			computeCreation.Spec.GpuDevicesRequest = convutils.Ref(int32(1))
+			computeCreation.Spec.GpuRequestType = GpuRequestTypePtr(GpuRequestTypeMemory)
+			computeCreation.Spec.GpuMemoryRequest = convutils.Ref("5MM")
+
+			createHttpReq, err := http.NewRequest("POST", urlCompute, makePayload(computeCreation))
+			createHttpReq.Header = *headerForAdmin(randoms)
+			Expect(err).To(BeNil())
+
+			createHttpResp := httptest.NewRecorder()
+			router.ServeHTTP(createHttpResp, createHttpReq)
+			Expect(createHttpResp.Code).To(Equal(http.StatusBadRequest))
+			Expect(createHttpResp.Body.String()).To(ContainSubstring("gpuMemoryRequest (5MM) does not comply k8s resource units rules"))
+		})
+
 		It("gpuPortion limit range issue", func() {
 			computeCreation := buildRandomProjectCompute(randoms)
 			computeCreation.Spec.GpuDevicesRequest = convutils.Ref(int32(1))
