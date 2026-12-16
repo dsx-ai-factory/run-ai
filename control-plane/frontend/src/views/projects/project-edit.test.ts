@@ -426,11 +426,12 @@ describe("ProjectEdit", () => {
         expect(permissionService.getPermittedScopesForAction).not.toHaveBeenCalled();
       });
 
-      it("stays editable when the scopes can't be read", async () => {
+      it("opens for review when the scopes can't be read", async () => {
         vi.mocked(permissionService.getPermittedScopesForAction).mockRejectedValue(new Error("Unavailable"));
         await mountComponent(editRoute);
 
-        expect(v3Form().props("readOnly")).toBe(false);
+        expect(v3Form().props("readOnly")).toBe(true);
+        expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenCalledWith("Review project: Test Project");
       });
 
       it("keeps a new project editable", async () => {
@@ -540,6 +541,21 @@ describe("ProjectEdit", () => {
 
         expect(v3Form().props("isScopeLoading")).toBe(true);
         expect(v3Form().props("project").parentId).toBe(DEPARTMENT_ID);
+      });
+
+      it("keeps the project under the previous department when the chosen one fails to load", async () => {
+        await mountComponent();
+        const projectBefore = v3Form().props("project");
+        vi.mocked(orgUnitService.getDepartment).mockRejectedValue(new Error("Unavailable"));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        await switchDepartment("dept-b");
+        errorSpy.mockRestore();
+
+        expect(v3Form().props("project")).toBe(projectBefore);
+        expect(v3Form().props("project").parentId).toBe(DEPARTMENT_ID);
+        expect(v3Form().props("department").id).toBe(DEPARTMENT_ID);
+        expect(v3Form().props("isScopeLoading")).toBe(false);
       });
 
       it("doesn't replace a created project with a switch that loads after the create", async () => {

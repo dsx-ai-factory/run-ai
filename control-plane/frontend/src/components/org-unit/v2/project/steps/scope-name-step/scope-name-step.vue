@@ -10,6 +10,7 @@
       :department-id="parentId || undefined"
       :cluster-id="clusterId || ''"
       :is-new-project="isNewProject"
+      :is-loading="isScopeLoading"
       @update-scope="handleScopeUpdate"
     />
 
@@ -47,6 +48,7 @@ export interface Props {
   description?: string;
   namespace?: string | null | undefined;
   readOnly?: boolean;
+  isScopeLoading?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -57,6 +59,7 @@ const props = withDefaults(defineProps<Props>(), {
   description: "",
   namespace: undefined,
   readOnly: false,
+  isScopeLoading: false,
 });
 
 // Emits

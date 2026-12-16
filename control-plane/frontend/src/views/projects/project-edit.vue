@@ -219,37 +219,45 @@ const updateScope = async (scope: { clusterId: string; departmentId?: string }):
 
 const isAlwaysCurrent = (): boolean => true;
 
-const loadDefaultDepartment = async (clusterId: string, isCurrent = isAlwaysCurrent): Promise<void> => {
+const loadDefaultDepartment = async (clusterId: string, isCurrent = isAlwaysCurrent): Promise<boolean> => {
   try {
     loading.value = true;
     const loaded = await orgUnitService.getDefaultDepartment(clusterId);
     if (isCurrent()) department.value = loaded;
+    return true;
   } catch (err) {
     if (isCurrent()) handleUpdateScopeError(err);
+    return false;
   } finally {
     loading.value = false;
   }
 };
 
-const loadDepartment = async (departmentId: string, isCurrent = isAlwaysCurrent): Promise<void> => {
+const loadDepartment = async (departmentId: string, isCurrent = isAlwaysCurrent): Promise<boolean> => {
   try {
     loading.value = true;
     const loaded = await orgUnitService.getDepartment(departmentId);
     if (isCurrent()) department.value = loaded;
+    return true;
   } catch (err) {
     if (isCurrent()) handleUpdateScopeError(err);
+    return false;
   } finally {
     loading.value = false;
   }
 };
 
 const loadNewProject = async (clusterId: string, parentId?: string, isCurrent = isAlwaysCurrent): Promise<void> => {
+  let isDepartmentLoaded = true;
   if (parentId) {
-    await loadDepartment(parentId, isCurrent);
+    isDepartmentLoaded = await loadDepartment(parentId, isCurrent);
   } else if (clusterId) {
-    await loadDefaultDepartment(clusterId, isCurrent);
+    isDepartmentLoaded = await loadDefaultDepartment(clusterId, isCurrent);
   }
   if (!isCurrent()) return;
+  // A department that failed to load must not rebuild the project from the one loaded before it: the project
+  // stays as it was, under that earlier department.
+  if (!isDepartmentLoaded && project.value) return;
   rawProjectDefaultNodePools = null;
   const emptyModelConfig = getEmptyProjectModelConfig(clusterId);
   const emptyProject = orgUnitUtil.getEmptyProjectModel(emptyModelConfig);
@@ -278,8 +286,7 @@ const loadEditAccess = async (loadedProject: Project): Promise<void> => {
       authStore.currentUser.tenantId,
     );
   } catch {
-    // The server still rejects a save the user isn't allowed to make.
-    canUpdateProject.value = true;
+    canUpdateProject.value = false;
   }
 };
 
