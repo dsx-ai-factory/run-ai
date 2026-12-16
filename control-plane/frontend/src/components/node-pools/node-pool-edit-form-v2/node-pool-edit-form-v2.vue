@@ -445,7 +445,13 @@ async function submit(target?: ENodePoolFormDestination) {
 </script>
 <style scoped lang="scss">
 .node-pool-edit-form-v2 {
-  padding: 0 20px 26px;
+  padding-bottom: 26px;
+}
+.node-pool-edit-form-v2 :deep(.wizard-step-item) {
+  padding-block: 7px;
+}
+.node-pool-edit-form-v2 :deep(.wizard-step-title) {
+  white-space: nowrap;
 }
 .cluster-field {
   max-width: 655px;
