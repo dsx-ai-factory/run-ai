@@ -44,7 +44,7 @@
     "license": "Apache-2.0",
     "dependencies": {
         "@kubernetes/client-node": "^1.4.0",
-        "@playwright/test": "^1.56.0",
+        "@playwright/test": "1.61.1",
         "@types/chai": "^4.3.3",
         "@types/pg": "^8.15.4",
         "allure-playwright": "^3.4.5",
