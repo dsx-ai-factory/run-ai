@@ -55,12 +55,12 @@ func ValidateFloat32RangeBounds(minVal, maxVal, stepVal *float32) error {
 func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *float32) error {
 	element = decimalElement(element)
 	if minVal != nil {
-		if err := validation.Min(decimalBound(*minVal)).Validate(element); err != nil {
+		if err := validation.Min(minBound(*minVal)).Validate(element); err != nil {
 			return err
 		}
 	}
 	if maxVal != nil {
-		if err := validation.Max(decimalBound(*maxVal)).Validate(element); err != nil {
+		if err := validation.Max(maxBound(*maxVal)).Validate(element); err != nil {
 			return err
 		}
 	}
@@ -93,6 +93,18 @@ func decimalBound(v float32) float64 {
 		return d
 	}
 	return f
+}
+
+// minBound and maxBound take the looser of the bound as decoded and its
+// shortest decimal form. A value equal to the bound as written then passes,
+// and a bound with more digits than float32 keeps (max 0.100000001) is not
+// made stricter than before.
+func minBound(v float32) float64 {
+	return math.Min(float64(v), decimalBound(v))
+}
+
+func maxBound(v float32) float64 {
+	return math.Max(float64(v), decimalBound(v))
 }
 
 // decimalElement converts a numeric string or json.Number to float64 at
