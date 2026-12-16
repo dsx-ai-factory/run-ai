@@ -773,7 +773,9 @@ func (s *DepartmentApiService) patchDepartmentNodePoolResources(
 	if err != nil {
 		return nil, "", api.NewError(http.StatusInternalServerError, "failed to map patch request to model updates", err)
 	}
-	err = dao.PatchDepartmentNodePoolResources(ctx, tenantId, departmentNodePoolResources.ClusterId.String(), departmentId, patchRequest.NodePoolId, departmentNodePoolResources.ID.String(), subjectId, patchUpdates, patchRequest.QuotaManagementRevision)
+	err = dao.PatchDepartmentNodePoolResources(
+		ctx, tenantId, departmentNodePoolResources.ClusterId.String(), departmentId, patchRequest.NodePoolId,
+		departmentNodePoolResources.ID.String(), subjectId, patchUpdates, patchRequest.QuotaManagementRevision)
 	if err != nil {
 		if err == dao.ErrKubernetesQuota || err == dao.ErrQuotaRevision {
 			return nil, "", api.NewError(http.StatusConflict, err.Error(), err)

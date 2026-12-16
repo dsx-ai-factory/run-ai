@@ -20,6 +20,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	quotaSourceRunai      = "runai"
+	quotaSourceKubernetes = "kubernetes"
+	quotaPhaseStable      = "stable"
+	quotaPhaseFreeze      = "freeze"
+	quotaLegacyActive     = "active"
+	quotaKindProject      = "project"
+	quotaKindDepartment   = "department"
+	quotaLockUpdate       = "UPDATE"
+)
+
 var ErrQuotaRevision = errors.New("quota source revision conflicts with current ownership; reload and retry")
 
 // QuotaControl survives return to Runai, fencing requests issued before a transfer.
@@ -44,10 +55,10 @@ type QuotaControl struct {
 
 func (QuotaControl) TableName() string { return "quota_control" }
 func (c *QuotaControl) pending() bool {
-	return c.Revision > 0 && (c.Phase != "stable" || c.ObservedRevision != c.Revision)
+	return c.Revision > 0 && (c.Phase != quotaPhaseStable || c.ObservedRevision != c.Revision)
 }
 func (c *QuotaControl) management() *api.QuotaManagement {
-	m := &api.QuotaManagement{Source: c.Source, RequestedSource: c.TargetSource, Revision: c.Revision, CanEditQuotas: c.Source == "runai" && !c.pending(), SyncStatus: api.QuotaManagementSyncStatus{Phase: "synced"}}
+	m := &api.QuotaManagement{Source: c.Source, RequestedSource: c.TargetSource, Revision: c.Revision, CanEditQuotas: c.Source == quotaSourceRunai && !c.pending(), SyncStatus: api.QuotaManagementSyncStatus{Phase: "synced"}}
 	if c.pending() || c.LegacyState == "prepared" {
 		m.SyncStatus.Phase = "pending"
 		m.CanEditQuotas = false
@@ -63,7 +74,7 @@ func (c *QuotaControl) management() *api.QuotaManagement {
 	return m
 }
 func (c *QuotaControl) ownership() *api.QuotaOwnership {
-	if c.KubernetesUID == "" || len(c.Pools) == 0 || (c.Revision == 0 && c.LegacyState != "active") {
+	if c.KubernetesUID == "" || len(c.Pools) == 0 || (c.Revision == 0 && c.LegacyState != quotaLegacyActive) {
 		return nil
 	}
 	o := &api.QuotaOwnership{Epoch: c.Epoch, KubernetesUid: c.KubernetesUID, Pools: c.Pools}
@@ -80,7 +91,7 @@ func canonicalPools(p []api.QuotaOwnershipPool) []api.QuotaOwnershipPool {
 	return r
 }
 func (c *QuotaControl) request(source string, revision int64, pools []api.QuotaOwnershipPool) error {
-	if (source != "runai" && source != "kubernetes") || revision != c.Revision {
+	if (source != quotaSourceRunai && source != quotaSourceKubernetes) || revision != c.Revision {
 		return ErrQuotaRevision
 	}
 	if c.Message != "" {
@@ -93,14 +104,14 @@ func (c *QuotaControl) request(source string, revision int64, pools []api.QuotaO
 		return nil
 	}
 	pools = canonicalPools(pools)
-	if source == c.Source && (c.LegacyState == "" || (c.LegacyState == "active" && reflect.DeepEqual(canonicalPools(c.Pools), pools))) {
+	if source == c.Source && (c.LegacyState == "" || (c.LegacyState == quotaLegacyActive && reflect.DeepEqual(canonicalPools(c.Pools), pools))) {
 		return nil
 	}
 	if len(pools) == 0 {
 		return fmt.Errorf("quota source requires at least one existing node pool")
 	}
 	c.TargetSource = source
-	c.Phase = "freeze"
+	c.Phase = quotaPhaseFreeze
 	c.Revision++
 	c.Epoch = uuid.NewString()
 	c.Pools = pools
@@ -113,13 +124,13 @@ func (c *QuotaControl) observe(s api.QuotaSnapshot) error {
 	}
 	c.ObservedRevision = c.Revision
 	switch c.Phase {
-	case "freeze":
+	case quotaPhaseFreeze:
 		c.Phase = "release"
 		c.Revision++
 	case "release":
-		c.Phase = "stable"
+		c.Phase = quotaPhaseStable
 		c.Revision++
-	case "stable":
+	case quotaPhaseStable:
 		c.Source = c.TargetSource
 		c.LegacyState = ""
 		now := time.Now()
@@ -158,9 +169,13 @@ func quotaControl(tx orm.DB, tenant, cluster, kind string, id int64, importLegac
 	if len(rows) > 0 && rows[0].KubernetesUID != "" && rows[0].KubernetesUID != e.KubernetesUid {
 		return nil, ErrQuotaSnapshot
 	}
-	c := &QuotaControl{TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, KubernetesUID: e.KubernetesUid, Source: "kubernetes", TargetSource: "kubernetes", Phase: "stable", Epoch: e.Epoch, Pools: canonicalPools(e.Pools), LegacyState: e.State}
+	c := &QuotaControl{
+		TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, KubernetesUID: e.KubernetesUid,
+		Source: quotaSourceKubernetes, TargetSource: quotaSourceKubernetes, Phase: quotaPhaseStable,
+		Epoch: e.Epoch, Pools: canonicalPools(e.Pools), LegacyState: e.State,
+	}
 	if e.State == "prepared" {
-		c.Source = "runai"
+		c.Source = quotaSourceRunai
 	}
 	if importLegacy {
 		if err := saveQuotaControl(tx, c); err != nil {
@@ -178,7 +193,11 @@ func saveQuotaControl(tx orm.DB, c *QuotaControl) error {
 	// The enclosing organization lock serializes this upsert, including first bind.
 	_, err = tx.Exec(`INSERT INTO quota_control (tenant_id,cluster_id,kind,org_unit_id,kubernetes_uid,source,target_source,phase,revision,observed_revision,epoch,pools,legacy_state,message,last_synced_at,updated_at)
  VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?) ON CONFLICT (tenant_id,cluster_id,kind,org_unit_id) DO UPDATE SET
- kubernetes_uid=EXCLUDED.kubernetes_uid,source=EXCLUDED.source,target_source=EXCLUDED.target_source,phase=EXCLUDED.phase,revision=EXCLUDED.revision,observed_revision=EXCLUDED.observed_revision,epoch=EXCLUDED.epoch,pools=EXCLUDED.pools,legacy_state=EXCLUDED.legacy_state,message=EXCLUDED.message,last_synced_at=EXCLUDED.last_synced_at,updated_at=EXCLUDED.updated_at`, c.TenantID, c.ClusterID, c.Kind, c.OrgUnitID, c.KubernetesUID, c.Source, c.TargetSource, c.Phase, c.Revision, c.ObservedRevision, c.Epoch, string(pools), c.LegacyState, c.Message, c.LastSyncedAt, c.UpdatedAt)
+ kubernetes_uid=EXCLUDED.kubernetes_uid,source=EXCLUDED.source,target_source=EXCLUDED.target_source,phase=EXCLUDED.phase,
+ revision=EXCLUDED.revision,observed_revision=EXCLUDED.observed_revision,epoch=EXCLUDED.epoch,pools=EXCLUDED.pools,
+ legacy_state=EXCLUDED.legacy_state,message=EXCLUDED.message,last_synced_at=EXCLUDED.last_synced_at,updated_at=EXCLUDED.updated_at`,
+		c.TenantID, c.ClusterID, c.Kind, c.OrgUnitID, c.KubernetesUID, c.Source, c.TargetSource, c.Phase,
+		c.Revision, c.ObservedRevision, c.Epoch, string(pools), c.LegacyState, c.Message, c.LastSyncedAt, c.UpdatedAt)
 	return err
 }
 
@@ -201,7 +220,7 @@ func FindQuotaEnrollment(tenant, cluster, kind string, id int64) (*config.QuotaE
 	}
 	state := c.LegacyState
 	if c.Revision > 0 {
-		state = "active"
+		state = quotaLegacyActive
 	}
 	return &config.QuotaEnrollment{TenantId: tenant, ClusterId: cluster, Kind: kind, Id: id, KubernetesUid: c.KubernetesUID, Epoch: c.Epoch, State: state, Pools: c.Pools}, nil
 }
@@ -256,7 +275,7 @@ func QuotaPublicSnapshot(ctx context.Context, tenant, cluster, kind string, id i
 		return nil, nil, err
 	}
 	if c == nil {
-		c = &QuotaControl{Source: "runai", TargetSource: "runai", Phase: "stable"}
+		c = &QuotaControl{Source: quotaSourceRunai, TargetSource: quotaSourceRunai, Phase: quotaPhaseStable}
 	}
 	return resources, c.management(), nil
 }
@@ -292,7 +311,7 @@ func quotaEnrollments(tx orm.DB) ([]config.QuotaEnrollment, error) {
 		entries = filtered
 		// Deleted controls still override legacy config, but cannot require live sync.
 		if c.OrgUnitExists {
-			entries = append(entries, config.QuotaEnrollment{TenantId: c.TenantID, ClusterId: c.ClusterID, Kind: c.Kind, Id: c.OrgUnitID, KubernetesUid: c.KubernetesUID, Epoch: c.Epoch, State: "active", Pools: c.Pools})
+			entries = append(entries, config.QuotaEnrollment{TenantId: c.TenantID, ClusterId: c.ClusterID, Kind: c.Kind, Id: c.OrgUnitID, KubernetesUid: c.KubernetesUID, Epoch: c.Epoch, State: quotaLegacyActive, Pools: c.Pools})
 		}
 	}
 	return entries, nil
@@ -304,7 +323,7 @@ func GetQuotaManagement(ctx context.Context, tenant, cluster, kind string, id in
 		return nil, err
 	}
 	if c == nil {
-		c = &QuotaControl{Source: "runai", TargetSource: "runai", Phase: "stable"}
+		c = &QuotaControl{Source: quotaSourceRunai, TargetSource: quotaSourceRunai, Phase: quotaPhaseStable}
 	}
 	return c.management(), nil
 }
@@ -323,7 +342,7 @@ func poolsForResources(resources []models.Resources, name string) []api.QuotaOwn
 // Read the canonical queue base from the locked object, not its public display name.
 func quotaPoolBindings(tx orm.DB, data uuid.UUID, kind string, id int64, resources []models.Resources) ([]api.QuotaOwnershipPool, error) {
 	name := fmt.Sprintf("q-%d", id)
-	if kind == "project" {
+	if kind == quotaKindProject {
 		var project struct{ Name string }
 		if err := tx.Table(models.ProjectTable).Where("org_unit_data_id = ? AND deleted_at IS NULL", data).Select("name").First(&project); err != nil {
 			return nil, err
@@ -336,7 +355,7 @@ func quotaPoolBindings(tx orm.DB, data uuid.UUID, kind string, id int64, resourc
 // Membership CRUD must finish before publishing a new fence, otherwise its own
 // subsequent guards would reject the transaction. Refresh only at read/command boundaries.
 func refreshRunaiPools(tx orm.DB, data uuid.UUID, c *QuotaControl, resources []models.Resources) (bool, error) {
-	if c == nil || c.Revision == 0 || c.Source != "runai" || c.TargetSource != "runai" || c.pending() {
+	if c == nil || c.Revision == 0 || c.Source != quotaSourceRunai || c.TargetSource != quotaSourceRunai || c.pending() {
 		return false, nil
 	}
 	pools, err := quotaPoolBindings(tx, data, c.Kind, c.OrgUnitID, resources)
@@ -364,7 +383,7 @@ func UpdateQuotaSource(ctx context.Context, tenant, cluster, kind string, id int
 		return nil, err
 	}
 	if c == nil {
-		c = &QuotaControl{TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, Source: "runai", TargetSource: "runai", Phase: "stable"}
+		c = &QuotaControl{TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, Source: quotaSourceRunai, TargetSource: quotaSourceRunai, Phase: quotaPhaseStable}
 	}
 	resources, err := quotaResources(tx, data)
 	if err != nil {
@@ -388,7 +407,7 @@ func UpdateQuotaSource(ctx context.Context, tenant, cluster, kind string, id int
 	}
 	firstNative := c.Revision == 0
 	legacyPools := c.Pools
-	legacyActive := c.LegacyState == "active"
+	legacyActive := c.LegacyState == quotaLegacyActive
 	if err := c.request(request.Source, request.ExpectedRevision, pools); err != nil {
 		return nil, err
 	}
@@ -440,7 +459,7 @@ func BindQuotaUID(ctx context.Context, tenant, cluster, kind string, id int64, u
 		return err
 	}
 	if c == nil {
-		c = &QuotaControl{TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, Source: "runai", TargetSource: "runai", Phase: "stable"}
+		c = &QuotaControl{TenantID: tenant, ClusterID: cluster, Kind: kind, OrgUnitID: id, Source: quotaSourceRunai, TargetSource: quotaSourceRunai, Phase: quotaPhaseStable}
 	}
 	if c.KubernetesUID != "" && c.KubernetesUID != uid && (c.Revision > 0 || c.LegacyState != "") {
 		c.Message = "Kubernetes UID changed; explicit recovery is required"

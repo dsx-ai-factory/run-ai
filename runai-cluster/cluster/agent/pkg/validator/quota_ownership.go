@@ -26,7 +26,7 @@ func ownershipAnnotation(raw []byte) string {
 // quotaOnly compares the entire wire object after replacing just the permitted numeric leaves.
 // Raw maps deliberately retain omitted fields and unknown metadata/spec fields.
 func quotaOnly(req admission.Request) bool {
-	if req.Operation != admissionv1.Update || req.SubResource != "" || req.Kind.Group != "kai.resources" || (req.Kind.Kind != "Project" && req.Kind.Kind != "Department") {
+	if req.Operation != admissionv1.Update || req.SubResource != "" || req.Kind.Group != "kai.resources" || (req.Kind.Kind != quotaProjectKind && req.Kind.Kind != "Department") {
 		return false
 	}
 	var old, new unstructured.Unstructured

@@ -42,7 +42,10 @@ func TestQuotaReconciliation(t *testing.T) {
 			if err := quotaownership.Set(desired, &ownership); err != nil {
 				t.Fatal(err)
 			}
-			queues := []kai.QueueConfig{{Name: "queue", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Limit: -1}}}, {Name: "other", Nodepool: "other", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: 2, Limit: 2}}}}
+			queues := []kai.QueueConfig{
+				{Name: "queue", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Limit: -1}}},
+				{Name: "other", Nodepool: "other", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: 2, Limit: 2}}},
+			}
 			switch d := desired.(type) {
 			case *kai.Project:
 				d.Spec.Queues = queues
@@ -60,7 +63,9 @@ func TestQuotaReconciliation(t *testing.T) {
 			quotaownership.Queues(live)[1].Resources.GPU.Deserved = 0
 			stale := fake.NewClientBuilder().WithScheme(scheme).WithObjects(live.DeepCopyObject().(client.Object)).Build()
 			attempts := 0
-			apiClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(live).WithInterceptorFuncs(interceptor.Funcs{Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+			apiClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(live).WithInterceptorFuncs(interceptor.Funcs{Update: func(
+				ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption,
+			) error {
 				attempts++
 				if attempts == 1 {
 					latest := live.DeepCopyObject().(client.Object)

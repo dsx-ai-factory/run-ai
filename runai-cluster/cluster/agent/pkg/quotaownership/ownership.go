@@ -128,7 +128,7 @@ func Desired(backend, latest client.Object) (client.Object, error) {
 	if err := Fence(previous, next, liveValue != ""); err != nil {
 		return nil, err
 	}
-	runaiStable := live != nil && next.Phase == "stable" && next.Source == "runai" && previous.Phase == "stable" && previous.Source == "runai" && previous.Epoch == next.Epoch
+	runaiStable := live != nil && next.Phase == phaseStable && next.Source == sourceRunai && previous.Phase == phaseStable && previous.Source == sourceRunai && previous.Epoch == next.Epoch
 	if live != nil && next.Revision > 0 && !runaiStable && (previous.Revision == next.Revision || previous.Epoch == next.Epoch) && !samePools(live.Pools, o.Pools) {
 		return nil, fmt.Errorf("quota control pool bindings changed within operation")
 	}
@@ -153,11 +153,11 @@ func Desired(backend, latest client.Object) (client.Object, error) {
 		switch {
 		case runaiStable:
 			preserve = nil
-		case next.Phase == "freeze" && (live == nil || previous.Epoch != next.Epoch):
+		case next.Phase == phaseFreeze && (live == nil || previous.Epoch != next.Epoch):
 			// Legacy normalization has mixed authority. Only its protected pools
 			// retain live numbers; newly covered pools use frozen backend values.
 			preserve = nil
-			if live != nil && previous.Source != "runai" {
+			if live != nil && previous.Source != sourceRunai {
 				preserve = live.Pools
 			}
 		}

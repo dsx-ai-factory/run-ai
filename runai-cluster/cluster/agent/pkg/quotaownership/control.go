@@ -10,6 +10,13 @@ import (
 	kai "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 )
 
+const (
+	phaseStable  = "stable"
+	phaseFreeze  = "freeze"
+	phaseRelease = "release"
+	sourceRunai  = "runai"
+)
+
 // Control is read from protected metadata, including when evaluating stale commands.
 type Control struct {
 	Source   string `json:"source,omitempty"`
@@ -28,10 +35,10 @@ func ParseControl(value string) (Control, error) {
 			return c, fmt.Errorf("legacy quota control must omit native fields")
 		}
 		c.Source = "kubernetes"
-		c.Phase = "stable"
+		c.Phase = phaseStable
 		return c, nil
 	}
-	if c.Revision < 0 || (c.Source != "runai" && c.Source != "kubernetes") || (c.Phase != "freeze" && c.Phase != "release" && c.Phase != "stable") {
+	if c.Revision < 0 || (c.Source != sourceRunai && c.Source != "kubernetes") || (c.Phase != phaseFreeze && c.Phase != phaseRelease && c.Phase != phaseStable) {
 		return c, fmt.Errorf("invalid quota control")
 	}
 	return c, nil
@@ -40,7 +47,7 @@ func ParseControl(value string) (Control, error) {
 // Fence also runs in admission, so even a delayed trusted-agent write cannot regress control.
 func Fence(old, next Control, present bool) error {
 	if !present {
-		if next.Revision > 0 && next.Phase != "freeze" {
+		if next.Revision > 0 && next.Phase != phaseFreeze {
 			return fmt.Errorf("native quota control must start frozen")
 		}
 		return nil
@@ -57,13 +64,13 @@ func Fence(old, next Control, present bool) error {
 		}
 		return nil
 	}
-	if old.Phase == "stable" && next.Phase == "freeze" && old.Epoch != next.Epoch {
+	if old.Phase == phaseStable && next.Phase == phaseFreeze && old.Epoch != next.Epoch {
 		return nil
 	}
-	if old.Epoch == next.Epoch && old.Source == "runai" && next.Source == "runai" && old.Phase == "stable" && next.Phase == "stable" {
+	if old.Epoch == next.Epoch && old.Source == sourceRunai && next.Source == sourceRunai && old.Phase == phaseStable && next.Phase == phaseStable {
 		return nil
 	}
-	if old.Epoch == next.Epoch && old.Source == next.Source && ((old.Phase == "freeze" && next.Phase == "release") || (old.Phase == "release" && next.Phase == "stable")) {
+	if old.Epoch == next.Epoch && old.Source == next.Source && ((old.Phase == phaseFreeze && next.Phase == phaseRelease) || (old.Phase == phaseRelease && next.Phase == phaseStable)) {
 		return nil
 	}
 	return fmt.Errorf("invalid quota control phase or epoch")

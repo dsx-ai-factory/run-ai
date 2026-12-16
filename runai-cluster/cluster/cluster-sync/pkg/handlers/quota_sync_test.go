@@ -37,7 +37,13 @@ func quotaFixture(t *testing.T, department bool) (client.Client, client.Object) 
 	if err := kai.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	m := metav1.ObjectMeta{Name: "unit", UID: "uid", Generation: 1, Labels: map[string]string{"runai/cluster-project-id": "1", "runai/department-id": "1"}, Annotations: map[string]string{parsers.QuotaOwnershipAnnotation: `{"epoch":"epoch","kubernetesUid":"uid","pools":[{"nodePoolId":"7","nodePoolName":"pool","queueName":"queue"}]}`}}
+	m := metav1.ObjectMeta{
+		Name: "unit", UID: "uid", Generation: 1,
+		Labels: map[string]string{"runai/cluster-project-id": "1", "runai/department-id": "1"},
+		Annotations: map[string]string{
+			parsers.QuotaOwnershipAnnotation: `{"epoch":"epoch","kubernetesUid":"uid","pools":[{"nodePoolId":"7","nodePoolName":"pool","queueName":"queue"}]}`,
+		},
+	}
 	r := kai.SystemResource{Deserved: 1.5, Limit: 2, OverQuotaWeight: 0}
 	queues := []kai.QueueConfig{{Name: "queue", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{GPU: r, CPU: r, Memory: r}}}
 	var obj client.Object

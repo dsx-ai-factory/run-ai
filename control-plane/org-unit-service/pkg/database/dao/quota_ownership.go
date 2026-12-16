@@ -31,12 +31,12 @@ var ErrQuotaEmptyPools = fmt.Errorf("%w: quota ownership requires at least one n
 // same lock, so a stale full-update payload cannot overwrite a committed snapshot.
 func lockQuotaOrgUnit(tx orm.DB, tenantId, clusterId, kind string, id int64) (uuid.UUID, error) {
 	table := models.ProjectTable
-	if kind == "department" {
+	if kind == quotaKindDepartment {
 		table = models.DepartmentTable
 	}
 	var row struct{ OrgUnitDataID uuid.UUID }
 	err := tx.Table(table).Where("tenant_id = ? AND cluster_id = ? AND id = ? AND deleted_at IS NULL", tenantId, clusterId, id).
-		Clauses(clause.Locking{Strength: "UPDATE"}).Select("org_unit_data_id").First(&row)
+		Clauses(clause.Locking{Strength: quotaLockUpdate}).Select("org_unit_data_id").First(&row)
 	return row.OrgUnitDataID, err
 }
 
@@ -97,7 +97,7 @@ func guardQuotaUpdate(tx orm.DB, tenantId, clusterId, kind string, id int64, pro
 	if c.Revision > 0 && len(proposed) == 0 {
 		return ErrQuotaEmptyPools
 	}
-	if c.Revision > 0 && c.Source == "runai" && !c.pending() {
+	if c.Revision > 0 && c.Source == quotaSourceRunai && !c.pending() {
 		validRevision := len(revision) > 0 && revision[0] == c.Revision
 		if len(current) != len(proposed) && !validRevision {
 			return ErrQuotaRevision
@@ -143,7 +143,8 @@ func guardQuotaUpdate(tx orm.DB, tenantId, clusterId, kind string, id int64, pro
 				next = &proposed[i]
 			}
 		}
-		if old == nil || next == nil || old.NodePoolName != pool.NodePoolName || next.NodePoolName != pool.NodePoolName || quotaMemoryUnits(old.MemoryUnits) != quotaMemoryUnits(next.MemoryUnits) || !quotaNumbersEqual(*old, *next) {
+		if old == nil || next == nil || old.NodePoolName != pool.NodePoolName || next.NodePoolName != pool.NodePoolName ||
+			quotaMemoryUnits(old.MemoryUnits) != quotaMemoryUnits(next.MemoryUnits) || !quotaNumbersEqual(*old, *next) {
 			return ErrKubernetesQuota
 		}
 		// Preserve the stored representation for semantically unchanged nil/unlimited values.
@@ -202,9 +203,9 @@ func ImportQuotaSnapshot(ctx context.Context, tenantId, clusterId, kind string, 
 		return ErrQuotaSnapshot
 	}
 	wasPending := c.pending()
-	stableRunaiConfirmation := wasPending && c.Phase == "stable" && c.TargetSource == "runai"
-	stableKubernetes := c.Phase == "stable" && c.TargetSource == "kubernetes"
-	applyNumbers := c.Revision == 0 || c.Phase != "stable" || c.TargetSource == "kubernetes"
+	stableRunaiConfirmation := wasPending && c.Phase == quotaPhaseStable && c.TargetSource == quotaSourceRunai
+	stableKubernetes := c.Phase == quotaPhaseStable && c.TargetSource == quotaSourceKubernetes
+	applyNumbers := c.Revision == 0 || c.Phase != quotaPhaseStable || c.TargetSource == quotaSourceKubernetes
 	expectedOwnership := c.ownership()
 	if c.Revision > 0 {
 		if err := c.observe(snapshot); err != nil {
@@ -258,7 +259,7 @@ func ImportQuotaSnapshot(ctx context.Context, tenantId, clusterId, kind string, 
 		}
 		// Stable markers already permit reconciliation. Kubernetes may contain
 		// edits; Runai confirms persisted DB precision below, not the release seal.
-		if wasPending && snapshot.ControlPhase != "freeze" && !stableKubernetes && !stableRunaiConfirmation && !reflect.DeepEqual(prior.Pools, snapshot.Pools) {
+		if wasPending && snapshot.ControlPhase != quotaPhaseFreeze && !stableKubernetes && !stableRunaiConfirmation && !reflect.DeepEqual(prior.Pools, snapshot.Pools) {
 			return ErrQuotaSnapshot
 		}
 		if snapshot.Generation == accepted[0].Generation && sameControl {
@@ -345,11 +346,11 @@ func guardQuotaPatch(tx orm.DB, tenantId, clusterId, departmentId, nodePoolId st
 	if err != nil {
 		return err
 	}
-	dataId, err := lockQuotaOrgUnit(tx, tenantId, clusterId, "department", id)
+	dataId, err := lockQuotaOrgUnit(tx, tenantId, clusterId, quotaKindDepartment, id)
 	if err != nil {
 		return err
 	}
-	c, err := quotaControl(tx, tenantId, clusterId, "department", id, true)
+	c, err := quotaControl(tx, tenantId, clusterId, quotaKindDepartment, id, true)
 	if err != nil || c == nil {
 		return err
 	}
@@ -364,7 +365,7 @@ func guardQuotaPatch(tx orm.DB, tenantId, clusterId, departmentId, nodePoolId st
 			return nil
 		}
 	}
-	if c.Revision > 0 && c.Source == "runai" && !c.pending() && len(revision) > 0 && revision[0] == c.Revision {
+	if c.Revision > 0 && c.Source == quotaSourceRunai && !c.pending() && len(revision) > 0 && revision[0] == c.Revision {
 		return nil
 	}
 	var old models.Resources
@@ -428,13 +429,13 @@ func guardQuotaMembership(tx orm.DB, resources []models.Resources, deleting bool
 			dataIds = append(dataIds, r.OrgUnitDataID)
 		}
 	}
-	for _, kind := range []string{"project", "department"} {
+	for _, kind := range []string{quotaKindProject, quotaKindDepartment} {
 		table := models.ProjectTable
-		if kind == "department" {
+		if kind == quotaKindDepartment {
 			table = models.DepartmentTable
 		}
 		var rows []quotaOrgRow
-		if err := tx.Table(table).Where("org_unit_data_id IN ? AND deleted_at IS NULL", dataIds).Order("tenant_id,cluster_id,id").Clauses(clause.Locking{Strength: "UPDATE"}).Find(&rows); err != nil {
+		if err := tx.Table(table).Where("org_unit_data_id IN ? AND deleted_at IS NULL", dataIds).Order("tenant_id,cluster_id,id").Clauses(clause.Locking{Strength: quotaLockUpdate}).Find(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -465,7 +466,7 @@ func guardQuotaMembership(tx orm.DB, resources []models.Resources, deleting bool
 						return ErrQuotaEmptyPools
 					}
 				}
-				if c.Source == "runai" && !c.pending() {
+				if c.Source == quotaSourceRunai && !c.pending() {
 					continue
 				}
 				return fmt.Errorf("%w: pool membership is locked; wait for completion or switch to Runai", ErrKubernetesQuota)
@@ -500,9 +501,9 @@ func guardQuotaReset(tx orm.DB, tenantId, clusterId, departmentId string, nodepo
 	if action == RanksToDefault {
 		return nil
 	}
-	kind, table := "department", models.DepartmentTable
+	kind, table := quotaKindDepartment, models.DepartmentTable
 	if projects {
-		kind, table = "project", models.ProjectTable
+		kind, table = quotaKindProject, models.ProjectTable
 	}
 	// Bulk UPDATE also matches newly inserted objects. Prevent inserts until its
 	// guarded row set has committed; ordinary source changes still use row locks.
@@ -514,7 +515,7 @@ func guardQuotaReset(tx orm.DB, tenantId, clusterId, departmentId string, nodepo
 		query = query.Where("parent_id = ?", departmentId)
 	}
 	var rows []quotaOrgRow
-	if err := query.Order("id").Clauses(clause.Locking{Strength: "UPDATE"}).Find(&rows); err != nil {
+	if err := query.Order("id").Clauses(clause.Locking{Strength: quotaLockUpdate}).Find(&rows); err != nil {
 		return err
 	}
 	for _, row := range rows {

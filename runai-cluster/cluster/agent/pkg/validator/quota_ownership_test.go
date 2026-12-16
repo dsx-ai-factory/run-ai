@@ -26,7 +26,23 @@ import (
 func quotaFixture() map[string]interface{} {
 	o := api.QuotaOwnership{Epoch: "epoch", KubernetesUid: "uid", Pools: []api.QuotaOwnershipPool{{NodePoolId: "1", NodePoolName: "pool", QueueName: "queue"}}}
 	encoded, _ := json.Marshal(o)
-	return map[string]interface{}{"apiVersion": "kai.resources/v1alpha1", "kind": "Project", "metadata": map[string]interface{}{"name": "p", "uid": "uid", "resourceVersion": "1", "annotations": map[string]interface{}{quotaownership.Annotation: string(encoded)}}, "spec": map[string]interface{}{"parent": "d", "namespace": "ns", "queues": []interface{}{map[string]interface{}{"name": "queue", "nodepool": "pool", "priority": float64(1), "resources": map[string]interface{}{"gpu": map[string]interface{}{"deserved": 0.5, "limit": -1.0, "overQuotaWeight": 0.0}, "cpu": map[string]interface{}{"deserved": 250.5, "limit": -1.0, "overQuotaWeight": 2.0}, "memory": map[string]interface{}{"deserved": 123.5, "limit": 1000.0, "overQuotaWeight": 1.0}}}}}}
+	return map[string]interface{}{
+		"apiVersion": "kai.resources/v1alpha1", "kind": "Project",
+		"metadata": map[string]interface{}{
+			"name": "p", "uid": "uid", "resourceVersion": "1",
+			"annotations": map[string]interface{}{quotaownership.Annotation: string(encoded)},
+		},
+		"spec": map[string]interface{}{
+			"parent": "d", "namespace": "ns", "queues": []interface{}{map[string]interface{}{
+				"name": "queue", "nodepool": "pool", "priority": float64(1),
+				"resources": map[string]interface{}{
+					"gpu":    map[string]interface{}{"deserved": 0.5, "limit": -1.0, "overQuotaWeight": 0.0},
+					"cpu":    map[string]interface{}{"deserved": 250.5, "limit": -1.0, "overQuotaWeight": 2.0},
+					"memory": map[string]interface{}{"deserved": 123.5, "limit": 1000.0, "overQuotaWeight": 1.0},
+				},
+			}},
+		},
+	}
 }
 
 func quotaRequest(t *testing.T, mutate func(map[string]interface{})) admission.Request {
@@ -42,7 +58,10 @@ func quotaRequest(t *testing.T, mutate func(map[string]interface{})) admission.R
 	if err != nil {
 		t.Fatal(err)
 	}
-	return admission.Request{AdmissionRequest: admissionv1.AdmissionRequest{Operation: admissionv1.Update, Kind: metav1.GroupVersionKind{Group: "kai.resources", Version: "v1alpha1", Kind: "Project"}, OldObject: runtime.RawExtension{Raw: a}, Object: runtime.RawExtension{Raw: b}, UserInfo: authenticationv1.UserInfo{UID: "editor"}}}
+	return admission.Request{AdmissionRequest: admissionv1.AdmissionRequest{
+		Operation: admissionv1.Update, Kind: metav1.GroupVersionKind{Group: "kai.resources", Version: "v1alpha1", Kind: "Project"},
+		OldObject: runtime.RawExtension{Raw: a}, Object: runtime.RawExtension{Raw: b}, UserInfo: authenticationv1.UserInfo{UID: "editor"},
+	}}
 }
 
 func TestQuotaOnlyAdmission(t *testing.T) {
@@ -219,11 +238,12 @@ func TestOwnershipProtectionAndControllers(t *testing.T) {
 			}
 			for _, operation := range []string{"status", "finalizers", "run.ai/quota-ack", "run.ai/last-sync-timestamp"} {
 				req := quotaRequest(t, func(o map[string]interface{}) {
-					if operation == "status" {
+					switch operation {
+					case "status":
 						o["status"] = map[string]interface{}{"phase": "Ready"}
-					} else if operation == "finalizers" {
+					case "finalizers":
 						o["metadata"].(map[string]interface{})["finalizers"] = []interface{}{"controller"}
-					} else {
+					default:
 						o["metadata"].(map[string]interface{})["annotations"].(map[string]interface{})[operation] = "internal-sync"
 					}
 				})

@@ -41,7 +41,9 @@ func TestNativeRunaiMembershipRefreshAdmission(t *testing.T) {
 			extra := runtime.DeepCopyJSON(queues[0].(map[string]interface{}))
 			extra["name"], extra["nodepool"] = "queue-other", "other"
 			new["spec"].(map[string]interface{})["queues"] = append(queues, extra)
-			new["metadata"].(map[string]interface{})["annotations"].(map[string]interface{})[quotaownership.Annotation] = `{"epoch":"epoch","kubernetesUid":"uid","source":"runai","phase":"stable","revision":7,"pools":[{"nodePoolId":"1","nodePoolName":"pool","queueName":"queue"},{"nodePoolId":"2","nodePoolName":"other","queueName":"queue-other"}]}`
+			new["metadata"].(map[string]interface{})["annotations"].(map[string]interface{})[quotaownership.Annotation] =
+				`{"epoch":"epoch","kubernetesUid":"uid","source":"runai","phase":"stable","revision":7,"pools":[` +
+					`{"nodePoolId":"1","nodePoolName":"pool","queueName":"queue"},{"nodePoolId":"2","nodePoolName":"other","queueName":"queue-other"}]}`
 			req.OldObject.Raw, _ = json.Marshal(old)
 			req.Object.Raw, _ = json.Marshal(new)
 			if err := quotaControlUpdate(req, true); err != nil {

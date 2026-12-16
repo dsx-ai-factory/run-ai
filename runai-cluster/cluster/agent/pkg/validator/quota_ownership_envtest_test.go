@@ -88,10 +88,30 @@ func TestQuotaAdmissionEnvtest(t *testing.T) {
 	}
 	server := httptest.NewTLSServer(&admission.Webhook{Handler: NewProjectValidator(admin, admin, nil)})
 	defer server.Close()
-	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{ObjectMeta: metav1.ObjectMeta{Name: "quota-test"}, Webhooks: []admissionregistrationv1.ValidatingWebhook{{Name: "quota.test.run.ai", AdmissionReviewVersions: []string{"v1"}, SideEffects: ptr.To(admissionregistrationv1.SideEffectClassNone), FailurePolicy: ptr.To(admissionregistrationv1.Fail), ClientConfig: admissionregistrationv1.WebhookClientConfig{URL: &server.URL, CABundle: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}, Rules: []admissionregistrationv1.RuleWithOperations{
-		{Operations: []admissionregistrationv1.OperationType{admissionregistrationv1.Create, admissionregistrationv1.Update, admissionregistrationv1.Delete}, Rule: admissionregistrationv1.Rule{APIGroups: []string{"run.ai", "kai.resources"}, APIVersions: []string{"*"}, Resources: []string{"projects", "projects/status"}}},
-		{Operations: []admissionregistrationv1.OperationType{admissionregistrationv1.Create, admissionregistrationv1.Update, admissionregistrationv1.Delete}, Rule: admissionregistrationv1.Rule{APIGroups: []string{"scheduling.run.ai", "kai.resources"}, APIVersions: []string{"*"}, Resources: []string{"departments", "departments/status"}}},
-	}}}}
+	webhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: "quota-test"},
+		Webhooks: []admissionregistrationv1.ValidatingWebhook{{
+			Name: "quota.test.run.ai", AdmissionReviewVersions: []string{"v1"},
+			SideEffects: ptr.To(admissionregistrationv1.SideEffectClassNone), FailurePolicy: ptr.To(admissionregistrationv1.Fail),
+			ClientConfig: admissionregistrationv1.WebhookClientConfig{
+				URL: &server.URL, CABundle: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}),
+			},
+			Rules: []admissionregistrationv1.RuleWithOperations{
+				{
+					Operations: []admissionregistrationv1.OperationType{admissionregistrationv1.Create, admissionregistrationv1.Update, admissionregistrationv1.Delete},
+					Rule: admissionregistrationv1.Rule{
+						APIGroups: []string{"run.ai", "kai.resources"}, APIVersions: []string{"*"}, Resources: []string{"projects", "projects/status"},
+					},
+				},
+				{
+					Operations: []admissionregistrationv1.OperationType{admissionregistrationv1.Create, admissionregistrationv1.Update, admissionregistrationv1.Delete},
+					Rule: admissionregistrationv1.Rule{
+						APIGroups: []string{"scheduling.run.ai", "kai.resources"}, APIVersions: []string{"*"}, Resources: []string{"departments", "departments/status"},
+					},
+				},
+			},
+		}},
+	}
 	if err := admin.Create(ctx, webhook); err != nil {
 		t.Fatal(err)
 	}

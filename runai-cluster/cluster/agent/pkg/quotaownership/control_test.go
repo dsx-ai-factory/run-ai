@@ -16,8 +16,14 @@ import (
 
 func controlProject(source, phase, epoch string, revision int, value float64) *kai.Project {
 	p := &kai.Project{ObjectMeta: metav1.ObjectMeta{Name: "p", UID: "uid"}}
-	p.Annotations = map[string]string{Annotation: fmt.Sprintf(`{"epoch":%q,"kubernetesUid":"uid","pools":[{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"}],"source":%q,"phase":%q,"revision":%d}`, epoch, source, phase, revision)}
-	p.Spec.Queues = []kai.QueueConfig{{Name: "q", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value}, CPU: kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value}, Memory: kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value}}}}
+	p.Annotations = map[string]string{Annotation: fmt.Sprintf(
+		`{"epoch":%q,"kubernetesUid":"uid","pools":[{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"}],"source":%q,"phase":%q,"revision":%d}`,
+		epoch, source, phase, revision)}
+	p.Spec.Queues = []kai.QueueConfig{{Name: "q", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{
+		GPU:    kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value},
+		CPU:    kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value},
+		Memory: kai.SystemResource{Deserved: value, Limit: value * 2, OverQuotaWeight: value},
+	}}}
 	return p
 }
 
@@ -109,7 +115,9 @@ func TestNativeStableRunaiStructuralReconciliation(t *testing.T) {
 	live := controlProject("runai", "stable", "e", 3, 9)
 	desired := controlProject("runai", "stable", "e", 3, 2)
 	desired.Spec.Queues = append(desired.Spec.Queues, kai.QueueConfig{Name: "other", Nodepool: "other", Resources: &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: 4, Limit: -1}}})
-	desired.Annotations[Annotation] = `{"epoch":"e","kubernetesUid":"uid","pools":[{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"},{"nodePoolId":"2","nodePoolName":"other","queueName":"other"}],"source":"runai","phase":"stable","revision":3}`
+	desired.Annotations[Annotation] = `{"epoch":"e","kubernetesUid":"uid","pools":[` +
+		`{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"},{"nodePoolId":"2","nodePoolName":"other","queueName":"other"}],` +
+		`"source":"runai","phase":"stable","revision":3}`
 	got, err := Desired(desired, live)
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +171,9 @@ func TestLegacyMixedFreeze(t *testing.T) {
 	live.Spec.Queues = append(live.Spec.Queues, extra)
 	extra.Resources = &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: 4, Limit: -1}}
 	desired.Spec.Queues = append(desired.Spec.Queues, extra)
-	desired.Annotations[Annotation] = `{"epoch":"new","kubernetesUid":"uid","pools":[{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"},{"nodePoolId":"2","nodePoolName":"other","queueName":"other"}],"source":"kubernetes","phase":"freeze","revision":1}`
+	desired.Annotations[Annotation] = `{"epoch":"new","kubernetesUid":"uid","pools":[` +
+		`{"nodePoolId":"1","nodePoolName":"pool","queueName":"q"},{"nodePoolId":"2","nodePoolName":"other","queueName":"other"}],` +
+		`"source":"kubernetes","phase":"freeze","revision":1}`
 	got, err := Desired(desired, live)
 	if err != nil {
 		t.Fatal(err)

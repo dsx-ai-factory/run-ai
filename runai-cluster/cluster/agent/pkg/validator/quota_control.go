@@ -15,12 +15,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
+const quotaProjectKind = "Project"
+
 func quotaControlUpdate(req admission.Request, agent bool) error {
-	if req.Operation != "UPDATE" || req.Kind.Group != "kai.resources" || (req.Kind.Kind != "Project" && req.Kind.Kind != "Department") {
+	if req.Operation != "UPDATE" || req.Kind.Group != kai.GroupVersion.Group || (req.Kind.Kind != quotaProjectKind && req.Kind.Kind != "Department") {
 		return nil
 	}
 	var old, new client.Object
-	if req.Kind.Kind == "Project" {
+	if req.Kind.Kind == quotaProjectKind {
 		old = &kai.Project{}
 		new = &kai.Project{}
 	} else {

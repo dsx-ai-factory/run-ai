@@ -19,6 +19,7 @@ import (
 
 const QuotaOwnershipAnnotation = "run.ai/quota-ownership"
 const QuotaAckAnnotation = "run.ai/quota-ack"
+const jsonNull = "null"
 
 type QuotaAck struct {
 	Epoch           string  `json:"epoch"`
@@ -56,7 +57,7 @@ func ParseQuotaSnapshot(object metav1.Object, queues []kai.QueueConfig) (*api.Qu
 			return invalid("unknown ownership field")
 		}
 	}
-	if len(fields) != 3 && (len(fields) != 6 || string(fields["source"]) == "null" || string(fields["phase"]) == "null" || string(fields["revision"]) == "null") {
+	if len(fields) != 3 && (len(fields) != 6 || string(fields["source"]) == jsonNull || string(fields["phase"]) == jsonNull || string(fields["revision"]) == jsonNull) {
 		return invalid("incomplete native ownership fields")
 	}
 	var pools []map[string]json.RawMessage

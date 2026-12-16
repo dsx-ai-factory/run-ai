@@ -29,7 +29,7 @@ func QuotaSource(ctx context.Context, kind, id string, request *api.QuotaSourceU
 		return HandleError(err, http.StatusBadRequest, "Invalid organization id"), nil
 	}
 	var cluster, name string
-	if kind == "project" {
+	if kind == orgUnitTypeProject {
 		p, e := dao.GetProjectById(ctx, numericID, *tenant, models.SlimVerbosity)
 		err = e
 		if p != nil {
@@ -98,7 +98,10 @@ func QuotaObjectSnapshot(ctx context.Context, tenant, cluster, kind string, id i
 	}
 	resources, m, err := dao.QuotaPublicSnapshot(ctx, tenant, cluster, kind, id)
 	if err != nil {
-		return existing, api.QuotaManagement{Source: "runai", RequestedSource: "runai", CanEditQuotas: false, SyncStatus: api.QuotaManagementSyncStatus{Phase: "error", Message: "Quota ownership is unavailable"}}
+		return existing, api.QuotaManagement{
+			Source: quotaSourceRunai, RequestedSource: quotaSourceRunai, CanEditQuotas: false,
+			SyncStatus: api.QuotaManagementSyncStatus{Phase: "error", Message: "Quota ownership is unavailable"},
+		}
 	}
 	return MergeQuotaSnapshotResources(existing, resources), *m
 }
@@ -132,7 +135,7 @@ func MergeQuotaSnapshotResources(existing, fresh []models.Resources) []models.Re
 func QuotaManagementForObject(ctx context.Context, tenant, cluster, kind string, id int64) api.QuotaManagement {
 	m, err := dao.GetQuotaManagement(ctx, tenant, cluster, kind, id)
 	if err != nil {
-		return api.QuotaManagement{Source: "runai", RequestedSource: "runai", CanEditQuotas: false, SyncStatus: api.QuotaManagementSyncStatus{Phase: "error", Message: "Quota ownership is unavailable"}}
+		return api.QuotaManagement{Source: quotaSourceRunai, RequestedSource: quotaSourceRunai, CanEditQuotas: false, SyncStatus: api.QuotaManagementSyncStatus{Phase: "error", Message: "Quota ownership is unavailable"}}
 	}
 	return *m
 }

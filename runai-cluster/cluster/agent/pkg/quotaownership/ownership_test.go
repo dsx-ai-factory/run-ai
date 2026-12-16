@@ -32,7 +32,11 @@ func TestPreserve(t *testing.T) {
 	desired.Spec.Queues = []kai.QueueConfig{{Name: "queue", Nodepool: "pool", Resources: &kai.QueueResourcesConfig{}}, {Name: "other", Nodepool: "other", Resources: &kai.QueueResourcesConfig{}}}
 	live := desired.DeepCopy()
 	live.UID = "uid"
-	live.Spec.Queues[0].Resources = &kai.QueueResourcesConfig{GPU: kai.SystemResource{Deserved: 0.5, Limit: -1, OverQuotaWeight: 0}, CPU: kai.SystemResource{Deserved: 100.5, Limit: -1, OverQuotaWeight: 2}, Memory: kai.SystemResource{Deserved: 0, Limit: 123.5, OverQuotaWeight: 1}}
+	live.Spec.Queues[0].Resources = &kai.QueueResourcesConfig{
+		GPU:    kai.SystemResource{Deserved: 0.5, Limit: -1, OverQuotaWeight: 0},
+		CPU:    kai.SystemResource{Deserved: 100.5, Limit: -1, OverQuotaWeight: 2},
+		Memory: kai.SystemResource{Deserved: 0, Limit: 123.5, OverQuotaWeight: 1},
+	}
 	live.Spec.Queues[1].Resources.GPU.Deserved = 99
 	got, err := Desired(desired, live)
 	if err != nil {

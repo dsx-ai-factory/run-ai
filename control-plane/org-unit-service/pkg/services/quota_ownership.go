@@ -18,6 +18,11 @@ import (
 	"k8s.io/utils/ptr"
 )
 
+const (
+	quotaSourceRunai  = "runai"
+	quotaLegacyActive = "active"
+)
+
 // Configuration is not timestamped in the org-unit views. While this scoped PoC
 // is enrolled, return full sync pages so a configuration-only activation is visible.
 func QuotaSyncUpdatedAfter(tenantId, clusterId string, updatedAfter time.Time) (time.Time, error) {
@@ -42,14 +47,14 @@ func ValidateQuotaOwnershipCapabilities(ctx context.Context, ownership *api.Quot
 		return err
 	}
 	if enabled {
-		return fmt.Errorf("Kubernetes quota ownership requires limitQuotaOverSubscription to be disabled")
+		return fmt.Errorf("kubernetes quota ownership requires limitQuotaOverSubscription to be disabled")
 	}
 	return nil
 }
 
 func QuotaOwnership(ctx context.Context, tenantId, clusterId, kind string, id int64) (*api.QuotaOwnership, error) {
 	e, err := dao.FindQuotaEnrollment(tenantId, clusterId, kind, id)
-	if err != nil || e == nil || e.State != "active" {
+	if err != nil || e == nil || e.State != quotaLegacyActive {
 		return nil, err
 	}
 	enabled, err := IsLimitQuotaOverSubscriptionEnabled(ctx)
@@ -57,7 +62,7 @@ func QuotaOwnership(ctx context.Context, tenantId, clusterId, kind string, id in
 		return nil, err
 	}
 	if enabled {
-		return nil, fmt.Errorf("Kubernetes quota ownership requires limitQuotaOverSubscription to be disabled")
+		return nil, fmt.Errorf("kubernetes quota ownership requires limitQuotaOverSubscription to be disabled")
 	}
 	c, err := dao.GetQuotaControl(ctx, tenantId, clusterId, kind, id)
 	if err != nil || c == nil {
@@ -70,7 +75,7 @@ func QuotaOwnership(ctx context.Context, tenantId, clusterId, kind string, id in
 // Kubernetes-owned numeric leaves. It never changes the cluster's configuration.
 func QuotaNodePoolsMetadata(tenantId, clusterId, kind string, id int64, metadata map[string]clusterapi.NodepoolMinimal) map[string]clusterapi.NodepoolMinimal {
 	e, err := dao.FindQuotaEnrollment(tenantId, clusterId, kind, id)
-	if err != nil || e == nil || e.State != "active" {
+	if err != nil || e == nil || e.State != quotaLegacyActive {
 		return metadata
 	}
 	result := make(map[string]clusterapi.NodepoolMinimal, len(metadata))
@@ -150,7 +155,7 @@ func ImportQuotaSnapshot(ctx context.Context, tenantId, clusterId, kind string, 
 	if err != nil {
 		return err
 	}
-	if e == nil || e.State != "active" || e.Epoch != snapshot.Epoch || e.KubernetesUid != snapshot.KubernetesUid {
+	if e == nil || e.State != quotaLegacyActive || e.Epoch != snapshot.Epoch || e.KubernetesUid != snapshot.KubernetesUid {
 		return dao.ErrQuotaSnapshot
 	}
 	if _, err := QuotaOwnership(ctx, tenantId, clusterId, kind, id); err != nil {
@@ -163,7 +168,7 @@ func ImportQuotaSnapshot(ctx context.Context, tenantId, clusterId, kind string, 
 	if err != nil {
 		return err
 	}
-	if c != nil && c.Revision > 0 && c.Source == "runai" && c.TargetSource == "runai" && c.Phase == "stable" && c.ObservedRevision == c.Revision {
+	if c != nil && c.Revision > 0 && c.Source == quotaSourceRunai && c.TargetSource == quotaSourceRunai && c.Phase == "stable" && c.ObservedRevision == c.Revision {
 		return dao.ImportQuotaSnapshot(ctx, tenantId, clusterId, kind, id, snapshot, nil)
 	}
 	if len(snapshot.Pools) != len(e.Pools) {
