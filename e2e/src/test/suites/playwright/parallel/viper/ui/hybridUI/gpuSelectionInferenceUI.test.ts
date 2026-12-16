@@ -430,7 +430,9 @@ for (const viewport of gpuParityViewports) {
                     await openInference();
                     const inventoryError = page.getByText(/^GPU types couldn't be loaded\./);
                     await expect(inventoryError).toBeVisible();
-                    await page.getByRole('button', { name: 'Retry' }).click();
+                    const retry = page.locator('[aid=retry-gpu-types]');
+                    await expect(retry).toHaveAccessibleName('Retry');
+                    await retry.click();
                     await expect(inventoryError).toBeHidden();
                     await selectGpuModel(page, 'H100');
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });

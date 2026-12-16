@@ -24,12 +24,13 @@
   </div>
   <div v-if="failed" role="status" class="text-b-body1">
     {{ ErrorAlert.failedLoadingMessage("GPU types") }}.
-    <q-btn flat dense no-caps label="Retry" @click="emit('retry')" />
+    <runai-btn aid="retry-gpu-types" flat dense no-caps label="Retry" @click="emit('retry')" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { RunaiBtn } from "@/components/common/runai-btn";
 import { RunaiSelect } from "@/components/common/runai-select";
 import type { StringRules } from "@/swagger-models/workloads-client";
 import { ErrorAlert } from "@/utils/error-alert.util";

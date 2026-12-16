@@ -304,6 +304,13 @@ describe("hybrid-compute-resource-section.vue", () => {
         { id: "cpu", name: "cpu" },
       ]);
       expect(wrapper.emitted("update")).toBeUndefined();
+
+      inventory.mockResolvedValue([]);
+      await wrapper.get('[aid="retry-gpu-types"]').trigger("click");
+      await flushPromises();
+      expect(inventory).toHaveBeenCalledTimes(2);
+      expect(project).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[role="status"]').exists()).toBe(false);
     } finally {
       inventory.mockRestore();
       project.mockRestore();
