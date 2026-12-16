@@ -2398,11 +2398,6 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                 });
 
                 test(`Enable adjustable weights using ${method} with positive zero and unlimited quotas (${enableTemplateId})`, async () => {
-                    test.fail(
-                        true,
-                        'Known bug #6041: enabling adjustableWeights does not initialize zero quota weights — https://github.com/dsx-ai-factory/run-ai/issues/6041'
-                    );
-
                     const hierarchies = [sharedHierarchy];
                     let before: SchedulingSnapshot[];
                     let controlBefore: SchedulingSnapshot[];
