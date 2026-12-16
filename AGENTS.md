@@ -141,7 +141,7 @@ Run:ai runs on IPv4-only and IPv6-only clusters with the same code and charts. F
 - Validate an IP with `net.ParseIP` or `netip.ParseAddr`. Never a regex or a check on the first character.
 - Listen on `:port`. Never `0.0.0.0:port` or `tcp4` alone. In `nginx.conf` and chart templates, every IPv4 listener needs its IPv6 counterpart.
 - An explicit `[::]` or `::` listener must be skipped when the kernel has no IPv6 (`/proc/net/if_inet6` is missing).
-- In chart templates, do not build `host:port` by joining values. IPv6 hosts need brackets.
+- In chart templates, a host value that can be an IP address (customer-set hosts) needs brackets for IPv6 when joined with a port. Service and DNS names are fine.
 - Regexes and PromQL that read `instance` or `host:port` values must accept `[addr]:port`.
 - Use hostnames or Service names, not IP addresses.
 - Code that builds or parses an address needs a test with an IPv4 and an IPv6 case.
