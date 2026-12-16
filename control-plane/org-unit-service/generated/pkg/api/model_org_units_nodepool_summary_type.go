@@ -31,6 +31,8 @@ const (
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA        OrgUnitsNodepoolSummaryType = "HAS_QUOTA"
 	ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK OrgUnitsNodepoolSummaryType = "NON_DEFAULT_RANK"
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT        OrgUnitsNodepoolSummaryType = "HAS_LIMIT"
+	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA    OrgUnitsNodepoolSummaryType = "HAS_GPU_QUOTA"
+	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT    OrgUnitsNodepoolSummaryType = "HAS_GPU_LIMIT"
 )
 
 // AllowedOrgUnitsNodepoolSummaryTypeEnumValues is all the allowed values of OrgUnitsNodepoolSummaryType enum
@@ -38,6 +40,8 @@ var AllowedOrgUnitsNodepoolSummaryTypeEnumValues = []OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA",
 	"NON_DEFAULT_RANK",
 	"HAS_LIMIT",
+	"HAS_GPU_QUOTA",
+	"HAS_GPU_LIMIT",
 }
 
 // validOrgUnitsNodepoolSummaryTypeEnumValue provides a map of OrgUnitsNodepoolSummaryTypes for fast verification of use input
@@ -45,6 +49,8 @@ var validOrgUnitsNodepoolSummaryTypeEnumValues = map[OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA":        {},
 	"NON_DEFAULT_RANK": {},
 	"HAS_LIMIT":        {},
+	"HAS_GPU_QUOTA":    {},
+	"HAS_GPU_LIMIT":    {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

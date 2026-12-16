@@ -162,6 +162,10 @@ func getOrgUnitsNodepoolSummaryInternal(ctx context.Context, tenantId, nodepoolI
 		Limit(1000)
 
 	switch nodepoolSummaryType {
+	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA:
+		query = query.Where("gpu_deserved <> 0")
+	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT:
+		query = query.Where("gpu_limit <> -1")
 	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA:
 		query = query.Where(hasQuotaQueryCondition)
 	case api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK:

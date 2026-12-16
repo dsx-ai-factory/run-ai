@@ -26,6 +26,8 @@ const (
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA        OrgUnitsNodepoolSummaryType = "HAS_QUOTA"
 	ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK OrgUnitsNodepoolSummaryType = "NON_DEFAULT_RANK"
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT        OrgUnitsNodepoolSummaryType = "HAS_LIMIT"
+	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA    OrgUnitsNodepoolSummaryType = "HAS_GPU_QUOTA"
+	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT    OrgUnitsNodepoolSummaryType = "HAS_GPU_LIMIT"
 )
 
 // All allowed values of OrgUnitsNodepoolSummaryType enum
@@ -33,6 +35,8 @@ var AllowedOrgUnitsNodepoolSummaryTypeEnumValues = []OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA",
 	"NON_DEFAULT_RANK",
 	"HAS_LIMIT",
+	"HAS_GPU_QUOTA",
+	"HAS_GPU_LIMIT",
 }
 
 func (v *OrgUnitsNodepoolSummaryType) UnmarshalJSON(src []byte) error {

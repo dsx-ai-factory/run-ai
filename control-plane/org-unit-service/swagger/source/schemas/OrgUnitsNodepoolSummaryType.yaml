@@ -3,3 +3,5 @@ enum:
   - HAS_QUOTA
   - NON_DEFAULT_RANK
   - HAS_LIMIT
+  - HAS_GPU_QUOTA
+  - HAS_GPU_LIMIT

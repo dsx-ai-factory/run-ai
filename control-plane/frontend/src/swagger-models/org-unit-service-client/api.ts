@@ -4146,7 +4146,9 @@ export type OrgUnitsNodepoolSummaryInnerTypeEnum = typeof OrgUnitsNodepoolSummar
 export const OrgUnitsNodepoolSummaryType = {
     HasQuota: 'HAS_QUOTA',
     NonDefaultRank: 'NON_DEFAULT_RANK',
-    HasLimit: 'HAS_LIMIT'
+    HasLimit: 'HAS_LIMIT',
+    HasGpuQuota: 'HAS_GPU_QUOTA',
+    HasGpuLimit: 'HAS_GPU_LIMIT'
 } as const;
 
 export type OrgUnitsNodepoolSummaryType = typeof OrgUnitsNodepoolSummaryType[keyof typeof OrgUnitsNodepoolSummaryType];

@@ -6,89 +6,64 @@
 package database
 
 import (
+	"fmt"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-func IsNodepoolSystemSettingsMigrationCompletedForTenant(tenantId int32) bool {
-	mc := models.NodepoolSystemSettingsMigrationControl{}
-
-	err := targetClient.
-		Where("version = ?", conf.MigrationVersion).
-		Where("tenant_id = ?", tenantId).
-		Where("status = ?", models.COMPLETED).
-		First(&mc)
+// A nil tenant identifies the global marker for a version.
+func MigrationCompleted(db *gorm.DB, version string, tenant *int32) (bool, error) {
+	var count int64
+	err := db.Model(&models.NodepoolSystemSettingsMigrationControl{}).
+		Where(map[string]any{"version": version, "tenant_id": tenant, "status": models.COMPLETED}).Count(&count).Error
 	if err != nil {
-		logging.Infof("Migration version %s of nodepool-system-settings is not completed for tenant %d: %v",
-			mc.Version, tenantId, err)
-		return false
+		return false, fmt.Errorf("read migration %s status: %w", version, err)
 	}
-
-	return true
+	return count > 0, nil
 }
 
-func SetNodepoolSystemSettingsMigrationStatusForTenant(tenantId int32, status models.MigrationStatus) error {
-	mc := models.NodepoolSystemSettingsMigrationControl{
-		Version:  conf.MigrationVersion,
-		TenantId: &tenantId,
-		Status:   status,
-	}
-
-	_, err := targetClient.Clauses(clause.OnConflict{
+func SetMigrationStatus(db *gorm.DB, version string, tenant *int32, status models.MigrationStatus) error {
+	mc := models.NodepoolSystemSettingsMigrationControl{Version: version, TenantId: tenant, Status: status}
+	err := db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "version"}, {Name: "tenant_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"status"}),
-	}).Create(mc)
+	}).Create(&mc).Error
 	if err != nil {
-		logging.Errorf("Failed to save version %s for tenant %d for nodepool-system-settings migration: %v",
-			mc.Version, tenantId, err)
-		return err
+		return fmt.Errorf("set migration %s status to %s: %w", version, status, err)
 	}
-
 	return nil
 }
 
-func IsNodepoolSystemSettingsMigrationCompleted() bool {
-	mc := models.NodepoolSystemSettingsMigrationControl{}
-
-	err := targetClient.
-		Where("version = ?", conf.MigrationVersion).
-		Where("tenant_id IS NULL").
-		Where("status = ?", models.COMPLETED).
-		First(&mc)
+func settingsCompleted(tenant *int32) bool {
+	done, err := MigrationCompleted(targetClient.Actual(), conf.MigrationVersion, tenant)
 	if err != nil {
-		logging.Infof("Migration version %s of nodepool-system-settings is not completed for all tenants: %v",
-			mc.Version, err)
-		return false
+		logging.Errorf("Failed to check nodepool-system-settings: %v", err)
 	}
+	return done
+}
 
-	return true
+func IsNodepoolSystemSettingsMigrationCompletedForTenant(tenantId int32) bool {
+	return settingsCompleted(&tenantId)
+}
+
+func IsNodepoolSystemSettingsMigrationCompleted() bool {
+	return settingsCompleted(nil)
+}
+
+func SetNodepoolSystemSettingsMigrationStatusForTenant(tenantId int32, status models.MigrationStatus) error {
+	return SetMigrationStatus(targetClient.Actual(), conf.MigrationVersion, &tenantId, status)
 }
 
 func SetNodepoolSystemSettingsMigrationFinished(hadFailure bool) error {
 	if !conf.ShouldMarkCompleted {
 		return nil
 	}
-
 	status := models.COMPLETED
 	if hadFailure {
 		status = models.FAILED
 	}
-
-	mc := models.NodepoolSystemSettingsMigrationControl{
-		Version:  conf.MigrationVersion,
-		TenantId: nil,
-		Status:   status,
-	}
-
-	_, err := targetClient.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "version"}, {Name: "tenant_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"status"}),
-	}).Create(mc)
-	if err != nil {
-		logging.Errorf("Failed to save version %s as %v for nodepool-system-settings: %v",
-			mc.Version, status, err)
-		return err
-	}
-	return nil
+	return SetMigrationStatus(targetClient.Actual(), conf.MigrationVersion, nil, status)
 }
