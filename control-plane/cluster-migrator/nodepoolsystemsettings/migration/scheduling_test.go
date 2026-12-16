@@ -182,6 +182,29 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(calls).To(Equal(3))
 		Expect(database.MigrationCompleted(db, schedulingVersion, nil)).To(BeFalse())
 	})
+	It("preserves a competing worker's committed flags when a slower attempt resumes", func() {
+		conf.TenantsToMigrate = []string{"1"}
+		fast := summaryFunc(func(context.Context, string, api.OrgUnitsNodepoolSummaryType) (bool, error) {
+			return true, nil
+		})
+		// Finish another attempt after the first has read stale limits but before it starts writing.
+		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
+			if id == "4" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK {
+				Expect(MigrateScheduling(ctx, conf, fast)).To(Succeed())
+			}
+			return false, nil
+		}
+		Expect(MigrateScheduling(ctx, conf, client)).To(Succeed())
+		tenant := int32(1)
+		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeTrue())
+		Expect(MigrateScheduling(ctx, conf, nil)).To(Succeed())
+		pools, err := database.GetTargetTenantNodepools(tenant)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(pools).To(HaveLen(4))
+		for _, pool := range pools {
+			Expect(pool.AllowLimits).To(BeTrue())
+		}
+	})
 	It("retries all 100 original pools after pool 90 fails and skips the completed tenant", func() {
 		pools, err := database.GetTargetTenantNodepools(2)
 		Expect(err).NotTo(HaveOccurred())

@@ -89,12 +89,19 @@ func eligiblePools(db *gorm.DB, tenant int32, cutoff time.Time) *gorm.DB {
 }
 
 func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, cutoff time.Time) (err error) {
-	done, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
-	if err != nil || done {
-		return err
+	// Retries can resume STARTED or FAILED, but must never reopen COMPLETED.
+	start := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "version"}, {Name: "tenant_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"status"}),
+		Where: clause.Where{Exprs: []clause.Expression{
+			clause.Neq{Column: clause.Column{Table: clause.CurrentTable, Name: "status"}, Value: models.COMPLETED},
+		}},
+	}).Create(&models.NodepoolSystemSettingsMigrationControl{Version: schedulingVersion, TenantId: &tenant, Status: models.STARTED})
+	if start.Error != nil {
+		return fmt.Errorf("start scheduling migration: %w", start.Error)
 	}
-	if err = database.SetMigrationStatus(db, schedulingVersion, &tenant, models.STARTED); err != nil {
-		return err
+	if start.RowsAffected == 0 {
+		return nil
 	}
 	defer func() {
 		if err != nil {
@@ -112,6 +119,17 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
+		// A competing worker may have completed during the HTTP calls.
+		// Claim the status row before writing pools. Both changes commit or roll back together.
+		transition := tx.Model(&models.NodepoolSystemSettingsMigrationControl{}).
+			Where("version = ? AND tenant_id = ? AND status = ?", schedulingVersion, tenant, models.STARTED).
+			UpdateColumn("status", models.COMPLETED)
+		if transition.Error != nil {
+			return fmt.Errorf("complete scheduling migration: %w", transition.Error)
+		}
+		if transition.RowsAffected != 1 {
+			return errors.New("scheduling migration is no longer in STARTED state")
+		}
 		for _, pool := range pools {
 			result := eligiblePools(tx, tenant, cutoff).Where("id = ?", pool.ID).UpdateColumns(map[string]any{
 				cluster.QuotaColumn:             pool.AllowQuota,
@@ -127,7 +145,7 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 				return fmt.Errorf("pool %d no longer eligible", pool.ID)
 			}
 		}
-		return database.SetMigrationStatus(tx, schedulingVersion, &tenant, models.COMPLETED)
+		return nil
 	})
 }
 
