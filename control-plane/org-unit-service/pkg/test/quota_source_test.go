@@ -449,7 +449,7 @@ var _ = Describe("Native quota source", func() {
 				value := response.Body.(api.Project)
 				Expect(value.QuotaManagement.Revision).To(Equal(int64(6)))
 				update := getProjectUpdateRequest(value)
-				update.Resources[0].Gpu.Deserved = 1.25
+				update.Resources[0].Gpu.Deserved = ptr.To(1.25)
 				response, err = ps.UpdateProject(ctx, project.Id, update)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(response.Code).To(Equal(http.StatusConflict))

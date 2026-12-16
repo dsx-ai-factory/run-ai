@@ -449,13 +449,13 @@ var _ = Describe("Kubernetes quota ownership", func() {
 			var projectPatch, departmentPatch api.ResourcesNullable
 			for i := range pr.Resources {
 				if pr.Resources[i].NodePool.Id == "1" {
-					pr.Resources[i].Gpu.Deserved = 1.5
+					pr.Resources[i].Gpu.Deserved = ptr.To(1.5)
 					projectPatch = pr.Resources[i]
 				}
 			}
 			for i := range dr.Resources {
 				if dr.Resources[i].NodePool.Id == "1" {
-					dr.Resources[i].Gpu.Deserved = 1.5
+					dr.Resources[i].Gpu.Deserved = ptr.To(1.5)
 					departmentPatch = dr.Resources[i]
 				}
 			}
@@ -497,7 +497,7 @@ var _ = Describe("Kubernetes quota ownership", func() {
 			Expect(response.Body.(api.BatchPatchDepartmentResourcesResponse).TotalFailed).To(Equal(int32(1)))
 			Expect(response.Body.(api.BatchPatchDepartmentResourcesResponse).Failed[0].Message).To(ContainSubstring("managed through Kubernetes"))
 			other := CreateNodePoolApiResources(true, "2", "other")
-			other.Gpu.Deserved = 1.25
+			other.Gpu.Deserved = ptr.To(1.25)
 			response, err = projectService.PatchProjectResources(ctx, project.Id, []api.ResourcesNullable{other})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(response.Code).To(Equal(http.StatusOK), fmt.Sprint(response.Body))
