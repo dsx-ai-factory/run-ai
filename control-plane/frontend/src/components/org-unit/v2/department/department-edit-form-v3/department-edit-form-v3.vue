@@ -547,8 +547,11 @@ const handleScopeUpdate = (scope: { clusterId: string }): void => {
 };
 
 // Reordering happens only in the GPU allocation step, which lists every pool.
+// The list also shows cluster pools that aren't saved, so a drag back to the start would otherwise leave them in
+// the copy, unseen by the dirty check, and the next save would store them.
 const handleNodePoolsReorder = (reordered: string[]): void => {
-  localDepartment.value.defaultNodePools = [...reordered];
+  const isInitialOrder = reordered.join() === withClusterPools(initialNodePoolOrder.value).join();
+  localDepartment.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
 };
 
 // The GPU and CPU allocation steps save their values on their own, but every department update sends all pools'
@@ -736,10 +739,12 @@ const handleSaveSchedulingRules = async (payload: {
   emit("on-save", {
     department: { ...localDepartment.value, schedulingRules, nodeTypes },
     action: closesForm ? ESaveOrgUnitAction.Close : ESaveOrgUnitAction.Save,
+    onSaved: async () => {
+      if (closesForm) leaveApproved.value = true;
+    },
     onComplete: () => {
       localDepartment.value.schedulingRules = schedulingRules;
       localDepartment.value.nodeTypes = nodeTypes;
-      if (closesForm) leaveApproved.value = true;
       payload.onSaved?.();
       if (payload.navigateAfterSave && !closesForm) completeStepAndContinue();
     },
@@ -823,6 +828,7 @@ const saveScopeStep = async (
           isAdministratorsFailed = true;
           throw error;
         }
+        if (action === ESaveOrgUnitAction.Close) leaveApproved.value = true;
       },
       onComplete: () => (isAdministratorsFailed ? reject(new Error("Some administrators weren't saved")) : resolve()),
       onError: () => reject(new Error("The department wasn't saved")),
@@ -832,10 +838,7 @@ const saveScopeStep = async (
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";
-  leaveApproved.value = true;
-  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => {
-    leaveApproved.value = false;
-  });
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
   submittingAction.value = null;
 };
 
@@ -1026,15 +1029,19 @@ watch(
     // The backend may not return nodeTypes names, so the local copy is kept.
     localDepartment.value = { ...updatedDepartment, nodeTypes: localDepartment.value.nodeTypes };
 
-    initialScopeName.value = localDepartment.value.name;
-    initialScopeDescription.value = localDepartment.value.description;
+    // What the user typed for a new department is kept above and isn't saved yet, so it stays an unsaved draft.
+    if (!props.isNewDepartment) {
+      initialScopeName.value = localDepartment.value.name;
+      initialScopeDescription.value = localDepartment.value.description;
+    }
     initialNodePoolOrder.value = [...(localDepartment.value.defaultNodePools ?? [])];
   },
 );
 
 watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
 
-// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again.
+// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again. A save
+// that closes sets it only when all of it is saved, right before the page navigates.
 const leaveApproved = ref(false);
 const hasUnsavedEdits = (): boolean =>
   unsavedGuard.isAnyStepDirty.value ||
@@ -1049,6 +1056,8 @@ const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
 // Browser back and in-app links bypass the header's close button, which is the only other place that asks.
 onBeforeRouteLeave(async (to) => {
   if (leaveApproved.value || props.readOnly || isSameDepartmentRoute(to)) return true;
+  // Leaving unmounts the form, and the administrators that a pending save still has to store would be dropped.
+  if (submittingAction.value || props.isDepartmentSubmitting) return false;
   return await requestToLeave();
 });
 // Starting a guide changes only the `t` query, which remounts the form and would drop a new department's draft.

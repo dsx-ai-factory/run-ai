@@ -95,7 +95,13 @@
             label="Columns"
             stack
           >
-            <q-menu transition-show="scale" transition-hide="scale" @before-hide="beforeClose" max-width="1000px">
+            <q-menu
+              transition-show="scale"
+              transition-hide="scale"
+              @before-show="syncSelectedColumns"
+              @before-hide="beforeClose"
+              max-width="1000px"
+            >
               <runai-checkbox-list
                 :options="allColumnOptions"
                 :selected="selectedColumns"
@@ -331,9 +337,7 @@ export default defineComponent({
     };
   },
   created() {
-    this.selectedColumns = this.columns
-      .filter((col: ITableColumn) => this.displayedColumns.has(col.name) || col.mandatory)
-      .map((col) => col.name);
+    this.syncSelectedColumns();
   },
   mounted() {
     this.setHeightFromTop();
@@ -413,6 +417,12 @@ export default defineComponent({
       this.$emit("refresh-data");
       this.refreshingData = true;
       setTimeout(() => (this.refreshingData = false), 5000);
+    },
+    // Columns can be added after creation (e.g. once capabilities load), so each open re-reads the saved list.
+    syncSelectedColumns(): void {
+      this.selectedColumns = this.columns
+        .filter((col: ITableColumn) => this.displayedColumns.has(col.name) || col.mandatory)
+        .map((col) => col.name);
     },
     updateSelectedColumns(selectedColumns: Array<string>): void {
       this.selectedColumns = selectedColumns;

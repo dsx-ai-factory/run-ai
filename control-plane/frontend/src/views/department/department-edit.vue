@@ -144,7 +144,7 @@ const loadNewDepartment = async (clusterIdParam: string): Promise<void> => {
 const fetchNodePools = async (clusterIdToFilter: string): Promise<NodepoolMinimal[]> => {
   try {
     const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
-    return await clusterService.getNodepoolsMinimal(filterBy);
+    return await clusterService.getAllNodepoolsMinimal(filterBy);
   } catch (err) {
     $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
     throw err;

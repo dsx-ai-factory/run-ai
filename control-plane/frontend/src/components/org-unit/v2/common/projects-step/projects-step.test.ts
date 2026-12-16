@@ -280,7 +280,7 @@ describe("ProjectsStep", () => {
     });
   });
 
-  it("saves project rows through the projects API, then clears the draft", async () => {
+  it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: "p-1", quota: 4 });
     await flushPromises();
@@ -290,7 +290,7 @@ describe("ProjectsStep", () => {
     await flushPromises();
 
     expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
-      { patchRequests: [{ orgUnitId: "p-1", nodePoolId: POOL.id, resources: { gpu: { deserved: 4 } } }] },
+      { patchRequests: [{ orgUnitId: "p-1", nodePoolId: POOL.id, resources: { gpu: { deserved: 4, limit: -1 } } }] },
       { resolveRowFailures: true },
     );
     expect(wrapper.emitted("saved")).toHaveLength(1);

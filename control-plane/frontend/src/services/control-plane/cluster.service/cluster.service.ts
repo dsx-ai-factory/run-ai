@@ -26,6 +26,7 @@ import type {
   GroupedMetricsResponse,
   ClusterInstallationInfoResponse,
   Nodepool,
+  NodepoolMinimal,
   NodepoolCreateFields,
   NodepoolUpdateFields,
   NetworkTopology,
@@ -72,6 +73,7 @@ export const clusterService = {
   deleteNetworkTopology,
   getNetworkTopologyById,
   getNodepoolsMinimal,
+  getAllNodepoolsMinimal,
 };
 
 const ENDPOINT_V2 = `${API.v1}/clusters`;
@@ -550,6 +552,19 @@ async function getNodepoolsMinimal(
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);
   }
+}
+
+const NODEPOOLS_MINIMAL_MAX_PAGE_SIZE = 500;
+
+// The endpoint returns 50 node pools by default and no total, so the last page is the first short one.
+async function getAllNodepoolsMinimal(filterBy?: Array<string>): Promise<NodepoolMinimal[]> {
+  const nodepools: NodepoolMinimal[] = [];
+  let page: NodepoolMinimal[];
+  do {
+    page = await getNodepoolsMinimal(filterBy, undefined, undefined, nodepools.length, NODEPOOLS_MINIMAL_MAX_PAGE_SIZE);
+    nodepools.push(...page);
+  } while (page.length === NODEPOOLS_MINIMAL_MAX_PAGE_SIZE);
+  return nodepools;
 }
 
 async function patchNodepool(nodepoolId: string, payload: NodepoolUpdateFields): Promise<Nodepool> {

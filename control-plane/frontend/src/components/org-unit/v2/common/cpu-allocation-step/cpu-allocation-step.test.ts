@@ -443,6 +443,33 @@ describe("CpuAllocationStep", () => {
     expect(step().isDirty).toBe(false);
   });
 
+  it("shares one request between a save and a second save asked while it is in flight", async () => {
+    let finishRequest: (result: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (finishRequest = resolve)) as never,
+    );
+    await mountStep();
+    await setCpu(6);
+
+    const fromCard = step().save();
+    const fromDialog = step().save();
+    finishRequest({ failed: [], totalFailed: 0 });
+    await Promise.all([fromCard, fromDialog]);
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted("saved")).toHaveLength(1);
+  });
+
+  it("sends a new request for a save asked after the previous one finished", async () => {
+    await mountStep();
+    await setCpu(6);
+    await step().save();
+    await setCpu(7);
+    await step().save();
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(2);
+  });
+
   describe("when the parent reloads after a save", () => {
     const saveCpu = async (value: number) => {
       await setCpu(value);

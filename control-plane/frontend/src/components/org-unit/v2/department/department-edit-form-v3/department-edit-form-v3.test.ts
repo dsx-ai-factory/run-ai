@@ -813,6 +813,101 @@ describe("DepartmentEditFormV3", () => {
       expect(leaveRequest).not.toHaveBeenCalled();
     });
 
+    describe("during Save & Close", () => {
+      const elsewhere = { name: "projects", params: {} };
+      const created = { ...twoPoolDepartment, id: "dep-9" };
+      const startSaveAndClose = async () => {
+        vi.spyOn(storageUtil, "get").mockReturnValue(true);
+        const wrapper = mountForm({ isNewDepartment: true }, { ScopeNameStep: true });
+        await flushPromises();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        return payload;
+      };
+
+      beforeEach(() => {
+        leaveRequest.mockReset().mockResolvedValue(false);
+      });
+
+      it("refuses browser Back while the save is in flight, so the pending administrator is still saved", async () => {
+        const payload = await startSaveAndClose();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).not.toHaveBeenCalled();
+
+        await payload.onSaved?.(created);
+        expect(administrators.save).toHaveBeenCalledWith(expect.objectContaining({ scopeId: "dep-9" }));
+      });
+
+      it("lets the form close without asking once the department and its administrator are saved", async () => {
+        const payload = await startSaveAndClose();
+
+        await payload.onSaved?.(created);
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(true);
+        expect(leaveRequest).not.toHaveBeenCalled();
+      });
+
+      it("asks before leaving after the administrator couldn't be saved", async () => {
+        administrators.save.mockRejectedValue(new Error("failed"));
+        const payload = await startSaveAndClose();
+
+        await payload.onSaved?.(created).catch(() => undefined);
+        payload.onComplete?.();
+        await flushPromises();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).toHaveBeenCalledOnce();
+      });
+
+      it("refuses to leave while the parent is still saving", async () => {
+        mountForm({ isNewDepartment: false, isDepartmentSubmitting: true, department: created });
+        await flushPromises();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("unsaved draft of a new department", () => {
+      const isDirty = (wrapper: ReturnType<typeof mountForm>) =>
+        wrapper.findComponent(RunaiFormWrapper).props("initDirty");
+      const mountWithTypedName = async () => {
+        const wrapper = mountForm({ isNewDepartment: true }, { ScopeNameStep: true });
+        await flushPromises();
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+        await flushPromises();
+        return wrapper;
+      };
+
+      it("stays unsaved, with the typed name, after choosing another cluster", async () => {
+        const wrapper = await mountWithTypedName();
+        expect(isDirty(wrapper)).toBe(true);
+
+        await wrapper.setProps({ department: { ...twoPoolDepartment, clusterId: "cluster-2" } });
+
+        expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe("draft");
+        expect(isDirty(wrapper)).toBe(true);
+      });
+
+      it("counts as saved once the department is created with Continue", async () => {
+        const wrapper = await mountWithTypedName();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+
+        await wrapper.setProps({
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9", name: "draft" },
+        });
+        payload.onComplete?.();
+        await flushPromises();
+
+        expect(isDirty(wrapper)).toBe(false);
+      });
+    });
+
     describe("starting a guide on a new department", () => {
       const newRoute: IRouteStub = { params: {}, query: {} };
       const guideRoute: IRouteStub = { params: {}, query: { startTour: "true", t: "1700000000000" } };
@@ -1129,6 +1224,24 @@ describe("DepartmentEditFormV3", () => {
       await flushPromises();
 
       expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+    });
+
+    it("saves the saved list, not every pool of the cluster, after a reorder that ends where it started", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      list.vm.$emit("update:node-pools", [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      await flushPromises();
+
+      await clickStep(wrapper, EStepNames.ScopeName);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.defaultNodePools).toEqual([mockCpuDisabledNodePool.name]);
     });
 
     it("shows the order set in GPU allocation in the CPU allocation step, with pools without CPU quota disabled", async () => {

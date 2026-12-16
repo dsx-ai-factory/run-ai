@@ -5,7 +5,7 @@
 
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { RunaiPageActions } from ".";
-import { Quasar } from "quasar";
+import { QMenu, Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import type { Component } from "vue";
@@ -179,6 +179,53 @@ describe("RunaiPageActions", () => {
       const vm = runaiPageActionsCmp.vm as unknown as { filteredActionMenuItems: ActionMenuItem[] };
       const csvItem = vm.filteredActionMenuItems.find((item) => item.label === "Download as CSV");
       expect(csvItem?.tooltip).toBe("Export to CSV is limited to 20,000 rows");
+    });
+  });
+
+  describe("columns picker", () => {
+    const LATE_COLUMN = "created-at";
+    const columnNames = runaiPageActionsMocks.columns.map((col) => col.name);
+    const filters = { ...runaiPageActionsMocks.filters, displayedColumns: columnNames };
+    const columnsMenu = () =>
+      runaiPageActionsCmp.findComponent('[aid="run-page-action-select-columns-btn"]').findComponent(QMenu);
+
+    const mountBeforeLateColumnLoads = async () => {
+      runaiPageActionsCmp.unmount();
+      factory({
+        filters,
+        columns: runaiPageActionsMocks.columns.filter((col) => col.name !== LATE_COLUMN),
+      });
+      await runaiPageActionsCmp.setProps({ columns: runaiPageActionsMocks.columns });
+    };
+
+    const emittedSinceOpen = (emittedBeforeOpen: number) =>
+      (runaiPageActionsCmp.emitted("filters-changed") ?? []).slice(emittedBeforeOpen);
+    const openPicker = async (): Promise<number> => {
+      const emittedBeforeOpen = runaiPageActionsCmp.emitted("filters-changed")?.length ?? 0;
+      await columnsMenu().vm.$emit("before-show");
+      return emittedBeforeOpen;
+    };
+
+    it("keeps a saved column that became available after creation when the picker closes unchanged", async () => {
+      await mountBeforeLateColumnLoads();
+
+      const emittedBeforeOpen = await openPicker();
+      await columnsMenu().vm.$emit("before-hide");
+
+      expect(emittedSinceOpen(emittedBeforeOpen)).toEqual([]);
+    });
+
+    it("emits the columns the user picked when the picker closes", async () => {
+      await mountBeforeLateColumnLoads();
+      const picked = columnNames.filter((name) => name !== "image");
+
+      const emittedBeforeOpen = await openPicker();
+      (runaiPageActionsCmp.vm as unknown as { updateSelectedColumns: (names: string[]) => void }).updateSelectedColumns(
+        picked,
+      );
+      await columnsMenu().vm.$emit("before-hide");
+
+      expect(emittedSinceOpen(emittedBeforeOpen)).toEqual([[{ ...filters, displayedColumns: picked }]]);
     });
   });
 

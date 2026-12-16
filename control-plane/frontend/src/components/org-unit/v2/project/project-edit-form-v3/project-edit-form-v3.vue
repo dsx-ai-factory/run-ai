@@ -161,6 +161,7 @@
           :is-first-step="isFirstStep || footerSavesStep"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
+          :disabled="isScopeLoading"
           omit-entity-when-saving
           :read-only="readOnly"
           continue-in-read-only
@@ -263,6 +264,7 @@ export interface Props {
   department?: Department | null;
   isNewProject: boolean;
   isProjectSubmitting?: boolean;
+  isScopeLoading?: boolean;
   nodePoolsMinimal?: NodepoolMinimal[];
   readOnly?: boolean;
 }
@@ -270,6 +272,7 @@ export interface Props {
 const props = withDefaults(defineProps<Props>(), {
   department: null,
   isProjectSubmitting: false,
+  isScopeLoading: false,
   nodePoolsMinimal: () => [],
   readOnly: false,
 });
@@ -490,8 +493,11 @@ const validate = async (): Promise<boolean> => (await formWrapperRef.value?.vali
 const validateBeforeLeaving = async (): Promise<boolean> => isNodePoolStep.value || (await validate());
 
 // Reordering happens only in the GPU allocation step, which lists every pool.
+// The list also shows cluster pools that aren't saved, so a drag back to the start would otherwise leave them in
+// the copy, unseen by the dirty check, and the next save would store them.
 const handleNodePoolsReorder = (reordered: string[]): void => {
-  localProject.value.defaultNodePools = [...reordered];
+  const isInitialOrder = reordered.join() === withClusterPools(initialNodePoolOrder.value).join();
+  localProject.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
 };
 
 // The GPU and CPU allocation steps save their values on their own, but every project update sends all pools'
@@ -641,10 +647,12 @@ const handleSaveSchedulingRules = async (payload: {
   emit("on-save", {
     project: { ...localProject.value, schedulingRules, nodeTypes },
     action: closesForm ? ESaveOrgUnitAction.Close : ESaveOrgUnitAction.Save,
+    onSaved: async () => {
+      if (closesForm) leaveApproved.value = true;
+    },
     onComplete: () => {
       localProject.value.schedulingRules = schedulingRules;
       localProject.value.nodeTypes = nodeTypes;
-      if (closesForm) leaveApproved.value = true;
       payload.onSaved?.();
       if (payload.navigateAfterSave && !closesForm) completeStepAndContinue();
     },
@@ -728,6 +736,7 @@ const saveScopeStep = async (
           isAdministratorsFailed = true;
           throw error;
         }
+        if (action === ESaveOrgUnitAction.Close) leaveApproved.value = true;
       },
       onComplete: () => (isAdministratorsFailed ? reject(new Error("Some administrators weren't saved")) : resolve()),
       onError: () => reject(new Error("The project wasn't saved")),
@@ -737,14 +746,11 @@ const saveScopeStep = async (
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";
-  leaveApproved.value = true;
-  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => {
-    leaveApproved.value = false;
-  });
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
   submittingAction.value = null;
 };
 
-const isSaving = (): boolean => !!submittingAction.value || props.isProjectSubmitting;
+const isSaving = (): boolean => !!submittingAction.value || props.isProjectSubmitting || props.isScopeLoading;
 
 const saveStepFromFooter = async (action: SubmittingAction, then: () => void | Promise<void>): Promise<void> => {
   submittingAction.value = action;
@@ -902,15 +908,19 @@ watch(
     // The backend may not return nodeTypes names, so the local copy is kept.
     localProject.value = { ...updatedProject, nodeTypes: localProject.value.nodeTypes };
 
-    initialScopeName.value = localProject.value.name;
-    initialScopeDescription.value = localProject.value.description;
+    // What the user typed for a new project is kept above and isn't saved yet, so it stays an unsaved draft.
+    if (!props.isNewProject) {
+      initialScopeName.value = localProject.value.name;
+      initialScopeDescription.value = localProject.value.description;
+    }
     initialNodePoolOrder.value = [...(localProject.value.defaultNodePools ?? [])];
   },
 );
 
 watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
 
-// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again.
+// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again. A save
+// that closes sets it only when all of it is saved, right before the page navigates.
 const leaveApproved = ref(false);
 const isSameProjectRoute = (to: RouteLocationNormalized): boolean =>
   to.name === PROJECT_ROUTE_NAMES.PROJECT_EDIT && !!projectId.value && to.params.id === projectId.value;
@@ -918,6 +928,8 @@ const isSameProjectRoute = (to: RouteLocationNormalized): boolean =>
 // Browser back and in-app links bypass the header's close button, which is the only other place that asks.
 onBeforeRouteLeave(async (to) => {
   if (leaveApproved.value || props.readOnly || isSameProjectRoute(to)) return true;
+  // Leaving unmounts the form, and the administrators that a pending save still has to store would be dropped.
+  if (submittingAction.value || props.isProjectSubmitting) return false;
   return await requestToLeave();
 });
 onBeforeRouteUpdate(async (to, from) => {

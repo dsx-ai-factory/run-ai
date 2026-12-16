@@ -12,6 +12,7 @@
       :department="department"
       :is-new-project="isNewProject"
       :is-project-submitting="isProjectSubmitting"
+      :is-scope-loading="isScopeLoading"
       :node-pools-minimal="nodePoolsMinimal"
       @update-scope="updateScope"
       @on-cancel="onCancel"
@@ -87,6 +88,7 @@ let displayedDefaultNodePools: string[] | null = null;
 const initialLoading = ref(true);
 const loading = ref(false);
 const isProjectSubmitting = ref(false);
+const isScopeLoading = ref(false);
 const department = ref<Department | null>(null);
 const project = ref<Project | ProjectCreationRequest | null>(null);
 const clusterId = ref("");
@@ -178,51 +180,67 @@ const initializeProjectNodePools = (projectData: Project | ProjectCreationReques
 const cpuQuotaNodePoolIds = (): Set<string> =>
   new Set(nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id));
 
+// A department switch can start before the previous one ends; only the latest one applies, and none of them
+// once the project is created, since the form shows the new department before its empty project is ready.
+let scopeRequest = 0;
 const updateScope = async (scope: { clusterId: string; departmentId?: string }): Promise<void> => {
-  // The V3 form builds the new project's resources from the node pools' capabilities, so they load first.
-  if (ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
-    try {
-      await loadNodepoolsSchedulingCapabilities(scope.clusterId);
-    } catch (err) {
-      console.error(err);
-      appStore.setFallback(true);
-      return;
+  const request = ++scopeRequest;
+  const isCurrent = () => request === scopeRequest && !(project.value as Project | null)?.id;
+  isScopeLoading.value = true;
+  try {
+    // The V3 form builds the new project's resources from the node pools' capabilities, so they load first.
+    if (ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
+      try {
+        await loadNodepoolsSchedulingCapabilities(scope.clusterId, isCurrent);
+      } catch (err) {
+        if (!isCurrent()) return;
+        console.error(err);
+        appStore.setFallback(true);
+        return;
+      }
     }
-  }
-  await loadNewProject(scope.clusterId, scope.departmentId);
-  if (!ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
-    await loadNodepoolsSchedulingCapabilities(scope.clusterId);
+    await loadNewProject(scope.clusterId, scope.departmentId, isCurrent);
+    if (!ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
+      await loadNodepoolsSchedulingCapabilities(scope.clusterId, isCurrent);
+    }
+  } finally {
+    if (request === scopeRequest) isScopeLoading.value = false;
   }
 };
 
-const loadDefaultDepartment = async (clusterId: string): Promise<void> => {
+const isAlwaysCurrent = (): boolean => true;
+
+const loadDefaultDepartment = async (clusterId: string, isCurrent = isAlwaysCurrent): Promise<void> => {
   try {
     loading.value = true;
-    department.value = await orgUnitService.getDefaultDepartment(clusterId);
+    const loaded = await orgUnitService.getDefaultDepartment(clusterId);
+    if (isCurrent()) department.value = loaded;
   } catch (err) {
-    handleUpdateScopeError(err);
+    if (isCurrent()) handleUpdateScopeError(err);
   } finally {
     loading.value = false;
   }
 };
 
-const loadDepartment = async (departmentId: string): Promise<void> => {
+const loadDepartment = async (departmentId: string, isCurrent = isAlwaysCurrent): Promise<void> => {
   try {
     loading.value = true;
-    department.value = await orgUnitService.getDepartment(departmentId);
+    const loaded = await orgUnitService.getDepartment(departmentId);
+    if (isCurrent()) department.value = loaded;
   } catch (err) {
-    handleUpdateScopeError(err);
+    if (isCurrent()) handleUpdateScopeError(err);
   } finally {
     loading.value = false;
   }
 };
 
-const loadNewProject = async (clusterId: string, parentId?: string): Promise<void> => {
+const loadNewProject = async (clusterId: string, parentId?: string, isCurrent = isAlwaysCurrent): Promise<void> => {
   if (parentId) {
-    await loadDepartment(parentId);
+    await loadDepartment(parentId, isCurrent);
   } else if (clusterId) {
-    await loadDefaultDepartment(clusterId);
+    await loadDefaultDepartment(clusterId, isCurrent);
   }
+  if (!isCurrent()) return;
   rawProjectDefaultNodePools = null;
   const emptyModelConfig = getEmptyProjectModelConfig(clusterId);
   const emptyProject = orgUnitUtil.getEmptyProjectModel(emptyModelConfig);
@@ -248,11 +266,16 @@ const loadExistingProject = async (): Promise<void> => {
 
 // V3 builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
 // "no pools" or "CPU quota off"; it fails the page, which offers a refresh.
-const loadNodepoolsSchedulingCapabilities = async (clusterIdToFilter: string): Promise<void> => {
+const loadNodepoolsSchedulingCapabilities = async (
+  clusterIdToFilter: string,
+  isCurrent = isAlwaysCurrent,
+): Promise<void> => {
   try {
     const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
-    nodePoolsMinimal.value = await clusterService.getNodepoolsMinimal(filterBy);
+    const loaded = await clusterService.getAllNodepoolsMinimal(filterBy);
+    if (isCurrent()) nodePoolsMinimal.value = loaded;
   } catch (err) {
+    if (!isCurrent()) throw err;
     nodePoolsMinimal.value = [];
     if (ENABLE_ORG_UNIT_FORMS_V3) {
       $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
@@ -382,7 +405,12 @@ const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): P
 const saveProject = async (projectData: Project | ProjectCreationRequest): Promise<Project> => {
   if (isNewProject.value) {
     const created = await orgUnitService.createProject(projectData as ProjectCreationRequest);
-    await authStore.loadUserOrgUnits();
+    try {
+      await authStore.loadUserOrgUnits();
+    } catch (error) {
+      // Failing here would lose the new project's id, so a retry would create it again.
+      console.error("Project created, but reloading the user's org units failed:", error);
+    }
     return created;
   } else {
     const updateRequest = orgUnitUtil.getProjectUpdateRequest(projectData as Project);

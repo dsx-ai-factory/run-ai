@@ -17,6 +17,8 @@ import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-
 import type { Project, ProjectCreationRequest } from "@/swagger-models/org-unit-service-client";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer";
+import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
+import { ScopeNameStep } from "@/components/org-unit/v2/project/steps/scope-name-step";
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { EQuotaEntity } from "@/models/resource.model";
@@ -46,15 +48,22 @@ vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
   rolesService: { list: vi.fn().mockResolvedValue([]) },
 }));
 
-const routeMocks = vi.hoisted(() => ({ replace: vi.fn(), name: "project-new" }));
+const routeMocks = vi.hoisted(() => ({
+  replace: vi.fn(),
+  name: "project-new",
+  leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: routeMocks.name, meta: {} }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: routeMocks.replace }),
-  onBeforeRouteLeave: vi.fn(),
+  onBeforeRouteLeave: (guard: typeof routeMocks.leave) => {
+    routeMocks.leave = guard;
+  },
   onBeforeRouteUpdate: vi.fn(),
 }));
 
-vi.mock("@/services/infra/router.service/router.service", () => ({ requestToLeave: vi.fn() }));
+const leaveRequest = vi.hoisted(() => vi.fn());
+vi.mock("@/services/infra/router.service/router.service", () => ({ requestToLeave: leaveRequest }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: { getProject: vi.fn() },
@@ -323,6 +332,130 @@ describe("ProjectEditFormV3", () => {
     });
   });
 
+  describe("while the chosen department is loading", () => {
+    it.each(["submit-and-close", "submit-and-continue"])("doesn't create the project on %s", async (event) => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      const wrapper = mountForm({ isScopeLoading: true });
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("disabled")).toBe(true);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+      await flushPromises();
+
+      expect(wrapper.emitted("on-save")).toBeUndefined();
+    });
+
+    it("creates the project once the department has loaded", async () => {
+      const wrapper = mountForm({ isScopeLoading: true });
+      await flushPromises();
+      await wrapper.setProps({ isScopeLoading: false });
+
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("disabled")).toBe(false);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(wrapper.emitted("on-save")).toHaveLength(1);
+    });
+  });
+
+  describe("unsaved draft of a new project", () => {
+    const isDirty = (wrapper: Wrapper) => wrapper.findComponent(RunaiFormWrapper).props("initDirty");
+    const mountWithTypedName = async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("stays unsaved, with the typed name, after choosing another department", async () => {
+      const wrapper = await mountWithTypedName();
+      expect(isDirty(wrapper)).toBe(true);
+
+      await wrapper.setProps({ project: { ...mockProjectCreationRequest, parentId: "dept-b" } });
+
+      expect(wrapper.findComponent(ScopeNameStep).props()).toMatchObject({ name: "draft", parentId: "dept-b" });
+      expect(isDirty(wrapper)).toBe(true);
+    });
+
+    it("counts as saved once the project is created with Continue", async () => {
+      const wrapper = await mountWithTypedName();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      await wrapper.setProps({ isNewProject: false, project: { ...mockProject, id: "project-9", name: "draft" } });
+      savePayload(wrapper).onComplete?.();
+      await flushPromises();
+
+      expect(isDirty(wrapper)).toBe(false);
+    });
+  });
+
+  describe("leaving the page during Save & Close", () => {
+    const elsewhere = { name: "projects", params: {} };
+    const created = { ...mockProject, id: "project-9" };
+    const startSaveAndClose = async () => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      const wrapper = mountForm();
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+      await flushPromises();
+      return savePayload(wrapper);
+    };
+
+    beforeEach(() => {
+      leaveRequest.mockReset().mockResolvedValue(false);
+    });
+
+    it("refuses browser Back while the save is in flight, so the pending administrator is still saved", async () => {
+      const payload = await startSaveAndClose();
+
+      await expect(routeMocks.leave?.(elsewhere)).resolves.toBe(false);
+      expect(leaveRequest).not.toHaveBeenCalled();
+
+      await payload.onSaved?.(created);
+      expect(administrators.save).toHaveBeenCalledWith(expect.objectContaining({ scopeId: "project-9" }));
+    });
+
+    it("lets the form close without asking once the project and its administrator are saved", async () => {
+      const payload = await startSaveAndClose();
+
+      await payload.onSaved?.(created);
+
+      await expect(routeMocks.leave?.(elsewhere)).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("asks before leaving after the administrator couldn't be saved", async () => {
+      administrators.save.mockRejectedValue(new Error("failed"));
+      const payload = await startSaveAndClose();
+
+      await payload.onSaved?.(created).catch(() => undefined);
+      payload.onComplete?.();
+      await flushPromises();
+
+      await expect(routeMocks.leave?.(elsewhere)).resolves.toBe(false);
+      expect(leaveRequest).toHaveBeenCalledOnce();
+    });
+
+    it("asks before leaving after the save failed", async () => {
+      const payload = await startSaveAndClose();
+
+      payload.onError?.();
+      await flushPromises();
+
+      await expect(routeMocks.leave?.(elsewhere)).resolves.toBe(false);
+      expect(leaveRequest).toHaveBeenCalledOnce();
+    });
+
+    it("refuses to leave while the parent is still saving", async () => {
+      await mountExistingAtStep(EStepNames.SchedulingRules, { isProjectSubmitting: true });
+
+      await expect(routeMocks.leave?.(elsewhere)).resolves.toBe(false);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+  });
+
   describe("GPU allocation step", () => {
     it("shows the department's projects for the selected node pool, with this project as the current one", async () => {
       const wrapper = await mountExistingAtStep(EStepNames.GpuQuota);
@@ -360,6 +493,41 @@ describe("ProjectEditFormV3", () => {
       expect(stepState.save).toHaveBeenCalledTimes(1);
       expect(wrapper.emitted("on-save")).toBeUndefined();
       expect(activeStepName(wrapper)).toBe(EStepNames.CPUQuota);
+    });
+  });
+
+  describe("node pool reorder", () => {
+    const savedOrder = [mockCpuDisabledNodePool.name];
+    const shownOrder = [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name];
+    const mountWithOnePoolSaved = () =>
+      mountExistingAtStep(EStepNames.GpuQuota, { project: { ...twoPoolProject, defaultNodePools: savedOrder } });
+
+    it("saves the saved list, not every pool of the cluster, after a reorder that ends where it started", async () => {
+      const wrapper = await mountWithOnePoolSaved();
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      expect(list.props("nodePools")).toEqual(shownOrder);
+
+      list.vm.$emit("update:node-pools", [...shownOrder].reverse());
+      list.vm.$emit("update:node-pools", shownOrder);
+      await flushPromises();
+
+      await clickStep(wrapper, EStepNames.ScopeName);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(savePayload(wrapper).project?.defaultNodePools).toEqual(savedOrder);
+    });
+
+    it("saves the new order when the reorder ends somewhere else", async () => {
+      const wrapper = await mountWithOnePoolSaved();
+      const reordered = [...shownOrder].reverse();
+
+      wrapper.findComponent(NodePoolsPriorityList).vm.$emit("update:node-pools", reordered);
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(savePayload(wrapper).project?.defaultNodePools).toEqual(reordered);
     });
   });
 

@@ -17,6 +17,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useSettingStore } from "@/stores/setting.store";
 import { useAppStore } from "@/stores/app.store";
+import { useAuthStore } from "@/stores/auth.store";
 import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 // ============================================================================
@@ -52,7 +53,7 @@ vi.mock("@/constants/org-unit.constants", () => ({
 vi.mock("@/components/org-unit/v2/project/project-edit-form-v3", () => ({
   ProjectEditFormV3: {
     name: "ProjectEditFormV3",
-    props: ["project", "department", "isNewProject", "isProjectSubmitting", "nodePoolsMinimal"],
+    props: ["project", "department", "isNewProject", "isProjectSubmitting", "isScopeLoading", "nodePoolsMinimal"],
     emits: ["on-cancel", "on-save", "update-scope"],
     template: "<div />",
   },
@@ -135,7 +136,7 @@ describe("ProjectEdit", () => {
     vi.mocked(orgUnitService.getProject).mockResolvedValue(mockProject as Project);
     vi.mocked(orgUnitService.createProject).mockResolvedValue(mockProject as Project);
     vi.mocked(orgUnitService.updateProject).mockResolvedValue(mockProject as Project);
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+    vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
       mockCpuEnabledNodePool,
       mockCpuDisabledNodePool,
     ] as NodepoolMinimal[]);
@@ -211,7 +212,14 @@ describe("ProjectEdit", () => {
     it("loads node pools metadata on mount", async () => {
       await mountComponent();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
+    });
+
+    it("loads every node pool of the cluster, not only the first page", async () => {
+      await mountComponent();
+
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID}`]);
+      expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
     });
 
     it("passes all node pools metadata to form", async () => {
@@ -227,7 +235,7 @@ describe("ProjectEdit", () => {
     });
 
     it("handles node pools loading error gracefully", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
       await mountComponent();
@@ -245,7 +253,7 @@ describe("ProjectEdit", () => {
         params: { id: PROJECT_ID },
       });
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
   });
 
@@ -266,7 +274,7 @@ describe("ProjectEdit", () => {
       await flushPromises();
 
       expect(orgUnitService.getDepartment).toHaveBeenCalledWith("new-dept");
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("loads default department when no departmentId provided", async () => {
@@ -345,7 +353,7 @@ describe("ProjectEdit", () => {
     });
 
     it("gives a new project CPU and memory only in node pools with CPU quota on", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
         mockCpuEnabledNodePool,
         mockCpuDisabledNodePool,
       ] as NodepoolMinimal[]);
@@ -371,7 +379,7 @@ describe("ProjectEdit", () => {
       const appStore = () => useAppStore(wrapper.vm.$pinia);
 
       beforeEach(() => {
-        vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+        vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
         logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
         errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       });
@@ -396,7 +404,7 @@ describe("ProjectEdit", () => {
       });
 
       it("shows the failure page when switching the department fails to load its node pools", async () => {
-        vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValueOnce([
+        vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValueOnce([
           mockCpuEnabledNodePool,
         ] as NodepoolMinimal[]);
         await mountComponent();
@@ -407,6 +415,77 @@ describe("ProjectEdit", () => {
 
         expect(appStore().setFallback).toHaveBeenCalledWith(true);
         expect(orgUnitService.getDepartment).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("switching the department", () => {
+      const departmentLoads = new Map<string, (department: Department) => void>();
+      const departmentOf = (id: string) => ({ ...mockDepartment, id }) as Department;
+      const switchDepartment = async (departmentId: string) => {
+        v3Form().vm.$emit("update-scope", { clusterId: CLUSTER_ID, departmentId });
+        await flushPromises();
+      };
+
+      beforeEach(() => {
+        departmentLoads.clear();
+        vi.mocked(orgUnitService.getDepartment).mockImplementation(
+          (id) => new Promise((resolve) => departmentLoads.set(id, resolve)),
+        );
+      });
+
+      it("tells the form the scope is loading until the new department's project is ready", async () => {
+        await mountComponent();
+        expect(v3Form().props("isScopeLoading")).toBe(false);
+
+        await switchDepartment("dept-b");
+        expect(v3Form().props("isScopeLoading")).toBe(true);
+
+        departmentLoads.get("dept-b")?.(departmentOf("dept-b"));
+        await flushPromises();
+
+        expect(v3Form().props("isScopeLoading")).toBe(false);
+        expect(v3Form().props("project").parentId).toBe("dept-b");
+      });
+
+      it("keeps the last chosen department when an earlier switch loads later", async () => {
+        await mountComponent();
+
+        await switchDepartment("dept-b");
+        await switchDepartment("dept-c");
+        departmentLoads.get("dept-c")?.(departmentOf("dept-c"));
+        await flushPromises();
+        departmentLoads.get("dept-b")?.(departmentOf("dept-b"));
+        await flushPromises();
+
+        expect(v3Form().props("project").parentId).toBe("dept-c");
+        expect(v3Form().props("department").id).toBe("dept-c");
+        expect(v3Form().props("isScopeLoading")).toBe(false);
+      });
+
+      it("keeps the scope loading while only an earlier switch has loaded", async () => {
+        await mountComponent();
+
+        await switchDepartment("dept-b");
+        await switchDepartment("dept-c");
+        departmentLoads.get("dept-b")?.(departmentOf("dept-b"));
+        await flushPromises();
+
+        expect(v3Form().props("isScopeLoading")).toBe(true);
+        expect(v3Form().props("project").parentId).toBe(DEPARTMENT_ID);
+      });
+
+      it("doesn't replace a created project with a switch that loads after the create", async () => {
+        await mountComponent();
+
+        await switchDepartment("dept-b");
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValue(mockDepartment as Department);
+        v3Form().vm.$emit("on-save", { project: newProject, action: ESaveOrgUnitAction.Continue });
+        await flushPromises();
+        departmentLoads.get("dept-b")?.(departmentOf("dept-b"));
+        await flushPromises();
+
+        expect(v3Form().props("project")).toMatchObject({ id: PROJECT_ID, parentId: DEPARTMENT_ID });
+        expect(v3Form().props("department").id).toBe(DEPARTMENT_ID);
       });
     });
 
@@ -516,6 +595,32 @@ describe("ProjectEdit", () => {
       await flushPromises();
 
       expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it("keeps the created project when reloading the user's org units fails", async () => {
+      await mountComponent();
+      vi.mocked(useAuthStore(wrapper.vm.$pinia).loadUserOrgUnits).mockRejectedValue(new Error("Unavailable"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const onSaved = vi.fn();
+      const onComplete = vi.fn();
+      const onError = vi.fn();
+
+      wrapper.findComponent({ name: "ProjectEditFormV2" }).vm.$emit("on-save", {
+        project: { name: "New Project", clusterId: CLUSTER_ID, parentId: DEPARTMENT_ID },
+        action: ESaveOrgUnitAction.Continue,
+        onSaved,
+        onComplete,
+        onError,
+      });
+      await flushPromises();
+
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: PROJECT_ID }));
+      expect(onComplete).toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+      expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ type: "positive" }));
+      expect(notifyMock).not.toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+      expect(wrapper.findComponent({ name: "ProjectEditFormV2" }).props("project").id).toBe(PROJECT_ID);
+      errorSpy.mockRestore();
     });
 
     it("shows error notification on create failure", async () => {

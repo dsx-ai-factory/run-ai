@@ -85,11 +85,20 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     return pool.schedulingCapabilities ?? toSchedulingCapabilities(draft.value);
   }
 
+  function buildPatches(pool: Nodepool): NodePoolResourcesPatchRequest[] {
+    return buildDepartmentSchedulingPatches(
+      pool,
+      draft.value,
+      savedCapabilities(pool),
+      options.entity === EOrgUnitSchedulingEntity.Project ? options.rows.value : undefined,
+    );
+  }
+
   const validationError = computed(() => {
     const pool = options.pool.value;
     if (!pool) return "";
     try {
-      buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
+      buildPatches(pool);
     } catch (error) {
       return extractErrorMessages(error).join("; ");
     }
@@ -140,7 +149,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
-      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
+      const patchRequests = buildPatches(pool);
       if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {

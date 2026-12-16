@@ -250,7 +250,14 @@ function showInvalid(): void {
   if (hasError.value) message.value = INVALID_MESSAGE;
 }
 
-async function save(): Promise<void> {
+// The card's Save and the unsaved-changes dialog can both ask to save; they share one request.
+let pendingSave: Promise<void> | undefined;
+function save(): Promise<void> {
+  pendingSave ??= runSave().finally(() => (pendingSave = undefined));
+  return pendingSave;
+}
+
+async function runSave(): Promise<void> {
   if (props.readOnly || !isDirty.value) return;
   if (hasError.value) {
     message.value = INVALID_MESSAGE;

@@ -193,4 +193,26 @@ describe("useOrgUnitSchedulingEdits", () => {
     await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
     expect(edits.message.value).toBe("");
   });
+
+  it("sends a project's saved GPU fields with the edited one", async () => {
+    const { edits, options } = setup({ entity: EOrgUnitSchedulingEntity.Project });
+    edits.applyEdit({ id: "a", quota: 3 });
+
+    await edits.save();
+
+    expect(options.batchPatch).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: "a", nodePoolId: pool.id, resources: { gpu: { deserved: 3, limit: -1 } } }],
+    });
+  });
+
+  it("sends only the edited fields of a department", async () => {
+    const { edits, options } = setup();
+    edits.applyEdit({ id: "a", quota: 3 });
+
+    await edits.save();
+
+    expect(options.batchPatch).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: "a", nodePoolId: pool.id, resources: { gpu: { deserved: 3 } } }],
+    });
+  });
 });
