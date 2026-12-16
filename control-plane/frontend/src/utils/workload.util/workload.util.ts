@@ -90,6 +90,7 @@ export const workloadUtil = {
   adjustWorkloadPhaseFilter,
   isRunaiWorkload,
   isWorkloadSubmittedByV2,
+  isYamlUpdateCandidate,
   getSupportedRoutes,
   _getWorkloadConnectionsForInference,
   _getNimInferenceIcon,
@@ -262,6 +263,10 @@ function isRunaiWorkload(workload: Workload): boolean {
 }
 function isWorkloadSubmittedByV2(workload: Workload): boolean {
   return workload.sourceApi === SourceApi.WorkloadsV2;
+}
+
+function isYamlUpdateCandidate(workload: Workload): boolean {
+  return workload.type !== EWorkloadType.Inference && isWorkloadSubmittedByV2(workload);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

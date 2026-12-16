@@ -391,7 +391,7 @@ const TrainingHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.trainingModel.spec?.backoffLimit)
           ? this.trainingModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.trainingModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.trainingModel.spec?.terminationGracePeriodSeconds ?? null,
         completions: this.trainingModel.spec?.completions || null,
         parallelism: this.trainingModel.spec?.parallelism || null,
         priorityClass: this.trainingModel.spec?.priorityClass || null,

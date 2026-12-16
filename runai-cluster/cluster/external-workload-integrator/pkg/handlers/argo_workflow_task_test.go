@@ -31,7 +31,7 @@ var _ = Describe("setWorkflowTaskFields", func() {
 
 			setWorkflowTaskFields(pod, externalWorkload)
 
-			Expect(externalWorkload.Spec.Type).To(Equal(workflowTaskType))
+			Expect(externalWorkload.Spec.Type).To(Equal(v1alpha1.WorkflowTaskType))
 			Expect(externalWorkload.Spec.OriginalWorkloadName).To(Equal(nodeName))
 			Expect(externalWorkload.Spec.AdditionalFields).NotTo(BeNil())
 			Expect(*externalWorkload.Spec.AdditionalFields).To(MatchJSON(`{"workflowTask": ` + expectedTask + `}`))

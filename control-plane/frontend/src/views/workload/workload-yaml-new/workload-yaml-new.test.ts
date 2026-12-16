@@ -15,6 +15,7 @@ import WorkloadYamlNew from "./workload-yaml-new.vue";
 import { useAppStore } from "@/stores/app.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { useSettingStore } from "@/stores/setting.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 
 // services
@@ -116,6 +117,7 @@ describe("workload-yaml-new.vue", () => {
     vi.mocked(workloadService.canSubmitWorkload).mockReturnValue(null);
 
     clusterStore.$patch({ clusters: mockClusters as never });
+    useSettingStore(pinia).$patch({ yamlSubmissionSetting: { enabled: true } });
     vi.spyOn(clusterStore, "getClusterById").mockImplementation(
       (id: string) => mockClusters.find((c) => c.uuid === id) as never,
     );
@@ -206,6 +208,16 @@ describe("workload-yaml-new.vue", () => {
 
       expect(wrapper.vm.selectedClusterId).toBe("cluster-1");
     });
+  });
+
+  it.each([undefined, "a"])("redirects before loading the form when YAML submission is disabled (id %s)", async (id) => {
+    useSettingStore(pinia).$patch({ yamlSubmissionSetting: { enabled: false } });
+    wrapper = createWrapper(id);
+    await flushPromises();
+
+    expect(mockRouter.replace).toHaveBeenCalledWith({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+    expect(workloadService.getWorkloadV2ById).not.toHaveBeenCalled();
+    expect(permissionService.getPermittedScopesForAction).not.toHaveBeenCalled();
   });
 
   describe("Update via YAML", () => {
