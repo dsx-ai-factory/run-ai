@@ -186,7 +186,16 @@
         <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
         <div class="row justify-end">
           <runai-btn
-            v-if="!departmentsReadOnly"
+            v-if="departmentsReadOnly"
+            aid="scheduling-close"
+            label="Close"
+            flat
+            color="primary"
+            :disable="navigationDisabled"
+            @click="emit('close')"
+          />
+          <runai-btn
+            v-else
             aid="scheduling-save-close"
             label="Save & close"
             flat
@@ -309,6 +318,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{
   "leave-approved": [];
+  close: [];
   saved: [pool: Nodepool, destination?: "close" | "continue"];
   "pool-saved": [Nodepool];
   "open-topology": [];
@@ -836,6 +846,12 @@ async function persist(): Promise<Nodepool | undefined> {
   min-height: 38px;
   padding: 0 10px;
   line-height: 20px;
+}
+.scheduling-footer :deep([aid="scheduling-close"]) {
+  min-width: 63px;
+}
+.scheduling-footer :deep([aid="scheduling-continue"]) {
+  min-width: 89px;
 }
 .scheduling-footer :deep([aid="scheduling-save-close"]) {
   min-width: 113px;

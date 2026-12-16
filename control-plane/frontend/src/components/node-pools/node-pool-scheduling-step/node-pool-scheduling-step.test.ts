@@ -857,12 +857,19 @@ describe("scheduling step with all modes enabled", () => {
   });
 
   it.each(["canEditDepartments", "canViewDepartments"] as const)(
-    "lets a pool editor continue without writing when %s is missing",
+    "lets a pool editor close or continue without writing when %s is missing",
     async (permission) => {
       const wrapper = render();
       await wrapper.setProps({ canSavePool: true, [permission]: false });
       saveMocks.patchPool.mockClear();
       saveMocks.patchDepartments.mockClear();
+      expect(wrapper.find('[aid="scheduling-save-close"]').exists()).toBe(false);
+      expect(wrapper.find('[aid="scheduling-save-continue"]').exists()).toBe(false);
+      const close = wrapper.get('[aid="scheduling-close"]');
+      expect(close.text()).toBe("Close");
+      await close.trigger("click");
+      expect(wrapper.emitted("close")).toHaveLength(1);
+      expect(wrapper.emitted("saved")).toBeUndefined();
       const next = wrapper.get('[aid="scheduling-continue"]');
       expect(next.text()).toBe("Continue");
       await next.trigger("click");
@@ -872,6 +879,15 @@ describe("scheduling step with all modes enabled", () => {
       wrapper.unmount();
     },
   );
+
+  it("keeps the two save actions for department editors", () => {
+    const wrapper = render();
+    expect(wrapper.get('[aid="scheduling-save-close"]').text()).toBe("Save & close");
+    expect(wrapper.get('[aid="scheduling-save-continue"]').text()).toBe("Save & continue");
+    expect(wrapper.find('[aid="scheduling-close"]').exists()).toBe(false);
+    expect(wrapper.find('[aid="scheduling-continue"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
 
   it("moves through the stepper without a dialog when nothing changed", async () => {
     const wrapper = render();
