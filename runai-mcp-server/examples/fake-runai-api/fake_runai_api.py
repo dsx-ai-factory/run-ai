@@ -64,6 +64,9 @@ class Handler(BaseHTTPRequestHandler):
             for f in q.get("filterBy", []):
                 if f.startswith("name=="):
                     items = [c for c in items if c["name"] == f[6:]]
+            offset = int(q.get("offset", ["0"])[0] or 0)
+            limit = q.get("limit", [None])[0]
+            items = items[offset:] if limit is None else items[offset:offset + int(limit)]
             self._send(200, {"clusters": items})
         else:
             self._send(404, {"message": "not implemented by the fake API"})

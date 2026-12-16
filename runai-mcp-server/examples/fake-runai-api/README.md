@@ -19,6 +19,24 @@ can try it with nothing but Go and Python 3.
 The fake serves only what startup and two read-only tools need: `whoami` and
 `list_clusters`. Every other tool returns a 404 API error. Credentials are not checked.
 
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `fake_runai_api.py` | The fake API: token, version, permitted-scopes and cluster list endpoints |
+| `README.md` | This guide |
+
+## Configuration
+
+| Variable | Value for the fake API | Description |
+|---|---|---|
+| `RUNAI_BASE_URL` | `http://localhost:9090` | Control-plane URL. Use `https://` for real environments |
+| `RUNAI_CLIENT_ID` | any non-empty value | Service-account client ID. The fake does not check it |
+| `RUNAI_CLIENT_SECRET` | any non-empty value | Service-account client secret. The fake does not check it |
+| `RUNAI_ALLOW_WRITE_TOOLS` | unset | Leave unset: the fake has no write endpoints |
+
+The port is the first argument of `fake_runai_api.py` (default 9090).
+
 ## 1. Start the fake API
 
 ```bash
@@ -38,6 +56,7 @@ go build -o ~/.runai-mcp/runai-mcp-server ./cmd/runai-mcp
 make inspect RUNAI_BASE_URL=http://localhost:9090 RUNAI_CLIENT_ID=any RUNAI_CLIENT_SECRET=any
 ```
 
+Requires Node.js and npm (the target runs `npx @modelcontextprotocol/inspector`).
 Open the Inspector URL it prints, click **Tools**, run `whoami` and `list_clusters`.
 
 ## 4. Connect your agent
@@ -51,6 +70,12 @@ claude mcp add runai-fake -s project \
 
 Restart the agent, then ask: *"Who am I in Run:ai, and which clusters can I see?"*
 Expected: user `fake-user` and clusters `fake-cluster-a` and `fake-cluster-b`.
+
+## Testing
+
+With the fake running, `curl 'http://localhost:9090/api/v1/clusters/minimal?limit=1&offset=1'`
+returns only `fake-cluster-b`. For the full build and test targets of the server,
+see the [service README](../../README.md).
 
 ## Using a real environment later
 
