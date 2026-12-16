@@ -75,7 +75,7 @@ export const DOCS_CATALOG_V2 = {
   uninstallation: "documentation/installation-and-configuration/install/manual-helm/uninstall",
   fqdnRequirements: "documentation/installation-and-configuration/system-requirements/networking-setup#fqdn-and-dns",
   distributedTraining:
-    "documentation/installation-and-configuration/installation/manual-helm/prerequisites-and-features#distributed-training",
+    "documentation/installation-and-configuration/install/manual-helm/prerequisites-and-features#distributed-training",
   emailNotifications: "documentation/platform-management/settings/general-settings/notifications#email-notifications",
   localUserCreation: "documentation/platform-management/authentication/users#creating-a-local-user",
   authenticationOverview: "documentation/platform-management/authentication/overview",
