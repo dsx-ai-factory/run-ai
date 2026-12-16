@@ -1243,7 +1243,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_time_to_first_token_seconds_bucket_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(time_to_first_token_seconds_bucket) by (pod, namespace, le) or sum(vllm:time_to_first_token_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(time_to_first_token_seconds_bucket) by (pod, namespace, le) or on(pod, namespace) sum(vllm:time_to_first_token_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_time_to_first_token_seconds_sum_per_pod",
@@ -1255,7 +1255,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_e2e_request_latency_seconds_bucket_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(e2e_request_latency_seconds_bucket) by (pod, namespace, le) or sum(vllm:e2e_request_latency_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(e2e_request_latency_seconds_bucket) by (pod, namespace, le) or on(pod, namespace) sum(vllm:e2e_request_latency_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_e2e_request_latency_seconds_sum_per_pod",

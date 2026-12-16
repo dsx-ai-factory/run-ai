@@ -102,3 +102,31 @@ func TestNIMMetricsAggregateMixedBackendsAndEngines(t *testing.T) {
 		},
 	})
 }
+
+func TestNIMHistogramsPreferLegacyBucketsPerPod(t *testing.T) {
+	for _, metric := range []string{"time_to_first_token_seconds", "e2e_request_latency_seconds"} {
+		t.Run(metric, func(t *testing.T) {
+			newTester(t).Test(TestCase{
+				Interval: "1m",
+				Inputs: []Input{
+					{Series: fmt.Sprintf(`%s_bucket{pod="legacy",namespace="project",le="1"}`, metric), Values: "5x3"},
+					{Series: fmt.Sprintf(`%s_bucket{pod="legacy",namespace="project",le="+Inf"}`, metric), Values: "10x3"},
+					{Series: fmt.Sprintf(`vllm:%s_bucket{pod="legacy",namespace="project",le="0.5"}`, metric), Values: "20x3"},
+					{Series: fmt.Sprintf(`vllm:%s_bucket{pod="legacy",namespace="project",le="+Inf"}`, metric), Values: "30x3"},
+					{Series: fmt.Sprintf(`vllm:%s_bucket{pod="vllm",namespace="project",le="0.5"}`, metric), Values: "7x3"},
+					{Series: fmt.Sprintf(`vllm:%s_bucket{pod="vllm",namespace="project",le="+Inf"}`, metric), Values: "8x3"},
+					{Series: `runai_pod_info_enriched_nodepool_unique{pod_name="legacy",pod_namespace="project",pod_uuid="uuid-legacy"}`, Values: "1x3"},
+					{Series: `runai_pod_info_enriched_nodepool_unique{pod_name="vllm",pod_namespace="project",pod_uuid="uuid-vllm"}`, Values: "1x3"},
+				},
+				Tests: []Test{
+					{Expr: fmt.Sprintf(`count(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-legacy"})`, metric), EvalTime: "2m", Samples: []Sample{{Value: 2}}},
+					{Expr: fmt.Sprintf(`sum(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-legacy",le="1"})`, metric), EvalTime: "2m", Samples: []Sample{{Value: 5}}},
+					{Expr: fmt.Sprintf(`sum(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-legacy",le="+Inf"})`, metric), EvalTime: "2m", Samples: []Sample{{Value: 10}}},
+					{Expr: fmt.Sprintf(`sum(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-legacy",le="0.5"})`, metric), EvalTime: "2m"},
+					{Expr: fmt.Sprintf(`sum(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-vllm",le="0.5"})`, metric), EvalTime: "2m", Samples: []Sample{{Value: 7}}},
+					{Expr: fmt.Sprintf(`sum(runai_nim_%s_bucket_per_pod{pod_uuid="uuid-vllm",le="+Inf"})`, metric), EvalTime: "2m", Samples: []Sample{{Value: 8}}},
+				},
+			})
+		})
+	}
+}
