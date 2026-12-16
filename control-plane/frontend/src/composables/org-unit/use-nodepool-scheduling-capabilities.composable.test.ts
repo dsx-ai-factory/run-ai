@@ -142,7 +142,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
   describe("Loading Capabilities", () => {
     it("sets loading to true while fetching", async () => {
       let resolvePromise: (value: NodepoolMinimal[]) => void = () => {};
-      vi.mocked(clusterService.getNodepoolsMinimal).mockImplementation(
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockImplementation(
         () =>
           new Promise((resolve) => {
             resolvePromise = resolve;
@@ -162,7 +162,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
     });
 
     it("correctly identifies cpuQuota capability when present", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -175,7 +175,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
     });
 
     it("correctly identifies when cpuQuota is disabled", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockNodePoolWithOnlyGpuQuota);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithOnlyGpuQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -188,7 +188,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
     });
 
     it("correctly identifies when neither quota is enabled", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockNodePoolWithNeitherQuota);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithNeitherQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -201,7 +201,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
     });
 
     it("returns true if any node pool has the capability", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockMixedNodePools);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockMixedNodePools);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -220,24 +220,24 @@ describe("useNodepoolSchedulingCapabilities", () => {
 
   describe("Caching", () => {
     it("caches capabilities and does not refetch for same cluster", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(1);
 
       // Load again for same cluster
       await vm.loadCapabilities(CLUSTER_ID_1);
       await flushPromises();
 
       // Should not have fetched again
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(1);
     });
 
     it("fetches for different clusters separately", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -246,7 +246,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
       await vm.loadCapabilities(CLUSTER_ID_2);
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(2);
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(2);
       expect(vm.capabilitiesByClusterId[CLUSTER_ID_1]).toBeDefined();
       expect(vm.capabilitiesByClusterId[CLUSTER_ID_2]).toBeDefined();
     });
@@ -259,7 +259,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
   describe("Error Handling", () => {
     it("sets capabilities to false on error", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -274,7 +274,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
 
     it("sets loading to false after error", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -286,7 +286,7 @@ describe("useNodepoolSchedulingCapabilities", () => {
 
     it("shows error notification on failure", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
@@ -303,13 +303,13 @@ describe("useNodepoolSchedulingCapabilities", () => {
 
   describe("API Calls", () => {
     it("calls getNodepoolsMinimal with correct cluster filter", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([]);
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([]);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID_1}`]);
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID_1}`]);
     });
   });
 });

@@ -204,6 +204,31 @@ const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
 );
 
+async function loadProjectRow(loadedPool: Nodepool, projectId: string): Promise<ProjectNodePoolResources | undefined> {
+  const page = await orgUnitService.getProjectNodePoolResources(
+    [
+      filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+      filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+      filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.OrgUnitId, projectId),
+    ],
+    ProjectNodePoolResourcesFilterSortFields.OrgUnitId,
+    "asc",
+    0,
+    1,
+  );
+  return page.nodePoolResources[0];
+}
+
+// A save sends each project's whole GPU, CPU and memory blocks, so it completes them from the rows as saved now:
+// another editor, or a CPU save still in flight, may have changed them since this step loaded.
+async function loadLatestRows(projectIds: string[]): Promise<ProjectNodePoolResources[]> {
+  const loadedPool = pool.value;
+  if (!loadedPool) return [];
+  await orgUnitService.nodePoolResourcesWritesSettled();
+  const latest = await Promise.all(projectIds.map((id) => loadProjectRow(loadedPool, id)));
+  return latest.filter((row): row is ProjectNodePoolResources => !!row);
+}
+
 // The project being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
 // Checked after every completed load, since a reload can replace the pages that held it.
 const currentRow = ref<ProjectNodePoolResources>();
@@ -219,18 +244,8 @@ watch(
       return;
     }
     try {
-      const page = await orgUnitService.getProjectNodePoolResources(
-        [
-          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
-          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
-          filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.OrgUnitId, projectId),
-        ],
-        ProjectNodePoolResourcesFilterSortFields.OrgUnitId,
-        "asc",
-        0,
-        1,
-      );
-      if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
+      const row = await loadProjectRow(loadedPool, projectId);
+      if (request === currentRowRequest) currentRow.value = row;
     } catch {
       if (request === currentRowRequest) currentRow.value = undefined;
     }
@@ -258,6 +273,7 @@ const { draft, saving, isDirty, applyEdit, validationError, message, save, disca
   readOnly: () => props.readOnly,
   canEdit: (id) => canEditDepartment(id) !== false,
   refresh,
+  loadLatestRows,
   batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
   validateDraft: projectsOverDepartmentQuota,
   onSaved: () => emit("saved"),

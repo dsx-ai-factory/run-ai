@@ -164,3 +164,43 @@ describe("orgUnitService batch node pool patches", () => {
     ).rejects.toBeDefined();
   });
 });
+
+describe("orgUnitService node pool resources write order", () => {
+  const firstRequest = { patchRequests: [{ orgUnitId: "p1", nodePoolId: "np1" }] };
+  const secondRequest = { patchRequests: [{ orgUnitId: "p1", nodePoolId: "np2" }] };
+
+  beforeEach(() => {
+    batchPatchProjectsMock.mockReset();
+    batchPatchDepartmentsMock.mockReset();
+    batchPatchDepartmentsMock.mockResolvedValue({ data: {} });
+  });
+
+  it("sends a later write only after the earlier one settled", async () => {
+    let finishFirst: (response: { data: object }) => void = () => undefined;
+    batchPatchProjectsMock
+      .mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
+      .mockResolvedValueOnce({ data: {} });
+
+    const first = orgUnitService.batchPatchProjectNodePoolResources(firstRequest);
+    const second = orgUnitService.batchPatchProjectNodePoolResources(secondRequest);
+    const department = orgUnitService.batchPatchDepartmentNodePoolResources(secondRequest);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(batchPatchProjectsMock).toHaveBeenCalledTimes(1);
+    expect(batchPatchDepartmentsMock).not.toHaveBeenCalled();
+
+    finishFirst({ data: {} });
+    await Promise.all([first, second, department]);
+
+    expect(batchPatchProjectsMock.mock.calls.map(([request]) => request)).toEqual([firstRequest, secondRequest]);
+    expect(batchPatchDepartmentsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the next write after an earlier one failed", async () => {
+    batchPatchProjectsMock.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ data: { failed: [] } });
+
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(firstRequest)).rejects.toBeDefined();
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(secondRequest)).resolves.toEqual({ failed: [] });
+  });
+});

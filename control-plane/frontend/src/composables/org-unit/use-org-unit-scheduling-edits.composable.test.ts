@@ -205,6 +205,50 @@ describe("useOrgUnitSchedulingEdits", () => {
     });
   });
 
+  describe("a project whose CPU quota changed after the rows loaded", () => {
+    const cpuPool = { ...pool, schedulingCapabilities: { ...pool.schedulingCapabilities, cpuQuota: true } } as Nodepool;
+    const rowWithCpu = (cores: number, memory: number): SchedulingRow =>
+      ({
+        ...row("a"),
+        resources: {
+          gpu: { deserved: 0, overQuotaWeight: 2, limit: -1 },
+          cpu: { deserved: cores, limit: -1 },
+          memory: { deserved: memory, limit: -1, units: "MB" },
+        },
+      }) as unknown as SchedulingRow;
+    const sentResources = (options: IOrgUnitSchedulingEditsOptions) =>
+      vi.mocked(options.batchPatch).mock.calls[0][0].patchRequests?.[0].resources;
+
+    it("sends the CPU and memory quotas as saved now with a GPU edit", async () => {
+      const loadLatestRows = vi.fn().mockResolvedValue([rowWithCpu(6000, 12288)]);
+      const { edits, options } = setup(
+        { entity: EOrgUnitSchedulingEntity.Project, pool: ref(cpuPool), loadLatestRows },
+        [rowWithCpu(4000, 8192)],
+      );
+      edits.applyEdit({ id: "a", limit: 0 });
+
+      await edits.save();
+
+      expect(loadLatestRows).toHaveBeenCalledWith(["a"]);
+      expect(sentResources(options)?.cpu?.deserved).toBe(6000);
+      expect(sentResources(options)?.memory?.deserved).toBe(12288);
+    });
+
+    it("sends nothing when the latest rows can't be read", async () => {
+      const loadLatestRows = vi.fn().mockRejectedValue(new Error("unavailable"));
+      const { edits, options } = setup(
+        { entity: EOrgUnitSchedulingEntity.Project, pool: ref(cpuPool), loadLatestRows },
+        [rowWithCpu(4000, 8192)],
+      );
+      edits.applyEdit({ id: "a", limit: 0 });
+
+      await expect(edits.save()).rejects.toThrow("unavailable");
+
+      expect(options.batchPatch).not.toHaveBeenCalled();
+      expect(edits.isDirty.value).toBe(true);
+    });
+  });
+
   it("sends only the edited fields of a department", async () => {
     const { edits, options } = setup();
     edits.applyEdit({ id: "a", quota: 3 });

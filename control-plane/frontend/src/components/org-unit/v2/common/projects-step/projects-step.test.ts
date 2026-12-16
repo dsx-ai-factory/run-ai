@@ -47,6 +47,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     sumDepartmentNodePoolResources: vi.fn(),
     batchPatchProjectNodePoolResources: vi.fn(),
     getProjectNodePoolResources: vi.fn(),
+    nodePoolResourcesWritesSettled: vi.fn(() => Promise.resolve()),
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({
@@ -133,6 +134,9 @@ describe("ProjectsStep", () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] } as never);
+    vi.mocked(orgUnitService.getProjectNodePoolResources)
+      .mockReset()
+      .mockResolvedValue({ nodePoolResources: [] } as never);
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ ranks: [{ weightsSum: 4 }, { weightsSum: 8 }] } as never);
@@ -278,6 +282,22 @@ describe("ProjectsStep", () => {
       expect(wrapper.text()).toContain("Total node pool capacity");
       expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
     });
+  });
+
+  it("completes a save from the edited project's row as saved now", async () => {
+    await mountStep();
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+      nodePoolResources: [{ ...row("p-1", 2), resources: { gpu: { deserved: 2, limit: 6 } } }],
+    } as never);
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await flushPromises();
+
+    await step().save();
+
+    expect(orgUnitService.nodePoolResourcesWritesSettled).toHaveBeenCalled();
+    expect(vi.mocked(orgUnitService.getProjectNodePoolResources).mock.calls.at(-1)?.[0]).toContain("orgUnitId==p-1");
+    const [[request]] = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls;
+    expect(request.patchRequests?.[0].resources?.gpu).toEqual({ deserved: 4, limit: 6 });
   });
 
   it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {

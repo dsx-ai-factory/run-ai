@@ -227,6 +227,42 @@ describe("RunaiPageActions", () => {
 
       expect(emittedSinceOpen(emittedBeforeOpen)).toEqual([[{ ...filters, displayedColumns: picked }]]);
     });
+
+    describe("when a saved column becomes available while the picker is open", () => {
+      const openBeforeLateColumnLoads = async (): Promise<number> => {
+        runaiPageActionsCmp.unmount();
+        factory({
+          filters,
+          columns: runaiPageActionsMocks.columns.filter((col) => col.name !== LATE_COLUMN),
+        });
+        return await openPicker();
+      };
+      const selectedColumns = () => (runaiPageActionsCmp.vm as unknown as { selectedColumns: string[] }).selectedColumns;
+
+      it("selects it and saves nothing when the picker closes unchanged", async () => {
+        const emittedBeforeOpen = await openBeforeLateColumnLoads();
+
+        await runaiPageActionsCmp.setProps({ columns: runaiPageActionsMocks.columns });
+        await columnsMenu().vm.$emit("before-hide");
+
+        expect(selectedColumns()).toEqual(columnNames);
+        expect(emittedSinceOpen(emittedBeforeOpen)).toEqual([]);
+      });
+
+      it("keeps it next to the columns the user picked", async () => {
+        const emittedBeforeOpen = await openBeforeLateColumnLoads();
+        const picked = columnNames.filter((name) => name !== "image" && name !== LATE_COLUMN);
+
+        (
+          runaiPageActionsCmp.vm as unknown as { updateSelectedColumns: (names: string[]) => void }
+        ).updateSelectedColumns(picked);
+        await runaiPageActionsCmp.setProps({ columns: runaiPageActionsMocks.columns });
+        await columnsMenu().vm.$emit("before-hide");
+
+        const expected = columnNames.filter((name) => name !== "image");
+        expect(emittedSinceOpen(emittedBeforeOpen)).toEqual([[{ ...filters, displayedColumns: expected }]]);
+      });
+    });
   });
 
   describe("emits behavior", () => {
