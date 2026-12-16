@@ -11,7 +11,10 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 )
 
-func (fc *FieldsComposer) ComposeWorkflowWrapperImage(target any, setter FnStringSetter, cookie any) func() *workloadsApi.Error {
+// ComposeWorkflowWrapper composes the workflow wrapper that runs a task's command, with the image that the cluster
+// reports and the wrapper's options for the task's exit codes.
+func (fc *FieldsComposer) ComposeWorkflowWrapper(exitCodeOptions []string, target any, setter FnWorkflowWrapperSetter, cookie any,
+) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if fc.ClusterStorageConfig == nil {
 			return ErrClusterValueMissing("workflowWrapperImage")
@@ -20,6 +23,6 @@ func (fc *FieldsComposer) ComposeWorkflowWrapperImage(target any, setter FnStrin
 		if strings.TrimSpace(image) == "" {
 			return ErrClusterValueMissing("workflowWrapperImage")
 		}
-		return fc.ComposeImage(&image, target, setter, cookie)()
+		return setter(&WorkflowWrapperInfo{Image: image, ExitCodeOptions: exitCodeOptions}, target, cookie)
 	}
 }
