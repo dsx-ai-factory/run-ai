@@ -161,8 +161,11 @@ const {
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
 
-// Unknown capacity reads as Unlimited, so don't show that while the pool is still loading it.
-const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
+// A missing capacity reads as Unlimited and a missing department row as Unknown, so show neither while they load.
+const isCapacityLoading = computed(
+  () =>
+    (loading.value && (resources.value?.gpus == null || !currentDepartmentValues.value)) || isCurrentRowLoading.value,
+);
 // Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
 const capacityLabel = computed(() => {
   if (resources.value?.gpus != null) return String(resources.value.gpus);
@@ -226,6 +229,7 @@ const savedDraft = computed<SchedulingDraft>(() =>
 // Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
 // access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
+const isCurrentRowLoading = ref(false);
 let currentRowRequest = 0;
 watch(
   [pool, loading],
@@ -234,8 +238,10 @@ watch(
     const request = ++currentRowRequest;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
+      isCurrentRowLoading.value = false;
       return;
     }
+    isCurrentRowLoading.value = true;
     try {
       const page = await orgUnitService.getDepartmentNodePoolResources(
         [
@@ -251,6 +257,8 @@ watch(
       if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
     } catch {
       if (request === currentRowRequest) currentRow.value = undefined;
+    } finally {
+      if (request === currentRowRequest) isCurrentRowLoading.value = false;
     }
   },
   { immediate: true },

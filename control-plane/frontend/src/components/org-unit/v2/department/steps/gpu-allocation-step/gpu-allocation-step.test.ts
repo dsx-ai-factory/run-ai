@@ -216,6 +216,31 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
   });
 
+  it("shows a placeholder, not Unknown, while the department's row loads", async () => {
+    setData({ baselineRows: ref([]), loading: ref(true) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unknown");
+  });
+
+  it("shows a placeholder while the department's row is fetched from beyond the loaded pages", async () => {
+    let resolveRow: (value: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (resolveRow = resolve)) as never,
+    );
+    setData({ baselineRows: ref([row("dep-2", 2)]) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+
+    resolveRow({ nodePoolResources: [row(DEPARTMENT_ID, 7)] });
+    await flushPromises();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(false);
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("7/16");
+  });
+
   it("reports the department's values as they're edited", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9, rank: "High" });
