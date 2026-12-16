@@ -1,4 +1,5 @@
-{{- if and .Values.traefik.enabled .Values.global.networkPolicy.enabled }}
+{{- $networkPolicyEnabled := (.Values.global.networkPolicy).enabled -}}
+{{- if and .Values.traefik.enabled (or (not (kindIs "bool" $networkPolicyEnabled)) $networkPolicyEnabled) }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
