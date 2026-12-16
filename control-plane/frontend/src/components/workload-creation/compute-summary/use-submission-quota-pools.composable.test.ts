@@ -158,15 +158,20 @@ describe("submission quota pools", () => {
   );
 
   it("distinguishes unavailable metadata, a CPU-only pool and an unknown scheduling mode", async () => {
+    const cpuOnly = pool("cpu-only");
+    delete cpuOnly.gpuTypes;
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
       { ...pool("guaranteed"), schedulingCapabilities: undefined },
-      { ...pool("empty"), gpuTypes: undefined },
+      cpuOnly,
     ]);
-    const state = setup(project);
-    state.names.value = ["guaranteed", "empty", "missing"];
+    const state = setup({
+      ...project,
+      resources: [...project.resources, { nodePool: { id: cpuOnly.id }, gpu: { deserved: 0 } }],
+    } as Project);
+    state.names.value = ["guaranteed", cpuOnly.name, "missing"];
     await flushPromises();
     expect(state.pools.value[0].guaranteed).toBeUndefined();
-    expect(state.pools.value[1].gpuTypes).toEqual([]);
+    expect(state.pools.value[1]).toMatchObject({ guaranteed: 0, gpuTypes: [] });
     expect(state.pools.value[2].gpuTypes).toBeUndefined();
     expect(state.pools.value[2].guaranteed).toBeUndefined();
   });
