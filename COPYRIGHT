@@ -20501,6 +20501,7 @@ Components:
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
   github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
@@ -26533,6 +26534,7 @@ This product includes software developed at CoreOS, Inc.
 NOTICE of github.com/go-openapi/go-yaml
 Components:
   github.com/go-openapi/go-yaml v0.0.6
+  github.com/go-openapi/go-yaml v0.0.7
 
 Copyright 2026 go-swagger maintainers
 
