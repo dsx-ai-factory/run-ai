@@ -8,6 +8,7 @@ import type { VueWrapper } from "@vue/test-utils";
 import ClusterVersionSection from "./cluster-version-section.vue";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Quasar } from "quasar";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 
 describe("cluster-version-section.vue", () => {
   let clusterVersionSectionCmp: VueWrapper<InstanceType<typeof ClusterVersionSection>>;
@@ -62,5 +63,32 @@ describe("cluster-version-section.vue", () => {
   test("sets sectionInvalid to false when modelValue is not empty", async () => {
     await clusterVersionSectionCmp.setProps({ modelValue: "2.8" });
     expect(clusterVersionSectionCmp.vm.sectionInvalid).toBe(false);
+  });
+});
+
+describe("cluster-version-section.vue installation type", () => {
+  function mountWith(props: Record<string, unknown>) {
+    return mount(ClusterVersionSection, {
+      global: { plugins: [Quasar] },
+      props: { allowedVersions: ["3.1"], modelValue: "3.1", ...props },
+    });
+  }
+
+  test("does not render the installation type when the version doesn't support the guided installer", () => {
+    expect(mountWith({ showInstallationType: false }).find('[aid="installation-type-section"]').exists()).toBe(false);
+  });
+
+  test("renders Guided (recommended) and Manual Helm with tooltips and emits the selected type", async () => {
+    const wrapper = mountWith({ showInstallationType: true, installationType: ClusterInstallationTypeEnum.Installer });
+    const section = wrapper.find('[aid="installation-type-section"]');
+
+    expect(section.text()).toContain("Installation type");
+    expect(section.text()).toContain("Guided (recommended)");
+    expect(section.text()).toContain("Manual Helm");
+
+    await wrapper
+      .findComponent({ name: "runai-radio-options" })
+      .vm.$emit("update:model-value", ClusterInstallationTypeEnum.Helm);
+    expect(wrapper.emitted("update:installation-type")).toEqual([[ClusterInstallationTypeEnum.Helm]]);
   });
 });

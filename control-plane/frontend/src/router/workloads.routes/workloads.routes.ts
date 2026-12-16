@@ -4,18 +4,9 @@
  */
 
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
-import type { NavigationGuardNext, RouteLocationNormalized, RunaiRouteRecord } from "vue-router";
+import type { RunaiRouteRecord } from "vue-router";
 import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
 import { EMenuSubjectNames } from "@/components/infra/runai-layout/routes-model/routes-model";
-import { useSettingStore } from "@/stores/setting.store";
-
-function requireYamlSubmission(_: RouteLocationNormalized, __: RouteLocationNormalized, next: NavigationGuardNext) {
-  if (!useSettingStore().isYamlSubmissionEnabled) {
-    next({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
-    return;
-  }
-  next();
-}
 
 export const workloadRoutes: RunaiRouteRecord = {
   path: "/workloads",
@@ -61,7 +52,6 @@ export const workloadRoutes: RunaiRouteRecord = {
         minPermittedActions: [Action.Create],
         parentSubject: EMenuSubjectNames.WORKLOADS_MANAGER,
       },
-      beforeEnter: requireYamlSubmission,
     },
     {
       path: "update/yaml/:id",
@@ -77,7 +67,6 @@ export const workloadRoutes: RunaiRouteRecord = {
         minPermittedActions: [Action.Update],
         parentSubject: EMenuSubjectNames.WORKLOADS_MANAGER,
       },
-      beforeEnter: requireYamlSubmission,
     },
     {
       path: ":workloadId/structure",
