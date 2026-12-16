@@ -13,6 +13,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/config/advanced/http_listener/encryption"
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/config/basic/route"
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/listen"
+	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/postgres"
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/postgres/configprovider"
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/internal/sinks"
 	"github.com/stretchr/testify/assert"
@@ -245,4 +246,26 @@ func TestFetchListener_ListenerExist(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, listenerId, listener.ListenerId)
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestCreateDsn_HostnameHost(t *testing.T) {
+	assertDsnHost(t, "db", "db:5432")
+}
+
+func TestCreateDsn_IPv4Host(t *testing.T) {
+	assertDsnHost(t, "10.0.0.5", "10.0.0.5:5432")
+}
+
+func TestCreateDsn_IPv6Host(t *testing.T) {
+	assertDsnHost(t, "2600:1f18::5", "[2600:1f18::5]:5432")
+}
+
+func TestCreateDsn_BracketedIPv6Host(t *testing.T) {
+	assertDsnHost(t, "[2600:1f18::5]", "[2600:1f18::5]:5432")
+}
+
+func assertDsnHost(t *testing.T, host, want string) {
+	t.Helper()
+	dsn := configprovider.CreateDsn(&postgres.DataBaseConfig{Host: host, Port: "5432", Database: "notifications", SslMode: "disable"})
+	require.Equal(t, want, dsn.Host)
 }
