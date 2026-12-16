@@ -205,7 +205,9 @@ describe("project quota warnings", () => {
       for (const limit of [4, 5, 5.5]) {
         const pending = warning(spec, { allocated: 5, limit });
         expect(pending).toContain("will remain pending");
-        expect(pending).not.toMatch(/set the workload as preemptible|may be pending or preempted|up to/i);
+        expect(pending).not.toMatch(/set the workload as preemptible|may be pending or preempted/i);
+        if (limit === 4 && preemptibility === Preemptibility.NonPreemptible) expect(pending).toContain("up to 0 GPUs");
+        else expect(pending).not.toContain("up to");
       }
       const recovered = warning(spec, { allocated: 5, limit: 6 });
       expect(recovered?.toLowerCase()).toContain(
@@ -281,6 +283,33 @@ describe("project quota warnings", () => {
     const message = warning(spec, { guaranteed: 1, allocated: 2 });
     expect(message).toContain("Maximum replicas exceed");
     expect(message).not.toContain("up to");
+  });
+
+  it.each([1, 5])("keeps the capped inference wording when usage exceeds the guarantee and max is %i", (maxReplicas) => {
+    const spec = { ...request, ...nonPreemptible, autoscaling: { minReplicas: 1, maxReplicas } };
+    expect(warning(spec, { allocated: 5, limit: 4 })).toBe(
+      "Requested GPUs exceed the project quota. Non-preemptible workloads can't use over-quota GPUs and will remain pending. To stay within quota, enter up to 0 GPUs.",
+    );
+    expect(warning({ ...request, ...nonPreemptible }, { allocated: 5, limit: 4 })).toBe(
+      "Requested GPUs exceed the project quota. The workload will remain pending.",
+    );
+  });
+
+  it("uses the capped non-preemptible replica wording and the current replica or GPU budget", () => {
+    const spec = (minReplicas: number) => ({
+      ...single,
+      ...nonPreemptible,
+      autoscaling: { minReplicas, maxReplicas: 6 },
+    });
+    for (const allocated of [1, 2]) {
+      const quota = { allocated, limit: 4 };
+      expect(warning(spec(1), quota)).toBe(
+        `Maximum replicas exceed the project GPU quota. Non-preemptible workloads can't use over-quota GPUs, so additional replicas will remain pending. To stay within quota, enter up to ${4 - allocated} replicas or set the workload as preemptible.`,
+      );
+      expect(warning(spec(4), quota)).toBe(
+        `Minimum replicas exceed the project GPU quota. Non-preemptible workloads can't use over-quota GPUs, so the workload will remain pending. To stay within quota, reduce minimum replicas or GPUs per replica (up to ${4 - allocated} GPUs in total).`,
+      );
+    }
   });
 
   it("allows a fractional request exactly at the project limit despite floating point noise", () => {

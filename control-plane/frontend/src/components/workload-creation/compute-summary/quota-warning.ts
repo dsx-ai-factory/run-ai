@@ -98,19 +98,25 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
   // A suggested upper bound must fit. Rounding 0.499989 to 0.5 would repeat the warning.
   // With unknown usage, the guarantee is an upper bound, not a safe budget.
   const maxSuggested = quota.inUse == null ? 0 : Math.floor((available + GPU_TOLERANCE) * 1e6) / 1e6;
-  const amount = formatGpu(maxSuggested, 6);
+  const amount = formatGpu(Math.max(0, maxSuggested), 6);
   const budget = `${amount} ${amount === "1" ? "GPU" : "GPUs"}`;
   const unit = scaling === "workers" ? "pod" : "replica";
 
-  function recommendation(remedy: string) {
+  // The capped inference copy has its own guidance, independent of whether changing priority can help.
+  const cappedInference = nonPreemptible && !quota.overQuotaAllowed && groups[0].unit === "replica" && !groups[0].role;
+  if (cappedInference && quota.inUse != null && exceedsGpu(quota.inUse, quota.guaranteed))
+    return `Requested GPUs exceed the project quota. ${restriction} and will remain pending. To stay within quota, enter up to ${budget}.`;
+
+  function recommendation(remedy: string, suggestPreemptible = canSwitch) {
     if (maxSuggested <= 0) return canSwitch ? " Set the workload as preemptible." : "";
-    return ` To stay within quota, ${remedy}${canSwitch ? " or set the workload as preemptible" : ""}.`;
+    return ` To stay within quota, ${remedy}${suggestPreemptible ? " or set the workload as preemptible" : ""}.`;
   }
 
   if (scaling) {
+    const explainRestriction = restrictedByPreemptibility || cappedInference;
     if (minimumExceeded) {
       const start = scaling === "workers" && nonPreemptible && !quota.overQuotaAllowed ? "starts" : "will start";
-      const reason = restrictedByPreemptibility
+      const reason = explainRestriction
         ? `${restriction}, so the workload will remain pending.`
         : `The workload ${start} only when all minimum ${scaling} fit, and ${outcome}.`;
       const remedy = `reduce minimum ${scaling} or GPUs per ${unit} (up to ${budget} in total)`;
@@ -120,14 +126,14 @@ export function quotaWarning(estimate: TComputeEstimate, allowPreemptible: boole
     if (perPod) {
       const fixed = min.high - groups[0].min * perPod;
       const count = Math.floor((available - fixed) / perPod + GPU_TOLERANCE);
-      const reason = restrictedByPreemptibility
+      const reason = explainRestriction
         ? `${restriction}, so additional ${scaling} will remain pending.`
         : `Additional ${scaling} ${outcome}.`;
       const remedy =
         count > 0
           ? `enter up to ${count} ${count === 1 ? scaling.slice(0, -1) : scaling}`
           : `reduce GPUs per ${unit} (up to ${budget} in total)`;
-      return `Maximum ${scaling} exceed the project GPU quota. ${scaleLimit ?? reason}${recommendation(remedy)}`;
+      return `Maximum ${scaling} exceed the project GPU quota. ${scaleLimit ?? reason}${recommendation(remedy, canSwitch || (cappedInference && count > 0))}`;
     }
   }
 
