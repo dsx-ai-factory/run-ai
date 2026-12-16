@@ -829,6 +829,7 @@ for (const viewport of gpuParityViewports) {
                     await mockPoolInventory(page, pools, names);
                     await openTraining(true);
                     await selectGpuModel(page, 'A100');
+                    await setDevices(page, 1);
                     const rows = page
                         .getByRole('table', { name: 'Node pool scheduling priority' })
                         .locator('tbody tr td:nth-child(2)');
