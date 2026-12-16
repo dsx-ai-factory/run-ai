@@ -923,6 +923,11 @@ watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
 // Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again. A save
 // that closes sets it only when all of it is saved, right before the page navigates.
 const leaveApproved = ref(false);
+const hasUnsavedEdits = (): boolean =>
+  unsavedGuard.isAnyStepDirty.value ||
+  isScopeNameDirty.value ||
+  isNodePoolOrderDirty.value ||
+  hasUnsavedAdministrators.value;
 const isSameProjectRoute = (to: RouteLocationNormalized): boolean =>
   to.name === PROJECT_ROUTE_NAMES.PROJECT_EDIT && !!projectId.value && to.params.id === projectId.value;
 
@@ -933,8 +938,11 @@ onBeforeRouteLeave(async (to) => {
   if (submittingAction.value || props.isProjectSubmitting) return false;
   return await requestToLeave();
 });
+// Starting a guide changes only the `t` query, which remounts the form and would drop a new project's draft.
 onBeforeRouteUpdate(async (to, from) => {
-  if (to.params.id === from.params.id || leaveApproved.value || props.readOnly) return true;
+  const isSameProject = to.params.id === from.params.id;
+  if ((isSameProject && to.query.t === from.query.t) || leaveApproved.value || props.readOnly) return true;
+  if (isSameProject && !hasUnsavedEdits()) return true;
   return await requestToLeave();
 });
 

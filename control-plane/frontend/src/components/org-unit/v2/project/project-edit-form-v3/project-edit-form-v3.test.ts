@@ -52,6 +52,9 @@ const routeMocks = vi.hoisted(() => ({
   replace: vi.fn(),
   name: "project-new",
   leave: undefined as ((to: { name?: string; params: Record<string, string> }) => Promise<boolean>) | undefined,
+  update: undefined as
+    | ((to: Record<string, Record<string, string>>, from: Record<string, Record<string, string>>) => Promise<boolean>)
+    | undefined,
 }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mockRouteQuery, params: {}, name: routeMocks.name, meta: {} }),
@@ -59,7 +62,9 @@ vi.mock("vue-router", () => ({
   onBeforeRouteLeave: (guard: typeof routeMocks.leave) => {
     routeMocks.leave = guard;
   },
-  onBeforeRouteUpdate: vi.fn(),
+  onBeforeRouteUpdate: (guard: typeof routeMocks.update) => {
+    routeMocks.update = guard;
+  },
 }));
 
 const leaveRequest = vi.hoisted(() => vi.fn());
@@ -363,6 +368,42 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(wrapper.emitted("on-save")).toHaveLength(1);
+    });
+  });
+
+  describe("starting the guide from the Help menu", () => {
+    const newRoute = (t: string) => ({ params: {}, query: { t } });
+
+    beforeEach(() => {
+      leaveRequest.mockReset().mockResolvedValue(false);
+    });
+
+    it("asks before the form is rebuilt over a typed draft", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+      await flushPromises();
+
+      await expect(routeMocks.update?.(newRoute("2"), newRoute("1"))).resolves.toBe(false);
+      expect(leaveRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't ask when nothing was typed", async () => {
+      mountForm();
+      await flushPromises();
+
+      await expect(routeMocks.update?.(newRoute("2"), newRoute("1"))).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
+    });
+
+    it("doesn't ask for a change that keeps the same form", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+      await flushPromises();
+
+      await expect(routeMocks.update?.(newRoute("1"), newRoute("1"))).resolves.toBe(true);
+      expect(leaveRequest).not.toHaveBeenCalled();
     });
   });
 
