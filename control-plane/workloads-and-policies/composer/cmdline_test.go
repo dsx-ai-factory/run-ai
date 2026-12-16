@@ -103,6 +103,13 @@ var _ = Describe("CommandLine tests", func() {
 			Expect(args).To(Equal([]string{"command", "arg1", `\arg2`}))
 		})
 
+		It("should reject backslash-escaped apostrophes inside single quotes", func() {
+			args, err := ParseCommandLine(`command 'it\'s'`)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("unclosed quote"))
+			Expect(args).To(BeEmpty())
+		})
+
 		DescribeTable("preserves shell quoting of backslashes",
 			func(cmd string, expected []string) {
 				args, err := ParseCommandLine(cmd)

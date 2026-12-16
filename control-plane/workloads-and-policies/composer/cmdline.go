@@ -50,13 +50,15 @@ func ParseCommandLine(origin string) ([]string, error) {
 		if c == '\\' {
 			// Single quotes preserve every backslash. In double quotes, only
 			// shell-special characters can be escaped.
-			if state == StateQuotes && (quote == "'" ||
-				(quote == `"` && (i+1 == command.RuneCount() ||
-					!isDoubleQuoteEscape(command.At(i+1))))) {
+			if state == StateQuotes && quote == "'" {
 				current += string(c)
-			} else {
-				escapeNext = true
+				continue
 			}
+			if state == StateQuotes && (i+1 == command.RuneCount() || !isDoubleQuoteEscape(command.At(i+1))) {
+				current += string(c)
+				continue
+			}
+			escapeNext = true
 			continue
 		}
 
