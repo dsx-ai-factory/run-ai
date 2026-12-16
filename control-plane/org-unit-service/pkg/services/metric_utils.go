@@ -372,30 +372,27 @@ func getFilterForString(str *string) []string {
 func ValidateMinClusterVersionForMetrics(ctx context.Context, clusterId uuid.UUID, metricTypes []api.OrgUnitMetricType,
 	clusterClient cluster_service_client.IClusterExternalClient,
 ) error {
-	var minVersionToValidate string
-	var metricOfInterest string
+	var clusterVersion string
 	for _, metricType := range metricTypes {
 		minVersion, ok := metricsOnlySupportedFromVersion[metricType]
 		if !ok {
 			continue
 		}
 
-		if minVersionToValidate == "" || minVersion < minVersionToValidate {
-			minVersionToValidate = minVersion
-			metricOfInterest = string(metricType)
+		if clusterVersion == "" {
+			var err error
+			clusterVersion, err = GetClusterVersion(ctx, clusterId, clusterClient)
+			if err != nil {
+				return err
+			}
+		}
+
+		if err := validateMetricsSupported(clusterVersion, minVersion, string(metricType)); err != nil {
+			return err
 		}
 	}
 
-	if minVersionToValidate == "" {
-		return nil
-	}
-
-	clusterVersion, err := GetClusterVersion(ctx, clusterId, clusterClient)
-	if err != nil {
-		return err
-	}
-
-	return validateMetricsSupported(clusterVersion, minVersionToValidate, metricOfInterest)
+	return nil
 }
 
 func ValidateMinClusterVersionForRankingMetric(
