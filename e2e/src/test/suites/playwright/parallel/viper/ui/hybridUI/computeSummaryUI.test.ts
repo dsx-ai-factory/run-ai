@@ -59,6 +59,40 @@ for (const viewport of gpuParityViewports) {
                 await field.press('Tab');
             }
 
+            async function checkSummaryScroll(
+                page: Page,
+                width: number,
+                height: number,
+                sticky: boolean
+            ): Promise<void> {
+                await page.setViewportSize({ width, height });
+                const frame = page.locator('.app-main .scroll').first();
+                const summary = page.locator('[aid=compute-summary]');
+                const panel = page.locator('.summary-panel, .panel-right').filter({ has: summary });
+                const header = page.locator('.runai-header');
+                await frame.evaluate((el) => el.scrollTo(0, 0));
+                await expect.poll(() => frame.evaluate((el) => el.scrollTop)).toBe(0);
+                const initialTop = await summary.evaluate((el) => el.getBoundingClientRect().top);
+                expect(initialTop).toBeGreaterThanOrEqual(
+                    await header.evaluate((el) => el.getBoundingClientRect().bottom)
+                );
+                for (const container of [panel, summary]) {
+                    const overflow = await container.evaluate((el) => el.scrollHeight - el.clientHeight);
+                    expect(overflow).toBeLessThanOrEqual(1);
+                }
+
+                // Stay away from the footer, where even a sticky panel reaches the end of its container.
+                const distance = await frame.evaluate((el) => {
+                    const top = Math.min(200, (el.scrollHeight - el.clientHeight) / 2);
+                    el.scrollTo(0, top);
+                    return el.scrollTop;
+                });
+                expect(distance).toBeGreaterThan(0);
+                await expect
+                    .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
+                    .toBeCloseTo(initialTop - (sticky ? 0 : distance), 0);
+            }
+
             test('changing node pools counts only guaranteed quota and warns without blocking submission', async ({
                 page,
                 openTraining
@@ -88,8 +122,12 @@ for (const viewport of gpuParityViewports) {
                 await expect(warning).toHaveText(overQuotaWarning(2));
                 await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
                 const submit = page.getByRole('button', { name: /^Create training$/i });
+                // Stacked summaries may pin only when they use at most 32% of the viewport.
+                await checkSummaryScroll(page, 900, 1800, true);
+                await checkSummaryScroll(page, 900, 900, false);
+                await page.setViewportSize(viewport);
                 await submit.scrollIntoViewIfNeeded();
-                await expect(page.locator('[aid=compute-summary]')).toBeInViewport();
+                await expect(submit).toBeInViewport();
                 const request = await captureBlockedWorkloadSubmission(
                     page,
                     '/api/v1/workloads/trainings',
@@ -405,38 +443,23 @@ for (const viewport of gpuParityViewports) {
                     'Requested GPUs exceed the project quota. The workload will be scheduled only when all its pods fit, and may be pending or preempted. To stay within quota, reduce workers or GPUs per pod (up to 2 GPUs in total).'
                 );
                 const header = page.locator('.runai-header');
-                const summary = page.locator('[aid=compute-summary]');
-                const frame = page.locator('.app-main .scroll').first();
-                await frame.evaluate((el) => el.scrollTo(0, 0));
                 await expect(header).toBeVisible();
-                const initialTop = await summary.evaluate((el) => el.getBoundingClientRect().top);
-                expect(initialTop).toBeGreaterThanOrEqual(
-                    await header.evaluate((el) => el.getBoundingClientRect().bottom)
-                );
-                await frame.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-                await expect.poll(() => frame.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-                await expect
-                    .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
-                    .toBe(initialTop);
+                await checkSummaryScroll(page, 1440, 620, false);
+                await checkSummaryScroll(page, 1440, 1280, true);
 
                 const input = page.locator('[aid=gpu-request-input]');
                 await input.click();
-                // A 1440 × 900 display at 200% zoom uses this CSS viewport.
+                // Tab immediately after zooming to exercise the switch to a stacked layout.
                 await page.setViewportSize({ width: 720, height: 450 });
                 await page.keyboard.press('Tab');
                 await expect(input).not.toBeFocused();
+                await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 });
                 await page.keyboard.press('Shift+Tab');
                 await expect(input).toBeFocused();
                 await expect(input).toBeInViewport({ ratio: 1 });
-                await expect(summary).toBeInViewport({ ratio: 1 });
-                await expect
-                    .poll(() => summary.evaluate((el) => el.getBoundingClientRect().top))
-                    .toBeGreaterThanOrEqual(await header.evaluate((el) => el.getBoundingClientRect().bottom));
                 await expect
                     .poll(() => input.evaluate((el) => el.getBoundingClientRect().top))
-                    .toBeGreaterThanOrEqual(
-                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
-                    );
+                    .toBeGreaterThanOrEqual(await header.evaluate((el) => el.getBoundingClientRect().bottom));
                 await expect
                     .poll(() =>
                         input.evaluate((el) => {
@@ -458,9 +481,8 @@ for (const viewport of gpuParityViewports) {
                 await expect(input).not.toBeFocused();
                 await expect
                     .poll(() => message.evaluate((el) => el.getBoundingClientRect().top))
-                    .toBeGreaterThanOrEqual(
-                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
-                    );
+                    .toBeGreaterThanOrEqual(await header.evaluate((el) => el.getBoundingClientRect().bottom));
+                await expect(message).toBeInViewport({ ratio: 1 });
                 await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 });
 
                 // Validation focuses the invalid input from the bottom of the form.
@@ -472,9 +494,7 @@ for (const viewport of gpuParityViewports) {
                 await expect(message).toBeInViewport({ ratio: 1 });
                 await expect
                     .poll(() => input.evaluate((el) => el.getBoundingClientRect().top))
-                    .toBeGreaterThanOrEqual(
-                        await summary.evaluate((el) => el.getBoundingClientRect().bottom)
-                    );
+                    .toBeGreaterThanOrEqual(await header.evaluate((el) => el.getBoundingClientRect().bottom));
             });
 
             test('elastic workers recalculate without losing the fixed worker request', async ({

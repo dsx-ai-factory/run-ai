@@ -156,9 +156,7 @@ const formula = computed(() => {
 
 <style lang="scss" scoped>
 .compute-summary {
-  overflow: auto;
   overflow-wrap: anywhere;
-  scrollbar-width: thin;
   border-radius: inherit;
 }
 h2,
