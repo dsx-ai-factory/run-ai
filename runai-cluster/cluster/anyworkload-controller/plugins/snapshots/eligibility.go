@@ -36,6 +36,8 @@ const (
 	profileFiles = "files"
 	// profileVLLM is vLLM's own checkpoint routes and prepare flag.
 	profileVLLM = "vllm"
+	// profileCustom is the signals and capture args the workload names itself.
+	profileCustom = "custom"
 )
 
 // profile is what a workload names in profileAnnotation. It reads its own
@@ -49,8 +51,9 @@ type profile interface {
 
 // profileByName are the ones a workload can name.
 var profileByName = map[string]profile{
-	profileFiles: profiles.Files{},
-	profileVLLM:  profiles.Vllm{},
+	profileFiles:  profiles.Files{},
+	profileVLLM:   profiles.Vllm{},
+	profileCustom: profiles.Custom{},
 }
 
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.

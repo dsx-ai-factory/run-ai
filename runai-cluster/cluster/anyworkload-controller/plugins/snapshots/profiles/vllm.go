@@ -8,16 +8,11 @@ package profiles
 import (
 	"fmt"
 	"math"
-	"slices"
-	"strings"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	"k8s.io/apimachinery/pkg/util/version"
 )
-
-const supportedFrom = "0.3.0"
 
 // SignalPortAnnotation is the port of the engine's checkpoint routes: a number,
 // or the name of one of the container's ports. Unset, it is the container's
@@ -40,28 +35,7 @@ type Vllm struct{}
 // crosses that release. The port is not checked here, but against a replica's
 // container, which only a capture has.
 func (Vllm) Validate(annotations map[string]string, installedSnapshot string) error {
-	if installedSnapshot != "" && installedSnapshotBefore(installedSnapshot) {
-		return fmt.Errorf("vLLM profile needs Snapshot %s or later, and %s is installed",
-			supportedFrom, installedSnapshot)
-	}
-	return nil
-}
-
-// unreleasedBuild is how Snapshot versions what it builds between releases,
-// from main or a branch, whatever release the build follows.
-const unreleasedBuild = "v0.0.0-"
-
-// installedSnapshotBefore is false for what tells nothing: no version, not a
-// version, or an unreleased build.
-func installedSnapshotBefore(installedSnapshot string) bool {
-	if strings.HasPrefix(installedSnapshot, unreleasedBuild) {
-		return false
-	}
-	installed, err := version.ParseSemantic(installedSnapshot)
-	if err != nil {
-		return false
-	}
-	return installed.LessThan(version.MustParseSemantic(supportedFrom))
+	return checkSnapshotVersion("vLLM", installedSnapshot, release030)
 }
 
 // Enrich has the capture pod's engine prepare for a checkpoint as soon as it
@@ -74,24 +48,11 @@ func (Vllm) Enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[st
 	if err != nil {
 		return err
 	}
-	// On the capture pod only: a replica started with it would wait, prepared,
-	// for a resume call that nothing sends.
-	container.Args = append(container.Args, prepareOnStartupArg)
-	snapshotJob.Spec.PodSnapshotTemplate.Containers = []snapshotv1alpha1.ContainerSnapshotConfig{{
-		Name: container.Name,
-		CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
-			CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
-				HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: checkpointStatusPath, Port: port},
-			},
-		},
-		Lifecycle: &snapshotv1alpha1.SnapshotLifecycle{
-			PostRestore: &snapshotv1alpha1.PostRestoreAction{
-				PostRestoreHandler: snapshotv1alpha1.PostRestoreHandler{
-					HTTPPost: &snapshotv1alpha1.HTTPPostAction{Path: checkpointRestorePath, Port: port},
-				},
-			},
-		},
-	}}
+	// A replica started with the flag would wait, prepared, for a resume call
+	// that nothing sends.
+	enrich(snapshotJob, []string{prepareOnStartupArg},
+		signal{route: &route{port: port, path: checkpointStatusPath}},
+		signal{route: &route{port: port, path: checkpointRestorePath}})
 	return nil
 }
 
@@ -113,12 +74,4 @@ func signalPort(container *corev1.Container, annotated string) (intstr.IntOrStri
 			SignalPortAnnotation, container.Name, annotated)
 	}
 	return port, nil
-}
-
-// declaresPort reports whether the container has a port of that name, which
-// is what Snapshot resolves a named port against.
-func declaresPort(container *corev1.Container, name string) bool {
-	return slices.ContainsFunc(container.Ports, func(declared corev1.ContainerPort) bool {
-		return declared.Name == name
-	})
 }

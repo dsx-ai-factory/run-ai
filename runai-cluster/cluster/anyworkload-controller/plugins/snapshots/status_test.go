@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -98,6 +99,28 @@ var _ = Describe("Status", func() {
 				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: "http"}, gpu)
 			},
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profileAnnotation),
+		Entry("the custom profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profileAnnotation: profileCustom,
+					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "none",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the custom profile without its readiness signal", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ResumeAnnotation: "none",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ReadyAnnotation),
+		Entry("the custom profile without its resume signal", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profileAnnotation: profileCustom, profiles.ReadyAnnotation: "file",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ResumeAnnotation),
 		Entry("two pod templates", pairKarta(),
 			func() *unstructured.Unstructured { return pair(optIn, gpu) },
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, "2 pod templates"),
@@ -153,6 +176,8 @@ var _ = Describe("Status", func() {
 		Entry("vllm when the operator reports no version", "", profileVLLM, ReasonEnabled, ""),
 		Entry("vllm when what it reports is not a version", "latest", profileVLLM, ReasonEnabled, ""),
 		Entry("files on any Snapshot", "v0.2.0", profileFiles, ReasonEnabled, ""),
+		Entry("custom before Snapshot took a workload's own signals", "v0.2.0", profileCustom,
+			ReasonIneligible, "custom profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
 	)
 
 	// The framework starts a plugin at Unknown, which holds the workload in
