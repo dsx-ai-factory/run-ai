@@ -2257,6 +2257,17 @@ deploy_control_plane() {
     )
   fi
 
+  _cp_dep_problems() {
+    local out
+    if ! out="$(helm dependency list "${cp_chart}" 2>&1)"; then
+      echo "${out}"
+      return 0
+    fi
+    awk '/^WARNING: .* is not in Chart\.yaml/ { print; next }
+         $1 == "NAME" && $NF == "STATUS" { in_table = 1; next }
+         in_table && NF >= 4 && $NF != "ok" && $NF != "unpacked" { print }' <<<"${out}"
+  }
+
   # Skip helm dep build when all tarballs are already present locally.
   # helm upgrade --install reads charts/ tarballs directly — no dep build needed.
   # Also checks that Chart.lock is not stale relative to Chart.yaml: if Chart.yaml
@@ -2293,8 +2304,20 @@ PYEOF
     helm repo add bitnami       https://charts.bitnami.com/bitnami             2>/dev/null || true
     helm repo add codecentric   https://codecentric.github.io/helm-charts       2>/dev/null || true
     helm repo add unleash       https://docs.getunleash.io/helm-charts           2>/dev/null || true
-    helm dependency build "${cp_chart}" 2>&1 \
-      | grep -v '^Saving\|^Deleting\|^$' || true
+    local dep_build_out dep_build_rc=0
+    dep_build_out="$(helm dependency build "${cp_chart}" 2>&1)" || dep_build_rc=$?
+    echo "${dep_build_out}" | grep -v '^Saving\|^Deleting\|^$' || true
+
+    local dep_problems
+    dep_problems="$(_cp_dep_problems)"
+    if [[ ${dep_build_rc} -ne 0 || -n "${dep_problems}" ]]; then
+      [[ -n "${dep_problems}" ]] && echo "${dep_problems}" >&2
+      if grep -qi '401: Unauthorized\|unauthorized' <<<"${dep_build_out}"; then
+        warn "Helm received a 401 Unauthorized response from an OCI registry."
+        warn "Refresh your credentials with 'helm registry login <registry>' or log out with 'helm registry logout <registry>' to pull public charts anonymously."
+      fi
+      die "control-plane chart dependencies are not satisfied (see above and the helm output). Fix the cause, then retry: helm dependency build ${cp_chart}"
+    fi
   else
     log "All chart tarballs present locally — skipping helm dep build"
   fi
