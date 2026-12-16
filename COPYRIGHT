@@ -15508,14 +15508,13 @@ License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.37.0
   github.com/onsi/ginkgo/v2 v2.38.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.45.0
+  github.com/onsi/gomega v1.45.1
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
