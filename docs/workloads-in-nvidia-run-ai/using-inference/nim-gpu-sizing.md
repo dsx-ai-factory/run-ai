@@ -23,17 +23,9 @@ Use a recommendation when you deploy a NVIDIA NIM model and need to decide the G
 
 ## What the Minimum GPU Memory Represents
 
-The minimum GPU memory of a model is the sum of the following parts:
+NVIDIA publishes the minimum GPU memory for each NIM profile. It reflects the model weights, the KV cache for a limited context, and runtime overhead such as activations, CUDA graphs, and engine buffers. The weights depend on the precision, for example about 2 bytes per parameter for BF16, 1 for FP8, and 0.5 for 4-bit. For the bytes per parameter, see [Troubleshooting GPU Memory Out-of-Memory Errors](https://docs.nvidia.com/nim/large-language-models/2.0.12/troubleshooting/memory.html). For the published minimum GPU memory per GPU, see the [Support Matrix for NIMs](https://docs.nvidia.com/nim/large-language-models/latest/reference/support-matrix.html).
 
-```text
-minimum GPU memory = model weights + KV cache + runtime overhead
-```
-
-* **Model weights** - The number of parameters multiplied by the bytes per parameter. The bytes per parameter depend on the precision: about 2 bytes for BF16, 1 byte for FP8, and 0.5 bytes for 4-bit.
-* **KV cache** - The memory for the attention keys and values. It grows with the context length and the number of concurrent requests.
-* **Runtime overhead** - The memory for activations, CUDA graphs, and engine buffers, typically a few GB.
-
-NVIDIA Run:ai does not calculate these parts. NVIDIA publishes the total for each NIM profile, so the precision and the tensor parallel size of a profile change the number. NVIDIA Run:ai reads the published value from the NGC metadata for the exact image and tag, and caches the metadata for 15 minutes. For the per-GPU minimum of each precision and tensor parallel size, see [Model Profiles and Selection](https://docs.nvidia.com/nim/large-language-models/latest/deployment/model-profiles-and-selection.html) and the [Support Matrix for NIMs](https://docs.nvidia.com/nim/large-language-models/latest/support-matrix.html).
+NVIDIA Run:ai does not calculate these parts. It reads the published value from the NGC metadata for the exact image and tag, and caches the metadata for 15 minutes. The precision and the tensor parallel size of a profile change the number.
 
 ## How a Recommendation Is Calculated
 
