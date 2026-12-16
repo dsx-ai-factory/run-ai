@@ -42,12 +42,10 @@ import { RunaiPanelContainer } from "@/components/common/runai-panel-container";
 import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
-import type { PreemptibilityRules } from "@/swagger-models/policy-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { computeSummaryKey } from "./compute-summary-key";
 import { computeSummaryInput } from "./compute-summary-input";
 import { estimateCompute } from "./compute-estimate";
-import { canSetPreemptible } from "./quota-warning";
 import { provideSubmissionQuotaPools } from "./use-submission-quota-pools.composable";
 import ComputeSummary from "./compute-summary.vue";
 
@@ -55,8 +53,6 @@ const props = defineProps<{
   spec: IUISuperWorkloadSpec;
   master?: IUISuperWorkloadSpec;
   project?: Project;
-  supportPreemptibility?: boolean;
-  preemptibilityRules?: PreemptibilityRules | null;
   clusterId?: string;
   projectId?: string;
   asset?: boolean;
@@ -120,7 +116,6 @@ const { pools, loading, error, retry } = provideSubmissionQuotaPools({
 const panel = computed(() => ({
   estimate: estimateCompute(input.value, pools.value),
   asset: props.asset,
-  allowPreemptible: canSetPreemptible(props.supportPreemptibility, props.preemptibilityRules),
   loading: loading.value,
   error: error.value,
 }));

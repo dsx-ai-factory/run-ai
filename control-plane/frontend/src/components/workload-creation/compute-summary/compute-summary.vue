@@ -107,7 +107,6 @@ import QuotaBreakdown from "./quota-breakdown.vue";
 
 const props = defineProps<{
   estimate: TComputeEstimate;
-  allowPreemptible?: boolean;
   asset?: boolean;
   loading?: boolean;
   error?: boolean;
@@ -122,7 +121,7 @@ const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
 });
 const precision = computed(() => quotaPrecision(projected.value, quota.value?.guaranteed));
-const warning = computed(() => quotaWarning(props.estimate, props.allowPreemptible));
+const warning = computed(() => quotaWarning(props.estimate));
 const gpuLimit = computed(() => props.estimate.groups.some((group) => group.higherGpuLimit));
 const cpuLimit = computed(() => props.estimate.groups.some((group) => group.higherCpuLimit));
 const gpuGuideLabel = computed(() => {
