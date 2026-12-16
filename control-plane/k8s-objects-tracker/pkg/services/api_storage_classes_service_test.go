@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker/pkg/clients/authorization"
 	orgUnit "github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker/pkg/clients/org-unit"
 	"github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker/pkg/database/dbtesting"
+	"github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker/pkg/database/models"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -400,6 +402,48 @@ var _ = Describe("storage classes test", func() {
 
 			Expect(sc.Permissions.AllowDataSharing).NotTo(BeNil())
 			Expect(*sc.Permissions.AllowDataSharing).To(BeFalse())
+		})
+	})
+
+	Context("Storage Class API test with an invalid cluster ID", func() {
+		DescribeTable("answers with a status code instead of panicking",
+			func(method, url string, payload any, wantCode int, wantErrorBody bool) {
+				var body io.Reader
+				if payload != nil {
+					body = makePayload(payload)
+				}
+				request, _ := http.NewRequest(method, url, body)
+				resp := sendStorageClassApiRequest(request)
+				Expect(resp.Code).To(Equal(wantCode), resp.Body.String())
+				if wantErrorBody {
+					var apiErr api.Error
+					Expect(json.Unmarshal(resp.Body.Bytes(), &apiErr)).To(Succeed())
+					Expect(apiErr.Code).To(Equal(int32(wantCode)))
+					Expect(apiErr.Message).To(Equal("invalid cluster ID format"))
+				}
+			},
+			Entry("POST with a non-UUID cluster_id is rejected", "POST", newScUrl+clusterId,
+				api.StorageClass{StorageClassName: "sc1", ClusterId: "not-a-uuid"}, http.StatusBadRequest, true),
+			Entry("POST without a cluster_id is rejected", "POST", newScUrl+clusterId,
+				api.StorageClass{StorageClassName: "sc1"}, http.StatusBadRequest, true),
+			Entry("PUT with a non-UUID cluster_id is rejected", "PUT", newScUrl+clusterId,
+				api.StorageClass{StorageClassName: "sc1", ClusterId: "not-a-uuid"}, http.StatusBadRequest, true),
+			Entry("deprecated v1 POST with a non-UUID cluster in the path is rejected", "POST", fmt.Sprintf(v1ScUrl, "not-a-uuid"),
+				api.V1StorageClass{StorageClassName: "sc1"}, http.StatusBadRequest, true),
+			Entry("deprecated v1 PUT with a non-UUID cluster in the path is rejected", "PUT", fmt.Sprintf(v1ScUrl, "not-a-uuid")+"/sc1",
+				api.V1StorageClass{StorageClassName: "sc1"}, http.StatusBadRequest, true),
+			Entry("deprecated v1 GET with a non-UUID cluster in the path is rejected", "GET", fmt.Sprintf(v1ScUrl, "not-a-uuid"),
+				nil, http.StatusBadRequest, false),
+			Entry("deprecated v1 POST with a valid cluster still succeeds", "POST", fmt.Sprintf(v1ScUrl, clusterId),
+				api.V1StorageClass{StorageClassName: "sc1"}, http.StatusOK, false),
+		)
+
+		// CreateStorageClass reads back the object it just marshaled, so its readback
+		// error branch is unreachable from a request; this pins that the converter can fail.
+		It("reports an error when a stored spec cannot be read back", func() {
+			name := "sc"
+			_, err := storageClassDbToApi(&models.Object{ObjectFilters: models.ObjectFilters{Name: &name}, Spec: "not json"})
+			Expect(err).To(HaveOccurred())
 		})
 	})
 })
