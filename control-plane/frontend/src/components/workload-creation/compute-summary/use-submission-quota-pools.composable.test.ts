@@ -6,7 +6,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
+import { ESchedulingMode as Mode } from "@/models/scheduling-mode.model";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";

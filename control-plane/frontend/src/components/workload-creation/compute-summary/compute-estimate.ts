@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import type { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
 import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
 
 export interface ISubmissionQuotaPool {
   name: string;
-  mode: ENodePoolSchedulingMode;
+  mode: ESchedulingMode;
   gpuTypes?: NodepoolGpuTypeDetails[];
   guaranteed?: number;
   allocated?: number;

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType, Preemptibility } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
@@ -13,7 +13,7 @@ import { canSetPreemptible, quotaWarning } from "./quota-warning";
 
 const pool: ISubmissionQuotaPool = {
   name: "pool",
-  mode: ENodePoolSchedulingMode.Guaranteed,
+  mode: ESchedulingMode.Guaranteed,
   guaranteed: 4,
   allocated: 1,
   gpuTypes: [

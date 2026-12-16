@@ -5,7 +5,7 @@
 
 import { computed, provide, ref, shallowRef, watch } from "vue";
 import { EIntervalTime } from "@/models/interval.model";
-import { ENodePoolSchedulingMode, getSchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode, getSchedulingMode } from "@/models/scheduling-mode.model";
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { Project } from "@/swagger-models/org-unit-service-client";
@@ -127,12 +127,12 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
 
       const gpu = resources.get(pool.id);
       const status = statuses.get(pool.id);
-      const guaranteed = mode === ENodePoolSchedulingMode.Guaranteed ? nonNegative(gpu?.deserved) : 0;
+      const guaranteed = mode === ESchedulingMode.Guaranteed ? nonNegative(gpu?.deserved) : 0;
       return {
         name,
         mode,
         gpuTypes: pool.gpuTypes ?? [],
-        guaranteed: current && mode !== ENodePoolSchedulingMode.Unknown ? guaranteed : undefined,
+        guaranteed: current && mode !== ESchedulingMode.Unknown ? guaranteed : undefined,
         limit: pool.schedulingCapabilities?.limits ? nonNegative(gpu?.limit) : undefined,
         // A reported allocation omits zero GPU values. An absent allocation is unknown.
         allocated: status?.allocated ? nonNegative(status.allocated.gpu ?? 0) : undefined,

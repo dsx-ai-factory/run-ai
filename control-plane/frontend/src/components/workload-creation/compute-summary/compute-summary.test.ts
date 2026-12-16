@@ -7,7 +7,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { QResizeObserver, QTooltip, Quasar } from "quasar";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
-import { ENodePoolSchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
 import { estimateCompute, type TComputeEstimate, type ISubmissionQuotaPool } from "./compute-estimate";
@@ -18,7 +18,7 @@ enableAutoUnmount(afterEach);
 
 const pool: ISubmissionQuotaPool = {
   name: "gpu-east",
-  mode: ENodePoolSchedulingMode.Guaranteed,
+  mode: ESchedulingMode.Guaranteed,
   guaranteed: 4,
   allocated: 1,
   gpuTypes: [{ type: "A100", totalDevices: 8, gpuMemoryBytes: 40e9 }],

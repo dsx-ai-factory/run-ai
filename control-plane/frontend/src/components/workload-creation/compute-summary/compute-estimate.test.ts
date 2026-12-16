@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ENodePoolSchedulingMode as Mode } from "@/models/node-pool.model";
+import { ESchedulingMode as Mode } from "@/models/scheduling-mode.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
 import { computeSummaryInput } from "./compute-summary-input";
 import {
