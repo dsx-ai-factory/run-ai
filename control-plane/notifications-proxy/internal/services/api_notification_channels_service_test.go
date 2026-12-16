@@ -106,6 +106,57 @@ func TestDeleteNotificationChannel_Failed(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, res.Code)
 }
 
+func TestDeleteNotificationChannel_ErrorResponses(t *testing.T) {
+	tests := []struct {
+		name      string
+		channelId string
+		isSystem  bool
+		deleteErr error
+		wantCode  int
+		wantErr   string
+	}{
+		{
+			name:      "missing email channel returns 404 with message",
+			channelId: channelClient.EmailChannelName(),
+			isSystem:  true,
+			deleteErr: channel.ErrNotFound,
+			wantCode:  http.StatusNotFound,
+			wantErr:   "channel not found",
+		},
+		{
+			name:      "missing tenant slack channel returns 404 with message",
+			channelId: channelClient.SlackChannelName(tenantId),
+			deleteErr: channel.ErrNotFound,
+			wantCode:  http.StatusNotFound,
+			wantErr:   "channel not found",
+		},
+		{
+			name:      "unmapped error returns 500 with message",
+			channelId: channelClient.EmailChannelName(),
+			isSystem:  true,
+			deleteErr: errors.New("unexpected"),
+			wantCode:  http.StatusInternalServerError,
+			wantErr:   "failed to delete channel",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ncs, channelsManager, authMock := initNotificationsChannelServiceForTesting(t)
+			if tt.isSystem {
+				authMock.On("IsSystem", ctx).Return(true)
+			} else {
+				authMock.On("IsTenant", ctx).Return(true)
+			}
+			channelsManager.On("DeleteChannel", ctx, tenantId, tt.channelId).Return(tt.deleteErr)
+
+			res, err := ncs.DeleteNotificationChannel(ctx, tt.channelId)
+
+			require.EqualError(t, err, tt.wantErr)
+			require.Equal(t, tt.wantCode, res.Code)
+		})
+	}
+}
+
 func TestDeleteNotificationChannel_FailedNoPermissions(t *testing.T) {
 	ncs, _, _ := initNotificationsChannelServiceForTesting(t)
 

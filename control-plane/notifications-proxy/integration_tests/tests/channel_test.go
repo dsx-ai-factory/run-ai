@@ -10,6 +10,7 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/mitchellh/mapstructure"
 	"io"
 	"net/http"
@@ -131,6 +132,28 @@ func TestGetChannel_NotExist(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, http.StatusNotFound, res.StatusCode)
 	require.Nil(t, conf)
+}
+
+func TestDeleteChannel_NotExist(t *testing.T) {
+	ctx := context.WithValue(context.Background(), runaictx.CfTenantId, tenantIdWithSystemScope)
+	ctx = context.WithValue(ctx, runaictx.CfSubjectID, tenantIdWithSystemScope)
+
+	for _, channelId := range []string{"runai-email", "slack-1"} {
+		t.Run(channelId, func(t *testing.T) {
+			_, res, err := client.NotificationChannelsAPI.GetNotificationChannel(ctx, channelId).Execute()
+			require.Error(t, err)
+			require.Equal(t, http.StatusNotFound, res.StatusCode)
+
+			response, err := client.NotificationChannelsAPI.DeleteNotificationChannel(ctx, channelId).Execute()
+			require.Error(t, err)
+			require.Equal(t, http.StatusNotFound, response.StatusCode)
+
+			var body openapi.Error
+			require.NoError(t, json.NewDecoder(response.Body).Decode(&body))
+			require.Equal(t, int32(http.StatusNotFound), body.Code)
+			require.Equal(t, "channel not found", body.Message)
+		})
+	}
 }
 
 func TestGetAllChannel_GetDefaultChannelFromConfig(t *testing.T) {
