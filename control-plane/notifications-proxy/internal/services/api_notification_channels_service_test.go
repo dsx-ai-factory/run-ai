@@ -124,9 +124,9 @@ func TestDeleteNotificationChannel_ErrorResponses(t *testing.T) {
 			wantErr:   "channel not found",
 		},
 		{
-			name:      "missing tenant slack channel returns 404 with message",
+			name:      "wrapped not-found from tenant slack channel returns 404 with message",
 			channelId: channelClient.SlackChannelName(tenantId),
-			deleteErr: channel.ErrNotFound,
+			deleteErr: fmt.Errorf("delete sink: %w", channel.ErrNotFound),
 			wantCode:  http.StatusNotFound,
 			wantErr:   "channel not found",
 		},
