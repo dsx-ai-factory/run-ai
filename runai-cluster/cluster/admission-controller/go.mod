@@ -5,21 +5,21 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261214013229-ccf7de02d8c0
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261214013229-ccf7de02d8c0
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261215150447-0485d45046c3
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261215150447-0485d45046c3
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
 	github.com/magiconair/properties v1.19.0
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f
+	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef
 	gomodules.xyz/jsonpatch/v2 v2.5.0
 	k8s.io/api v0.37.4
 	k8s.io/apimachinery v0.37.4
 	k8s.io/client-go v0.37.4
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	sigs.k8s.io/controller-runtime v0.24.1
-	sigs.k8s.io/karpenter v1.15.2
+	sigs.k8s.io/karpenter v1.15.3
 )
 
 replace (
@@ -43,21 +43,21 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/go-yaml v0.0.5 // indirect
+	github.com/go-openapi/go-yaml v0.0.6 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/swag v0.30.0 // indirect
-	github.com/go-openapi/swag/cmdutils v0.30.0 // indirect
-	github.com/go-openapi/swag/conv v0.30.0 // indirect
-	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
-	github.com/go-openapi/swag/jsonutils v0.30.0 // indirect
-	github.com/go-openapi/swag/loading v0.30.0 // indirect
-	github.com/go-openapi/swag/mangling v0.30.0 // indirect
-	github.com/go-openapi/swag/netutils v0.30.0 // indirect
-	github.com/go-openapi/swag/pools v0.30.0 // indirect
-	github.com/go-openapi/swag/stringutils v0.30.0 // indirect
-	github.com/go-openapi/swag/typeutils v0.30.0 // indirect
-	github.com/go-openapi/swag/yamlutils v0.30.0 // indirect
+	github.com/go-openapi/swag v0.30.1 // indirect
+	github.com/go-openapi/swag/cmdutils v0.30.1 // indirect
+	github.com/go-openapi/swag/conv v0.30.1 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.1 // indirect
+	github.com/go-openapi/swag/jsonutils v0.30.1 // indirect
+	github.com/go-openapi/swag/loading v0.30.1 // indirect
+	github.com/go-openapi/swag/mangling v0.30.1 // indirect
+	github.com/go-openapi/swag/netutils v0.30.1 // indirect
+	github.com/go-openapi/swag/pools v0.30.1 // indirect
+	github.com/go-openapi/swag/stringutils v0.30.1 // indirect
+	github.com/go-openapi/swag/typeutils v0.30.1 // indirect
+	github.com/go-openapi/swag/yamlutils v0.30.1 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
@@ -95,7 +95,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

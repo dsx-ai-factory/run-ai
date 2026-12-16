@@ -3206,47 +3206,28 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updateResp.Code).To(Equal(http.StatusNotFound))
 		})
 
-		It("should fail when updated manifest has different GVK", func() {
+		DescribeTable("rejects changes to manifest apiVersion or kind", func(field, value string) {
 			toCreate := api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
 					Name:      "update-test-8",
 					ProjectId: randoms.ProjectIdStr,
 				},
-				Manifest: sampleManifest, // Deployment (apps/v1)
+				Manifest: sampleManifest,
 			}
-
 			id, _ := createWorkloadForTest(router, randoms, &toCreate)
 
-			// Create a Job manifest (different GVK)
-			jobManifest := map[string]interface{}{
-				"apiVersion": "batch/v1",
-				"kind":       "Job",
-				"metadata": map[string]interface{}{
-					"name": "my-job",
-				},
-				"spec": map[string]interface{}{
-					"template": map[string]interface{}{
-						"spec": map[string]interface{}{
-							"containers": []interface{}{
-								map[string]interface{}{
-									"name":  "job-container",
-									"image": "busybox:latest",
-								},
-							},
-							"restartPolicy": "Never",
-						},
-					},
-				},
-			}
-
-			toUpdate := api.WorkloadV2UpdateRequest{
-				Metadata: api.WorkloadV2MetadataUpdateParams{},
-				Manifest: jobManifest,
-			}
-
-			updateResp := tryToUpdateWorkloadForTest(router, randoms, id, &toUpdate)
-			Expect(updateResp.Code).To(Equal(http.StatusBadRequest))
-		})
+			sampleManifest[field] = value
+			toUpdate := api.WorkloadV2UpdateRequest{Manifest: sampleManifest}
+			resp := tryToUpdateWorkloadForTest(router, randoms, id, &toUpdate)
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			var validationErr api.Error
+			Expect(json.Unmarshal(resp.Body.Bytes(), &validationErr)).To(Succeed())
+			Expect(validationErr.Message).To(Equal("manifest " + field + " cannot be changed"))
+		},
+			Entry("different API group", "apiVersion", "batch/v1"),
+			Entry("different API version", "apiVersion", "apps/v2"),
+			Entry("different kind", "kind", "StatefulSet"),
+		)
 
 		It("should reject update of v1-cast workload (Job + workloadKind=Training)", func() {
 			jobManifest := map[string]interface{}{

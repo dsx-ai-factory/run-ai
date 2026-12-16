@@ -1262,7 +1262,7 @@ keycloakx:
   fullnameOverride: keycloak
   image:
     repository: quay.io/keycloak/keycloak
-    tag: "26.8.2"
+    tag: "26.8.3"
   imagePullSecrets:
     - name: runai-reg-creds
   command:
@@ -1672,7 +1672,6 @@ thanos:
       - cluster
     stores:
       - dnssrv+_grpc._tcp.runai-backend-thanos-receive
-    #- thanos-grpc-port-forwarder:10901
     serviceAccount:
       name: runai-backend-thanos-querier
       automountServiceAccountToken: false

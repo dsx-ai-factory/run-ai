@@ -70,6 +70,9 @@ type captureInput struct {
 	agentNodeSelector map[string]string
 	serviceSelectors  []map[string]string
 	timeoutSeconds    *int64
+	profile           string
+	// annotations are the workload's, which its profile reads its settings from.
+	annotations map[string]string
 }
 
 // HandleAdditionalResources deletes the workload's snapshots that are no longer
@@ -150,6 +153,9 @@ func (p *Plugin) capture(ctx context.Context, c client.Client, runner *dromosv1a
 	if in.timeoutSeconds, err = captureTimeout(workload); err != nil {
 		return err
 	}
+	// One of profileByName: checkEligibility refuses any other.
+	in.profile = workload.GetAnnotations()[profileAnnotation]
+	in.annotations = snapshotAnnotations(workload)
 	if in.serviceSelectors, err = serviceSelectors(ctx, c, runner.Namespace); err != nil {
 		return err
 	}
@@ -511,7 +517,7 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 		commonconstants.WorkloadRunnerNameLabel: runner.Name,
 		commonconstants.WorkloadRunnerUidLabel:  string(runner.UID),
 	}
-	return &snapshotv1alpha1.SnapshotJob{
+	snapshotJob := snapshotv1alpha1.SnapshotJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            snapshotkey.SnapshotName(in.key, runner.Name),
 			Namespace:       replica.Namespace,
@@ -530,7 +536,20 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 				TargetContainers: []string{target},
 			},
 		},
-	}, nil
+	}
+	if err = enrichByProfile(&snapshotJob, in); err != nil {
+		return nil, err
+	}
+	return &snapshotJob, nil
+}
+
+// enrichByProfile adds what the workload's profile needs to its capture.
+func enrichByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) error {
+	named, known := profileByName[in.profile]
+	if !known {
+		return nil
+	}
+	return named.Enrich(sj, in.annotations)
 }
 
 // captureSpec is the replica's pod spec as its capture pod runs it.

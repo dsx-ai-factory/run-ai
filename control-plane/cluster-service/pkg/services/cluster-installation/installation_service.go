@@ -24,24 +24,25 @@ const (
 )
 
 type InstallationData struct {
-	RepositoryName       string
-	RepoURL              string
-	HelmRegistryUsername string
-	PasswordPlaceholder  string
-	Host                 string
-	BootstrapToken       string
-	Uuid                 string
-	ClusterName          string
-	CurrentVersion       string
-	RemoteClusterUrl     string
-	Version              string
-	IngressClass         *string
-	IngressClassFlag     string
-	FipsMode             string
-	FipsModeFlag         string
-	CustomCAEnabled      bool
-	CustomCAFlag         string
-	LastLiveness         *time.Time
+	RepositoryName           string
+	RepoURL                  string
+	HelmRegistryUsername     string
+	PasswordPlaceholder      string
+	Host                     string
+	BootstrapToken           string
+	Uuid                     string
+	ClusterName              string
+	CurrentVersion           string
+	RemoteClusterUrl         string
+	Version                  string
+	IngressClass             *string
+	IngressClassFlag         string
+	ControlPlaneIngressClass string
+	FipsMode                 string
+	FipsModeFlag             string
+	CustomCAEnabled          bool
+	CustomCAFlag             string
+	LastLiveness             *time.Time
 }
 
 // repoLookupTimeout bounds every repository index lookup (both the step-1 version list and the install repo

@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Rican7/retry v0.3.1
-	github.com/aws/smithy-go v1.30.0
+	github.com/aws/smithy-go v1.31.0
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
@@ -32,7 +32,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/lithammer/shortuuid/v3 v3.0.7 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
@@ -72,7 +72,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/appengine v1.6.8 // indirect

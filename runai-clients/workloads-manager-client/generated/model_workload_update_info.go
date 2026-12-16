@@ -22,7 +22,7 @@ import (
 // checks if the WorkloadUpdateInfo type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &WorkloadUpdateInfo{}
 
-// WorkloadUpdateInfo Update tracking for a public YAML workload.
+// WorkloadUpdateInfo Tracks configuration updates for workloads submitted through the public YAML API.
 type WorkloadUpdateInfo struct {
 	UpdateStatus     WorkloadUpdateStatus                  `json:"updateStatus"`
 	AcceptedManifest NullableWorkloadConfigurationSnapshot `json:"acceptedManifest"`

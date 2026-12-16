@@ -10,6 +10,9 @@ import { CustomResourceDefinition } from '../models/customResourceDefinition';
 
 // The opt-in: an annotation on the workload, which Run:ai copies to its pods as a label.
 export const SNAPSHOT_OPT_IN = 'run.ai/snapshot';
+// Mandatory with the opt-in. Files: the server signals through Snapshot's sentinel files.
+const SNAPSHOT_PROFILE_ANNOTATION = 'run.ai/snapshot-profile';
+const SNAPSHOT_PROFILE_FILES = 'files';
 export const SNAPSHOT_KEY_LABEL = 'run.ai/snapshot-key';
 const CAPTURE_TIMEOUT_ANNOTATION = 'run.ai/snapshot-capture-timeout-seconds';
 // On the workload's replicas, and on its SnapshotJobs and PodSnapshots.
@@ -85,6 +88,7 @@ export function snapshotManifest(
             annotations: optIn
                 ? {
                       [SNAPSHOT_OPT_IN]: 'true',
+                      [SNAPSHOT_PROFILE_ANNOTATION]: SNAPSHOT_PROFILE_FILES,
                       [CAPTURE_TIMEOUT_ANNOTATION]: String(captureTimeoutSeconds)
                   }
                 : {}
@@ -128,6 +132,7 @@ export function uncapturableInferenceSpec(): { [key: string]: any } {
         command: `python3 -m http.server ${PORT}`,
         annotations: [
             { name: SNAPSHOT_OPT_IN, value: 'true' },
+            { name: SNAPSHOT_PROFILE_ANNOTATION, value: SNAPSHOT_PROFILE_FILES },
             { name: CAPTURE_TIMEOUT_ANNOTATION, value: '60' }
         ],
         compute: { gpuDevicesRequest: 1 },

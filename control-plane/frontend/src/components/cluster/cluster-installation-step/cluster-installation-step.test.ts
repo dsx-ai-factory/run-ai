@@ -8,7 +8,12 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ClusterInstallationStep from "./cluster-installation-step.vue";
 import { afterEach, beforeEach, describe, expect, test, vi as vitestVi } from "vitest";
 import { Quasar } from "quasar";
-import { EClusterDistIds, EClusterLocations, type IClusterInstalltionModel } from "@/models/cluster.model";
+import {
+  EClusterDistIds,
+  EClusterInstallVariant,
+  EClusterLocations,
+  type IClusterInstalltionModel,
+} from "@/models/cluster.model";
 import { createTestingPinia } from "@pinia/testing";
 import { useAuthStore } from "@/stores/auth.store";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -69,6 +74,7 @@ describe("cluster-installation-step.vue", () => {
           "2.14": "2.14",
         } as Record<string, string>,
         isHigherClusterVersion: false,
+        installVariant: EClusterInstallVariant.LEGACY_HELM,
       },
     });
   });
@@ -115,6 +121,26 @@ describe("cluster-installation-step.vue", () => {
       },
     });
     expect(clusterInstallationStepCmp.find(".version").text()).toContain("2.10");
+  });
+
+  test.each([
+    { name: "a new cluster", domain: undefined, text: "Same as control plane" },
+    { name: "a cluster on the control plane domain", domain: "dummy.com", text: "Same as control plane" },
+    { name: "a cluster with another domain", domain: "remote.example.com", text: "Remote control plane" },
+  ])("guided summary shows the effective location for $name", async ({ domain, text }) => {
+    await clusterInstallationStepCmp.setProps({
+      createdCluster: { uuid: "abcd", domain } as DisplayedCluster,
+      installVariant: EClusterInstallVariant.GUIDED,
+      isHigherClusterVersion: true,
+      clusterFormModel: {
+        name: "test-cluster",
+        version: "3.0",
+        prerequisites: { location: EClusterLocations.REMOTE, clusterUrl: "wrong.example.org", k8sDistribution: "" },
+      } as IClusterInstalltionModel,
+    });
+
+    expect(clusterInstallationStepCmp.find(".settings").text()).toContain(`Cluster location: ${text}`);
+    expect(clusterInstallationStepCmp.find(".settings").text()).not.toContain("wrong.example.org");
   });
 
   test("renders settings summary correctly", async () => {

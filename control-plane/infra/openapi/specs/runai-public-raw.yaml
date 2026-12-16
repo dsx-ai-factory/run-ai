@@ -59255,6 +59255,9 @@ components:
         - Failed
     WorkloadV2SyncInfo:
       type: object
+      description: >-
+        Tracks delivery of the latest workload operation to the cluster agent.
+        Synced means the agent processed the operation successfully.
       required:
         - status
       properties:
@@ -59278,7 +59281,11 @@ components:
         - Failed
     WorkloadUpdateStatus:
       type: object
-      description: Result of the latest requested configuration.
+      description: >-
+        Reports the delivery and reconciliation status of the latest requested
+        configuration, identified by its updateCount. The controller can report
+        success before the agent acknowledges delivery, so the state can be
+        Accepted while syncInfo.status is still Applying.
       required:
         - updateCount
         - state
@@ -59354,7 +59361,9 @@ components:
     WorkloadUpdateInfo:
       type: object
       nullable: true
-      description: Update tracking for a public YAML workload.
+      description: >-
+        Tracks configuration updates for workloads submitted through the public
+        YAML API.
       allOf:
         - type: object
           required:

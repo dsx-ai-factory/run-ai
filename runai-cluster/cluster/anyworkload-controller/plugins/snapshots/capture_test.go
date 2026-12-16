@@ -13,6 +13,7 @@ import (
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/plugin/framework"
@@ -28,6 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -46,6 +48,11 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	gpu := gpuContainer("main")
 	optedIn := func() *unstructured.Unstructured { return deployment(optIn, gpu) }
+	vllm := map[string]string{
+		optInAnnotation:   "true",
+		profileAnnotation: profileVLLM,
+	}
+	onVLLM := func() *unstructured.Unstructured { return deployment(vllm, gpu) }
 
 	It("captures the newest uncaptured replica, labelled with its runner and owned by it", func() {
 		older := replica("llama-old", "rs-old", 100, true)
@@ -169,13 +176,62 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Entry("no agent nodes known", noAgent, optedIn, oneReady, "no nodes are known"),
 		Entry("a timeout that isn't a number", capturePlugin(),
 			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "soon"}, gpu)
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
+		Entry("no port to call", capturePlugin(), onVLLM,
+			func() []client.Object {
+				return []client.Object{replica("llama-a", "rs-1", 100, true, func(pod *corev1.Pod) {
+					pod.Spec.Containers[0].Ports = nil
+				})}
+			}, "set "+profiles.SignalPortAnnotation),
 	)
+
+	It("uses Snapshot's sentinel files with the files profile", func() {
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+
+		Expect(handle(ctx, capturePlugin(), c, optedIn())).To(BeEmpty())
+
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(BeEmpty())
+	})
+
+	DescribeTable("has Snapshot call the engine's checkpoint routes with the vllm profile",
+		func(annotations map[string]string, port int32) {
+			c := captureClient(replica("llama-a", "rs-1", 100, true))
+
+			Expect(handle(ctx, capturePlugin(), c, deployment(annotations, gpu))).To(BeEmpty())
+
+			jobs := snapshotJobs(ctx, c)
+			Expect(jobs).To(HaveLen(1))
+			Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(intstr.FromInt32(port))))
+		},
+		Entry("on the container's only port", vllm, int32(8000)),
+		Entry("on the port the workload names", map[string]string{
+			optInAnnotation: "true", profileAnnotation: profileVLLM, profiles.SignalPortAnnotation: "9000",
+		}, int32(9000)),
+	)
+
+	It("gives the profile only the workload's snapshot annotations", func() {
+		recording := &recordingProfile{}
+		profileByName["recording"] = recording
+		DeferCleanup(func() { delete(profileByName, "recording") })
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+		workload := deployment(map[string]string{
+			optInAnnotation: "true", profileAnnotation: "recording",
+			"run.ai/other": "x", "example.com/snapshot": "y",
+		}, gpu)
+
+		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+
+		own := map[string]string{optInAnnotation: "true", profileAnnotation: "recording"}
+		Expect(recording.validated).To(Equal(own))
+		Expect(recording.enriched).To(Equal(own))
+	})
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", timeoutAnnotation: "7200"}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "7200"}, gpu)
 
 		handle(ctx, capturePlugin(), c, workload)
 
@@ -606,6 +662,8 @@ var _ = Describe("buildSnapshotJob", func() {
 				PreStop:   &corev1.LifecycleHandler{Exec: &corev1.ExecAction{Command: []string{"drain"}}},
 				PostStart: &corev1.LifecycleHandler{Exec: &corev1.ExecAction{Command: []string{"warm"}}},
 			}
+			pod.Spec.Containers[0].Args = []string{"--enable-sleep-mode"}
+			pod.Spec.Containers[0].Ports = []corev1.ContainerPort{{Name: "http", ContainerPort: 8000}}
 			pod.Spec.Containers = append(pod.Spec.Containers, corev1.Container{Name: "queue-proxy", Image: "queue"})
 			pod.Spec.Affinity = &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{
 				RequiredDuringSchedulingIgnoredDuringExecution: &corev1.NodeSelector{NodeSelectorTerms: []corev1.NodeSelectorTerm{{
@@ -691,7 +749,91 @@ var _ = Describe("buildSnapshotJob", func() {
 		Expect(source.Spec.Containers).To(HaveLen(2))
 		Expect(source.Spec.NodeName).NotTo(BeEmpty())
 	})
+
+	It("leaves the signals to Snapshot's sentinel files", func() {
+		Expect(job.Spec.PodSnapshotTemplate.Containers).To(BeEmpty())
+		Expect(job.Spec.PodTemplate.Spec.Containers[0].Args).To(Equal([]string{"--enable-sleep-mode"}))
+	})
+
+	Context("for an engine that signals over HTTP", func() {
+		build := func(port string) (*snapshotv1alpha1.SnapshotJob, error) {
+			return buildSnapshotJob(testRunner(), source, captureInput{
+				key: "k1", agentNodeSelector: agentSelector, profile: profileVLLM,
+				annotations: map[string]string{profiles.SignalPortAnnotation: port},
+			})
+		}
+
+		It("prepares the capture pod's engine, and not the replica's", func() {
+			job, err := build("")
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(job.Spec.PodTemplate.Spec.Containers[0].Args).To(Equal(
+				[]string{"--enable-sleep-mode", "--checkpoint-prepare-on-startup"}))
+			Expect(source.Spec.Containers[0].Args).To(Equal([]string{"--enable-sleep-mode"}))
+		})
+
+		DescribeTable("has Snapshot call the checkpoint routes",
+			func(annotated string, want intstr.IntOrString) {
+				job, err := build(annotated)
+				Expect(err).NotTo(HaveOccurred())
+
+				Expect(job.Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(want)))
+			},
+			Entry("on the container's only port", "", intstr.FromInt32(8000)),
+			Entry("on the annotation's port", "9000", intstr.FromInt32(9000)),
+			Entry("on the annotation's named port", "http", intstr.FromString("http")),
+		)
+
+		DescribeTable("refuses a port Snapshot couldn't call",
+			func(annotated string, ports []corev1.ContainerPort, want string) {
+				source.Spec.Containers[0].Ports = ports
+
+				_, err := build(annotated)
+
+				Expect(err).To(MatchError(ContainSubstring(want)))
+			},
+			Entry("none declared", "", nil, "set "+profiles.SignalPortAnnotation),
+			Entry("several declared", "",
+				[]corev1.ContainerPort{{ContainerPort: 8000}, {ContainerPort: 9090}}, "set "+profiles.SignalPortAnnotation),
+			Entry("below the range", "0", nil, profiles.SignalPortAnnotation+" must be"),
+			Entry("above the range", "65536", nil, profiles.SignalPortAnnotation+" must be"),
+			Entry("a name the container doesn't declare", "metrics",
+				[]corev1.ContainerPort{{Name: "http", ContainerPort: 8000}}, profiles.SignalPortAnnotation+" must be"),
+		)
+	})
 })
+
+// httpSignalsOn is what has Snapshot call main's checkpoint routes on port.
+func httpSignalsOn(port intstr.IntOrString) []snapshotv1alpha1.ContainerSnapshotConfig {
+	return []snapshotv1alpha1.ContainerSnapshotConfig{{
+		Name: "main",
+		CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
+			CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
+				HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: "/checkpoint/status", Port: port},
+			},
+		},
+		Lifecycle: &snapshotv1alpha1.SnapshotLifecycle{PostRestore: &snapshotv1alpha1.PostRestoreAction{
+			PostRestoreHandler: snapshotv1alpha1.PostRestoreHandler{
+				HTTPPost: &snapshotv1alpha1.HTTPPostAction{Path: "/checkpoint/restore", Port: port},
+			},
+		}},
+	}}
+}
+
+// recordingProfile keeps the annotations it is given.
+type recordingProfile struct {
+	validated, enriched map[string]string
+}
+
+func (r *recordingProfile) Validate(annotations map[string]string, _ string) error {
+	r.validated = annotations
+	return nil
+}
+
+func (r *recordingProfile) Enrich(_ *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
+	r.enriched = annotations
+	return nil
+}
 
 func testRunner() *dromosv1alpha1.WorkloadRunner {
 	return &dromosv1alpha1.WorkloadRunner{ObjectMeta: metav1.ObjectMeta{
@@ -709,6 +851,9 @@ func capturePlugin() *Plugin {
 // replica is a keyed replica of the runner's workload. Its ReplicaSet scopes the
 // key; mutate runs before the key is computed.
 func replica(name, replicaSet string, created int64, ready bool, mutate ...func(*corev1.Pod)) *corev1.Pod {
+	main := gpuContainer("main")
+	// What the vllm profile's routes are called on.
+	main.Ports = []corev1.ContainerPort{{ContainerPort: 8000}}
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              name,
@@ -725,7 +870,7 @@ func replica(name, replicaSet string, created int64, ready bool, mutate ...func(
 				UID: types.UID(replicaSet), Controller: ptr.To(true),
 			}},
 		},
-		Spec: corev1.PodSpec{Containers: []corev1.Container{gpuContainer("main")}, NodeName: "node-1"},
+		Spec: corev1.PodSpec{Containers: []corev1.Container{main}, NodeName: "node-1"},
 	}
 	for _, m := range mutate {
 		m(pod)
