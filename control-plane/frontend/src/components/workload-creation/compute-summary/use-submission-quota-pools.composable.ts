@@ -138,6 +138,8 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
       const pool = byName.value.get(name);
       const mode = getSchedulingMode(pool?.schedulingCapabilities);
       if (!pool) return { name, mode };
+      // Keep a removed selection in the warning. A failed project read cannot confirm removal.
+      if (current?.resources && !resources.has(pool.id)) return { name, mode, gpuTypes: [] };
 
       const gpu = resources.get(pool.id);
       const status = statuses.get(pool.id);

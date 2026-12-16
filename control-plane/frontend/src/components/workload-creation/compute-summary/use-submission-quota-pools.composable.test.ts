@@ -12,6 +12,8 @@ import { orgUnitService } from "@/services/control-plane/org-unit.service/org-un
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { useProjectGpuInventory } from "../hybrid-compute-resource-section/use-project-gpu-inventory";
+import { estimateCompute } from "./compute-estimate";
+import { computeSummaryInput } from "./compute-summary-input";
 import { provideSubmissionQuotaPools } from "./use-submission-quota-pools.composable";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
@@ -522,6 +524,47 @@ describe("quota changes while a submission is open", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(form.worker.gpuTypes.value).toEqual(["A100"]);
     expect(form.master.gpuTypes.value).toEqual(["A100"]);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("flags a selected pool only after a successful refresh confirms its removal", async () => {
+    const removed = {
+      ...project,
+      resources: project.resources.filter(({ nodePool }) => nodePool?.id !== "id-guaranteed"),
+      effective: { ...project.effective, defaultNodePools: ["ranked"] },
+    };
+    vi.mocked(orgUnitService.getProject)
+      .mockRejectedValueOnce(new Error("Unavailable"))
+      .mockResolvedValueOnce(removed)
+      .mockResolvedValueOnce(project);
+    const form = setup(project);
+    form.names.value = ["guaranteed"];
+    const input = computeSummaryInput({
+      compute: { gpuDevicesRequest: 1 },
+      gpuType: "A100",
+      nodePools: form.names.value,
+    });
+    const estimate = () => estimateCompute(input, form.pools.value);
+    await flushPromises();
+    expect(estimate().groups[0].eligible).toEqual(["guaranteed"]);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.error.value).toBe(true);
+    expect(estimate().incompatible).toEqual([]);
+    expect(estimate().quota).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.error.value).toBe(false);
+    expect(form.worker.gpuTypes.value).toEqual([]);
+    expect(estimate().incompatible).toEqual(["guaranteed"]);
+    expect(estimate().groups[0].eligible).toEqual([]);
+    expect(estimate().quota).toBeUndefined();
+    expect(form.names.value).toEqual(["guaranteed"]);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(form.worker.gpuTypes.value).toEqual(["A100"]);
+    expect(estimate().incompatible).toEqual([]);
+    expect(estimate().quota?.guaranteed).toBe(1.5);
     expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
   });
 
