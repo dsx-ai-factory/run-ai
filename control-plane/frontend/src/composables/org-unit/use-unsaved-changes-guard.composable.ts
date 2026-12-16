@@ -192,7 +192,10 @@ const createUnsavedChangesGuard = (): IUnsavedChangesGuard => {
     confirmAction,
     cancelPending,
     isAnyStepDirty,
-    getEditState: () => [...stepHandlers].map(([name, handler]) => [name, handler.editState?.()]),
+    getEditState: () =>
+      [...stepHandlers]
+        .filter(([, handler]) => handler.isDirty())
+        .map(([name, handler]) => [name, handler.editState?.()]),
     dialog: {
       isOpen: dialogVisible,
     },
