@@ -161,9 +161,18 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=node-pool-warning]").text()).not.toContain("gpu-west");
   });
 
+  it("labels a fixed multi-replica request per replica and projects the combined usage", () => {
+    const wrapper = render(estimate({ compute: half, autoscaling: { minReplicas: 3, maxReplicas: 3 } }));
+    expect(wrapper.text()).toContain("GPU per replica");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.5");
+    expect(wrapper.get("[aid=project-quota]").text()).toContain("2.5 / 4");
+  });
+
   it("shows per-replica demand and splits projected usage between minimum and additional replicas", () => {
     const wrapper = render(estimate({ compute: half, autoscaling: { minReplicas: 2, maxReplicas: 5 } }));
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0.5");
+    expect(wrapper.text()).toContain("GPU per replica");
+    expect(wrapper.text()).not.toContain("Total requested GPU");
     expect(wrapper.text()).toContain("Replica autoscaling");
     expect(wrapper.get(".scaling-rows").text()).toContain("1 device");
     expect(wrapper.get(".scaling-rows").text()).toContain("2.5 devices");
@@ -228,6 +237,7 @@ describe("ComputeSummary", () => {
 
   it("applies distributed inference replica count to the leader and all workers", () => {
     const wrapper = render(estimate({ replicas: 3, workers: 2, leader: single, worker: { compute: half } }));
+    expect(wrapper.text()).toContain("Total requested GPU");
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("6");
     expect(wrapper.text()).toContain("3 rep × (leader × 1 GPU + 2 workers × 0.5 GPU)");
     expect(wrapper.text()).not.toContain("Replica autoscaling");

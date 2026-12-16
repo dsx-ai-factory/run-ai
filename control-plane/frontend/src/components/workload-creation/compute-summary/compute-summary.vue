@@ -20,14 +20,14 @@
       </div>
       <div class="separated">
         <div class="summary-row" aria-live="polite">
-          <span class="text-b-body1-md">Total requested GPU</span>
-          <span aid="compute-summary-total">{{ formatRange(total, 1, precision) }}</span>
+          <span class="text-b-body1-md">{{ perReplica ? "GPU per replica" : "Total requested GPU" }}</span>
+          <span aid="compute-summary-total">{{ formatRange(demand, 1, precision) }}</span>
         </div>
-        <div v-if="formula && total?.high" class="formula">{{ formula }}</div>
+        <div v-if="formula && demand?.high" class="formula">{{ formula }}</div>
       </div>
     </div>
 
-    <div v-if="estimate.scaling === 'replicas'" class="block-section">
+    <div v-if="perReplica" class="block-section">
       <h3>Replica autoscaling</h3>
       <scaling-rows :group="first" :precision="precision" />
     </div>
@@ -56,7 +56,7 @@
           :precision="precision"
           :in-use="quota.inUse"
           :request="estimate.max.high"
-          :minimum="estimate.scaling === 'replicas' ? estimate.min?.high : undefined"
+          :minimum="perReplica ? estimate.min?.high : undefined"
         />
         <div v-if="estimate.max && estimate.max.low !== estimate.max.high" class="formula">
           Quota shows the highest estimate across matching GPUs.
@@ -111,7 +111,8 @@ const props = defineProps<{
 defineEmits<{ retry: [] }>();
 
 const first = computed(() => props.estimate.groups[0]);
-const total = computed(() => (props.estimate.scaling === "replicas" ? first.value.perPod : props.estimate.requested));
+const perReplica = computed(() => props.estimate.scaling === "replicas");
+const demand = computed(() => (perReplica.value ? first.value.perPod : props.estimate.requested));
 const quota = computed(() => props.estimate.quota);
 const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
