@@ -21,20 +21,12 @@ import { WorkloadDetailed } from '../../api/apis/workloadsApi/generated/model/wo
 import { Connection } from '../../api/apis/workloadsApi/generated/model/connection';
 import { WorkloadsUtilsV2 } from './WorkloadsUtilsV2';
 import { V1Job } from '@kubernetes/client-node';
-
-/** Token usage vLLM reports in one chat completion response. */
-export interface ChatCompletionUsage {
-    promptTokens: number;
-    completionTokens: number;
-    cachedTokens: number;
-}
-
-/** vLLM's own token counters, summed over engines. */
-export interface VllmTokenCounters {
-    prompt?: number;
-    generation?: number;
-    cached?: number;
-}
+import {
+    buildChatCompletionPayloads,
+    ChatCompletionUsage,
+    parseChatCompletionResponses,
+    SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT
+} from './chatCompletionClient';
 
 export class InferenceUtils {
     private workloadsCrudUtils: WorkloadsCrudApiUtils;
@@ -259,86 +251,23 @@ export class InferenceUtils {
      * can reuse the prefix cache of an earlier one. The serving workload must run with
      * `--enable-prompt-tokens-details`, otherwise vLLM does not report cached tokens.
      */
-    async sendChatCompletionBatch(
+    async sendChatCompletionsSequentially(
         namespace: string,
         url: string,
         model: string,
         prompts: string[],
-        maxTokens = 50,
-        token = ''
+        maxTokens = 50
     ): Promise<ChatCompletionUsage[]> {
         const chatUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/v1/chat/completions`;
-        const authHeader = token === '' ? '' : ` -H "Authorization: Bearer ${token}"`;
-        const requests = prompts.map((prompt, index) => {
-            // The payload travels base64 encoded, so prompts need no shell or JSON escaping.
-            const payload = JSON.stringify({
-                model,
-                messages: [{ role: 'user', content: prompt }],
-                max_tokens: maxTokens,
-                n: 1
-            });
-            const payloadBase64 = Buffer.from(payload).toString('base64');
-            return (
-                `echo '${payloadBase64}' | base64 -d > /tmp/request.json\n` +
-                // `||` keeps set -e from exiting before the error body is printed. With --fail-with-body, curl
-                // leaves the server's explanation in $response when it fails.
-                `response=$(curl -sS --fail-with-body -X POST '${chatUrl}' -H 'Content-Type: application/json'${authHeader} -d @/tmp/request.json | tr -d '\\n') || { status=$?; printf 'REQUEST_${index}_FAILED status=%s body=%s\\n' "$status" "$response"; exit "$status"; }\n` +
-                `printf 'RESPONSE_${index} %s\\n' "$response"`
-            );
-        });
+        const payloads = buildChatCompletionPayloads(model, prompts, maxTokens);
+        logger.info(`sending ${prompts.length} sequential chat completion requests to ${chatUrl}`);
+        // Each request may take up to 20s, see the script.
         const logs = await this.runClientJob(
             namespace,
-            ['/bin/bash', '-c', ['set -eo pipefail', ...requests].join('\n')],
-            300
+            ['/bin/bash', '-c', SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT, 'client', chatUrl, ...payloads],
+            60 + 25 * prompts.length
         );
-
-        return prompts.map((_, index) => {
-            const line = logs.match(new RegExp(`^RESPONSE_${index} (\\{.*\\})\\s*$`, 'm'));
-            if (!line) {
-                throw new Error(`no response found for request ${index} in the client job logs`);
-            }
-            const usage = JSON.parse(line[1]).usage;
-            const cachedTokens = usage?.prompt_tokens_details?.cached_tokens;
-            if (usage?.prompt_tokens === undefined || usage?.completion_tokens === undefined) {
-                throw new Error(`response ${index} has no token usage: ${line[1]}`);
-            }
-            if (cachedTokens === undefined || cachedTokens === null) {
-                throw new Error(
-                    `response ${index} has no usage.prompt_tokens_details.cached_tokens; start vLLM with --enable-prompt-tokens-details`
-                );
-            }
-            return {
-                promptTokens: usage.prompt_tokens,
-                completionTokens: usage.completion_tokens,
-                cachedTokens
-            };
-        });
-    }
-
-    /**
-     * Reads vLLM's own token counters from its /metrics endpoint, summed over engines. A counter that vLLM
-     * does not expose is returned as undefined.
-     */
-    async readVllmTokenCounters(namespace: string, url: string): Promise<VllmTokenCounters> {
-        const metricsUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/metrics`;
-        const counterPattern = '^vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total[{ ]';
-        // Fetch before filtering so a failed request fails the script; only grep's "no match" status is tolerated.
-        const script =
-            'set -eo pipefail\n' +
-            `metrics=$(curl -sS --fail '${metricsUrl}')\n` +
-            `printf '%s\\n' "$metrics" | { grep -E '${counterPattern}' || test "$?" -eq 1; } | sed 's/^/METRIC /'`;
-        const logs = await this.runClientJob(namespace, ['/bin/bash', '-c', script], 90);
-
-        const counters: VllmTokenCounters = {};
-        const lines = logs.matchAll(
-            /^METRIC vllm:(prompt_tokens|generation_tokens|prompt_tokens_cached)_total(?:\{[^}]*\})?\s+(\S+)\s*$/gm
-        );
-        for (const [, name, value] of lines) {
-            const key =
-                name === 'prompt_tokens' ? 'prompt' : name === 'generation_tokens' ? 'generation' : 'cached';
-            counters[key] = (counters[key] ?? 0) + parseFloat(value);
-        }
-        return counters;
+        return parseChatCompletionResponses(logs, prompts.length);
     }
 
     /**
