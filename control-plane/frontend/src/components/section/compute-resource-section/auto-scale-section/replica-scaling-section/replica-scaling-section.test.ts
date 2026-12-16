@@ -76,7 +76,7 @@ describe("replica-scaling-section.vue", () => {
 
     it("isMinReplicasValid returns error message for invalid value", () => {
       const wrapper = getMountedComponent({ ...baseProps, isAutoScaleEnabled: false });
-      expect(wrapper.vm.isMinReplicasValid(0)).toContain("Enter a value equal or above 1");
+      expect(wrapper.vm.isMinReplicasValid(0)).toContain("Enter a value equal to or above 1");
     });
 
     it("isMaxMorThanMin returns true if max >= min", () => {
