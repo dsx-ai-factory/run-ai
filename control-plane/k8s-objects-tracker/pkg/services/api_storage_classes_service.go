@@ -44,10 +44,14 @@ func (s *StorageClassesApiService) CreateStorageClass(ctx context.Context, stora
 		return api.Response(http.StatusInternalServerError, apiErr), nil
 	}
 
+	if _, err := uuid.Parse(storageClass.ClusterId); err != nil {
+		return api.Response(http.StatusBadRequest, api.NewError(http.StatusBadRequest, "invalid cluster ID format", nil)), nil
+	}
+
 	object, err := storageClassApiToDb(tenantId, storageClass)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed creating a storage class: %v", err)
-		return api.Response(http.StatusBadRequest, api.NewError(http.StatusBadRequest, "invalid cluster ID format", nil)), nil
+		return api.Response(http.StatusInternalServerError, api.NewError(http.StatusInternalServerError, "failed creating a storage class", nil)), nil
 	}
 
 	apiErr = dao.UpsertObjects(ctx, &object.ObjectFilters, []*models.Object{object})
@@ -83,12 +87,17 @@ func (s *StorageClassesApiService) CreateStorageClass(ctx context.Context, stora
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("created a storage class")
 
+	return storageClassCreateResponse(ctx, object), nil
+}
+
+// storageClassCreateResponse reads back the stored object as the create response.
+func storageClassCreateResponse(ctx context.Context, object *models.Object) api.ImplResponse {
 	ret, err := storageClassDbToApi(object)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed creating a storage class: %v", err)
-		return api.Response(http.StatusInternalServerError, api.NewError(http.StatusInternalServerError, "failed creating a storage class", nil)), nil
+		return api.Response(http.StatusInternalServerError, api.NewError(http.StatusInternalServerError, "failed creating a storage class", nil))
 	}
-	return api.Response(http.StatusOK, ret), nil
+	return api.Response(http.StatusOK, ret)
 }
 
 func (s *StorageClassesApiService) UpdateStorageClass(ctx context.Context, storageClass api.StorageClass) (api.ImplResponse, error) {

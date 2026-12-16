@@ -405,7 +405,7 @@ var _ = Describe("storage classes test", func() {
 		})
 	})
 
-	Context("Storage Class API test with an invalid cluster ID", func() {
+	Context("storage class create error handling", func() {
 		DescribeTable("answers with a status code instead of panicking",
 			func(method, url string, payload any, wantCode int, wantErrorBody bool) {
 				var body io.Reader
@@ -438,12 +438,20 @@ var _ = Describe("storage classes test", func() {
 				api.V1StorageClass{StorageClassName: "sc1"}, http.StatusOK, false),
 		)
 
-		// CreateStorageClass reads back the object it just marshaled, so its readback
-		// error branch is unreachable from a request; this pins that the converter can fail.
-		It("reports an error when a stored spec cannot be read back", func() {
+		// The readback cannot fail from a request, since CreateStorageClass marshals the
+		// spec itself, so this drives the response helper with a spec of the wrong type.
+		It("answers 500 without internal details when the stored spec cannot be read back", func() {
 			name := "sc"
-			_, err := storageClassDbToApi(&models.Object{ObjectFilters: models.ObjectFilters{Name: &name}, Spec: "not json"})
-			Expect(err).To(HaveOccurred())
+			resp := storageClassCreateResponse(context.Background(), &models.Object{
+				ObjectFilters: models.ObjectFilters{Name: &name},
+				Spec:          `{"is_default":"not-a-boolean"}`,
+			})
+			Expect(resp.Code).To(Equal(http.StatusInternalServerError))
+			apiErr, ok := resp.Body.(*api.Error)
+			Expect(ok).To(BeTrue(), "body is %T", resp.Body)
+			Expect(apiErr.Code).To(Equal(int32(http.StatusInternalServerError)))
+			Expect(apiErr.Message).To(Equal("failed creating a storage class"))
+			Expect(apiErr.Details).To(BeEmpty())
 		})
 	})
 })
