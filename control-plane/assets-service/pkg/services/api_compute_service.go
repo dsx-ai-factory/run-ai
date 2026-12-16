@@ -418,14 +418,14 @@ func validateSingleComputeGpuRequest(computeSpec api.ComputeAssetSpec, supportMu
 	if gpuMemoryRequest != "" {
 		var err error
 		gpuMemoryRequestQuantity, err = resource.ParseQuantity(gpuMemoryRequest)
-		if err != nil || gpuMemoryRequestQuantity.Value() < 0 {
+		if err != nil || gpuMemoryRequestQuantity.Sign() < 0 {
 			return api.NewValidationError(fmt.Sprintf(MemoryFormatError, "gpuMemoryRequest", gpuMemoryRequest))
 		}
 	}
 
 	if gpuMemoryLimit != "" {
 		gpuMemoryLimitQuantity, err := resource.ParseQuantity(gpuMemoryLimit)
-		if err != nil || gpuMemoryLimitQuantity.Value() < 0 {
+		if err != nil || gpuMemoryLimitQuantity.Sign() < 0 {
 			return api.NewValidationError(fmt.Sprintf(MemoryFormatError, "gpuMemoryLimit", gpuMemoryLimit))
 		}
 
