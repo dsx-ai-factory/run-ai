@@ -65,6 +65,15 @@ func TestNewTrainingOperatorInstallStep(t *testing.T) {
 	if trainingOp.version != "v1.8.1" {
 		t.Errorf("expected version 'v1.8.1', got %s", trainingOp.version)
 	}
+
+	executor, ok := trainingOp.executor.(*DefaultTrainingOperatorExecutor)
+	if !ok {
+		t.Fatal("expected default training operator executor")
+	}
+
+	if executor.version != trainingOp.version {
+		t.Errorf("executor version %q does not match operator version %q", executor.version, trainingOp.version)
+	}
 }
 
 func TestTrainingOperatorInstallStep_GetStatus_NotInstalled(t *testing.T) {

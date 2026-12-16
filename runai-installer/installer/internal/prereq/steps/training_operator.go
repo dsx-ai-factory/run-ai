@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/model"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/step"
 	k8s "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/k8sclient"
+	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/trainingoperator"
 	apiextensionsclient "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -34,14 +35,16 @@ type TrainingOperatorExecutor interface {
 }
 
 // DefaultTrainingOperatorExecutor implements the actual installation logic
-type DefaultTrainingOperatorExecutor struct{}
+type DefaultTrainingOperatorExecutor struct {
+	version string
+}
 
 func (e *DefaultTrainingOperatorExecutor) ApplyTrainingOperatorKubectl(version string) error {
 	return applyTrainingOperatorKubectl(version)
 }
 
 func (e *DefaultTrainingOperatorExecutor) PatchDeployment(k8sClient k8s.K8sClients) error {
-	return patchDeployment(k8sClient)
+	return patchDeployment(k8sClient, e.version)
 }
 
 func (e *DefaultTrainingOperatorExecutor) DeleteCRD(k8sClient k8s.K8sClients) error {
@@ -64,7 +67,7 @@ func NewTrainingOperatorInstallStep(k8sClient k8s.K8sClients, version string) st
 	t := &TrainingOperatorInstallStep{
 		RunAIInstallStepImpl: step.NewRunAIInstallStepImpl(TrainingOperatorStepName),
 		crdChecker:           &DefaultCRDChecker{},
-		executor:             &DefaultTrainingOperatorExecutor{},
+		executor:             &DefaultTrainingOperatorExecutor{version: version},
 		k8sClient:            k8sClient,
 		version:              version,
 	}
@@ -188,7 +191,7 @@ func applyTrainingOperatorKubectl(version string) error {
 	return err
 }
 
-func patchDeployment(k8sClient k8s.K8sClients) error {
+func patchDeployment(k8sClient k8s.K8sClients, version string) error {
 	logging.Infof("[Prereq] Patching deployment 'training-operator' in namespace 'kubeflow'...")
 	clientset, err := kubernetes.NewForConfig(k8sClient.GetConfig())
 	if err != nil {
@@ -196,14 +199,23 @@ func patchDeployment(k8sClient k8s.K8sClients) error {
 		return err
 	}
 
+	args, err := trainingoperator.NonMPISchemes(version)
+	if err != nil {
+		return err
+	}
+
 	patch := []map[string]interface{}{
 		{
 			"op":    "add",
 			"path":  "/spec/template/spec/containers/0/args",
-			"value": []string{"--enable-scheme=tfjob", "--enable-scheme=pytorchjob", "--enable-scheme=xgboostjob", "--enable-scheme=jaxjob"},
+			"value": args,
 		},
 	}
-	patchBytes, _ := json.Marshal(patch)
+
+	patchBytes, err := json.Marshal(patch)
+	if err != nil {
+		return fmt.Errorf("marshal training operator patch: %w", err)
+	}
 
 	_, err = clientset.AppsV1().Deployments("kubeflow").Patch(
 		context.TODO(),

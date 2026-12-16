@@ -7,11 +7,13 @@ package steps
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/orchestrator2"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/orchestrator2/actions"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/orchestrator2/spec"
+	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/trainingoperator"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -31,16 +33,6 @@ const (
 
 	mpiJobsCRD = "mpijobs.kubeflow.org"
 )
-
-// trainingOperatorMPIPatch disables the training operator's built-in MPI v1
-// reconciler so it does not fight the standalone MPI operator over MPIJob. It is
-// applied only when both are installed (see the coexistence step). It is a
-// strategic-merge patch targeting the "training-operator" container by name, so
-// it does not depend on the container's position in the pod spec.
-var trainingOperatorMPIPatch = []byte(`{"spec":{"template":{"spec":{"containers":[{
-"name":"training-operator",
-"args":["--enable-scheme=tfjob","--enable-scheme=pytorchjob","--enable-scheme=xgboostjob","--enable-scheme=jaxjob"]
-}]}}}}`)
 
 // NewKubeflowTraining builds the Kubeflow Training Operator install step
 // (TFJob/PyTorchJob/XGBoostJob/JAXJob, distributed via a kustomize overlay rather than
@@ -70,12 +62,13 @@ func NewMPIOperator(version string, deps orchestrator2.Deps) orchestrator2.Step 
 // must not be deleted.
 type mpiCoexistenceStep struct {
 	*orchestrator2.BaseStep
-	deps orchestrator2.Deps
+	deps    orchestrator2.Deps
+	version string
 }
 
 // NewMPICoexistence builds the Training/MPI coexistence reconciliation step.
-func NewMPICoexistence(deps orchestrator2.Deps) orchestrator2.Step {
-	return &mpiCoexistenceStep{BaseStep: orchestrator2.NewBaseStep("reconcile-training-mpi-coexistence"), deps: deps}
+func NewMPICoexistence(version string, deps orchestrator2.Deps) orchestrator2.Step {
+	return &mpiCoexistenceStep{BaseStep: orchestrator2.NewBaseStep("reconcile-training-mpi-coexistence"), deps: deps, version: version}
 }
 
 func mpiJobsCRDObject() *unstructured.Unstructured {
@@ -130,8 +123,21 @@ func crdHasVersion(crd *unstructured.Unstructured, name string) bool {
 }
 
 func (s *mpiCoexistenceStep) BuildActions(*spec.Spec) ([]orchestrator2.PerformAction, error) {
+	args, err := trainingoperator.NonMPISchemes(s.version)
+	if err != nil {
+		return nil, err
+	}
+
+	argsJSON, err := json.Marshal(args)
+	if err != nil {
+		return nil, fmt.Errorf("marshal training operator schemes: %w", err)
+	}
+
+	// Target by container name so the patch does not depend on container order.
+	patch := []byte(fmt.Sprintf(`{"spec":{"template":{"spec":{"containers":[{"name":"training-operator","args":%s}]}}}}`, argsJSON))
+
 	return []orchestrator2.PerformAction{
-		actions.PatchDeployment{Namespace: trainingOperatorNamespace, Name: trainingOperatorSentinel, StrategicMergePatch: trainingOperatorMPIPatch},
+		actions.PatchDeployment{Namespace: trainingOperatorNamespace, Name: trainingOperatorSentinel, StrategicMergePatch: patch},
 		actions.DeleteCRD{Name: mpiJobsCRD},
 		actions.WaitForCRDDeleted{Name: mpiJobsCRD},
 	}, nil
