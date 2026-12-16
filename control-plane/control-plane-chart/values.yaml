@@ -1672,7 +1672,6 @@ thanos:
       - cluster
     stores:
       - dnssrv+_grpc._tcp.runai-backend-thanos-receive
-    #- thanos-grpc-port-forwarder:10901
     serviceAccount:
       name: runai-backend-thanos-querier
       automountServiceAccountToken: false
