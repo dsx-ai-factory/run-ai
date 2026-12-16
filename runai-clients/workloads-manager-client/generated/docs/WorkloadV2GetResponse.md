@@ -6,6 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Workload** | [**WorkloadV2**](WorkloadV2.md) |  | 
 **SyncInfo** | Pointer to [**WorkloadV2SyncInfo**](WorkloadV2SyncInfo.md) |  | [optional] 
+**UpdateInfo** | Pointer to [**NullableWorkloadUpdateInfo**](WorkloadUpdateInfo.md) |  | [optional]
 
 ## Methods
 
@@ -71,6 +72,41 @@ SetSyncInfo sets SyncInfo field to given value.
 
 HasSyncInfo returns a boolean if a field has been set.
 
+### GetUpdateInfo
+
+`func (o *WorkloadV2GetResponse) GetUpdateInfo() WorkloadUpdateInfo`
+
+GetUpdateInfo returns the UpdateInfo field if non-nil, zero value otherwise.
+
+### GetUpdateInfoOk
+
+`func (o *WorkloadV2GetResponse) GetUpdateInfoOk() (*WorkloadUpdateInfo, bool)`
+
+GetUpdateInfoOk returns a tuple with the UpdateInfo field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetUpdateInfo
+
+`func (o *WorkloadV2GetResponse) SetUpdateInfo(v WorkloadUpdateInfo)`
+
+SetUpdateInfo sets UpdateInfo field to given value.
+
+### HasUpdateInfo
+
+`func (o *WorkloadV2GetResponse) HasUpdateInfo() bool`
+
+HasUpdateInfo returns a boolean if a field has been set.
+
+### SetUpdateInfoNil
+
+`func (o *WorkloadV2GetResponse) SetUpdateInfoNil(b bool)`
+
+ SetUpdateInfoNil sets the value for UpdateInfo to be an explicit nil
+
+### UnsetUpdateInfo
+`func (o *WorkloadV2GetResponse) UnsetUpdateInfo()`
+
+UnsetUpdateInfo ensures that no value is present for UpdateInfo, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

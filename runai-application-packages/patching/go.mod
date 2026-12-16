@@ -4,10 +4,10 @@ go 1.27.5
 
 require (
 	github.com/PaesslerAG/jsonpath v0.1.1
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.10
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.13
-	github.com/onsi/ginkgo/v2 v2.36.0
-	github.com/onsi/gomega v1.45.0
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.11
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.14
+	github.com/onsi/ginkgo/v2 v2.38.0
+	github.com/onsi/gomega v1.45.1
 	sigs.k8s.io/yaml v1.6.0
 )
 
@@ -17,7 +17,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/pprof v0.0.0-20261211003111-86669d442c0a // indirect
+	github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect

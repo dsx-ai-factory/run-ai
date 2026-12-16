@@ -77,7 +77,7 @@ A Gov-ready installation also pulls the hardened third-party images from Docker 
 Download the `runai-installer` binary for your operating system and CPU architecture, on each machine you run the installer from. Replace `<VERSION>` with the NVIDIA Run:ai version you are installing, for example `3.0.20`:
 
 ```bash
-# Linux, AMD64 (x86_64)
+# Linux, x86-64 (Intel or AMD)
 curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/<VERSION>/runai-installer-linux-amd64
 chmod +x runai-installer-linux-amd64
 
@@ -85,7 +85,7 @@ chmod +x runai-installer-linux-amd64
 curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/<VERSION>/runai-installer-linux-arm64
 chmod +x runai-installer-linux-arm64
 
-# macOS, AMD64 (Intel)
+# macOS, x86-64 (Intel Macs)
 curl -LO https://github.com/dsx-ai-factory/run-ai/releases/download/<VERSION>/runai-installer-darwin-amd64
 chmod +x runai-installer-darwin-amd64
 

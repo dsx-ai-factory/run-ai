@@ -41,6 +41,7 @@
               :is-cluster-connected="isClusterConnected"
               :selected-workloads="selectedWorkloads"
               :workload="selectedWorkload"
+              :yaml-update-state="selectedYamlUpdateState"
               :is-deleted-view-type="isDeletedViewType"
               :selected-workloads-amount="selectedRowsAmount"
             />
@@ -226,6 +227,7 @@ import {
   type WorkloadCategory,
   WorkloadSortFilterFields,
 } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import {
   EWorkloadAction,
@@ -292,7 +294,7 @@ import {
 import type { INodePoolModalOptions } from "@/models/project.model";
 import { EIntervalLabels } from "@/models/interval.model";
 import { intervalUtil } from "@/utils/interval.util";
-import { EWorkloadViewType } from "@/router/workloads.routes/workloads.routes.names";
+import { EWorkloadViewType, WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
 import { TRAINING_DISTRIBUTED_MIN_VERSION } from "@/models/cluster.model";
 import { connectionAlertUtil } from "@/utils/connection-alert.util";
 import NodePoolsModal from "@/components/node-pools/node-pools-modal/node-pools-modal.vue";
@@ -357,6 +359,8 @@ const WorkloadIndex = defineComponent({
       isPodsModalOpen: false as boolean,
       isInitialLoader: true as boolean,
       selectedWorkloads: [] as Array<Workload>,
+      yamlUpdateStatesById: new Map<string, WorkloadUpdateState | null>(),
+      loadingYamlUpdateIds: new Set<string>(),
       loadingPolicies: false as boolean,
       isDrawerOpen: false as boolean,
       isClusterConnected: true as boolean,
@@ -591,6 +595,21 @@ const WorkloadIndex = defineComponent({
       }
       return this.workloadStore.allWorkloads.find((workload: Workload) => workload.id === selectedWorkload.id) || null;
     },
+    canUpdateYamlWorkloads(): boolean {
+      return (
+        this.isYamlSubmissionSupported &&
+        this.permissionStore.hasReadWorkloadsPermission() &&
+        this.permissionStore.hasPermission(ResourceType.Workloads, Action.Update)
+      );
+    },
+    yamlUpdateCandidateId(): string | null {
+      if (this.isDeletedViewType || this.selectedRowsAmount !== 1 || !this.canUpdateYamlWorkloads) return null;
+      const workload = this.selectedWorkload;
+      return workload && workloadUtil.isWorkloadSubmittedByV2(workload) ? workload.id : null;
+    },
+    selectedYamlUpdateState(): WorkloadUpdateState | null {
+      return this.yamlUpdateCandidateId ? (this.yamlUpdateStatesById.get(this.yamlUpdateCandidateId) ?? null) : null;
+    },
     tableMargin(): string {
       return this.isDrawerOpen ? this.drawerWidth : "0px";
     },
@@ -728,12 +747,28 @@ const WorkloadIndex = defineComponent({
         this.finalizeWorkloadLoading();
       }
     },
+    async loadYamlUpdateState(id: string): Promise<void> {
+      if (this.loadingYamlUpdateIds.has(id)) return;
+      this.loadingYamlUpdateIds.add(id);
+      try {
+        const { updateInfo } = await workloadService.getWorkloadV2ById(id);
+        this.yamlUpdateStatesById.set(id, updateInfo?.updateStatus.state ?? null);
+      } catch (error) {
+        console.error("Failed to load workload update status", error);
+      } finally {
+        this.loadingYamlUpdateIds.delete(id);
+      }
+    },
     async loadWorkloads(): Promise<void> {
       try {
         this.setLoading(true);
         await this.workloadStore.loadWorkloads(this.filterBy, this.isDeletedViewType);
         // Making sure that the selected workloads are still in the list
         this.validateSelectedWorkloads();
+        const id = this.yamlUpdateCandidateId;
+        if (id && (!this.yamlUpdateStatesById.has(id) || this.selectedYamlUpdateState === WorkloadUpdateState.Pending)) {
+          this.loadYamlUpdateState(id);
+        }
         this.loadingError = false;
         // Check for cross-page drawer navigation after workloads are loaded
         this.checkPendingDrawerNavigation();
@@ -1157,6 +1192,15 @@ const WorkloadIndex = defineComponent({
     updateWorkload(): void {
       if (this.selectedWorkload === null) return;
 
+      if (workloadUtil.isWorkloadSubmittedByV2(this.selectedWorkload)) {
+        if (!this.selectedYamlUpdateState) return;
+        this.$router.push({
+          name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
+          params: { id: this.selectedWorkload.id },
+        });
+        return;
+      }
+
       switch (this.selectedWorkload?.source) {
         case Source.ControlPlane:
           this.updateHybridWorkload(this.selectedWorkload);
@@ -1427,6 +1471,11 @@ const WorkloadIndex = defineComponent({
     },
   },
   watch: {
+    yamlUpdateCandidateId(id: string | null) {
+      if (id && !this.yamlUpdateStatesById.has(id)) {
+        this.loadYamlUpdateState(id);
+      }
+    },
     isPodsModalOpen(isOpen: boolean) {
       if (!isOpen) {
         this.podsModalOptions.getPods = async () => [];

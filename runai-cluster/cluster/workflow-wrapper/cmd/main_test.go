@@ -4,12 +4,15 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -60,7 +63,7 @@ func TestInstall(t *testing.T) {
 	}
 }
 
-func TestHelloWorld(t *testing.T) {
+func TestRun(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -68,8 +71,14 @@ func TestHelloWorld(t *testing.T) {
 		text string
 	}{
 		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
-		{name: "command is not executed", args: []string{"--", "/bin/sh", "-c", "exit 7"}, text: "Hello from Run:ai workflow wrapper!"},
-		{name: "missing command is ignored", args: []string{"--", "/no-such-workflow-wrapper-command"}, text: "Hello from Run:ai workflow wrapper!"},
+		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
+		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
+		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
+		{name: "command from PATH", args: []string{"sh", "-c", "echo application-from-path"}, text: "application-from-path"},
+		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
+		{name: "missing command after separator", args: []string{"--"}, code: 1, text: "application command is required"},
+		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
+		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,6 +98,57 @@ func TestHelloWorld(t *testing.T) {
 				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
 			}
 		})
+	}
+}
+
+func TestApplicationContext(t *testing.T) {
+	directory := t.TempDir()
+	command := exec.Command(os.Args[0], "-test.run=^TestWrapperProcess$", "--", "--", "/bin/sh", "-c", `printf '%s:%s' "$PWD" "$WRAPPER_APPLICATION_VALUE"`)
+	command.Dir = directory
+	command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1", "WRAPPER_APPLICATION_VALUE=inherited")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("run application: %v; output=%s", err, output)
+	}
+	// macOS resolves /var and /tmp symlinks when the shell initializes PWD.
+	resolved, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(output), resolved+":inherited") {
+		t.Fatalf("application did not inherit directory and environment: %s", output)
+	}
+}
+
+// TestStopSignal sends the stop signal to the wrapper's process group, as Argo's emissary does, and checks that the
+// wrapper outlives the command and returns the command's exit code.
+func TestStopSignal(t *testing.T) {
+	command := exec.Command(os.Args[0], "-test.run=^TestWrapperProcess$", "--", "--", "/bin/sh", "-c",
+		`trap 'echo stopped; exit 3' TERM; echo ready; while :; do sleep 0.1; done`)
+	command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1")
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(stdout)
+	if line, err := reader.ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("read the command's readiness: line=%q, err=%v", line, err)
+	}
+	if err := syscall.Kill(-command.Process.Pid, syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = command.Wait()
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 3 || string(output) != "stopped\n" {
+		t.Fatalf("wrapper result: err=%v, output=%q, want exit code 3 and the command's output", err, output)
 	}
 }
 
