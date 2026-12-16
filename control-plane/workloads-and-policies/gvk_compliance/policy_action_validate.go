@@ -6,8 +6,10 @@
 package gvk_compliance
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/validation"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -51,13 +53,14 @@ func ValidateFloat32RangeBounds(minVal, maxVal, stepVal *float32) error {
 // ValidateNumericElementAgainstRange validates one scalar against range bounds
 // (same semantics as RangeEnforcement.Exec).
 func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *float32) error {
+	element = decimalElement(element)
 	if minVal != nil {
-		if err := validation.Min(*minVal).Validate(element); err != nil {
+		if err := validation.Min(decimalBound(*minVal)).Validate(element); err != nil {
 			return err
 		}
 	}
 	if maxVal != nil {
-		if err := validation.Max(*maxVal).Validate(element); err != nil {
+		if err := validation.Max(decimalBound(*maxVal)).Validate(element); err != nil {
 			return err
 		}
 	}
@@ -68,13 +71,44 @@ func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *fl
 		}
 		anchor := float64(0)
 		if minVal != nil {
-			anchor = float64(*minVal)
+			anchor = decimalBound(*minVal)
 		}
-		if !OnStep(numeric, float64(*stepVal), anchor) {
+		if !OnStep(numeric, decimalBound(*stepVal), anchor) {
 			return fmt.Errorf("value %v must be a multiple of %v from %v", numeric, *stepVal, anchor)
 		}
 	}
 	return nil
+}
+
+// decimalBound widens a float32 bound through its shortest decimal form, so a
+// bound of 0.9 compares as 0.9 and not as 0.8999999761581421.
+func decimalBound(v float32) float64 {
+	f, err := strconv.ParseFloat(strconv.FormatFloat(float64(v), 'g', -1, 32), 64)
+	if err != nil {
+		return float64(v)
+	}
+	return f
+}
+
+// decimalElement parses a plain decimal string or json.Number with ParseFloat.
+// validation.ToFloat reads them as k8s quantities, whose AsApproximateFloat64
+// can be off in the last bit ("0.3" becomes 0.30000000000000004), so a value
+// equal to a bound would fail. Anything else, such as "500m", is left as is.
+func decimalElement(element any) any {
+	var s string
+	switch e := element.(type) {
+	case json.Number:
+		s = string(e)
+	case string:
+		s = e
+	default:
+		return element
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return element
+	}
+	return f
 }
 
 // ValidateQuantityRangeBounds checks min <= max, step > 0, and step <= max-min when all three set.

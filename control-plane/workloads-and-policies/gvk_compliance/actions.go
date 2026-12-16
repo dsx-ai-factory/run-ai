@@ -172,30 +172,8 @@ func (ac *RangeEnforcement) Exec(fieldName string, rule *ResolvedRule, _ []any, 
 
 	return runGetExpression(fieldName, "range", rule, v, func(calculated any) *policyApi.Error {
 		for _, element := range asSlice(calculated) {
-			if minVal != nil {
-				if err := validation.Min(*minVal).Validate(element); err != nil {
-					return validationError(fieldName, "range", err)
-				}
-			}
-			if maxVal != nil {
-				if err := validation.Max(*maxVal).Validate(element); err != nil {
-					return validationError(fieldName, "range", err)
-				}
-			}
-			if stepVal != nil {
-				numeric, err := validation.ToFloat(element)
-				if err != nil {
-					return validationError(fieldName, "range", err)
-				}
-				anchor := float64(0)
-				if minVal != nil {
-					anchor = float64(*minVal)
-				}
-				if !OnStep(numeric, float64(*stepVal), anchor) {
-					return validationError(fieldName, "range",
-						fmt.Errorf("value %v must be a multiple of %v from %v",
-							numeric, *stepVal, anchor))
-				}
+			if err := ValidateNumericElementAgainstRange(element, minVal, maxVal, stepVal); err != nil {
+				return validationError(fieldName, "range", err)
 			}
 		}
 		return nil
