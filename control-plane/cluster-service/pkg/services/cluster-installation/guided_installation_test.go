@@ -137,6 +137,26 @@ EOF
 		Expect(guidedInstructions(service, data)).To(ContainSubstring("    className: nginx\n"))
 	})
 
+	It("uses the control plane ingress class for a cluster that has not reported one", func() {
+		data := &clusterinstallation.InstallationData{Version: "3.1.0", ControlPlaneIngressClass: "nginx"}
+
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("    className: nginx\n"))
+	})
+
+	It("prefers the reported ingress class over the control plane one", func() {
+		reported := "traefik"
+		liveness := time.Now()
+		data := &clusterinstallation.InstallationData{Version: "3.1.0", ControlPlaneIngressClass: "nginx", IngressClass: &reported, LastLiveness: &liveness}
+
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("    className: traefik\n"))
+	})
+
+	It("falls back to haproxy when no ingress class is known", func() {
+		data := &clusterinstallation.InstallationData{Version: "3.1.0"}
+
+		Expect(guidedInstructions(service, data)).To(ContainSubstring("    className: haproxy\n"))
+	})
+
 	DescribeTable("reads the domain from the cluster URL",
 		func(clusterUrl string, expected string) {
 			data := &clusterinstallation.InstallationData{Version: "3.1.0", RemoteClusterUrl: clusterUrl}
