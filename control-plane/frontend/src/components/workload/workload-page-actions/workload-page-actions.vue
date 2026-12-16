@@ -224,8 +224,11 @@ export default defineComponent({
         !this.isRunaiWorkload ||
         !this.isClusterConnected ||
         !this.isSelectedWorkloadProjectExists ||
-        (this.isSubmittedByWorkloadV2 ? this.isYamlUpdateDisabled : this.isInferenceUpdateDisabled)
+        (this.isYamlUpdateCandidate ? this.isYamlUpdateDisabled : this.isInferenceUpdateDisabled)
       );
+    },
+    isYamlUpdateCandidate(): boolean {
+      return workloadUtil.isYamlUpdateCandidate(this.workload);
     },
     isYamlUpdateDisabled(): boolean {
       return (
@@ -484,7 +487,7 @@ export default defineComponent({
         return EWorkloadErrorMessage.ProjectNoLongerExists;
       }
 
-      if (this.isSubmittedByWorkloadV2) {
+      if (this.isYamlUpdateCandidate) {
         if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
         if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
         if (this.yamlUpdateState === WorkloadUpdateState.Pending) return EWorkloadErrorMessage.WorkloadUpdatePending;
