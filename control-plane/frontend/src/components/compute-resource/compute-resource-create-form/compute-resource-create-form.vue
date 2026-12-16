@@ -41,6 +41,7 @@
             :cluster-id="parentClusterId || undefined"
             :project-id="scopeModel.projectId?.toString()"
             :resources-model="resourceSectionModel"
+            :recheck-gpu-type="recheckGpuType"
             :large-shm-request="computeModel.spec.largeShmRequest || false"
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
@@ -163,6 +164,7 @@ export default defineComponent({
       displayFormHint: false as boolean,
       timeOutId: null as ReturnType<typeof setTimeout> | null,
       validating: false as boolean,
+      recheckGpuType: false,
     };
   },
   mounted() {
@@ -221,6 +223,13 @@ export default defineComponent({
       this.computeModel.meta.description = description;
     },
     updateScope(updatedScope: IScopeModel): void {
+      // A saved GPU type can outlive its pool. Only reconsider it on an explicit scope change.
+      if (
+        this.scopeModel.scope !== updatedScope.scope ||
+        scopeUtil.getScopeId(this.scopeModel) !== scopeUtil.getScopeId(updatedScope)
+      ) {
+        this.recheckGpuType = !this.isEditMode && !!this.computeModel.spec.gpuType;
+      }
       this.computeModel.meta = scopeUtil.updateScope(this.computeModel.meta, updatedScope);
     },
     updateResourceSectionModel(resourceSectionModel: IResourcesSectionModel): void {

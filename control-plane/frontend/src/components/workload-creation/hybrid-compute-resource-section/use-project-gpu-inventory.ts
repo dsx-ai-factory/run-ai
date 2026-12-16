@@ -58,6 +58,14 @@ export function useProjectGpuInventory(
     gpuTypes,
     inventoryLoading: computed(() => enabled.value && source.value.loading.value),
     inventoryReady: computed(() => inventory.value !== undefined),
+    // A partial response can populate the picker but cannot rule out an existing selection.
+    inventoryComplete: computed(() => {
+      const pools = inventory.value;
+      if (!pools || pools.some((pool) => !pool.gpuTypes)) return false;
+      if (!project()) return true;
+      const ids = new Set(pools.map((pool) => pool.id));
+      return resources.value?.every(({ nodePool }) => nodePool?.id && ids.has(nodePool.id)) ?? false;
+    }),
     inventoryFailed: computed(() => enabled.value && source.value.error.value),
     retryInventory: () => source.value.retry(),
   };

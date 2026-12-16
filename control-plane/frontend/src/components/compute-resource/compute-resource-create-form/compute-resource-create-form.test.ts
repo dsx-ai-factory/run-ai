@@ -128,6 +128,51 @@ describe("compute-resource-create-form.vue", () => {
     expect(computeCreateFormCmp.vm.computeModel.meta.scope).toBe(newScope.scope);
   });
 
+  test.each([
+    { selected: "H100", expected: undefined, retry: false },
+    { selected: "H100", expected: undefined, retry: true },
+    { selected: "A100", expected: "A100", retry: false },
+  ])("rechecks $selected on a project change (retry $retry)", async ({ selected, expected, retry }) => {
+    mockIsExist.mockResolvedValue(false);
+    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      { id: "pool", name: "a", clusterId, gpuTypes: [{ type: "A100", totalDevices: 4 }] },
+      { id: "other", name: "h", clusterId, gpuTypes: [{ type: "H100", totalDevices: 4 }] },
+    ]);
+    await computeCreateFormCmp.setData({
+      computeModel: {
+        meta: { name: "scoped-compute", scope: Scope.Cluster, clusterId },
+        spec: { ...validComputeModel.spec },
+      },
+    });
+    await flushPromises();
+    const select = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    select.vm.$emit("update:model-value", selected);
+    await flushPromises();
+    expect(select.props("modelValue")).toBe(selected);
+
+    if (retry) vi.mocked(orgUnitService.getProject).mockRejectedValueOnce(new Error("Project lookup failed"));
+    computeCreateFormCmp.getComponent<DefineComponent>("[aid=runai-scope-section]").vm.$emit("changed-scope", {
+      scope: Scope.Project,
+      projectId: 25,
+    });
+    await computeCreateFormCmp.vm.$nextTick();
+    expect(select.props("modelValue")).toBe(selected);
+    await flushPromises();
+    if (retry) {
+      expect(select.props("modelValue")).toBe(selected);
+      await computeCreateFormCmp.get("[aid=retry-gpu-types]").trigger("click");
+      await flushPromises();
+    }
+    expect(select.props("modelValue")).toBe(expected ?? "any");
+
+    await computeCreateFormCmp.vm.save();
+    const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+    expect(submitted?.meta.projectId).toBe(25);
+    expect(submitted?.spec.gpuType).toBe(expected);
+    expect(submitted?.spec.gpuPortionRequest).toBe(0.8);
+  });
+
   test("failing to submit the form when button is clicked and the form is invalid", async () => {
     // selecting scope so the rest of the form apears
     await computeCreateFormCmp.setData({

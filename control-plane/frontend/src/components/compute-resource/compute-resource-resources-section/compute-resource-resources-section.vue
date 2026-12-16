@@ -52,7 +52,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType } from "vue";
+import { defineComponent, type PropType, watchEffect } from "vue";
 
 // Models
 import type { IResourcesSectionModel } from "@/models/compute-resource.model";
@@ -81,6 +81,7 @@ export default defineComponent({
   props: {
     clusterId: String,
     projectId: String,
+    recheckGpuType: Boolean,
     resourcesModel: {
       type: Object as PropType<IResourcesSectionModel>,
       required: true,
@@ -110,11 +111,19 @@ export default defineComponent({
       cpuResourcesHasError: false,
     };
   },
-  setup(props) {
-    return useProjectGpuInventory(
+  setup(props, { emit }) {
+    const inventory = useProjectGpuInventory(
       () => props.clusterId,
       () => props.projectId,
     );
+    watchEffect(() => {
+      const { gpuType } = props.resourcesModel;
+      if (!props.recheckGpuType || !gpuType || !inventory.inventoryComplete.value) return;
+      if (!inventory.gpuTypes.value.includes(gpuType)) {
+        emit("update-resources-model", { ...props.resourcesModel, gpuType: undefined });
+      }
+    });
+    return inventory;
   },
   computed: {
     hasFoldingSubSectionErrors(): boolean {
