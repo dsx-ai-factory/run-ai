@@ -37,7 +37,7 @@
       <div v-if="loading" role="status">Loading quota…</div>
       <div v-else-if="error" role="status">
         Project quota could not be loaded.
-        <q-btn aid="retry-project-quota" flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
+        <runai-btn aid="retry-project-quota" flat dense no-caps label="Reload project quota" @click="$emit('retry')" />
       </div>
       <template v-else-if="quota">
         <div class="summary-row">
@@ -100,6 +100,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ENotificationBarVariant, NotificationAlertBar } from "@/components/common/notification-alert-bar";
+import { RunaiBtn } from "@/components/common/runai-btn";
 import DOCS from "@/constants/docs";
 import { exceedsGpu, formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
 import { quotaWarning } from "./quota-warning";
