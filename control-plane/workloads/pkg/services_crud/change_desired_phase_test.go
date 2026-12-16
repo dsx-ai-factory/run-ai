@@ -40,6 +40,7 @@ import (
 // workloadsMgrMock is a minimal in-process mock for workloads_mgr.ClientInterface.
 // It records the last BatchWorkloads call so tests can assert on it.
 type workloadsMgrMock struct {
+	workloadsMgrClient.ClientInterface
 	createResponse *workloads_mgr_api.WorkloadV2
 	createRequest  *workloads_mgr_api.WorkloadV2CreateRequest
 	batchResponse  *workloads_mgr_api.BatchResponse

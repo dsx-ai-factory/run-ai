@@ -93,6 +93,11 @@ func NewWorkflowComposer(workloadType string, workloadName string, projectName s
 	}
 }
 
+func (wc *WorkflowComposer) WithClusterStorageConfig(config composer.ClusterStorageConfig) *WorkflowComposer {
+	wc.fc.WithClusterStorageConfig(config)
+	return wc
+}
+
 // Compose translates the workflow spec into an Argo Workflow. Each task becomes a container template, a group of several
 // tasks also becomes a DAG template of its tasks, and the workflow's main DAG runs the groups by their dependencies,
 // after the resource tasks that create the PodGroup and the Service of each group of several tasks.
@@ -271,6 +276,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
+			wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
 		if err := runner.Error(); err != nil {

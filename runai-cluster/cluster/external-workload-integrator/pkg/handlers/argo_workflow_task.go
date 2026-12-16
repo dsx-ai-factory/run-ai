@@ -21,10 +21,7 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-const (
-	workflowTaskType            = "Task"
-	workflowTaskAdditionalField = "workflowTask"
-)
+const workflowTaskAdditionalField = "workflowTask"
 
 var argoNodeRetryPattern = regexp.MustCompile(`^(.+)\((\d+)\)$`)
 
@@ -40,7 +37,7 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 	if pod.Labels[constants.WorkflowLabelKey] == "" {
 		return
 	}
-	externalWorkload.Spec.Type = workflowTaskType
+	externalWorkload.Spec.Type = v1alpha1.WorkflowTaskType
 	if submittedBy := pod.Annotations[commonconstants.SubmittedByAnnotation]; submittedBy != "" {
 		metav1.SetMetaDataAnnotation(&externalWorkload.ObjectMeta, commonconstants.SubmittedByAnnotation, submittedBy)
 	}

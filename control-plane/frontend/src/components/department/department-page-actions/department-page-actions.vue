@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <runai-action-button v-if="isReadOnlyPermission" btn-action="review" @click="handleReviewAction">
+  <runai-action-button v-if="!canEdit" btn-action="review" @click="handleReviewAction">
     <runai-select-menu :list="availableReviewSteps" :loading="loadingSteps" @selected-value="onReviewStepSelected" />
   </runai-action-button>
   <runai-action-button
@@ -110,6 +110,10 @@ export default defineComponent({
       type: Boolean as PropType<boolean>,
       default: false,
     },
+    canEdit: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
   },
   data: function () {
     return {
@@ -126,9 +130,6 @@ export default defineComponent({
     },
     ResourceType(): typeof ResourceType {
       return ResourceType;
-    },
-    isReadOnlyPermission(): boolean {
-      return this.permissionStore.isReadOnly(ResourceType.Department);
     },
     showPolicyButton(): boolean {
       return useSettingStore().isPolicyManagerEnabled;

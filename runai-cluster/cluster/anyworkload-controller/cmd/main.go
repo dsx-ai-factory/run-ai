@@ -78,6 +78,9 @@ func run() error {
 		)
 	}
 
+	// Before the plugin checks a workload: a profile is refused on a Snapshot too old for it.
+	snapshots.InstalledSnapshot = cfg.SnapshotVersion
+
 	// Registered with or without Snapshot: the pod labels it stamps depend only on
 	// the workload's opt-in, so installing or removing Snapshot never rolls a workload.
 	snapshotIntegration := snapshots.NewIntegration(cfg.SnapshotEnabled, cfg.AgentNodeSelector())

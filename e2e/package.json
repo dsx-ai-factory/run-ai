@@ -44,7 +44,7 @@
     "license": "Apache-2.0",
     "dependencies": {
         "@kubernetes/client-node": "^1.4.0",
-        "@playwright/test": "^1.56.0",
+        "@playwright/test": "^1.61.1",
         "@types/chai": "^4.3.3",
         "@types/pg": "^8.15.4",
         "allure-playwright": "^3.4.5",
@@ -52,7 +52,7 @@
         "await-spawn": "^4.0.2",
         "axios": "^1.8.4",
         "chai": "^4.3.6",
-        "cross-spawn": "^7.0.3",
+        "cross-spawn": "^7.1.0",
         "crypto": "^1.0.1",
         "crypto-js": "^4.1.1",
         "dotenv": "^16.0.1",
