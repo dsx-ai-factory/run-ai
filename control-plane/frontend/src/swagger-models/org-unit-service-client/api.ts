@@ -3716,6 +3716,43 @@ export interface NodePoolResourcesRankSum {
     'deservedSum': number;
 }
 /**
+ * Scheduling signals across all active projects and departments in the node pool.
+ * @export
+ * @interface NodePoolSchedulingSummary
+ */
+export interface NodePoolSchedulingSummary {
+    /**
+     * A resource matches HAS_QUOTA, including CPU or memory quota or limits.
+     * @type {boolean}
+     * @memberof NodePoolSchedulingSummary
+     */
+    'hasQuota'?: boolean;
+    /**
+     * A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled.
+     * @type {boolean}
+     * @memberof NodePoolSchedulingSummary
+     */
+    'hasGpuQuota'?: boolean;
+    /**
+     * A resource matches HAS_LIMIT across GPU, CPU and memory.
+     * @type {boolean}
+     * @memberof NodePoolSchedulingSummary
+     */
+    'hasLimit'?: boolean;
+    /**
+     * A GPU limit is set, including zero. Use when CPU quota is disabled.
+     * @type {boolean}
+     * @memberof NodePoolSchedulingSummary
+     */
+    'hasGpuLimit'?: boolean;
+    /**
+     * A rank recognized by the scheduler differs from the default rank.
+     * @type {boolean}
+     * @memberof NodePoolSchedulingSummary
+     */
+    'hasNonDefaultRank'?: boolean;
+}
+/**
  * 
  * @export
  * @interface NodeType
@@ -4138,7 +4175,7 @@ export const OrgUnitsNodepoolSummaryInnerTypeEnum = {
 export type OrgUnitsNodepoolSummaryInnerTypeEnum = typeof OrgUnitsNodepoolSummaryInnerTypeEnum[keyof typeof OrgUnitsNodepoolSummaryInnerTypeEnum];
 
 /**
- * 
+ * HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank. SCHEDULING returns aggregate scheduling flags for migration and an empty unit list. Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values. 
  * @export
  * @enum {string}
  */
@@ -4147,8 +4184,7 @@ export const OrgUnitsNodepoolSummaryType = {
     HasQuota: 'HAS_QUOTA',
     NonDefaultRank: 'NON_DEFAULT_RANK',
     HasLimit: 'HAS_LIMIT',
-    HasGpuQuota: 'HAS_GPU_QUOTA',
-    HasGpuLimit: 'HAS_GPU_LIMIT'
+    Scheduling: 'SCHEDULING'
 } as const;
 
 export type OrgUnitsNodepoolSummaryType = typeof OrgUnitsNodepoolSummaryType[keyof typeof OrgUnitsNodepoolSummaryType];
@@ -4166,6 +4202,49 @@ export interface OrgsNodePoolSummary200Response {
      * @memberof OrgsNodePoolSummary200Response
      */
     'orgUnitsNodepoolSummary': Array<OrgUnitsNodepoolSummaryInner>;
+    /**
+     * 
+     * @type {OrgsNodePoolSummary200ResponseScheduling}
+     * @memberof OrgsNodePoolSummary200Response
+     */
+    'scheduling'?: OrgsNodePoolSummary200ResponseScheduling | null;
+}
+/**
+ * 
+ * @export
+ * @interface OrgsNodePoolSummary200ResponseScheduling
+ */
+export interface OrgsNodePoolSummary200ResponseScheduling {
+    /**
+     * A resource matches HAS_QUOTA, including CPU or memory quota or limits.
+     * @type {boolean}
+     * @memberof OrgsNodePoolSummary200ResponseScheduling
+     */
+    'hasQuota'?: boolean;
+    /**
+     * A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled.
+     * @type {boolean}
+     * @memberof OrgsNodePoolSummary200ResponseScheduling
+     */
+    'hasGpuQuota'?: boolean;
+    /**
+     * A resource matches HAS_LIMIT across GPU, CPU and memory.
+     * @type {boolean}
+     * @memberof OrgsNodePoolSummary200ResponseScheduling
+     */
+    'hasLimit'?: boolean;
+    /**
+     * A GPU limit is set, including zero. Use when CPU quota is disabled.
+     * @type {boolean}
+     * @memberof OrgsNodePoolSummary200ResponseScheduling
+     */
+    'hasGpuLimit'?: boolean;
+    /**
+     * A rank recognized by the scheduler differs from the default rank.
+     * @type {boolean}
+     * @memberof OrgsNodePoolSummary200ResponseScheduling
+     */
+    'hasNonDefaultRank'?: boolean;
 }
 /**
  * 

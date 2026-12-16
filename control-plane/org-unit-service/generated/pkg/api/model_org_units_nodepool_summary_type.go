@@ -24,6 +24,7 @@ var dummyOrgUnitsNodepoolSummaryType = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
+// OrgUnitsNodepoolSummaryType : HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank. SCHEDULING returns aggregate scheduling flags for migration and an empty unit list. Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values.
 type OrgUnitsNodepoolSummaryType string
 
 // List of OrgUnitsNodepoolSummaryType
@@ -31,8 +32,7 @@ const (
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA        OrgUnitsNodepoolSummaryType = "HAS_QUOTA"
 	ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK OrgUnitsNodepoolSummaryType = "NON_DEFAULT_RANK"
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT        OrgUnitsNodepoolSummaryType = "HAS_LIMIT"
-	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA    OrgUnitsNodepoolSummaryType = "HAS_GPU_QUOTA"
-	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT    OrgUnitsNodepoolSummaryType = "HAS_GPU_LIMIT"
+	ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING       OrgUnitsNodepoolSummaryType = "SCHEDULING"
 )
 
 // AllowedOrgUnitsNodepoolSummaryTypeEnumValues is all the allowed values of OrgUnitsNodepoolSummaryType enum
@@ -40,8 +40,7 @@ var AllowedOrgUnitsNodepoolSummaryTypeEnumValues = []OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA",
 	"NON_DEFAULT_RANK",
 	"HAS_LIMIT",
-	"HAS_GPU_QUOTA",
-	"HAS_GPU_LIMIT",
+	"SCHEDULING",
 }
 
 // validOrgUnitsNodepoolSummaryTypeEnumValue provides a map of OrgUnitsNodepoolSummaryTypes for fast verification of use input
@@ -49,8 +48,7 @@ var validOrgUnitsNodepoolSummaryTypeEnumValues = map[OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA":        {},
 	"NON_DEFAULT_RANK": {},
 	"HAS_LIMIT":        {},
-	"HAS_GPU_QUOTA":    {},
-	"HAS_GPU_LIMIT":    {},
+	"SCHEDULING":       {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

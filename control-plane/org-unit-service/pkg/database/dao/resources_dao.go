@@ -142,6 +142,32 @@ func DisableCpuQuota(ctx context.Context, tenantId string, clusters []openapi.Cl
 	return nil
 }
 
+// GetNodePoolSchedulingSummary reads both kinds of org unit in one snapshot.
+// Unlike the list filters it must include matches beyond the 1000-row limit.
+func GetNodePoolSchedulingSummary(ctx context.Context, tenantID, poolID string) (*api.NodePoolSchedulingSummary, error) {
+	query := `WITH units AS (
+        SELECT org_unit_data_id FROM project WHERE tenant_id = ? AND deleted_at IS NULL
+        UNION ALL
+        SELECT org_unit_data_id FROM department WHERE tenant_id = ? AND deleted_at IS NULL
+    ), pool_resources AS (
+        SELECT gpu_deserved, gpu_limit, cpu_deserved, cpu_limit, memory_deserved, memory_limit, priority AS rank
+        FROM resources JOIN units USING (org_unit_data_id)
+        WHERE resources.node_pool_id = ? AND resources.deleted_at IS NULL
+    )
+    SELECT COALESCE(BOOL_OR(` + hasQuotaQueryCondition + `), FALSE) AS has_quota,
+           COALESCE(BOOL_OR(gpu_deserved <> 0), FALSE) AS has_gpu_quota,
+           COALESCE(BOOL_OR(` + hasLimitQueryCondition + `), FALSE) AS has_limit,
+           COALESCE(BOOL_OR(gpu_limit <> -1), FALSE) AS has_gpu_limit,
+           COALESCE(BOOL_OR((` + models.SchedulerRankColumn + `) <> ?), FALSE) AS has_non_default_rank
+    FROM pool_resources`
+	var summary api.NodePoolSchedulingSummary
+	_, err := runaidb.DB().WithContext(ctx).Raw(query, tenantID, tenantID, poolID, models.DefaultResourceRank).Scan(&summary)
+	if err != nil {
+		return nil, err
+	}
+	return &summary, nil
+}
+
 func getOrgUnitsNodepoolSummaryInternal(ctx context.Context, tenantId, nodepoolId string, nodepoolSummaryType api.OrgUnitsNodepoolSummaryType, isProject bool) ([]api.OrgUnitsNodepoolSummaryInner, error) {
 	var tableName string
 	if isProject {
@@ -162,10 +188,6 @@ func getOrgUnitsNodepoolSummaryInternal(ctx context.Context, tenantId, nodepoolI
 		Limit(1000)
 
 	switch nodepoolSummaryType {
-	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA:
-		query = query.Where("gpu_deserved <> 0")
-	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT:
-		query = query.Where("gpu_limit <> -1")
 	case api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA:
 		query = query.Where(hasQuotaQueryCondition)
 	case api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK:

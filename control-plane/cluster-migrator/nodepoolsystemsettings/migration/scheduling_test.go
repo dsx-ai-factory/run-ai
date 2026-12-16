@@ -24,52 +24,55 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
+	"k8s.io/utils/ptr"
 )
 
-type summaryFunc func(context.Context, string, api.OrgUnitsNodepoolSummaryType) (bool, error)
+type summaryFunc func(context.Context, string) (*api.NodePoolSchedulingSummary, error)
 
-func (f summaryFunc) NodePoolSummary(ctx context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) ([]api.OrgUnitsNodepoolSummaryInner, error) {
-	match, err := f(ctx, id, filter)
-	if match {
-		return []api.OrgUnitsNodepoolSummaryInner{{}}, err
+func (f summaryFunc) NodePoolSchedulingSummary(ctx context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+	return f(ctx, id)
+}
+
+func emptySummary() *api.NodePoolSchedulingSummary {
+	return &api.NodePoolSchedulingSummary{
+		HasQuota: ptr.To(false), HasGpuQuota: ptr.To(false),
+		HasLimit: ptr.To(false), HasGpuLimit: ptr.To(false), HasNonDefaultRank: ptr.To(false),
 	}
-	return []api.OrgUnitsNodepoolSummaryInner{}, err
 }
 
 var _ = Describe("Scheduling flags", func() {
-	DescribeTable("derives capabilities", func(cpu, weights bool, matches []string, quota, ranks, limits bool) {
-		pool := cluster.Nodepool{AllowCpuQuota: cpu, AllowAdjustableWeights: weights}
-		var calls []string
-		client := summaryFunc(func(_ context.Context, _ string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			calls = append(calls, string(filter))
-			for _, match := range matches {
-				if string(filter) == match {
-					return true, nil
-				}
-			}
-			return false, nil
+	type scenario struct {
+		cpu, weights                                                    bool
+		hasQuota, hasLimit, hasGpuQuota, hasGpuLimit, hasNonDefaultRank bool
+		wantQuota, wantRanks, wantLimits                                bool
+	}
+	DescribeTable("derives capabilities in one request", func(tc scenario) {
+		pool := cluster.Nodepool{AllowCpuQuota: tc.cpu, AllowAdjustableWeights: tc.weights}
+		calls := 0
+		client := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
+			calls++
+			return &api.NodePoolSchedulingSummary{
+				HasQuota: &tc.hasQuota, HasLimit: &tc.hasLimit, HasNonDefaultRank: &tc.hasNonDefaultRank,
+				HasGpuQuota: &tc.hasGpuQuota, HasGpuLimit: &tc.hasGpuLimit,
+			}, nil
 		})
 		Expect(deriveScheduling(context.Background(), client, &pool)).To(Succeed())
-		expected := []string{"HAS_GPU_QUOTA", "HAS_GPU_LIMIT"}
-		if cpu {
-			expected = []string{"HAS_QUOTA", "HAS_LIMIT"}
-		}
-		if !quota {
-			expected = append(expected, "NON_DEFAULT_RANK")
-		}
-		Expect(calls).To(Equal(expected))
-		Expect(pool.AllowQuota).To(Equal(quota))
-		Expect(pool.AllowRanks).To(Equal(ranks))
-		Expect(pool.AllowLimits).To(Equal(limits))
-		Expect(pool.AllowCpuQuota).To(Equal(cpu))
-		Expect(pool.AllowAdjustableWeights).To(Equal(weights))
+		Expect(calls).To(Equal(1))
+		Expect(pool.AllowQuota).To(Equal(tc.wantQuota))
+		Expect(pool.AllowRanks).To(Equal(tc.wantRanks))
+		Expect(pool.AllowLimits).To(Equal(tc.wantLimits))
+		Expect(pool.AllowCpuQuota).To(Equal(tc.cpu))
+		Expect(pool.AllowAdjustableWeights).To(Equal(tc.weights))
 	},
-		Entry("legacy Custom with inactive CPU data", false, false, []string{"HAS_QUOTA", "HAS_LIMIT"}, false, false, false),
-		Entry("independent GPU cap", false, true, []string{"HAS_GPU_LIMIT"}, false, false, true),
-		Entry("rank only", true, false, []string{"NON_DEFAULT_RANK"}, false, true, false),
-		Entry("active zero CPU entitlement", true, false, []string{"HAS_QUOTA"}, true, true, false),
-		Entry("finite CPU cap", true, true, []string{"HAS_QUOTA", "HAS_LIMIT"}, true, true, true),
-		Entry("unlimited GPU quota", false, false, []string{"HAS_GPU_QUOTA"}, true, true, false),
+		Entry("legacy Custom ignores hidden CPU data", scenario{hasQuota: true, hasLimit: true}),
+		Entry("independent GPU cap", scenario{weights: true, hasLimit: true, hasGpuLimit: true, wantLimits: true}),
+		Entry("rank only", scenario{cpu: true, hasNonDefaultRank: true, wantRanks: true}),
+		Entry("active zero CPU entitlement", scenario{cpu: true, hasQuota: true, wantQuota: true, wantRanks: true}),
+		Entry("finite CPU cap", scenario{
+			cpu: true, weights: true, hasQuota: true, hasLimit: true,
+			wantQuota: true, wantRanks: true, wantLimits: true,
+		}),
+		Entry("unlimited GPU quota", scenario{hasQuota: true, hasGpuQuota: true, wantQuota: true, wantRanks: true}),
 	)
 })
 
@@ -82,7 +85,7 @@ var _ = Describe("Scheduling migration", func() {
 	BeforeEach(func() {
 		ctx = context.Background()
 		conf = &config.ConfigData{MigrationVersion: "v1", TenantsToMigrate: []string{"1", "2"}, ShouldMarkCompleted: true}
-		client = func(context.Context, string, api.OrgUnitsNodepoolSummaryType) (bool, error) { return false, nil }
+		client = func(context.Context, string) (*api.NodePoolSchedulingSummary, error) { return emptySummary(), nil }
 		var err error
 		cutoff, err = InitializeSchedulingCutoff(ctx)
 		Expect(err).NotTo(HaveOccurred())
@@ -129,8 +132,10 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(status.Status).To(Equal(models.FAILED))
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE tenant_id = ?", true, tenant).Error).To(Succeed())
 		Expect(database.SetMigrationStatus(db, conf.MigrationVersion, &tenant, models.COMPLETED)).To(Succeed())
-		client = func(_ context.Context, _ string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			return filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA, nil
+		client = func(_ context.Context, _ string) (*api.NodePoolSchedulingSummary, error) {
+			summary := emptySummary()
+			*summary.HasQuota = true
+			return summary, nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 		var count int64
@@ -143,31 +148,45 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Where("version = ? AND tenant_id = ?", conf.MigrationVersion, 1).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, nil)).To(Succeed())
 	})
-	It("rejects missing and null summaries but accepts explicit empty arrays", func() {
+	It("accepts legacy null lists in the shared client but requires complete migration signals", func() {
 		conf.TenantsToMigrate = []string{"1"}
-		for _, body := range []string{`{}`, `{"orgUnitsNodepoolSummary":null}`, `{"orgUnitsNodepoolSummary":[]}`} {
+		for _, body := range []string{`{}`, `{"orgUnitsNodepoolSummary":null}`, `{"orgUnitsNodepoolSummary":[]}`,
+			`{"orgUnitsNodepoolSummary":[],"scheduling":null}`, `{"orgUnitsNodepoolSummary":[],"scheduling":{"hasGpuLimit":false}}`} {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if _, err := w.Write([]byte(body)); err != nil {
 					GinkgoWriter.Printf("response write failed: %v", err)
 				}
 			}))
-			err := migrateScheduling(ctx, db, conf, org.NewOrgUnitClient(server.URL))
-			server.Close()
-			if body == `{"orgUnitsNodepoolSummary":[]}` {
-				Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(server.Close)
+			httpClient := org.NewOrgUnitClient(server.URL)
+			rows, err := httpClient.NodePoolSummary(ctx, "1", api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA)
+			Expect(err).NotTo(HaveOccurred())
+			if body == `{"orgUnitsNodepoolSummary":null}` {
+				Expect(rows).To(BeNil())
 			} else {
-				Expect(err).To(MatchError(ContainSubstring("missing or null")))
+				Expect(rows).To(BeEmpty())
 			}
+			Expect(migrateScheduling(ctx, db, conf, httpClient)).To(MatchError(ContainSubstring("missing or null")))
 		}
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+	})
+	It("disables CPU quota when migrating a pool with no quota", func() {
+		conf.TenantsToMigrate = []string{"1"}
+		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = true WHERE id = 1").Error).To(Succeed())
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+		var pool cluster.Nodepool
+		Expect(db.Take(&pool, 1).Error).To(Succeed())
+		Expect(pool.AllowQuota).To(BeFalse())
+		Expect(pool.AllowCpuQuota).To(BeFalse())
 	})
 	It("keeps a concurrent weight edit without restarting the tenant", func() {
 		conf.TenantsToMigrate = []string{"1"}
-		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			if id == "1" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA {
+		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			if id == "1" {
 				Expect(db.Exec("UPDATE nodepools SET allow_adjustable_weights = NOT allow_adjustable_weights WHERE id = ?", 1).Error).To(Succeed())
 			}
-			return false, nil
+			return emptySummary(), nil
 		}
 		var before, after bool
 		read := func(target *bool) {
@@ -178,13 +197,15 @@ var _ = Describe("Scheduling migration", func() {
 		read(&after)
 		Expect(after).To(Equal(!before))
 	})
-	It("rolls back stale CPU decisions and uses the new filters on retry", func() {
+	It("rolls back stale CPU decisions and uses the new CPU setting on retry", func() {
 		conf.TenantsToMigrate = []string{"1"}
-		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			if id == "4" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA {
+		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			if id == "4" {
 				Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE id = ?", true, 4).Error).To(Succeed())
 			}
-			return filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA, nil
+			summary := emptySummary()
+			*summary.HasQuota = true
+			return summary, nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(MatchError(ContainSubstring("pool 4")))
 		var pools []cluster.Nodepool
@@ -201,11 +222,13 @@ var _ = Describe("Scheduling migration", func() {
 	It("uses the summary snapshot if a GPU cap changes before persistence", func() {
 		// Activation must coordinate org-unit edits. A target transaction cannot lock remote rows.
 		capAdded := false
-		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			if id == "1" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK {
+		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			summary := emptySummary()
+			*summary.HasGpuLimit = capAdded
+			if id == "1" {
 				capAdded = true
 			}
-			return capAdded && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT, nil
+			return summary, nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 		Expect(capAdded).To(BeTrue())
@@ -224,27 +247,52 @@ var _ = Describe("Scheduling migration", func() {
 		}
 		Expect(db.Exec("UPDATE nodepools SET deleted_at = ? WHERE id = ?", cutoff, 4).Error).To(Succeed())
 		calls := 0
-		client = func(ctx context.Context, id string, _ api.OrgUnitsNodepoolSummaryType) (bool, error) {
+		client = func(ctx context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			Expect(id).To(Equal("1"))
 			Expect(ctx.Value(runaictx.CfTenantId)).To(Equal("1"))
 			calls++
-			return false, nil
+			return emptySummary(), nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
-		Expect(calls).To(Equal(3))
+		Expect(calls).To(Equal(1))
 		Expect(database.MigrationCompleted(db, schedulingVersion, nil)).To(BeFalse())
+	})
+	It("commits a successful attempt after an overlapping worker fails with a 503", func() {
+		tenant := int32(1)
+		conf.TenantsToMigrate = []string{"1"}
+		unavailable := errors.New("HTTP 503")
+		failing := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
+			return nil, unavailable
+		})
+		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			// Let another worker record FAILED just before this one starts its transaction.
+			if id == "4" {
+				Expect(migrateScheduling(ctx, db, conf, failing)).To(MatchError(unavailable))
+				var status models.NodepoolSystemSettingsMigrationControl
+				Expect(db.Take(&status, "version = ? AND tenant_id = ?", schedulingVersion, tenant).Error).To(Succeed())
+				Expect(status.Status).To(Equal(models.FAILED))
+			}
+			return emptySummary(), nil
+		}
+		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
+		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeTrue())
+		var count int64
+		Expect(db.Table("nodepools").Where("tenant_id = ? AND NOT allow_quota AND NOT allow_ranks", tenant).Count(&count).Error).To(Succeed())
+		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
 	})
 	It("preserves a competing worker's committed flags when a slower attempt resumes", func() {
 		conf.TenantsToMigrate = []string{"1"}
-		fast := summaryFunc(func(context.Context, string, api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			return true, nil
+		fast := summaryFunc(func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
+			summary := emptySummary()
+			*summary.HasGpuLimit = true
+			return summary, nil
 		})
 		// Finish another attempt after the first has read stale limits but before it starts writing.
-		client = func(_ context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			if id == "4" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK {
+		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			if id == "4" {
 				Expect(migrateScheduling(ctx, db, conf, fast)).To(Succeed())
 			}
-			return false, nil
+			return emptySummary(), nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 		tenant := int32(1)
@@ -274,14 +322,14 @@ var _ = Describe("Scheduling migration", func() {
 			add(1000+i, cutoff.Add(-time.Second))
 		}
 		calls := 0
-		client = func(ctx context.Context, id string, filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-			if ctx.Value(runaictx.CfTenantId) == "2" && filter == api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA {
+		client = func(ctx context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			if ctx.Value(runaictx.CfTenantId) == "2" {
 				calls++
 				if calls == 90 {
-					return false, errors.New("summary unavailable")
+					return nil, errors.New("summary unavailable")
 				}
 			}
-			return false, nil
+			return emptySummary(), nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(MatchError(ContainSubstring("tenant 2: pool 1085")))
 		var count int64
@@ -289,15 +337,15 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(count).To(Equal(int64(100)))
 		add(1100, cutoff.Add(time.Second))
 		calls = 0
-		client = func(ctx context.Context, id string, _ api.OrgUnitsNodepoolSummaryType) (bool, error) {
+		client = func(ctx context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			Expect(ctx.Value(runaictx.CfTenantId)).To(Equal("2"))
 			Expect(id).NotTo(Equal("1100"))
 			calls++
-			return false, nil
+			return emptySummary(), nil
 		}
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
 		Expect(migrateScheduling(ctx, db, conf, client)).To(Succeed())
-		Expect(calls).To(Equal(300))
+		Expect(calls).To(Equal(100))
 		Expect(db.Table("nodepools").Where("tenant_id = ? AND NOT allow_quota AND NOT allow_ranks", 2).Count(&count).Error).To(Succeed())
 		Expect(count).To(Equal(int64(100)))
 	})

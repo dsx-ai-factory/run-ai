@@ -468,27 +468,39 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(result.Error).To(Succeed())
 				Expect(result.RowsAffected).To(Equal(int64(1)))
 			}
-			check := func(filter api.OrgUnitsNodepoolSummaryType, count int) {
+			summary := func() *api.NodePoolSchedulingSummary {
 				GinkgoHelper()
-				res, err := orgUnitApiService.OrgsNodePoolSummary(ctx, pool, filter)
+				res, err := orgUnitApiService.OrgsNodePoolSummary(ctx, pool, api.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(res.Code).To(Equal(http.StatusOK))
-				Expect(res.Body.(api.OrgsNodePoolSummary200Response).OrgUnitsNodepoolSummary).To(HaveLen(count))
+				body := res.Body.(api.OrgsNodePoolSummary200Response)
+				Expect(body.OrgUnitsNodepoolSummary).To(Equal([]api.OrgUnitsNodepoolSummaryInner{}))
+				Expect(body.Scheduling).NotTo(BeNil())
+				return body.Scheduling
 			}
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA, 2)
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA, 0)
-			Expect(db.Exec("UPDATE resources SET cpu_limit=2000, memory_limit=10 WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT, 2)
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT, 0)
-			Expect(db.Exec("UPDATE resources SET gpu_deserved=-1, gpu_limit=0 WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA, 2)
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT, 2)
-			Expect(db.Exec("UPDATE resources SET gpu_deserved=0, gpu_limit=NULL WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA, 0)
-			check(api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT, 0)
+			want := &api.NodePoolSchedulingSummary{
+				HasQuota: ptr.To(true), HasGpuQuota: ptr.To(false),
+				HasLimit: ptr.To(false), HasGpuLimit: ptr.To(false), HasNonDefaultRank: ptr.To(false),
+			}
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec("UPDATE resources SET priority='Critical', cpu_limit=2000, memory_limit=10 WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasLimit = ptr.To(true)
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec(`UPDATE resources SET gpu_deserved=-1, gpu_limit=0 WHERE node_pool_id = ?
+                AND org_unit_data_id IN (SELECT org_unit_data_id FROM project)`, pool).Error).To(Succeed())
+			Expect(db.Exec(`UPDATE resources SET priority='Low' WHERE node_pool_id = ?
+                AND org_unit_data_id IN (SELECT org_unit_data_id FROM department)`, pool).Error).To(Succeed())
+			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(true), ptr.To(true), ptr.To(true)
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec("UPDATE resources SET gpu_deserved=0, gpu_limit=NULL, priority='MediumLow' WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(false), ptr.To(false), ptr.To(false)
+			Expect(summary()).To(Equal(want))
 			var preserved int64
 			Expect(db.Table("resources").Where("node_pool_id = ? AND cpu_limit=2000 AND memory_limit=10", pool).Count(&preserved).Error).To(Succeed())
 			Expect(preserved).To(Equal(int64(2)))
+			Expect(db.Exec("UPDATE resources SET deleted_at=now() WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasQuota, want.HasLimit = ptr.To(false), ptr.To(false)
+			Expect(summary()).To(Equal(want))
 		})
 
 		It("test nodepool hasQuota summary", func() {
@@ -1659,7 +1671,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(resP.Body.(api.Error).Message).To(ContainSubstring("ranks is not enabled on nodepool id <2>"))
 			})
 
-			It("edits legacy Custom projects and departments without resubmitting hidden CPU limits", func() {
+			It("edits legacy Custom projects and departments without losing hidden CPU and memory limits", func() {
 				resources := []api.ResourcesNullable{CreateNodePoolApiResources(false, fmt.Sprint(defaultNodePoolId), "default"), CreateNodePoolApiResourcesNoQuota("2", "pool2")}
 				depReq := getDepartmentCreateRequest(createDepartmentName(), clusterId2)
 				depReq.Resources = resources
@@ -1675,11 +1687,16 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(projRes.Code).To(Equal(http.StatusCreated))
 				projID := projRes.Body.(api.Project).Id
 				projIds = append(projIds, projID)
-				for table, id := range map[string]string{"project": projID, "department": depID} {
-					result := runaidb.DB().Actual().Exec(`UPDATE resources SET cpu_limit=2000 WHERE node_pool_id='2' AND org_unit_data_id IN (SELECT org_unit_data_id FROM `+table+` WHERE id=? AND tenant_id=?)`, id, TestTenant)
-					Expect(result.Error).To(Succeed())
-					Expect(result.RowsAffected).To(Equal(int64(1)))
-				}
+				db := runaidb.DB().Actual()
+				const hiddenRows = `node_pool_id = '2' AND org_unit_data_id IN (
+					SELECT org_unit_data_id FROM project WHERE id = ? AND tenant_id = ?
+					UNION ALL
+					SELECT org_unit_data_id FROM department WHERE id = ? AND tenant_id = ?
+				)`
+				args := []any{projID, TestTenant, depID, TestTenant}
+				result := db.Exec("UPDATE resources SET cpu_limit=2000, memory_limit=10 WHERE "+hiddenRows, args...)
+				Expect(result.Error).To(Succeed())
+				Expect(result.RowsAffected).To(Equal(int64(2)))
 				depRes, err = departmentApiService2.GetDepartment(ctx, depID)
 				Expect(err).NotTo(HaveOccurred())
 				projRes, err = projectApiService2.GetProject(ctx, projID)
@@ -1690,6 +1707,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					for _, r := range rows {
 						if r.NodePool.Id == "2" {
 							Expect(r.Cpu).To(BeNil())
+							Expect(r.Memory).To(BeNil())
 						}
 					}
 				}
@@ -1718,6 +1736,9 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					projRes, err = projectApiService2.UpdateProject(ctx, projID, proj)
 					Expect(err).NotTo(HaveOccurred())
 					Expect(projRes.Code).To(Equal(tc.status), fmt.Sprint(projRes.Body))
+					var preserved int64
+					Expect(db.Table("resources").Where(hiddenRows, args...).Where("cpu_limit=2000 AND memory_limit=10").Count(&preserved).Error).To(Succeed())
+					Expect(preserved).To(Equal(int64(2)))
 				}
 			})
 

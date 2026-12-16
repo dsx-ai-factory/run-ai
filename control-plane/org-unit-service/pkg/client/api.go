@@ -45,6 +45,7 @@ type IOrgUnitClient interface {
 	GetOrgTree(ctx context.Context) ([]openapi.OrgUnit, *openapi.Error)
 	UpdateOrgUnitSettings(ctx context.Context, name string, value string) error
 	NodePoolSummary(ctx context.Context, nodePoolId string, summaryType openapi.OrgUnitsNodepoolSummaryType) ([]openapi.OrgUnitsNodepoolSummaryInner, error)
+	NodePoolSchedulingSummary(ctx context.Context, nodePoolId string) (*openapi.NodePoolSchedulingSummary, error)
 	NodePoolResetResources(ctx context.Context, clusterId string, nodePoolId string, action openapi.NodepoolResourcesResetAction) error
 }
 

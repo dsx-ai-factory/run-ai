@@ -55,7 +55,7 @@ func InitializeSchedulingCutoff(ctx context.Context) (time.Time, error) {
 }
 
 type summaryClient interface {
-	NodePoolSummary(context.Context, string, api.OrgUnitsNodepoolSummaryType) ([]api.OrgUnitsNodepoolSummaryInner, error)
+	NodePoolSchedulingSummary(context.Context, string) (*api.NodePoolSchedulingSummary, error)
 }
 
 // MigrateScheduling is deliberately separate from the v1 settings copy.
@@ -132,20 +132,20 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
-		// A competing worker may have completed during the HTTP calls.
-		// Claim the status row before writing pools. Both changes commit or roll back together.
+		// A competing worker may have failed during the HTTP calls. Only a
+		// completed worker owns the result. Claim the row before writing pools.
 		transition := tx.Model(&models.NodepoolSystemSettingsMigrationControl{}).
-			Where("version = ? AND tenant_id = ? AND status = ?", schedulingVersion, tenant, models.STARTED).
+			Where("version = ? AND tenant_id = ? AND status IN (?, ?)", schedulingVersion, tenant, models.STARTED, models.FAILED).
 			UpdateColumn("status", models.COMPLETED)
 		if transition.Error != nil {
 			return fmt.Errorf("complete scheduling migration: %w", transition.Error)
 		}
 		if transition.RowsAffected != 1 {
-			return errors.New("scheduling migration is no longer in STARTED state")
+			return errors.New("scheduling migration status changed before completion")
 		}
 		updatedAt := time.Now()
 		for _, pool := range pools {
-			// Retry if the CPU setting used to choose the summary filters changed.
+			// Retry if the CPU setting used to interpret the summary changed.
 			result := eligiblePools(tx, tenant, cutoff).
 				Where("id = ? AND allow_cpu_quota = ?", pool.ID, pool.AllowCpuQuota).
 				UpdateColumns(map[string]any{
@@ -153,7 +153,9 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 					cluster.QuotaColumn:     pool.AllowQuota,
 					cluster.RanksColumn:     pool.AllowRanks,
 					cluster.LimitsColumn:    pool.AllowLimits,
-					cluster.CpuQuotaColumn:  pool.AllowCpuQuota && pool.AllowQuota,
+					// Only pools converted to quota mode inherit CPU quota. A later
+					// PATCH must explicitly enable it if quota is turned back on.
+					cluster.CpuQuotaColumn: pool.AllowCpuQuota && pool.AllowQuota,
 				})
 			if result.Error != nil {
 				return fmt.Errorf("update pool %d: %w", pool.ID, result.Error)
@@ -186,32 +188,19 @@ func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
 }
 
 func deriveScheduling(ctx context.Context, client summaryClient, pool *cluster.Nodepool) error {
-	has := func(filter api.OrgUnitsNodepoolSummaryType) (bool, error) {
-		rows, err := client.NodePoolSummary(ctx, fmt.Sprint(pool.ID), filter)
-		if err != nil {
-			return false, fmt.Errorf("summary %s: %w", filter, err)
-		}
-		// Older servers return null for empty results. The migration requires
-		// an explicit array so a missing field cannot disable a capability.
-		if rows == nil {
-			return false, fmt.Errorf("summary %s: missing or null orgUnitsNodepoolSummary", filter)
-		}
-		return len(rows) > 0, nil
+	summary, err := client.NodePoolSchedulingSummary(ctx, fmt.Sprint(pool.ID))
+	if err != nil {
+		return fmt.Errorf("scheduling summary: %w", err)
 	}
-	quota, limit := api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_QUOTA, api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_GPU_LIMIT
+	// Missing signals must never silently disable a capability.
+	if summary == nil || summary.HasQuota == nil || summary.HasLimit == nil ||
+		summary.HasGpuQuota == nil || summary.HasGpuLimit == nil || summary.HasNonDefaultRank == nil {
+		return errors.New("missing or null scheduling summary or flag")
+	}
+	pool.AllowQuota, pool.AllowLimits = *summary.HasGpuQuota, *summary.HasGpuLimit
 	if pool.AllowCpuQuota {
-		quota, limit = api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA, api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT
+		pool.AllowQuota, pool.AllowLimits = *summary.HasQuota, *summary.HasLimit
 	}
-	var err error
-	if pool.AllowQuota, err = has(quota); err != nil {
-		return err
-	}
-	if pool.AllowLimits, err = has(limit); err != nil {
-		return err
-	}
-	pool.AllowRanks = pool.AllowQuota
-	if !pool.AllowQuota {
-		pool.AllowRanks, err = has(api.ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK)
-	}
-	return err
+	pool.AllowRanks = pool.AllowQuota || *summary.HasNonDefaultRank
+	return nil
 }
