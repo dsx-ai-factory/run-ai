@@ -19,6 +19,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+func servingDeploymentNames() []string {
+	return []string{
+		"runai-admission-controller",
+		"anyworkload-controller",
+		"accessrule-controller",
+		"application-controller",
+		"advice-restart-controller",
+		"runai-agent",
+	}
+}
+
 func RoleForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 	runaiConfig *runaiv1.RunaiConfig) (client.Object, error) {
 	var (
@@ -54,6 +65,14 @@ func RoleForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 			APIGroups: []string{v1.GroupName},
 			Resources: []string{"deployments"},
 			Verbs:     []string{"get", "list"},
+		},
+		{
+			// init-ca sets a pod-template annotation to roll these deployments
+			// after the webhook CA bundle is published.
+			APIGroups:     []string{v1.GroupName},
+			Resources:     []string{"deployments"},
+			ResourceNames: servingDeploymentNames(),
+			Verbs:         []string{"update"},
 		},
 		{
 			APIGroups: []string{certmgr.GroupName},
