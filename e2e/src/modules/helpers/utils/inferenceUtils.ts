@@ -20,6 +20,13 @@ import { promisify } from 'util';
 import { WorkloadDetailed } from '../../api/apis/workloadsApi/generated/model/workloadDetailed';
 import { Connection } from '../../api/apis/workloadsApi/generated/model/connection';
 import { WorkloadsUtilsV2 } from './WorkloadsUtilsV2';
+import { V1Job } from '@kubernetes/client-node';
+import {
+    buildChatCompletionPayloads,
+    ChatCompletionUsage,
+    parseChatCompletionResponses,
+    SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT
+} from './chatCompletionClient';
 
 export class InferenceUtils {
     private workloadsCrudUtils: WorkloadsCrudApiUtils;
@@ -199,30 +206,7 @@ export class InferenceUtils {
         logger.info(
             `creating client job ${clientWorkloadName} in namespace ${namespace} with command ${command}. expected status is ${expectSuccess ? PodStatus.SUCCEEDED : PodStatus.FAILED}`
         );
-        await kubeCli.BatchV1Api.createNamespacedJob({
-            namespace,
-            body: {
-                apiVersion: 'batch/v1',
-                kind: 'Job',
-                metadata: { name: clientWorkloadName, namespace },
-                spec: {
-                    backoffLimit: 0,
-                    template: {
-                        metadata: { labels: { app: clientWorkloadName } },
-                        spec: {
-                            restartPolicy: 'Never',
-                            containers: [
-                                {
-                                    name: 'client',
-                                    image: config.quickStartImage.networkTools,
-                                    command: ['/bin/bash', '-c', command]
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        });
+        await this.createClientJob(namespace, clientWorkloadName, ['/bin/bash', '-c', command]);
         if (expectSuccess) {
             await this.waitUtils.waitForBatchJobToBeCompleted(clientWorkloadName, namespace, 90);
         } else {
@@ -259,6 +243,121 @@ export class InferenceUtils {
             },
             data: payloadString
         });
+    }
+
+    /**
+     * Sends chat completion requests one after another from a single client job and returns the usage vLLM
+     * reported for each response, in the order of the prompts. Requests are sequential so that a later request
+     * can reuse the prefix cache of an earlier one. The serving workload must run with
+     * `--enable-prompt-tokens-details`, otherwise vLLM does not report cached tokens.
+     */
+    async sendChatCompletionsSequentially(
+        namespace: string,
+        url: string,
+        model: string,
+        prompts: string[],
+        maxTokens = 50
+    ): Promise<ChatCompletionUsage[]> {
+        const chatUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/v1/chat/completions`;
+        const payloads = buildChatCompletionPayloads(model, prompts, maxTokens);
+        logger.info(`sending ${prompts.length} sequential chat completion requests to ${chatUrl}`);
+        // Each request may take up to 20s, see the script.
+        const logs = await this.runClientJob(
+            namespace,
+            ['/bin/bash', '-c', SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT, 'client', chatUrl, ...payloads],
+            60 + 25 * prompts.length
+        );
+        return parseChatCompletionResponses(logs, prompts.length);
+    }
+
+    /**
+     * Creates a one-off Job that runs the command in a client container. Callers that need the Job to stop on
+     * its own pass a deadline, which makes Kubernetes fail the Job instead of leaving it running.
+     */
+    private async createClientJob(
+        namespace: string,
+        name: string,
+        command: string[],
+        activeDeadlineSeconds?: number
+    ): Promise<void> {
+        await kubeCli.BatchV1Api.createNamespacedJob({
+            namespace,
+            body: {
+                apiVersion: 'batch/v1',
+                kind: 'Job',
+                metadata: { name, namespace },
+                spec: {
+                    backoffLimit: 0,
+                    activeDeadlineSeconds,
+                    template: {
+                        metadata: { labels: { app: name } },
+                        spec: {
+                            restartPolicy: 'Never',
+                            containers: [
+                                { name: 'client', image: config.quickStartImage.networkTools, command }
+                            ]
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Runs the command in a one-off client Job and returns the Job's logs. The Job has a deadline, the Job is
+     * read once per poll, and the logs are collected whether the Job succeeded, failed or timed out, so that the
+     * error says what the client saw.
+     */
+    private async runClientJob(
+        namespace: string,
+        command: string[],
+        timeoutSeconds: number
+    ): Promise<string> {
+        const jobName = this.objectGenerator.generateNameByPrefix('inference-client');
+        logger.info(`creating client job ${jobName} in namespace ${namespace}`);
+        await this.createClientJob(namespace, jobName, command, timeoutSeconds);
+
+        const hasCondition = (job: V1Job, type: string): boolean =>
+            (job.status?.conditions ?? []).some((c) => c.type === type && c.status === 'True');
+        let outcome: 'completed' | 'failed' | undefined;
+        let waitError: unknown;
+        try {
+            // The Job deadline ends the Job first, so the extra time here only covers the status to appear.
+            await this.waitUtils.waitForCondition(
+                async () => {
+                    try {
+                        const job = await kubeCli.getBatchJob(jobName, namespace);
+                        outcome = hasCondition(job, 'Complete')
+                            ? 'completed'
+                            : hasCondition(job, 'Failed')
+                              ? 'failed'
+                              : undefined;
+                    } catch (error) {
+                        logger.debug(`could not read client job ${jobName}: ${error}`);
+                    }
+                    return outcome !== undefined;
+                },
+                `wait for client job ${jobName} in namespace ${namespace} to finish`,
+                true,
+                timeoutSeconds + 30
+            );
+        } catch (error) {
+            waitError = error;
+        }
+        // After a deadline timeout Kubernetes can already have removed the pod, so reading its logs can fail.
+        let logs: string;
+        try {
+            logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        } catch (error) {
+            logs = `(logs of client job ${jobName} are not available: ${error})`;
+        }
+        if (waitError !== undefined) {
+            throw new Error(`client job ${jobName} did not finish: ${waitError}\n${logs}`);
+        }
+        if (outcome === 'failed') {
+            throw new Error(`client job ${jobName} failed: ${logs}`);
+        }
+        return logs;
     }
 
     /**

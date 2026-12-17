@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { AutoScaling } from './autoScaling';
 import { DistributedInferenceLeaderWorkerSpecCompute } from './distributedInferenceLeaderWorkerSpecCompute';
 import { EnvironmentVariable } from './environmentVariable';
@@ -23,6 +24,7 @@ import { Probes } from './probes';
 import { ServingConfiguration } from './servingConfiguration';
 
 export class InferenceUpdateSpecSpec {
+    'accelerator'?: AcceleratorSelection | null;
     /**
     * Arguments to the command that the container running the workload executes.
     */
@@ -44,6 +46,10 @@ export class InferenceUpdateSpecSpec {
     * Set of environment variables to populate into the container running the workload.
     */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -80,6 +86,11 @@ export class InferenceUpdateSpecSpec {
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
+        },
+        {
             "name": "args",
             "baseName": "args",
             "type": "string"
@@ -108,6 +119,11 @@ export class InferenceUpdateSpecSpec {
             "name": "environmentVariables",
             "baseName": "environmentVariables",
             "type": "Array<EnvironmentVariable>"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",

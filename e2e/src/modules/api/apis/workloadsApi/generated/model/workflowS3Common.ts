@@ -11,40 +11,42 @@
  */
 
 import { RequestFile } from './models';
-import { GetEnableSettingsValue } from './getEnableSettingsValue';
 
-export class GetEnableHybridSubmission {
-    'value'?: GetEnableSettingsValue;
-    'displayName'?: string;
-    'description'?: string;
-    'stage'?: string;
+export class WorkflowS3Common {
+    /**
+    * The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+    */
+    'name'?: string | null;
+    /**
+    * The name of the bucket. (mandatory)
+    */
+    'bucket'?: string | null;
+    /**
+    * The url of the S3 service provider. The default is the URL of the Amazon AWS S3 service.
+    */
+    'url'?: string | null;
 
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
-            "name": "value",
-            "baseName": "value",
-            "type": "GetEnableSettingsValue"
-        },
-        {
-            "name": "displayName",
-            "baseName": "displayName",
+            "name": "name",
+            "baseName": "name",
             "type": "string"
         },
         {
-            "name": "description",
-            "baseName": "description",
+            "name": "bucket",
+            "baseName": "bucket",
             "type": "string"
         },
         {
-            "name": "stage",
-            "baseName": "stage",
+            "name": "url",
+            "baseName": "url",
             "type": "string"
         }    ];
 
     static getAttributeTypeMap() {
-        return GetEnableHybridSubmission.attributeTypeMap;
+        return WorkflowS3Common.attributeTypeMap;
     }
 }
 

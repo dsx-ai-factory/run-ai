@@ -12,6 +12,7 @@
 
 import { RequestFile } from './models';
 import { ArrayRules } from './arrayRules';
+import { BooleanRules } from './booleanRules';
 import { DistributedInferenceRestartPolicyRules } from './distributedInferenceRestartPolicyRules';
 import { DistributedInferenceServingPortRules } from './distributedInferenceServingPortRules';
 import { PreemptibilityRules } from './preemptibilityRules';
@@ -19,6 +20,7 @@ import { StringRules } from './stringRules';
 
 export class DistributedInferenceCommonRulesV2AllOf {
     'category'?: StringRules | null;
+    'loadAwareRouting'?: BooleanRules;
     'nodePools'?: ArrayRules | null;
     'preemptibility'?: PreemptibilityRules | null;
     'priorityClass'?: StringRules | null;
@@ -32,6 +34,11 @@ export class DistributedInferenceCommonRulesV2AllOf {
             "name": "category",
             "baseName": "category",
             "type": "StringRules"
+        },
+        {
+            "name": "loadAwareRouting",
+            "baseName": "loadAwareRouting",
+            "type": "BooleanRules"
         },
         {
             "name": "nodePools",

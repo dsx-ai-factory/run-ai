@@ -28,6 +28,7 @@ import { InternalEnrichOrgUnitRankingResponse } from '../model/internalEnrichOrg
 import { InternalResourceClaimTemplateWorkloadsRequest } from '../model/internalResourceClaimTemplateWorkloadsRequest';
 import { InternalSyncWorkloads207Response } from '../model/internalSyncWorkloads207Response';
 import { InternalWorkloadsSyncRequest } from '../model/internalWorkloadsSyncRequest';
+import { ManifestSnapshotRequest } from '../model/manifestSnapshotRequest';
 import { MetricsCompositeResponse } from '../model/metricsCompositeResponse';
 import { Phase } from '../model/phase';
 import { ResourceClaimTemplateWorkloadsResponse } from '../model/resourceClaimTemplateWorkloadsResponse';
@@ -1791,6 +1792,96 @@ export class WorkloadsApi {
             /////End: Modified by @Run.AI /////
             json: true,
             body: ObjectSerializer.serialize(workloadPatchFields, "WorkloadPatchFields")
+        };
+
+        let authenticationPromise = Promise.resolve();
+        if (this.authentications.bearerAuth.accessToken) {
+            authenticationPromise = authenticationPromise.then(() => this.authentications.bearerAuth.applyToRequest(localVarRequestOptions));
+        }
+        authenticationPromise = authenticationPromise.then(() => this.authentications.default.applyToRequest(localVarRequestOptions));
+
+        let interceptorPromise = authenticationPromise;
+        for (const interceptor of this.interceptors) {
+            interceptorPromise = interceptorPromise.then(() => interceptor(localVarRequestOptions));
+        }
+
+        return interceptorPromise.then(() => {
+            if (Object.keys(localVarFormParams).length) {
+                if (localVarUseFormData) {
+                    (<any>localVarRequestOptions).formData = localVarFormParams;
+                } else {
+                    localVarRequestOptions.form = localVarFormParams;
+                }
+            }
+            return new Promise<{ response: http.IncomingMessage; body?: any;  }>((resolve, reject) => {
+                localVarRequest(localVarRequestOptions, (error, response, body) => {
+                    if (error) {
+                        reject(error);
+                    } else {
+                        if (response.statusCode && response.statusCode >= 200 && response.statusCode <= 299) {
+                            resolve({ response: response, body: body });
+                        } else {
+                            /////Start: Modified by @Run.AI /////
+                            reject(new HttpError(response, body, response.statusCode, localVarRequestOptions));
+                            /////End: Modified by @Run.AI /////
+                        }
+                    }
+                });
+            });
+        });
+    }
+    /**
+     * 
+     * @summary Save the outgoing YAML configuration before its queue row is replaced.
+     * @param workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param updateCount Queue count assigned to the outgoing configuration.
+     * @param manifestSnapshotRequest 
+     */
+    public async internalSaveManifestSnapshot (workloadId: string, updateCount: number, manifestSnapshotRequest: ManifestSnapshotRequest, options: {headers: {[name: string]: string}} = {headers: {}}) : Promise<{ response: http.IncomingMessage; body?: any;  }> {
+        const localVarPath = this.basePath + '/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}'
+            .replace('{' + 'workloadId' + '}', encodeURIComponent(String(workloadId)))
+            .replace('{' + 'updateCount' + '}', encodeURIComponent(String(updateCount)));
+        let localVarQueryParameters: any = {};
+        let localVarHeaderParams: any = (<any>Object).assign({}, this._defaultHeaders);
+        const produces = ['application/json'];
+        // give precedence to 'application/json'
+        if (produces.indexOf('application/json') >= 0) {
+            localVarHeaderParams.Accept = 'application/json';
+        } else {
+            localVarHeaderParams.Accept = produces.join(',');
+        }
+        let localVarFormParams: any = {};
+
+        // verify required parameter 'workloadId' is not null or undefined
+        if (workloadId === null || workloadId === undefined) {
+            throw new Error('Required parameter workloadId was null or undefined when calling internalSaveManifestSnapshot.');
+        }
+
+        // verify required parameter 'updateCount' is not null or undefined
+        if (updateCount === null || updateCount === undefined) {
+            throw new Error('Required parameter updateCount was null or undefined when calling internalSaveManifestSnapshot.');
+        }
+
+        // verify required parameter 'manifestSnapshotRequest' is not null or undefined
+        if (manifestSnapshotRequest === null || manifestSnapshotRequest === undefined) {
+            throw new Error('Required parameter manifestSnapshotRequest was null or undefined when calling internalSaveManifestSnapshot.');
+        }
+
+        (<any>Object).assign(localVarHeaderParams, options.headers);
+
+        let localVarUseFormData = false;
+
+        let localVarRequestOptions: localVarRequest.Options = {
+            method: 'PUT',
+            qs: localVarQueryParameters,
+            headers: localVarHeaderParams,
+            uri: localVarPath,
+            useQuerystring: this._useQuerystring,
+            /////Start: Modified by @Run.AI /////
+            qsStringifyOptions: { arrayFormat: 'comma' },
+            /////End: Modified by @Run.AI /////
+            json: true,
+            body: ObjectSerializer.serialize(manifestSnapshotRequest, "ManifestSnapshotRequest")
         };
 
         let authenticationPromise = Promise.resolve();

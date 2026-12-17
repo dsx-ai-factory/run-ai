@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { Annotation } from './annotation';
 import { AutoScaling } from './autoScaling';
 import { CleanPodPolicy } from './cleanPodPolicy';
@@ -44,6 +45,7 @@ export class SupersetSpec {
     * Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
     */
     'category'?: string | null;
+    'loadAwareRouting'?: boolean;
     /**
     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
     */
@@ -66,6 +68,7 @@ export class SupersetSpec {
     'replicas'?: number | null = 1;
     'autoscaling'?: AutoScaling | null;
     'servingConfiguration'?: ServingConfiguration | null;
+    'accelerator'?: AcceleratorSelection | null;
     /**
     * Set of annotations to populate into the container running the workload.
     */
@@ -105,6 +108,10 @@ export class SupersetSpec {
     * Set of container ports that the workload exposes via URLs.
     */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -208,6 +215,11 @@ export class SupersetSpec {
             "type": "string"
         },
         {
+            "name": "loadAwareRouting",
+            "baseName": "loadAwareRouting",
+            "type": "boolean"
+        },
+        {
             "name": "nodePools",
             "baseName": "nodePools",
             "type": "Array<string>"
@@ -256,6 +268,11 @@ export class SupersetSpec {
             "name": "servingConfiguration",
             "baseName": "servingConfiguration",
             "type": "ServingConfiguration"
+        },
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
         },
         {
             "name": "annotations",
@@ -316,6 +333,11 @@ export class SupersetSpec {
             "name": "exposedUrls",
             "baseName": "exposedUrls",
             "type": "Array<ExposedUrl>"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",

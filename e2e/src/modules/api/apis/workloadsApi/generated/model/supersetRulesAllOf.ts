@@ -35,6 +35,7 @@ import { SupersetServingPortRules } from './supersetServingPortRules';
 import { TolerationsRules } from './tolerationsRules';
 
 export class SupersetRulesAllOf {
+    'accelerator'?: ArbitraryRules | null;
     'annotations'?: InstancesRules | null;
     'args'?: StringRules | null;
     'autoDeletionTimeAfterCompletionSeconds'?: IntegerRules | null;
@@ -48,6 +49,7 @@ export class SupersetRulesAllOf {
     'distributedFramework'?: DistributedFrameworkRules | null;
     'environmentVariables'?: InstancesRules | null;
     'exposedUrls'?: ExposedUrlsRules | null;
+    'gpuType'?: StringRules | null;
     'image'?: StringRules | null;
     'imagePullPolicy'?: ImagePullPolicyRules | null;
     'imagePullSecrets'?: ImagePullSecretsRules | null;
@@ -82,6 +84,11 @@ export class SupersetRulesAllOf {
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "ArbitraryRules"
+        },
         {
             "name": "annotations",
             "baseName": "annotations",
@@ -146,6 +153,11 @@ export class SupersetRulesAllOf {
             "name": "exposedUrls",
             "baseName": "exposedUrls",
             "type": "ExposedUrlsRules"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "StringRules"
         },
         {
             "name": "image",
