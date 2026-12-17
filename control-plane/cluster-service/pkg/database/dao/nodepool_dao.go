@@ -463,3 +463,17 @@ func (d *NodepoolDao) UpdateSystemSettingsOnTenantNodepools(ctx context.Context,
 
 	return nil
 }
+
+// SetPoolWeights checkpoints one successful reset without overwriting an unrelated pool edit.
+func (d *NodepoolDao) SetPoolWeights(ctx context.Context, tenantID, poolID int32, enabled bool) error {
+	rows, err := runaidb.DB().WithContext(ctx).Table(models.NodepoolTable).
+		Where("tenant_id = ? AND id = ? AND deleted_at IS NULL AND allow_quota", tenantID, poolID).
+		UpdateColumns(map[string]any{models.AdjustableWeightsColumn: enabled, models.UpdatedAtColumn: time.Now()})
+	if err != nil {
+		return err
+	}
+	if rows != 1 {
+		return fmt.Errorf("quota-enabled node pool %d no longer available", poolID)
+	}
+	return nil
+}

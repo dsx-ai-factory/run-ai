@@ -50,7 +50,7 @@ const (
 	DefaultAllowQuota             = true
 	DefaultAllowRanks             = true
 	DefaultAllowCpuQuota          = false
-	DefaultAllowLimits            = true
+	DefaultAllowLimits            = false
 )
 
 type Nodepool struct {

@@ -19,6 +19,7 @@ import (
 	audit "github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client"
 	auth_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	clusters_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/clients/backend"
 	org_unit_config "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database"
@@ -57,6 +58,11 @@ func init() {
 	if err := runaidb.Init(nil); err != nil {
 		logging.Fatalf("failed to initialize database: %v", err)
 	}
+	sqlDB, err := runaidb.DB().Actual().DB()
+	if err != nil {
+		logging.Fatalf("Failed to initialize scheduling guard: %v", err)
+	}
+	scheduling.Default = scheduling.NewOrgUnitGuard(sqlDB)
 
 	backendClient := clients.NewBackendClient(config.Get[*org_unit_config.Server]().TempBackendSettingsUrl)
 	setting.Init(&setting.SettingConfig{
@@ -66,7 +72,7 @@ func init() {
 		logging.Errorf("Failed to register LimitQuotaOverSubscription setting: %v", err)
 	}
 
-	err := cache.Init(nil)
+	err = cache.Init(nil)
 	if err != nil {
 		logging.Errorf("Failed to initialize cache: %v", err)
 	}

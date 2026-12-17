@@ -11,4 +11,5 @@ spec:
       restartPolicy: OnFailure
       initContainers:
         {{- include "awaitingClusterServiceReadiness" . | nindent 12 }}
+        {{- include "awaitingOrgUnitServiceReadiness" . | nindent 12 }}
 {{- end }}

@@ -11,6 +11,7 @@ import (
 )
 
 type ConfigData struct {
+	OrgUnitServiceURL   string   `mapstructure:"org_unit_service_url"`
 	SchemaSource        string   `mapstructure:"db_schema_source_backend"`
 	SchemaTarget        string   `mapstructure:"db_schema_target"`
 	MigrationVersion    string   `mapstructure:"db_migration_version"`

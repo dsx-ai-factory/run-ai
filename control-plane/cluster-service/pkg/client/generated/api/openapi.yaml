@@ -7964,6 +7964,10 @@ components:
       type: object
       x-schema-name: NumaNodesSyncRequest
     SchedulingCapabilitiesNullable:
+      description: "On creation quota and ranks default to true, limits to false,\
+        \ and adjustable weights and CPU quota inherit tenant settings. CPU quota\
+        \ requires quota. On update, omitted or null fields retain their existing\
+        \ values."
       example:
         adjustableWeights: true
         cpuQuota: false
@@ -7972,32 +7976,27 @@ components:
         limits: false
       properties:
         adjustableWeights:
-          default: false
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
           nullable: true
           type: boolean
         ranks:
-          default: true
           description: Whether to allow ranks for the nodepool's resources.
           example: false
           nullable: true
           type: boolean
         quota:
-          default: true
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
           nullable: true
           type: boolean
         cpuQuota:
-          default: false
           description: Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
           nullable: true
           type: boolean
         limits:
-          default: true
           description: "Whether to allow GPU, CPU and memory limits for the nodepool's\
             \ resources. With quota=false, only GPU limits are allowed."
           example: false
@@ -8363,28 +8362,23 @@ components:
         limits: false
       properties:
         adjustableWeights:
-          default: false
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
           type: boolean
         ranks:
-          default: true
           description: Whether to allow ranks for the nodepool's resources.
           example: false
           type: boolean
         quota:
-          default: true
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
           type: boolean
         cpuQuota:
-          default: false
           description: Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
           type: boolean
         limits:
-          default: true
           description: "Whether to allow GPU, CPU and memory limits for the nodepool's\
             \ resources. With quota=false, only GPU limits are allowed."
           example: false

@@ -68,7 +68,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 	var departmentService api.DepartmentsAPIServicer
 	var projectService api.ProjectsAPIServicer
 	clusterServiceClient := mocks.IClusterClient{}
-	clusterServiceClient.On("GetNodepoolMinimal", mock.Anything, mock.Anything).Return(nil, nil)
+	clusterServiceClient.On("GetNodepoolMinimal", mock.Anything, mock.Anything).Return(&mockNodepools[0], nil)
 
 	clusterId := uuid.New().String()
 	clusterServiceClient.On("GetClusterMinimalDataById", mock.Anything, mock.Anything).Return(&openapi.ClustersMinimalData{
@@ -257,6 +257,28 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 	})
 
 	Context("test default node pool", func() {
+		It("initializes the default department without quota for a proportional default pool", func() {
+			pool := openapi.NodepoolMinimal{Id: "12", SchedulingCapabilities: npSchedCapabilities(false, true, false, false)}
+			client := mocks.IClusterClient{}
+			client.On("GetNodepoolMinimal", mock.Anything, pool.Id).Return(&pool, nil)
+			cluster := uuid.New()
+			resp, err := services.NewNotificationsApiService(&client).NodePoolUpdated(ctx, true, api.NodePool{
+				Id: pool.Id, Name: "default", ClusterId: cluster.String(), Operation: services.CreatedOperation,
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			tenant, err := services.ParseTenantId(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { Expect(dao.DeleteClusterDepartments(ctx, *tenant, cluster)).To(Succeed()) })
+			deps, err := dao.GetDepartmentsByCluster(ctx, *tenant, cluster, nil, models.SlimVerbosity)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(*deps).To(HaveLen(1))
+			rows := (*deps)[0].OrgUnitData.Resources
+			Expect(rows).To(HaveLen(1))
+			Expect(*rows[0].GpuDeserved).To(BeZero())
+			Expect(*rows[0].GpuOverQuotaWeight).To(BeNumerically("==", models.DefaultOverQuotaWeight))
+		})
+
 		It("test default node pool with unlimited", func() {
 			newClusterId := uuid.New()
 			updated, err := notificationsService.NodePoolUpdated(ctx, true, api.NodePool{
