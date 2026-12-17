@@ -139,7 +139,7 @@ GPU memory limit is disabled by default. If unavailable, your administrator must
 
 **Provide your own settings**
 
-Manually configure the settings below as needed. The changes will apply to this workload only.
+Manually configure the settings below as needed. The changes will apply to this workload only. The [Compute Summary](#compute-summary) panel shows how these settings affect the project quota.
 
 **Configure compute resources**
 
@@ -176,6 +176,15 @@ Manually configure the settings below as needed. The changes will apply to this 
     * If you select **Exists**, the effect will be applied if the key exists on the node.
     * If you select **Equals,** the effect will be applied if the key and the value set match the value on the node.
 11. Click **+TOPOLOGY** to let the workload be scheduled on nodes with a matching topology - same region, zone, placement group or any other topology you define.
+
+#### Compute Summary
+
+While you configure compute resources, the **Compute summary** panel stays visible and updates when you change the GPU type, GPU devices, GPU memory, or node pool priorities. Use it to check the request against the project quota before you submit:
+
+* **Total requested GPU** - The GPU the workload requests, counting the leader and the worker pods of every replica, based on the current settings. The panel also shows the number of replicas and the calculation.
+* **Project Quota** - The GPU in use by the project plus this request, compared with the project's guaranteed quota. Only node pools in which the project has guaranteed quota count toward it. When the GPU type is **Any**, the panel uses the highest estimate across the matching GPU models.
+
+The panel shows a warning when the request exceeds the project quota, or when the project has no guaranteed quota in the selected node pools. The warning states whether the workload will remain pending or may be pending or preempted, depending on its preemptibility, and suggests a change that fits the quota. If a GPU or CPU memory limit is higher than its request, the panel also warns that the workload may be preempted. A replica is scheduled only when all its pods fit. Warnings are informational and do not block submission.
 
 ### Setting Up Data & Storage
 

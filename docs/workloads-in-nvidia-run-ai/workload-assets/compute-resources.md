@@ -94,6 +94,8 @@ To add a new compute resource:
      Click **+EXTENDED RESOURCES** to add resource/quantity pairs. For more information on how to set extended resources, see the [Extended resources](https://kubernetes.io/docs/tasks/configure-pod-container/extended-resource/) and [Quantity](https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/) guides
 9. Click **CREATE COMPUTE RESOURCE**
 
+While you set the resource types, the **Compute summary** panel shows the GPU totals of the compute resource. It does not show the project quota. The quota is shown when you create a workload.
+
 <Note>
 
 **Note**
