@@ -558,6 +558,39 @@ describe("ProjectEdit", () => {
         expect(v3Form().props("isScopeLoading")).toBe(false);
       });
 
+      it("keeps the previous department's node pools when another cluster's department fails to load", async () => {
+        await mountComponent();
+        const poolsBefore = v3Form().props("nodePoolsMinimal");
+        vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
+          { ...mockCpuEnabledNodePool, id: "other-pool", name: "other-pool" },
+        ] as NodepoolMinimal[]);
+        vi.mocked(orgUnitService.getDepartment).mockRejectedValue(new Error("Unavailable"));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        v3Form().vm.$emit("update-scope", { clusterId: "other-cluster", departmentId: "dept-b" });
+        await flushPromises();
+        errorSpy.mockRestore();
+
+        expect(v3Form().props("nodePoolsMinimal")).toEqual(poolsBefore);
+        expect(v3Form().props("project").parentId).toBe(DEPARTMENT_ID);
+      });
+
+      it("takes the new cluster's node pools together with its department", async () => {
+        await mountComponent();
+        const otherPools = [{ ...mockCpuEnabledNodePool, id: "other-pool", name: "other-pool" }] as NodepoolMinimal[];
+        vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(otherPools);
+
+        v3Form().vm.$emit("update-scope", { clusterId: "other-cluster", departmentId: "dept-b" });
+        await flushPromises();
+        expect(v3Form().props("nodePoolsMinimal")).not.toEqual(otherPools);
+
+        departmentLoads.get("dept-b")?.(departmentOf("dept-b"));
+        await flushPromises();
+
+        expect(v3Form().props("nodePoolsMinimal")).toEqual(otherPools);
+        expect(v3Form().props("project").parentId).toBe("dept-b");
+      });
+
       it("doesn't replace a created project with a switch that loads after the create", async () => {
         await mountComponent();
 

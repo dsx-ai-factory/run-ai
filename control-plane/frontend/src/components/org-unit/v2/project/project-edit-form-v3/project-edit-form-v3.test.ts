@@ -14,7 +14,7 @@ import { accessRuleService } from "@/services/control-plane/rbac/access-rule.ser
 import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client";
-import type { Project, ProjectCreationRequest } from "@/swagger-models/org-unit-service-client";
+import { type Project, type ProjectCreationRequest, Units } from "@/swagger-models/org-unit-service-client";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer";
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
@@ -71,7 +71,7 @@ const leaveRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/services/infra/router.service/router.service", () => ({ requestToLeave: leaveRequest }));
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { getProject: vi.fn() },
+  orgUnitService: { getProject: vi.fn(), nodePoolResourcesWritesSettled: vi.fn().mockResolvedValue(undefined) },
 }));
 
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
@@ -225,6 +225,7 @@ describe("ProjectEditFormV3", () => {
     vi.restoreAllMocks();
     vi.mocked(rolesService.list).mockResolvedValue([]);
     vi.mocked(orgUnitService.getProject).mockResolvedValue(twoPoolProject);
+    vi.mocked(orgUnitService.nodePoolResourcesWritesSettled).mockResolvedValue(undefined);
     vi.mocked(accessRuleService.getAccessRulesCount).mockResolvedValue(3);
     vi.mocked(accessRuleService.getAllAccessRules).mockResolvedValue([]);
     administrators.hasPending = true;
@@ -368,6 +369,39 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(wrapper.emitted("on-save")).toHaveLength(1);
+    });
+  });
+
+  describe("without a department, when the first one chosen failed to load", () => {
+    it.each(["submit-and-close", "submit-and-continue"])("doesn't create the project on %s", async (event) => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      const wrapper = mountForm({ project: { ...mockProjectCreationRequest, clusterId: "", parentId: "" } });
+      await flushPromises();
+
+      expect(wrapper.findComponent(OrgUnitFormFooter).props("disabled")).toBe(true);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit(event);
+      await flushPromises();
+
+      expect(wrapper.emitted("on-save")).toBeUndefined();
+    });
+  });
+
+  it("sends the allocation as saved now, which another tab may have changed, with a Step 1 update", async () => {
+    const wrapper = await mountExistingAtStep(EStepNames.ScopeName);
+    vi.mocked(orgUnitService.getProject).mockResolvedValue({
+      ...twoPoolProject,
+      resources: [
+        { ...twoPoolProject.resources[0], cpu: { deserved: 6000 }, memory: { deserved: 12288, units: Units.Mb } },
+      ],
+    });
+
+    wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+    await flushPromises();
+
+    expect(orgUnitService.nodePoolResourcesWritesSettled).toHaveBeenCalled();
+    expect(savePayload(wrapper).project?.resources?.[0]).toMatchObject({
+      cpu: { deserved: 6000 },
+      memory: { deserved: 12288 },
     });
   });
 

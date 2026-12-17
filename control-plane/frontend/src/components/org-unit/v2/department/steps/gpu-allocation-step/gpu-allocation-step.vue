@@ -253,7 +253,10 @@ watch(
         0,
         1,
       );
-      if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
+      // Every department has a row in each of its cluster's node pools, so an empty result is a failed lookup.
+      const row = page.nodePoolResources[0];
+      if (!row) throw new Error("The department's row is missing");
+      if (request === currentRowRequest) currentRow.value = row;
     } catch {
       if (request !== currentRowRequest) return;
       currentRow.value = undefined;

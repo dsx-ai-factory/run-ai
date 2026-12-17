@@ -60,12 +60,18 @@ import { EQuotaInputState } from "@/models/org-unit.model";
 import type { INodePoolTotals } from "@/models/org-unit-forms.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { extractErrorMessages } from "@/utils/error-alert.util";
-import { Units } from "@/swagger-models/org-unit-service-client";
+import { filterUtil } from "@/utils/filter.util/filter.util";
+import {
+  DepartmentNodePoolResourcesFilterSortFields,
+  ProjectNodePoolResourcesFilterSortFields,
+  Units,
+} from "@/swagger-models/org-unit-service-client";
 import type {
   AggregatedResources,
   QuotaStatusNodePool,
   Resources,
   ResourcesGpu,
+  ResourcesPerNodePool,
 } from "@/swagger-models/org-unit-service-client";
 
 export interface ICpuStepResources extends Omit<Resources, "gpu"> {
@@ -113,16 +119,17 @@ interface ISnapshot {
 const UNLIMITED = -1;
 const savedResource = computed(() => props.resources.find((resource) => resource.nodePool?.id === props.nodePoolId));
 const isUnlimited = (value: number | null | undefined) => value == null || value === -1;
-const resourcesSnapshot = computed<ISnapshot>(() => {
-  const cpu = savedResource.value?.cpu?.deserved;
-  const memory = savedResource.value?.memory?.deserved;
+const snapshotOf = (resource?: Pick<Resources, "cpu" | "memory">): ISnapshot => {
+  const cpu = resource?.cpu?.deserved;
+  const memory = resource?.memory?.deserved;
   return {
     cpu: isUnlimited(cpu) ? null : (cpu as number) / CPU_VALUE_FACTOR,
     memory: isUnlimited(memory) ? null : (memory as number),
     // The server reads a missing unit as MiB, as does the empty department model.
-    memoryUnit: savedResource.value?.memory?.units || Units.Mib,
+    memoryUnit: resource?.memory?.units || Units.Mib,
   };
-});
+};
+const resourcesSnapshot = computed<ISnapshot>(() => snapshotOf(savedResource.value));
 
 // What this step last saved, until the form's copy of the department catches up with it.
 const savedSnapshot = ref<ISnapshot>();
@@ -201,27 +208,67 @@ const savesInFooter = computed(() => !props.readOnly && props.isOnlyNodePool);
 const showSaveButton = computed(() => !props.readOnly && !savesInFooter.value);
 
 // Matches orgUnitUtil.alignCpuAndMemoryLimitsByGpu: without GPU over-quota, CPU and memory are capped at their quota.
-const isGpuOverQuotaEnabled = computed(() => {
-  const limit = savedResource.value?.gpu?.limit;
-  return isUnlimited(limit) || (limit as number) > (savedResource.value?.gpu?.deserved ?? 0);
-});
+const isGpuOverQuotaEnabled = (gpu?: { deserved?: number | null; limit?: number | null } | null) =>
+  isUnlimited(gpu?.limit) || (gpu?.limit as number) > (gpu?.deserved ?? 0);
+
+// The limits follow the GPU maximum, and another tab or an earlier save in this one may have changed the GPU, CPU
+// or memory since this step loaded. So the request waits for this tab's earlier writes and is built from the row as
+// saved now. Every org unit has a row in each of its cluster's node pools, so an empty result is a failed lookup.
+async function loadLatestResources(): Promise<ResourcesPerNodePool> {
+  await orgUnitService.nodePoolResourcesWritesSettled();
+  const isProject = props.entityType === EQuotaEntity.project;
+  const fields = isProject ? ProjectNodePoolResourcesFilterSortFields : DepartmentNodePoolResourcesFilterSortFields;
+  const filterBy = [
+    filterUtil.getEqualsFilterString(fields.NodePoolId, props.nodePoolId),
+    filterUtil.getEqualsFilterString(fields.OrgUnitId, props.orgUnitId),
+  ];
+  const page = isProject
+    ? await orgUnitService.getProjectNodePoolResources(
+        filterBy,
+        ProjectNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      )
+    : await orgUnitService.getDepartmentNodePoolResources(
+        filterBy,
+        DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      );
+  const row = page.nodePoolResources[0];
+  if (!row)
+    throw new Error(`The ${props.entityType}'s saved allocation in this node pool couldn't be loaded. Try again.`);
+  return row.resources;
+}
+
+// Only the fields the user changed take the typed values; the others keep their latest saved values.
+function valuesToSave(latest: ResourcesPerNodePool, typed: ISnapshot, loaded: ISnapshot): ISnapshot {
+  const saved = snapshotOf(latest);
+  const isMemoryEdited = typed.memory !== loaded.memory || typed.memoryUnit !== loaded.memoryUnit;
+  return {
+    cpu: typed.cpu !== loaded.cpu ? typed.cpu : saved.cpu,
+    memory: isMemoryEdited ? typed.memory : saved.memory,
+    memoryUnit: isMemoryEdited ? typed.memoryUnit : saved.memoryUnit,
+  };
+}
 
 // The server skips a null quota or limit instead of clearing it, so unlimited is sent as -1. The limits are sent so
 // a stored one doesn't outlive a quota or unit change; weights aren't, the server derives a fixed one from the quota.
-function patchRequest() {
-  const cpu = normalized(cpuQuota.value);
-  const memory = normalized(memoryQuota.value);
-  const cpuDeserved = cpu === null ? UNLIMITED : Math.round(cpu * CPU_VALUE_FACTOR);
-  const memoryDeserved = memory === null ? UNLIMITED : memory;
+function patchRequest(values: ISnapshot, gpu?: { deserved?: number | null; limit?: number | null } | null) {
+  const cpuDeserved = values.cpu === null ? UNLIMITED : Math.round(values.cpu * CPU_VALUE_FACTOR);
+  const memoryDeserved = values.memory === null ? UNLIMITED : values.memory;
+  const isOverQuota = isGpuOverQuotaEnabled(gpu);
   return {
     orgUnitId: props.orgUnitId,
     nodePoolId: props.nodePoolId,
     resources: {
-      cpu: { deserved: cpuDeserved, limit: isGpuOverQuotaEnabled.value ? UNLIMITED : cpuDeserved },
+      cpu: { deserved: cpuDeserved, limit: isOverQuota ? UNLIMITED : cpuDeserved },
       memory: {
         deserved: memoryDeserved,
-        limit: isGpuOverQuotaEnabled.value ? UNLIMITED : memoryDeserved,
-        units: memoryUnit.value,
+        limit: isOverQuota ? UNLIMITED : memoryDeserved,
+        units: values.memoryUnit,
       },
     },
   };
@@ -267,14 +314,24 @@ async function runSave(): Promise<void> {
       props.entityType === EQuotaEntity.project
         ? orgUnitService.batchPatchProjectNodePoolResources
         : orgUnitService.batchPatchDepartmentNodePoolResources;
-    const result = await batchPatch({ patchRequests: [patchRequest()] }, { resolveRowFailures: true });
-    const failure = result.failed?.[0];
-    if (failure) throw new Error(failure.message || "The CPU quota wasn't saved.");
-    savedSnapshot.value = {
+    const typed: ISnapshot = {
       cpu: normalized(cpuQuota.value),
       memory: normalized(memoryQuota.value),
       memoryUnit: memoryUnit.value,
     };
+    const loaded = snapshot.value;
+    const latest = await loadLatestResources();
+    const values = valuesToSave(latest, typed, loaded);
+    const result = await batchPatch({ patchRequests: [patchRequest(values, latest.gpu)] }, { resolveRowFailures: true });
+    const failure = result.failed?.[0];
+    if (failure) throw new Error(failure.message || "The CPU quota wasn't saved.");
+    savedSnapshot.value = values;
+    // Unedited fields were saved with their latest values; an input the user changed while saving keeps the change.
+    if (normalized(cpuQuota.value) === typed.cpu) cpuQuota.value = values.cpu;
+    if (normalized(memoryQuota.value) === typed.memory && memoryUnit.value === typed.memoryUnit) {
+      memoryQuota.value = values.memory;
+      memoryUnit.value = values.memoryUnit;
+    }
     emit("saved");
   } catch (error) {
     message.value = extractErrorMessages(error, "The CPU quota wasn't saved.").join("; ");

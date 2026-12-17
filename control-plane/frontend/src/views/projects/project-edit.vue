@@ -197,18 +197,21 @@ const updateScope = async (scope: { clusterId: string; departmentId?: string }):
   const isCurrent = () => request === scopeRequest && !(project.value as Project | null)?.id;
   isScopeLoading.value = true;
   try {
-    // The V3 form builds the new project's resources from the node pools' capabilities, so they load first.
+    // The V3 form builds the new project's resources from the node pools' capabilities, so they load first. They
+    // apply only with the department: if it fails, the project stays under the earlier one, with its pools.
+    let nodePools: NodepoolMinimal[] | undefined;
     if (ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
       try {
-        await loadNodepoolsSchedulingCapabilities(scope.clusterId, isCurrent);
+        nodePools = await fetchNodepoolsMinimal(scope.clusterId);
       } catch (err) {
         if (!isCurrent()) return;
         console.error(err);
+        $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
         appStore.setFallback(true);
         return;
       }
     }
-    await loadNewProject(scope.clusterId, scope.departmentId, isCurrent);
+    await loadNewProject(scope.clusterId, scope.departmentId, isCurrent, nodePools);
     if (!ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
       await loadNodepoolsSchedulingCapabilities(scope.clusterId, isCurrent);
     }
@@ -247,7 +250,12 @@ const loadDepartment = async (departmentId: string, isCurrent = isAlwaysCurrent)
   }
 };
 
-const loadNewProject = async (clusterId: string, parentId?: string, isCurrent = isAlwaysCurrent): Promise<void> => {
+const loadNewProject = async (
+  clusterId: string,
+  parentId?: string,
+  isCurrent = isAlwaysCurrent,
+  nodePools?: NodepoolMinimal[],
+): Promise<void> => {
   let isDepartmentLoaded = true;
   if (parentId) {
     isDepartmentLoaded = await loadDepartment(parentId, isCurrent);
@@ -258,6 +266,7 @@ const loadNewProject = async (clusterId: string, parentId?: string, isCurrent = 
   // A department that failed to load must not rebuild the project from the one loaded before it: the project
   // stays as it was, under that earlier department.
   if (!isDepartmentLoaded && project.value) return;
+  if (nodePools) nodePoolsMinimal.value = nodePools;
   rawProjectDefaultNodePools = null;
   const emptyModelConfig = getEmptyProjectModelConfig(clusterId);
   const emptyProject = orgUnitUtil.getEmptyProjectModel(emptyModelConfig);
@@ -301,6 +310,11 @@ const loadExistingProject = async (): Promise<void> => {
   }
 };
 
+const fetchNodepoolsMinimal = (clusterIdToFilter: string): Promise<NodepoolMinimal[]> =>
+  clusterService.getAllNodepoolsMinimal([
+    filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter),
+  ]);
+
 // V3 builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
 // "no pools" or "CPU quota off"; it fails the page, which offers a refresh.
 const loadNodepoolsSchedulingCapabilities = async (
@@ -308,8 +322,7 @@ const loadNodepoolsSchedulingCapabilities = async (
   isCurrent = isAlwaysCurrent,
 ): Promise<void> => {
   try {
-    const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
-    const loaded = await clusterService.getAllNodepoolsMinimal(filterBy);
+    const loaded = await fetchNodepoolsMinimal(clusterIdToFilter);
     if (isCurrent()) nodePoolsMinimal.value = loaded;
   } catch (err) {
     if (!isCurrent()) throw err;

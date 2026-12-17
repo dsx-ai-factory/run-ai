@@ -193,7 +193,9 @@ const savedDraft = computed<SchedulingDraft>(() =>
   savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
 );
 
-async function loadProjectRow(loadedPool: Nodepool, projectId: string): Promise<ProjectNodePoolResources | undefined> {
+// Every project has a row in each of its cluster's node pools, so an empty result is a failed lookup: treating it as
+// "no row" would hide the project from the table and let a save fall back to the values this step loaded.
+async function loadProjectRow(loadedPool: Nodepool, projectId: string): Promise<ProjectNodePoolResources> {
   const page = await orgUnitService.getProjectNodePoolResources(
     [
       filterUtil.getEqualsFilterString(ProjectNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
@@ -205,7 +207,9 @@ async function loadProjectRow(loadedPool: Nodepool, projectId: string): Promise<
     0,
     1,
   );
-  return page.nodePoolResources[0];
+  const row = page.nodePoolResources[0];
+  if (!row) throw new Error("The project's saved allocation in this node pool couldn't be loaded. Try again.");
+  return row;
 }
 
 // A save sends each project's whole GPU, CPU and memory blocks, so it completes them from the rows as saved now:
@@ -214,8 +218,7 @@ async function loadLatestRows(projectIds: string[]): Promise<ProjectNodePoolReso
   const loadedPool = pool.value;
   if (!loadedPool) return [];
   await orgUnitService.nodePoolResourcesWritesSettled();
-  const latest = await Promise.all(projectIds.map((id) => loadProjectRow(loadedPool, id)));
-  return latest.filter((row): row is ProjectNodePoolResources => !!row);
+  return Promise.all(projectIds.map((id) => loadProjectRow(loadedPool, id)));
 }
 
 // The project being edited may sit beyond the loaded pages; fetch its row so it can lead the table.

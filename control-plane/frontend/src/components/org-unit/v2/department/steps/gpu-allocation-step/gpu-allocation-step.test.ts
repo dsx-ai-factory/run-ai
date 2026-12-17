@@ -174,6 +174,13 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
+  it("shows the table's error state when the department's own row comes back empty", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+    await mountStep({ departmentId: "dep-9" });
+
+    expect(table().props("showErrorState")).toBe(true);
+  });
+
   it("shows the table's error state, with no banner, when the node pool fails to load", async () => {
     setData({ loadError: ref("Couldn't load the node pool.") });
     await mountStep();

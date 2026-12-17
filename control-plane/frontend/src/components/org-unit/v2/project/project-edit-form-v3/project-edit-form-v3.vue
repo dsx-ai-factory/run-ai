@@ -160,7 +160,7 @@
           :is-first-step="isFirstStep || footerSavesStep"
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
-          :disabled="isScopeLoading"
+          :disabled="isScopeLoading || isScopeMissing"
           omit-entity-when-saving
           :read-only="readOnly"
           continue-in-read-only
@@ -512,7 +512,7 @@ const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resour
 const savedResourcesLoadFailed = ref(false);
 // Loads can resolve out of order, so a response older than the applied one, or for another project, is dropped.
 const applySavedResources = (saved: Project, id: string, version: number): void => {
-  if (version <= resourcesSyncedVersion.value || projectId.value !== id) return;
+  if (version < resourcesSyncedVersion.value || projectId.value !== id) return;
   const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
   localProject.value.resources = (localProject.value.resources as Resources[]).map((resource) => {
     const savedResource = savedByPool.get(resource.nodePool?.id);
@@ -531,10 +531,13 @@ const applySavedResources = (saved: Project, id: string, version: number): void 
 };
 // A CPU save and the CPU step's watcher both ask for the same version; they share one request.
 let pendingSync: { id: string; version: number; request: Promise<Project> } | null = null;
-const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
+// A project update sends every pool's values, and another tab may have saved some since they loaded, so an update
+// asks for the latest ones, once this tab's own allocation writes are done.
+const syncSavedResources = async ({ notifyFailure = true, latest = false } = {}): Promise<void> => {
+  if (latest) await orgUnitService.nodePoolResourcesWritesSettled();
   const version = resourcesSavedVersion.value;
   const id = projectId.value;
-  if (!id || resourcesSyncedVersion.value >= version) return;
+  if (!id || (!latest && resourcesSyncedVersion.value >= version)) return;
   if (pendingSync?.id !== id || pendingSync.version !== version) {
     pendingSync = { id, version, request: orgUnitService.getProject(id) };
   }
@@ -561,7 +564,7 @@ const handleCpuAllocationSaved = async (): Promise<void> => {
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localProject.value.defaultNodePools ?? [])];
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     emit("on-save", {
       project: localProject.value,
@@ -630,7 +633,7 @@ const handleSaveSchedulingRules = async (payload: {
   if (!(await validate())) return payload.onFailed?.();
 
   try {
-    await syncSavedResources();
+    await syncSavedResources({ latest: true });
   } catch {
     return payload.onFailed?.();
   }
@@ -693,7 +696,7 @@ const saveScopeStep = async (
   action: ESaveOrgUnitAction,
   { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {
@@ -720,7 +723,12 @@ const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = null;
 };
 
-const isSaving = (): boolean => !!submittingAction.value || props.isProjectSubmitting || props.isScopeLoading;
+// A department that failed to load leaves a new project without one, which the server would reject or misplace.
+const isScopeMissing = computed(
+  () => props.isNewProject && (!localProject.value.clusterId || !localProject.value.parentId),
+);
+const cannotSubmit = (): boolean =>
+  !!submittingAction.value || props.isProjectSubmitting || props.isScopeLoading || isScopeMissing.value;
 
 const saveStepFromFooter = async (action: SubmittingAction, then: () => void | Promise<void>): Promise<void> => {
   submittingAction.value = action;
@@ -736,7 +744,7 @@ const saveStepFromFooter = async (action: SubmittingAction, then: () => void | P
 };
 
 const handleSubmitAndClose = async (): Promise<void> => {
-  if (isSaving()) return;
+  if (cannotSubmit()) return;
   if (footerSavesStep.value) return saveStepFromFooter("close", () => emit("on-cancel"));
   // Past Step 1 the project exists and each step saves its own changes, so the last step only closes.
   if (!isFirstStep.value) return handleClose();
@@ -750,7 +758,7 @@ const handleSubmitAndClose = async (): Promise<void> => {
 };
 
 const handleSubmitAndContinue = async (): Promise<void> => {
-  if (isSaving()) return;
+  if (cannotSubmit()) return;
   if (footerSavesStep.value) return saveStepFromFooter("continue", completeStepAndContinue);
   if (!(await validate()) || !isAdministratorsValid()) return;
 

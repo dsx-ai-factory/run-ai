@@ -122,6 +122,14 @@ const mountStep = async (props: Record<string, unknown> = {}) => {
   await flushPromises();
 };
 
+// Unless a test says otherwise, a project's row as saved now is the one the table loaded.
+const savedRowPage = async (filterBy: string[] = []) => {
+  const id = filterBy.find((filter) => filter.startsWith("orgUnitId=="))?.slice("orgUnitId==".length);
+  const loaded = (data.state.baselineRows as { value: ProjectNodePoolResources[] }).value;
+  const saved = loaded.find((candidate) => candidate.orgUnitId === id);
+  return { nodePoolResources: saved ? [saved] : [] };
+};
+
 const table = () => wrapper.findComponent(TableStub);
 const step = () => wrapper.vm as unknown as { save: () => Promise<void>; isDirty: boolean; savesInFooter: boolean };
 
@@ -137,7 +145,7 @@ describe("ProjectsStep", () => {
       .mockResolvedValue({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] } as never);
     vi.mocked(orgUnitService.getProjectNodePoolResources)
       .mockReset()
-      .mockResolvedValue({ nodePoolResources: [] } as never);
+      .mockImplementation(savedRowPage as never);
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ ranks: [{ weightsSum: 4 }, { weightsSum: 8 }] } as never);
@@ -290,6 +298,20 @@ describe("ProjectsStep", () => {
     expect(vi.mocked(orgUnitService.getProjectNodePoolResources).mock.calls.at(-1)?.[0]).toContain("orgUnitId==p-1");
     const [[request]] = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls;
     expect(request.patchRequests?.[0].resources?.gpu).toEqual({ deserved: 4, limit: 6 });
+  });
+
+  it("saves nothing and shows why when a project's saved row comes back empty", async () => {
+    await mountStep();
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow();
+    await flushPromises();
+
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("The project's saved allocation in this node pool couldn't be loaded.");
+    expect(step().isDirty).toBe(true);
   });
 
   it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {
@@ -540,6 +562,14 @@ describe("ProjectsStep", () => {
       await mountStep({ currentProjectId: "p-9" });
 
       expect(table().props("showErrorState")).toBe(true);
+    });
+
+    it("shows the table's error state when the project's own row comes back empty", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(true);
+      expect((table().props("rows") as ProjectNodePoolResources[]).map((item) => item.orgUnitId)).not.toContain("p-9");
     });
 
     it("shows the projects once the project's row loads", async () => {

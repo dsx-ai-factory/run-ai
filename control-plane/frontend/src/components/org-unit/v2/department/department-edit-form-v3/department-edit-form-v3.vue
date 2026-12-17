@@ -565,7 +565,7 @@ const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resour
 const savedResourcesLoadFailed = ref(false);
 // Loads can resolve out of order, so a response older than the applied one, or for another department, is dropped.
 const applySavedResources = (saved: Department, id: string, version: number): void => {
-  if (version <= resourcesSyncedVersion.value || currentDepartmentId() !== id) return;
+  if (version < resourcesSyncedVersion.value || currentDepartmentId() !== id) return;
   const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
   localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
     const savedResource = savedByPool.get(resource.nodePool?.id);
@@ -582,10 +582,13 @@ const applySavedResources = (saved: Department, id: string, version: number): vo
   resourcesSyncedVersion.value = version;
   savedResourcesLoadFailed.value = false;
 };
-const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
+// A department update sends every pool's values, and another tab may have saved some since they loaded, so an update
+// asks for the latest ones, once this tab's own allocation writes are done.
+const syncSavedResources = async ({ notifyFailure = true, latest = false } = {}): Promise<void> => {
+  if (latest) await orgUnitService.nodePoolResourcesWritesSettled();
   const version = resourcesSavedVersion.value;
   const id = currentDepartmentId();
-  if (!id || resourcesSyncedVersion.value >= version) return;
+  if (!id || (!latest && resourcesSyncedVersion.value >= version)) return;
   try {
     applySavedResources(await orgUnitService.getDepartment(id), id, version);
   } catch (error) {
@@ -606,7 +609,7 @@ const handleCpuAllocationSaved = async (): Promise<void> => {
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     emit("on-save", {
       department: localDepartment.value,
@@ -711,7 +714,7 @@ const handleSaveSchedulingRules = async (payload: {
   if (!(await validate())) return payload.onFailed?.();
 
   try {
-    await syncSavedResources();
+    await syncSavedResources({ latest: true });
   } catch {
     return payload.onFailed?.();
   }
@@ -774,7 +777,7 @@ const saveScopeStep = async (
   action: ESaveOrgUnitAction,
   { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {

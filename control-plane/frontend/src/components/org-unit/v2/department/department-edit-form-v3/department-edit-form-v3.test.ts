@@ -39,7 +39,7 @@ import {
   type ISaveOrgUnitPayload,
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import type { Department } from "@/swagger-models/org-unit-service-client";
+import { type Department, Units } from "@/swagger-models/org-unit-service-client";
 import {
   mockCpuDisabledNodePool,
   mockCpuEnabledNodePool,
@@ -95,6 +95,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
     getDepartment: vi.fn(),
     countProjects: vi.fn().mockResolvedValue(4),
+    nodePoolResourcesWritesSettled: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -1072,6 +1073,24 @@ describe("DepartmentEditFormV3", () => {
       expect(payload.department?.resources[0]).toMatchObject({ gpu: { deserved: 22 }, cpu: { deserved: 2000 } });
     });
 
+    it("sends the allocation as saved now, which another tab may have changed, when only the description is saved", async () => {
+      const wrapper = await mountAtStep(EStepNames.ScopeName, { isNewDepartment: false });
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        resources: [
+          { ...twoPoolDepartment.resources[0], cpu: { deserved: 6000 }, memory: { deserved: 12288, units: Units.Mb } },
+        ],
+      });
+
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(orgUnitService.nodePoolResourcesWritesSettled).toHaveBeenCalled();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.resources[0]).toMatchObject({ cpu: { deserved: 6000 }, memory: { deserved: 12288 } });
+    });
+
     it("sends the GPU maximum the step saved after it's gone, when only the description is saved", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
@@ -1567,7 +1586,7 @@ describe("DepartmentEditFormV3", () => {
       return { promise, resolve };
     };
 
-    it("keeps the later CPU values when an earlier reload answers last, and sends them with the next update", async () => {
+    it("keeps the later CPU values when an earlier reload answers last", async () => {
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
       const first = pendingDepartment();
       const second = pendingDepartment();
@@ -1581,13 +1600,6 @@ describe("DepartmentEditFormV3", () => {
       await flushPromises();
 
       expect(cpuStub(wrapper).props("resources")).toEqual([expect.objectContaining({ cpu: { deserved: 4000 } })]);
-      await clickStep(wrapper, EStepNames.ScopeName);
-      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
-      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
-      await flushPromises();
-
-      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
-      expect(payload.department?.resources[0]).toMatchObject({ cpu: { deserved: 4000 } });
     });
 
     it("ignores a reload that answers after the form moved to another department", async () => {

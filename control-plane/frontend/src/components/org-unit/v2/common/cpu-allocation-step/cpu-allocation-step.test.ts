@@ -17,7 +17,13 @@ import { EQuotaEntity } from "@/models/resource.model";
 import { Units, type AggregatedResources, type Resources } from "@/swagger-models/org-unit-service-client";
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { batchPatchDepartmentNodePoolResources: vi.fn(), batchPatchProjectNodePoolResources: vi.fn() },
+  orgUnitService: {
+    batchPatchDepartmentNodePoolResources: vi.fn(),
+    batchPatchProjectNodePoolResources: vi.fn(),
+    getDepartmentNodePoolResources: vi.fn(),
+    getProjectNodePoolResources: vi.fn(),
+    nodePoolResourcesWritesSettled: vi.fn(),
+  },
 }));
 
 const POOL = { id: "pool-1", name: "default" };
@@ -65,11 +71,29 @@ const setCpu = async (value: number | null) => {
   await flushPromises();
 };
 
+// Unless a test says otherwise, the row as saved now is the one the step shows.
+const savedRowPage = async () => {
+  const saved = (wrapper.props() as { resources: Resources[] }).resources.find(
+    (candidate) => candidate.nodePool?.id === POOL.id,
+  );
+  return { nodePoolResources: saved ? [{ resources: { gpu: saved.gpu, cpu: saved.cpu, memory: saved.memory } }] : [] };
+};
+const latestRow = (resources: Partial<Resources>) => ({
+  nodePoolResources: [{ resources: { ...resource(), ...resources } }],
+});
+
 describe("CpuAllocationStep", () => {
   beforeEach(() => {
     vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources)
+      .mockReset()
+      .mockImplementation(savedRowPage as never);
+    vi.mocked(orgUnitService.getProjectNodePoolResources)
+      .mockReset()
+      .mockImplementation(savedRowPage as never);
+    vi.mocked(orgUnitService.nodePoolResourcesWritesSettled).mockReset().mockResolvedValue();
   });
 
   afterEach(() => wrapper?.unmount());
@@ -468,6 +492,95 @@ describe("CpuAllocationStep", () => {
     expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(2);
   });
 
+  describe("builds its request from the row as saved now", () => {
+    it("keeps memory that another tab saved when only the CPU quota changed", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ memory: { deserved: 12288, limit: -1, units: Units.Mb } } as Partial<Resources>) as never,
+      );
+      await setCpu(6);
+
+      await step().save();
+      await flushPromises();
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 6000, limit: -1 },
+        memory: { deserved: 12288, limit: -1, units: Units.Mb },
+      });
+      expect(memoryInput().props("modelValue")).toBe(12288);
+      expect(step().isDirty).toBe(false);
+    });
+
+    it("keeps the CPU quota that another tab saved when only memory changed", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ cpu: { deserved: 9000, limit: -1 } } as Partial<Resources>) as never,
+      );
+      memoryInput().vm.$emit("update:model-value", 4096);
+      await flushPromises();
+
+      await step().save();
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 9000, limit: -1 },
+        memory: { deserved: 4096, limit: -1, units: Units.Mb },
+      });
+    });
+
+    it("waits for earlier writes, then caps the limits at a GPU maximum they set", async () => {
+      let settle: () => void = () => undefined;
+      vi.mocked(orgUnitService.nodePoolResourcesWritesSettled).mockReturnValue(
+        new Promise<void>((resolve) => (settle = resolve)),
+      );
+      await mountStep({ resources: [resource({ gpu: { deserved: 0, limit: -1 } } as Partial<Resources>)] });
+      await setCpu(6);
+
+      const saving = step().save();
+      await flushPromises();
+      expect(orgUnitService.getDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ gpu: { deserved: 0, limit: 0 } } as Partial<Resources>) as never,
+      );
+      settle();
+      await saving;
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 6000, limit: 6000 },
+        memory: { deserved: 1024, limit: 1024, units: Units.Mb },
+      });
+    });
+
+    it("saves nothing and shows why when the saved row comes back empty", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+      await setCpu(6);
+
+      await expect(step().save()).rejects.toThrow();
+      await flushPromises();
+
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain("The department's saved allocation in this node pool couldn't be loaded.");
+      expect(cpuInput().props("modelValue")).toBe(6);
+    });
+
+    it("looks the row up by node pool and org unit", async () => {
+      await mountStep();
+      await setCpu(6);
+
+      await step().save();
+
+      expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledWith(
+        ["nodePoolId==pool-1", "orgUnitId==dep-1"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
+    });
+  });
+
   describe("when the parent reloads after a save", () => {
     const saveCpu = async (value: number) => {
       await setCpu(value);
@@ -535,6 +648,13 @@ describe("CpuAllocationStep", () => {
         { resolveRowFailures: true },
       );
       expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(orgUnitService.getProjectNodePoolResources).toHaveBeenCalledWith(
+        ["nodePoolId==pool-1", "orgUnitId==project-1"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
     });
 
     it.each([{ resourcesPending: true }, { resourcesLoadFailed: true }])(
