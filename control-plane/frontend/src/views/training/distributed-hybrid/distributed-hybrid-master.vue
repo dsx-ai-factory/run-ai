@@ -59,6 +59,7 @@
         :hide-specific-sections="hideSpecificSections?.computeResource"
         :support-linking="isTemplate"
         :is-linked="!!hybridContext.selectedTemplates.value['compute-resource'].isLinked"
+        :linked-gpu-type="hybridContext.selectedTemplates.value['compute-resource'].defaultData?.gpuType"
         :hide-gpu-resources="hideGpuResources"
         section-sub-title="Set the resources for the master"
         @load-section-templates="hybridContext.displayComputesList"
