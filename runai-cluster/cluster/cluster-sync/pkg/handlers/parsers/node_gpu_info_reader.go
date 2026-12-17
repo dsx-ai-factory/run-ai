@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
@@ -20,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 )
 
-// NodeGpuInfoReader reads the GPU type, count and memory a node reports.
 type NodeGpuInfoReader interface {
 	GpuInfo(node *corev1.Node) *swagger.GpuInfo
 }
@@ -29,8 +29,6 @@ type nodeGpuInfoReader struct {
 	inventoryReader *dra.NodeGpuInventoryReader
 }
 
-// NewNodeGpuInfoReader reads the GFD and AMD node labels and, for NVIDIA GPU nodes that have none,
-// the GPUs published in DRA ResourceSlices, which it serves from the cached reader.
 func NewNodeGpuInfoReader(cachedReader client.Reader) NodeGpuInfoReader {
 	return &nodeGpuInfoReader{inventoryReader: dra.NewNodeGpuInventoryReader(cachedReader)}
 }
@@ -51,7 +49,10 @@ func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {
 		return nil
 	}
 
-	inventory, err := reader.inventoryReader.GetNodeGpuInventory(context.Background(), node.Name)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	inventory, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
 	if err != nil {
 		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
 		return nil

@@ -1130,6 +1130,37 @@ var _ = Describe("Parsers", Ordered, func() {
 			})
 		})
 
+		It("Parse Node To Update Info Request - Nvidia Gpu with a count that is not a number", func() {
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+			node.Labels[parsers.NvidiaGpuTypeLabelKey] = testGpuTypeA100
+			node.Labels[parsers.NvidiaGpuCountLabelKey] = "two"
+
+			gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+			Expect(gpuInfo).ToNot(BeNil())
+			Expect(gpuInfo.GpuType).To(Equal(testGpuTypeA100))
+			Expect(gpuInfo.GpuCount).To(BeZero())
+		})
+
+		DescribeTable("Parse Node To Update Info Request - Nvidia Gpu with a memory label that is not usable",
+			func(memory string) {
+				node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+				node.Labels[parsers.NvidiaGpuTypeLabelKey] = testGpuTypeA100
+				node.Labels[parsers.NvidiaGpuCountLabelKey] = "2"
+				node.Labels[parsers.NvidiaGpuMemoryLabelKey] = memory
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo).ToNot(BeNil())
+				Expect(gpuInfo.GpuType).To(Equal(testGpuTypeA100))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(2))
+				Expect(gpuInfo.GpuMemoryBytes).To(BeNil())
+			},
+			Entry("zero", "0"),
+			Entry("negative", "-1024"),
+			Entry("not a number", "80GB"),
+		)
+
 		It("Parse Node To Update Info Request - Nvidia Gpu without count", func() {
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 			node.Labels[parsers.NvidiaGpuTypeLabelKey] = testGpuTypeA100

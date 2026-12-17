@@ -7,6 +7,7 @@ package dra
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	resourcev1 "k8s.io/api/resource/v1"
@@ -200,6 +201,12 @@ func TestNodeGpuInventories(t *testing.T) {
 			name: "the winner does not depend on the order of the devices",
 			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
 				t4("gpu-0"), gpuDevice("gpu-1", "gpu", "NVIDIA A100", "80Gi"))},
+			want: map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
+		},
+		{
+			name: "a device without a type attribute is not a GPU",
+			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
+				resourcev1.Device{Name: "unknown-0"}, t4("gpu-0"))},
 			want: map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
 		},
 		{
@@ -454,4 +461,36 @@ func assertModels(t *testing.T, got, want map[string]NodeGpuInventory) {
 				ptr.Deref(gotModel.MemoryBytes, -1), wantModel, ptr.Deref(wantModel.MemoryBytes, -1))
 		}
 	}
+}
+
+func TestNodeGpuInventoryReaderReturnsListErrors(t *testing.T) {
+	cause := errors.New("informer cannot sync: forbidden")
+	failing := fake.NewClientBuilder().WithScheme(testScheme()).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
+				return cause
+			},
+		}).Build()
+	reader := NewNodeGpuInventoryReader(failing)
+
+	t.Run("ListNodeGpuInventories", func(t *testing.T) {
+		inventories, err := reader.ListNodeGpuInventories(context.Background(), testNode)
+		if !errors.Is(err, cause) || inventories != nil {
+			t.Fatalf("want the list error and no inventories, got %v and %v", err, inventories)
+		}
+	})
+
+	t.Run("GetNodeGpuInventory", func(t *testing.T) {
+		inventory, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+		if !errors.Is(err, cause) || inventory != nil {
+			t.Fatalf("want the list error and no inventory, got %v and %v", err, inventory)
+		}
+	})
+
+	t.Run("ListAllNodeGpuInventories", func(t *testing.T) {
+		inventories, err := reader.ListAllNodeGpuInventories(context.Background())
+		if !errors.Is(err, cause) || inventories != nil {
+			t.Fatalf("want the list error and no inventories, got %v and %v", err, inventories)
+		}
+	})
 }
