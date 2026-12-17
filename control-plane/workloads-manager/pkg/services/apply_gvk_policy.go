@@ -61,7 +61,7 @@ func ApplyPolicy(ctx context.Context, workload *models.WorkloadsQueueRecord, max
 		specSelectors = *bd.SpecSelectors
 	}
 
-	errs := gvk_compliance.RunRulesWithDependencies(manifest, rules, specSelectors, maxErrors, gvk_compliance.AllCycles)
+	errs := gvk_compliance.RunRulesWithDependencies(ctx, manifest, rules, specSelectors, maxErrors, gvk_compliance.AllCycles)
 	if len(errs) == 0 {
 		return nil
 	}
