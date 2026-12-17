@@ -470,9 +470,13 @@ navigation:
       - page: NVIDIA Run:ai Inference Overview
         slug: inference-overview
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md
-      - page: Deploy Inference Workloads with NVIDIA NIM
+      - section: Deploy Inference Workloads with NVIDIA NIM
         slug: nim-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nim-inference.md
+        contents:
+        - page: GPU Sizing Recommendations for NVIDIA NIM
+          slug: nim-gpu-sizing
+          path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nim-gpu-sizing.md
       - page: Deploy Inference Workloads with vLLM
         slug: hugging-face-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/hugging-face-inference.md
@@ -946,6 +950,8 @@ navigation:
           path: ../../docs/reference/cli/runai/runai_inference_nim_update.md
         - page: runai inference port-forward
           path: ../../docs/reference/cli/runai/runai_inference_port-forward.md
+        - page: runai inference recommend
+          path: ../../docs/reference/cli/runai/runai_inference_recommend.md
         - page: runai inference standard
           path: ../../docs/reference/cli/runai/runai_inference_standard.md
         - page: runai inference standard bash
