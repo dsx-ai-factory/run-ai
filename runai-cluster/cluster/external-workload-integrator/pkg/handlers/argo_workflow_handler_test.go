@@ -176,6 +176,24 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 		Expect(annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
 	})
 
+	It("returns the evictions of a Workflow in which another writer recorded the same eviction since the cache read it", func() {
+		c, object := storedWorkflow(nativeLabels, "")
+		recorded := object.DeepCopy()
+		recorded.SetAnnotations(map[string]string{
+			monorepocommonconstants.WorkflowEvictionsAnnotation: `{"a-1":"` + preemptedMessage + `"}`,
+		})
+		Expect(c.Update(ctx, recorded)).To(Succeed())
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+		annotations, err := handler.recordEvictions(ctx, object, []corev1.Pod{pod("a-1", evicted)})
+
+		Expect(err).NotTo(HaveOccurred())
+		expected := `{"a-1":"` + preemptedMessage + `"}`
+		Expect(storedEvictions(c, object)).To(MatchJSON(expected))
+		// the status of this reconcile is computed with the eviction, though this reconcile's Workflow misses it
+		Expect(annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
+	})
+
 	It("records an eviction into evictions that are JSON's null", func() {
 		c, object := storedWorkflow(nativeLabels, "null")
 

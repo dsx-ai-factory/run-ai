@@ -124,9 +124,9 @@ func (h *ArgoWorkflowTopOwnerHandler) HandleDeletedOwnedObject(ctx context.Conte
 
 // recordEvictions adds to the evictions annotation of a Run:ai workflow's Workflow the scheduler's message for each of
 // its pods that the scheduler evicted, since the scheduler deletes such a pod right after marking it, and Argo keeps
-// nothing of the mark. It returns the Workflow's annotations with the evictions, or nil when it added none. The patch
-// carries the Workflow's resourceVersion, so that a Workflow read from a stale cache can't drop a recorded eviction.
-// Argo keeps updating the Workflow, so a conflict reads the Workflow again and merges the evictions into it.
+// nothing of the mark. It returns the Workflow's annotations with the evictions, or nil when it has none to record.
+// The patch carries the Workflow's resourceVersion, so that a Workflow read from a stale cache can't drop a recorded
+// eviction. Argo keeps updating the Workflow, so a conflict reads the Workflow again and merges the evictions into it.
 func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, object client.Object,
 	pods []corev1.Pod) (map[string]string, error) {
 	if object.GetLabels()[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
@@ -164,7 +164,8 @@ func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, objec
 }
 
 // addEvictions patches into the Workflow the evictions that it hasn't recorded, and returns the Workflow's annotations
-// with them, or nil when it has recorded them all.
+// with them. A Workflow read again after a conflict may have them all recorded by another writer, and its annotations
+// are then returned as they are.
 func (h *ArgoWorkflowTopOwnerHandler) addEvictions(ctx context.Context, object client.Object,
 	evicted map[string]string) (map[string]string, error) {
 	evictions := runaistatus.WorkflowEvictions(object)
@@ -176,7 +177,7 @@ func (h *ArgoWorkflowTopOwnerHandler) addEvictions(ctx context.Context, object c
 		}
 	}
 	if !added {
-		return nil, nil
+		return object.GetAnnotations(), nil
 	}
 
 	value, err := json.Marshal(evictions)
