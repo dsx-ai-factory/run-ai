@@ -174,6 +174,12 @@ func TestAuthHandler_Flow(t *testing.T) {
 			wantHeaders: map[string]string{auth.HeaderSupplementalGroups: "[]"},
 		},
 		{
+			name: "null supplemental groups", sub: "alice@run.ai", tenantID: 1, ttl: time.Hour,
+			extra:       map[string]any{"supplementarygroups": nil},
+			wantStatus:  http.StatusOK,
+			wantHeaders: map[string]string{auth.HeaderSupplementalGroups: ""},
+		},
+		{
 			name: "groups present", sub: "alice@run.ai", tenantID: 1, ttl: time.Hour,
 			extra:            map[string]any{"groups": []string{"eng", "ops"}},
 			wantStatus:       http.StatusOK,
