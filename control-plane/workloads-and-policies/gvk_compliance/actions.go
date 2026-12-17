@@ -44,11 +44,13 @@ type FinalizableEnforcement interface {
 // newEnforcement constructs the matching enforcement for whichever variant is populated on the given
 // PolicyRuleEnforcement. Returns nil if none of the known variants is set.
 func newEnforcement(ctx context.Context, rule *ResolvedRule, a *policyApi.PolicyRuleEnforcement) (Enforcement, *policyApi.Error) {
+	const isSetEnforcement = true
+
 	switch {
 	case a.PolicyEnforcementSet != nil:
-		return newSetOrDefaultEnforcement(ctx, rule, a.PolicyEnforcementSet.GetSet(), true)
+		return newSetOrDefaultEnforcement(ctx, rule, a.PolicyEnforcementSet.GetSet(), isSetEnforcement)
 	case a.PolicyEnforcementDefault != nil:
-		return newSetOrDefaultEnforcement(ctx, rule, a.PolicyEnforcementDefault.GetDefault(), false)
+		return newSetOrDefaultEnforcement(ctx, rule, a.PolicyEnforcementDefault.GetDefault(), !isSetEnforcement)
 	case a.PolicyEnforcementMatch != nil:
 		return &MatchEnforcement{enforcement: a.PolicyEnforcementMatch}, nil
 	case a.PolicyEnforcementElements != nil:
