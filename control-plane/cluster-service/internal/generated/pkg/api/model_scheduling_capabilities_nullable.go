@@ -19,6 +19,7 @@ var dummySchedulingCapabilitiesNullable = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
+// SchedulingCapabilitiesNullable - On creation quota and ranks default to true, limits to false, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.
 type SchedulingCapabilitiesNullable struct {
 
 	// Whether to allow adjustable weights for the nodepool's resources.

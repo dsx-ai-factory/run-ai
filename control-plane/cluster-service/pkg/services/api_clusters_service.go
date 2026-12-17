@@ -316,6 +316,15 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
+	if err := validateSchedulingCapabilities(ClusterCreationRequest.DefaultNodepoolConfig.SchedulingCapabilities); err != nil {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, err.Error(), nil)), nil
+	}
+
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	cluster := s.clusterApiToDao(ClusterCreationRequest)
 	cluster.TenantId = tenantId
@@ -333,12 +342,15 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Created cluster <%s> in tenant <%d>", res.Uuid, res.TenantId)
 	audit.AuditFromCtx(ctx).WithEntityName(cluster.Name).WithEntityType("cluster").WithEntityId(cluster.ID.String())
-	s.nodepoolsApiService.ClusterNotification(ctx, api.ClusterNotification{
+	notification, notifyErr := s.nodepoolsApiService.ClusterNotification(ctx, api.ClusterNotification{
 		Operation:              api.NOTIFICATIONOPERATION_CREATE,
 		Id:                     cluster.ID.String(),
 		Name:                   cluster.Name,
 		SchedulingCapabilities: ClusterCreationRequest.DefaultNodepoolConfig.SchedulingCapabilities,
 	})
+	if notifyErr != nil || notification.Code >= http.StatusBadRequest {
+		return notification, notifyErr
+	}
 
 	return api.Response(http.StatusCreated, res), nil
 }
@@ -354,6 +366,11 @@ func (s *ClustersApiService) DeleteCluster(ctx context.Context, clusterId string
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	existingCluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {

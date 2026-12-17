@@ -13,9 +13,11 @@ import (
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	org_unit_service_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	setting_pkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
@@ -23,6 +25,7 @@ import (
 
 // SettingsService handles CRUD operations for cluster-related settings.
 type SettingsService struct {
+	authorizationClient     permittedScopesGetter
 	settingsManager         settings.SettingsManager
 	nodePoolSettingsManager settings.NodePoolSettingsManager
 	orgUnitClient           org_unit_service_client.IOrgUnitClient
@@ -30,8 +33,9 @@ type SettingsService struct {
 }
 
 // NewSettingsService creates a new SettingsService for the settings API.
-func NewSettingsService(orgUnitClient org_unit_service_client.IOrgUnitClient, nodepoolDao NodepoolDao) api.SettingsAPIServicer {
+func NewSettingsService(orgUnitClient org_unit_service_client.IOrgUnitClient, nodepoolDao NodepoolDao, authorizationClient permittedScopesGetter) api.SettingsAPIServicer {
 	return &SettingsService{
+		authorizationClient:     authorizationClient,
 		settingsManager:         *settings.NewSettingsManager(),
 		nodePoolSettingsManager: *settings.NewNodePoolSettingsManager(),
 		orgUnitClient:           orgUnitClient,
@@ -159,6 +163,21 @@ func (s *SettingsService) UpdateNodePoolSettingByKey(ctx context.Context, key ap
 		return NewErrorResponse(apiErr), nil
 	}
 
+	ctx, release, guardErr := guardSchedulingWrite(ctx, resolvedTenantId)
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
+
+	// Persist the tenant default last. On retry, already switched pools are
+	// skipped so custom weights edited after a successful reset survive.
+	propagateWeights := key == api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA && !scheduling.Legacy(ctx)
+	if propagateWeights && value.Enabled != nil {
+		if apiErr := s.propagateWeights(ctx, resolvedTenantId, *value.Enabled); apiErr != nil {
+			return NewErrorResponse(apiErr), nil
+		}
+	}
+
 	err := s.nodePoolSettingsManager.UpdateSettingByKey(ctx, key, resolvedTenantId, value)
 	if err != nil {
 		if strings.Contains(err.Error(), settings.ErrUnknownSettingKey) || strings.Contains(err.Error(), "enabled is required") {
@@ -169,8 +188,9 @@ func (s *SettingsService) UpdateNodePoolSettingByKey(ctx context.Context, key ap
 		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, errMessage, err)), nil
 	}
 
-	// Propagate the toggle to all of the tenant's node pools. This is the in-process replacement for the
-	// internal POST /internal/node-pools/settings API that temp-backend-settings used to call.
+	if propagateWeights {
+		return api.Response(http.StatusOK, value), nil
+	}
 	err = s.propagateNodePoolSetting(ctx, key, resolvedTenantId, *value.Enabled)
 	if err != nil {
 		errMessage := fmt.Sprintf("failed to propagate node pool setting '%s' to tenant '%s' node pools: %v", key, resolvedTenantId, err)
@@ -215,4 +235,39 @@ func (s *SettingsService) propagateNodePoolSetting(ctx context.Context, key api.
 	}
 
 	return s.nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, int32(tenantIDInt), map[string]bool{flag: enabled})
+}
+
+func (s *SettingsService) propagateWeights(ctx context.Context, tenant string, enabled bool) *api.Error {
+	target := context.WithValue(ctx, runaictx.CfTenantId, tenant)
+	pools, err := s.nodepoolDao.GetNodepoolsForTenants(target, []string{tenant}, nil)
+	if err != nil {
+		return api.NewError(http.StatusServiceUnavailable, "Failed to list tenant node pools", err)
+	}
+	resets := NodePoolsApiService{orgUnitClient: s.orgUnitClient, authorizationClient: s.authorizationClient}
+	pending := pools[:0]
+	// Check every affected cluster with the caller's identity before the first reset.
+	checked := make(map[string]bool)
+	for _, pool := range pools {
+		if !pool.AllowQuota || pool.AllowAdjustableWeights == enabled {
+			continue
+		}
+		if enabled && !checked[pool.ClusterId.String()] {
+			if denied := resets.validateCallerCanResetOrgUnits(ctx, pool, "Cannot enable custom weights on "+pool.Name+"."); denied != nil {
+				return denied
+			}
+			checked[pool.ClusterId.String()] = true
+		}
+		pending = append(pending, pool)
+	}
+	for _, pool := range pending {
+		if enabled {
+			if failed := resets.resetOrgUnits(target, pool, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA); failed != nil {
+				return failed
+			}
+		}
+		if err := s.nodepoolDao.SetPoolWeights(target, pool.TenantId, pool.ID, enabled); err != nil {
+			return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to update weights on node pool %d", pool.ID), err)
+		}
+	}
+	return nil
 }

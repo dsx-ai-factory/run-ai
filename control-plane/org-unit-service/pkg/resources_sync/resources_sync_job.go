@@ -16,6 +16,7 @@ import (
 
 	clusters_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client"
 	clusters_openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	org_unit_config "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
@@ -96,6 +97,12 @@ func shouldSetUnlimitedGpu(ctx context.Context, tenantId string, clusterId strin
 }
 
 func syncResourcesTenant(ctx context.Context, tenant tenants_openapi.Tenant, clusterClient clusters_api.IClusterClient) {
+	ctx, release, err := scheduling.Default.Begin(ctx, fmt.Sprint(tenant.Id))
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Deferring resources sync for tenant %d: %v", tenant.Id, err)
+		return
+	}
+	defer release()
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("resources sync job: update node pools resources for tenant %d", tenant.Id)
 	db := runaidb.DB()
 	nodePoolsMap, err := getNodePoolsMap(ctx, clusterClient, fmt.Sprint(tenant.Id))

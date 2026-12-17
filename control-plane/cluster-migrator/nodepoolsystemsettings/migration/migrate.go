@@ -22,7 +22,7 @@ import (
 
 const (
 	serviceMigrationsTimeout  = 10 * time.Minute
-	serviceMigrationsPollRate = 5 * time.Second
+	serviceMigrationsPollRate = time.Second
 )
 
 func Migrate(conf *migrator_config.ConfigData) bool {
@@ -115,8 +115,7 @@ func migrateSystemSettingsNodepools(db *gorm.DB, tenant int32) error {
 	return database.ApplySettings(db, tenant, values)
 }
 
-// The settings copy reads both the scheduling flags and the settings table,
-// which are created by separate cluster-service schema migrations.
+// Wait for the settings table and the schema upgrade that enrolls legacy tenants.
 func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration, pollInterval time.Duration) error {
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
@@ -128,19 +127,18 @@ func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration,
 		case <-ctx.Done():
 			return fmt.Errorf("context canceled while waiting for cluster-service schema: %w", ctx.Err())
 		case <-timeoutTimer.C:
-			return fmt.Errorf("timeout waiting for cluster-service schema (need settings and columns %v, %v and %v on table %v)",
-				clusterServiceModels.AdjustableWeightsColumn,
-				clusterServiceModels.CpuQuotaColumn,
-				clusterServiceModels.QuotaColumn,
-				clusterServiceModels.NodepoolTable,
-			)
+			return fmt.Errorf("timeout waiting for cluster-service schema, settings table and scheduling enrollment")
 		case <-ticker.C:
 			db := runaidb.DB().WithContext(ctx).Actual()
-			// Columns added by migration 02240001_nodepool_scheduling_capabilities.up.sql
+			var enrolled bool
+			if err := db.Raw("SELECT version >= 3020001 AND NOT dirty FROM schema_migrations").Scan(&enrolled).Error; err != nil || !enrolled {
+				continue
+			}
 			hasAdjustable := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.AdjustableWeightsColumn)
 			hasCpuQuota := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.CpuQuotaColumn)
 			hasQuota := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.QuotaColumn)
-			if hasAdjustable && hasCpuQuota && hasQuota && db.Migrator().HasTable("settings") {
+			hasLimits := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.LimitsColumn)
+			if hasAdjustable && hasCpuQuota && hasQuota && hasLimits && db.Migrator().HasTable("settings") {
 				return nil
 			}
 		}

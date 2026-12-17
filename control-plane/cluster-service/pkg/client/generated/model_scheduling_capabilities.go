@@ -56,16 +56,6 @@ func NewSchedulingCapabilities(adjustableWeights bool, ranks bool, quota bool, c
 // but it doesn't guarantee that properties required by API are set
 func NewSchedulingCapabilitiesWithDefaults() *SchedulingCapabilities {
 	this := SchedulingCapabilities{}
-	var adjustableWeights bool = false
-	this.AdjustableWeights = adjustableWeights
-	var ranks bool = true
-	this.Ranks = ranks
-	var quota bool = true
-	this.Quota = quota
-	var cpuQuota bool = false
-	this.CpuQuota = cpuQuota
-	var limits bool = true
-	this.Limits = limits
 	return &this
 }
 

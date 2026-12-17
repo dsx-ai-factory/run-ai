@@ -17,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database/models"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	cluster "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	org "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
 	api "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
@@ -169,10 +170,18 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Error).NotTo(HaveOccurred())
 		DeferCleanup(func() { Expect(db.Rollback().Error).To(Succeed()) })
 		for tenant := int32(1); tenant <= database.TestTenantsCount; tenant++ {
+			Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, models.BEFORE)).To(Succeed())
 			Expect(database.SetMigrationStatus(db, conf.MigrationVersion, &tenant, models.COMPLETED)).To(Succeed())
 		}
 		// Empty summaries convert these pools to Proportional, exercising real flag changes on retry.
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = false, allow_adjustable_weights = true WHERE tenant_id IN (1, 2)").Error).To(Succeed())
+	})
+
+	It("does not migrate pools created after a fresh install or for a new tenant", func() {
+		Expect(db.Where("version = ?", schedulingVersion).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
+		Expect(run(nil)).To(Succeed())
+		tenant := int32(1)
+		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeFalse())
 	})
 
 	It("limits the duration of Summary requests", func() {
@@ -401,6 +410,25 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(database.MigrationCompleted(db, schedulingVersion, nil)).To(BeFalse())
 	})
 
+	It("excludes writes from the org unit service while Summary is read and releases the lock on failure", func() {
+		sqlDB, err := runaidb.DB().Actual().DB()
+		Expect(err).NotTo(HaveOccurred())
+		guard := scheduling.NewOrgUnitGuard(sqlDB)
+		client = func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
+			_, release, err := guard.Begin(ctx, "1")
+			defer release()
+			Expect(err).To(MatchError(scheduling.ErrMigrating))
+			_, other, err := guard.Begin(ctx, "2")
+			Expect(err).NotTo(HaveOccurred())
+			other()
+			return nil, errors.New("summary unavailable")
+		}
+		Expect(run(client)).To(MatchError(ContainSubstring("summary unavailable")))
+		_, release, err := guard.Begin(ctx, "1")
+		Expect(err).NotTo(HaveOccurred())
+		release()
+	})
+
 	It("rejects another session for the same tenant until the owner finishes", func() {
 		client = func(_ context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
 			if id == "4" {
@@ -506,6 +534,7 @@ var _ = It("recovers a visible STARTED marker after the owning database session 
 		Expect(db.Where("version IN ? AND tenant_id = ?", []string{settingsVersion, schedulingVersion}, tenant).
 			Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
 	})
+	Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, models.BEFORE)).To(Succeed())
 	Expect(database.SetMigrationStatus(db, settingsVersion, &tenant, models.COMPLETED)).To(Succeed())
 	lost := errors.New("worker disconnected")
 	err := db.Connection(func(conn *gorm.DB) error {
@@ -530,4 +559,49 @@ var _ = It("recovers a visible STARTED marker after the owning database session 
 	Expect(migrateSchedulingTenant(ctx, retry, client, tenant, settingsVersion)).To(Succeed())
 	Expect(calls).To(Equal(database.TestNodepoolsCountPerTenant))
 	Expect(database.MigrationCompleted(retry, schedulingVersion, &tenant)).To(BeTrue())
+})
+
+var _ = It("drains legacy writes, rejects new writes during Started and isolates other tenants", func() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	db := runaidb.DB().Actual().WithContext(ctx)
+	sqlDB, err := db.DB()
+	Expect(err).NotTo(HaveOccurred())
+	guard := scheduling.NewClusterGuard(sqlDB, "cluster_service")
+	tenant := int32(91)
+	DeferCleanup(func() {
+		Expect(runaidb.DB().Actual().Where("version = ? AND tenant_id = ?", schedulingVersion, tenant).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
+	})
+	set := func(status models.MigrationStatus) {
+		Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, status)).To(Succeed())
+	}
+	for _, state := range []models.MigrationStatus{models.BEFORE, models.FAILED} {
+		set(state)
+		legacy, release, err := guard.Begin(ctx, "91")
+		Expect(err).NotTo(HaveOccurred())
+		defer release()
+		Expect(scheduling.Legacy(legacy)).To(BeTrue())
+		// A concurrent migrator cannot publish Started until this writer exits.
+		err = db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec("SET LOCAL lock_timeout = '100ms'").Error; err != nil {
+				return err
+			}
+			return database.SetMigrationStatus(tx, schedulingVersion, &tenant, models.STARTED)
+		})
+		Expect(err).To(MatchError(ContainSubstring("lock timeout")))
+		release()
+		set(models.STARTED)
+		_, _, err = guard.Begin(ctx, "91")
+		Expect(err).To(MatchError(scheduling.ErrMigrating))
+		other, done, err := guard.Begin(ctx, "92")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(scheduling.Legacy(other)).To(BeFalse())
+		done()
+		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeFalse())
+	}
+	set(models.COMPLETED)
+	active, release, err := guard.Begin(ctx, "91")
+	Expect(err).NotTo(HaveOccurred())
+	defer release()
+	Expect(scheduling.Legacy(active)).To(BeFalse())
 })

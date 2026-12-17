@@ -16,6 +16,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database/models"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	cluster "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	api "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -23,15 +24,17 @@ import (
 	"gorm.io/gorm"
 )
 
-const schedulingVersion = "nodepool-scheduling-v2"
+const schedulingVersion = scheduling.Version
 
 type summaryClient interface {
 	NodePoolSchedulingSummary(context.Context, string) (*api.NodePoolSchedulingSummary, error)
 }
 
-// MigrateScheduling requires legacy writes until tenant completion and a write
-// guard in both services during STARTED. Activation must enforce this ordering.
+// MigrateScheduling runs on control-plane upgrades. The schema upgrade enrolls only tenants with existing pools.
 func MigrateScheduling(ctx context.Context, conf *config.ConfigData, client summaryClient) error {
+	if err := waitForClusterServiceMigrations(ctx, serviceMigrationsTimeout, serviceMigrationsPollRate); err != nil {
+		return err
+	}
 	db := runaidb.DB().Actual().WithContext(ctx)
 	return migrateSchedulingTenants(db, conf, func(tenant int32) error {
 		// Pin the lock and writes to one session per tenant. If the connection
@@ -89,22 +92,14 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 	if !acquired {
 		return errors.New("scheduling migration already running")
 	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		var released bool
-		unlockErr := db.WithContext(cleanup).Raw("SELECT pg_advisory_unlock(hashtext(?), ?)", schedulingVersion, tenant).Scan(&released).Error
-		if unlockErr == nil && !released {
-			unlockErr = errors.New("session no longer owns the lock")
-		}
-		if unlockErr != nil {
-			discardSession(db)
-			err = errors.Join(err, fmt.Errorf("unlock scheduling migration: %w", unlockErr))
-		}
-	}()
+	defer func() { err = errors.Join(err, unlockSchedulingSession(ctx, db, schedulingVersion, tenant)) }()
 
-	done, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
-	if err != nil || done {
+	var marker models.NodepoolSystemSettingsMigrationControl
+	err = db.Take(&marker, "version = ? AND tenant_id = ?", schedulingVersion, tenant).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || marker.Status == models.COMPLETED {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	if err = database.SetMigrationStatus(db, schedulingVersion, &tenant, models.STARTED); err != nil {
@@ -116,7 +111,19 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}()
 
-	// Activation must drain writes before resolving v1. Never
+	// The services have independent schema permissions. Wait for in-flight
+	// org-unit requests on a second advisory key, leaving the worker lock
+	// non-blocking and Summary reads available throughout.
+	waitCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	lockErr := db.WithContext(waitCtx).Exec("SELECT pg_advisory_lock(hashtext(?), ?)", scheduling.OrgUnitLock, tenant).Error
+	cancel()
+	if lockErr != nil {
+		discardSession(db)
+		return fmt.Errorf("drain org unit writes: %w", lockErr)
+	}
+	defer func() { err = errors.Join(err, unlockSchedulingSession(ctx, db, scheduling.OrgUnitLock, tenant)) }()
+
+	// Resolve v1 only for pending tenants, after draining writes. Never
 	// replay a legacy settings copy against a newly configured pool.
 	if err = ensureSettings(ctx, db, settingsVersion, tenant); err != nil {
 		return fmt.Errorf("nodepool settings migration %s: %w", settingsVersion, err)
@@ -134,6 +141,21 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}
 	return commitScheduling(db, tenant, pools)
+}
+
+func unlockSchedulingSession(ctx context.Context, db *gorm.DB, key string, tenant int32) error {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	var released bool
+	err := db.WithContext(cleanup).Raw("SELECT pg_advisory_unlock(hashtext(?), ?)", key, tenant).Scan(&released).Error
+	if err == nil && !released {
+		err = errors.New("session no longer owns the lock")
+	}
+	if err != nil {
+		discardSession(db)
+		return fmt.Errorf("unlock %s: %w", key, err)
+	}
+	return nil
 }
 
 // Never return a session that might still own a lock to the connection pool.
