@@ -32,6 +32,10 @@ const (
 	ClusterValuesFile = "cluster-airgap-values.yaml"
 )
 
+// telemetryGroup is the lock group of the call-home telemetry service, which ships
+// as its own component with its own release.
+const telemetryGroup = "telemetry-service"
+
 // ControlPlane builds the values that install the control-plane chart from the mirror.
 func ControlPlane(registry string, images []Image, chartValues map[string]any) (map[string]any, error) {
 	v := values{}
@@ -40,6 +44,13 @@ func ControlPlane(registry string, images []Image, chartValues map[string]any) (
 	v.set("global.image.tag", groupVersion(images, controlPlaneGroup))
 	// The cluster chart is installed from the bundle, not downloaded.
 	v.set("clusterService.config.clusterInstallation.helmRegistryUrl", "")
+	for _, image := range images {
+		// The telemetry subchart builds its image from its own image.registry and
+		// ignores global.image, so it needs its own override.
+		if image.Group == telemetryGroup && image.Name == telemetryGroup {
+			setRegistryImage(v, "telemetryService.image", artifacts.RegistryPrefix(registry, telemetryGroup), image)
+		}
+	}
 	if err := applyThirdParty(v, chartValues, controlPlaneGroup, registry, images); err != nil {
 		return nil, err
 	}
