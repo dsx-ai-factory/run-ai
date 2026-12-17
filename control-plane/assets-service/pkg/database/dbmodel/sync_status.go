@@ -7,6 +7,9 @@ package dbmodel
 
 import (
 	"context"
+	"regexp"
+	"strings"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/database/dbtables"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
@@ -77,7 +80,10 @@ func (SyncStatusRec) TableName() string {
 // (2) agent received the update, but did not process it yet: status should be creating/deleting
 // (3) agent received the update and processed it
 //
-//	  (3a) there is an error message -> status should be: create/delete failure, with the message
+//	  (3a) there is an error message -> status should be: create/delete failure, with the message.
+//	       A failed create shows a generic message per asset family. For data sources the
+//	       agent's error text is appended, since it names the Kubernetes cause (for example an
+//	       exceeded ResourceQuota) and, unlike a credential error, carries no secret data
 //	  (3b) there is no error
 //	 		Create: the status should be determined based on k8sObjectsTracker
 //		    Delete: status should be "deleting", until the asset will be permanently removed
@@ -123,6 +129,9 @@ func (ssr *SyncStatusRec) DetermineStatus(ctx context.Context, meta *api.AssetMe
 			}
 			if dataSourceAssetsToSync.Has(meta.Kind) {
 				(*status).Message = "The data source couldn't be synchronized to the cluster"
+				if detail := agentErrorDetail(ssr.Message); detail != "" {
+					(*status).Message += ": " + detail
+				}
 			}
 			if k8sObjectsAssetsToSyncSet.Has(meta.Kind) {
 				name, ok := k8sObjectDisplayName[meta.Kind]
@@ -142,4 +151,25 @@ func (ssr *SyncStatusRec) DetermineStatus(ctx context.Context, meta *api.AssetMe
 			Status: api.ASSETSYNCSTATUSENUM_DELETING,
 		}
 	}
+}
+
+// multierrorHeader matches the first line of the text hashicorp/go-multierror
+// writes, such as "1 error occurred:" or "2 errors occurred:".
+var multierrorHeader = regexp.MustCompile(`^\d+ errors? occurred:$`)
+
+// agentErrorDetail returns the error text an agent reported for an asset as one
+// line. Agents report per-object errors through hashicorp/go-multierror, which
+// writes a count header and then one "* <error>" line per error. The header and
+// the bullets are dropped, and the remaining non-empty lines are joined with
+// "; ". A message with no error text left returns "".
+func agentErrorDetail(message string) string {
+	var errs []string
+	for _, line := range strings.Split(message, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || multierrorHeader.MatchString(line) {
+			continue
+		}
+		errs = append(errs, strings.TrimPrefix(line, "* "))
+	}
+	return strings.Join(errs, "; ")
 }
