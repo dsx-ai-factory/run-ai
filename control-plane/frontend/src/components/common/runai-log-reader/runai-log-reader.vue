@@ -13,7 +13,9 @@
       role="log"
       @scroll="handleScroll"
     >
-      <div class="omitted-lines-notice" v-if="omittedLines > 0">{{ omittedLines }} earlier lines omitted</div>
+      <div class="omitted-lines-notice" v-if="omittedLines > 0">
+        {{ omittedLines }} earlier line{{ omittedLines === 1 ? "" : "s" }} omitted
+      </div>
       <div class="logs-list">
         <div class="log-row" v-for="(line, index) in lines" :key="omittedLines + index">{{ line }}</div>
       </div>

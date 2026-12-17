@@ -875,6 +875,14 @@ describe("runai-log-reader.vue", () => {
       30_000,
     ); // rendering 10,000 rows in jsdom is slow on a loaded runner
 
+    test("says line, not lines, when one line is omitted", async () => {
+      const reader = factory({ maxLines: 2 });
+      reader.vm.wsSubscription?.onMessage(new MessageEvent("message", { data: "a\nb\nc\n" }));
+      await nextTick();
+
+      expect(reader.find(".omitted-lines-notice").text()).toBe("1 earlier line omitted");
+    });
+
     type Reader = VueWrapper<InstanceType<typeof RunaiLogReader>>;
     const sendFrame = (reader: Reader, data: string) =>
       reader.vm.wsSubscription?.onMessage(new MessageEvent("message", { data }));
