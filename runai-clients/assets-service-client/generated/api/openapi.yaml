@@ -32552,10 +32552,21 @@ components:
         properties:
           secretRef:
             $ref: '#/components/schemas/GitSecretRef'
+          sizeLimit:
+            description: "The maximum amount of local storage the Git repository volume\
+              \ may use, including anything the workload writes under the repository\
+              \ path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes\
+              \ quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded."
+            example: 5Gi
+            maxLength: 63
+            nullable: true
+            pattern: "^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$"
+            type: string
         type: object
       example:
         secretKeyOfPassword: Password
         path: /container/my-repository
+        sizeLimit: 5Gi
         secretKeyOfUser: User
         passwordSecret: my-password-secret
         name: storage-instance-a
@@ -33311,6 +33322,7 @@ components:
           git:
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33325,6 +33337,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33339,6 +33352,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33353,6 +33367,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33367,6 +33382,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33948,6 +33964,7 @@ components:
           git:
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33962,6 +33979,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33976,6 +33994,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -33990,6 +34009,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -34004,6 +34024,7 @@ components:
             revision: revision
           - secretKeyOfPassword: Password
             path: /container/my-repository
+            sizeLimit: 5Gi
             secretKeyOfUser: User
             passwordSecret: my-password-secret
             name: storage-instance-a
@@ -35568,6 +35589,7 @@ components:
             git:
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -35582,6 +35604,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -35596,6 +35619,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -35610,6 +35634,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -35624,6 +35649,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -36161,6 +36187,7 @@ components:
             git:
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -36175,6 +36202,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -36189,6 +36217,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -36203,6 +36232,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -36217,6 +36247,7 @@ components:
               revision: revision
             - secretKeyOfPassword: Password
               path: /container/my-repository
+              sizeLimit: 5Gi
               secretKeyOfUser: User
               passwordSecret: my-password-secret
               name: storage-instance-a
@@ -37632,6 +37663,7 @@ components:
         git:
         - secretKeyOfPassword: Password
           path: /container/my-repository
+          sizeLimit: 5Gi
           secretKeyOfUser: User
           passwordSecret: my-password-secret
           name: storage-instance-a
@@ -37646,6 +37678,7 @@ components:
           revision: revision
         - secretKeyOfPassword: Password
           path: /container/my-repository
+          sizeLimit: 5Gi
           secretKeyOfUser: User
           passwordSecret: my-password-secret
           name: storage-instance-a
@@ -37660,6 +37693,7 @@ components:
           revision: revision
         - secretKeyOfPassword: Password
           path: /container/my-repository
+          sizeLimit: 5Gi
           secretKeyOfUser: User
           passwordSecret: my-password-secret
           name: storage-instance-a
@@ -37674,6 +37708,7 @@ components:
           revision: revision
         - secretKeyOfPassword: Password
           path: /container/my-repository
+          sizeLimit: 5Gi
           secretKeyOfUser: User
           passwordSecret: my-password-secret
           name: storage-instance-a
@@ -37688,6 +37723,7 @@ components:
           revision: revision
         - secretKeyOfPassword: Password
           path: /container/my-repository
+          sizeLimit: 5Gi
           secretKeyOfUser: User
           passwordSecret: my-password-secret
           name: storage-instance-a

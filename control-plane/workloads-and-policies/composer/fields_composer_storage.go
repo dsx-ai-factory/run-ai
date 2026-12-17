@@ -15,9 +15,12 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 const (
+	gitSizeLimitFormatError = "git: sizeLimit %q does not comply with k8s resource quantity rules. for further details: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/"
+
 	NoneStorageClass = "runai-none"
 
 	HomeVolumeName      = "user-data"
@@ -235,6 +238,17 @@ func (fc *FieldsComposer) ComposeGit(prefix string, src []workloadsApi.GitInstan
 				Branch:     convutils.Deref(instance.Branch.Get(), ""),
 				Revision:   convutils.Deref(instance.Revision.Get(), ""),
 				Directory:  convutils.Deref(instance.Path.Get(), ""),
+			}
+
+			if convutils.HasValue(instance.SizeLimit) {
+				sizeLimit, parseErr := resource.ParseQuantity(*instance.SizeLimit.Get())
+				if parseErr != nil {
+					return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf(gitSizeLimitFormatError, *instance.SizeLimit.Get()))
+				}
+				if sizeLimit.Sign() <= 0 {
+					return workloadsApi.NewError(http.StatusBadRequest, "git: sizeLimit must be greater than zero")
+				}
+				item.SizeLimit = &sizeLimit
 			}
 
 			if convutils.HasValue(instance.PasswordSecret) {
