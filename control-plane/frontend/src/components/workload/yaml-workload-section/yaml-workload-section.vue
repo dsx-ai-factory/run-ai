@@ -20,7 +20,8 @@
       <div v-if="isUpdate" class="q-mb-sm row items-center">
         Edit the YAML, or upload or paste a new version
         <runai-tooltip
-          tooltip-text="Keep apiVersion, kind, metadata.name and metadata.namespace unchanged."
+          tooltip-text="Edit the content of the YAML, or paste or upload an updated version. For the update to succeed, the following fields must remain unchanged: apiVersion, kind, metadata.name and metadata.namespace."
+          width="300px"
           tooltip-position="right"
         />
       </div>
