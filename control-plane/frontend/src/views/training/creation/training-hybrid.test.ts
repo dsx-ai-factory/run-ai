@@ -151,6 +151,26 @@ describe("training-hybrid.vue", () => {
     vi.clearAllMocks();
   });
 
+  it("preserves a zero termination grace period when copying and submitting", async () => {
+    await flushPromises();
+    useTrainingStore(pinia).clearFlatFormState();
+    vi.mocked(useClusterStore(pinia).getClusterVersion).mockReturnValue("3.0.28");
+    vi.mocked(useClusterStore(pinia).isClusterVersionSufficient).mockReturnValue(true);
+    vi.mocked(workloadService.getUnifiedWorkload).mockResolvedValueOnce({
+      spec: { worker: { image: "test-image", terminationGracePeriodSeconds: 0 } },
+    });
+    await remount({ fromCopyId: "source-training", clusterId: "priority-only-cluster", projectId: "123" });
+
+    expect(wrapper.vm.generalSectionModel.terminationGracePeriodSeconds).toBe(0);
+    wrapper.vm.updateGeneralModel(wrapper.vm.generalSectionModel);
+    wrapper.vm.onNameChanged("training-copy");
+    await wrapper.vm.onSubmit();
+
+    expect(trainingService.createTrainingFlat).toHaveBeenCalledWith(
+      expect.objectContaining({ spec: expect.objectContaining({ terminationGracePeriodSeconds: 0 }) }),
+    );
+  });
+
   it("updateGeneralModel - should preserve priority and omit unsupported preemptibility", async () => {
     await flushPromises();
 
