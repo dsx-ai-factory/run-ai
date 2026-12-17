@@ -34,27 +34,15 @@
     </template>
   </installation-command-box>
 </template>
-<script lang="ts">
-import { defineComponent, type PropType } from "vue";
+<script setup lang="ts">
 import { DOCS } from "@/constants/docs";
 import { InstallationCommandBox } from "../installation-command-box";
 import { InstallationDocsLink } from "../installation-docs-link";
 
-export default defineComponent({
-  name: "guided-installation-commands",
-  components: { InstallationCommandBox, InstallationDocsLink },
-  props: {
-    downloadCommand: {
-      type: String as PropType<string>,
-      required: true,
-    },
-    installCommand: {
-      type: String as PropType<string>,
-      required: true,
-    },
-  },
-  data() {
-    return { DOCS };
-  },
-});
+export interface Props {
+  downloadCommand: string;
+  installCommand: string;
+}
+
+defineProps<Props>();
 </script>

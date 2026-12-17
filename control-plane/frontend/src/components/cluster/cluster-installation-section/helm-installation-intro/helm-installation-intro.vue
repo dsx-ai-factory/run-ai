@@ -30,24 +30,15 @@
     Once all the requirements are met, run the following commands:
   </div>
 </template>
-<script lang="ts">
-import { defineComponent, type PropType } from "vue";
+<script setup lang="ts">
 import { DOCS } from "@/constants/docs";
 import { InstallationDocsLink } from "../installation-docs-link";
 
-export default defineComponent({
-  name: "helm-installation-intro",
-  components: { InstallationDocsLink },
-  props: {
-    isManualHelm: {
-      type: Boolean as PropType<boolean>,
-      default: false,
-    },
-  },
-  data() {
-    return { DOCS };
-  },
-});
+export interface Props {
+  isManualHelm?: boolean;
+}
+
+withDefaults(defineProps<Props>(), { isManualHelm: false });
 </script>
 <style scoped lang="scss">
 // Figma gap between the intro, divider and run-commands line; not on the Quasar spacing scale.

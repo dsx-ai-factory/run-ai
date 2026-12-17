@@ -7,20 +7,11 @@
   <a v-if="href" :href="href" target="_blank">{{ label }}</a>
   <span v-else>{{ label }}</span>
 </template>
-<script lang="ts">
-import { defineComponent, type PropType } from "vue";
+<script setup lang="ts">
+export interface Props {
+  href?: string | null;
+  label: string;
+}
 
-export default defineComponent({
-  name: "installation-docs-link",
-  props: {
-    href: {
-      type: [String, null] as PropType<string | null | undefined>,
-      required: false,
-    },
-    label: {
-      type: String as PropType<string>,
-      required: true,
-    },
-  },
-});
+defineProps<Props>();
 </script>

@@ -43,8 +43,8 @@
     </template>
   </installation-command-box>
 </template>
-<script lang="ts">
-import { defineComponent, type PropType } from "vue";
+<script setup lang="ts">
+import { computed } from "vue";
 import { DOCS } from "@/constants/docs";
 import { useAuthStore } from "@/stores/auth.store";
 import { clusterK8SDistributionOptions, type IClusterInstalltionModel } from "@/models/cluster.model";
@@ -52,52 +52,28 @@ import type { ClustersMinimalData } from "@/swagger-models/cluster-service-clien
 import { InstallationCommandBox } from "../installation-command-box";
 import { InstallationDocsLink } from "../installation-docs-link";
 
-export default defineComponent({
-  name: "helm-installation-commands",
-  components: { InstallationCommandBox, InstallationDocsLink },
-  props: {
-    createdCluster: {
-      type: [Object, null] as PropType<ClustersMinimalData | null>,
-      required: true,
-    },
-    selectedInstallationModel: {
-      type: Object as PropType<IClusterInstalltionModel>,
-      required: true,
-    },
-    showValuesFile: {
-      type: Boolean as PropType<boolean>,
-      default: false,
-    },
-    installCommand: {
-      type: String as PropType<string>,
-      default: "",
-    },
-  },
-  data() {
-    return {
-      authStore: useAuthStore(),
-      DOCS,
-    };
-  },
-  computed: {
-    clusterURL(): string {
-      return this.selectedInstallationModel.prerequisites.clusterUrl
-        ? `&clusterip=${this.selectedInstallationModel.prerequisites.clusterUrl}`
-        : "";
-    },
-    k8sDist(): string {
-      return (
-        clusterK8SDistributionOptions.find(
-          (dist) => dist.id === this.selectedInstallationModel.prerequisites.k8sDistribution,
-        )?.value || ""
-      );
-    },
-    currentURL(): string {
-      return window.location.origin;
-    },
-    authBearer(): string {
-      return this.authStore.accessToken;
-    },
-  },
-});
+export interface Props {
+  createdCluster: ClustersMinimalData | null;
+  selectedInstallationModel: IClusterInstalltionModel;
+  showValuesFile?: boolean;
+  installCommand?: string;
+}
+
+const props = withDefaults(defineProps<Props>(), { showValuesFile: false, installCommand: "" });
+
+const authStore = useAuthStore();
+const currentURL = window.location.origin;
+
+const clusterURL = computed(() =>
+  props.selectedInstallationModel.prerequisites.clusterUrl
+    ? `&clusterip=${props.selectedInstallationModel.prerequisites.clusterUrl}`
+    : "",
+);
+const k8sDist = computed(
+  () =>
+    clusterK8SDistributionOptions.find(
+      (dist) => dist.id === props.selectedInstallationModel.prerequisites.k8sDistribution,
+    )?.value || "",
+);
+const authBearer = computed(() => authStore.accessToken);
 </script>
