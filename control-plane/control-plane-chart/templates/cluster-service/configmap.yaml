@@ -65,6 +65,7 @@ data:
   {{- fail "helmRegistryUsername is required when configuring authentication for a non-NGC repository" }}
   {{- end }}
   CLUSTER_INSTALLATION_FIPS_MODE: {{ $top.Values.global.fipsMode | default "off" | quote }}
+  CLUSTER_INSTALLATION_CONTROL_PLANE_INGRESS_CLASS: {{ $top.Values.global.ingress.ingressClass | default "nginx" | quote }}
   CLUSTER_INSTALLATION_MIN_VERSION: {{ $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.min | quote }}
   CLUSTER_INSTALLATION_MAX_VERSION: {{ $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.max | default $top.Chart.AppVersion | quote }}
   {{- if $top.Values.clusterService.config.clusterInstallation.supportedVersionRange.exclude }}
