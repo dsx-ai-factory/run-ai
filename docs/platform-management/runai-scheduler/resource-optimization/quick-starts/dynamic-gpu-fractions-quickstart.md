@@ -82,7 +82,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
    * Click the **+** icon to create a new compute resource
    * Enter request-limit as the **name** for the compute resource. The name must be unique.
    * Set **GPU devices** per pod - 1
-   * Enable **GPU fractioning** to set the GPU memory per device:
+   * Enable **GPU fractioning** to set the GPU memory fractions per device:
      * Select **GB** **-** Fraction of a GPU device’s memory
      * Set the memory **Request** - 4GB (the workload will allocate 4GB of the GPU memory)
      * Set the memory **Limit** - 12GB
