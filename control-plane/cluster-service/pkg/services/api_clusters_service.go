@@ -432,15 +432,21 @@ func (s *ClustersApiService) mintInstallerBootstrapToken(ctx context.Context, cl
 	return s.idmClient.MintInstallerBootstrapToken(ctx, "", clusterUuid)
 }
 
-func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (*string, *time.Time, error) {
+type clusterInstallationInfo struct {
+	name         string
+	ingressClass *string
+	lastLiveness *time.Time
+}
+
+func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clusterUuid string) (clusterInstallationInfo, error) {
 	tenantId, apiErr := extractTenantIdFromCtxAndClusterId(ctx, clusterUuid)
 	if apiErr != nil {
-		return nil, nil, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to extract tenant ID: %w", errors.New(apiErr.Message))
 	}
 
 	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityFull)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
+		return clusterInstallationInfo{}, fmt.Errorf("failed to get cluster: %w", errors.New(err.Message))
 	}
 
 	var ingressClass *string
@@ -448,11 +454,27 @@ func (s *ClustersApiService) getClusterInstallationInfo(ctx context.Context, clu
 		ingressClass = cluster.Status.Config.IngressClass
 	}
 
-	return ingressClass, cluster.LastLiveness, nil
+	return clusterInstallationInfo{name: cluster.Name, ingressClass: ingressClass, lastLiveness: cluster.LastLiveness}, nil
 }
 
-func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string) (api.ImplResponse, error) {
-	ingressClass, lastLiveness, err := s.getClusterInstallationInfo(ctx, clusterUuid)
+func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, clusterUuid string, version string, remoteClusterUrl string, installationType api.ClusterInstallationTypeEnum) (api.ImplResponse, error) {
+	if installationType == "" {
+		installationType = api.CLUSTERINSTALLATIONTYPEENUM_HELM
+	}
+	if !installationType.IsValid() {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusBadRequest,
+			Message: fmt.Sprintf("Unsupported installationType %q", installationType),
+		}), nil
+	}
+	if installationType == api.CLUSTERINSTALLATIONTYPEENUM_INSTALLER && !clusterinstallation.SupportsGuidedInstallation(version) {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusBadRequest,
+			Message: fmt.Sprintf("installationType %q requires cluster version %s or above", installationType, clusterinstallation.MinVersionForGuidedInstallation),
+		}), nil
+	}
+
+	clusterInfo, err := s.getClusterInstallationInfo(ctx, clusterUuid)
 	if err != nil {
 		return NewErrorResponse(&api.Error{
 			Code:    http.StatusInternalServerError,
@@ -490,20 +512,29 @@ func (s *ClustersApiService) GetClusterInstallInfoByUuid(ctx context.Context, cl
 	}
 
 	installationData := clusterinstallation.InstallationData{
-		RepoURL:              helmRepo.URL,
-		HelmRegistryUsername: helmRepo.Username,
-		PasswordPlaceholder:  helmRepo.PasswordPlaceholder,
-		IngressClass:         ingressClass,
-		LastLiveness:         lastLiveness,
-		FipsMode:             installationConfig.FipsMode,
-		Host:                 tenantUrl,
-		BootstrapToken:       bootstrapToken,
-		Uuid:                 clusterUuid,
-		RemoteClusterUrl:     clusterUrl,
-		Version:              version,
+		RepoURL:                  helmRepo.URL,
+		HelmRegistryUsername:     helmRepo.Username,
+		PasswordPlaceholder:      helmRepo.PasswordPlaceholder,
+		IngressClass:             clusterInfo.ingressClass,
+		LastLiveness:             clusterInfo.lastLiveness,
+		FipsMode:                 installationConfig.FipsMode,
+		ControlPlaneIngressClass: installationConfig.ControlPlaneIngressClass,
+		Host:                     tenantUrl,
+		BootstrapToken:           bootstrapToken,
+		Uuid:                     clusterUuid,
+		ClusterName:              clusterInfo.name,
+		CurrentVersion:           installationConfig.Version,
+		RemoteClusterUrl:         clusterUrl,
+		Version:                  version,
 	}
 
-	installStr := s.clusterInstallService.GetInstallationString(&installationData)
+	installStr, err := s.clusterInstallService.GetInstallationString(installationType, &installationData)
+	if err != nil {
+		return NewErrorResponse(&api.Error{
+			Code:    http.StatusInternalServerError,
+			Message: "Failed to build the installation instructions",
+		}), nil
+	}
 	res := api.ClusterInstallationInfoResponse{
 		InstallationStr: installStr,
 		RepositoryName:  installationData.RepositoryName,
