@@ -6,7 +6,6 @@
 package database
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	clusterServiceModels "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm/clause"
+	"gorm.io/gorm"
 )
 
 const (
@@ -42,17 +42,16 @@ func GetTenantSettingsMap(tenantId int32) (map[string]bool, error) {
 
 	settingsMap := map[string]bool{}
 
-	for _, key := range MigrationSettings {
-		settingsMap[key] = false
-	}
-
 	for _, setting := range settings {
 		settingsMap[setting.Key] = strings.ToLower(setting.Value) == "true"
 	}
 	return settingsMap, nil
 }
 
-func UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error {
+func ApplySettings(db *gorm.DB, tenantId int32, settingsToSet map[string]bool) error {
+	if len(settingsToSet) == 0 {
+		return nil
+	}
 	updateMap := map[string]interface{}{
 		"updated_at": time.Now(),
 	}
@@ -74,10 +73,9 @@ func UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, 
 		}
 	}
 
-	_, err := targetClient.WithContext(ctx).
+	return db.
 		Table(clusterServiceModels.NodepoolTable).
 		Where("tenant_id = ?", tenantId).
 		Where("deleted_at IS NULL").
-		UpdateColumns(updateMap)
-	return err
+		UpdateColumns(updateMap).Error
 }

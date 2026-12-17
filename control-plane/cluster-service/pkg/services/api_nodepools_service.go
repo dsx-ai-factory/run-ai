@@ -28,6 +28,7 @@ import (
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	verbosity "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	clients_local "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
@@ -141,6 +142,11 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	_, err = ValidatePermittedScope(ctx, tenantId, fields.ClusterId)
 	if err != nil {
@@ -189,7 +195,7 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	if err := setSchedulingConfigurationFieldsOnCreate(ctx, &nodepoolModel, fields, capChecker); err != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on create", err)), nil
 	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
 
 	nodepoolSetDefaults(&nodepoolModel)
 
@@ -231,6 +237,11 @@ func (s *NodePoolsApiService) DeleteNodepool(ctx context.Context, nodepoolId str
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepool, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -475,6 +486,11 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -534,6 +550,11 @@ func (s *NodePoolsApiService) SyncNodepoolsStatus(ctx context.Context, clusterId
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepoolsForSync := parseNodepoolsForSync(request)
 
@@ -594,6 +615,11 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -693,6 +719,11 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepoolModel := models.Nodepool{
 		Common: models.Common{
@@ -714,8 +745,7 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 		CpuPlacementStrategy:       "",
 		MinGuaranteedRuntime:       nil,
 	}
-	// the default nodepool keeps the defaults: org-unit-service gives its default department unlimited quota
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, api.SchedulingCapabilitiesNullable{})
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, clusterNotification.SchedulingCapabilities)
 	nodepoolSetDefaults(&nodepoolModel)
 
 	nodepoolModel.ClusterId = uuid.MustParse(clusterNotification.Id)
@@ -730,7 +760,8 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 
 	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprintf("%d", nodepoolModel.ID))
 	if notifyErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org unit sevice on default nodepool creation of cluster %s. error: %v", nodepoolModel.ClusterId, notifyErr)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to initialize the default department for cluster %s: %v", nodepoolModel.ClusterId, notifyErr)
+		return NewErrorResponse(api.NewError(http.StatusServiceUnavailable, "Cluster and default node pool created, but default department initialization failed", notifyErr)), nil
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Create default nodepool for cluster %s request completed successfuly", clusterNotification.Name)
@@ -743,6 +774,11 @@ func (s *NodePoolsApiService) deleteClusterNodepools(ctx context.Context, cluste
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	dbErr := s.nodepoolDao.DeleteClusterNodepools(ctx, tenantId, subjectId, clusterNotification.Id)
 	if dbErr != nil {
@@ -771,11 +807,7 @@ func (s *NodePoolsApiService) mapUpdateFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnUpdate(ctx, result, updateFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
-	capabilities := updateFields.SchedulingCapabilities
-	if capabilities.AdjustableWeights == nil {
-		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
-	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, capabilities)
+	applySchedulingCapabilities(ctx, result, updateFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
@@ -811,7 +843,7 @@ func (s *NodePoolsApiService) mapPatchFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnPatch(ctx, result, patchFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, err.Error(), err)
 	}
-	setSchedulingCapabilitiesOnPatch(result, patchFields.SchedulingCapabilities)
+	applySchedulingCapabilities(ctx, result, patchFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, patchFields.NetworkTopologyId)
 	if ntErr != nil {
@@ -1244,6 +1276,11 @@ func (s *NodePoolsApiService) LegacyUpdateNodepoolStatus(ctx context.Context, cl
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	phase := api.NodepoolPhase(req.Status)
 	var phaseMsg *string
@@ -1285,6 +1322,11 @@ func (s *NodePoolsApiService) LegacySyncNodepools(ctx context.Context, clusterId
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
+	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return NewErrorResponse(guardErr), nil
+	}
+	defer release()
 
 	nodepoolsForSync := make([]models.Nodepool, 0, len(reqs))
 	for _, req := range reqs {
@@ -1382,4 +1424,13 @@ func nodepoolDaoToLegacyApi(nodepool models.Nodepool) api.LegacyNodePool {
 		UpdatedBy:     nodepool.UpdatedBy,
 		IsDefault:     nodepool.IsDefault,
 	}
+}
+
+func guardSchedulingWrite(ctx context.Context, tenant string) (context.Context, func(), *api.Error) {
+	ctx, release, err := scheduling.Default.Begin(ctx, tenant)
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Scheduling write guard for tenant %s: %v", tenant, err)
+		return ctx, release, api.NewError(http.StatusServiceUnavailable, "Node pool scheduling temporarily unavailable, retry later", nil)
+	}
+	return ctx, release, nil
 }

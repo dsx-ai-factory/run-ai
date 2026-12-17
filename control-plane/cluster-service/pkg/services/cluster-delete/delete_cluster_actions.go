@@ -16,6 +16,7 @@ import (
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	extapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
@@ -74,6 +75,12 @@ func (s *ClusterDeleterImpl) isPubsubEnabled() bool {
 }
 
 func (s *ClusterDeleterImpl) DeleteTenantClusters(ctx context.Context, tenantId int) error {
+	ctx, release, guardErr := scheduling.Default.Begin(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return guardErr
+	}
+	defer release()
+
 	var errs error
 	if err := s.clusterDao.HardDeleteAllTenantClusters(ctx, int32(tenantId)); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("error on tenant deletion. tenant id: {%d}, service {%s}, asset {clusters}, error: {%v}", tenantId, "cluster-service", err)
@@ -151,6 +158,12 @@ func (s *ClusterDeleterImpl) NonAsyncDelete(ctx context.Context, cluster *models
 }
 
 func (s *ClusterDeleterImpl) DeleteClusterFromDB(ctx context.Context, clusterId string, tenantId int32) error {
+	ctx, release, guardErr := scheduling.Default.Begin(ctx, fmt.Sprint(tenantId))
+	if guardErr != nil {
+		return guardErr
+	}
+	defer release()
+
 	_, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, extapi.VerbosityMetadata)
 	if apiErr != nil {
 		if apiErr.Code == http.StatusNotFound {

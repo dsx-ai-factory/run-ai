@@ -1,4 +1,14 @@
 {{- if .Values.clusterMigrator.enabled }}
+{{- /* PostgreSQL advisory locks are local to one database, independent of the schema. */ -}}
+{{- $db := .Values.global.postgresql.auth -}}
+{{- $cluster := .Values.clusterService.config -}}
+{{- range $service := list .Values.orgUnitService.config .Values.clusterMigrator.config }}
+{{- if or (ne ($cluster.dbHost | default $db.host) ($service.dbHost | default $db.host))
+          (ne ($cluster.dbName | default $db.database) ($service.dbName | default $db.database))
+          (ne ($cluster.dbPort | default $db.port | toString) ($service.dbPort | default $db.port | toString)) }}
+{{- fail "Node pool migration requires cluster-service, org-unit-service and cluster-migrator to use the same PostgreSQL database" }}
+{{- end }}
+{{- end }}
 {{- include "common.configMap" (list . .Values.clusterMigrator "control-plane.clusterMigrator.configmap") }}
 {{- end }}
 
@@ -15,6 +25,7 @@ data:
   DB_SSL_MODE: {{ $top.Values.clusterMigrator.config.dbSslMode | default $top.Values.global.postgresql.auth.dbSslMode | quote }}
   DB_PORT: {{ $top.Values.clusterMigrator.config.dbPort | default $top.Values.global.postgresql.auth.port | quote }}
   DB_SCHEMA_SOURCE_BACKEND: {{ $top.Values.clusterMigrator.config.dbScheme | default $top.Values.global.postgresql.auth.scheme | quote }}
+  ORG_UNIT_SERVICE_URL: {{ printf "http://%s-%s:%s" $top.Values.fullnameOverride $top.Values.orgUnitService.name (toString $top.Values.orgUnitService.service.port) }}
   DB_SCHEMA_TARGET: {{ $top.Values.clusterService.config.dbScheme | default "cluster_service" | quote }}
   DB_SCHEMA: {{ $top.Values.clusterService.config.dbScheme | default "cluster_service" | quote }}
   SHOULD_MARK_COMPLETED: {{ $top.Values.clusterMigrator.config.markCompleted | default false | quote }}

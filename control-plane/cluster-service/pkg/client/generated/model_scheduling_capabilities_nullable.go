@@ -19,7 +19,7 @@ import (
 // checks if the SchedulingCapabilitiesNullable type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &SchedulingCapabilitiesNullable{}
 
-// SchedulingCapabilitiesNullable struct for SchedulingCapabilitiesNullable
+// SchedulingCapabilitiesNullable On creation quota and ranks default to true, limits to false, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.
 type SchedulingCapabilitiesNullable struct {
 	// Whether to allow adjustable weights for the nodepool's resources.
 	AdjustableWeights NullableBool `json:"adjustableWeights,omitempty"`
@@ -39,16 +39,6 @@ type SchedulingCapabilitiesNullable struct {
 // will change when the set of required properties is changed
 func NewSchedulingCapabilitiesNullable() *SchedulingCapabilitiesNullable {
 	this := SchedulingCapabilitiesNullable{}
-	var adjustableWeights bool = false
-	this.AdjustableWeights = *NewNullableBool(&adjustableWeights)
-	var ranks bool = true
-	this.Ranks = *NewNullableBool(&ranks)
-	var quota bool = true
-	this.Quota = *NewNullableBool(&quota)
-	var cpuQuota bool = false
-	this.CpuQuota = *NewNullableBool(&cpuQuota)
-	var limits bool = true
-	this.Limits = *NewNullableBool(&limits)
 	return &this
 }
 
@@ -57,16 +47,6 @@ func NewSchedulingCapabilitiesNullable() *SchedulingCapabilitiesNullable {
 // but it doesn't guarantee that properties required by API are set
 func NewSchedulingCapabilitiesNullableWithDefaults() *SchedulingCapabilitiesNullable {
 	this := SchedulingCapabilitiesNullable{}
-	var adjustableWeights bool = false
-	this.AdjustableWeights = *NewNullableBool(&adjustableWeights)
-	var ranks bool = true
-	this.Ranks = *NewNullableBool(&ranks)
-	var quota bool = true
-	this.Quota = *NewNullableBool(&quota)
-	var cpuQuota bool = false
-	this.CpuQuota = *NewNullableBool(&cpuQuota)
-	var limits bool = true
-	this.Limits = *NewNullableBool(&limits)
 	return &this
 }
 
