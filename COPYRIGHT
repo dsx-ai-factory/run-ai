@@ -18896,7 +18896,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.31.0
   github.com/aws/smithy-go/ptr v1.31.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -22761,7 +22760,6 @@ Components:
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261214193729-c46b427933ef
   golang.org/x/exp/slices v0.0.0-20261216152054-b7a3c825e62f
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
@@ -26511,7 +26509,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.31.0
   github.com/aws/smithy-go v1.31.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
