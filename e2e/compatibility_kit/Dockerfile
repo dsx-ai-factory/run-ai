@@ -33,8 +33,7 @@ ARG X_TEXT_VERSION=0.44.0
 ARG X_NET_VERSION=0.64.0
 
 # ---------------------------------------------------------------------------
-# Upstream tool image. A COPY --from source only -- nothing runs in it and
-# none of its packages reach the final image.
+# Build native dependencies with the same Node binary as the runtime.
 # ---------------------------------------------------------------------------
 FROM node:24.24.0-alpine3.25 AS node
 
@@ -42,16 +41,8 @@ FROM node:24.24.0-alpine3.25 AS node
 # kubectl: built from source rather than copied from registry.k8s.io/kubectl.
 # Throwaway stage -- only /out/kubectl is promoted.
 # ---------------------------------------------------------------------------
-# The official v1.37.1 binary is built with go1.26.8 and golang.org/x/text
-# v0.40.0 / x/net v0.57.0, which are affected by GO-2026-6629 (x/text, HIGH;
-# fixed in 0.41.0), by GO-2026-6860 (x/net, HIGH; fixed in 0.62.0) and by the
-# standard library advisories named above.
-# kubectl upstream is a 10-line main over published modules, so
-# this compiles that exact main.go (kubernetes/cmd/kubectl/kubectl.go at
-# v1.37.1) against k8s.io/kubectl, component-base and client-go v0.37.1 with
-# only the golang.org/x modules raised to the pins above, and whatever other
-# golang.org/x modules those pins require. Every other module matches the
-# official binary.
+# Build the upstream kubectl entry point against the matching Kubernetes
+# modules, updating the network stack and OpenTelemetry trace together.
 #
 # Cross-compiled on the build platform (CGO off, like upstream), so an
 # emulated arm64 build does not run the Go compiler under QEMU. Bump
@@ -131,34 +122,27 @@ RUN V="v${KUBECTL_VERSION}" && MINOR="$(echo "$KUBECTL_VERSION" | cut -d. -f2)" 
     && grep -E "golang.org/x/net[[:space:]]+v${X_NET_VERSION}([[:space:]]|$)" /tmp/buildinfo
 
 # ---------------------------------------------------------------------------
-# helm: built from source rather than downloaded from get.helm.sh.
-# Throwaway stage -- only /out/helm is promoted.
+# Self-hosted credential discovery needs the values of an existing release.
+# Link Helm's GetValues action without shipping install or dry-run commands.
 # ---------------------------------------------------------------------------
-# Helm 4 keeps the client-go minor aligned with kubectl. Pin the release
-# commit, and use the same Go and network stack as the kubectl build.
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS helm
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS helm-values
 ARG TARGETOS
 ARG TARGETARCH
 ARG X_TEXT_VERSION
 ARG X_NET_VERSION
 ARG HELM_VERSION=4.3.3
-ARG HELM_COMMIT=cd79a8946f4c14b5c153fe988f14d0b2fe32f11c
+ARG OTEL_VERSION=1.47.0
 WORKDIR /src
-RUN go mod download "helm.sh/helm/v4@v${HELM_VERSION}" \
-    && grep -q "\"Hash\":\"${HELM_COMMIT}\"" \
-         "$(go env GOMODCACHE)/cache/download/helm.sh/helm/v4/@v/v${HELM_VERSION}.info" \
-    && cp -r "$(go env GOMODCACHE)/helm.sh/helm/v4@v${HELM_VERSION}/." . \
-    && chmod -R u+w . \
-    && go get golang.org/x/text@v${X_TEXT_VERSION} golang.org/x/net@v${X_NET_VERSION}
-# Stamp the release version and commit using Helm's linker flags.
-RUN P=helm.sh/helm/v4 && \
-    LD="-s -w -X $P/internal/version.version=v${HELM_VERSION} -X $P/internal/version.metadata=" && \
-    LD="$LD -X $P/internal/version.gitCommit=${HELM_COMMIT} -X $P/internal/version.gitTreeState=clean" && \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-      go build -trimpath -ldflags "$LD" -o /out/helm ./cmd/helm \
-    && go version -m /out/helm > /tmp/buildinfo \
-    && grep -E "golang.org/x/text[[:space:]]+v${X_TEXT_VERSION}([[:space:]]|$)" /tmp/buildinfo \
-    && grep -E "golang.org/x/net[[:space:]]+v${X_NET_VERSION}([[:space:]]|$)" /tmp/buildinfo
+COPY kit-common/helm-values.go main.go
+RUN go mod init kit-helm-values \
+    && go get helm.sh/helm/v4@v${HELM_VERSION} go.opentelemetry.io/otel/trace@v${OTEL_VERSION} \
+        golang.org/x/text@v${X_TEXT_VERSION} golang.org/x/net@v${X_NET_VERSION} \
+    && go mod tidy
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+      go build -trimpath -ldflags="-s -w" -o /out/kit-helm-values . \
+    && go version -m /out/kit-helm-values > /tmp/buildinfo \
+    && grep -F "helm.sh/helm/v4" /tmp/buildinfo | grep -F "v${HELM_VERSION}" \
+    && grep -E "golang.org/x/net[[:space:]]+v${X_NET_VERSION}[[:space:]]" /tmp/buildinfo
 
 # ---------------------------------------------------------------------------
 # deps-js: install the suite's node_modules on the build platform. Throwaway
@@ -178,11 +162,7 @@ RUN P=helm.sh/helm/v4 && \
 # per-arch binaries lands as the arm64 variant in the arm64 image. npm names
 # architectures like process.arch (x64, arm64), TARGETARCH like Go (amd64).
 #
-# The image is named here rather than `FROM --platform=$BUILDPLATFORM base`:
-# BuildKit honours --platform on an image reference but builds that form for
-# the target platform, so npm would still run under QEMU. Keep the tag in step
-# with the `node` stage above: the npm that writes node_modules should be the
-# one the kit's node binary ships.
+# Keep this build-platform image in sync with the target Node stage.
 FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25 AS deps-js
 ARG TARGETARCH
 
@@ -278,7 +258,8 @@ WORKDIR /app
 # node only -- npm and npx stay behind in the Node build stage.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=kubectl /out/kubectl /usr/local/bin/kubectl
-COPY --from=helm /out/helm /usr/local/bin/helm
+COPY --from=helm-values /out/kit-helm-values /usr/local/bin/kit-helm-values
+ENV RUNAI_KIT_HELM_VALUES=true
 COPY --from=tools /usr/local/lib/node_modules/allure-commandline /usr/local/lib/node_modules/allure-commandline
 RUN ln -s ../lib/node_modules/allure-commandline/bin/allure /usr/local/bin/allure
 
@@ -310,7 +291,7 @@ RUN curl --version && \
     node --version && \
     java -version && \
     kubectl version --client && \
-    helm version --short && \
+    test -x /usr/local/bin/kit-helm-values && \
     allure --version && \
     ./node_modules/.bin/playwright --version && \
     ! command -v npm && ! command -v npx
