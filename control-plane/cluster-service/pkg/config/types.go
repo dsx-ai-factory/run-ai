@@ -24,7 +24,6 @@ func (s *Service) SetDefaults() {
 	s.MaxWaitForClusterGracefulDelete = 30 * time.Minute
 	s.ClusterCleanerRunTiming = 1 * time.Hour
 	s.PubsubInitialized = false
-	s.UseMocks = false
 }
 
 // Environment holds environment-specific configuration
