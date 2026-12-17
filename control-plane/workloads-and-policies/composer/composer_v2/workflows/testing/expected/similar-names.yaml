@@ -52,6 +52,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - "true"
         command:
@@ -92,7 +94,15 @@ Workflow:
           run.ai/workflow-group: main
           run.ai/workflow-task: main
       name: task-0-main
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
@@ -186,6 +196,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - "true"
         command:
@@ -231,13 +243,23 @@ Workflow:
           run.ai/workflow-group: a
           run.ai/workflow-task: b-c
       name: task-1-b-c
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"b-c","subdomain":"similar-names-a"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - "true"
         command:
@@ -283,13 +305,23 @@ Workflow:
           run.ai/workflow-group: a
           run.ai/workflow-task: d
       name: task-1-d
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"d","subdomain":"similar-names-a"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - "true"
         command:
@@ -330,7 +362,15 @@ Workflow:
           run.ai/workflow-group: a-b
           run.ai/workflow-task: c
       name: task-2-c
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

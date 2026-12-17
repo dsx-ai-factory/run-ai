@@ -32,8 +32,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jinzhu/copier v0.4.0
 	github.com/onsi/ginkgo/v2 v2.38.0
-	github.com/onsi/gomega v1.45.1
-	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef
+	github.com/onsi/gomega v1.46.0
+	golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f
 	gorm.io/gorm v1.31.2
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 )
@@ -54,7 +54,7 @@ require (
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
-	github.com/aws/smithy-go v1.31.0 // indirect
+	github.com/aws/smithy-go v1.31.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
@@ -189,7 +189,7 @@ require (
 	gorm.io/driver/mysql v1.6.0 // indirect
 	gorm.io/driver/postgres v1.6.3 // indirect
 	gorm.io/plugin/opentelemetry v0.1.16 // indirect
-	k8s.io/apimachinery v0.37.4 // indirect
+	k8s.io/apimachinery v0.38.0 // indirect
 	sigs.k8s.io/json v0.0.0-20260909141634-11ed52e25bc5 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )

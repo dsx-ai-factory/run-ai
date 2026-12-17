@@ -16,6 +16,7 @@
       :can-create-topology="canCreateTopology"
       @saving="saving = $event"
       @leave-approved="leaveApproved = true"
+      @pool-saved="pool = $event"
       @saved="finish($event)"
       @open-identity="openStep('identity')"
       @back="openStep('scheduling')"

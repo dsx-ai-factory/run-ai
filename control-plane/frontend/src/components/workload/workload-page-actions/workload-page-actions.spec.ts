@@ -59,6 +59,7 @@ const mountComponent = (workload: Workload, orgUnitProjectIds: string[] = [workl
           createSpy: vi.fn,
           stubActions: false,
           initialState: {
+            Cluster: { clusters: [{ uuid: workload.clusterId, version: "3.1.0" }] },
             Auth: {
               orgUnits: orgUnitProjectIds.map((id) => ({ type: ResourceType.Project, id })),
             },
@@ -317,8 +318,8 @@ describe("workload-page-actions - Update", () => {
     },
   );
 
-  it("keeps Update disabled without tracking, while Pending and during multiple selection", async () => {
-    const wrapper = mountComponent({ ...workload, type: EWorkloadType.Inference });
+  it("keeps YAML Update disabled without tracking, while Pending and during multiple selection", async () => {
+    const wrapper = mountComponent(workload);
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
     await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Pending });
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
@@ -341,10 +342,27 @@ describe("workload-page-actions - Update", () => {
     expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
   });
 
-  it("keeps the existing Update action for native inference", async () => {
-    const wrapper = mountComponent(makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference }));
-    await wrapper.get('[aid="update-workload-btn"]').trigger("click");
-    expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
+  it.each([undefined, SourceApi.WorkloadsV2])(
+    "enables Update for native inference without a Kubernetes reference (sourceApi %s)",
+    async (sourceApi) => {
+      const wrapper = mountComponent(
+        makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference, sourceApi }),
+      );
+      expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(false);
+      await wrapper.get('[aid="update-workload-btn"]').trigger("click");
+      expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
+    },
+  );
+
+  it("keeps distributed inference out of the standard inference editor", () => {
+    const wrapper = mountComponent({ ...workload, type: EWorkloadType.DistributedInference });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it("keeps native inference phase restrictions and tooltips when submitted through workloads-v2", () => {
+    const wrapper = mountComponent({ ...workload, type: EWorkloadType.Inference, phase: Phase.Failed });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    expect(wrapper.vm.updateBtnTooltip).toBe(EWorkloadErrorMessage.WorkloadFailedCantBeUpdated);
   });
 });
 

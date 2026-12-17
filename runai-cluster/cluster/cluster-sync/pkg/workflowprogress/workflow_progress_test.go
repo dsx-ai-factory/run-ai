@@ -219,3 +219,32 @@ var _ = Describe("Compute", func() {
 		Expect(Compute(wf, nil)).To(BeEmpty())
 	})
 })
+
+// reported are the outputs of a task whose wrapper reported the command's exit code and its action.
+func reported(containerExitCode, result string) *workflow.Outputs {
+	return &workflow.Outputs{
+		ExitCode:   ptr.To(containerExitCode),
+		Parameters: []workflow.Parameter{{Name: exitCodeParameter, Value: result}},
+	}
+}
+
+var _ = DescribeTable("a task's exit code and action",
+	func(phase workflow.NodePhase, outputs *workflow.Outputs, expectedExitCode *int32, expectedAction string) {
+		node := progressNode("wf.prepare", workflow.NodeTypePod, phase, "wf", "task-0-prepare")
+		node.Outputs = outputs
+
+		exitCode, action := taskExit(node)
+
+		Expect(exitCode).To(Equal(expectedExitCode))
+		Expect(action).To(Equal(expectedAction))
+	},
+	Entry("come from the wrapper on a RESCHEDULE, which Argo ends as Error", workflow.NodeError, reported("0", "6:RESCHEDULE"),
+		ptr.To(int32(6)), "RESCHEDULE"),
+	Entry("come from the wrapper on a success exit code, for which the wrapper exits with 0", workflow.NodeSucceeded,
+		reported("0", "9:COMPLETE"), ptr.To(int32(9)), exitActionComplete),
+	Entry("come from Argo when the wrapper was killed before it reported them", workflow.NodeError, reported("137", "none"),
+		ptr.To(int32(137)), exitActionFail),
+	Entry("come from Argo without the wrapper's report", workflow.NodeFailed, &workflow.Outputs{ExitCode: ptr.To("3")},
+		ptr.To(int32(3)), exitActionFail),
+	Entry("are unknown while the task runs", workflow.NodeRunning, nil, nil, ""),
+)

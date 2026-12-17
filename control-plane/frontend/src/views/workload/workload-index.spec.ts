@@ -23,6 +23,15 @@ import WorkloadIndex from "./workload-index.vue";
 
 const assetBasedWorkload = workloadIndexMock.workloads[0];
 
+describe("YAML editor routes", () => {
+  it.each(["/workloads/new/yaml", "/workloads/update/yaml/a"])("keeps %s while settings are loading", async (path) => {
+    createTestingPinia({ createSpy: vi.fn });
+    const router = createRouter({ history: createMemoryHistory(), routes: [workloadRoutes] as RouteRecordRaw[] });
+    await router.push(path);
+    expect(router.currentRoute.value.path).toBe(path);
+  });
+});
+
 describe("Update selection", () => {
   const a = { ...assetBasedWorkload, id: "a", sourceApi: SourceApi.WorkloadsV2, phase: Phase.Running };
   const b = { ...a, id: "b" };
@@ -33,6 +42,8 @@ describe("Update selection", () => {
     environments: [],
     phase: Phase.Running,
   };
+  const nativeInferenceV2 = { ...inference, id: "native-v2", sourceApi: SourceApi.WorkloadsV2 };
+  const yamlService = { ...a, id: "yaml-service", type: "Service" };
   const result = (state: WorkloadUpdateState) =>
     ({ updateInfo: { updateStatus: { state, updateCount: 130 } } }) as WorkloadV2GetResponse;
 
@@ -46,7 +57,7 @@ describe("Update selection", () => {
         Setting: { yamlSubmissionSetting: { enabled: true } },
         Auth: { orgUnits: [{ type: ResourceType.Project, id: a.projectId }] },
         Permission: { resourceTypeMap: { [ResourceType.Workloads]: { actions } } },
-        WorkloadStore: { workloads: [a, b, assetBasedWorkload, inference] },
+        WorkloadStore: { workloads: [a, b, assetBasedWorkload, inference, nativeInferenceV2, yamlService] },
       },
     });
     const router = createRouter({ history: createMemoryHistory(), routes: [workloadRoutes] as RouteRecordRaw[] });
@@ -65,27 +76,29 @@ describe("Update selection", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("opens the YAML editor for the selected tracked workload", async () => {
+  it.each([a, yamlService])("opens the YAML editor for the selected tracked workload ($id)", async (workload) => {
     vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValueOnce(result(WorkloadUpdateState.Accepted));
     const { page, select } = mountGrid();
     const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
-    await select(a);
+    await select(workload);
     page.handleWorkloadAction(EWorkloadAction.update);
     expect(push).toHaveBeenCalledExactlyOnceWith({
       name: WORKLOAD_ROUTE_NAMES.WORKLOAD_YAML_UPDATE,
-      params: { id: a.id },
+      params: { id: workload.id },
     });
-    expect(page.$router.resolve(push.mock.calls[0][0]).path).toBe("/workloads/update/yaml/a");
+    expect(page.$router.resolve(push.mock.calls[0][0]).path).toBe(`/workloads/update/yaml/${workload.id}`);
   });
 
-  it("opens the existing inference editor for native inference", async () => {
+  it.each([inference, nativeInferenceV2])("opens native inference without a YAML lookup ($id)", async (workload) => {
+    const get = vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValue({} as WorkloadV2GetResponse);
     const { page, select } = mountGrid();
     const push = vi.spyOn(page.$router, "push").mockResolvedValue(undefined);
-    await select(inference);
+    await select(workload);
+    expect(get).not.toHaveBeenCalled();
     page.handleWorkloadAction(EWorkloadAction.update);
     expect(push).toHaveBeenCalledExactlyOnceWith({
       name: INFERENCE_ROUTE_NAMES.INFERENCE_FLAT_UPDATE,
-      query: { updateWorkloadId: inference.id },
+      query: { updateWorkloadId: workload.id },
     });
   });
 
