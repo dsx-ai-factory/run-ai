@@ -165,7 +165,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 		Expect(storedEvictions(c, object)).To(BeEmpty())
 	})
 
-	It("doesn't drop an eviction that a Workflow from a stale cache misses", func() {
+	It("merges the evictions into a Workflow that changed since the cache read it, without dropping its evictions", func() {
 		c, object := storedWorkflow(nativeLabels, "")
 		recorded := object.DeepCopy()
 		recorded.SetAnnotations(map[string]string{monorepocommonconstants.WorkflowEvictionsAnnotation: `{"a-0":"earlier"}`})
@@ -175,7 +175,17 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
 		handler.recordEvictions(ctx, object, argoWorkflow, []corev1.Pod{pod("a-1", evicted)})
 
-		Expect(storedEvictions(c, object)).To(MatchJSON(`{"a-0":"earlier"}`))
-		Expect(argoWorkflow.Annotations).NotTo(HaveKey(monorepocommonconstants.WorkflowEvictionsAnnotation))
+		expected := `{"a-0":"earlier","a-1":"` + preemptedMessage + `"}`
+		Expect(storedEvictions(c, object)).To(MatchJSON(expected))
+		Expect(argoWorkflow.Annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
+	})
+
+	It("records an eviction into evictions that are JSON's null", func() {
+		c, object := storedWorkflow(nativeLabels, "null")
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+		handler.recordEvictions(ctx, object, parsed(object), []corev1.Pod{pod("a-0", evicted)})
+
+		Expect(storedEvictions(c, object)).To(MatchJSON(`{"a-0":"` + preemptedMessage + `"}`))
 	})
 })

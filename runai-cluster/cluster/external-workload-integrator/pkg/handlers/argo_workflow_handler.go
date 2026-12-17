@@ -24,6 +24,7 @@ import (
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/client-go/util/retry"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -107,39 +108,68 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 // recordEvictions adds to the evictions annotation of a Run:ai workflow's Workflow the scheduler's message for each of
 // its pods that the scheduler evicted, since the scheduler deletes such a pod right after marking it, and Argo keeps
 // nothing of the mark. The patch carries the Workflow's resourceVersion, so that a Workflow read from a stale cache
-// can't drop a recorded eviction. A failed patch is only logged, since the pod changes until it's gone, and each change
-// triggers the handler again.
+// can't drop a recorded eviction. Argo keeps updating the Workflow, so a conflict reads the Workflow again and merges
+// the evictions into it, rather than leaving them to the next reconcile, which won't find a pod that is gone by then.
 func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, object client.Object,
 	argoWorkflow *workflow.Workflow, pods []corev1.Pod) {
 	if argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
 		return
 	}
-	evictions := runaistatus.WorkflowEvictions(argoWorkflow)
-	added := false
+	evicted := map[string]string{}
 	for i := range pods {
 		nodeId := pods[i].Annotations[constants.ArgoNodeIdAnnotationKey]
-		if _, recorded := evictions[nodeId]; nodeId == "" || recorded {
-			continue
+		if message, found := schedulerEvictionMessage(&pods[i]); nodeId != "" && found {
+			evicted[nodeId] = message
 		}
-		if message, evicted := schedulerEvictionMessage(&pods[i]); evicted {
+	}
+	if len(evicted) == 0 {
+		return
+	}
+
+	latest := object
+	err := retry.RetryOnConflict(retry.DefaultBackoff, func() error {
+		if latest == nil {
+			var err error
+			if latest, err = h.GetObject(ctx, object.GetName(), object.GetNamespace()); err != nil {
+				return err
+			}
+		}
+		annotations, err := h.addEvictions(ctx, latest, evicted)
+		latest = nil
+		if annotations != nil {
+			argoWorkflow.Annotations = annotations
+		}
+		return err
+	})
+	if err != nil {
+		log.Warn().Msgf("failed recording the evictions of workflow <%s/%s>: %s",
+			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
+	}
+}
+
+// addEvictions patches into the Workflow the evictions that it hasn't recorded, and returns the Workflow's annotations
+// with them, or nil when it has recorded them all.
+func (h *ArgoWorkflowTopOwnerHandler) addEvictions(ctx context.Context, object client.Object,
+	evicted map[string]string) (map[string]string, error) {
+	evictions := runaistatus.WorkflowEvictions(object)
+	added := false
+	for nodeId, message := range evicted {
+		if _, recorded := evictions[nodeId]; !recorded {
 			evictions[nodeId] = message
 			added = true
 		}
 	}
 	if !added {
-		return
+		return nil, nil
 	}
 
 	value, err := json.Marshal(evictions)
 	if err != nil {
-		log.Warn().Msgf("failed marshaling the evictions of workflow <%s/%s>: %s",
-			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return nil, fmt.Errorf("marshal the evictions: %w", err)
 	}
 	updated, ok := object.DeepCopyObject().(client.Object)
 	if !ok {
-		log.Warn().Msgf("failed copying workflow <%s/%s> to record its evictions", argoWorkflow.Namespace, argoWorkflow.Name)
-		return
+		return nil, fmt.Errorf("copy the Workflow, of type %T", object)
 	}
 	annotations := updated.GetAnnotations()
 	if annotations == nil {
@@ -149,11 +179,9 @@ func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, objec
 	updated.SetAnnotations(annotations)
 	if err := h.cachedClient.Patch(ctx, updated,
 		client.MergeFromWithOptions(object, client.MergeFromWithOptimisticLock{})); err != nil {
-		log.Warn().Msgf("failed recording the evictions of workflow <%s/%s>: %s",
-			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
-		return
+		return nil, fmt.Errorf("patch the evictions: %w", err)
 	}
-	argoWorkflow.Annotations = annotations
+	return annotations, nil
 }
 
 // schedulerEvictionMessage returns the scheduler's message of a pod that the scheduler evicted. The scheduler marks

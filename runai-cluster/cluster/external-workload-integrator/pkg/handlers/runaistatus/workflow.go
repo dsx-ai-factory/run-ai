@@ -22,6 +22,7 @@ import (
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // ComputeWorkflowStatus derives the Run:ai (phase, phaseMessage) of a Run:ai workflow from its Workflow, its pods and
@@ -202,15 +203,19 @@ func attemptFailureMessage(wf *workflow.Workflow, id string, node workflow.NodeS
 
 // WorkflowEvictions returns the scheduler's messages of the Workflow's pods that the scheduler evicted, by their Argo
 // node IDs. An annotation that isn't a JSON object, which only a manual edit can make, is logged and taken as empty.
-func WorkflowEvictions(wf *workflow.Workflow) map[string]string {
+func WorkflowEvictions(wf metav1.Object) map[string]string {
 	evictions := map[string]string{}
-	recorded := wf.Annotations[commonconstants.WorkflowEvictionsAnnotation]
+	recorded := wf.GetAnnotations()[commonconstants.WorkflowEvictionsAnnotation]
 	if recorded == "" {
 		return evictions
 	}
 	if err := json.Unmarshal([]byte(recorded), &evictions); err != nil {
 		log.Warn().Msgf("runaistatus: ignoring the evictions of workflow <%s/%s>, which aren't a JSON object: %s",
-			wf.Namespace, wf.Name, err.Error())
+			wf.GetNamespace(), wf.GetName(), err.Error())
+		return map[string]string{}
+	}
+	// JSON's null unmarshals as a nil map, which the caller can't add to
+	if evictions == nil {
 		return map[string]string{}
 	}
 	return evictions
