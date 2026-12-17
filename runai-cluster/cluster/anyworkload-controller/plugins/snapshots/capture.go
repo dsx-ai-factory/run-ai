@@ -18,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotrestore"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -153,8 +154,8 @@ func (p *Plugin) capture(ctx context.Context, c client.Client, runner *dromosv1a
 	if in.timeoutSeconds, err = captureTimeout(workload); err != nil {
 		return err
 	}
-	// One of profileByName: checkEligibility refuses any other.
-	in.profile = workload.GetAnnotations()[profileAnnotation]
+	// checkEligibility already verified that the profile is supported.
+	in.profile = workload.GetAnnotations()[profiles.Annotation]
 	in.annotations = snapshotAnnotations(workload)
 	if in.serviceSelectors, err = serviceSelectors(ctx, c, runner.Namespace); err != nil {
 		return err
@@ -537,19 +538,22 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 			},
 		},
 	}
-	if err = enrichByProfile(&snapshotJob, in); err != nil {
+	if err = enrichCaptureByProfile(&snapshotJob, in); err != nil {
 		return nil, err
 	}
 	return &snapshotJob, nil
 }
 
-// enrichByProfile adds what the workload's profile needs to its capture.
-func enrichByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) error {
-	named, known := profileByName[in.profile]
+// enrichCaptureByProfile adds what the workload's profile needs to its capture.
+func enrichCaptureByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) error {
+	named, known := profiles.Lookup(in.profile)
 	if !known {
 		return nil
 	}
-	return named.Enrich(sj, in.annotations)
+	// Copied to the PodSnapshot so the restore webhook can select the profile
+	// that captured it.
+	sj.Spec.PodSnapshotTemplate.Metadata.Annotations = map[string]string{profiles.Annotation: in.profile}
+	return named.EnrichCapture(sj, in.annotations)
 }
 
 // captureSpec is the replica's pod spec as its capture pod runs it.
