@@ -44,6 +44,20 @@ describe("scheduling filters", () => {
     expect(matchesSchedulingFilters({ name: "Production", rank: "MediumLow" }, filters)).toBe(false);
   });
 
+  it.each(["Department", "Rank"])("scopes the %s popup layout to the wizard and keeps Apply enabled", async (label) => {
+    const wrapper = mountFilters();
+    try {
+      const option = wrapper.findAll(".q-item--clickable").find((item) => item.text() === label);
+      if (!option) throw new Error("Missing filter option");
+      await option.trigger("click");
+      expect(wrapper.find(".node-pool-wizard-filter").exists()).toBe(false);
+      await wrapper.setProps({ nodePoolWizard: true });
+      expect(wrapper.get(".node-pool-wizard-filter [aid=submit-filter-btn]").attributes("disabled")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("uses shared filter editors with feature-local popup dimensions", async () => {
     const wrapper = mountFilters();
     expect(wrapper.findComponent(RunaiAdvancedFilters).exists()).toBe(true);

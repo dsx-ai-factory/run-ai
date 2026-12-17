@@ -112,6 +112,7 @@ async function createDepartment() {
       scopeType: ScopeType.Department,
       clusterId: props.clusterId,
     });
+    $q.notify(alertUtil.getSuccess(`Department ${createdDepartment.value.name} created`));
     emit("close");
   } catch {
     if (createdDepartment.value) {

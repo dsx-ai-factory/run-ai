@@ -11,11 +11,11 @@
     }"
     :title="editorTitle"
     :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}: ${shownValue}` : undefined"
-    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
+    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}${wizardQuota ? ' wizard-quota' : ''}`"
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
-    :is-submit-disabled="kind === EResourceEditorKind.Weight ? loading || unchangedInheritedWeight : applyDisabled"
+    :is-submit-disabled="applyDisabled"
     :can-apply="canApply"
     @before-show="opened"
     @reset="reset"
@@ -58,9 +58,10 @@
           @beforeinput="numericBeforeInput($event, kind === EResourceEditorKind.Weight)"
           @input.capture="updateNativeValidity"
           min="0"
-          :dense="kind !== EResourceEditorKind.Limit"
-          :label="kind === EResourceEditorKind.Limit ? editorTitle : undefined"
-          :stack-label="kind === EResourceEditorKind.Limit"
+          :dense="!showLimitLabel"
+          :label="showLimitLabel ? editorTitle : undefined"
+          :stack-label="showLimitLabel"
+          :hide-bottom-space="wizardQuota"
           :aria-label="editorTitle"
           :max="kind === EResourceEditorKind.Weight ? 20 : undefined"
           :step="kind === EResourceEditorKind.Weight ? 1 : 'any'"
@@ -69,7 +70,7 @@
           :color="!validation.errors.length && validation.warnings.length ? 'warning' : 'primary'"
           :class="{
             'resource-input-warning': !validation.errors.length && validation.warnings.length,
-            'resource-limit-input': kind === EResourceEditorKind.Limit,
+            'resource-limit-input': showLimitLabel,
           }"
           :error-message="errorMessage"
           no-error-icon
@@ -81,6 +82,7 @@
       <p
         v-if="kind === EResourceEditorKind.Quota && !loading && !validation.errors.length && !validation.warnings.length"
         class="quota-hint"
+        :class="{ 'quota-hint--wizard': nodePoolWizard }"
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
@@ -132,7 +134,10 @@ const props = defineProps<{
   context?: IDepartmentValidationContext;
   loadContext?: () => Promise<IDepartmentValidationContext>;
   entity?: EOrgUnitSchedulingEntity;
+  nodePoolWizard?: boolean;
 }>();
+const wizardQuota = computed(() => props.nodePoolWizard && props.kind === EResourceEditorKind.Quota);
+const showLimitLabel = computed(() => !props.nodePoolWizard && props.kind === EResourceEditorKind.Limit);
 const isProject = computed(() => props.entity === EOrgUnitSchedulingEntity.Project);
 const entityName = computed(() => (isProject.value ? "project" : "department"));
 const capacityLabel = computed(() => (isProject.value ? "Department’s quota" : "Node pool’s total"));
@@ -218,8 +223,12 @@ function capacityMessage() {
     return quotaBudget.value
       ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${quotaBudget.value.available} GPUs.`
       : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
-  return quotaBudget.value
-    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${quotaBudget.value.available} GPUs.`
+  // Unlimited peers do not reserve a fixed GPU count. Only the wizard warning uses this upper bound.
+  const budget = wizardQuota.value
+    ? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true })
+    : quotaBudget.value;
+  return budget
+    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${budget.available} GPUs.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
 }
 function warningMessage(message: string) {
@@ -296,18 +305,17 @@ async function opened() {
     if (version === request) loading.value = false;
   }
 }
-const applyDisabled = computed(
-  () =>
-    loading.value ||
-    unchangedUnlimitedQuota.value ||
-    unchangedInheritedWeight.value ||
-    validation.value.errors.length > 0,
-);
+const applyDisabled = computed(() => {
+  if (props.nodePoolWizard) return false;
+  if (loading.value || unchangedInheritedWeight.value) return true;
+  if (props.kind === EResourceEditorKind.Weight) return false;
+  return unchangedUnlimitedQuota.value || validation.value.errors.length > 0;
+});
 function canApply() {
-  return !applyDisabled.value;
+  return !loading.value && validation.value.errors.length === 0;
 }
 function apply() {
-  if (!applyDisabled.value) emit("apply", parsedValue());
+  if (canApply() && !unchangedUnlimitedQuota.value && !unchangedInheritedWeight.value) emit("apply", parsedValue());
 }
 watch(() => props.value, reset);
 </script>
@@ -362,6 +370,12 @@ p {
   font-size: 12px;
   line-height: 16.8px;
   margin: 12px 0 0;
+}
+
+.quota-hint--wizard {
+  min-height: 68px;
+  margin-top: 7px;
+  color: var(--text-hint);
 }
 </style>
 
@@ -425,6 +439,22 @@ p {
 .scheduling-resource-popup .resource-limit-input .q-field__native {
   padding-top: 19.5px;
   line-height: 19.5px;
+}
+.scheduling-resource-popup.wizard-quota {
+  .resource-editor-title {
+    display: flex;
+    line-height: 17px;
+  }
+  .q-field__control {
+    height: 31px;
+  }
+  .q-field__native {
+    line-height: 20px;
+    padding-bottom: 9px;
+  }
+  .popup-card > .q-card__section:last-child {
+    padding-bottom: 16px;
+  }
 }
 .resource-input-warning .q-field__control:before {
   border-color: var(--q-warning);

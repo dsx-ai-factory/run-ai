@@ -103,6 +103,7 @@ func (in *NodeStatus) DeepCopyInto(out *NodeStatus) {
 			exitCode := *in.Outputs.ExitCode
 			out.Outputs.ExitCode = &exitCode
 		}
+		out.Outputs.Parameters = slices.Clone(in.Outputs.Parameters)
 	}
 	out.Children = slices.Clone(in.Children)
 }

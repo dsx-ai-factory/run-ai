@@ -1,0 +1,399 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: exit-codes
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: exit-codes
+    name: exit-codes
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: exit-codes
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: train
+          template: task-0-train
+        - arguments: {}
+          dependencies:
+          - train
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - train
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - train
+          - runai-podgroup-hil
+          - runai-service-hil
+          name: hil
+          template: group-hil
+        - arguments: {}
+          dependencies:
+          - hil
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - --complete
+        - 1-2,9-9
+        - --reschedule
+        - 5-7
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
+        - train.py
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: train
+      name: task-0-train
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      retryStrategy:
+        limit: 3
+        retryPolicy: OnError
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: exit-codes
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: exit-codes
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: exit-codes
+            name: exit-codes-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: exit-codes
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: exit-codes
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: exit-codes
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: exit-codes
+            name: exit-codes-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: exit-codes
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: exit-codes
+          status:
+            loadBalancer: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: robot
+          template: task-1-robot
+        - arguments: {}
+          name: monitor
+          template: task-1-monitor
+      inputs: {}
+      metadata: {}
+      name: group-hil
+      outputs: {}
+    - container:
+        args:
+        - --complete
+        - 5-5
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./run-robot.sh
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.exit-codes-hil
+        image: nvcr.io/nvidia/isaac-sim:4.5.0
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: exit-codes-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: robot
+      name: task-1-robot
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"robot","subdomain":"exit-codes-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./monitor.sh
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ROBOT
+          value: robot.exit-codes-hil
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: exit-codes-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
+      name: task-1-monitor
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"monitor","subdomain":"exit-codes-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --reschedule
+        - 3-4
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
+        - evaluate.py
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: nvcr.io/nvidia/pytorch:25.01-py3
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
+      name: task-2-evaluate
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+  status:
+    finishedAt: null
+    startedAt: null

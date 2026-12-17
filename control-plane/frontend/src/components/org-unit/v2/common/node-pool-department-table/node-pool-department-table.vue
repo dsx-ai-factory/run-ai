@@ -3,7 +3,11 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <template>
-  <section class="department-section" :aria-label="`${entityTitle} scheduling`">
+  <section
+    class="department-section"
+    :class="{ 'department-section--view-only': wizardViewOnly }"
+    :aria-label="`${entityTitle} scheduling`"
+  >
     <notification-alert-bar
       v-if="quotaExcess != null"
       class="quota-warning"
@@ -23,7 +27,7 @@
       hide-columns-btn
       :show-primary-btn="!hideNewDepartment"
       hide-export-csv
-      :show-search="canView && !ownRowOnly"
+      :show-search="showToolbarActions"
       :support-refresh="false"
       :primary-btn-disable="readonly"
       :selected-rows-amount="ranked ? selected.size : 0"
@@ -34,9 +38,11 @@
       <template #filters>
         <scheduling-filters
           v-if="!ownRowOnly"
+          :inert="wizardViewOnly || undefined"
           :filter-by="{ ...filters, searchTerm }"
           :ranked="ranked"
           :name-label="entityTitle"
+          :node-pool-wizard="nodePoolWizard"
           @update-filter-by="updateFilters"
         />
       </template>
@@ -54,7 +60,7 @@
       /></template>
       <template #right-actions>
         <q-btn
-          v-if="canView && !ownRowOnly"
+          v-if="showToolbarActions"
           aid="reset-scheduling"
           flat
           stack
@@ -64,7 +70,7 @@
           :disable="readonly || loading"
           @click="emit('discard')" />
         <q-btn
-          v-if="canView && !ownRowOnly"
+          v-if="showToolbarActions"
           ref="settingsTrigger"
           aid="advanced-settings"
           flat
@@ -230,6 +236,7 @@
                 v-if="hasQuota"
                 :id="row.id"
                 :kind="EResourceEditorKind.Quota"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :value="row.quota"
@@ -256,6 +263,7 @@
                 v-if="gpuFields.weight"
                 :id="row.id"
                 :kind="EResourceEditorKind.Weight"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :title="ranked ? 'Weight within rank' : 'Weight'"
@@ -267,13 +275,14 @@
                 :preview-weight-percentage="(weight) => previewWeightPercentage(row, weight)"
                 :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
                 :disabled="readonly || automatic || cannotEdit(row.id)"
-                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : automatic ? automaticWeightTooltip : ''"
+                :disabled-tooltip="weightTooltip(row.id)"
                 @apply="emit('edit', { id: row.id, weight: $event })"
               />
               <department-resource-editor
                 v-if="maxAllocation"
                 :id="row.id"
                 :kind="EResourceEditorKind.Limit"
+                :node-pool-wizard="nodePoolWizard"
                 :entity="entity"
                 :department-name="row.name"
                 :value="row.limit ?? -1"
@@ -291,12 +300,14 @@
                   "
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
-                  :class="{ 'simulation-bar': simulation }"
+                  :class="{ 'simulation-bar': simulation, 'wizard-quota': wizardQuota }"
                   :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
                     v-if="simulation && simulationResults?.[row.id]"
+                    :hide-allocation-marker="wizardQuota"
+                    :independent-labels="nodePoolWizard"
                     :allocated="simulationResults[row.id].allocated"
                     :unmet="simulationResults[row.id].unmet"
                     :capacity="capacity ?? 0"
@@ -310,9 +321,15 @@
                     height="100%"
                     aria-hidden="true"
                   />
-                  <div v-else-if="percentage(row) !== 'Unknown'" class="simulation-segments">
+                  <span
+                    v-else-if="!simulation && wizardQuota && row.quota > 0 && capacityShare(row.quota)"
+                    class="guaranteed-allocation"
+                    aria-hidden="true"
+                    :style="{ width: capacityShare(row.quota) }"
+                  />
+                  <div v-if="showWeightMarker(row)" class="weight-track">
                     <span
-                      class="quota-marker"
+                      class="weight-marker"
                       aria-hidden="true"
                       :style="{
                         left: `${Math.min(100, Math.max(0, rowWeightPercentage(row) ?? 0))}%`,
@@ -338,7 +355,7 @@
                     </div>
                   </template>
                   <span
-                    v-if="simulation && maxAllocationPosition(row)"
+                    v-if="(wizardQuota || simulation) && maxAllocationPosition(row)"
                     class="max-allocation-marker"
                     aria-hidden="true"
                   />
@@ -427,7 +444,8 @@ import { NotificationAlertBar, ENotificationBarVariant } from "@/components/comm
 import SchedulingResultHover from "./scheduling-result-hover.vue";
 import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, inject, nextTick, ref, useId, watch } from "vue";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { QBtn, Intersection as vIntersection } from "quasar";
 import { RunaiPageActions } from "@/components/common/runai-page-actions/index";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip/index";
@@ -473,6 +491,7 @@ import {
 const props = withDefaults(
   defineProps<{
     poolId?: string;
+    nodePoolWizard?: boolean;
     rows: DepartmentNodePoolResources[];
     departmentPages?: IDepartmentPages;
     baselineRows?: DepartmentNodePoolResources[];
@@ -581,6 +600,7 @@ const gpuFields = computed<IGpuSchedulingFields>(() => {
     : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
 });
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
+const wizardQuota = computed(() => props.nodePoolWizard && props.draft.mode === ESchedulingMode.Guaranteed);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);
 const automatic = computed(() => gpuFields.value.automaticWeight);
@@ -632,7 +652,10 @@ function updateFilters(value: IFilterBy) {
   filters.value = value;
   if (value.searchTerm !== props.searchTerm) emit("search", value.searchTerm ?? "");
 }
-const panelVisible = computed(() => props.canView && props.settingsOpen);
+const viewOnlySections = inject(VIEW_ONLY_SECTIONS_KEY, null);
+const wizardViewOnly = computed(() => props.nodePoolWizard && viewOnlySections?.value);
+const showToolbarActions = computed(() => props.canView && !props.ownRowOnly && !wizardViewOnly.value);
+const panelVisible = computed(() => props.canView && props.settingsOpen && !wizardViewOnly.value);
 const columns = computed(() => departmentTableColumns(gpuFields.value, entityTitle.value));
 const simulation = ref(false);
 const emptySimulationHint = "The demand can’t be simulated since the node pool is empty and no GPUs were found";
@@ -673,15 +696,16 @@ const currentRank = computed(() => {
 });
 const headerTooltips = computed<Record<string, string>>(() => {
   const name = entityName.value;
+  const minimumWeightHint = props.nodePoolWizard ? "" : ` (<0.1%${isProject.value && ranked.value ? " share" : ""})`;
   return {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
     quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
-      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
       : automatic.value && !props.settingsReadonly
         ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
-        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.`,
+        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when others leave them unused.`,
     limit: hasQuota.value
       ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
       : `The maximum number of GPUs a ${name} can use from this node pool.`,
@@ -742,10 +766,15 @@ const currentDepartmentRank = computed(
 );
 const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
 const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
-const automaticWeightTooltip = computed(
-  () =>
-    `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${props.settingsReadonly ? "contact your administrator" : "select Custom in Advanced settings"}.`,
-);
+function weightTooltip(id: string) {
+  const rowReadOnly = cannotEdit(id);
+  if (automatic.value && (props.nodePoolWizard || !rowReadOnly)) {
+    const action =
+      props.settingsReadonly || rowReadOnly ? "contact your administrator" : "select Custom in Advanced settings";
+    return `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${action}.`;
+  }
+  return rowReadOnly ? NO_PERMISSION_TOOLTIP : "";
+}
 const matchingRows = computed(() =>
   ranked.value && !props.ownRowOnly
     ? rankedDepartmentRows(effectiveRows.value, {
@@ -938,7 +967,7 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    if (hasQuota.value)
+    if (hasQuota.value && !wizardQuota.value)
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
@@ -988,12 +1017,25 @@ function rowWeightPercentage(row: IDepartmentSchedulingEdit): number | undefined
 function percentage(row: IDepartmentSchedulingEdit) {
   const value = rowWeightPercentage(row);
   if (value == null || !Number.isFinite(value)) return "Unknown";
-  if (value > 0 && value < 0.1) return "<0.1%";
+  if (!props.nodePoolWizard && value > 0 && value < 0.1) return "<0.1%";
   return `${formatUtil.roundToDecimal(value, 2)}%`;
 }
+function showWeightMarker(row: IDepartmentSchedulingEdit) {
+  if (
+    !wizardQuota.value &&
+    simulation.value &&
+    (simulationResults.value?.[row.id] || simulationStatus.value === "loading")
+  )
+    return false;
+  return Number.isFinite(rowWeightPercentage(row));
+}
+function capacityShare(gpus: number | null | undefined) {
+  const capacity = simulationCapacity.value;
+  if (!capacity || gpus == null || !Number.isFinite(gpus) || gpus < 0) return;
+  return `${Math.min(100, (gpus / capacity) * 100)}%`;
+}
 function maxAllocationPosition(row: IDepartmentSchedulingEdit) {
-  if (!maxAllocation.value || row.limit == null || row.limit < 0 || !props.capacity) return;
-  return `${Math.min(100, (row.limit / props.capacity) * 100)}%`;
+  return maxAllocation.value ? capacityShare(row.limit) : undefined;
 }
 const maximumDemand = computed(() => Math.max(0, Math.floor(props.capacity ?? 0)));
 function clampDemand(value: number) {
@@ -1360,6 +1402,42 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   color: var(--text-disabled);
   border-color: var(--interactive-secondary-disabled-border);
 }
+.department-section--view-only {
+  :deep([aid="new-department"]:disabled) {
+    opacity: 0.5 !important;
+  }
+  :deep(.advanced-filters) {
+    opacity: 0.4;
+  }
+  .scheduling-table {
+    --text-disabled: #{$black-40};
+  }
+  .rank-row,
+  .department-name-content {
+    color: var(--text-disabled);
+  }
+  .rank-row {
+    gap: 22px;
+  }
+  .rank-row > .q-btn {
+    color: var(--icon-disabled);
+  }
+  .department-name-content {
+    line-height: 19.5px;
+  }
+  :deep(td.column-selection) {
+    padding: 0;
+    text-align: center;
+  }
+  :deep(.column-selection .q-checkbox.disabled) {
+    opacity: 1 !important;
+  }
+  :deep(.column-selection .q-checkbox__bg) {
+    border-width: 1.5px;
+    border-radius: var(--b-border-radius-radius-xs);
+    border-color: var(--interactive-secondary-disabled-border);
+  }
+}
 .selected-department {
   background: var(--bg-primary-pressed);
 }
@@ -1379,7 +1457,7 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   line-height: 16.8px;
   font-weight: 500;
 }
-.quota-marker {
+.weight-marker {
   border-inline: 1px solid var(--text-inverse);
   background: repeating-linear-gradient(to bottom, var(--b-text-main) 0 3px, var(--text-inverse) 3px 6px);
   position: absolute;
@@ -1388,13 +1466,29 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   height: 38px;
   transform: translate(-3px, -50%);
 }
-.simulation-segments {
-  position: relative;
-  display: flex;
-  width: 100%;
+.guaranteed-allocation {
   height: 100%;
-  overflow: hidden;
   border-radius: 2px;
+  background: $blue-5;
+}
+.weight-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+// The demand thumb can land directly on a marker. Keep both visible and let clicks reach the slider.
+.wizard-quota .weight-track,
+.wizard-quota .max-allocation-marker {
+  z-index: 1;
+}
+.wizard-quota .weight-track {
+  // Keep the full 4px marker visible even at zero and 100%.
+  inset-inline: 3px 1px;
+  overflow: visible;
+}
+.wizard-quota .weight-track .weight-marker {
+  height: 100%;
 }
 .simulation-bar {
   container-type: inline-size;

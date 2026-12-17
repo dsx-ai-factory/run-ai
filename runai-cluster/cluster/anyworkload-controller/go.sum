@@ -8,8 +8,8 @@ github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERo
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/NVIDIA/k8s-dra-driver-gpu v0.0.0-20260329235847-c657396bd619 h1:9qVSUfPL7TT7vLJ4rK35kvG6U4HCGg3nZrw610Dct0c=
 github.com/NVIDIA/k8s-dra-driver-gpu v0.0.0-20260329235847-c657396bd619/go.mod h1:TvWjr8YCnbGz20XybY+bMLJZ4e0feDj4eKilrwB5BWA=
-github.com/ai-dynamo/snapshot/api v0.2.0 h1:+Nt4lhF0iiyjbNmOAd0F2lBZVKQb41wfcg1ZOP/iM1E=
-github.com/ai-dynamo/snapshot/api v0.2.0/go.mod h1:hU+U1hQArHZvKHntbj8o7kltl28nxMFLfkk408cBfOM=
+github.com/ai-dynamo/snapshot/api v0.3.0 h1:thZHBkBMJc+eA9vnYurrRxDcNoH29BxIuF8r9Ik8DZY=
+github.com/ai-dynamo/snapshot/api v0.3.0/go.mod h1:3281f6BV2R0XYAa2pTvYuNJcorgoUscVDeja0afhZV4=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=
 github.com/antlr4-go/antlr/v4 v4.13.1/go.mod h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw=
 github.com/armon/go-socks5 v0.0.0-20160902184237-e75332964ef5 h1:0CwZNZbxp69SHPdPJAN/hZIm0C4OItdklCFmMRWYpio=
