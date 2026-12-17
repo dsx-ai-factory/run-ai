@@ -829,6 +829,7 @@ for (const viewport of gpuParityViewports) {
                     await mockPoolInventory(page, pools, names);
                     await openTraining(true);
                     await selectGpuModel(page, 'A100');
+                    await setDevices(page, 1);
                     const rows = page
                         .getByRole('table', { name: 'Node pool scheduling priority' })
                         .locator('tbody tr td:nth-child(2)');
@@ -939,6 +940,8 @@ for (const viewport of gpuParityViewports) {
                         await expect(preview).toHaveCount(0);
                         await expect(rows.locator('.pool-name')).toHaveText([...expected]);
                     }
+                    // A quick drop can consume the next click. Focus the image field before filling it.
+                    await page.getByRole('textbox', { name: 'Image URL' }).click();
                     expect((await previewSpec(page)).nodePools).toEqual(['south', 'west', 'north', 'east']);
                 }
             );
