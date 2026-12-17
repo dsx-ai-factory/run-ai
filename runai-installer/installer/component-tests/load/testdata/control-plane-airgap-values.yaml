@@ -35,6 +35,11 @@ postgresql:
         registry: registry.local:5000/runai/runai-control-plane
         repository: postgresql
         tag: "16"
+telemetryService:
+    image:
+        registry: registry.local:5000/runai/telemetry-service
+        repository: telemetry-service
+        tag: 1.2.63
 thanos:
     global:
         security:
