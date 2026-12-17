@@ -18,7 +18,12 @@ import type { IUIComputeResourceCreation } from "@/models/compute-resource.model
 import { computeResourceService } from "@/services/control-plane/compute-resource.service/compute-resource.service";
 import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/org-tree.service";
 import { orgTreeServiceMock } from "@/services/control-plane/rbac/org-tree.service/org-tree.service.mock";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import type { Project } from "@/swagger-models/org-unit-service-client";
+import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
+import type { RunaiSelect } from "@/components/common/runai-select";
 
 vi.mock("@/services/control-plane/asset.service/asset.service");
 
@@ -54,6 +59,16 @@ describe("compute-resource-create-form.vue", () => {
   let clusterStore = useClusterStore(pinia);
   beforeEach(() => {
     spyGetOrgTree.mockReturnValue(orgTreeServiceMock.orgTree);
+    useAuthStore(pinia).$patch({ orgUnits: orgTreeServiceMock.orgUnits });
+    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+    vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "25",
+      clusterId,
+      resources: [{ nodePool: { id: "pool" } }],
+    } as Project);
+    vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      { id: "pool", name: "gpu", clusterId, gpuTypes: [{ type: "NVIDIA-H100", totalDevices: 4 }] },
+    ]);
     clusterStore = useClusterStore(pinia);
     clusterStore.$patch({ currentCluster: { uuid: "34234-322-sdfs323" } });
     clusterStore.isClusterVersionSufficient = vi.fn().mockReturnValue(true);
@@ -77,6 +92,7 @@ describe("compute-resource-create-form.vue", () => {
     computeCreateFormCmp.vm.$q.notify = vi.fn(); // disabling notify to prevent it from failing tests
   });
   afterEach(() => {
+    computeCreateFormCmp.unmount();
     vi.clearAllMocks();
     vi.resetAllMocks();
   });
@@ -110,6 +126,51 @@ describe("compute-resource-create-form.vue", () => {
     await computeCreateFormCmp.vm.$nextTick();
     expect(computeCreateFormCmp.vm.computeModel.meta.projectId).toBe(newScope.projectId);
     expect(computeCreateFormCmp.vm.computeModel.meta.scope).toBe(newScope.scope);
+  });
+
+  test.each([
+    { selected: "H100", expected: undefined, retry: false },
+    { selected: "H100", expected: undefined, retry: true },
+    { selected: "A100", expected: "A100", retry: false },
+  ])("rechecks $selected on a project change (retry $retry)", async ({ selected, expected, retry }) => {
+    mockIsExist.mockResolvedValue(false);
+    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      { id: "pool", name: "a", clusterId, gpuTypes: [{ type: "A100", totalDevices: 4 }] },
+      { id: "other", name: "h", clusterId, gpuTypes: [{ type: "H100", totalDevices: 4 }] },
+    ]);
+    await computeCreateFormCmp.setData({
+      computeModel: {
+        meta: { name: "scoped-compute", scope: Scope.Cluster, clusterId },
+        spec: { ...validComputeModel.spec },
+      },
+    });
+    await flushPromises();
+    const select = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    select.vm.$emit("update:model-value", selected);
+    await flushPromises();
+    expect(select.props("modelValue")).toBe(selected);
+
+    if (retry) vi.mocked(orgUnitService.getProject).mockRejectedValueOnce(new Error("Project lookup failed"));
+    computeCreateFormCmp.getComponent<DefineComponent>("[aid=runai-scope-section]").vm.$emit("changed-scope", {
+      scope: Scope.Project,
+      projectId: 25,
+    });
+    await computeCreateFormCmp.vm.$nextTick();
+    expect(select.props("modelValue")).toBe(selected);
+    await flushPromises();
+    if (retry) {
+      expect(select.props("modelValue")).toBe(selected);
+      await computeCreateFormCmp.get("[aid=retry-gpu-types]").trigger("click");
+      await flushPromises();
+    }
+    expect(select.props("modelValue")).toBe(expected ?? "any");
+
+    await computeCreateFormCmp.vm.save();
+    const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+    expect(submitted?.meta.projectId).toBe(25);
+    expect(submitted?.spec.gpuType).toBe(expected);
+    expect(submitted?.spec.gpuPortionRequest).toBe(0.8);
   });
 
   test("failing to submit the form when button is clicked and the form is invalid", async () => {
@@ -197,6 +258,30 @@ describe("compute-resource-create-form.vue", () => {
       expect(submitted?.spec).not.toHaveProperty("gpuMemoryPortionLimit");
     },
   );
+
+  test.each([
+    ["NVIDIA-H100", "NVIDIA-H100"],
+    ["any", undefined],
+  ] as const)("submits the selected GPU model %s after editing resources", async (value, expected) => {
+    await computeCreateFormCmp.setData({
+      computeModel: { meta: validComputeModel.meta, spec: { ...validComputeModel.spec, gpuType: "A100" } },
+    });
+    await flushPromises();
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+    const select = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(select.props("options")).toContainEqual({ label: "NVIDIA-H100", value: "NVIDIA-H100", disable: false });
+    expect(select.props("modelValue")).toBe("A100");
+    await select.vm.$emit("update:model-value", value);
+    await computeCreateFormCmp.vm.$nextTick();
+    const model = computeCreateFormCmp.vm.resourceSectionModel;
+    computeCreateFormCmp.vm.updateResourceSectionModel({ ...model, cpuCore: { request: 2 } });
+    vi.spyOn(computeCreateFormCmp.vm, "validate").mockResolvedValue(true);
+    await computeCreateFormCmp.vm.save();
+    const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+    expect(submitted?.spec.gpuType).toBe(expected);
+    expect(submitted?.spec.cpuCoreRequest).toBe(2);
+  });
 
   test("isExists is called when submitting the form", async () => {
     mockIsExist.mockResolvedValue(false);

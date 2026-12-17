@@ -20,6 +20,7 @@
       @submit="$emit(EEmitName.Submit)"
     >
       <hybrid-environment-section
+        prevent-top-padding-when-open
         authenticated-ngc-only
         :key="`he-${hybridContext.selectedTemplates.value.environment.sectionKey}`"
         :render-key="hybridContext.selectedTemplates.value.environment.renderKey.toString()"
@@ -59,6 +60,7 @@
         :policy="workerPolicy"
         :support-multi-fraction-gpu="supportMultiFractionGpu"
         :cluster-id="hybridContext.hybridWorkloadModel.value.clusterId"
+        :project-id="hybridContext.hybridWorkloadModel.value.projectId?.toString()"
         :auto-scale-options="clusterConfig.autoScaleOptions"
         :node-pools-resources="clusterConfig.projectNodePoolsResources"
         :support-tolerations="supportTolerations"

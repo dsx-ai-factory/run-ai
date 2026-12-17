@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <section class="nim-inference-submit-form column items-center q-pt-md">
+  <compute-summary-layout
+    class="nim-inference-submit-form"
+    :spec="summarySpec"
+    :template-mode="uiState.isWorkloadTemplate"
+    :cluster-id="modelValue.clusterId"
+    :project-id="gpuInventoryProjectId"
+  >
     <workload-form-wrapper
       :form-state="modelValue"
       :submitting="uiState.submitting"
@@ -105,6 +111,7 @@
           />
 
           <hybrid-compute-resource-section
+            v-if="showModelResources"
             :key="`hc-${sectionTemplates.selectedTemplates['compute-resource'].sectionKey}`"
             :render-key="sectionTemplates.selectedTemplates['compute-resource'].renderKey.toString()"
             :selected-name="sectionTemplates.selectedComputeName"
@@ -114,10 +121,12 @@
             :policy="policy?.policyData"
             :support-multi-fraction-gpu="features.supportMultiFractionGpu"
             :cluster-id="modelValue.clusterId"
+            :project-id="gpuInventoryProjectId"
             :auto-scale-options="clusterConfig.autoScaleOptions"
             :support-tolerations="features.supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
@@ -131,6 +140,7 @@
           />
 
           <hybrid-data-source-section
+            v-if="showModelResources"
             :default-opened="dataSources.shouldOpenModelStoreSection"
             :workload-storage="modelValue.spec.storage"
             :policy-rules="policy?.policyData?.rules?.storage"
@@ -208,10 +218,12 @@
       "
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { useInferenceSummarySpec } from "../use-inference-summary-spec.composable";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 
 // components
@@ -262,6 +274,7 @@ import { useWorkloadStore } from "@/stores/workload.store";
 import { useWorkloadTemplateStore } from "@/stores/workload-template.store";
 
 // utils
+import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { scopeUtil } from "@/utils/scope.util";
 
 // validators
@@ -300,6 +313,7 @@ function applyItemModificationsAfterLoaded(
 export default defineComponent({
   name: "nim-inference-submit-form",
   components: {
+    ComputeSummaryLayout,
     TitleAndBackSection,
     WorkloadFormWrapper,
     WorkloadNameSection,
@@ -383,7 +397,19 @@ export default defineComponent({
       applyItemModificationsAfterLoaded: applyItemModificationsAfterLoaded,
     };
   },
+  setup(props) {
+    return { summarySpec: useInferenceSummarySpec(props) };
+  },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.modelValue, !!this.uiState.isWorkloadTemplate);
+    },
+    showModelResources(): boolean {
+      return (
+        !!this.uiState.isWorkloadTemplate ||
+        !!inferenceWorkloadUtil.getNimModelSelection(this.modelValue.spec, this.uiState.uiState.selectedModelSource).name
+      );
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },

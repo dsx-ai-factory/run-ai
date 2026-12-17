@@ -303,6 +303,20 @@ type WorkloadsAPI interface {
 	InternalEnrichOrgUnitRankingExecute(r ApiInternalEnrichOrgUnitRankingRequest) (*InternalEnrichOrgUnitRankingResponse, *http.Response, error)
 
 	/*
+		InternalGetManifestSnapshot Get the archived YAML configuration for a workload and queue count.
+
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param workloadId The  Universally Unique Identifier (UUID) of the workload.
+		@param updateCount Queue count assigned to the archived configuration.
+		@return ApiInternalGetManifestSnapshotRequest
+	*/
+	InternalGetManifestSnapshot(ctx context.Context, workloadId string, updateCount int64) ApiInternalGetManifestSnapshotRequest
+
+	// InternalGetManifestSnapshotExecute executes the request
+	//  @return ManifestSnapshotResponse
+	InternalGetManifestSnapshotExecute(r ApiInternalGetManifestSnapshotRequest) (*ManifestSnapshotResponse, *http.Response, error)
+
+	/*
 		InternalGetResourceClaimTemplateWorkloads List the workloads referencing a resource claim template (Internal API).
 
 		Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template.
@@ -3581,6 +3595,159 @@ func (a *WorkloadsAPIService) InternalEnrichOrgUnitRankingExecute(r ApiInternalE
 			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 500 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 503 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
+type ApiInternalGetManifestSnapshotRequest struct {
+	ctx         context.Context
+	ApiService  WorkloadsAPI
+	workloadId  string
+	updateCount int64
+}
+
+func (r ApiInternalGetManifestSnapshotRequest) Execute() (*ManifestSnapshotResponse, *http.Response, error) {
+	return r.ApiService.InternalGetManifestSnapshotExecute(r)
+}
+
+/*
+InternalGetManifestSnapshot Get the archived YAML configuration for a workload and queue count.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param workloadId The  Universally Unique Identifier (UUID) of the workload.
+	@param updateCount Queue count assigned to the archived configuration.
+	@return ApiInternalGetManifestSnapshotRequest
+*/
+func (a *WorkloadsAPIService) InternalGetManifestSnapshot(ctx context.Context, workloadId string, updateCount int64) ApiInternalGetManifestSnapshotRequest {
+	return ApiInternalGetManifestSnapshotRequest{
+		ApiService:  a,
+		ctx:         ctx,
+		workloadId:  workloadId,
+		updateCount: updateCount,
+	}
+}
+
+// Execute executes the request
+//  @return ManifestSnapshotResponse
+///////// RUNAI (remove isResponseFile filter on pointer)//////////
+func (a *WorkloadsAPIService) InternalGetManifestSnapshotExecute(r ApiInternalGetManifestSnapshotRequest) (*ManifestSnapshotResponse, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodGet
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *ManifestSnapshotResponse
+	)
+	///////////////////////////
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WorkloadsAPIService.InternalGetManifestSnapshot")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}"
+	localVarPath = strings.Replace(localVarPath, "{"+"workloadId"+"}", url.PathEscape(parameterValueToString(r.workloadId, "workloadId")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"updateCount"+"}", url.PathEscape(parameterValueToString(r.updateCount, "updateCount")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.updateCount < 1 {
+		return localVarReturnValue, nil, reportError("updateCount must be greater than 1")
+	}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 412 {
 			var v Error
 			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
 			if err != nil {

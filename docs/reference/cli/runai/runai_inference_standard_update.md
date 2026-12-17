@@ -36,7 +36,7 @@ runai inference update <workload-name> -p <project-name> --max-replicas=5 --min-
       --cpu-memory-limit string                    Maximum memory allowed (e.g. 1G, 500M).
       --cpu-memory-request string                  Amount of memory to request (e.g. 1G, 500M).
       --create-home-dir                            Create a temporary home directory for the container. Defaults to true when --run-as-user is set, false otherwise.
-      --environment stringArray                    Specifies the environment asset to use for the workload.
+      --environment string                         Specifies the environment asset to use for the workload.
       --device-label-key string                    Node label key for the GPU model. Required when selecting a model for a resource other than nvidia.com/gpu
   -e, --environment-variable stringArray           Set environment variables in the container. Format: --environment-variable name=value --environment-variable name-b=value-b.
       --exclude-node stringArray                   Nodes that will be excluded from use by the scheduler. Format: --exclude-node node-a --exclude-node node-b

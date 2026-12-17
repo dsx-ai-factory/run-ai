@@ -18,10 +18,10 @@
       <runai-form-wrapper
         ref="form"
         :form-state="{ draft, labelEdits }"
-        :prevent-leave="validating || submitting"
+        :prevent-leave="preventLeave"
         full-width
         greedy
-        @leave-page="emit('leave-approved')"
+        @leave-page="onLeave"
       >
         <runai-expansion-wrapper no-first-top-padding no-last-bottom-padding>
           <runai-expansion-item label="Cluster" default-opened disable-closing>
@@ -156,21 +156,25 @@
         <div class="creation-footer row justify-end">
           <runai-btn
             aid="create-node-pool-close"
-            :label="created ? 'Close' : 'Create node pool & close'"
             flat
             color="primary"
-            :loading="submitting && destination === ENodePoolFormDestination.Close"
-            :disable="busy"
+            :aria-busy="closing"
+            :disable="busy && !created"
             @click="close"
-          />
+          >
+            <q-spinner v-if="closing" size="18px" class="q-mr-sm" aria-hidden="true" />
+            {{ created ? "Close" : "Create node pool & close" }}
+          </runai-btn>
           <runai-btn
             aid="create-node-pool-continue"
-            label="Create node pool & continue"
             color="primary"
-            :loading="submitting && destination === ENodePoolFormDestination.Continue"
+            :aria-busy="continuing"
             :disable="busy"
             @click="submit(ENodePoolFormDestination.Continue)"
-          />
+          >
+            <q-spinner v-if="continuing" size="18px" class="q-mr-sm" aria-hidden="true" />
+            {{ retryDiscovery ? "Retry" : "Create node pool & continue" }}
+          </runai-btn>
         </div>
       </template>
       <template #right-sidebar>
@@ -221,39 +225,57 @@ const emit = defineEmits<{
   "busy-change": [busy: boolean];
   created: [pool: Nodepool, draft: INodePoolFormDraft, destination: ENodePoolFormDestination];
 }>();
-const { draft, pools, loading, poolLookupFailed, submitError, submitting, created, nameConflict, loadPools, create } =
-  useNodePoolForm(props.initialClusterId);
+const {
+  draft,
+  pools,
+  loading,
+  poolLookupFailed,
+  submitError,
+  submitting,
+  created,
+  nameConflict,
+  loadPools,
+  create,
+  cancelDiscovery,
+} = useNodePoolForm(props.initialClusterId);
 const clusterStore = useClusterStore();
 const nodePoolStore = useNodePoolStore();
 const $q = useQuasar();
 const form = ref<InstanceType<typeof RunaiFormWrapper>>();
 const nameConflictRule = computed(() => (nameConflict.value ? () => errorMessages.NAME_ALREADY_EXIST : () => true));
 const validating = ref(false);
-const destination = ref<ENodePoolFormDestination>(ENodePoolFormDestination.Continue);
+const retryDiscovery = ref(false);
+const destination = ref<ENodePoolFormDestination>();
+const closing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Close);
+const continuing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Continue);
 // Disabling a Quasar field clears its validation errors, so lock only once saving starts.
 const locked = computed(() => submitting.value || !!created.value);
 const busy = computed(() => validating.value || submitting.value || loading.value);
+// Discovery can continue after the pool has been saved. Only the save itself blocks leaving.
+const preventLeave = computed(() => validating.value || (submitting.value && !created.value));
+watch(preventLeave, (value) => emit("busy-change", value), { flush: "sync" });
 watch(
-  () => validating.value || submitting.value,
-  (value) => emit("busy-change", value),
-  { flush: "sync" },
+  created,
+  () => {
+    nodePoolStore.removeNodePoolsByClusterId(draft.clusterId);
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+  },
+  { once: true, flush: "sync" },
 );
 const topologySupport = useNodePoolTopologySupport(() => (created.value ?? draft).clusterId);
 const clusterName = computed(() => clusterStore.clusterList.find((c) => c.uuid === draft.clusterId)?.name);
 const { steps, activeStep, handleStepClick, markStepComplete } = useWizardLayout(
-  getNodePoolWizardSteps("identity", true),
+  getNodePoolWizardSteps(true),
   "identity",
 );
-watch(created, (pool) => {
-  if (pool) markStepComplete("identity");
-});
 const unsavedGuard = provideUnsavedChangesGuard();
 const initialDraft = deepCopy(draft);
 const unregisterGuard = unsavedGuard.registerStepGuard("identity", {
   isDirty: () => !!form.value?.isDirty,
   save: async () => {
-    await submit(ENodePoolFormDestination.Continue);
-    if (!created.value) throw new Error(errorMessages.NODE_POOL_SAVE_FAILED);
+    // The guard owns navigation. Only an explicit Continue needs to wait for node discovery.
+    if (!created.value && !(await submit())) throw new Error(errorMessages.NODE_POOL_SAVE_FAILED);
   },
   discard: () => {
     delete labelEdits.labelKey;
@@ -362,13 +384,33 @@ function uniqueLabel(value: string) {
 function uniqueName(value: string) {
   return !pools.value.some((p) => p.name === value) || errorMessages.NAME_ALREADY_EXIST;
 }
+let completed = false;
+let dismissWarning: (() => void) | undefined;
+function clearWarning() {
+  dismissWarning?.();
+  dismissWarning = undefined;
+}
+function completeCreation(pool: Nodepool, target?: ENodePoolFormDestination) {
+  if (completed) return;
+  completed = true;
+  cancelDiscovery();
+  clearWarning();
+  $q.notify(alertUtil.getSuccess(`Node pool ${draft.name} created`));
+  markStepComplete("identity");
+  if (target) emit("created", pool, deepCopy(draft), target);
+}
+function onLeave() {
+  // The header already handles navigation once the form approves leaving.
+  if (created.value) completeCreation(created.value);
+  emit("leave-approved");
+}
 function close() {
-  if (busy.value) return;
-  if (created.value) emit("created", created.value, deepCopy(draft), ENodePoolFormDestination.Close);
+  if (created.value) completeCreation(created.value, ENodePoolFormDestination.Close);
   else void submit(ENodePoolFormDestination.Close);
 }
-async function submit(target: ENodePoolFormDestination) {
-  if (busy.value) return;
+async function submit(target?: ENodePoolFormDestination) {
+  if (busy.value || completed) return;
+  clearWarning();
   destination.value = target;
   if (!created.value) {
     validating.value = true;
@@ -384,23 +426,32 @@ async function submit(target: ENodePoolFormDestination) {
     }
     if (!valid) return;
   }
-  const result = await create();
-  if (created.value) {
-    nodePoolStore.removeNodePoolsByClusterId(draft.clusterId);
-    form.value?.initFirstState();
-    form.value?.updateDirtyState();
-  }
+  const result = await create({ waitForDiscovery: target === ENodePoolFormDestination.Continue });
+  if (!form.value || completed) return;
   if (!result) {
-    if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
+    if (created.value) {
+      retryDiscovery.value = true;
+      dismissWarning = $q.notify(
+        alertUtil.getWarning(
+          `Node pool ${draft.name} was created, but its nodes couldn't be confirmed. Retry or close.`,
+        ),
+      );
+    } else if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
     return;
   }
-  $q.notify(alertUtil.getSuccess(`Node pool ${draft.name} created`));
-  emit("created", result, deepCopy(draft), target);
+  completeCreation(result, target);
+  return true;
 }
 </script>
 <style scoped lang="scss">
 .node-pool-edit-form-v2 {
-  padding: 0 20px 26px;
+  padding-bottom: 26px;
+}
+.node-pool-edit-form-v2 :deep(.wizard-step-item) {
+  padding-block: 7px;
+}
+.node-pool-edit-form-v2 :deep(.wizard-step-title) {
+  white-space: nowrap;
 }
 .cluster-field {
   max-width: 655px;
@@ -415,6 +466,10 @@ async function submit(target: ENodePoolFormDestination) {
 .label-field {
   max-width: 380px;
   margin-top: 26px;
+}
+.creation-footer :deep(.runai-btn[aria-busy="true"]) {
+  // Quasar sets disabled opacity with !important. Keep the active spinner and label at full contrast.
+  opacity: 1 !important;
 }
 .creation-footer {
   gap: 16px;

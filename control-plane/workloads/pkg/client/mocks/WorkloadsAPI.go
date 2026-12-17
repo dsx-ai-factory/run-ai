@@ -2172,6 +2172,139 @@ func (_c *WorkloadsAPI_InternalEnrichOrgUnitRankingExecute_Call) RunAndReturn(ru
 	return _c
 }
 
+// InternalGetManifestSnapshot provides a mock function for the type WorkloadsAPI
+func (_mock *WorkloadsAPI) InternalGetManifestSnapshot(ctx context.Context, workloadId string, updateCount int64) openapi.ApiInternalGetManifestSnapshotRequest {
+	ret := _mock.Called(ctx, workloadId, updateCount)
+
+	if len(ret) == 0 {
+		panic("no return value specified for InternalGetManifestSnapshot")
+	}
+
+	var r0 openapi.ApiInternalGetManifestSnapshotRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) openapi.ApiInternalGetManifestSnapshotRequest); ok {
+		r0 = returnFunc(ctx, workloadId, updateCount)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiInternalGetManifestSnapshotRequest)
+	}
+	return r0
+}
+
+// WorkloadsAPI_InternalGetManifestSnapshot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InternalGetManifestSnapshot'
+type WorkloadsAPI_InternalGetManifestSnapshot_Call struct {
+	*mock.Call
+}
+
+// InternalGetManifestSnapshot is a helper method to define mock.On call
+//   - ctx context.Context
+//   - workloadId string
+//   - updateCount int64
+func (_e *WorkloadsAPI_Expecter) InternalGetManifestSnapshot(ctx any, workloadId any, updateCount any) *WorkloadsAPI_InternalGetManifestSnapshot_Call {
+	return &WorkloadsAPI_InternalGetManifestSnapshot_Call{Call: _e.mock.On("InternalGetManifestSnapshot", ctx, workloadId, updateCount)}
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshot_Call) Run(run func(ctx context.Context, workloadId string, updateCount int64)) *WorkloadsAPI_InternalGetManifestSnapshot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshot_Call) Return(apiInternalGetManifestSnapshotRequest openapi.ApiInternalGetManifestSnapshotRequest) *WorkloadsAPI_InternalGetManifestSnapshot_Call {
+	_c.Call.Return(apiInternalGetManifestSnapshotRequest)
+	return _c
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshot_Call) RunAndReturn(run func(ctx context.Context, workloadId string, updateCount int64) openapi.ApiInternalGetManifestSnapshotRequest) *WorkloadsAPI_InternalGetManifestSnapshot_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// InternalGetManifestSnapshotExecute provides a mock function for the type WorkloadsAPI
+func (_mock *WorkloadsAPI) InternalGetManifestSnapshotExecute(r openapi.ApiInternalGetManifestSnapshotRequest) (*openapi.ManifestSnapshotResponse, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for InternalGetManifestSnapshotExecute")
+	}
+
+	var r0 *openapi.ManifestSnapshotResponse
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiInternalGetManifestSnapshotRequest) (*openapi.ManifestSnapshotResponse, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiInternalGetManifestSnapshotRequest) *openapi.ManifestSnapshotResponse); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.ManifestSnapshotResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiInternalGetManifestSnapshotRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiInternalGetManifestSnapshotRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// WorkloadsAPI_InternalGetManifestSnapshotExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InternalGetManifestSnapshotExecute'
+type WorkloadsAPI_InternalGetManifestSnapshotExecute_Call struct {
+	*mock.Call
+}
+
+// InternalGetManifestSnapshotExecute is a helper method to define mock.On call
+//   - r openapi.ApiInternalGetManifestSnapshotRequest
+func (_e *WorkloadsAPI_Expecter) InternalGetManifestSnapshotExecute(r any) *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call {
+	return &WorkloadsAPI_InternalGetManifestSnapshotExecute_Call{Call: _e.mock.On("InternalGetManifestSnapshotExecute", r)}
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call) Run(run func(r openapi.ApiInternalGetManifestSnapshotRequest)) *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiInternalGetManifestSnapshotRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiInternalGetManifestSnapshotRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call) Return(manifestSnapshotResponse *openapi.ManifestSnapshotResponse, response *http.Response, err error) *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call {
+	_c.Call.Return(manifestSnapshotResponse, response, err)
+	return _c
+}
+
+func (_c *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call) RunAndReturn(run func(r openapi.ApiInternalGetManifestSnapshotRequest) (*openapi.ManifestSnapshotResponse, *http.Response, error)) *WorkloadsAPI_InternalGetManifestSnapshotExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // InternalGetResourceClaimTemplateWorkloads provides a mock function for the type WorkloadsAPI
 func (_mock *WorkloadsAPI) InternalGetResourceClaimTemplateWorkloads(ctx context.Context) openapi.ApiInternalGetResourceClaimTemplateWorkloadsRequest {
 	ret := _mock.Called(ctx)

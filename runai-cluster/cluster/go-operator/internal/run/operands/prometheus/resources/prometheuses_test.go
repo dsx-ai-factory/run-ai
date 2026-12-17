@@ -666,6 +666,32 @@ var _ = Describe("Prometheuses", func() {
 			Expect(string(objJSON)).To(Equal(string(expectedJSON)), caseName)
 		})
 	}
+
+	It("does not carry over the RunaiConfig owner reference of a Prometheus created before 2.22, keeping other owners", func() {
+		var runaiConfig *runv1.RunaiConfig
+		for _, caseDetails := range cases {
+			runaiConfig = caseDetails.runaiConfig
+			break
+		}
+
+		Expect(k8sReader.Create(ctx, &monitoringv1.Prometheus{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "runai",
+				Namespace: "runai",
+				OwnerReferences: []metav1.OwnerReference{
+					{APIVersion: runv1.GroupVersion.String(), Kind: runv1.RunaiConfigKind, Name: "runai", UID: "config-uid"},
+					{APIVersion: "example.com/v1", Kind: "Other", Name: "other", UID: "other-uid"},
+				},
+			},
+		})).To(Succeed())
+
+		obj, err := NewPrometheusResource("prometheus", k8sReader, runaiConfig).Object(ctx)
+		Expect(err).ToNot(HaveOccurred())
+
+		owners := obj.GetOwnerReferences()
+		Expect(owners).To(HaveLen(1))
+		Expect(owners[0].Kind).To(Equal("Other"))
+	})
 })
 
 var _ = Describe("shouldEnableOTLPReceiver", func() {

@@ -219,7 +219,7 @@ describe("CpuQuotaStep", () => {
     // parentLimit is 2 (parentResources)
     // Message uses <br> as separator between parts
     const expectedMessage =
-      "Recommended: From 0.50 to 2.<br> Non-preemptive workload usage: 0.50 cores.<br> Department's quota: 2 cores";
+      "Recommended: From 0.50 to 2.<br> Non-preemptible workload usage: 0.50 cores.<br> Department's quota: 2 cores";
 
     // Ensure state is default (input 1 is between 0.5 and 2)
     expect(wrapper.findComponent(CpuQuotaInput).props("state")).toBe(EQuotaInputState.Default);
@@ -256,7 +256,7 @@ describe("CpuQuotaStep", () => {
     await nextTick();
 
     // allocatedNonPreemptible is 0.5 (from mockProject.status.nodePoolQuotaStatuses)
-    const expectedMessage = "Non-preemptive workload usage: 0.50 cores";
+    const expectedMessage = "Non-preemptible workload usage: 0.50 cores";
 
     expect(wrapper.findComponent(CpuQuotaInput).props("message")).toBe(expectedMessage);
   });
@@ -400,7 +400,7 @@ describe("CpuQuotaStep - Department Context", () => {
 
     expect(wrapper.findComponent(CpuQuotaInput).props("state")).toBe(EQuotaInputState.Warning);
     expect(wrapper.findComponent(CpuQuotaInput).props("message")).toContain(
-      "less than the usage by non-preemptive workloads",
+      "less than the usage by non-preemptible workloads",
     );
   });
 
@@ -432,7 +432,7 @@ describe("CpuQuotaStep - Department Context", () => {
     // Should use the new instructive text format for departments
     // allocatedNonPreemptible = 1 core, nodePoolTotal = 10 cores
     expect(wrapper.findComponent(CpuQuotaInput).props("message")).toContain("Recommended: From 1 to 10");
-    expect(wrapper.findComponent(CpuQuotaInput).props("message")).toContain("Non-preemptive workload usage: 1 core");
+    expect(wrapper.findComponent(CpuQuotaInput).props("message")).toContain("Non-preemptible workload usage: 1 core");
     expect(wrapper.findComponent(CpuQuotaInput).props("message")).toContain("Node pool's total: 10 cores");
   });
 
@@ -456,6 +456,6 @@ describe("CpuQuotaStep - Department Context", () => {
     await nextTick();
 
     // allocatedNonPreemptible = 1 core
-    expect(wrapper.findComponent(CpuQuotaInput).props("message")).toBe("Non-preemptive workload usage: 1 core");
+    expect(wrapper.findComponent(CpuQuotaInput).props("message")).toBe("Non-preemptible workload usage: 1 core");
   });
 });

@@ -13,6 +13,7 @@ vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
     getNodepools: vi.fn(),
     createNodepool: vi.fn(),
+    getNodepool: vi.fn(),
   },
 }));
 beforeEach(() => {
@@ -30,10 +31,110 @@ function setup() {
 afterEach(() => {
   scopes.forEach((s) => s.stop());
   scopes.length = 0;
+  vi.useRealTimers();
   vi.resetAllMocks();
   vi.restoreAllMocks();
 });
 describe("node pool creation", () => {
+  async function newPool() {
+    vi.useFakeTimers();
+    const state = setup();
+    state.draft.clusterId = "cluster";
+    await flushPromises();
+    vi.mocked(clusterService.createNodepool).mockResolvedValue({ id: "123", phase: "Creating" } as never);
+    return state;
+  }
+  it("waits through transient lookup errors, missing nodes and provisional zero without resubmitting", async () => {
+    const state = await newPool();
+    const read = vi.mocked(clusterService.getNodepool);
+    read
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ phase: "Creating", status: { nodes: [] } } as never)
+      .mockResolvedValueOnce({ phase: "Creating", status: { nodes: ["partial"] } } as never)
+      .mockResolvedValueOnce({ phase: "Ready", status: { nodes: [] } } as never)
+      .mockResolvedValueOnce({ phase: "Ready", status: { nodes: ["a"] }, id: "123" } as never);
+    const pending = state.create({ waitForDiscovery: true });
+    await vi.advanceTimersByTimeAsync(6500);
+    expect(state.submitting.value).toBe(true);
+    expect(read).toHaveBeenCalledWith("123");
+    expect(await state.create()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await pending).toMatchObject({ phase: "Ready" });
+    expect(state.submitting.value).toBe(false);
+    expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("accepts a confirmed empty pool without waiting for a GPU", async () => {
+    const state = await newPool();
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({ phase: "Empty", id: "123" } as never);
+    expect(await state.create({ waitForDiscovery: true })).toMatchObject({ phase: "Empty" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("does not wait for inventory on Create and close", async () => {
+    const state = await newPool();
+    expect(await state.create()).toMatchObject({ phase: "Creating" });
+    expect(clusterService.getNodepool).not.toHaveBeenCalled();
+  });
+  it("bounds a stalled read and retries the saved ID without a second POST or a stale result", async () => {
+    const state = await newPool();
+    let resolveLate!: (value: never) => void;
+    const read = vi.mocked(clusterService.getNodepool);
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLate = resolve;
+        }),
+    );
+    const pending = state.create({ waitForDiscovery: true });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(await pending).toBeUndefined();
+    expect(state.submitting.value).toBe(false);
+    expect(state.created.value?.id).toBe("123");
+    read.mockResolvedValueOnce({ id: "123", phase: "Ready", gpuTypes: [{ totalDevices: 4 }] } as never);
+    expect(await state.create({ waitForDiscovery: true })).toMatchObject({ phase: "Ready" });
+    resolveLate({ phase: "Creating" } as never);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+  });
+  it.each(["Creating", "Empty"])("keeps the saved pool when the read returns %s after Close", async (phase) => {
+    const state = await newPool();
+    let resolveLate!: (value: never) => void;
+    const read = vi.mocked(clusterService.getNodepool);
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLate = resolve;
+        }),
+    );
+    const pending = state.create({ waitForDiscovery: true });
+    await flushPromises();
+    expect(read).toHaveBeenCalledWith("123");
+    expect(state.submitting.value).toBe(true);
+    const saved = state.created.value;
+    expect(saved).toMatchObject({ id: "123", phase: "Creating" });
+    state.cancelDiscovery();
+    expect(await pending).toBeUndefined();
+    expect(state.submitting.value).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+
+    resolveLate({ id: "123", phase } as never);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(state.created.value).toBe(saved);
+    expect(await state.create()).toBe(saved);
+    expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("cancels discovery on disposal", async () => {
+    const state = await newPool();
+    vi.mocked(clusterService.getNodepool).mockResolvedValue({ phase: "Creating" } as never);
+    const pending = state.create({ waitForDiscovery: true });
+    await vi.advanceTimersByTimeAsync(100);
+    scopes[0].stop();
+    expect(await pending).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("refreshes names after the backend rejects a duplicate as a server error and clears the conflict for another cluster", async () => {
     const state = setup();
     state.draft.clusterId = "cluster-a";

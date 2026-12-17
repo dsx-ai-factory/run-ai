@@ -17,13 +17,13 @@
       @close="choseStay"
       :on-enter-callback="choseStay"
     >
-      <template #header> Leave This Page? </template>
+      <template #header> Leave this page? </template>
 
       <template #body> You have unsaved changes. If you leave, you will lose your changes. </template>
 
       <template #footer>
         <q-btn label="Leave" aid="leave-page-modal-cancel-btn" flat color="primary" @click="choseLeave" />
-        <q-btn label="Stay On Page" aid="leave-page-modal-stay-btn" color="primary" type="submit" @click="choseStay" />
+        <q-btn label="Stay on page" aid="leave-page-modal-stay-btn" color="primary" type="submit" @click="choseStay" />
       </template>
     </runai-base-dialog>
   </section>

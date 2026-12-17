@@ -2,9 +2,8 @@
 
 A static Go executable and container artifact owned by the **viper Team** (see
 [artifact metadata](artifact-metadata.json)). It provides the workflow wrapper's
-image build, delivery and configuration infrastructure. Normal execution prints
-hello with the platform and Go version, then exits successfully; supplied
-application commands are ignored.
+image build, delivery and configuration infrastructure. It runs the supplied
+application command as a child process and exits with the command's exit code.
 
 ## Contents
 
@@ -18,21 +17,37 @@ application commands are ignored.
 
 ## Overview
 
-The executable has two modes: print hello, or copy itself to a supplied
-location with `--install <destination>`. The installer creates the destination's
+The executable installs itself with `--install <destination>`, or runs an
+application supplied as `-- <command> <args...>`. The installer creates the destination's
 parent directory and makes the installed file executable with mode `0755`,
 including when it replaces an existing file.
 
-There is no application execution, supervision, synchronization barrier, retry
-handling, exit-code mapping or S3 logic. Image configuration and reporting do not
-install the wrapper into workloads or change workflow commands or pods.
+Native workflow submission installs the cluster-reported wrapper into each
+application task's shared volume and invokes it with the task's command and
+arguments. The wrapper runs the application as a child process with the same
+standard streams, environment and working directory, and keeps running until the
+application ends. Like Argo's emissary, it runs the application in a process
+group of its own, catches every signal and forwards each one, except `SIGCHLD`
+and `SIGURG`, to the application's group. Under a terminal, the application
+stays in the wrapper's group, which gets each signal directly.
+
+The wrapper maps the application's exit code to an action: `COMPLETE` for 0 or
+a code in `--complete`, `RESCHEDULE` for a code in `--reschedule`, and `FAIL`
+for any other code. A stop signal (`SIGTERM`, `SIGINT`, `SIGHUP` or `SIGQUIT`)
+received while the application runs makes the action `RESCHEDULE`, whatever the
+exit code. With `--exit-markers-dir`, the wrapper writes its exit markers to
+that folder: `<code>:<action>` to `exit-code`, and an empty `dont-reschedule`
+for every action but `RESCHEDULE`.
+It exits with the application's exit code on `FAIL`, and with 0 otherwise. The
+exit code is 128 plus the signal number when a signal killed the application.
+It implements no synchronization barrier or S3 logic.
 
 ## Repository layout
 
 ```text
 workflow-wrapper/
 ├── cmd/
-│   ├── main.go                 # Hello-world executable and installer
+│   ├── main.go                 # Installer and application runner
 │   └── main_test.go            # Installer and command-line tests
 ├── bin/                       # Generated Linux binaries; ignored by Git
 ├── licenses/                  # Apache and Go license notices
@@ -106,9 +121,12 @@ does not change the normal CI publishing destination.
 
 Installer tests compare the copied executable's contents and permissions for
 both a new destination and an existing non-executable file. Process tests check
-the greeting, successful exit without executing supplied application commands,
-and invalid installer arguments. These tests need no Kubernetes cluster or
-backing services.
+the greeting without a command, application output and arguments, exit status,
+an application killed by a signal, the actions and exit markers of exit codes,
+signals forwarded from the wrapper's process group, a stop signal as
+`RESCHEDULE`, an application that signals its own group, inherited environment
+and working directory, and invalid options and installer arguments. These tests
+need no Kubernetes cluster or backing services.
 
 The normal service checks are:
 
@@ -128,8 +146,9 @@ file. Its command-line interface is:
 
 | Invocation | Behavior |
 | --- | --- |
-| No arguments, or arguments other than the installer mode | Print hello with the platform and Go version, then exit with code 0. Application commands are ignored. |
-| `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. Invalid arguments or installation errors exit with code 1. |
+| No arguments | Print hello with the platform and Go version, then exit with code 0. |
+| `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. Lookup or start errors are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
+| `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 
 ### Deployment image contract
 
@@ -160,22 +179,31 @@ are preserved; an older cluster that does not report the image leaves it empty,
 without a control-plane image fallback. No database migration is required because
 reported configuration is stored in the existing JSONB status.
 
-Current workflow composition does not call this getter or add wrapper init
-containers. The reported image is available for the future task installer;
-this change establishes its image-selection contract only.
+Native workflow composition uses this getter for a `runai-init` container in
+each application task. It copies the wrapper into an `emptyDir` mounted at
+`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with the
+task's `successExitCodes` as `--complete`, its `retry.onExitCodes` as
+`--reschedule`, `--exit-markers-dir /runai`, `--`, the original command and its
+arguments. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
+read the exit markers, and a single-task group with a `retry.limit` above 0
+retries its task with `retryPolicy: OnError`. The installer runs as the image's
+non-root user, since the `emptyDir` is writable by all users; the application's
+configured security context is preserved.
+Submission returns 503 if the cluster has not reported a wrapper image. There
+is no control-plane image fallback.
 
 The shared `common.Image` type also exposes `pullPolicy` in the CRD. As with
 git-sync and the S3 filesystem image, this reporting path carries only the image
 reference; it does not propagate `pullPolicy` to the control-plane composer.
 The CRD field alone therefore does not provide a workflow pull-policy override.
 
-Configuring or reporting this field does not enable injection or change submitted
-workflows. The workflow injector is intentionally not connected yet; when added,
-it must consume this per-cluster configuration. There is no separate workflow
-image setting for users and no runtime dependency on an image inventory file.
-The installer interface is `--install <destination>`. Normal execution only
-prints hello; application execution, coordination and storage behavior remain
-future work.
+The native API requires an explicit application command. Generic YAML submission
+is unchanged and must supply its own wrapper configuration if desired. Existing
+workflow image pull secrets also apply to the init container; no registry
+credentials are copied automatically. The cluster-reported image must contain
+the command-handover implementation. The composer passes
+`--require-command-handover` to the installer so older hello-world images fail
+initialization instead of reporting success without running the application.
 
 ## CI integration
 

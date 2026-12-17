@@ -92,6 +92,7 @@ Class | Method | HTTP request | Description
 *WorkloadsV2API* | [**DeleteWorkloadV2**](docs/WorkloadsV2API.md#deleteworkloadv2) | **Delete** /api/v2/workloads/{WorkloadV2Id} | Delete a workload.
 *WorkloadsV2API* | [**GetWorkloadV2ById**](docs/WorkloadsV2API.md#getworkloadv2byid) | **Get** /api/v2/workloads/{WorkloadV2Id} | Get a specific workload.
 *WorkloadsV2API* | [**GetWorkloadV2Updates**](docs/WorkloadsV2API.md#getworkloadv2updates) | **Post** /api/v2/workloads/updates | Get workload updates for agent polling + report issues with previous updates
+*WorkloadsV2API* | [**ReportWorkloadV2UpdateResults**](docs/WorkloadsV2API.md#reportworkloadv2updateresults) | **Post** /internal/v2/workloads/update-results | Report WorkloadRunner update results for a cluster.
 *WorkloadsV2API* | [**SetWorkloadRunState**](docs/WorkloadsV2API.md#setworkloadrunstate) | **Patch** /api/v2/workloads/{WorkloadV2Id}/runState | Set the run state of a workload.
 *WorkloadsV2API* | [**UpdateWorkloadInternal**](docs/WorkloadsV2API.md#updateworkloadinternal) | **Put** /internal/v2/workloads/{WorkloadV2Id} | Update a workload created through the internal v1-to-v2 conversion endpoint.
 *WorkloadsV2API* | [**UpdateWorkloadV2**](docs/WorkloadsV2API.md#updateworkloadv2) | **Put** /api/v2/workloads/{WorkloadV2Id} | Update workload spec.
@@ -131,6 +132,10 @@ Class | Method | HTTP request | Description
  - [ImagePullPolicy](docs/ImagePullPolicy.md)
  - [ImagePullSecret](docs/ImagePullSecret.md)
  - [Label](docs/Label.md)
+ - [LoadAwareRouting](docs/LoadAwareRouting.md)
+ - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
+ - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
+ - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [MnnvlMode](docs/MnnvlMode.md)
  - [NIMServiceMetadataCreateParams](docs/NIMServiceMetadataCreateParams.md)
  - [NetworkingEndpoint](docs/NetworkingEndpoint.md)
@@ -176,7 +181,14 @@ Class | Method | HTTP request | Description
  - [Toleration](docs/Toleration.md)
  - [TolerationEffect](docs/TolerationEffect.md)
  - [TolerationOperator](docs/TolerationOperator.md)
+ - [WorkloadConfigurationSnapshot](docs/WorkloadConfigurationSnapshot.md)
  - [WorkloadRunStateRequest](docs/WorkloadRunStateRequest.md)
+ - [WorkloadUpdateInfo](docs/WorkloadUpdateInfo.md)
+ - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
+ - [WorkloadUpdateReportEntry](docs/WorkloadUpdateReportEntry.md)
+ - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
+ - [WorkloadUpdateState](docs/WorkloadUpdateState.md)
+ - [WorkloadUpdateStatus](docs/WorkloadUpdateStatus.md)
  - [WorkloadV2](docs/WorkloadV2.md)
  - [WorkloadV2Configuration](docs/WorkloadV2Configuration.md)
  - [WorkloadV2ConfigurationInferenceRouting](docs/WorkloadV2ConfigurationInferenceRouting.md)
