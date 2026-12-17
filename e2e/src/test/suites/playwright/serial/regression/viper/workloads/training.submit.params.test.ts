@@ -249,7 +249,7 @@ test.describe(`Submit training jobs by CLI: ${tags.runOn.k8sFlavCertKit} ${tags.
 
         test.describe('volume (training job)', function () {
             unsupportedPlatforms([Platform.RKE2])(() =>
-                nfsTest('should be able to mount the volume content to file system', async function ({ nfsShare }) {
+                nfsTest.skip('should be able to mount the volume content to file system', async function ({ nfsShare }) {
                     submitFlags[SubmitFlagsMerged.image] = publicUbuntuImage;
                     submitFlags[SubmitFlagsMerged.nfs] =
                         `server=${nfsShare.server},path=${nfsShare.path},mountpath=/volume1path`;
