@@ -7,6 +7,7 @@ package parsers_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -29,15 +30,19 @@ import (
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	sdkkaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakerunaiclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	corev1 "k8s.io/api/core/v1"
+	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 
 	auth_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	clustersvcswagger "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -942,6 +947,187 @@ var _ = Describe("Parsers", Ordered, func() {
 			gpuInfo := parsedNodeInfo.GpuInfo.Get()
 			Expect(gpuInfo.GpuType).To(Equal(testGpuTypeA100))
 			Expect(gpuInfo.GpuCount).To(BeEquivalentTo(2))
+		})
+
+		Context("GPU info of a node without GPU Feature Discovery labels", func() {
+			gib := int64(1024 * 1024 * 1024)
+
+			gpuDevice := func(name, deviceType, product, memory string) resourcev1.Device {
+				return resourcev1.Device{
+					Name: name,
+					Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
+						"type":        {StringValue: ptr.To(deviceType)},
+						"productName": {StringValue: ptr.To(product)},
+					},
+					Capacity: map[resourcev1.QualifiedName]resourcev1.DeviceCapacity{
+						"memory": {Value: resource.MustParse(memory)},
+					},
+				}
+			}
+			t4 := func(name string) resourcev1.Device { return gpuDevice(name, "gpu", "Tesla T4", "15Gi") }
+
+			slice := func(name, nodeName, driver string, devices ...resourcev1.Device) *resourcev1.ResourceSlice {
+				return &resourcev1.ResourceSlice{
+					ObjectMeta: metav1.ObjectMeta{Name: name},
+					Spec: resourcev1.ResourceSliceSpec{
+						Driver:   driver,
+						NodeName: ptr.To(nodeName),
+						Pool:     resourcev1.ResourcePool{Name: nodeName, Generation: 1, ResourceSliceCount: 1},
+						Devices:  devices,
+					},
+				}
+			}
+
+			// A fresh builder: the suite's one already went through NewFakeCachedClient, which
+			// registers indexes that cannot be registered twice.
+			parserWithSlices := func(slices ...*resourcev1.ResourceSlice) {
+				builder := fakerunaiclient.NewClientBuilder().WithScheme(scheme)
+				for _, resourceSlice := range slices {
+					builder = builder.WithObjects(resourceSlice)
+				}
+				fakeCachedClient = fakecachedclient.NewFakeCachedClient(builder)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			}
+
+			BeforeEach(func() {
+				node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+				node.Labels[config.Config().NvidiaGPULabel] = "true"
+			})
+
+			It("reads the type, count and memory from the node's ResourceSlices", func() {
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0"), t4("gpu-1")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo).ToNot(BeNil())
+				Expect(gpuInfo.GpuType).To(Equal("Tesla-T4"))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(2))
+				Expect(*gpuInfo.GpuMemoryBytes).To(BeEquivalentTo(15 * gib))
+			})
+
+			It("reports the GPU type in the same form as the GFD label", func() {
+				node.Labels[parsers.NvidiaGpuTypeLabelKey] = "Tesla-T4"
+				fromLabel := parsers.NewNodeParser(fakecachedclient.NewFakeCachedClient(
+					fakerunaiclient.NewClientBuilder().WithScheme(scheme))).ParseNodeToServerScheme(node).GpuInfo.Get()
+				delete(node.Labels, parsers.NvidiaGpuTypeLabelKey)
+
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0")))
+				fromSlices := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(fromSlices.GpuType).To(Equal(fromLabel.GpuType))
+			})
+
+			It("prefers the GFD labels over the ResourceSlices", func() {
+				node.Labels[parsers.NvidiaGpuTypeLabelKey] = testGpuTypeA100
+				node.Labels[parsers.NvidiaGpuCountLabelKey] = "4"
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo.GpuType).To(Equal(testGpuTypeA100))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(4))
+			})
+
+			It("prefers the AMD labels over the ResourceSlices", func() {
+				node.Labels[parsers.AmdGpuTypeLabelPrefix+"VI"] = "2"
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(2))
+				Expect(gpuInfo.GpuType).ToNot(Equal("Tesla-T4"))
+			})
+
+			It("reports no GPU info for a node with no GPU labels and no slices", func() {
+				parserWithSlices()
+
+				parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+
+				Expect(parsedNodeInfo.GpuInfo.IsSet()).To(BeFalse())
+				Expect(parsedNodeInfo.Taints).To(HaveLen(1))
+			})
+
+			It("does not read the slices of a node that is not an NVIDIA GPU node", func() {
+				delete(node.Labels, config.Config().NvidiaGPULabel)
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0")))
+
+				Expect(nodeParser.ParseNodeToServerScheme(node).GpuInfo.IsSet()).To(BeFalse())
+			})
+
+			It("ignores the slices of other nodes", func() {
+				parserWithSlices(slice("s", "another-node", "gpu.nvidia.com", t4("gpu-0")))
+
+				Expect(nodeParser.ParseNodeToServerScheme(node).GpuInfo.IsSet()).To(BeFalse())
+			})
+
+			It("ignores the slices of other DRA drivers", func() {
+				parserWithSlices(slice("s", node.Name, "example.com", t4("gpu-0")))
+
+				Expect(nodeParser.ParseNodeToServerScheme(node).GpuInfo.IsSet()).To(BeFalse())
+			})
+
+			It("does not count MIG devices as GPUs", func() {
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", gpuDevice("mig-0", "mig", "Tesla T4", "5Gi")))
+
+				Expect(nodeParser.ParseNodeToServerScheme(node).GpuInfo.IsSet()).To(BeFalse())
+			})
+
+			It("reports one GPU model of a mixed node, with its own count and memory", func() {
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com",
+					gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-1"), t4("gpu-2")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo.GpuType).To(Equal("Tesla-T4"))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(2))
+				Expect(*gpuInfo.GpuMemoryBytes).To(BeEquivalentTo(15 * gib))
+			})
+
+			It("falls back to the slices when an AMD label key is malformed", func() {
+				node.Labels[parsers.AmdGpuTypeLabelPrefix+parsers.AmdGpuTypeLabelPrefix+"X"] = "1"
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", t4("gpu-0")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo).ToNot(BeNil())
+				Expect(gpuInfo.GpuType).To(Equal("Tesla-T4"))
+			})
+
+			It("still parses the node when the ResourceSlices cannot be listed", func() {
+				builder := fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithInterceptorFuncs(interceptor.Funcs{
+					List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+						if _, isSlices := list.(*resourcev1.ResourceSliceList); isSlices {
+							return errors.New("cache is not ready")
+						}
+						return c.List(ctx, list, opts...)
+					},
+				})
+				nodeParser = parsers.NewNodeParser(fakecachedclient.NewFakeCachedClient(builder))
+
+				parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+
+				Expect(parsedNodeInfo.GpuInfo.IsSet()).To(BeFalse())
+				Expect(parsedNodeInfo.Taints).To(HaveLen(1))
+			})
+
+			It("gives each node of a full sync its own slices", func() {
+				secondNode := node.DeepCopy()
+				secondNode.Name = "second-gpu-node"
+				cpuNode := node.DeepCopy()
+				cpuNode.Name = "cpu-node"
+				delete(cpuNode.Labels, config.Config().NvidiaGPULabel)
+				parserWithSlices(
+					slice("first", node.Name, "gpu.nvidia.com", t4("gpu-0")),
+					slice("cpu", cpuNode.Name, "gpu.nvidia.com", t4("gpu-0")),
+					slice("second", secondNode.Name, "gpu.nvidia.com", t4("gpu-0"), t4("gpu-1"), t4("gpu-2")))
+
+				_, nodesToSync := nodeParser.ParseNodesToServerScheme([]corev1.Node{*node, *secondNode, *cpuNode})
+
+				Expect(nodesToSync).To(HaveLen(3))
+				Expect(nodesToSync[0].NodeInfo.GpuInfo.Get().GpuCount).To(BeEquivalentTo(1))
+				Expect(nodesToSync[1].NodeInfo.GpuInfo.Get().GpuCount).To(BeEquivalentTo(3))
+				Expect(nodesToSync[2].NodeInfo.GpuInfo.IsSet()).To(BeFalse())
+			})
 		})
 
 		It("Parse Node To Update Info Request - Nvidia Gpu without count", func() {
