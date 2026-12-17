@@ -87,7 +87,12 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	if err != nil {
 		return fmt.Errorf("failed listing pods of workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
 	}
-	h.recordEvictions(ctx, object, argoWorkflow, pods)
+	if annotations, err := h.recordEvictions(ctx, object, pods); err != nil {
+		// the delete event of an evicted pod records its eviction again
+		log.Warn().Msgf("failed recording evictions: %s", err.Error())
+	} else if annotations != nil {
+		argoWorkflow.Annotations = annotations
+	}
 	setActivePodsAsRequested(pods, externalWorkload)
 	h.setRunaiWorkflowStatus(ctx, argoWorkflow, pods, externalWorkload)
 
@@ -105,15 +110,27 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	return nil
 }
 
+// HandleDeletedOwnedObject records the eviction of a Run:ai workflow's pod from the pod's last state, which still has
+// the scheduler's mark. A pod that is gone before any reconcile of its Workflow lists it is seen only here.
+func (h *ArgoWorkflowTopOwnerHandler) HandleDeletedOwnedObject(ctx context.Context, topOwner client.Object,
+	deletedObject client.Object) error {
+	pod, ok := deletedObject.(*corev1.Pod)
+	if !ok {
+		return nil
+	}
+	_, err := h.recordEvictions(ctx, topOwner, []corev1.Pod{*pod})
+	return err
+}
+
 // recordEvictions adds to the evictions annotation of a Run:ai workflow's Workflow the scheduler's message for each of
 // its pods that the scheduler evicted, since the scheduler deletes such a pod right after marking it, and Argo keeps
-// nothing of the mark. The patch carries the Workflow's resourceVersion, so that a Workflow read from a stale cache
-// can't drop a recorded eviction. Argo keeps updating the Workflow, so a conflict reads the Workflow again and merges
-// the evictions into it, rather than leaving them to the next reconcile, which won't find a pod that is gone by then.
+// nothing of the mark. It returns the Workflow's annotations with the evictions, or nil when it added none. The patch
+// carries the Workflow's resourceVersion, so that a Workflow read from a stale cache can't drop a recorded eviction.
+// Argo keeps updating the Workflow, so a conflict reads the Workflow again and merges the evictions into it.
 func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, object client.Object,
-	argoWorkflow *workflow.Workflow, pods []corev1.Pod) {
-	if argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
-		return
+	pods []corev1.Pod) (map[string]string, error) {
+	if object.GetLabels()[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
+		return nil, nil
 	}
 	evicted := map[string]string{}
 	for i := range pods {
@@ -123,28 +140,27 @@ func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, objec
 		}
 	}
 	if len(evicted) == 0 {
-		return
+		return nil, nil
 	}
 
+	var recorded map[string]string
 	latest := object
 	err := retry.RetryOnConflict(retry.DefaultBackoff, func() error {
+		var err error
 		if latest == nil {
-			var err error
 			if latest, err = h.GetObject(ctx, object.GetName(), object.GetNamespace()); err != nil {
 				return err
 			}
 		}
-		annotations, err := h.addEvictions(ctx, latest, evicted)
+		recorded, err = h.addEvictions(ctx, latest, evicted)
 		latest = nil
-		if annotations != nil {
-			argoWorkflow.Annotations = annotations
-		}
 		return err
 	})
 	if err != nil {
-		log.Warn().Msgf("failed recording the evictions of workflow <%s/%s>: %s",
-			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
+		return nil, fmt.Errorf("record the evictions of workflow <%s/%s>: %w",
+			object.GetNamespace(), object.GetName(), err)
 	}
+	return recorded, nil
 }
 
 // addEvictions patches into the Workflow the evictions that it hasn't recorded, and returns the Workflow's annotations

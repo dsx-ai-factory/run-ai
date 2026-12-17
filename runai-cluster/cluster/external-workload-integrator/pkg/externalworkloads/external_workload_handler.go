@@ -301,6 +301,41 @@ func getExternalWorkloadName(obj client.Object) string {
 
 func (h *ExternalWorkloadHandler) HandleDeleteEvent(ctx context.Context, deleteObj client.Object, _ schema.GroupVersionKind, _ utils.TaskOperation) error {
 	log.Debug().Msgf("Handling workload delete event for %s", objectLogStr(deleteObj))
+	deletedErr := h.handleDeletedOwnedObject(ctx, deleteObj)
+	if err := h.deleteChildOfExternalWorkload(ctx, deleteObj); err != nil || deletedErr != nil {
+		return multierror.Append(err, deletedErr)
+	}
+	return nil
+}
+
+// handleDeletedOwnedObject passes the last state of a deleted object to the handler of its top owner, when the handler
+// needs it. A top owner that is gone, or that can't be found, has nothing left to handle it.
+func (h *ExternalWorkloadHandler) handleDeletedOwnedObject(ctx context.Context, deleteObj client.Object) error {
+	if len(deleteObj.GetOwnerReferences()) == 0 {
+		return nil
+	}
+	_, topOwnerMeta, err := h.getTopResourceOwnerWithHandler(ctx, deleteObj)
+	if err != nil || topOwnerMeta == nil {
+		return nil
+	}
+	gvkHandler := h.supportedGVKsHandlers[topOwnerMeta.GroupVersionKind()]
+	deletedOwnedObjectHandler, ok := gvkHandler.(DeletedOwnedObjectHandler)
+	if !ok {
+		return nil
+	}
+	topOwner, err := gvkHandler.GetObject(ctx, topOwnerMeta.GetName(), topOwnerMeta.GetNamespace())
+	if errors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get the top owner %s of deleted %s: %w",
+			objectLogStr(topOwnerMeta), objectLogStr(deleteObj), err)
+	}
+	return deletedOwnedObjectHandler.HandleDeletedOwnedObject(ctx, topOwner, deleteObj)
+}
+
+// deleteChildOfExternalWorkload removes a deleted object from the status of its ExternalWorkload.
+func (h *ExternalWorkloadHandler) deleteChildOfExternalWorkload(ctx context.Context, deleteObj client.Object) error {
 	childId := h.createChildId(deleteObj)
 	childIdsToDelete := []v1alpha1.ChildId{*childId}
 

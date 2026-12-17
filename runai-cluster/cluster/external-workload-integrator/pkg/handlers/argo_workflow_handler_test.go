@@ -7,6 +7,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
@@ -115,7 +116,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 	}
 
 	// storedWorkflow stores a Workflow and returns it as the cache gives it to the handler.
-	storedWorkflow := func(labels map[string]string, evictions string) (client.Client, *unstructured.Unstructured) {
+	storedWorkflow := func(labels map[string]string, evictions string) (client.WithWatch, *unstructured.Unstructured) {
 		object := &unstructured.Unstructured{}
 		object.SetGroupVersionKind(workflow.GroupVersion.WithKind("Workflow"))
 		object.SetName("wf")
@@ -129,13 +130,6 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 		return c, object
 	}
 
-	// parsed is the Workflow that Parse reads from the object.
-	parsed := func(object *unstructured.Unstructured) *workflow.Workflow {
-		argoWorkflow := &workflow.Workflow{}
-		Expect(runtime.DefaultUnstructuredConverter.FromUnstructured(object.Object, argoWorkflow)).To(Succeed())
-		return argoWorkflow
-	}
-
 	storedEvictions := func(c client.Client, object *unstructured.Unstructured) string {
 		stored := object.DeepCopy()
 		Expect(c.Get(ctx, client.ObjectKeyFromObject(object), stored)).To(Succeed())
@@ -144,24 +138,26 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 
 	It("records the scheduler's message of each pod that it evicted by the pod's node, and keeps the recorded ones", func() {
 		c, object := storedWorkflow(nativeLabels, `{"a-0":"earlier"}`)
-		argoWorkflow := parsed(object)
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
-		handler.recordEvictions(ctx, object, argoWorkflow,
+		annotations, err := handler.recordEvictions(ctx, object,
 			[]corev1.Pod{pod("a-0", evicted), pod("a-1", evicted), pod("b-0", evictedByKubelet), pod("c-0")})
 
+		Expect(err).NotTo(HaveOccurred())
 		expected := `{"a-0":"earlier","a-1":"` + preemptedMessage + `"}`
 		Expect(storedEvictions(c, object)).To(MatchJSON(expected))
 		// the status of this reconcile is computed with the new eviction
-		Expect(argoWorkflow.Annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
+		Expect(annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
 	})
 
 	It("leaves a Workflow submitted as YAML as it is", func() {
 		c, object := storedWorkflow(nil, "")
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
-		handler.recordEvictions(ctx, object, parsed(object), []corev1.Pod{pod("a-0", evicted)})
+		annotations, err := handler.recordEvictions(ctx, object, []corev1.Pod{pod("a-0", evicted)})
 
+		Expect(err).NotTo(HaveOccurred())
+		Expect(annotations).To(BeNil())
 		Expect(storedEvictions(c, object)).To(BeEmpty())
 	})
 
@@ -170,22 +166,51 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 		recorded := object.DeepCopy()
 		recorded.SetAnnotations(map[string]string{monorepocommonconstants.WorkflowEvictionsAnnotation: `{"a-0":"earlier"}`})
 		Expect(c.Update(ctx, recorded)).To(Succeed())
-		argoWorkflow := parsed(object)
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
-		handler.recordEvictions(ctx, object, argoWorkflow, []corev1.Pod{pod("a-1", evicted)})
+		annotations, err := handler.recordEvictions(ctx, object, []corev1.Pod{pod("a-1", evicted)})
 
+		Expect(err).NotTo(HaveOccurred())
 		expected := `{"a-0":"earlier","a-1":"` + preemptedMessage + `"}`
 		Expect(storedEvictions(c, object)).To(MatchJSON(expected))
-		Expect(argoWorkflow.Annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
+		Expect(annotations[monorepocommonconstants.WorkflowEvictionsAnnotation]).To(MatchJSON(expected))
 	})
 
 	It("records an eviction into evictions that are JSON's null", func() {
 		c, object := storedWorkflow(nativeLabels, "null")
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
-		handler.recordEvictions(ctx, object, parsed(object), []corev1.Pod{pod("a-0", evicted)})
+		_, err := handler.recordEvictions(ctx, object, []corev1.Pod{pod("a-0", evicted)})
 
+		Expect(err).NotTo(HaveOccurred())
 		Expect(storedEvictions(c, object)).To(MatchJSON(`{"a-0":"` + preemptedMessage + `"}`))
+	})
+
+	It("records the eviction of a deleted pod from the pod's last state", func() {
+		c, object := storedWorkflow(nativeLabels, "")
+		deleted := pod("a-0", evicted)
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+
+		Expect(handler.HandleDeletedOwnedObject(ctx, object, &deleted)).To(Succeed())
+		Expect(storedEvictions(c, object)).To(MatchJSON(`{"a-0":"` + preemptedMessage + `"}`))
+	})
+
+	It("returns the failure to record the eviction of a deleted pod, so that the delete event is retried", func() {
+		c, object := storedWorkflow(nativeLabels, "")
+		// a Workflow that keeps changing between the cache's reads and the patches
+		conflicting := interceptor.NewClient(c, interceptor.Funcs{
+			Patch: func(_ context.Context, _ client.WithWatch, _ client.Object, _ client.Patch,
+				_ ...client.PatchOption) error {
+				return apierrors.NewConflict(workflow.GroupVersion.WithResource("workflows").GroupResource(), "wf",
+					errors.New("the object has been modified"))
+			},
+		})
+		deleted := pod("a-0", evicted)
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: conflicting}
+
+		Expect(apierrors.IsConflict(handler.HandleDeletedOwnedObject(ctx, object, &deleted))).To(BeTrue())
+		Expect(storedEvictions(c, object)).To(BeEmpty())
 	})
 })
