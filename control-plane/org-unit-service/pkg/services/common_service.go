@@ -122,6 +122,9 @@ func UpdateOrgUnitDataResources(newResources []models.Resources, orgUnitData *mo
 		resources[i].MemoryLimit = newResource.MemoryLimit
 		resources[i].MemoryDeserved = newResource.MemoryDeserved
 		resources[i].MemoryOverQuotaWeight = newResource.MemoryOverQuotaWeight
+		if newResource.MemoryUnits != "" {
+			resources[i].MemoryUnits = newResource.MemoryUnits
+		}
 		resources[i].Rank = newResource.Rank
 	}
 }
