@@ -382,7 +382,7 @@ const TemplateTrainingHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.templateModel.spec?.backoffLimit)
           ? this.templateModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds ?? null,
         completions: this.templateModel.spec?.completions || null,
         parallelism: this.templateModel.spec?.parallelism || null,
         priorityClass: this.templateModel.spec?.priorityClass || null,
