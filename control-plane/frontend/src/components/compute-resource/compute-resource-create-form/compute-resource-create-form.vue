@@ -4,10 +4,17 @@
 -->
 
 <template>
-  <section class="compute-resource-create-form">
+  <compute-summary-layout
+    class="compute-resource-create-form"
+    asset
+    :spec="{ compute: computeModel.spec }"
+    :cluster-id="parentClusterId || undefined"
+    :project-id="scopeModel.projectId?.toString()"
+  >
     <runai-form-wrapper class="compute-resource-form" :form-state="computeModel" :enter-callback="save">
       <q-form ref="elComputeResourceForm">
         <runai-scope-section
+          prevent-top-padding-when-open
           kind-of-asset="compute resource"
           :read-only="!isScopeSelectable || isEditMode"
           :scope-model="scopeModel"
@@ -31,7 +38,10 @@
         <transition name="fade">
           <compute-resource-resources-section
             v-if="isScopeSelected"
+            :cluster-id="parentClusterId || undefined"
+            :project-id="scopeModel.projectId?.toString()"
             :resources-model="resourceSectionModel"
+            :recheck-gpu-type="recheckGpuType"
             :large-shm-request="computeModel.spec.largeShmRequest || false"
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
@@ -70,10 +80,11 @@
         </section>
       </q-form>
     </runai-form-wrapper>
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 // Components
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
@@ -108,6 +119,7 @@ export interface ISectionValidation {
 
 export default defineComponent({
   components: {
+    ComputeSummaryLayout,
     RunaiFormWrapper,
     RunaiNameSection,
     ComputeResourceResourcesSection,
@@ -152,6 +164,7 @@ export default defineComponent({
       displayFormHint: false as boolean,
       timeOutId: null as ReturnType<typeof setTimeout> | null,
       validating: false as boolean,
+      recheckGpuType: false,
     };
   },
   mounted() {
@@ -210,11 +223,19 @@ export default defineComponent({
       this.computeModel.meta.description = description;
     },
     updateScope(updatedScope: IScopeModel): void {
+      // A saved GPU type can outlive its pool. Only reconsider it on an explicit scope change.
+      if (
+        this.scopeModel.scope !== updatedScope.scope ||
+        scopeUtil.getScopeId(this.scopeModel) !== scopeUtil.getScopeId(updatedScope)
+      ) {
+        this.recheckGpuType = !this.isEditMode && !!this.computeModel.spec.gpuType;
+      }
       this.computeModel.meta = scopeUtil.updateScope(this.computeModel.meta, updatedScope);
     },
     updateResourceSectionModel(resourceSectionModel: IResourcesSectionModel): void {
       this.computeModel.spec = {
         ...this.computeModel.spec,
+        gpuType: resourceSectionModel.gpuType,
         gpuRequestType: resourceSectionModel.gpuRequestType,
         gpuDevicesRequest: resourceSectionModel.gpuDevicesRequest,
         gpuPortionLimit: resourceSectionModel.gpuPortionLimit,
@@ -289,9 +310,3 @@ export default defineComponent({
   },
 });
 </script>
-
-<style lang="scss" scoped>
-.runai-form-wrapper {
-  width: 800px;
-}
-</style>
