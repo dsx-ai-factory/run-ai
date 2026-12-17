@@ -13,6 +13,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/getters"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/resourceutils/resources"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/commonparsers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/runaistatus"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
@@ -85,6 +86,7 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	if err != nil {
 		return fmt.Errorf("failed listing pods of workflow <%s/%s>: %w", argoWorkflow.Namespace, argoWorkflow.Name, err)
 	}
+	h.recordEvictions(ctx, object, argoWorkflow, pods)
 	setActivePodsAsRequested(pods, externalWorkload)
 	h.setRunaiWorkflowStatus(ctx, argoWorkflow, pods, externalWorkload)
 
@@ -100,6 +102,71 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	externalWorkload.Status.ObservedStatus.Conditions = observedConditions
 
 	return nil
+}
+
+// recordEvictions adds to the evictions annotation of a Run:ai workflow's Workflow the scheduler's message for each of
+// its pods that the scheduler evicted, since the scheduler deletes such a pod right after marking it, and Argo keeps
+// nothing of the mark. The patch carries the Workflow's resourceVersion, so that a Workflow read from a stale cache
+// can't drop a recorded eviction. A failed patch is only logged, since the pod changes until it's gone, and each change
+// triggers the handler again.
+func (h *ArgoWorkflowTopOwnerHandler) recordEvictions(ctx context.Context, object client.Object,
+	argoWorkflow *workflow.Workflow, pods []corev1.Pod) {
+	if argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" {
+		return
+	}
+	evictions := runaistatus.WorkflowEvictions(argoWorkflow)
+	added := false
+	for i := range pods {
+		nodeId := pods[i].Annotations[constants.ArgoNodeIdAnnotationKey]
+		if _, recorded := evictions[nodeId]; nodeId == "" || recorded {
+			continue
+		}
+		if message, evicted := schedulerEvictionMessage(&pods[i]); evicted {
+			evictions[nodeId] = message
+			added = true
+		}
+	}
+	if !added {
+		return
+	}
+
+	value, err := json.Marshal(evictions)
+	if err != nil {
+		log.Warn().Msgf("failed marshaling the evictions of workflow <%s/%s>: %s",
+			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
+		return
+	}
+	updated, ok := object.DeepCopyObject().(client.Object)
+	if !ok {
+		log.Warn().Msgf("failed copying workflow <%s/%s> to record its evictions", argoWorkflow.Namespace, argoWorkflow.Name)
+		return
+	}
+	annotations := updated.GetAnnotations()
+	if annotations == nil {
+		annotations = map[string]string{}
+	}
+	annotations[monorepocommonconstants.WorkflowEvictionsAnnotation] = string(value)
+	updated.SetAnnotations(annotations)
+	if err := h.cachedClient.Patch(ctx, updated,
+		client.MergeFromWithOptions(object, client.MergeFromWithOptimisticLock{})); err != nil {
+		log.Warn().Msgf("failed recording the evictions of workflow <%s/%s>: %s",
+			argoWorkflow.Namespace, argoWorkflow.Name, err.Error())
+		return
+	}
+	argoWorkflow.Annotations = annotations
+}
+
+// schedulerEvictionMessage returns the scheduler's message of a pod that the scheduler evicted. The scheduler marks
+// such a pod with a DisruptionTarget condition before it deletes it, when it's set to update the pods' eviction
+// condition.
+func schedulerEvictionMessage(pod *corev1.Pod) (string, bool) {
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type == corev1.DisruptionTarget && condition.Status == corev1.ConditionTrue &&
+			condition.Reason == corev1.PodReasonPreemptionByScheduler {
+			return condition.Message, true
+		}
+	}
+	return "", false
 }
 
 // setActivePodsAsRequested sets the requested pods and resources to those of the workflow's pending and running
