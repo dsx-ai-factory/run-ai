@@ -243,8 +243,8 @@
                 :value="row.quota"
                 :limit="maxAllocation ? row.limit : undefined"
                 :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
-                :disabled="readonly || cannotEdit(row.id)"
-                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
+                :disabled="readonly || cannotEdit(row.id) || numericLocked(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : numericLockMessage(row.id)"
                 :load-context="() => quotaContext(row)"
                 @apply="emit('edit', { id: row.id, quota: $event })"
               />
@@ -275,7 +275,7 @@
                 "
                 :preview-weight-percentage="(weight) => previewWeightPercentage(row, weight)"
                 :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
-                :disabled="readonly || automatic || cannotEdit(row.id)"
+                :disabled="readonly || automatic || cannotEdit(row.id) || numericLocked(row.id)"
                 :disabled-tooltip="weightTooltip(row.id)"
                 @apply="emit('edit', { id: row.id, weight: $event })"
               />
@@ -289,8 +289,8 @@
                 :value="row.limit ?? -1"
                 :quota="hasQuota ? row.quota : undefined"
                 :class="{ 'resource-cell--no-permission': cannotEdit(row.id) }"
-                :disabled="readonly || cannotEdit(row.id)"
-                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : ''"
+                :disabled="readonly || cannotEdit(row.id) || numericLocked(row.id)"
+                :disabled-tooltip="cannotEdit(row.id) ? NO_PERMISSION_TOOLTIP : numericLockMessage(row.id)"
                 @apply="emit('edit', { id: row.id, limit: $event })"
               />
               <q-td class="result-cell">
@@ -428,6 +428,7 @@ import {
   getGpuSchedulingFields,
   type IGpuSchedulingFields,
 } from "@/models/scheduling-mode.model";
+import { quotasLocked } from "@/models/quota-management.model";
 import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
@@ -496,6 +497,7 @@ const props = withDefaults(
     totalsComplete?: boolean;
     rawWeightsAvailable?: boolean;
     canEditDepartment?: (id: string) => boolean;
+    numericReadOnly?: (id: string) => boolean;
     loading: boolean;
     hasError?: boolean;
     searchTerm?: string;
@@ -756,7 +758,14 @@ const currentDepartmentRank = computed(
 );
 const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
 const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
+const numericLocked = (id: string) => {
+  const row = knownRows.value[id];
+  return props.numericReadOnly?.(id) || (!!row && quotasLocked(row));
+};
+const numericLockMessage = (id: string) =>
+  numericLocked(id) ? "Quotas are read-only while managed by Kubernetes or a quota source change is pending." : "";
 function weightTooltip(id: string) {
+  if (!cannotEdit(id) && numericLocked(id)) return numericLockMessage(id);
   const rowReadOnly = cannotEdit(id);
   if (automatic.value && (props.nodePoolWizard || !rowReadOnly)) {
     const action =

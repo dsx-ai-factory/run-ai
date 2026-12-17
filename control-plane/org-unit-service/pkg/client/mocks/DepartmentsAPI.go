@@ -1269,6 +1269,133 @@ func (_c *DepartmentsAPI_GetDepartmentNodePoolResourcesExecute_Call) RunAndRetur
 	return _c
 }
 
+// GetDepartmentQuotaSource provides a mock function for the type DepartmentsAPI
+func (_mock *DepartmentsAPI) GetDepartmentQuotaSource(ctx context.Context, departmentId string) openapi.ApiGetDepartmentQuotaSourceRequest {
+	ret := _mock.Called(ctx, departmentId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetDepartmentQuotaSource")
+	}
+
+	var r0 openapi.ApiGetDepartmentQuotaSourceRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiGetDepartmentQuotaSourceRequest); ok {
+		r0 = returnFunc(ctx, departmentId)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiGetDepartmentQuotaSourceRequest)
+	}
+	return r0
+}
+
+// DepartmentsAPI_GetDepartmentQuotaSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDepartmentQuotaSource'
+type DepartmentsAPI_GetDepartmentQuotaSource_Call struct {
+	*mock.Call
+}
+
+// GetDepartmentQuotaSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - departmentId string
+func (_e *DepartmentsAPI_Expecter) GetDepartmentQuotaSource(ctx any, departmentId any) *DepartmentsAPI_GetDepartmentQuotaSource_Call {
+	return &DepartmentsAPI_GetDepartmentQuotaSource_Call{Call: _e.mock.On("GetDepartmentQuotaSource", ctx, departmentId)}
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSource_Call) Run(run func(ctx context.Context, departmentId string)) *DepartmentsAPI_GetDepartmentQuotaSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSource_Call) Return(apiGetDepartmentQuotaSourceRequest openapi.ApiGetDepartmentQuotaSourceRequest) *DepartmentsAPI_GetDepartmentQuotaSource_Call {
+	_c.Call.Return(apiGetDepartmentQuotaSourceRequest)
+	return _c
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSource_Call) RunAndReturn(run func(ctx context.Context, departmentId string) openapi.ApiGetDepartmentQuotaSourceRequest) *DepartmentsAPI_GetDepartmentQuotaSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetDepartmentQuotaSourceExecute provides a mock function for the type DepartmentsAPI
+func (_mock *DepartmentsAPI) GetDepartmentQuotaSourceExecute(r openapi.ApiGetDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetDepartmentQuotaSourceExecute")
+	}
+
+	var r0 *openapi.QuotaManagement
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiGetDepartmentQuotaSourceRequest) *openapi.QuotaManagement); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.QuotaManagement)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiGetDepartmentQuotaSourceRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiGetDepartmentQuotaSourceRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDepartmentQuotaSourceExecute'
+type DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call struct {
+	*mock.Call
+}
+
+// GetDepartmentQuotaSourceExecute is a helper method to define mock.On call
+//   - r openapi.ApiGetDepartmentQuotaSourceRequest
+func (_e *DepartmentsAPI_Expecter) GetDepartmentQuotaSourceExecute(r any) *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call {
+	return &DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call{Call: _e.mock.On("GetDepartmentQuotaSourceExecute", r)}
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call) Run(run func(r openapi.ApiGetDepartmentQuotaSourceRequest)) *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiGetDepartmentQuotaSourceRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiGetDepartmentQuotaSourceRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call) Return(quotaManagement *openapi.QuotaManagement, response *http.Response, err error) *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call {
+	_c.Call.Return(quotaManagement, response, err)
+	return _c
+}
+
+func (_c *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call) RunAndReturn(run func(r openapi.ApiGetDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)) *DepartmentsAPI_GetDepartmentQuotaSourceExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetDepartments provides a mock function for the type DepartmentsAPI
 func (_mock *DepartmentsAPI) GetDepartments(ctx context.Context) openapi.ApiGetDepartmentsRequest {
 	ret := _mock.Called(ctx)
@@ -2245,6 +2372,133 @@ func (_c *DepartmentsAPI_UpdateDepartmentExecute_Call) Return(department *openap
 }
 
 func (_c *DepartmentsAPI_UpdateDepartmentExecute_Call) RunAndReturn(run func(r openapi.ApiUpdateDepartmentRequest) (*openapi.Department, *http.Response, error)) *DepartmentsAPI_UpdateDepartmentExecute_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateDepartmentQuotaSource provides a mock function for the type DepartmentsAPI
+func (_mock *DepartmentsAPI) UpdateDepartmentQuotaSource(ctx context.Context, departmentId string) openapi.ApiUpdateDepartmentQuotaSourceRequest {
+	ret := _mock.Called(ctx, departmentId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateDepartmentQuotaSource")
+	}
+
+	var r0 openapi.ApiUpdateDepartmentQuotaSourceRequest
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiUpdateDepartmentQuotaSourceRequest); ok {
+		r0 = returnFunc(ctx, departmentId)
+	} else {
+		r0 = ret.Get(0).(openapi.ApiUpdateDepartmentQuotaSourceRequest)
+	}
+	return r0
+}
+
+// DepartmentsAPI_UpdateDepartmentQuotaSource_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateDepartmentQuotaSource'
+type DepartmentsAPI_UpdateDepartmentQuotaSource_Call struct {
+	*mock.Call
+}
+
+// UpdateDepartmentQuotaSource is a helper method to define mock.On call
+//   - ctx context.Context
+//   - departmentId string
+func (_e *DepartmentsAPI_Expecter) UpdateDepartmentQuotaSource(ctx any, departmentId any) *DepartmentsAPI_UpdateDepartmentQuotaSource_Call {
+	return &DepartmentsAPI_UpdateDepartmentQuotaSource_Call{Call: _e.mock.On("UpdateDepartmentQuotaSource", ctx, departmentId)}
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSource_Call) Run(run func(ctx context.Context, departmentId string)) *DepartmentsAPI_UpdateDepartmentQuotaSource_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSource_Call) Return(apiUpdateDepartmentQuotaSourceRequest openapi.ApiUpdateDepartmentQuotaSourceRequest) *DepartmentsAPI_UpdateDepartmentQuotaSource_Call {
+	_c.Call.Return(apiUpdateDepartmentQuotaSourceRequest)
+	return _c
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSource_Call) RunAndReturn(run func(ctx context.Context, departmentId string) openapi.ApiUpdateDepartmentQuotaSourceRequest) *DepartmentsAPI_UpdateDepartmentQuotaSource_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateDepartmentQuotaSourceExecute provides a mock function for the type DepartmentsAPI
+func (_mock *DepartmentsAPI) UpdateDepartmentQuotaSourceExecute(r openapi.ApiUpdateDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateDepartmentQuotaSourceExecute")
+	}
+
+	var r0 *openapi.QuotaManagement
+	var r1 *http.Response
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiUpdateDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(openapi.ApiUpdateDepartmentQuotaSourceRequest) *openapi.QuotaManagement); ok {
+		r0 = returnFunc(r)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.QuotaManagement)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(openapi.ApiUpdateDepartmentQuotaSourceRequest) *http.Response); ok {
+		r1 = returnFunc(r)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*http.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(openapi.ApiUpdateDepartmentQuotaSourceRequest) error); ok {
+		r2 = returnFunc(r)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateDepartmentQuotaSourceExecute'
+type DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call struct {
+	*mock.Call
+}
+
+// UpdateDepartmentQuotaSourceExecute is a helper method to define mock.On call
+//   - r openapi.ApiUpdateDepartmentQuotaSourceRequest
+func (_e *DepartmentsAPI_Expecter) UpdateDepartmentQuotaSourceExecute(r any) *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call {
+	return &DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call{Call: _e.mock.On("UpdateDepartmentQuotaSourceExecute", r)}
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call) Run(run func(r openapi.ApiUpdateDepartmentQuotaSourceRequest)) *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 openapi.ApiUpdateDepartmentQuotaSourceRequest
+		if args[0] != nil {
+			arg0 = args[0].(openapi.ApiUpdateDepartmentQuotaSourceRequest)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call) Return(quotaManagement *openapi.QuotaManagement, response *http.Response, err error) *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call {
+	_c.Call.Return(quotaManagement, response, err)
+	return _c
+}
+
+func (_c *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call) RunAndReturn(run func(r openapi.ApiUpdateDepartmentQuotaSourceRequest) (*openapi.QuotaManagement, *http.Response, error)) *DepartmentsAPI_UpdateDepartmentQuotaSourceExecute_Call {
 	_c.Call.Return(run)
 	return _c
 }

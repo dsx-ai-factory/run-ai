@@ -5,6 +5,7 @@
 
 import { isCancel } from "axios";
 import type { FairShareSimulationRequest, FairShareSimulationResponse } from "@/swagger-models/org-unit-service-client";
+import type { QuotaManagement, QuotaSource } from "@/models/quota-management.model";
 import type { IDepartmentTable, IDepartmentTableFilterBy } from "@/models/department.model";
 import { DEFAULT_DEPARTMENT_NAME } from "@/models/department.model";
 import type { IFilterBy, IPaginationFilter } from "@/models/filter.model";
@@ -55,6 +56,8 @@ import type { OrgUnit } from "@/swagger-models/org-unit-service-client";
 import type { ENodePoolResourcesGroupBy } from "@/models/node-pool-scheduling.model";
 
 export const orgUnitService = {
+  getQuotaSource,
+  updateQuotaSource,
   getProjects,
   getProjectsMetadata,
   listProjectsMetadata,
@@ -103,6 +106,36 @@ export const orgUnitService = {
   simulateNodePoolFairShare,
   getDepartmentSubordinateGpuQuota,
 };
+
+async function getQuotaSource(kind: "projects" | "departments", id: string): Promise<QuotaManagement> {
+  try {
+    const response =
+      kind === "projects"
+        ? await orgUnitServiceApi.projectsApi.getProjectQuotaSource(id)
+        : await orgUnitServiceApi.departmentsApi.getDepartmentQuotaSource(id);
+    return response.data;
+  } catch (err: unknown) {
+    throw httpService.handleHttpError(err);
+  }
+}
+
+async function updateQuotaSource(
+  kind: "projects" | "departments",
+  id: string,
+  source: QuotaSource,
+  expectedRevision: number,
+): Promise<QuotaManagement> {
+  try {
+    const request = { source, expectedRevision };
+    const response =
+      kind === "projects"
+        ? await orgUnitServiceApi.projectsApi.updateProjectQuotaSource(id, request)
+        : await orgUnitServiceApi.departmentsApi.updateDepartmentQuotaSource(id, request);
+    return response.data;
+  } catch (err: unknown) {
+    throw httpService.handleHttpError(err);
+  }
+}
 
 //******** ProjectsApi ************
 /**

@@ -23,7 +23,13 @@
         Set the CPU quota for the {{ entityType }} in the selected node pool
       </div>
       <div class="cpu-input-box">
-        <cpu-quota-input v-model="cpuQuota" :state="cpuQuotaState" :message="cpuQuotaMessage" :disable="readOnly" />
+        <cpu-quota-input
+          v-model="cpuQuota"
+          :state="cpuQuotaState"
+          :message="cpuQuotaMessage"
+          :disable="readOnly"
+          :read-only-message="readOnlyMessage"
+        />
       </div>
 
       <div class="cpu-memory-input-box">
@@ -32,6 +38,7 @@
           :unit="memoryUnit"
           :state="memoryQuotaState"
           :message="memoryQuotaMessage"
+          :read-only-message="readOnlyMessage"
           :disable="readOnly"
           @update:unit="memoryUnit = $event"
         />
@@ -69,6 +76,7 @@ export interface Props {
   nodePoolTotals?: INodePoolTotals | null;
   loading?: boolean;
   readOnly?: boolean;
+  readOnlyMessage?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -211,6 +219,7 @@ const handleNodePoolTabChange = async (nodePoolId: string) => {
 
 // Handle save button click
 const handleSave = async (navigateAfterSave = false) => {
+  if (props.readOnly) return;
   const cpuQuotaToSave = cpuQuota.value === -1 || cpuQuota.value === null ? null : cpuQuota.value * CPU_VALUE_FACTOR;
   const memoryQuotaToSave = memoryQuota.value === -1 ? null : memoryQuota.value;
 
@@ -238,6 +247,7 @@ const discardChanges = () => {
 // Register unsaved changes guard - unregister on unmount
 const unregisterGuard = unsavedGuard.registerStepGuard(STEP_NAME, {
   isDirty: () => isDirty.value,
+  editState: () => [cpuQuota.value, memoryQuota.value, memoryUnit.value],
   save: handleSave,
   discard: discardChanges,
 });

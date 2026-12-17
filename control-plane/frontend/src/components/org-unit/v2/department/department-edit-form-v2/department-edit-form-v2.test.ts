@@ -6,6 +6,9 @@
 import { enableAutoUnmount, mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { useSettingStore } from "@/stores/setting.store";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { Quasar } from "quasar";
 import { nextTick } from "vue";
 import type { ComponentPublicInstance } from "vue";
@@ -14,6 +17,7 @@ import type { ComponentPublicInstance } from "vue";
 import DepartmentEditFormV2 from "./department-edit-form-v2.vue";
 
 // Child components for assertions
+import { defaultQuotaManagement } from "@/models/quota-management.model";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
@@ -39,6 +43,7 @@ import {
   createMockRouter,
   createMockRoute,
   RunaiFormWrapperStub,
+  createStepClickPayload,
   ETestStepNames,
 } from "./department-edit-form-v2.mock";
 
@@ -114,13 +119,24 @@ describe("DepartmentEditFormV2", () => {
   interface CreateWrapperOptions {
     props?: Record<string, unknown>;
     nodePoolsMinimal?: typeof mockCpuEnabledNodePools;
+    hasPermission?: boolean;
+    stubs?: Record<string, boolean>;
   }
 
   const createWrapper = (options: CreateWrapperOptions = {}) => {
-    const { props = {}, nodePoolsMinimal = mockCpuEnabledNodePools } = options;
+    const { props = {}, nodePoolsMinimal = mockCpuEnabledNodePools, hasPermission = false } = options;
 
     const settingsMap = new Map();
     settingsMap.set(SettingKeys.CPUResourcesQuota, { value: true });
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      initialState: {
+        Setting: {
+          settings: settingsMap,
+        },
+      },
+    });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(hasPermission);
 
     return mount(DepartmentEditFormV2, {
       props: {
@@ -130,23 +146,14 @@ describe("DepartmentEditFormV2", () => {
         ...props,
       },
       global: {
-        plugins: [
-          Quasar,
-          createTestingPinia({
-            createSpy: vi.fn,
-            initialState: {
-              Setting: {
-                settings: settingsMap,
-              },
-            },
-          }),
-        ],
+        plugins: [Quasar, pinia],
         mocks: {
           $route: mockRoute,
           $router: mockRouter,
         },
         stubs: {
           RunaiFormWrapper: RunaiFormWrapperStub,
+          ...options.stubs,
         },
       },
     });
@@ -161,6 +168,58 @@ describe("DepartmentEditFormV2", () => {
   // ==========================================================================
   // Basic Rendering Tests
   // ==========================================================================
+
+  describe("Kubernetes quota explanation", () => {
+    it.each([
+      [ETestStepNames.GpuQuota, "kubernetes", false, true],
+      ["over-quota", "kubernetes", false, true],
+      [ETestStepNames.CPUQuota, "kubernetes", false, true],
+      [ETestStepNames.GpuQuota, "runai", false, false],
+      ["over-quota", "runai", false, false],
+      [ETestStepNames.CPUQuota, "runai", false, false],
+      [ETestStepNames.GpuQuota, "kubernetes", true, false],
+      ["over-quota", "kubernetes", true, false],
+      [ETestStepNames.CPUQuota, "kubernetes", true, false],
+      [ETestStepNames.ScopeName, "kubernetes", false, false],
+      [ETestStepNames.SchedulingRules, "kubernetes", false, false],
+      [ETestStepNames.AccessRules, "kubernetes", false, false],
+      ["quota-source", "kubernetes", false, false],
+    ] as const)("step=%s source=%s new=%s shows explanation=%s", async (step, source, isNewDepartment, visible) => {
+      setMockRouteStepName(step);
+      const wrapper = createWrapper({
+        stubs: {
+          ScopeNameStep: true,
+          GpuQuotaStep: true,
+          GpuOverQuotaStep: true,
+          CpuQuotaStep: true,
+          SchedulingRulesStep: true,
+          AccessRulesStep: true,
+        },
+        hasPermission: true,
+        nodePoolsMinimal: mockFullCapabilitiesNodePools,
+        props: {
+          isNewDepartment,
+          department: {
+            ...mockDepartment,
+            quotaManagement: { ...defaultQuotaManagement, source },
+          },
+        },
+      });
+      await flushPromises();
+
+      expect(getWizardLayout(wrapper).props("activeStep")).toBe(step);
+      const quotaStep = ["GpuQuotaStep", "GpuOverQuotaStep", "CpuQuotaStep"]
+        .map((name) => wrapper.findComponent({ name }))
+        .find((component) => component.exists());
+      expect(quotaStep?.props("readOnlyMessage") ?? "").toBe(
+        visible
+          ? "Quotas are managed by Kubernetes. Edit them in Kubernetes or switch Quota source to Run:ai to edit here."
+          : "",
+      );
+      expect(wrapper.text()).not.toContain("Quotas are read-only");
+      wrapper.unmount();
+    });
+  });
 
   describe("Rendering", () => {
     it("renders the component correctly", () => {
@@ -197,6 +256,121 @@ describe("DepartmentEditFormV2", () => {
   // ==========================================================================
   // CPU Quota Step Visibility Tests
   // ==========================================================================
+
+  describe("Quota source step", () => {
+    it("has no quota source step or control during creation", async () => {
+      const wrapper = createWrapper({ hasPermission: true });
+      await nextTick();
+
+      expect(getWizardSteps(wrapper).map((step) => step.name)).not.toContain("quota-source");
+      expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).exists()).toBe(false);
+    });
+
+    it("ends with access rules then quota source without showing the control on the scope step", async () => {
+      const wrapper = createWrapper({ hasPermission: true, props: { isNewDepartment: false } });
+      await nextTick();
+
+      const stepNames = getWizardSteps(wrapper).map((step) => step.name);
+      expect(stepNames.slice(-2)).toEqual([ETestStepNames.AccessRules, "quota-source"]);
+      expect(wrapper.findComponent(ScopeNameStep).exists()).toBe(true);
+      expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).exists()).toBe(false);
+    });
+
+    it("renders quota source inside the wizard and closes without saving the department", async () => {
+      const wrapper = createWrapper({ hasPermission: true, props: { isNewDepartment: false } });
+      await nextTick();
+      getWizardLayout(wrapper).vm.$emit("step-click", createStepClickPayload("quota-source"));
+      await flushPromises();
+
+      expect(getWizardLayout(wrapper).props("activeStep")).toBe("quota-source");
+      expect(getWizardLayout(wrapper).findComponent({ name: "OrgUnitQuotaSource" }).exists()).toBe(true);
+      const footer = wrapper.findComponent(OrgUnitFormFooter);
+      expect(footer.props("readOnly")).toBe(true);
+      footer.vm.$emit("close");
+      await flushPromises();
+
+      expect(wrapper.emitted("on-cancel")).toHaveLength(1);
+      expect(wrapper.emitted("on-save")).toBeUndefined();
+    });
+
+    it("adds an enabled quota source step after creation", async () => {
+      const wrapper = createWrapper({ hasPermission: true });
+      await nextTick();
+      expect(getWizardSteps(wrapper).map((step) => step.name)).not.toContain("quota-source");
+
+      await wrapper.setProps({ isNewDepartment: false });
+
+      expect(getWizardSteps(wrapper).find((step) => step.name === "quota-source")).toMatchObject({
+        disabled: false,
+      });
+    });
+  });
+
+  describe("peer GPU quota batches", () => {
+    it.each([false, true])(
+      "batches revision-zero peers by pool capability with tenant weights %s",
+      async (tenantEnabled) => {
+        const pools = [false, true, undefined].map((adjustableWeights, index) => ({
+          ...mockFullCapabilitiesNodePools[0],
+          id: `pool-${index + 1}`,
+          schedulingCapabilities:
+            adjustableWeights === undefined
+              ? undefined
+              : {
+                  adjustableWeights,
+                  ranks: true,
+                  quota: true,
+                  cpuQuota: true,
+                  limits: false,
+                },
+        }));
+        setMockRouteStepName(ETestStepNames.GpuQuota);
+        const wrapper = createWrapper({
+          props: { isNewDepartment: false },
+          nodePoolsMinimal: pools,
+          hasPermission: true,
+          stubs: { GpuQuotaStep: true },
+        });
+        useSettingStore(wrapper.vm.$pinia).$patch({ projectManualOverQuota: { value: tenantEnabled } });
+        const batch = vi.spyOn(orgUnitService, "batchPatchDepartmentNodePoolResources").mockResolvedValue({
+          id: "batch",
+          totalRequested: 3,
+          totalSuccessful: 3,
+          totalFailed: 0,
+        });
+        try {
+          await flushPromises();
+          wrapper.findComponent({ name: "GpuQuotaStep" }).vm.$emit("save-gpu-quota", {
+            nodePoolName: "default",
+            gpuQuota: 2,
+            peerDepartmentChanges: pools.map((pool) => ({
+              orgUnitId: "peer",
+              nodePoolId: pool.id,
+              nodePoolName: pool.name,
+              gpuQuota: 2,
+              originalLimit: 1,
+              originalOverQuotaWeight: 1,
+              quotaManagementRevision: 0,
+            })),
+          });
+          await flushPromises();
+          expect(batch).toHaveBeenCalledOnce();
+          const patches = batch.mock.calls[0][0].patchRequests;
+          expect(patches).toHaveLength(3);
+          expect(patches.map((patch) => patch.quotaManagementRevision)).toEqual([0, 0, 0]);
+          expect(patches.map((patch) => patch.resources?.gpu?.overQuotaWeight)).toEqual([
+            undefined,
+            1,
+            tenantEnabled ? 1 : undefined,
+          ]);
+          expect(patches[0].resources?.gpu?.deserved).toBe(2);
+        } finally {
+          batch.mockRestore();
+          wrapper.unmount();
+        }
+      },
+    );
+  });
 
   describe("CPU Quota Step Visibility", () => {
     it("includes CPU quota step when at least one node pool has CPU quota enabled", async () => {
@@ -251,6 +425,18 @@ describe("DepartmentEditFormV2", () => {
   // ==========================================================================
 
   describe("Initial Step from Query Parameter", () => {
+    it("uses the refresh section before the route query and exposes live navigation", async () => {
+      setMockRouteStepName(ETestStepNames.CPUQuota);
+      const wrapper = createWrapper({ props: { isNewDepartment: false, initialStep: "quota-source" } });
+      await flushPromises();
+      expect(getWizardLayout(wrapper).props("activeStep")).toBe("quota-source");
+      expect(wrapper.vm.getActiveStep()).toBe("quota-source");
+      getWizardLayout(wrapper).vm.$emit("step-click", createStepClickPayload(ETestStepNames.ScopeName));
+      await flushPromises();
+      expect(wrapper.vm.getActiveStep()).toBe(ETestStepNames.ScopeName);
+      wrapper.unmount();
+    });
+
     it("starts at first step when no stepName query param is provided", async () => {
       setMockRouteStepName(undefined);
       const wrapper = createWrapper({ props: { isNewDepartment: false } });

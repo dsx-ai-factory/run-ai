@@ -7,6 +7,7 @@
   <div class="cpu-allocation-step" :aid="`department-cpu-allocation-${nodePoolName}`">
     <div class="cpu-allocation-content">
       <p class="cpu-allocation-description text-b-subtitle2">{{ description }}</p>
+      <p v-if="readOnlyMessage" role="status">{{ readOnlyMessage }}</p>
       <!-- eslint-disable vuejs-accessibility/no-autofocus -- turns off the input's default autofocus -->
       <cpu-quota-input
         v-model="cpuQuota"
@@ -88,6 +89,8 @@ export interface Props {
   subordinateResources?: AggregatedResources[] | null;
   nodePoolTotals?: INodePoolTotals | null;
   readOnly?: boolean;
+  readOnlyMessage?: string;
+  quotaManagementRevision?: number;
   isOnlyNodePool?: boolean;
   resourcesPending?: boolean;
   resourcesLoadFailed?: boolean;
@@ -218,6 +221,7 @@ function patchRequest() {
   return {
     orgUnitId: props.departmentId,
     nodePoolId: props.nodePoolId,
+    ...(props.quotaManagementRevision !== undefined ? { quotaManagementRevision: props.quotaManagementRevision } : {}),
     resources: {
       cpu: { deserved: cpuDeserved, limit: isGpuOverQuotaEnabled.value ? UNLIMITED : cpuDeserved },
       memory: {
@@ -282,7 +286,8 @@ async function saveFromCard(): Promise<void> {
   await save().catch(() => undefined);
 }
 
-defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
+const getEditState = () => JSON.stringify([cpuQuota.value, memoryQuota.value, memoryUnit.value]);
+defineExpose({ save, discard, showInvalid, isDirty, savesInFooter, getEditState });
 </script>
 
 <style scoped lang="scss">

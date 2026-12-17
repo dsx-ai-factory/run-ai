@@ -6,6 +6,7 @@
 import { describe, vi, it, expect, afterEach, beforeEach } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
+import { reactive } from "vue";
 import ProjectEdit from "@/views/projects/project-edit.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -16,6 +17,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useSettingStore } from "@/stores/setting.store";
 import { useAppStore } from "@/stores/app.store";
+import { usePermissionStore } from "@/stores/permissions.store";
 import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 // ============================================================================
@@ -56,15 +58,16 @@ const mockRouter = {
   back: vi.fn(),
 };
 
-const createMockRoute = (overrides = {}) => ({
-  name: PROJECT_ROUTE_NAMES.PROJECT_NEW,
-  params: { id: "" },
-  query: { clusterId: "test-cluster-id" },
-  meta: {
-    backPageName: PROJECT_ROUTE_NAMES.PROJECT_INDEX,
-  },
-  ...overrides,
-});
+const createMockRoute = (overrides = {}) =>
+  reactive({
+    name: PROJECT_ROUTE_NAMES.PROJECT_NEW,
+    params: { id: "" },
+    query: { clusterId: "test-cluster-id" },
+    meta: {
+      backPageName: PROJECT_ROUTE_NAMES.PROJECT_INDEX,
+    },
+    ...overrides,
+  });
 
 let mockRoute = createMockRoute();
 
@@ -85,6 +88,7 @@ describe("ProjectEdit", () => {
     mockRoute = createMockRoute(routeOverrides);
 
     const pinia = createTestingPinia({ createSpy: vi.fn });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(true);
     const clusterStore = useClusterStore(pinia);
     clusterStore.$patch({ clusters: mockClusters });
     clusterStore.$patch({ selectedCluster: mockClusters[0] });
@@ -92,6 +96,7 @@ describe("ProjectEdit", () => {
     wrapper = mount(ProjectEdit, {
       global: {
         plugins: [Quasar, pinia],
+        stubs: { OrgUnitQuotaTable: true, AccessRulesStep: true },
         mocks: {
           $route: mockRoute,
           $router: mockRouter,
@@ -128,6 +133,465 @@ describe("ProjectEdit", () => {
     if (wrapper) {
       wrapper.unmount();
     }
+  });
+
+  const navigateTo = async (name: string) => {
+    const wizard = wrapper.findComponent({ name: "RunaiWizardLayout" });
+    const step = wizard.props("steps").find((step: { name: string }) => step.name === name);
+    wizard.vm.$emit("step-click", { step, name });
+    await flushPromises();
+  };
+
+  describe("quota refresh section preservation", () => {
+    it("applies a delayed terminal refresh after clean navigation to the real GPU quota step", async () => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      await navigateTo("quota-source");
+      let resolveRefresh!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      wrapper.findComponent({ name: "ProjectEditFormV2" }).vm.$emit("refresh");
+      await navigateTo("gpu-quota");
+      expect(wrapper.findComponent({ name: "GpuQuotaStep" }).exists()).toBe(true);
+      const fresh = structuredClone(mockProject) as Project;
+      fresh.resources[0].gpu.deserved = 7;
+      fresh.quotaManagement = {
+        source: "kubernetes",
+        requestedSource: "kubernetes",
+        revision: 2,
+        canEditQuotas: false,
+        syncStatus: { phase: "synced" },
+      };
+      resolveRefresh(fresh);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("gpu-quota");
+      const gpu = wrapper.findComponent({ name: "GpuQuotaStep" });
+      expect(gpu.props("orgUnit").resources[0].gpu.deserved).toBe(7);
+      expect(gpu.props("orgUnit").quotaManagement.revision).toBe(2);
+      expect(gpu.props("readOnly")).toBe(true);
+    });
+    it.each([
+      ["runai", "kubernetes", "synced"],
+      ["kubernetes", "runai", "synced"],
+      ["runai", "kubernetes", "error"],
+      ["kubernetes", "runai", "error"],
+    ] as const)("keeps quota source through %s to %s ending %s", async (source, requestedSource, phase) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const initial = {
+          source,
+          requestedSource: source,
+          revision: 1,
+          canEditQuotas: source === "runai",
+          syncStatus: { phase: "synced" as const },
+        };
+        vi.mocked(orgUnitService.getProject).mockResolvedValue({ ...mockProject, quotaManagement: initial } as Project);
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+        await navigateTo("quota-source");
+        const pending = {
+          ...initial,
+          requestedSource,
+          revision: 2,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" as const },
+        };
+        const terminal = { ...pending, source: phase === "synced" ? requestedSource : source, syncStatus: { phase } };
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        let resolveImmediate!: (project: Project) => void;
+        vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveImmediate = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", requestedSource);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).props("management").syncStatus.phase).toBe(
+          "pending",
+        );
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValueOnce(terminal);
+        resolveImmediate({ ...mockProject, quotaManagement: pending } as Project);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        let resolveFinal!: (project: Project) => void;
+        vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveFinal = resolve;
+          }),
+        );
+        await vi.advanceTimersByTimeAsync(3000);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        resolveFinal({ ...mockProject, quotaManagement: terminal } as Project);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).props("management").syncStatus.phase).toBe(phase);
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(["immediate", "final"])("respects navigation during the %s handoff GET", async (stage) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+        await navigateTo("quota-source");
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        const synced = { ...pending, source: "kubernetes", syncStatus: { phase: "synced" } } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValueOnce(synced);
+        let resolveRefresh!: (project: Project) => void;
+        if (stage === "final") {
+          vi.mocked(orgUnitService.getProject).mockResolvedValueOnce({
+            ...mockProject,
+            quotaManagement: pending,
+          } as Project);
+        }
+        vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+        await flushPromises();
+        if (stage === "final") {
+          await vi.advanceTimersByTimeAsync(3000);
+          await flushPromises();
+        }
+        await navigateTo("access-rules");
+        resolveRefresh({ ...mockProject, quotaManagement: stage === "final" ? synced : pending } as Project);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("access-rules");
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([false, true])(
+      "preserves the commit-time section during manual refresh, navigate away %s",
+      async (navigateAway) => {
+        await mountComponent({
+          name: PROJECT_ROUTE_NAMES.PROJECT_EDIT,
+          params: { id: PROJECT_ID },
+          query: { stepName: "scope-name" },
+        });
+        await navigateTo("quota-source");
+        let resolveRefresh!: (project: Project) => void;
+        vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+        await flushPromises();
+        if (navigateAway) await navigateTo("access-rules");
+        resolveRefresh(mockProject as Project);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(
+          navigateAway ? "access-rules" : "quota-source",
+        );
+      },
+    );
+
+    it.each(["tour", "route"])("clears refresh section on a %s reset", async (reset) => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      await navigateTo("quota-source");
+      wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+      if (reset === "route") {
+        mockRoute.params.id = "another-project";
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "ProjectEditFormV2" }).props("initialStep")).toBeUndefined();
+      }
+      Object.assign(mockRoute.query, { t: "restart", stepName: "scope-name" });
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("scope-name");
+    });
+  });
+
+  describe("quota source metadata", () => {
+    it.each([false, true])(
+      "normalizes only edited revision-zero pools with adjustable weights %s",
+      async (adjustable) => {
+        const managed = structuredClone(mockProject) as Project;
+        managed.quotaManagement = {
+          source: "runai",
+          requestedSource: "runai",
+          revision: 0,
+          canEditQuotas: true,
+          syncStatus: { phase: "synced" },
+        };
+        managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+        managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+        managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+        const unchanged = { ...structuredClone(managed.resources[0]), nodePool: { id: "untouched", name: "untouched" } };
+        managed.resources.push(unchanged);
+        vi.mocked(orgUnitService.getProject).mockResolvedValue(managed);
+        vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+          {
+            ...mockCpuEnabledNodePool,
+            id: managed.resources[0].nodePool?.id,
+            schedulingCapabilities: { ...mockCpuEnabledNodePool.schedulingCapabilities, adjustableWeights: adjustable },
+          },
+        ] as NodepoolMinimal[]);
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+        const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+        const edited = structuredClone(managed);
+        edited.resources[0].gpu.deserved = 5;
+        form.vm.$emit("on-save", { project: edited, action: ESaveOrgUnitAction.Save });
+        await flushPromises();
+        const request = vi.mocked(orgUnitService.updateProject).mock.calls[0][1];
+        expect(request.quotaManagementRevision).toBe(0);
+        expect(request.resources?.[0].gpu).toMatchObject({
+          deserved: 5,
+          limit: 5,
+          overQuotaWeight: adjustable ? 17 : 5,
+        });
+        expect(request.resources?.[0].cpu).toMatchObject({ deserved: 125, limit: 125, overQuotaWeight: 125 });
+        expect(request.resources?.[0].memory).toMatchObject({
+          deserved: 0.125,
+          limit: 0.125,
+          overQuotaWeight: 0.125,
+          units: "Mib",
+        });
+        expect(request.resources?.[1]).toEqual(unchanged);
+      },
+    );
+    it("does not overwrite a description edited while a poll-triggered object refresh is in flight", async () => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      let resolveRefresh!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise<Project>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      form.vm.$emit("refresh");
+      const scope = form.findComponent({ name: "ScopeNameStep" });
+      scope.vm.$emit("update:description", "Unsaved description");
+      await flushPromises();
+      resolveRefresh({ ...mockProject, description: "New server description" } as Project);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe("Unsaved description");
+    });
+    it.each(["route", "unmount"])("ignores a refresh after %s changes", async (change) => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      let resolveRefresh!: (project: Project) => void;
+      let rejectRefresh!: (error: Error) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          resolveRefresh = resolve;
+          rejectRefresh = reject;
+        }),
+      );
+      wrapper.findComponent({ name: "ProjectEditFormV2" }).vm.$emit("refresh", true);
+      if (change === "unmount") {
+        wrapper.unmount();
+        rejectRefresh(new Error("Late failure"));
+      } else {
+        mockRoute.params.id = "another-project";
+        resolveRefresh({ ...mockProject, description: "Stale description" } as Project);
+      }
+      await flushPromises();
+      expect(notifyMock).not.toHaveBeenCalled();
+      if (change === "route")
+        expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe(mockProject.description);
+    });
+    it("retains changed peer values even when the form was already dirty before a confirmed GET", async () => {
+      await mountComponent({
+        name: PROJECT_ROUTE_NAMES.PROJECT_EDIT,
+        params: { id: PROJECT_ID },
+        query: { stepName: "gpu-quota" },
+      });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      const gpu = form.findComponent({ name: "GpuQuotaStep" });
+      await gpu.vm.$.exposed?.expandDepartmentSection();
+      await flushPromises();
+      const table = gpu.findComponent({ name: "OrgUnitQuotaTable" });
+      const peer = {
+        entityId: "peer",
+        entityName: "Peer",
+        nodePoolId: "pool-1",
+        nodePoolName: "default",
+        originalValue: 1,
+        originalLimit: 3,
+        originalOverQuotaWeight: 1,
+      };
+      table.vm.$emit("quota-changed", { ...peer, gpuQuota: 2 });
+      await flushPromises();
+      let resolveRefresh!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      form.vm.$emit("refresh", true);
+      table.vm.$emit("quota-changed", { ...peer, gpuQuota: 3 });
+      await flushPromises();
+      resolveRefresh(mockProject as Project);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "OrgUnitQuotaTable" }).props("pendingChanges").get("peer").newValue).toBe(3);
+    });
+    it("ignores an old synced GET resolving after handoff and keeps pending polling", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+        const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+        let resolveOld!: (project: Project) => void;
+        vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveOld = resolve;
+          }),
+        );
+        form.vm.$emit("refresh", true);
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        vi.mocked(orgUnitService.getProject).mockResolvedValueOnce({
+          ...mockProject,
+          quotaManagement: pending,
+        } as Project);
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValue(pending);
+        await navigateTo("quota-source");
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+        await flushPromises();
+        resolveOld(mockProject as Project);
+        await flushPromises();
+        const selector = wrapper.findComponent({ name: "OrgUnitQuotaSource" });
+        expect(selector.props("management").syncStatus.phase).toBe("pending");
+        expect(selector.props("management").requestedSource).toBe("kubernetes");
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(orgUnitService.getQuotaSource).toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+    it.each(["manual", "handoff"])("discards only the unchanged confirmed edits on %s", async (operation) => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      form.findComponent({ name: "ScopeNameStep" }).vm.$emit("update:description", "Confirmed dirty description");
+      await flushPromises();
+      vi.mocked(orgUnitService.getProject).mockResolvedValueOnce({
+        ...mockProject,
+        description: "Authoritative description",
+      } as Project);
+      vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce({
+        source: "runai",
+        requestedSource: "kubernetes",
+        revision: 1,
+        canEditQuotas: false,
+        syncStatus: { phase: "pending" },
+      });
+      await navigateTo("quota-source");
+      const selector = form.findComponent({ name: "OrgUnitQuotaSource" });
+      if (operation === "manual") selector.vm.$emit("refresh");
+      else selector.vm.$emit("change-source", "kubernetes");
+      await flushPromises();
+      expect(requestToLeave).toHaveBeenCalledOnce();
+      await navigateTo("scope-name");
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe("Authoritative description");
+    });
+    it.each(["manual", "handoff", "handoff PUT"])("retains new edits during confirmed %s refresh", async (operation) => {
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      const scope = form.findComponent({ name: "ScopeNameStep" });
+      scope.vm.$emit("update:description", "Previously confirmed dirty description");
+      await flushPromises();
+      let resolveRefresh!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      await navigateTo("quota-source");
+      let resolvePut!: () => void;
+      if (operation !== "manual") {
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockReturnValueOnce(
+          operation === "handoff PUT"
+            ? new Promise((resolve) => {
+                resolvePut = () => resolve(pending);
+              })
+            : Promise.resolve(pending),
+        );
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+      } else {
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+      }
+      await flushPromises();
+      expect(form.findComponent({ name: "OrgUnitQuotaSource" }).props("busy")).toBe(true);
+      await navigateTo("scope-name");
+      wrapper
+        .findComponent({ name: "ScopeNameStep" })
+        .vm.$emit("update:description", "New description after confirmation");
+      await flushPromises();
+      if (operation === "handoff PUT") {
+        resolvePut();
+        await flushPromises();
+      }
+      expect(orgUnitService.getProject).toHaveBeenCalledTimes(2);
+      resolveRefresh({ ...mockProject, description: "Server description" } as Project);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe(
+        "New description after confirmation",
+      );
+    });
+    it.each([
+      ["runai", 0],
+      ["runai", 42],
+      ["kubernetes", 42],
+    ] as const)("preserves exact quotas on a %s revision %s description save", async (source, revision) => {
+      const managed = structuredClone(mockProject) as Project;
+      managed.quotaManagement = {
+        source,
+        requestedSource: source,
+        revision,
+        canEditQuotas: source === "runai",
+        syncStatus: { phase: "synced" },
+      };
+      managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+      managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+      managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+      vi.mocked(orgUnitService.getProject).mockResolvedValue(managed);
+      await mountComponent({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: PROJECT_ID } });
+      const form = wrapper.findComponent({ name: "ProjectEditFormV2" });
+      form.vm.$emit("on-save", {
+        project: { ...form.props("project"), description: "Changed description" },
+        action: ESaveOrgUnitAction.Save,
+      });
+      await flushPromises();
+      expect(orgUnitService.updateProject).toHaveBeenCalledWith(
+        PROJECT_ID,
+        expect.objectContaining({
+          description: "Changed description",
+          resources: managed.resources,
+          quotaManagementRevision: revision,
+        }),
+      );
+    });
   });
 
   // ==========================================================================

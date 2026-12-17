@@ -8,6 +8,7 @@ package dao
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -15,6 +16,7 @@ import (
 	clusteropenapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
+	dbtesting "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/testing"
 )
 
 const (
@@ -33,6 +35,7 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			resource := testResources()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaMembershipLocks(mocker)
 			mocker.ExpectExec(sqlInsertResources).Returns(1)
 			mocker.ExpectTransaction().Commit()
 
@@ -43,6 +46,7 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			resource := testResources()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaMembershipLocks(mocker)
 			mocker.ExpectExec(sqlInsertResources).ReturnsError(errors.New("insert failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -55,6 +59,7 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			resource := testResources()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaMembershipLocks(mocker)
 			mocker.ExpectExec(sqlSoftDeleteResources).Returns(1)
 			mocker.ExpectTransaction().Commit()
 
@@ -65,6 +70,7 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			resource := testResources()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaMembershipLocks(mocker)
 			mocker.ExpectExec(sqlSoftDeleteResources).ReturnsError(errors.New("delete failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -77,6 +83,8 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			clusterUUID := testClusterID().String()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
+			expectQuotaResetLocks(mocker, "department", false)
 			mocker.ExpectExec(sqlDisableCPUQuotaProjects, testTenantID, clusterUUID).Returns(1)
 			mocker.ExpectExec(sqlDisableCPUQuotaDepartments, testTenantID, clusterUUID).Returns(1)
 			mocker.ExpectTransaction().Commit()
@@ -88,6 +96,8 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			clusterUUID := testClusterID().String()
 			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
+			expectQuotaResetLocks(mocker, "department", false)
 			mocker.ExpectExec(sqlDisableCPUQuotaProjects, testTenantID, clusterUUID).ReturnsError(errors.New("update failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -98,55 +108,78 @@ var _ = Describe("Resources DAO SQL", func() {
 	Describe("ResetResources", func() {
 		It("succeeds", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(sqlResetProjectQuotas).Returns(2)
+			mocker.ExpectTransaction().Commit()
 
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_QUOTAS_TO_DEFAULT, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("invalid action", func() {
-			setupSQLMock()
+			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
+			mocker.ExpectTransaction().Rollback()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, "not-an-action", true)
 			Expect(err).To(MatchError("invalid reset resources action: not-an-action"))
 		})
 		It("departments", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "department", false)
 			mocker.ExpectExec(`UPDATE resources SET gpu_deserved = 0, cpu_deserved = NULL, cpu_limit = NULL, memory_deserved = NULL, memory_limit = NULL, updated_at=now() FROM department WHERE department.org_unit_data_id = resources.org_unit_data_id AND ((gpu_deserved <> 0 OR cpu_deserved <> -1 OR cpu_limit <> -1 OR memory_deserved <> -1 OR memory_limit <> -1) AND resources.node_pool_id IN (?)) AND department.tenant_id = ? AND department.cluster_id = ? AND department.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_QUOTAS_TO_DEFAULT, false)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("with department filter", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", true)
 			mocker.ExpectExec(`UPDATE resources SET gpu_deserved = 0, cpu_deserved = NULL, cpu_limit = NULL, memory_deserved = NULL, memory_limit = NULL, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((gpu_deserved <> 0 OR cpu_deserved <> -1 OR cpu_limit <> -1 OR memory_deserved <> -1 OR memory_limit <> -1) AND resources.node_pool_id IN (?) AND project.parent_id = ?) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "11", []string{testNodePoolID}, api.RESOURCESRESETACTION_QUOTAS_TO_DEFAULT, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("ranks to default", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
 			mocker.ExpectExec(`UPDATE resources SET priority = 'MediumLow', updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((resources.priority <> 'MediumLow') AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_RANKS_TO_DEFAULT, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("weights to default", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(`UPDATE resources SET gpu_over_quota_weight = 2.000000, cpu_over_quota_weight = CASE WHEN cpu_over_quota_weight IS NOT NULL THEN 2.000000 ELSE NULL END, memory_over_quota_weight = CASE WHEN memory_over_quota_weight IS NOT NULL THEN 2.000000 ELSE NULL END, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((gpu_over_quota_weight IS DISTINCT FROM 2.000000 OR cpu_over_quota_weight <> 2.000000 OR memory_over_quota_weight <> 2.000000) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_WEIGHTS_TO_DEFAULT, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("weights to deserved", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(`UPDATE resources SET gpu_over_quota_weight = gpu_deserved, cpu_over_quota_weight = cpu_deserved, memory_over_quota_weight = memory_deserved, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((gpu_over_quota_weight IS DISTINCT FROM gpu_deserved OR cpu_over_quota_weight IS DISTINCT FROM cpu_deserved OR memory_over_quota_weight IS DISTINCT FROM memory_deserved) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_WEIGHTS_TO_DESERVED, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
 		It("limits to default", func() {
 			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(`UPDATE resources SET gpu_limit = NULL, cpu_limit = NULL, memory_limit = NULL, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((gpu_limit <> -1 OR cpu_limit <> -1 OR memory_limit <> -1) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`).Returns(1)
 
+			mocker.ExpectTransaction().Commit()
 			err := ResetResources(context.Background(), testTenantID, testClusterID().String(), "", []string{testNodePoolID}, api.RESOURCESRESETACTION_LIMITS_TO_DEFAULT, true)
 			Expect(err).NotTo(HaveOccurred())
 		})
@@ -185,12 +218,26 @@ var _ = Describe("Resources DAO SQL", func() {
 		})
 	})
 	Describe("NodepoolResetResources", func() {
+		expectUnmanagedResetLocks := func(mocker dbtesting.Mocker, kind string) {
+			id := testProjectID
+			if kind == models.DepartmentTable {
+				id = testDepartmentID
+			}
+			mocker.ExpectExec("LOCK TABLE " + kind + " IN SHARE ROW EXCLUSIVE MODE").Returns(0)
+			lockQuery := fmt.Sprintf(`SELECT * FROM %s WHERE tenant_id = ? AND cluster_id = ? AND deleted_at IS NULL ORDER BY id FOR UPDATE`, kind)
+			mocker.ExpectQuery(lockQuery, testTenantID, testClusterID().String()).
+				Returns([]quotaOrgRow{{ID: id, TenantId: testTenantID, ClusterId: testClusterID().String(), OrgUnitDataID: testOrgUnitDataID()}})
+			controlQuery := `SELECT * FROM quota_control WHERE tenant_id = ? AND cluster_id = ? AND kind = ? AND org_unit_id = ?`
+			mocker.ExpectQuery(controlQuery, testTenantID, testClusterID().String(), kind, id).Returns([]QuotaControl{})
+		}
 		It("succeeds", func() {
 			mocker := setupSQLMock()
 			sqlProjects := `UPDATE resources SET cpu_deserved = NULL, cpu_limit = NULL, cpu_over_quota_weight = NULL, memory_deserved = NULL, memory_limit = NULL, memory_over_quota_weight = NULL, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((cpu_deserved IS NOT NULL OR cpu_limit IS NOT NULL OR cpu_over_quota_weight IS NOT NULL OR memory_deserved IS NOT NULL OR memory_limit IS NOT NULL OR memory_over_quota_weight IS NOT NULL) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`
 			sqlDepartments := `UPDATE resources SET cpu_deserved = NULL, cpu_limit = NULL, cpu_over_quota_weight = NULL, memory_deserved = NULL, memory_limit = NULL, memory_over_quota_weight = NULL, updated_at=now() FROM department WHERE department.org_unit_data_id = resources.org_unit_data_id AND ((cpu_deserved IS NOT NULL OR cpu_limit IS NOT NULL OR cpu_over_quota_weight IS NOT NULL OR memory_deserved IS NOT NULL OR memory_limit IS NOT NULL OR memory_over_quota_weight IS NOT NULL) AND resources.node_pool_id IN (?)) AND department.tenant_id = ? AND department.cluster_id = ? AND department.deleted_at is NULL and resources.deleted_at is NULL;`
 			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(sqlProjects).Returns(1)
+			expectQuotaResetLocks(mocker, "department", false)
 			mocker.ExpectExec(sqlDepartments).Returns(1)
 			mocker.ExpectTransaction().Commit()
 
@@ -202,7 +249,9 @@ var _ = Describe("Resources DAO SQL", func() {
 			sqlProjects := `UPDATE resources SET gpu_over_quota_weight = 2.000000, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((gpu_over_quota_weight < 0) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`
 			sqlDepartments := `UPDATE resources SET gpu_over_quota_weight = 2.000000, updated_at=now() FROM department WHERE department.org_unit_data_id = resources.org_unit_data_id AND ((gpu_over_quota_weight < 0) AND resources.node_pool_id IN (?)) AND department.tenant_id = ? AND department.cluster_id = ? AND department.deleted_at is NULL and resources.deleted_at is NULL;`
 			mocker.ExpectTransaction().Begin()
+			expectUnmanagedResetLocks(mocker, models.ProjectTable)
 			mocker.ExpectExec(sqlProjects).Returns(1)
+			expectUnmanagedResetLocks(mocker, models.DepartmentTable)
 			mocker.ExpectExec(sqlDepartments).Returns(1)
 			mocker.ExpectTransaction().Commit()
 
@@ -227,7 +276,9 @@ var _ = Describe("Resources DAO SQL", func() {
 			}
 			mocker := setupSQLMock()
 			mocker.ExpectTransaction().Begin()
+			expectUnmanagedResetLocks(mocker, models.ProjectTable)
 			mocker.ExpectExec(query("project")).Returns(1)
+			expectUnmanagedResetLocks(mocker, models.DepartmentTable)
 			mocker.ExpectExec(query("department")).Returns(1)
 			mocker.ExpectTransaction().Commit()
 
@@ -238,6 +289,7 @@ var _ = Describe("Resources DAO SQL", func() {
 			mocker := setupSQLMock()
 			sqlProjects := `UPDATE resources SET cpu_deserved = NULL, cpu_limit = NULL, cpu_over_quota_weight = NULL, memory_deserved = NULL, memory_limit = NULL, memory_over_quota_weight = NULL, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((cpu_deserved IS NOT NULL OR cpu_limit IS NOT NULL OR cpu_over_quota_weight IS NOT NULL OR memory_deserved IS NOT NULL OR memory_limit IS NOT NULL OR memory_over_quota_weight IS NOT NULL) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`
 			mocker.ExpectTransaction().Begin()
+			expectQuotaResetLocks(mocker, "project", false)
 			mocker.ExpectExec(sqlProjects).ReturnsError(errors.New("update failed"))
 			mocker.ExpectTransaction().Rollback()
 

@@ -180,6 +180,30 @@ describe("use-unsaved-changes-guard", () => {
     await pending;
   });
 
+  describe("getEditState", () => {
+    it("ignores clean step registration while tracking actual drafts", () => {
+      const initial = JSON.stringify(guard.getEditState());
+      let draft = "";
+      const unregister = guard.registerStepGuard("gpu", {
+        isDirty: () => draft !== "",
+        editState: () => draft,
+      });
+      expect(JSON.stringify(guard.getEditState())).toBe(initial);
+
+      draft = "1";
+      const firstEdit = JSON.stringify(guard.getEditState());
+      expect(firstEdit).not.toBe(initial);
+      draft = "2";
+      expect(JSON.stringify(guard.getEditState())).not.toBe(firstEdit);
+
+      draft = "";
+      expect(JSON.stringify(guard.getEditState())).toBe(initial);
+      unregister();
+      guard.registerStepGuard("access-rules", { isDirty: () => false });
+      expect(JSON.stringify(guard.getEditState())).toBe(initial);
+    });
+  });
+
   describe("isAnyStepDirty", () => {
     it("returns false when no steps are registered", () => {
       expect(guard.isAnyStepDirty.value).toBe(false);

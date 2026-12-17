@@ -7,6 +7,8 @@
   <project-edit-form-v2
     v-if="!initialLoading && project"
     :key="formKey"
+    :initial-step="quotaRefreshStep"
+    ref="editFormRef"
     :project="project"
     :department="department"
     :is-new-project="isNewProject"
@@ -15,11 +17,15 @@
     @update-scope="updateScope"
     @on-cancel="onCancel"
     @on-save="onSave"
+    :refresh-quota-object="refreshQuotaObject"
+    :invalidate-quota-refresh="invalidateQuotaRefresh"
+    @refresh="refreshQuotaObject"
   />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
+import { quotasLocked } from "@/models/quota-management.model";
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
@@ -77,7 +83,44 @@ const clusterId = ref("");
 const nodePoolsMinimal = ref<NodepoolMinimal[]>([]);
 
 // Computed
-const formKey = computed(() => route.query.t?.toString() || "default");
+const editFormRef = ref<InstanceType<typeof ProjectEditFormV2> | null>(null);
+const quotaRefreshKey = ref(0);
+const quotaRefreshStep = ref<string>();
+const formKey = computed(() => `${route.query.t?.toString() || "default"}-${quotaRefreshKey.value}`);
+let refreshRequest = 0;
+let disposed = false;
+const invalidateQuotaRefresh = () => {
+  refreshRequest++;
+};
+const refreshRoute = () => JSON.stringify([route.name, route.params, route.query]);
+watch(
+  refreshRoute,
+  () => {
+    invalidateQuotaRefresh();
+    quotaRefreshStep.value = undefined;
+  },
+  { flush: "sync" },
+);
+const refreshQuotaObject = async (discardUnsaved = false, editState = editFormRef.value?.getEditState()) => {
+  const request = ++refreshRequest;
+  const routeState = refreshRoute();
+  const form = editFormRef.value;
+  const isCurrent = () =>
+    !disposed && request === refreshRequest && routeState === refreshRoute() && form === editFormRef.value;
+  try {
+    const loaded = await orgUnitService.getProject(projectId.value);
+    if (!isCurrent()) return;
+    const parent = loaded.parentId ? await orgUnitService.getDepartment(loaded.parentId) : null;
+    if (!isCurrent() || editState !== form?.getEditState() || (!discardUnsaved && form?.hasUnsavedChanges())) return;
+    quotaRefreshStep.value = form?.getActiveStep();
+    if (parent) department.value = parent;
+    rawProjectDefaultNodePools = loaded.defaultNodePools?.length ? [...loaded.defaultNodePools] : null;
+    project.value = initializeProjectNodePools(loaded);
+    quotaRefreshKey.value++;
+  } catch (error) {
+    if (isCurrent()) handleSaveError(error);
+  }
+};
 const isNewProject = computed(() => {
   if (project.value && (project.value as Project)?.id) {
     return false;
@@ -277,19 +320,20 @@ const adjustUnlimitedCpuByDepartment = (resources: Resources[]): Resources[] => 
 const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): Project | ProjectCreationRequest => {
   const prepared = deepCopy(projectData) as Project | ProjectCreationRequest;
 
-  // Transform resources
-  if (prepared.resources?.length) {
-    // Default null (unlimited) CPU/memory to 0 when department has a finite quota
-    prepared.resources = adjustUnlimitedCpuByDepartment(prepared.resources as Resources[]);
-    // Align CPU/Memory limits with GPU over-quota state and reset over-quota weights to deserved
-    prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
-    // Ensure limits are not less than deserved to prevent API validation errors
-    prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (!settingStore.isOverQuotaPriorityEnabled) {
-      // Reset over-quota weights to deserved if priority feature is disabled
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
-  }
+  prepared.resources = prepared.resources?.map((resource) => {
+    const original = project.value?.resources?.find((pool) => pool.nodePool?.id === resource.nodePool?.id);
+    // Description-only saves and untouched pools must preserve the observed quota values exactly.
+    if (!isNewProject.value && JSON.stringify(resource) === JSON.stringify(original)) return resource;
+    let resources = adjustUnlimitedCpuByDepartment([resource] as Resources[]);
+    resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(resources);
+    resources = orgUnitUtil.ensureLimitsNotBelowDeserved(resources);
+    const adjustable =
+      nodePoolsMinimal.value.find((pool) => pool.id === resource.nodePool?.id)?.schedulingCapabilities
+        ?.adjustableWeights ?? settingStore.isOverQuotaPriorityEnabled;
+    const normalized = orgUnitUtil.updateOverQuotaWeightToDeserved(deepCopy(resources))[0];
+    if (adjustable) normalized.gpu.overQuotaWeight = resources[0].gpu.overQuotaWeight;
+    return normalized;
+  });
 
   // Update scheduling rules
   if (department.value?.schedulingRules && prepared.schedulingRules) {
@@ -374,6 +418,15 @@ const onSave = async (payload: ISaveOrgUnitPayload<Project | ProjectCreationRequ
   const { project: projectData, action, onComplete, onError } = payload;
 
   if (!projectData) return;
+  if (
+    project.value &&
+    quotasLocked(project.value) &&
+    (JSON.stringify(projectData.resources) !== JSON.stringify(project.value.resources) ||
+      JSON.stringify(projectData.defaultNodePools) !== JSON.stringify(project.value.defaultNodePools))
+  ) {
+    handleSaveError(new Error("Quota values and node pool membership are locked by the quota source."));
+    return;
+  }
 
   isProjectSubmitting.value = true;
 
@@ -411,10 +464,14 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  disposed = true;
+  invalidateQuotaRefresh();
   appStore.setPageTitleOverride(null);
 });
 
 const clearFormState = async (): Promise<void> => {
+  invalidateQuotaRefresh();
+  quotaRefreshStep.value = undefined;
   initialLoading.value = true;
   project.value = null;
   department.value = null;

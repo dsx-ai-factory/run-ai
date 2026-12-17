@@ -13,6 +13,7 @@ import {
   type IDepartmentSchedulingEdit,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
+import { quotasLocked, quotaRevision } from "@/models/quota-management.model";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 import type {
@@ -31,6 +32,7 @@ export interface IOrgUnitSchedulingEditsOptions {
   savedDraft: Readonly<Ref<SchedulingDraft>>;
   rows: Readonly<Ref<SchedulingRow[]>>;
   readOnly: () => boolean;
+  numericReadOnly?: (id: string) => boolean;
   canEdit: (id: string) => boolean;
   refresh: () => Promise<void>;
   batchPatch: (
@@ -60,9 +62,20 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   );
 
   const isDirty = computed(() => Object.keys(draft.value.departments).length > 0);
+  const revisions = new Map<string, ReturnType<typeof quotaRevision>>();
+  const numericLocked = (id: string) => {
+    const row = options.rows.value.find((row) => row.orgUnitId === id);
+    return options.numericReadOnly?.(id) || (!!row && quotasLocked(row));
+  };
+  const hasNumericEdit = (edit: IDepartmentSchedulingEdit) =>
+    edit.quota !== undefined || edit.weight !== undefined || edit.limit !== undefined;
 
   function applyEdit(edit: IDepartmentSchedulingEdit): void {
-    if (saving.value || options.readOnly()) return;
+    if (saving.value || options.readOnly() || (hasNumericEdit(edit) && numericLocked(edit.id))) return;
+    if (!revisions.has(edit.id)) {
+      const row = options.rows.value.find((row) => row.orgUnitId === edit.id);
+      revisions.set(edit.id, row ? quotaRevision(row) : {});
+    }
     const next = { ...draft.value.departments[edit.id], ...edit };
     if (edit.weight !== undefined) delete next.weightFromQuota;
     const saved = options.rows.value.find((row) => row.orgUnitId === edit.id);
@@ -76,8 +89,10 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
         delete next.weight;
       if ((next.limit ?? -1) === (saved.resources.gpu?.limit ?? -1)) delete next.limit;
     }
-    if (Object.keys(next).length === 1) delete draft.value.departments[edit.id];
-    else draft.value.departments[edit.id] = next;
+    if (Object.keys(next).length === 1) {
+      delete draft.value.departments[edit.id];
+      revisions.delete(edit.id);
+    } else draft.value.departments[edit.id] = next;
   }
 
   // These editors can't change the pool's settings, and the server rejects a field whose saved capability is off.
@@ -96,6 +111,8 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     const fields = getGpuSchedulingFields(savedCapabilities(pool));
     for (const edit of Object.values(draft.value.departments)) {
       if (!options.canEdit(edit.id)) return `You do not have permission to update one of the edited ${entityName}s.`;
+      if (hasNumericEdit(edit) && numericLocked(edit.id))
+        return "Quotas are read-only while managed by Kubernetes or a quota source change is pending.";
       const original = options.rows.value.find((row) => row.orgUnitId === edit.id)?.resources.gpu;
       const quota = edit.quota ?? original?.deserved;
       const limit = edit.limit === undefined ? original?.limit : edit.limit;
@@ -126,6 +143,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   async function runSave(): Promise<void> {
     const pool = options.pool.value;
     if (!pool || !isDirty.value) return;
+    if (options.readOnly()) throw new Error("GPU allocation is read-only.");
     if (validationError.value) {
       const reason = validationError.value;
       // Clearing first lets a repeated reason notify again after the user dismissed it.
@@ -140,14 +158,22 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
-      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
+      if (options.readOnly() || validationError.value)
+        throw new Error(validationError.value || "GPU allocation is read-only.");
+      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool)).map(
+        (request) => ({ ...request, ...revisions.get(request.orgUnitId) }),
+      );
       if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
           const batch = patchRequests.slice(start, start + NODE_POOL_RESOURCES_PATCH_BATCH_SIZE);
           const result = await options.batchPatch({ patchRequests: batch });
           const failedIds = new Set((result.failed ?? []).map((failure) => failure.payload?.orgUnitId));
-          for (const row of batch) if (!failedIds.has(row.orgUnitId)) delete draft.value.departments[row.orgUnitId];
+          for (const row of batch)
+            if (!failedIds.has(row.orgUnitId)) {
+              delete draft.value.departments[row.orgUnitId];
+              revisions.delete(row.orgUnitId);
+            }
           failed.push(...(result.failed ?? []));
           if (!batch.some((row) => !failedIds.has(row.orgUnitId))) break;
           // The refresh can outlive the step that started the save, so the parent hears of it before awaiting.
@@ -192,7 +218,9 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   function discard(): void {
     draft.value = createSchedulingDraft(options.savedDraft.value);
     saveError.value = "";
+    revisions.clear();
   }
 
-  return { draft, saving, isDirty, applyEdit, validationError, message, save, discard };
+  const getEditState = () => JSON.stringify([draft.value, [...revisions]]);
+  return { draft, saving, isDirty, applyEdit, validationError, message, save, discard, getEditState };
 }

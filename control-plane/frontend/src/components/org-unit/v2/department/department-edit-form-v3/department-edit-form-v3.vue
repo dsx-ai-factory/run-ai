@@ -119,6 +119,8 @@
             :loading-rows="gpuTableRows"
             @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             :read-only="readOnly"
+            :quotas-locked="quotaReadOnly"
+            :read-only-message="quotaReadOnlyMessage"
             :is-only-node-pool="isSingleNodePool"
             :is-order-dirty="!isNewDepartment && isNodePoolOrderDirty"
             :save-order="saveNodePoolOrder"
@@ -151,7 +153,9 @@
             :node-pool-quota-statuses="cpuValidationSource.status?.nodePoolQuotaStatuses"
             :subordinate-resources="cpuValidationSource.projectsAggregatedResources"
             :node-pool-totals="nodePoolTotals"
-            :read-only="readOnly"
+            :read-only="quotaReadOnly"
+            :read-only-message="quotaReadOnlyMessage"
+            v-bind="quotaRevision(localDepartment)"
             :is-only-node-pool="isSingleNodePool"
             :resources-pending="savedResourcesStale && !savedResourcesLoadFailed"
             :resources-load-failed="savedResourcesStale && savedResourcesLoadFailed"
@@ -161,6 +165,17 @@
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
       </node-pools-priority-list>
+
+      <org-unit-quota-source
+        v-else-if="!isNewDepartment && currentStep?.name === EStepNames.QuotaSource"
+        :management="quotaSource.management.value"
+        entity-type="department"
+        :name="department.name"
+        :can-update="canUpdate"
+        :busy="quotaSource.busy.value || isDepartmentSubmitting"
+        @change-source="quotaSource.changeSource"
+        @refresh="quotaSource.refresh"
+      />
 
       <scheduling-rules-step
         v-else-if="currentStep?.name === EStepNames.SchedulingRules"
@@ -193,7 +208,11 @@
           :is-last-step="isLastStep"
           :submitting-action="submittingAction"
           omit-entity-when-saving
-          :read-only="readOnly"
+          :read-only="
+            readOnly ||
+            currentStep?.name === EStepNames.QuotaSource ||
+            (currentStep?.name === EStepNames.CPUQuota && quotaReadOnly)
+          "
           continue-in-read-only
           @close="handleClose"
           @next="handleNext"
@@ -220,6 +239,9 @@
 </template>
 
 <script setup lang="ts">
+import OrgUnitQuotaSource from "@/components/org-unit/v2/common/org-unit-quota-source/org-unit-quota-source.vue";
+import { useQuotaSource } from "@/composables/org-unit/use-quota-source.composable";
+import { quotaRevision, quotasLocked } from "@/models/quota-management.model";
 import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
@@ -272,6 +294,7 @@ import { EQuotaEntity } from "@/models/resource.model";
 import { EAccessRuleModalPage } from "@/models/access-rule.model";
 import {
   DEPARTMENT_ADMINISTRATOR_ROLE,
+  QUOTA_SOURCE_WIZARD_STEP,
   EOrgUnitFormTooltip,
   ESaveOrgUnitAction,
   EStepNames,
@@ -298,6 +321,9 @@ import { DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.c
 import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 export interface Props {
+  initialStep?: string;
+  refreshQuotaObject?: (discardUnsaved?: boolean, editState?: string) => Promise<void>;
+  invalidateQuotaRefresh?: () => void;
   department: Department | DepartmentCreationRequest;
   isNewDepartment: boolean;
   isDepartmentSubmitting?: boolean;
@@ -315,6 +341,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: "on-cancel"): void;
+  (e: "refresh", discardUnsaved?: boolean): void;
   (e: "on-save", payload: ISaveOrgUnitPayload<Department | DepartmentCreationRequest>): void;
   (e: "update-scope", scope: { clusterId: string }): void;
 }>();
@@ -380,13 +407,19 @@ const hasCpuQuotaPool = computed(() => cpuQuotaPoolNames.value.size > 0);
 
 const isSingleNodePool = computed(() => props.nodePoolsMinimal.length === 1);
 
-const getInitialSteps = (): IRunaiWizardLayoutStep[] =>
-  deepCopy(
-    filterDepartmentFormV3Steps({
-      nodepoolCapabilities: { cpuQuota: hasCpuQuotaPool.value },
-      hasPermission: (resource, action) => permissionStore.hasPermission(resource, action),
-    }),
-  );
+const getInitialSteps = (): IRunaiWizardLayoutStep[] => {
+  const filtered = filterDepartmentFormV3Steps({
+    nodepoolCapabilities: { cpuQuota: hasCpuQuotaPool.value },
+    hasPermission: (resource, action) => permissionStore.hasPermission(resource, action),
+  });
+  if (!props.isNewDepartment) {
+    const index = filtered.findIndex((step) =>
+      [EStepNames.SchedulingRules, EStepNames.AccessRules].includes(step.name as EStepNames),
+    );
+    filtered.splice(index < 0 ? filtered.length : index, 0, QUOTA_SOURCE_WIZARD_STEP);
+  }
+  return deepCopy(filtered);
+};
 
 // Links built for today's form can still point at its GPU over quota step, which the GPU allocation step replaces.
 const LEGACY_STEP_NAMES = new Map<string, string>([[EStepNames.OverQuota, EStepNames.GpuQuota]]);
@@ -398,7 +431,7 @@ const resolveInitialStep = (requested: string | undefined): string | undefined =
   return getInitialSteps().some((step) => step.name === stepName) ? stepName : undefined;
 };
 
-const initialActiveStep = resolveInitialStep(route.query.stepName?.toString());
+const initialActiveStep = resolveInitialStep(props.initialStep ?? route.query.stepName?.toString());
 
 const wizard = useWizardLayout(getInitialSteps(), initialActiveStep);
 const { steps, currentStep, activeStep, isFirstStep, isLastStep, nextStep, handleStepClick, setSteps } = wizard;
@@ -1010,6 +1043,7 @@ watch(
   () => props.isNewDepartment,
   (isNew) => {
     if (isNew) return;
+    setSteps(getInitialSteps());
     steps.value.forEach((step) => wizard.setStepDisabled(step.name, false));
   },
   { immediate: true },
@@ -1041,6 +1075,51 @@ const hasUnsavedEdits = (): boolean =>
   isScopeNameDirty.value ||
   isNodePoolOrderDirty.value ||
   hasUnsavedAdministrators.value;
+const getEditState = () =>
+  JSON.stringify([
+    localDepartment.value,
+    unsavedGuard.getEditState(),
+    gpuAllocationRef.value?.isDirty ? gpuAllocationRef.value.getEditState?.() : null,
+    cpuAllocationRef.value?.isDirty ? cpuAllocationRef.value.getEditState?.() : null,
+    projectsStepRef.value?.isDirty ? projectsStepRef.value.getEditState?.() : null,
+    pendingAdministratorsCount.value,
+    hasUnsavedAdministrators.value,
+  ]);
+const canUpdate = computed(
+  () => !props.readOnly && !!permissionStore.hasPermission(ResourceType.Department, Action.Update),
+);
+const quotaSource = useQuotaSource({
+  kind: "departments",
+  unit: () => props.department,
+  canUpdate: () => canUpdate.value,
+  dirty: hasUnsavedEdits,
+  editState: getEditState,
+  invalidateRefresh: () => props.invalidateQuotaRefresh?.(),
+  refresh: (discardUnsaved, editState) =>
+    props.refreshQuotaObject ? props.refreshQuotaObject(discardUnsaved, editState) : emit("refresh", discardUnsaved),
+});
+const quotaReadOnly = computed(
+  () => props.readOnly || (!props.isNewDepartment && (quotaSource.locked.value || quotasLocked(props.department))),
+);
+const quotaReadOnlyMessage = computed(() => {
+  if (props.isNewDepartment || !quotaReadOnly.value || props.readOnly) return "";
+  return quotaSource.management.value.source === "kubernetes"
+    ? "Quotas are managed by Kubernetes. Edit them in Kubernetes or switch Quota source to Run:ai to edit here."
+    : "Quotas are read-only until the quota source change has finished and the latest department is refreshed.";
+});
+const discard = () => {
+  gpuAllocationRef.value?.discard();
+  cpuAllocationRef.value?.discard();
+  projectsStepRef.value?.discard();
+  discardNodePoolOrder();
+  localDepartment.value.name = initialScopeName.value;
+  localDepartment.value.description = initialScopeDescription.value;
+  administratorsRef.value?.reset();
+  hasUnsavedAdministrators.value = false;
+  pendingAdministratorsCount.value = 0;
+};
+defineExpose({ getActiveStep: () => activeStep.value, getEditState, hasUnsavedChanges: hasUnsavedEdits, discard });
+
 const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
   (to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW) &&
   !!currentDepartmentId() &&

@@ -10,6 +10,7 @@ import { reactive } from "vue";
 import { departmentRoutes } from "@/router/department.routes/department.routes";
 import { Action } from "@/swagger-models/authorization-client";
 import DepartmentEdit from "@/views/department/department-edit.vue";
+import type { DepartmentEditFormV3 } from "@/components/org-unit/v2/department/department-edit-form-v3";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
@@ -21,9 +22,11 @@ import { useSettingStore } from "@/stores/setting.store";
 import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitUtil } from "@/utils/org-unit.util";
+import { deepCopy } from "@/utils/common.util";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
+import { usePermissionStore } from "@/stores/permissions.store";
 
 // ============================================================================
 // Mock Data
@@ -41,7 +44,7 @@ import {
 // Mock Setup
 // ============================================================================
 
-const orgUnitFormsV3Gate = vi.hoisted(() => ({ enabled: false }));
+const orgUnitFormsV3Gate = vi.hoisted(() => ({ enabled: false, real: false }));
 vi.mock("@/constants/org-unit.constants", () => ({
   get ENABLE_ORG_UNIT_FORMS_V3() {
     return orgUnitFormsV3Gate.enabled;
@@ -49,20 +52,29 @@ vi.mock("@/constants/org-unit.constants", () => ({
 }));
 vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", async () => {
   const { inject } = await import("vue");
+  const actual = await vi.importActual<{ DepartmentEditFormV3: typeof DepartmentEditFormV3 }>(
+    "@/components/org-unit/v2/department/department-edit-form-v3",
+  );
   const { VIEW_ONLY_SECTIONS_KEY } = await import("@/components/common/runai-view-only-badge");
+  const stub = {
+    name: "DepartmentEditFormV3",
+    props: [
+      "department",
+      "isNewDepartment",
+      "isDepartmentSubmitting",
+      "nodePoolsMinimal",
+      "readOnly",
+      "nodePoolTotals",
+      "initialStep",
+      "refreshQuotaObject",
+      "invalidateQuotaRefresh",
+    ],
+    setup: () => ({ viewOnlySections: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
+    template: "<div />",
+  };
   return {
-    DepartmentEditFormV3: {
-      name: "DepartmentEditFormV3",
-      props: [
-        "department",
-        "isNewDepartment",
-        "isDepartmentSubmitting",
-        "nodePoolsMinimal",
-        "readOnly",
-        "nodePoolTotals",
-      ],
-      setup: () => ({ viewOnlySections: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
-      template: "<div />",
+    get DepartmentEditFormV3() {
+      return orgUnitFormsV3Gate.real ? actual.DepartmentEditFormV3 : stub;
     },
   };
 });
@@ -72,7 +84,11 @@ vi.mock("@/services/infra/router.service/router.service");
 vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service", () => ({
   accessRuleService: {
     getAccessRulesCount: vi.fn().mockResolvedValue(0),
+    getAllAccessRules: vi.fn().mockResolvedValue([]),
   },
+}));
+vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
+  rolesService: { list: vi.fn().mockResolvedValue([]) },
 }));
 
 const editAccess = vi.hoisted(() => ({
@@ -112,6 +128,8 @@ let mockRoute = createMockRoute();
 vi.mock("vue-router", () => ({
   useRoute: () => mockRoute,
   useRouter: () => mockRouter,
+  onBeforeRouteLeave: vi.fn(),
+  onBeforeRouteUpdate: vi.fn(),
 }));
 
 // ============================================================================
@@ -122,10 +140,11 @@ describe("DepartmentEdit", () => {
   let wrapper: VueWrapper<InstanceType<typeof DepartmentEdit>>;
   let notifyMock: ReturnType<typeof vi.fn>;
 
-  const mountComponent = async (routeOverrides = {}) => {
+  const mountComponent = async (routeOverrides = {}, stubs: Record<string, boolean> = {}) => {
     mockRoute = createMockRoute(routeOverrides);
 
     const pinia = createTestingPinia({ createSpy: vi.fn });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(true);
     const clusterStore = useClusterStore(pinia);
     clusterStore.$patch({ clusters: mockClusters });
     clusterStore.$patch({ selectedCluster: mockClusters[0] });
@@ -133,6 +152,7 @@ describe("DepartmentEdit", () => {
     wrapper = mount(DepartmentEdit, {
       global: {
         plugins: [Quasar, pinia],
+        stubs: { OrgUnitQuotaTable: true, AccessRulesStep: true, ...stubs },
         mocks: {
           $route: mockRoute,
           $router: mockRouter,
@@ -177,6 +197,8 @@ describe("DepartmentEdit", () => {
 
   afterEach(() => {
     orgUnitFormsV3Gate.enabled = false;
+    orgUnitFormsV3Gate.real = false;
+    mockRouter.replace.mockReset();
     if (wrapper) {
       wrapper.unmount();
     }
@@ -201,8 +223,634 @@ describe("DepartmentEdit", () => {
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.exists()).toBe(true);
-      expect(form.props()).toEqual(todaysFormProps);
+      expect(form.props()).toEqual({
+        ...todaysFormProps,
+        refreshQuotaObject: expect.any(Function),
+        invalidateQuotaRefresh: expect.any(Function),
+      });
       expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
+    });
+  });
+
+  const navigateTo = async (name: string) => {
+    const wizard = wrapper.findComponent({ name: "RunaiWizardLayout" });
+    const step = wizard.props("steps").find((step: { name: string }) => step.name === name);
+    wizard.vm.$emit("step-click", { step, name });
+    await flushPromises();
+  };
+
+  describe("quota refresh section preservation", () => {
+    it("accepts a delayed GET through reactive V3 stepName query navigation", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      orgUnitFormsV3Gate.real = true;
+      vi.mocked(orgUnitService.countProjects).mockResolvedValue(0);
+      mockRouter.replace.mockImplementation(async (location: { query?: Record<string, string> }) => {
+        if (location.query) mockRoute.query = { ...location.query };
+      });
+      await mountComponent(
+        {
+          name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+          params: { id: DEPARTMENT_ID },
+          query: { stepName: "quota-source" },
+        },
+        {
+          GpuAllocationStep: true,
+          CpuAllocationStep: true,
+          ProjectsStep: true,
+          ExploreNewExperienceDialog: true,
+        },
+      );
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+      let resolveRefresh!: (department: Department) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      form.vm.$emit("refresh");
+      await navigateTo("gpu-quota");
+      expect(mockRouter.replace).toHaveBeenCalledWith({ query: { stepName: "gpu-quota" } });
+      expect(mockRoute.query.stepName).toBe("gpu-quota");
+      const fresh = structuredClone(mockDepartment) as Department;
+      fresh.resources[0].gpu.deserved = 7;
+      fresh.quotaManagement = {
+        source: "kubernetes",
+        requestedSource: "kubernetes",
+        revision: 2,
+        canEditQuotas: false,
+        syncStatus: { phase: "synced" },
+      };
+      resolveRefresh(fresh);
+      await flushPromises();
+      const refreshed = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+      expect(refreshed.props("department").resources[0].gpu.deserved).toBe(7);
+      expect(refreshed.props("department").quotaManagement.revision).toBe(2);
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("gpu-quota");
+      expect(mockRoute.query.stepName).toBe("gpu-quota");
+    });
+    it("applies a delayed terminal refresh after clean navigation to the real GPU quota step", async () => {
+      vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ deservedSum: 0, weightsSum: 0 });
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      await navigateTo("quota-source");
+      let resolveRefresh!: (department: Department) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("refresh");
+      await navigateTo("gpu-quota");
+      expect(wrapper.findComponent({ name: "GpuQuotaStep" }).exists()).toBe(true);
+      const fresh = structuredClone(mockDepartment) as Department;
+      fresh.resources[0].gpu.deserved = 7;
+      fresh.quotaManagement = {
+        source: "kubernetes",
+        requestedSource: "kubernetes",
+        revision: 2,
+        canEditQuotas: false,
+        syncStatus: { phase: "synced" },
+      };
+      resolveRefresh(fresh);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("gpu-quota");
+      const gpu = wrapper.findComponent({ name: "GpuQuotaStep" });
+      expect(gpu.props("orgUnit").resources[0].gpu.deserved).toBe(7);
+      expect(gpu.props("orgUnit").quotaManagement.revision).toBe(2);
+      expect(gpu.props("readOnly")).toBe(true);
+    });
+    it.each([
+      ["runai", "kubernetes", "synced"],
+      ["kubernetes", "runai", "synced"],
+      ["runai", "kubernetes", "error"],
+      ["kubernetes", "runai", "error"],
+    ] as const)("keeps quota source through %s to %s ending %s", async (source, requestedSource, phase) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const initial = {
+          source,
+          requestedSource: source,
+          revision: 1,
+          canEditQuotas: source === "runai",
+          syncStatus: { phase: "synced" as const },
+        };
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+          ...mockDepartment,
+          quotaManagement: initial,
+        } as Department);
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        await navigateTo("quota-source");
+        const pending = {
+          ...initial,
+          requestedSource,
+          revision: 2,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" as const },
+        };
+        const terminal = { ...pending, source: phase === "synced" ? requestedSource : source, syncStatus: { phase } };
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        let resolveImmediate!: (department: Department) => void;
+        vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveImmediate = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", requestedSource);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).props("management").syncStatus.phase).toBe(
+          "pending",
+        );
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValueOnce(terminal);
+        resolveImmediate({ ...mockDepartment, quotaManagement: pending } as Department);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        let resolveFinal!: (department: Department) => void;
+        vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveFinal = resolve;
+          }),
+        );
+        await vi.advanceTimersByTimeAsync(3000);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        resolveFinal({ ...mockDepartment, quotaManagement: terminal } as Department);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+        expect(wrapper.findComponent({ name: "OrgUnitQuotaSource" }).props("management").syncStatus.phase).toBe(phase);
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(["immediate", "final"])("respects navigation during the %s handoff GET", async (stage) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        await navigateTo("quota-source");
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        const synced = { ...pending, source: "kubernetes", syncStatus: { phase: "synced" } } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValueOnce(synced);
+        let resolveRefresh!: (department: Department) => void;
+        if (stage === "final") {
+          vi.mocked(orgUnitService.getDepartment).mockResolvedValueOnce({
+            ...mockDepartment,
+            quotaManagement: pending,
+          } as Department);
+        }
+        vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+        await flushPromises();
+        if (stage === "final") {
+          await vi.advanceTimersByTimeAsync(3000);
+          await flushPromises();
+        }
+        await navigateTo("access-rules");
+        resolveRefresh({ ...mockDepartment, quotaManagement: stage === "final" ? synced : pending } as Department);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("access-rules");
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([false, true])(
+      "preserves the commit-time section during manual refresh, navigate away %s",
+      async (navigateAway) => {
+        await mountComponent({
+          name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+          params: { id: DEPARTMENT_ID },
+          query: { stepName: "scope-name" },
+        });
+        await navigateTo("quota-source");
+        let resolveRefresh!: (department: Department) => void;
+        vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRefresh = resolve;
+          }),
+        );
+        wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+        await flushPromises();
+        if (navigateAway) await navigateTo("access-rules");
+        resolveRefresh(mockDepartment as Department);
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe(
+          navigateAway ? "access-rules" : "quota-source",
+        );
+      },
+    );
+
+    it.each(["tour", "route"])("clears refresh section on a %s reset", async (reset) => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      await navigateTo("quota-source");
+      wrapper.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("quota-source");
+      if (reset === "route") {
+        mockRoute.params.id = "another-department";
+        await flushPromises();
+        expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).props("initialStep")).toBeUndefined();
+      }
+      Object.assign(mockRoute.query, { t: "restart", stepName: "scope-name" });
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "RunaiWizardLayout" }).props("activeStep")).toBe("scope-name");
+    });
+  });
+
+  describe("locked nonnumeric saves", () => {
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+    afterEach(() => vi.mocked(console.error).mockRestore());
+
+    const lockedDepartment = (pending = false): Department => {
+      const managed = structuredClone(mockDepartment) as Department;
+      managed.defaultNodePools = ["default", "gpu-only"];
+      managed.quotaManagement = {
+        source: pending ? "runai" : "kubernetes",
+        requestedSource: "kubernetes",
+        revision: 2,
+        canEditQuotas: false,
+        syncStatus: { phase: pending ? "pending" : "synced" },
+      };
+      managed.resources[0] = {
+        nodePool: { id: "pool-1", name: "default" },
+        rank: "Medium",
+        gpu: { deserved: 1, limit: 3, overQuotaWeight: 17 },
+        cpu: { deserved: 125, limit: 337, overQuotaWeight: 19 },
+        memory: { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 },
+      };
+      managed.resources.push({ ...structuredClone(managed.resources[0]), nodePool: { id: "pool-2", name: "gpu-only" } });
+      return managed;
+    };
+
+    it.each([
+      [false, "order"],
+      [false, "rank"],
+      [true, "order"],
+      [true, "rank"],
+    ] as const)(
+      "allows V3 pending=%s %s then description/order saves without touching numeric quotas",
+      async (pending, change) => {
+        orgUnitFormsV3Gate.enabled = true;
+        const managed = lockedDepartment(pending);
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValue(managed);
+        vi.mocked(orgUnitService.updateDepartment).mockImplementation(
+          async (_id, request) => ({ ...managed, ...request }) as Department,
+        );
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        const form = () => wrapper.findComponent({ name: "DepartmentEditFormV3" });
+        const onComplete = vi.fn();
+        const onError = vi.fn();
+        const edited = deepCopy(form().props("department")) as Department;
+        if (change === "rank") edited.resources[0].rank = "High";
+        else {
+          edited.resources.reverse();
+          edited.defaultNodePools?.reverse();
+        }
+        form().vm.$emit("on-save", { department: edited, action: ESaveOrgUnitAction.Save, onComplete, onError });
+        await flushPromises();
+        expect(orgUnitService.updateDepartment).toHaveBeenCalledTimes(1);
+        const followUp = deepCopy(form().props("department")) as Department;
+        followUp.description = "Changed after rank/order save";
+        followUp.resources.reverse();
+        followUp.defaultNodePools?.reverse();
+        form().vm.$emit("on-save", { department: followUp, action: ESaveOrgUnitAction.Save, onComplete, onError });
+        await flushPromises();
+        expect(onComplete).toHaveBeenCalledTimes(2);
+        expect(onError).not.toHaveBeenCalled();
+        expect(orgUnitService.updateDepartment).toHaveBeenCalledTimes(2);
+        for (const [, request] of vi.mocked(orgUnitService.updateDepartment).mock.calls) {
+          expect(request.quotaManagementRevision).toBe(2);
+          for (const resource of request.resources ?? []) {
+            const original = managed.resources.find((pool) => pool.nodePool?.id === resource.nodePool?.id);
+            expect(resource.gpu).toEqual(original?.gpu);
+            expect(resource.cpu).toEqual(original?.cpu);
+            expect(resource.memory).toEqual(original?.memory);
+          }
+        }
+        const lastRequest = vi.mocked(orgUnitService.updateDepartment).mock.calls[1][1];
+        expect(lastRequest.description).toBe(followUp.description);
+        expect(lastRequest.defaultNodePools).toEqual(followUp.defaultNodePools);
+        if (change === "rank")
+          expect(lastRequest.resources?.find((pool) => pool.nodePool?.id === "pool-1")?.rank).toBe("High");
+      },
+    );
+
+    it.each(["gpu", "cpu", "memory", "resource membership", "default pool membership"])(
+      "rejects locked %s changes and completes the error callback",
+      async (change) => {
+        orgUnitFormsV3Gate.enabled = true;
+        const managed = lockedDepartment();
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValue(managed);
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        const edited = structuredClone(managed);
+        if (change === "gpu") edited.resources[0].gpu.deserved = 2;
+        else if (change === "cpu") edited.resources[0].cpu = { ...edited.resources[0].cpu, limit: 500 };
+        else if (change === "memory") edited.resources[0].memory = { ...edited.resources[0].memory, units: "GB" };
+        else if (change === "resource membership") edited.resources.pop();
+        else edited.defaultNodePools = ["default"];
+        const onComplete = vi.fn();
+        const onError = vi.fn();
+        wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+          department: edited,
+          action: ESaveOrgUnitAction.Save,
+          onComplete,
+          onError,
+        });
+        await flushPromises();
+        expect(orgUnitService.updateDepartment).not.toHaveBeenCalled();
+        expect(onComplete).not.toHaveBeenCalled();
+        expect(onError).toHaveBeenCalledOnce();
+        expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+      },
+    );
+  });
+
+  describe("quota source metadata", () => {
+    it.each([false, true])(
+      "normalizes only edited revision-zero pools with adjustable weights %s",
+      async (adjustable) => {
+        const managed = structuredClone(mockDepartment) as Department;
+        managed.quotaManagement = {
+          source: "runai",
+          requestedSource: "runai",
+          revision: 0,
+          canEditQuotas: true,
+          syncStatus: { phase: "synced" },
+        };
+        managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+        managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+        managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+        const unchanged = { ...structuredClone(managed.resources[0]), nodePool: { id: "untouched", name: "untouched" } };
+        managed.resources.push(unchanged);
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValue(managed);
+        vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+          {
+            ...mockCpuEnabledNodePool,
+            id: managed.resources[0].nodePool?.id,
+            schedulingCapabilities: { ...mockCpuEnabledNodePool.schedulingCapabilities, adjustableWeights: adjustable },
+          },
+        ] as NodepoolMinimal[]);
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+        const edited = structuredClone(managed);
+        edited.resources[0].gpu.deserved = 5;
+        form.vm.$emit("on-save", { department: edited, action: ESaveOrgUnitAction.Save });
+        await flushPromises();
+        const request = vi.mocked(orgUnitService.updateDepartment).mock.calls[0][1];
+        expect(request.quotaManagementRevision).toBe(0);
+        expect(request.resources?.[0].gpu).toMatchObject({
+          deserved: 5,
+          limit: 5,
+          overQuotaWeight: adjustable ? 17 : 5,
+        });
+        expect(request.resources?.[0].cpu).toMatchObject({ deserved: 125, limit: 125, overQuotaWeight: 125 });
+        expect(request.resources?.[0].memory).toMatchObject({
+          deserved: 0.125,
+          limit: 0.125,
+          overQuotaWeight: 0.125,
+          units: "Mib",
+        });
+        expect(request.resources?.[1]).toEqual(unchanged);
+      },
+    );
+    it("does not overwrite a description edited while a poll-triggered object refresh is in flight", async () => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      let resolveRefresh!: (department: Department) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise<Department>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      form.vm.$emit("refresh");
+      const scope = form.findComponent({ name: "ScopeNameStep" });
+      scope.vm.$emit("update:description", "Unsaved description");
+      await flushPromises();
+      resolveRefresh({ ...mockDepartment, description: "New server description" } as Department);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe("Unsaved description");
+    });
+    it.each(["route", "unmount"])("ignores a refresh after %s changes", async (change) => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      let resolveRefresh!: (department: Department) => void;
+      let rejectRefresh!: (error: Error) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          resolveRefresh = resolve;
+          rejectRefresh = reject;
+        }),
+      );
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("refresh", true);
+      if (change === "unmount") {
+        wrapper.unmount();
+        rejectRefresh(new Error("Late failure"));
+      } else {
+        mockRoute.params.id = "another-department";
+        resolveRefresh({ ...mockDepartment, description: "Stale description" } as Department);
+      }
+      await flushPromises();
+      expect(notifyMock).not.toHaveBeenCalled();
+      if (change === "route")
+        expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe(mockDepartment.description);
+    });
+    it("retains changed peer values even when the form was already dirty before a confirmed GET", async () => {
+      vi.mocked(orgUnitService.sumDepartmentNodePoolResources).mockResolvedValue({ deservedSum: 0, weightsSum: 0 });
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+        query: { stepName: "gpu-quota" },
+      });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const gpu = form.findComponent({ name: "GpuQuotaStep" });
+      await gpu.vm.$.exposed?.expandDepartmentSection();
+      await flushPromises();
+      const table = gpu.findComponent({ name: "OrgUnitQuotaTable" });
+      const peer = {
+        entityId: "peer",
+        entityName: "Peer",
+        nodePoolId: "pool-1",
+        nodePoolName: "default",
+        originalValue: 1,
+        originalLimit: 3,
+        originalOverQuotaWeight: 1,
+      };
+      table.vm.$emit("quota-changed", { ...peer, gpuQuota: 2 });
+      await flushPromises();
+      let resolveRefresh!: (department: Department) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      form.vm.$emit("refresh", true);
+      table.vm.$emit("quota-changed", { ...peer, gpuQuota: 3 });
+      await flushPromises();
+      resolveRefresh(mockDepartment as Department);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "OrgUnitQuotaTable" }).props("pendingChanges").get("peer").newValue).toBe(3);
+    });
+    it("ignores an old synced GET resolving after handoff and keeps pending polling", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+        const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+        let resolveOld!: (department: Department) => void;
+        vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveOld = resolve;
+          }),
+        );
+        form.vm.$emit("refresh", true);
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce(pending);
+        vi.mocked(orgUnitService.getDepartment).mockResolvedValueOnce({
+          ...mockDepartment,
+          quotaManagement: pending,
+        } as Department);
+        vi.mocked(orgUnitService.getQuotaSource).mockResolvedValue(pending);
+        await navigateTo("quota-source");
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+        await flushPromises();
+        resolveOld(mockDepartment as Department);
+        await flushPromises();
+        const selector = wrapper.findComponent({ name: "OrgUnitQuotaSource" });
+        expect(selector.props("management").syncStatus.phase).toBe("pending");
+        expect(selector.props("management").requestedSource).toBe("kubernetes");
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(orgUnitService.getQuotaSource).toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+        vi.useRealTimers();
+      }
+    });
+    it.each(["manual", "handoff"])("discards only the unchanged confirmed edits on %s", async (operation) => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      form.findComponent({ name: "ScopeNameStep" }).vm.$emit("update:description", "Confirmed dirty description");
+      await flushPromises();
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValueOnce({
+        ...mockDepartment,
+        description: "Authoritative description",
+      } as Department);
+      vi.mocked(orgUnitService.updateQuotaSource).mockResolvedValueOnce({
+        source: "runai",
+        requestedSource: "kubernetes",
+        revision: 1,
+        canEditQuotas: false,
+        syncStatus: { phase: "pending" },
+      });
+      await navigateTo("quota-source");
+      const selector = form.findComponent({ name: "OrgUnitQuotaSource" });
+      if (operation === "manual") selector.vm.$emit("refresh");
+      else selector.vm.$emit("change-source", "kubernetes");
+      await flushPromises();
+      expect(requestToLeave).toHaveBeenCalledOnce();
+      await navigateTo("scope-name");
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe("Authoritative description");
+    });
+    it.each(["manual", "handoff", "handoff PUT"])("retains new edits during confirmed %s refresh", async (operation) => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const scope = form.findComponent({ name: "ScopeNameStep" });
+      scope.vm.$emit("update:description", "Previously confirmed dirty description");
+      await flushPromises();
+      let resolveRefresh!: (department: Department) => void;
+      vi.mocked(orgUnitService.getDepartment).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+      await navigateTo("quota-source");
+      let resolvePut!: () => void;
+      if (operation !== "manual") {
+        const pending = {
+          source: "runai",
+          requestedSource: "kubernetes",
+          revision: 1,
+          canEditQuotas: false,
+          syncStatus: { phase: "pending" },
+        } as const;
+        vi.mocked(orgUnitService.updateQuotaSource).mockReturnValueOnce(
+          operation === "handoff PUT"
+            ? new Promise((resolve) => {
+                resolvePut = () => resolve(pending);
+              })
+            : Promise.resolve(pending),
+        );
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("change-source", "kubernetes");
+      } else {
+        form.findComponent({ name: "OrgUnitQuotaSource" }).vm.$emit("refresh");
+      }
+      await flushPromises();
+      expect(form.findComponent({ name: "OrgUnitQuotaSource" }).props("busy")).toBe(true);
+      await navigateTo("scope-name");
+      wrapper
+        .findComponent({ name: "ScopeNameStep" })
+        .vm.$emit("update:description", "New description after confirmation");
+      await flushPromises();
+      if (operation === "handoff PUT") {
+        resolvePut();
+        await flushPromises();
+      }
+      expect(orgUnitService.getDepartment).toHaveBeenCalledTimes(2);
+      resolveRefresh({ ...mockDepartment, description: "Server description" } as Department);
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "ScopeNameStep" }).props("description")).toBe(
+        "New description after confirmation",
+      );
+    });
+    it.each([
+      ["runai", 0],
+      ["runai", 42],
+      ["kubernetes", 42],
+    ] as const)("preserves exact quotas on a %s revision %s description save", async (source, revision) => {
+      const managed = structuredClone(mockDepartment) as Department;
+      managed.quotaManagement = {
+        source,
+        requestedSource: source,
+        revision,
+        canEditQuotas: source === "runai",
+        syncStatus: { phase: "synced" },
+      };
+      managed.resources[0].cpu = { deserved: 125, limit: 337, overQuotaWeight: 19 };
+      managed.resources[0].memory = { deserved: 0.125, units: "Mib", limit: 1.375, overQuotaWeight: 23 };
+      managed.resources[0].gpu = { deserved: 1, limit: 3, overQuotaWeight: 17 };
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue(managed);
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      form.vm.$emit("on-save", {
+        department: { ...form.props("department"), description: "Changed description" },
+        action: ESaveOrgUnitAction.Save,
+      });
+      await flushPromises();
+      expect(orgUnitService.updateDepartment).toHaveBeenCalledWith(
+        DEPARTMENT_ID,
+        expect.objectContaining({
+          description: "Changed description",
+          resources: managed.resources,
+          quotaManagementRevision: revision,
+        }),
+      );
     });
   });
 
@@ -1238,8 +1886,7 @@ describe("DepartmentEdit", () => {
       expect(updateOverQuotaWeightToDeservedSpy).toHaveBeenCalled();
     });
 
-    it("does not call updateOverQuotaWeightToDeserved when feature is enabled", async () => {
-      const updateOverQuotaWeightToDeservedSpy = vi.spyOn(orgUnitUtil, "updateOverQuotaWeightToDeserved");
+    it("preserves the GPU weight when adjustable weights are enabled", async () => {
       const alignCpuAndMemoryLimitsByGpuSpy = vi.spyOn(orgUnitUtil, "alignCpuAndMemoryLimitsByGpu");
 
       await mountComponent();
@@ -1270,7 +1917,7 @@ describe("DepartmentEdit", () => {
       await flushPromises();
 
       expect(alignCpuAndMemoryLimitsByGpuSpy).toHaveBeenCalled();
-      expect(updateOverQuotaWeightToDeservedSpy).not.toHaveBeenCalled();
+      expect(vi.mocked(orgUnitService.createDepartment).mock.calls[0][0].resources?.[0].gpu?.overQuotaWeight).toBe(5);
     });
 
     it("does not transform resources when resources array is empty", async () => {

@@ -8,6 +8,8 @@
     :is="ENABLE_ORG_UNIT_FORMS_V3 ? DepartmentEditFormV3 : DepartmentEditFormV2"
     v-if="!initialLoading && department"
     :key="formKey"
+    :initial-step="quotaRefreshStep"
+    ref="editFormRef"
     :department="department"
     :is-new-department="isNewDepartment"
     :is-department-submitting="isDepartmentSubmitting"
@@ -16,12 +18,16 @@
     :node-pool-totals="nodePoolTotals"
     @on-cancel="onCancel"
     @on-save="onSave"
+    :refresh-quota-object="refreshQuotaObject"
+    :invalidate-quota-refresh="invalidateQuotaRefresh"
+    @refresh="refreshQuotaObject"
     @update-scope="updateScope"
   />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, provide } from "vue";
+import { quotasLocked } from "@/models/quota-management.model";
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
@@ -83,7 +89,46 @@ const nodePoolsMinimal = ref<NodepoolMinimal[]>([]);
 const nodePoolTotals = ref<INodePoolTotals>({});
 
 // Computed
-const formKey = computed(() => route.query.t?.toString() || "default");
+const editFormRef = ref<InstanceType<typeof DepartmentEditFormV2> | InstanceType<typeof DepartmentEditFormV3> | null>(
+  null,
+);
+const quotaRefreshKey = ref(0);
+const quotaRefreshStep = ref<string>();
+const formKey = computed(() => `${route.query.t?.toString() || "default"}-${quotaRefreshKey.value}`);
+let refreshRequest = 0;
+let disposed = false;
+const invalidateQuotaRefresh = () => {
+  refreshRequest++;
+};
+const refreshRoute = () => {
+  const query = { ...route.query };
+  delete query.stepName;
+  return JSON.stringify([route.name, route.params, query]);
+};
+watch(
+  refreshRoute,
+  () => {
+    invalidateQuotaRefresh();
+    quotaRefreshStep.value = undefined;
+  },
+  { flush: "sync" },
+);
+const refreshQuotaObject = async (discardUnsaved = false, editState = editFormRef.value?.getEditState()) => {
+  const request = ++refreshRequest;
+  const routeState = refreshRoute();
+  const form = editFormRef.value;
+  const isCurrent = () =>
+    !disposed && request === refreshRequest && routeState === refreshRoute() && form === editFormRef.value;
+  try {
+    const loaded = await orgUnitService.getDepartment(departmentId.value);
+    if (!isCurrent() || editState !== form?.getEditState() || (!discardUnsaved && form?.hasUnsavedChanges())) return;
+    quotaRefreshStep.value = form?.getActiveStep();
+    department.value = initializeDepartmentNodePools(loaded);
+    quotaRefreshKey.value++;
+  } catch (error) {
+    if (isCurrent()) handleSaveError(error);
+  }
+};
 const isNewDepartment = computed(() => {
   if (department.value && (department.value as Department)?.id) {
     return false;
@@ -297,19 +342,6 @@ const onCancel = async (): Promise<void> => {
 
 // ==================== Save Logic Helpers ====================
 
-// The server rejects a weight other than the quota in a pool whose weights aren't adjustable, and a new
-// department starts every pool with the default weight.
-const resetWeightsWhereNotAdjustable = (resources: Resources[]): Resources[] => {
-  const fixedWeightPoolIds = new Set(
-    nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.adjustableWeights !== true).map((np) => np.id),
-  );
-  return resources.map((resource) =>
-    fixedWeightPoolIds.has(resource.nodePool?.id ?? "")
-      ? orgUnitUtil.updateOverQuotaWeightToDeserved([resource])[0]
-      : resource,
-  );
-};
-
 /**
  * Prepares department data for API submission by applying transformations
  */
@@ -317,19 +349,22 @@ const prepareDepartmentForSave = (
   departmentData: Department | DepartmentCreationRequest,
 ): Department | DepartmentCreationRequest => {
   const prepared = deepCopy(departmentData) as Department | DepartmentCreationRequest;
+  if (department.value && quotasLocked(department.value)) return prepared;
 
-  // Transform resources
-  if (prepared.resources?.length) {
-    // Align CPU/Memory limits with GPU over-quota state and reset over-quota weights to deserved
-    prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
-    // Ensure limits are not less than deserved to prevent API validation errors
-    prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (ENABLE_ORG_UNIT_FORMS_V3) {
-      prepared.resources = resetWeightsWhereNotAdjustable(prepared.resources as Resources[]);
-    } else if (!settingStore.isOverQuotaPriorityEnabled) {
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
-  }
+  prepared.resources = prepared.resources?.map((resource) => {
+    const original = department.value?.resources?.find((pool) => pool.nodePool?.id === resource.nodePool?.id);
+    // Description-only saves and untouched pools must preserve the observed quota values exactly.
+    if (!isNewDepartment.value && JSON.stringify(resource) === JSON.stringify(original)) return resource;
+    let resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu([resource] as Resources[]);
+    resources = orgUnitUtil.ensureLimitsNotBelowDeserved(resources);
+    const adjustable =
+      nodePoolsMinimal.value.find((pool) => pool.id === resource.nodePool?.id)?.schedulingCapabilities
+        ?.adjustableWeights ??
+      (!ENABLE_ORG_UNIT_FORMS_V3 && settingStore.isOverQuotaPriorityEnabled);
+    const normalized = orgUnitUtil.updateOverQuotaWeightToDeserved(deepCopy(resources))[0];
+    if (adjustable) normalized.gpu.overQuotaWeight = resources[0].gpu.overQuotaWeight;
+    return normalized;
+  });
 
   return prepared;
 };
@@ -413,10 +448,37 @@ const handleSaveError = (error: unknown): void => {
 
 // ==================== Main Save Handler ====================
 
+const numericQuota = (quota: Resources["gpu"] | Resources["cpu"] | Resources["memory"]) =>
+  quota && { deserved: quota.deserved, limit: quota.limit, overQuotaWeight: quota.overQuotaWeight };
+
+// Rank and display order stay editable when Kubernetes owns numeric quotas.
+const ownedQuotaState = (unit: Department | DepartmentCreationRequest): string =>
+  JSON.stringify({
+    pools: [...(unit.defaultNodePools ?? [])].sort(),
+    resources: (unit.resources ?? [])
+      .map((resource) => ({
+        poolId: resource.nodePool?.id,
+        gpu: numericQuota(resource.gpu),
+        cpu: numericQuota(resource.cpu),
+        memory: numericQuota(resource.memory),
+        memoryUnits: resource.memory?.units,
+      }))
+      .sort((a, b) => (a.poolId ?? "").localeCompare(b.poolId ?? "")),
+  });
+
 const onSave = async (payload: ISaveOrgUnitPayload<Department | DepartmentCreationRequest>) => {
   const { department: departmentData, action, onComplete, onSaved, onError } = payload;
 
-  if (!departmentData) return;
+  if (!departmentData || isReadOnly.value) return;
+  if (
+    department.value &&
+    quotasLocked(department.value) &&
+    ownedQuotaState(departmentData) !== ownedQuotaState(department.value)
+  ) {
+    onError?.();
+    handleSaveError(new Error("Quota values and node pool membership are locked by the quota source."));
+    return;
+  }
 
   isDepartmentSubmitting.value = true;
 
@@ -474,10 +536,14 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  disposed = true;
+  invalidateQuotaRefresh();
   appStore.setPageTitleOverride(null);
 });
 
 const clearFormState = async (): Promise<void> => {
+  invalidateQuotaRefresh();
+  quotaRefreshStep.value = undefined;
   initialLoading.value = true;
   department.value = null;
   nodePoolTotals.value = {};

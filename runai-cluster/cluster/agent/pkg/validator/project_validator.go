@@ -20,12 +20,13 @@ import (
 
 // ProjectValidator validates project and department resources.
 //
-// +kubebuilder:webhook:path=/validate-project,mutating=false,failurePolicy=fail,sideEffects=None,groups=run.ai;scheduling.run.ai,resources=projects;departments,verbs=create;update;delete,versions=*,name=vproject-validator.kb.io,admissionReviewVersions=v1
+// +kubebuilder:webhook:path=/validate-project,mutating=false,failurePolicy=fail,sideEffects=None,groups=run.ai;scheduling.run.ai;kai.resources,resources=projects;departments,verbs=create;update;delete,versions=*,name=vproject-validator.kb.io,admissionReviewVersions=v1
 //
 //nolint:lll // kubebuilder annotation
 type ProjectValidator struct {
 	garbageCollectorReader  client.Reader
 	serviceAccountValidator *validator.ServiceAccountValidator
+	k8sClient               client.Client
 }
 
 // postUpgradeServiceAccount is the post-upgrade hook's identity; it deletes the
@@ -37,6 +38,7 @@ const postUpgradeServiceAccount = "system:serviceaccount:" + runaiv1.DefaultName
 func NewProjectValidator(k8sClient client.Client, garbageCollectorReader client.Reader, allowedServiceAccounts []string) *ProjectValidator {
 	pv := &ProjectValidator{
 		garbageCollectorReader: garbageCollectorReader,
+		k8sClient:              k8sClient,
 	}
 	allowedServiceAccounts = append(slices.Clone(allowedServiceAccounts), postUpgradeServiceAccount)
 	pv.serviceAccountValidator = validator.NewServiceAccountValidator(k8sClient, allowedServiceAccounts, pv.initValidator())
@@ -54,6 +56,24 @@ func (pv *ProjectValidator) initValidator() []validator.ValidatingFunction {
 }
 
 func (pv *ProjectValidator) Handle(ctx context.Context, req admission.Request) admission.Response {
+	// Marker fencing applies even to trusted service accounts.
+	before, after := ownershipAnnotation(req.OldObject.Raw), ownershipAnnotation(req.Object.Raw)
+	if (before != "" || after != "") && req.Operation != "DELETE" {
+		uid, err := pv.getRunaiAgentUID(ctx, pv.k8sClient)
+		if err != nil {
+			return admission.Errored(http.StatusInternalServerError, err)
+		}
+		agent := uid != "" && req.UserInfo.UID == uid
+		if before != after && !agent {
+			return admission.Denied("quota ownership is managed by the agent")
+		}
+		if err := quotaControlUpdate(req, agent); err != nil {
+			return admission.Denied(err.Error())
+		}
+	}
+	if quotaOnly(req) {
+		return admission.Allowed("")
+	}
 	// Orphan deletion completes through a garbage-collector UPDATE, after the
 	// agent's DELETE has already been authorized.
 	allowedCleanup, err := pv.allowOrphanFinalizerRemoval(ctx, req)

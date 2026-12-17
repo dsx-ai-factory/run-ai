@@ -5,6 +5,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createTestingPinia } from "@pinia/testing";
+import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import { Notify, Quasar } from "quasar";
 import { computed, defineComponent, h, ref } from "vue";
 import GpuAllocationStep from "./gpu-allocation-step.vue";
@@ -81,12 +83,13 @@ const setData = (overrides: Record<string, unknown> = {}) => {
   };
 };
 
-const mountStep = async (props: Record<string, unknown> = {}) => {
+const mountStep = async (props: Record<string, unknown> = {}, realTable = false) => {
   wrapper = mount(GpuAllocationStep, {
     props: { departmentId: DEPARTMENT_ID, nodePoolId: POOL.id, nodePoolName: POOL.name, ...props },
     global: {
-      plugins: [[Quasar, { plugins: { Notify } }]],
-      stubs: { NodePoolDepartmentTable: TableStub, NodePoolSchedulingSettings: true },
+      plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
+      stubs: { NodePoolDepartmentTable: realTable ? false : TableStub, NodePoolSchedulingSettings: true },
+      directives: { permission: {}, "click-outside": {} },
     },
   });
   await flushPromises();
@@ -107,6 +110,110 @@ describe("GpuAllocationStep", () => {
   });
 
   afterEach(() => wrapper?.unmount());
+
+  it.each([
+    { source: "kubernetes", phase: "synced" },
+    { source: "runai", phase: "pending" },
+  ])("locks numeric edits but permits rank changes for $source/$phase", async ({ source, phase }) => {
+    setData({
+      baselineRows: ref([
+        {
+          ...row(DEPARTMENT_ID, 5),
+          quotaManagement: {
+            source,
+            requestedSource: source,
+            revision: 4,
+            canEditQuotas: false,
+            syncStatus: { phase },
+          },
+        },
+      ]),
+    });
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await flushPromises();
+    expect(step().isDirty).toBe(false);
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, rank: "High" });
+    await step().save();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [expect.objectContaining({ rank: "High", quotaManagementRevision: 4 })] },
+      { resolveRowFailures: true },
+    );
+  });
+
+  it.each([
+    { source: "kubernetes", phase: "synced" },
+    { source: "runai", phase: "pending" },
+  ])("disables real table numeric editors, not rank selection, for $source/$phase", async ({ source, phase }) => {
+    setData({
+      baselineRows: ref([
+        {
+          ...row(DEPARTMENT_ID, 5),
+          quotaManagement: {
+            source,
+            requestedSource: source,
+            revision: 4,
+            canEditQuotas: false,
+            syncStatus: { phase },
+          },
+        },
+      ]),
+    });
+    await mountStep({}, true);
+    const editors = wrapper.findAllComponents(DepartmentResourceEditor);
+    expect(editors.length).toBeGreaterThan(0);
+    expect(editors.every((editor) => editor.props("disabled"))).toBe(true);
+    expect(editors[0].props("disabledTooltip")).toContain("Kubernetes");
+    expect(wrapper.findComponent({ name: "QCheckbox" }).props("disable")).toBe(false);
+  });
+
+  it("fences numeric writes with the revision returned after ownership comes back to Run:ai", async () => {
+    setData({
+      baselineRows: ref([
+        {
+          ...row(DEPARTMENT_ID, 5),
+          quotaManagement: {
+            source: "runai",
+            requestedSource: "runai",
+            revision: 8,
+            canEditQuotas: true,
+            syncStatus: { phase: "synced" },
+          },
+        },
+      ]),
+    });
+    await mountStep();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    await step().save();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [expect.objectContaining({ quotaManagementRevision: 8, resources: { gpu: { deserved: 9 } } })] },
+      { resolveRowFailures: true },
+    );
+  });
+
+  it("keeps the draft's original revision if rows refresh while already dirty", async () => {
+    const management = {
+      source: "runai",
+      requestedSource: "runai",
+      revision: 8,
+      canEditQuotas: true,
+      syncStatus: { phase: "synced" },
+    };
+    const rows = ref([{ ...row(DEPARTMENT_ID, 5), quotaManagement: management }]);
+    setData({ baselineRows: rows });
+    await mountStep();
+    const editState = () => (wrapper.vm as unknown as { getEditState: () => string }).getEditState();
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 9 });
+    const previous = editState();
+    rows.value = [{ ...row(DEPARTMENT_ID, 5), quotaManagement: { ...management, revision: 10 } }];
+    table().vm.$emit("edit", { id: DEPARTMENT_ID, quota: 10 });
+    expect(editState()).not.toBe(previous);
+    await step().save();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledWith(
+      { patchRequests: [expect.objectContaining({ quotaManagementRevision: 8 })] },
+      { resolveRowFailures: true },
+    );
+  });
 
   it("pins the department being edited and hides the New department action", async () => {
     await mountStep();

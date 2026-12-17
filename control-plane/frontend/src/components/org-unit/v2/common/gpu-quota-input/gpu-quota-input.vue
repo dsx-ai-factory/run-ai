@@ -6,8 +6,10 @@
 <template>
   <quota-input
     :model-value="modelValue"
+    :disable="readOnly"
     :state="state"
     :message="message"
+    :read-only-message="readOnlyMessage"
     :loading="loading"
     label="GPUs"
     :rules="rules"
@@ -16,7 +18,7 @@
     :placeholder="treatMinusOneAsUnlimited ? 'Unlimited' : undefined"
     :treat-minus-one-as-unlimited="treatMinusOneAsUnlimited"
     min="0"
-    @update:model-value="$emit('update:model-value', $event)"
+    @update:model-value="!readOnly && $emit('update:model-value', $event)"
   />
 </template>
 
@@ -27,6 +29,8 @@ import { EQuotaInputState } from "@/models/org-unit.model";
 import { EQuotaEntity } from "@/models/resource.model";
 
 export interface Props {
+  readOnly?: boolean;
+  readOnlyMessage?: string;
   modelValue: number | null;
   state?: EQuotaInputState;
   message?: string;

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { QuotaManaged } from "./quota-management.model";
 import type { IRunaiWizardLayoutStep } from "./runai-wizard-layout.model";
 
 /**
@@ -67,7 +68,8 @@ export interface ISaveOrgUnitPayload<T> {
 
 /**
  * Peer org unit GPU quota change payload*/
-export interface IPeerOrgUnitQuotaChange {
+export interface IPeerOrgUnitQuotaChange extends QuotaManaged {
+  quotaManagementRevision?: number;
   orgUnitId: string;
   nodePoolName: string;
   nodePoolId: string;
@@ -84,7 +86,15 @@ export enum EStepNames {
   SchedulingRules = "scheduling-rules",
   AccessRules = "access-rules",
   Projects = "projects",
+  QuotaSource = "quota-source",
 }
+
+export const QUOTA_SOURCE_WIZARD_STEP: IRunaiWizardLayoutStep = {
+  name: EStepNames.QuotaSource,
+  title: "Quota source",
+  done: false,
+  disabled: false,
+};
 
 export const DEPARTMENT_FORM_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
   { name: EStepNames.ScopeName, title: "Cluster & name", done: false, disabled: false, editTitle: "Description" },
