@@ -7,6 +7,8 @@ package migration
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"time"
@@ -19,58 +21,31 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const schedulingVersion = "nodepool-scheduling-v2"
-
-type schedulingCutoff struct {
-	Version  string    `gorm:"primaryKey"`
-	CutoffAt time.Time `gorm:"not null;default:CURRENT_TIMESTAMP"`
-}
-
-// InitializeSchedulingCutoff must run after draining legacy writers and before
-// allowing creation under new defaults. Account for clock skew on both sides
-// of the cutoff because cluster-service timestamps pools using its own clock.
-// A retry must never advance the cutoff.
-func InitializeSchedulingCutoff(ctx context.Context) (time.Time, error) {
-	var cutoff schedulingCutoff
-	err := runaidb.DB().Actual().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Serialize first-time table creation as well as insertion across job replicas.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", schedulingVersion).Error; err != nil {
-			return err
-		}
-		if err := tx.AutoMigrate(&schedulingCutoff{}); err != nil {
-			return err
-		}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&schedulingCutoff{Version: schedulingVersion}).Error; err != nil {
-			return err
-		}
-		return tx.Take(&cutoff, "version = ?", schedulingVersion).Error
-	})
-	if err != nil {
-		return time.Time{}, fmt.Errorf("initialize scheduling cutoff: %w", err)
-	}
-	return cutoff.CutoffAt, nil
-}
 
 type summaryClient interface {
 	NodePoolSchedulingSummary(context.Context, string) (*api.NodePoolSchedulingSummary, error)
 }
 
-// MigrateScheduling is deliberately separate from the v1 settings copy.
+// MigrateScheduling requires legacy writes until tenant completion and a write
+// guard in both services during STARTED. Activation must enforce this ordering.
 func MigrateScheduling(ctx context.Context, conf *config.ConfigData, client summaryClient) error {
-	return migrateScheduling(ctx, runaidb.DB().Actual().WithContext(ctx), conf, client)
+	db := runaidb.DB().Actual().WithContext(ctx)
+	return migrateSchedulingTenants(db, conf, func(tenant int32) error {
+		// Pin the lock and writes to one session per tenant. If the connection
+		// dies, the next tenant can still acquire a fresh session.
+		return db.Connection(func(conn *gorm.DB) error {
+			return migrateSchedulingTenant(ctx, conn.Session(&gorm.Session{}), client, tenant, conf.MigrationVersion)
+		})
+	})
 }
 
-func migrateScheduling(ctx context.Context, db *gorm.DB, conf *config.ConfigData, client summaryClient) error {
+func migrateSchedulingTenants(db *gorm.DB, conf *config.ConfigData, run func(int32) error) error {
 	done, err := database.MigrationCompleted(db, schedulingVersion, nil)
 	if err != nil || done {
 		return err
-	}
-	var cutoff schedulingCutoff
-	if err := db.Take(&cutoff, "version = ?", schedulingVersion).Error; err != nil {
-		return fmt.Errorf("read scheduling cutoff: %w", err)
 	}
 	tenants, err := database.ListTenants(conf.TenantsToMigrate, conf.TenantsToNotMigrate)
 	if err != nil {
@@ -78,7 +53,7 @@ func migrateScheduling(ctx context.Context, db *gorm.DB, conf *config.ConfigData
 	}
 	var failures error
 	for _, tenant := range tenants {
-		if err := migrateSchedulingTenant(ctx, db, client, tenant.Id, cutoff.CutoffAt, conf.MigrationVersion); err != nil {
+		if err := run(tenant.Id); err != nil {
 			failures = errors.Join(failures, fmt.Errorf("tenant %d: %w", tenant.Id, err))
 		}
 	}
@@ -88,8 +63,8 @@ func migrateScheduling(ctx context.Context, db *gorm.DB, conf *config.ConfigData
 	return failures
 }
 
-func eligiblePools(db *gorm.DB, tenant int32, cutoff time.Time) *gorm.DB {
-	return db.Table(cluster.NodepoolTable).Where("tenant_id = ? AND deleted_at IS NULL AND created_at < ?", tenant, cutoff)
+func eligiblePools(db *gorm.DB, tenant int32) *gorm.DB {
+	return db.Table(cluster.NodepoolTable).Where("tenant_id = ? AND deleted_at IS NULL", tenant)
 }
 
 // Keep the original inputs for the conditional update after the Summary call.
@@ -102,26 +77,45 @@ type schedulingPool struct {
 	newQuota, newRanks, newLimits bool
 }
 
-func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, cutoff time.Time, settingsVersion string) (err error) {
-	// Retries can resume STARTED or FAILED, but must never reopen COMPLETED.
-	start := db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "version"}, {Name: "tenant_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"status"}),
-		Where: clause.Where{Exprs: []clause.Expression{
-			clause.Neq{Column: clause.Column{Table: clause.CurrentTable, Name: "status"}, Value: models.COMPLETED},
-		}},
-	}).Create(&models.NodepoolSystemSettingsMigrationControl{Version: schedulingVersion, TenantId: &tenant, Status: models.STARTED})
-	if start.Error != nil {
-		return fmt.Errorf("start scheduling migration: %w", start.Error)
+func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryClient, tenant int32, settingsVersion string) (err error) {
+	// STARTED must be visible while Summary is read, so a transaction-scoped
+	// lock cannot cover the entire attempt. A crash releases the session lock.
+	var acquired bool
+	err = db.Raw("SELECT pg_try_advisory_lock(hashtext(?), ?)", schedulingVersion, tenant).Scan(&acquired).Error
+	if err != nil {
+		discardSession(db)
+		return fmt.Errorf("lock scheduling migration: %w", err)
 	}
-	if start.RowsAffected == 0 {
-		return nil
+	if !acquired {
+		return errors.New("scheduling migration already running")
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		var released bool
+		unlockErr := db.WithContext(cleanup).Raw("SELECT pg_advisory_unlock(hashtext(?), ?)", schedulingVersion, tenant).Scan(&released).Error
+		if unlockErr == nil && !released {
+			unlockErr = errors.New("session no longer owns the lock")
+		}
+		if unlockErr != nil {
+			discardSession(db)
+			err = errors.Join(err, fmt.Errorf("unlock scheduling migration: %w", unlockErr))
+		}
+	}()
+
+	done, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
+	if err != nil || done {
+		return err
+	}
+	if err = database.SetMigrationStatus(db, schedulingVersion, &tenant, models.STARTED); err != nil {
+		return fmt.Errorf("start scheduling migration: %w", err)
 	}
 	defer func() {
 		if err != nil {
 			err = reconcileFailure(db, tenant, err)
 		}
 	}()
+
 	// Read v1 status first so a concurrent settings copy cannot leave us
 	// using the NOT NULL defaults from before it committed.
 	ready, err := database.MigrationCompleted(db, settingsVersion, &tenant)
@@ -129,7 +123,7 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		return err
 	}
 	var pools []schedulingPool
-	if err = eligiblePools(db, tenant, cutoff).
+	if err = eligiblePools(db, tenant).
 		Select("id", cluster.QuotaColumn, cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).
 		Order("id").Find(&pools).Error; err != nil {
 		return fmt.Errorf("list pools: %w", err)
@@ -143,15 +137,20 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 			return fmt.Errorf("pool %d: %w", pools[i].ID, err)
 		}
 	}
-	return commitScheduling(db, tenant, cutoff, pools)
+	return commitScheduling(db, tenant, pools)
 }
 
-func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []schedulingPool) error {
+// Never return a session that might still own a lock to the connection pool.
+func discardSession(db *gorm.DB) {
+	if conn, ok := db.Statement.ConnPool.(*sql.Conn); ok {
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+	}
+}
+
+func commitScheduling(db *gorm.DB, tenant int32, pools []schedulingPool) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		// A competing worker may have failed during the HTTP calls. Only a
-		// completed worker owns the result. Claim the row before writing pools.
 		transition := tx.Model(&models.NodepoolSystemSettingsMigrationControl{}).
-			Where("version = ? AND tenant_id = ? AND status IN (?, ?)", schedulingVersion, tenant, models.STARTED, models.FAILED).
+			Where("version = ? AND tenant_id = ? AND status = ?", schedulingVersion, tenant, models.STARTED).
 			UpdateColumn("status", models.COMPLETED)
 		if transition.Error != nil {
 			return fmt.Errorf("complete scheduling migration: %w", transition.Error)
@@ -161,7 +160,7 @@ func commitScheduling(db *gorm.DB, tenant int32, cutoff time.Time, pools []sched
 		}
 		updatedAt := time.Now()
 		for _, pool := range pools {
-			result := eligiblePools(tx, tenant, cutoff).
+			result := eligiblePools(tx, tenant).
 				Where("id = ? AND allow_cpu_quota = ?", pool.ID, pool.AllowCpuQuota).
 				Where("allow_quota = ? AND allow_adjustable_weights = ?", pool.AllowQuota, pool.AllowAdjustableWeights).
 				UpdateColumns(map[string]any{
@@ -194,7 +193,7 @@ func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
 	if result.RowsAffected != 0 {
 		return cause
 	}
-	// A competing worker or a commit with a lost acknowledgement may have finished.
+	// The commit may have succeeded even if its acknowledgement was lost.
 	completed, err := database.MigrationCompleted(db, schedulingVersion, &tenant)
 	if completed {
 		return nil

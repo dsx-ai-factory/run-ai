@@ -6,6 +6,7 @@
 package database
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database/models"
@@ -16,13 +17,17 @@ import (
 
 // A nil tenant identifies the global marker for a version.
 func MigrationCompleted(db *gorm.DB, version string, tenant *int32) (bool, error) {
-	var count int64
-	err := db.Model(&models.NodepoolSystemSettingsMigrationControl{}).
-		Where(map[string]any{"version": version, "tenant_id": tenant, "status": models.COMPLETED}).Count(&count).Error
+	var status models.NodepoolSystemSettingsMigrationControl
+	err := db.Where("version = ? AND status = ?", version, models.COMPLETED).
+		Where(map[string]any{"tenant_id": tenant}).
+		First(&status).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("read migration %s status: %w", version, err)
 	}
-	return count > 0, nil
+	return true, nil
 }
 
 func SetMigrationStatus(db *gorm.DB, version string, tenant *int32, status models.MigrationStatus) error {
