@@ -232,7 +232,7 @@ Manually configure the settings below as needed. The changes will apply to this 
 
 **Use a GPU recommendation**
 
-When you select a model from the NGC catalog while creating a workload, the compute resources side pane lists GPU recommendations above the saved compute resources. A recommendation shows the minimum GPU type, number of GPU devices, and GPU memory per device that one replica needs to start. For how a recommendation is calculated and its limits, see [GPU Sizing Recommendations for NVIDIA NIM](nim-gpu-sizing.md).
+When a NVIDIA NIM model from the NGC catalog has a [matching profile](nim-gpu-sizing.md#how-a-recommendation-is-calculated), the compute resources side pane lists GPU recommendations above the saved compute resources. A recommendation shows the minimum GPU type, number of GPU devices, and GPU memory per device that one replica needs to start. For how a recommendation is calculated and its limits, see [GPU Sizing Recommendations for NVIDIA NIM](nim-gpu-sizing.md).
 
 In the side pane, each recommendation is a card labeled **Recommended**. The card title names the GPU type and ends with **Min resources**, for example **NVIDIA-A100-SXM4-40GB - Min resources**. The line beneath the title describes the allocation:
 
