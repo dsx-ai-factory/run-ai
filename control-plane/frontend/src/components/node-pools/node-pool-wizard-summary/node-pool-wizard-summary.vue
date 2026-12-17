@@ -21,7 +21,7 @@
         />
       </div>
       <dl class="summary-rows resource-rows">
-        <div v-for="row in resourceRows" :key="row.label">
+        <div v-for="row in resourceRows" :key="row.label" :class="{ 'stacked-resource': row.stacked }">
           <dt>{{ row.label }}</dt>
           <dd>{{ row.value }}</dd>
         </div>
@@ -74,7 +74,11 @@ const resourceRows = computed(() => [
     label: "GPU memory",
     value: props.resources?.gpuMemoryBytes == null ? "None" : memoryFormat(props.resources.gpuMemoryBytes),
   },
-  { label: "GPU types", value: props.resources?.gpuTypes?.join(", ") || "None" },
+  {
+    label: "GPU types",
+    value: props.resources?.gpuTypes?.join(",\n") || "None",
+    stacked: (props.resources?.gpuTypes?.length ?? 0) > 1,
+  },
 ]);
 const configurationRows = computed(() => {
   const pool = props.pool;
@@ -180,6 +184,16 @@ const configurationRows = computed(() => {
 
   dd {
     text-align: end;
+  }
+
+  &.stacked-resource {
+    flex-direction: column;
+    align-items: stretch;
+
+    dd {
+      text-align: start;
+      white-space: pre-line;
+    }
   }
 }
 .summary-topology {

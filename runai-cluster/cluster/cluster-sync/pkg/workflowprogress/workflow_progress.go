@@ -62,12 +62,16 @@ const (
 	progressOmitted   = "Omitted"
 )
 
-// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper will report
-// it, and until then it is derived from Argo's phases.
+// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper reports it,
+// and for a task without the wrapper's report it is derived from Argo's phases.
 const (
 	exitActionComplete = "COMPLETE"
 	exitActionFail     = "FAIL"
 )
+
+// exitCodeParameter is the task's output in which the wrapper reports the exit code of the task's command and its
+// action, such as "6:RESCHEDULE".
+const exitCodeParameter = "runai-exit-code"
 
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
@@ -264,6 +268,7 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		return
 	}
 	taskNode := b.nodes[taskNodeId]
+	exitCode, action := taskExit(taskNode)
 	b.add(taskNode, ProgressEntry{
 		Path:       string(attemptPath.task(task)),
 		Type:       EntryTask,
@@ -271,9 +276,27 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		ParentPath: string(attemptPath),
 		PodUID:     b.podUIDs[taskNodeId],
 		NodeName:   taskNode.HostNodeName,
-		ExitCode:   exitCode(taskNode),
-		Action:     taskExitAction(taskNode.Phase),
+		ExitCode:   exitCode,
+		Action:     action,
 	})
+}
+
+// taskExit returns the exit code of the task's command and its action, as the wrapper reports them. A task without the
+// wrapper's report, such as one whose wrapper was killed, gets its container's exit code and an action derived from
+// Argo's phase.
+func taskExit(node workflow.NodeStatus) (*int32, string) {
+	if node.Outputs != nil {
+		for _, parameter := range node.Outputs.Parameters {
+			if parameter.Name != exitCodeParameter {
+				continue
+			}
+			code, action, found := strings.Cut(parameter.Value, ":")
+			if parsed, err := strconv.ParseInt(code, 10, 32); found && err == nil && action != "" {
+				return ptr.To(int32(parsed)), action
+			}
+		}
+	}
+	return exitCode(node), taskExitAction(node.Phase)
 }
 
 // add adds an entry with the status, the message and the times of its node.
