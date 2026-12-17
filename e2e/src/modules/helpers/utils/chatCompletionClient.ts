@@ -46,8 +46,9 @@ function readCount(value: unknown, field: string, index: number, hint = ''): num
         throw new Error(`response ${index} has no usage ${field}${hint}`);
     }
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        // The value is left out on purpose: it comes from the server response and must not reach the logs.
         throw new Error(
-            `response ${index} reports usage ${field} ${JSON.stringify(value)}, expected a nonnegative integer`
+            `response ${index} reports an invalid usage ${field}, expected a nonnegative integer`
         );
     }
     return value;

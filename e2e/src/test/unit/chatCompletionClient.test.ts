@@ -99,4 +99,10 @@ test.describe('parseChatCompletionResponses', () => {
         expect(() => parseChatCompletionResponses(logs, 1)).toThrow('response 0 is not valid JSON');
         expect(() => parseChatCompletionResponses(logs, 1)).not.toThrow(/secret-token/);
     });
+
+    test('does not echo an invalid usage value in errors', () => {
+        const logs = responseLine({ ...goodUsage, completion_tokens: 'Bearer secret-token' });
+        expect(() => parseChatCompletionResponses(logs, 1)).toThrow('response 0 reports an invalid usage');
+        expect(() => parseChatCompletionResponses(logs, 1)).not.toThrow(/secret-token/);
+    });
 });
