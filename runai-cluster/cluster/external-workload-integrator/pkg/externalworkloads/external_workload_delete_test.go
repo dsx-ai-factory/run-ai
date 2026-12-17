@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/supportedhandlers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
@@ -16,10 +18,12 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -104,4 +108,81 @@ var _ = Describe("ExternalWorkloadHandler.HandleDeleteEvent", func() {
 
 		Expect(err).To(MatchError(ContainSubstring("the Workflow keeps changing")))
 	})
+})
+
+var _ = Describe("ExternalWorkloadHandler.deleteExternalWorkloadOfRecreatedObject", func() {
+	const namespace = "team-a"
+	workflowOwner := metav1.OwnerReference{
+		APIVersion: "argoproj.io/v1alpha1",
+		Kind:       "Workflow",
+		Name:       "wf",
+		UID:        "wf-uid",
+	}
+	previousPodOwner := metav1.OwnerReference{APIVersion: "v1", Kind: "Pod", Name: "wf-hold", UID: "previous-pod-uid"}
+	taskLabels := map[string]string{constants.WorkflowLabelKey: "wf"}
+
+	DescribeTable("replaces only the ExternalWorkload that a recreated separate workload left under its name",
+		func(previousUID types.UID, previousOwner metav1.OwnerReference, podLabels map[string]string, deleted bool) {
+			scheme := runtime.NewScheme()
+			Expect(corev1.AddToScheme(scheme)).To(Succeed())
+			Expect(v1alpha1.AddToScheme(scheme)).To(Succeed())
+
+			workflow := &unstructured.Unstructured{}
+			workflow.SetAPIVersion(workflowOwner.APIVersion)
+			workflow.SetKind(workflowOwner.Kind)
+			workflow.SetName(workflowOwner.Name)
+			workflow.SetNamespace(namespace)
+			workflow.SetUID(workflowOwner.UID)
+			previous := &v1alpha1.ExternalWorkload{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            "ew-pod-wf-hold",
+					Namespace:       namespace,
+					OwnerReferences: []metav1.OwnerReference{previousOwner},
+				},
+				Spec: v1alpha1.ExternalWorkloadSpec{OriginalWorkloadUID: previousUID},
+			}
+			c := fakeclient.NewClientBuilder().WithScheme(scheme).WithObjects(workflow, previous).Build()
+			handler := &ExternalWorkloadHandler{
+				cachedClient: c,
+				supportedGVKsHandlers: map[schema.GroupVersionKind]supportedhandlers.TopOwnerHandler{
+					corev1.SchemeGroupVersion.WithKind("Pod"): handlers.NewPodTopOwnerHandler(c, nil),
+				},
+			}
+			pod := &corev1.Pod{
+				TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            "wf-hold",
+					Namespace:       namespace,
+					UID:             "pod-uid",
+					Labels:          podLabels,
+					OwnerReferences: []metav1.OwnerReference{workflowOwner},
+				},
+			}
+			toCreate := &v1alpha1.ExternalWorkload{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            "ew-pod-wf-hold",
+					Namespace:       namespace,
+					OwnerReferences: []metav1.OwnerReference{workflowOwner},
+				},
+				Spec: v1alpha1.ExternalWorkloadSpec{OriginalWorkloadUID: "pod-uid"},
+			}
+
+			Expect(handler.deleteExternalWorkloadOfRecreatedObject(context.Background(), pod, toCreate)).To(Succeed())
+
+			err := c.Get(context.Background(), client.ObjectKeyFromObject(previous), &v1alpha1.ExternalWorkload{})
+			if deleted {
+				Expect(apierrors.IsNotFound(err)).To(BeTrue())
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+			}
+		},
+		Entry("a workflow task's pod that Argo recreated under the same name",
+			types.UID("previous-pod-uid"), workflowOwner, taskLabels, true),
+		Entry("the same pod",
+			types.UID("pod-uid"), workflowOwner, taskLabels, false),
+		Entry("an ExternalWorkload that the previous pod owns, which goes away with it",
+			types.UID("previous-pod-uid"), previousPodOwner, taskLabels, false),
+		Entry("a pod that isn't a separate workload",
+			types.UID("previous-pod-uid"), workflowOwner, map[string]string{}, false),
+	)
 })

@@ -508,6 +508,11 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForObject(ctx context.Co
 		return err
 	}
 
+	err = h.deleteExternalWorkloadOfRecreatedObject(ctx, object, externalWorkload)
+	if err != nil {
+		return err
+	}
+
 	err = h.createExternalWorkloadAndUpdateStatus(ctx, externalWorkload)
 	if err != nil {
 		return err
@@ -585,6 +590,36 @@ func (h *ExternalWorkloadHandler) rebindExternalWorkloadToObject(ctx context.Con
 	log.Info().Msgf("Re-bound externalworkload <%s/%s> to recreated %s",
 		reboundEW.Namespace, reboundEW.Name, objectLogStr(object))
 	return reboundEW, nil
+}
+
+// deleteExternalWorkloadOfRecreatedObject deletes the ExternalWorkload that a separate workload's object left under the
+// name of the one to create, when the object was recreated under the same name. For example, Argo recreates the pod of
+// a workflow task's attempt that was deleted while it ran. The object's owners own the ExternalWorkload, so it outlives
+// the object it was created for, and the new object's ExternalWorkload replaces it.
+func (h *ExternalWorkloadHandler) deleteExternalWorkloadOfRecreatedObject(ctx context.Context, object client.Object,
+	externalWorkload *v1alpha1.ExternalWorkload,
+) error {
+	existing := &v1alpha1.ExternalWorkload{}
+	if err := h.cachedClient.Get(ctx, client.ObjectKeyFromObject(externalWorkload), existing); err != nil {
+		if errors.IsNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get externalworkload <%s/%s>: %w", externalWorkload.Namespace, externalWorkload.Name, err)
+	}
+	if existing.Spec.OriginalWorkloadUID == externalWorkload.Spec.OriginalWorkloadUID ||
+		!reflect.DeepEqual(existing.OwnerReferences, externalWorkload.OwnerReferences) ||
+		!h.alsoTreatAsSeparateWorkload(ctx, object, object.GetObjectKind().GroupVersionKind()) {
+		return nil
+	}
+
+	err := h.cachedClient.Delete(ctx, existing, client.Preconditions{UID: &existing.UID})
+	if client.IgnoreNotFound(err) != nil {
+		return fmt.Errorf("delete externalworkload <%s/%s> of a previous %s: %w",
+			existing.Namespace, existing.Name, objectLogStr(object), err)
+	}
+	log.Info().Msgf("Deleted externalworkload <%s/%s> of a previous %s, which was recreated under the same name",
+		existing.Namespace, existing.Name, objectLogStr(object))
+	return nil
 }
 
 func (h *ExternalWorkloadHandler) getOriginalWorkloadUidName(object client.Object) (types.UID, string, error) {
