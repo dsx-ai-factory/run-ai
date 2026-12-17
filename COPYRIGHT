@@ -11121,7 +11121,7 @@ Copyright Google Inc - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   google.golang.org/api v0.298.0
-  google.golang.org/api v0.317.0
+  google.golang.org/api v0.319.0
 
 Copyright (c) 2011 Google Inc. All rights reserved.
 
@@ -12235,7 +12235,7 @@ Copyright Joshua Tacoma - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   google.golang.org/api/internal/third_party/uritemplates v0.298.0
-  google.golang.org/api/internal/third_party/uritemplates v0.317.0
+  google.golang.org/api/internal/third_party/uritemplates v0.319.0
 
 Copyright (c) 2013 Joshua Tacoma. All rights reserved.
 
@@ -18052,16 +18052,16 @@ Components:
   cel.dev/expr v0.25.2
   cel.dev/expr v0.25.3
   cloud.google.com/go/auth v0.23.2
-  cloud.google.com/go/auth v0.24.7
+  cloud.google.com/go/auth v0.24.8
   cloud.google.com/go/auth/oauth2adapt v0.2.8
   cloud.google.com/go/auth/oauth2adapt v0.3.1
   cloud.google.com/go/compute/metadata v0.10.0
   cloud.google.com/go/compute/metadata v0.9.1
   cloud.google.com/go/iam v1.13.0
-  cloud.google.com/go/iam v1.15.1
+  cloud.google.com/go/iam v1.16.0
   cloud.google.com/go/internal v0.123.0
   cloud.google.com/go/monitoring v1.30.0
-  cloud.google.com/go/monitoring v1.32.1
+  cloud.google.com/go/monitoring v1.33.0
   cloud.google.com/go/storage v1.68.0
   cloud.google.com/go/storage v1.71.1
   dompurify 3.5.0
@@ -18890,7 +18890,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.31.0
   github.com/aws/smithy-go/ptr v1.31.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -19676,7 +19675,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261215193512-901e7bfa075c
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261216194454-6736155abab1
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -20501,7 +20500,6 @@ Components:
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
-  github.com/go-openapi/go-yaml v0.0.6
   github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
@@ -22755,7 +22753,6 @@ Components:
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261214193729-c46b427933ef
   golang.org/x/exp/slices v0.0.0-20261216152054-b7a3c825e62f
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
@@ -26504,7 +26501,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.31.0
   github.com/aws/smithy-go v1.31.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
@@ -26535,7 +26531,6 @@ This product includes software developed at CoreOS, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/go-yaml
 Components:
-  github.com/go-openapi/go-yaml v0.0.6
   github.com/go-openapi/go-yaml v0.0.7
 
 Copyright 2026 go-swagger maintainers
