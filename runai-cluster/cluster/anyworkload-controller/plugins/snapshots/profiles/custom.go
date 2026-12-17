@@ -103,9 +103,10 @@ func parseSignal(annotation, value string) (signal, error) {
 		}
 		parsed.route = &route{port: parsedPort, path: urlPath}
 		return parsed, nil
+	default:
+		return parsed, fmt.Errorf("%s must be one of %q, not %q",
+			annotation, []string{signalFileForm, signalHTTPForm}, value)
 	}
-	return parsed, fmt.Errorf("%s must be one of %q, not %q",
-		annotation, []string{signalFileForm, signalHTTPForm}, value)
 }
 
 // parsePort reads a port as Snapshot takes one: a number, or a port name.
