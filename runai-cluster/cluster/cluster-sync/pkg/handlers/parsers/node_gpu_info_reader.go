@@ -52,19 +52,26 @@ func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	inventory, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
+	inventories, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
 	if err != nil {
 		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
 		return nil
 	}
-	if inventory == nil {
+	if len(inventories) == 0 {
 		return nil
 	}
 
+	mostGpus := inventories[0]
+	for _, inventory := range inventories[1:] {
+		if inventory.Count > mostGpus.Count {
+			mostGpus = inventory
+		}
+	}
+
 	return &swagger.GpuInfo{
-		GpuType:        inventory.Product,
-		GpuCount:       inventory.Count,
-		GpuMemoryBytes: inventory.MemoryBytes,
+		GpuType:        mostGpus.Product,
+		GpuCount:       mostGpus.Count,
+		GpuMemoryBytes: mostGpus.MemoryBytes,
 	}
 }
 

@@ -8,7 +8,11 @@ package dra
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	resourcev1 "k8s.io/api/resource/v1"
 	resourcev1beta1 "k8s.io/api/resource/v1beta1"
@@ -186,24 +190,6 @@ func TestNodeGpuInventories(t *testing.T) {
 			want:   map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}},
 		},
 		{
-			name: "a mixed node reports one GPU model with its own count and memory",
-			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
-				gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-1"), t4("gpu-2"))},
-			want: map[string]NodeGpuInventory{testNode: {Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
-		},
-		{
-			name: "the last model by device name wins, even when it is the smaller group",
-			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
-				gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), gpuDevice("gpu-1", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-2"))},
-			want: map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
-		},
-		{
-			name: "the winner does not depend on the order of the devices",
-			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
-				t4("gpu-0"), gpuDevice("gpu-1", "gpu", "NVIDIA A100", "80Gi"))},
-			want: map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
-		},
-		{
 			name: "a device without a type attribute is not a GPU",
 			slices: []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
 				resourcev1.Device{Name: "unknown-0"}, t4("gpu-0"))},
@@ -218,19 +204,25 @@ func TestNodeGpuInventories(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectedNodeGpuInventories(tt.slices)
-			if len(got) != len(tt.want) {
-				t.Fatalf("got %d nodes %v, want %d nodes %v", len(got), got, len(tt.want), tt.want)
-			}
-			for node, want := range tt.want {
-				actual, found := got[node]
-				if !found {
-					t.Fatalf("node %s is missing from %v", node, got)
+			for _, node := range []string{testNode, testNode2} {
+				models := NodeGpuInventories(tt.slices, node)
+
+				want, expected := tt.want[node]
+				if !expected {
+					if len(models) != 0 {
+						t.Fatalf("node %s must have no GPUs, got %v", node, models)
+					}
+					continue
 				}
-				if actual.Count != want.Count || actual.Product != want.Product ||
-					ptr.Deref(actual.MemoryBytes, -1) != ptr.Deref(want.MemoryBytes, -1) {
-					t.Errorf("node %s: got %+v (memory %d), want %+v (memory %d)", node, actual,
-						ptr.Deref(actual.MemoryBytes, -1), want, ptr.Deref(want.MemoryBytes, -1))
+				if len(models) != 1 {
+					t.Fatalf("node %s: want one GPU model, got %v", node, models)
+				}
+				for _, actual := range models {
+					if actual.Count != want.Count || actual.Product != want.Product ||
+						ptr.Deref(actual.MemoryBytes, -1) != ptr.Deref(want.MemoryBytes, -1) {
+						t.Errorf("node %s: got %+v (memory %d), want %+v (memory %d)", node, actual,
+							ptr.Deref(actual.MemoryBytes, -1), want, ptr.Deref(want.MemoryBytes, -1))
+					}
 				}
 			}
 		})
@@ -333,13 +325,13 @@ func TestNodeGpuInventoryReaderNegotiatesAPIVersion(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			inventory, err := NewNodeGpuInventoryReader(tt.reader).GetNodeGpuInventory(context.Background(), testNode)
+			inventories, err := NewNodeGpuInventoryReader(tt.reader).GetNodeGpuInventory(context.Background(), testNode)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if inventory == nil || inventory.Count != 1 || inventory.Product != "Tesla-T4" ||
-				ptr.Deref(inventory.MemoryBytes, 0) != 15*1024*1024*1024 {
-				t.Fatalf("unexpected inventory: %+v", inventory)
+			if len(inventories) != 1 || inventories[0].Count != 1 || inventories[0].Product != "Tesla-T4" ||
+				ptr.Deref(inventories[0].MemoryBytes, 0) != 15*1024*1024*1024 {
+				t.Fatalf("unexpected inventory: %+v", inventories)
 			}
 		})
 	}
@@ -348,7 +340,7 @@ func TestNodeGpuInventoryReaderNegotiatesAPIVersion(t *testing.T) {
 func TestNodeGpuInventoryReaderWithoutDRA(t *testing.T) {
 	reader := servedOnly("none")
 
-	inventories, err := NewNodeGpuInventoryReader(reader).ListAllNodeGpuInventories(context.Background())
+	inventories, err := NewNodeGpuInventoryReader(reader).GetNodeGpuInventory(context.Background(), testNode)
 	if err != nil {
 		t.Fatalf("a cluster without DRA must not be an error, got: %v", err)
 	}
@@ -402,14 +394,6 @@ func TestNodeGpuInventoriesPerModel(t *testing.T) {
 		assertModels(t, NodeGpuInventories(slices, "unknown-node"), map[string]NodeGpuInventory{})
 	})
 
-	t.Run("the last device overwrites the memory of its model", func(t *testing.T) {
-		slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
-			gpuDevice("gpu-0", "gpu", "Tesla T4", "15Gi"), gpuDevice("gpu-1", "gpu", "Tesla T4", "16Gi"))}
-
-		assertModels(t, NodeGpuInventories(slices, testNode),
-			map[string]NodeGpuInventory{"Tesla T4": {Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(16 * gib)}})
-	})
-
 	t.Run("a device without memory leaves the earlier memory", func(t *testing.T) {
 		slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
 			gpuDevice("gpu-0", "gpu", "Tesla T4", "15Gi"), gpuDevice("gpu-1", "gpu", "Tesla T4", ""))}
@@ -427,22 +411,6 @@ func TestNodeGpuInventoriesPerModel(t *testing.T) {
 			t.Fatalf("want 4 GPUs of 15Gi each, got %+v (memory %d)", got, ptr.Deref(got.MemoryBytes, 0))
 		}
 	})
-}
-
-func TestSelectGpuModel(t *testing.T) {
-	models := map[string]NodeGpuInventory{
-		"NVIDIA A100": {Count: 2, Product: "NVIDIA-A100"},
-		"Tesla T4":    {Count: 1, Product: "Tesla-T4"},
-	}
-
-	for run := 0; run < 20; run++ {
-		if got := selectGpuModel(models); got == nil || got.Product != "Tesla-T4" || got.Count != 1 {
-			t.Fatalf("run %d: the last model by device name must win, got %+v", run, got)
-		}
-	}
-	if got := selectGpuModel(map[string]NodeGpuInventory{}); got != nil {
-		t.Fatalf("a node without models must select nothing, got %+v", got)
-	}
 }
 
 func assertModels(t *testing.T, got, want map[string]NodeGpuInventory) {
@@ -486,11 +454,252 @@ func TestNodeGpuInventoryReaderReturnsListErrors(t *testing.T) {
 			t.Fatalf("want the list error and no inventory, got %v and %v", err, inventory)
 		}
 	})
+}
 
-	t.Run("ListAllNodeGpuInventories", func(t *testing.T) {
-		inventories, err := reader.ListAllNodeGpuInventories(context.Background())
-		if !errors.Is(err, cause) || inventories != nil {
-			t.Fatalf("want the list error and no inventories, got %v and %v", err, inventories)
+// poolOf builds the slices of one pool published as `count` slices: slice i holds `perSlice` GPUs.
+func poolOf(node string, generation, count int64, perSlice int) []*resourcev1.ResourceSlice {
+	slices := make([]*resourcev1.ResourceSlice, 0, count)
+	for i := int64(0); i < count; i++ {
+		devices := make([]resourcev1.Device, 0, perSlice)
+		for gpu := 0; gpu < perSlice; gpu++ {
+			devices = append(devices, gpuDevice(fmt.Sprintf("g%d-s%d-gpu%d", generation, i, gpu), "gpu", "Tesla T4", "15Gi"))
+		}
+		slice := nodeSlice(fmt.Sprintf("%s-g%d-s%d", node, generation, i), node, generation, devices...)
+		slice.Spec.Pool.ResourceSliceCount = count
+		slices = append(slices, &slice)
+	}
+	return slices
+}
+
+// readerThatLatesSlices returns a reader over `slices` whose cache has not received the slices named
+// in `late` during its first `lateReads` reads, the way the cache fills as the driver writes a pool.
+// It reads again almost at once, and gives up after `wait`.
+func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bool, slices ...*resourcev1.ResourceSlice) (*NodeGpuInventoryReader, *int) {
+	reads := 0
+	objects := make([]client.Object, 0, len(slices))
+	for _, slice := range slices {
+		objects = append(objects, slice)
+	}
+
+	cache := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objects...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				if err := c.List(ctx, list, opts...); err != nil {
+					return err
+				}
+				sliceList, isSlices := list.(*resourcev1.ResourceSliceList)
+				if !isSlices {
+					return nil
+				}
+				reads++
+				if reads <= lateReads {
+					received := sliceList.Items[:0]
+					for _, slice := range sliceList.Items {
+						if !late[slice.Name] {
+							received = append(received, slice)
+						}
+					}
+					sliceList.Items = received
+				}
+				return nil
+			},
+		}).Build()
+
+	reader := NewNodeGpuInventoryReader(cache)
+	reader.completePoolsWait = wait
+	reader.completePoolsPollInterval = time.Millisecond
+	return reader, &reads
+}
+
+func TestListSlicesWaitsForTheRestOfAPool(t *testing.T) {
+	pool := poolOf(testNode, 1, 2, 4)
+	reader, reads := readerThatLatesSlices(5*time.Second, 3, map[string]bool{pool[1].Name: true}, pool...)
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+
+	if err != nil || len(inventories) != 1 || inventories[0].Count != 8 {
+		t.Fatalf("want all 8 GPUs of both slices, got %+v and %v", inventories, err)
+	}
+	if *reads != 4 {
+		t.Fatalf("want 3 reads that saw half of the pool and a 4th that saw all of it, got %d", *reads)
+	}
+}
+
+func TestListSlicesWaitsForTheNewGenerationOfAPool(t *testing.T) {
+	// 8 GPUs in generation 1. Generation 2 has 6, in two slices, and its second slice is late.
+	old, current := poolOf(testNode, 1, 2, 4), poolOf(testNode, 2, 2, 3)
+	reader, _ := readerThatLatesSlices(5*time.Second, 3, map[string]bool{current[1].Name: true}, append(old, current...)...)
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+
+	if err != nil || len(inventories) != 1 || inventories[0].Count != 6 {
+		t.Fatalf("want the 6 GPUs of the complete generation 2, not 3 of its first slice, got %+v and %v", inventories, err)
+	}
+}
+
+func TestListSlicesFailsWhenAPoolStaysIncomplete(t *testing.T) {
+	pool := poolOf(testNode, 1, 2, 4)
+	reader, reads := readerThatLatesSlices(30*time.Millisecond, 1<<30, map[string]bool{pool[1].Name: true}, pool...)
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+
+	if err == nil || inventories != nil {
+		t.Fatalf("a pool that never completes must not give a partial inventory, got %+v and %v", inventories, err)
+	}
+	if !strings.Contains(err.Error(), testNode) || *reads < 2 {
+		t.Fatalf("want an error naming the pool after several reads, got %v after %d reads", err, *reads)
+	}
+	if _, err := reader.ListNodeGpuInventories(context.Background(), testNode); err == nil {
+		t.Fatal("want every caller of listSlices to get the error, not a partial list")
+	}
+}
+
+func TestListSlicesStopsWaitingWhenTheContextEnds(t *testing.T) {
+	pool := poolOf(testNode, 1, 2, 4)
+	reader, _ := readerThatLatesSlices(time.Hour, 1<<30, map[string]bool{pool[1].Name: true}, pool...)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := reader.GetNodeGpuInventory(ctx, testNode)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("want the context error while waiting for the pool, got %v", err)
+	}
+}
+
+func TestListSlicesDoesNotWaitWhenNothingIsMissing(t *testing.T) {
+	foreignPool := nodeSlice("other-driver", testNode2, 1, gpuDevice("gpu-0", "gpu", "Tesla T4", "15Gi"))
+	foreignPool.Spec.Driver = "example.com"
+	foreignPool.Spec.Pool.ResourceSliceCount = 5 // another driver's incomplete pool is not our concern
+
+	noCount := nodeSlice("no-count", "node-3", 1, gpuDevice("gpu-0", "gpu", "Tesla T4", "15Gi"))
+	noCount.Spec.Pool.ResourceSliceCount = 0
+
+	complete := poolOf(testNode, 1, 2, 4)
+	reader, reads := readerThatLatesSlices(time.Hour, 0, nil, append(complete, &foreignPool, &noCount)...)
+
+	if _, err := reader.ListNodeGpuInventories(context.Background(), testNode); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if *reads != 1 {
+		t.Fatalf("want one read when no NVIDIA pool is missing a slice, got %d", *reads)
+	}
+}
+
+func TestListSlicesWaitsForTheIncompletePoolAmongManyNodes(t *testing.T) {
+	complete, lateNode := poolOf(testNode, 1, 2, 4), poolOf(testNode2, 1, 2, 2)
+	reader, _ := readerThatLatesSlices(5*time.Second, 3, map[string]bool{lateNode[1].Name: true}, append(complete, lateNode...)...)
+
+	first, firstErr := reader.GetNodeGpuInventory(context.Background(), testNode)
+	second, secondErr := reader.GetNodeGpuInventory(context.Background(), testNode2)
+
+	if firstErr != nil || secondErr != nil || len(first) != 1 || len(second) != 1 || first[0].Count != 8 || second[0].Count != 4 {
+		t.Fatalf("want both nodes complete, 8 and 4 GPUs, got %v (%v) and %v (%v)", first, firstErr, second, secondErr)
+	}
+}
+
+func TestIncompletePools(t *testing.T) {
+	slice := func(name, pool string, generation, count int64, driver string) resourcev1.ResourceSlice {
+		return resourcev1.ResourceSlice{
+			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Spec: resourcev1.ResourceSliceSpec{
+				Driver: driver,
+				Pool:   resourcev1.ResourcePool{Name: pool, Generation: generation, ResourceSliceCount: count},
+			},
+		}
+	}
+
+	tests := []struct {
+		name   string
+		slices []resourcev1.ResourceSlice
+		want   []string
+	}{
+		{name: "no slices", want: nil},
+		{name: "every slice of the pool", slices: []resourcev1.ResourceSlice{
+			slice("a", "p", 1, 2, nvidiaGpuDeviceClassName), slice("b", "p", 1, 2, nvidiaGpuDeviceClassName)}, want: nil},
+		{name: "a missing slice", slices: []resourcev1.ResourceSlice{slice("a", "p", 1, 2, nvidiaGpuDeviceClassName)}, want: []string{"p"}},
+		{name: "only the latest generation counts, so a complete old one does not hide a missing slice", slices: []resourcev1.ResourceSlice{
+			slice("a", "p", 1, 1, nvidiaGpuDeviceClassName), slice("b", "p", 2, 2, nvidiaGpuDeviceClassName)}, want: []string{"p"}},
+		{name: "a complete latest generation is complete whatever an old one held", slices: []resourcev1.ResourceSlice{
+			slice("a", "p", 1, 3, nvidiaGpuDeviceClassName), slice("b", "p", 2, 1, nvidiaGpuDeviceClassName)}, want: nil},
+		{name: "an unset count is complete", slices: []resourcev1.ResourceSlice{slice("a", "p", 1, 0, nvidiaGpuDeviceClassName)}, want: nil},
+		{name: "other drivers are ignored", slices: []resourcev1.ResourceSlice{slice("a", "p", 1, 2, "example.com")}, want: nil},
+		{name: "several pools are listed in name order", slices: []resourcev1.ResourceSlice{
+			slice("a", "z-pool", 1, 2, nvidiaGpuDeviceClassName), slice("b", "a-pool", 1, 2, nvidiaGpuDeviceClassName),
+			slice("c", "ok-pool", 1, 1, nvidiaGpuDeviceClassName)}, want: []string{"a-pool", "z-pool"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := incompletePools(tt.slices); !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNodeGpuInventoriesMemory(t *testing.T) {
+	t4 := func(name, memory string) resourcev1.Device { return gpuDevice(name, "gpu", "Tesla T4", memory) }
+	gib := int64(1024 * 1024 * 1024)
+
+	t.Run("the memory of a model is the largest published, whatever the order of the devices", func(t *testing.T) {
+		for name, devices := range map[string][]resourcev1.Device{
+			"smaller first": {t4("gpu-0", "15Gi"), t4("gpu-1", "16Gi")},
+			"larger first":  {t4("gpu-0", "16Gi"), t4("gpu-1", "15Gi")},
+		} {
+			slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, devices...)}
+
+			got := NodeGpuInventories(slices, testNode)["Tesla T4"]
+
+			if got.Count != 2 || ptr.Deref(got.MemoryBytes, 0) != 16*gib {
+				t.Errorf("%s: want 2 GPUs with 16Gi, got %+v (memory %d)", name, got, ptr.Deref(got.MemoryBytes, 0))
+			}
 		}
 	})
+
+	t.Run("a first device without memory does not stop a later one from setting it", func(t *testing.T) {
+		withoutMemory := resourcev1.Device{Name: "gpu-0", Attributes: t4("x", "1Gi").Attributes}
+		slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, withoutMemory, t4("gpu-1", "15Gi"))}
+
+		got := NodeGpuInventories(slices, testNode)["Tesla T4"]
+
+		if got.Count != 2 || ptr.Deref(got.MemoryBytes, 0) != 15*gib {
+			t.Fatalf("want 2 GPUs with 15Gi, got %+v", got)
+		}
+	})
+
+	t.Run("a model whose devices publish no memory has none", func(t *testing.T) {
+		withoutMemory := resourcev1.Device{Name: "gpu-0", Attributes: t4("x", "1Gi").Attributes}
+		slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, withoutMemory)}
+
+		got := NodeGpuInventories(slices, testNode)["Tesla T4"]
+
+		if got.Count != 1 || got.MemoryBytes != nil {
+			t.Fatalf("want 1 GPU without memory, got %+v", got)
+		}
+	})
+}
+
+func TestGetNodeGpuInventoryListsTheModelsInProductOrder(t *testing.T) {
+	slice := nodeSlice("s", testNode, 1,
+		gpuDevice("gpu-0", "gpu", "Tesla T4", "15Gi"), gpuDevice("gpu-1", "gpu", "NVIDIA H100", "80Gi"),
+		gpuDevice("gpu-2", "gpu", "NVIDIA A100", "80Gi"))
+	reader := NewNodeGpuInventoryReader(servedOnly("v1", &slice))
+
+	for run := 0; run < 20; run++ {
+		inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+		if err != nil || len(inventories) != 3 ||
+			inventories[0].Product != "NVIDIA-A100" || inventories[1].Product != "NVIDIA-H100" || inventories[2].Product != "Tesla-T4" {
+			t.Fatalf("run %d: want the three models in product name order, got %+v and %v", run, inventories, err)
+		}
+	}
+}
+
+func TestGetNodeGpuInventoryOfANodeWithoutGpus(t *testing.T) {
+	reader := NewNodeGpuInventoryReader(servedOnly("v1"))
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+
+	if err != nil || len(inventories) != 0 {
+		t.Fatalf("want an empty list and no error, got %+v and %v", inventories, err)
+	}
 }

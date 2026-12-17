@@ -8,9 +8,12 @@ package dra
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	resourcev1 "k8s.io/api/resource/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -51,12 +54,26 @@ type NodeGpuInventory struct {
 // not deployed and so the GPU node labels are absent.
 type NodeGpuInventoryReader struct {
 	draClient *draclient.Client
+
+	// completePoolsWait bounds how long listSlices waits for the rest of a pool's slices, and
+	// completePoolsPollInterval is how often it reads them again meanwhile.
+	completePoolsWait         time.Duration
+	completePoolsPollInterval time.Duration
 }
+
+const (
+	defaultCompletePoolsWait         = 5 * time.Second
+	defaultCompletePoolsPollInterval = 100 * time.Millisecond
+)
 
 // NewNodeGpuInventoryReader serves slices from the cache, never from the API server, and negotiates
 // the API version (v1, v1beta2, v1beta1) the same way as for claims.
 func NewNodeGpuInventoryReader(cachedReader client.Reader) *NodeGpuInventoryReader {
-	return &NodeGpuInventoryReader{draClient: draclient.New(newCachedKubeClient(cachedReader, nil))}
+	return &NodeGpuInventoryReader{
+		draClient:                 draclient.New(newCachedKubeClient(cachedReader, nil)),
+		completePoolsWait:         defaultCompletePoolsWait,
+		completePoolsPollInterval: defaultCompletePoolsPollInterval,
+	}
 }
 
 // ListNodeGpuInventories returns the GPU inventory of one node per GPU model, keyed by the device
@@ -69,70 +86,109 @@ func (r *NodeGpuInventoryReader) ListNodeGpuInventories(ctx context.Context, nod
 	return NodeGpuInventories(slices, nodeName), nil
 }
 
-// GetNodeGpuInventory returns the GPU model GFD would label the node with, or nil when the node
-// has no full GPU.
-func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeName string) (*NodeGpuInventory, error) {
+// GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
+// name order, so the same node gives the same list every time. It is empty when the node has no
+// full GPU or DRA is not served.
+func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
 	models, err := r.ListNodeGpuInventories(ctx, nodeName)
 	if err != nil {
 		return nil, err
 	}
-	return selectGpuModel(models), nil
+
+	inventories := slices.Collect(maps.Values(models))
+	slices.SortFunc(inventories, func(a, b NodeGpuInventory) int { return strings.Compare(a.Product, b.Product) })
+	return inventories, nil
 }
 
-// ListAllNodeGpuInventories returns, for every node with at least one full GPU, the GPU model GFD
-// would label it with. It lists ResourceSlices once, so a full sync of N nodes costs one pass
-// rather than N.
-func (r *NodeGpuInventoryReader) ListAllNodeGpuInventories(ctx context.Context) (map[string]NodeGpuInventory, error) {
-	slices, err := r.listSlices(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return selectedNodeGpuInventories(slices), nil
-}
-
-// selectedNodeGpuInventories applies selectGpuModel to every node that has a full GPU.
-func selectedNodeGpuInventories(slices []resourcev1.ResourceSlice) map[string]NodeGpuInventory {
-	selected := map[string]NodeGpuInventory{}
-	for nodeName, models := range nodeGpuModels(slices, nil) {
-		selected[nodeName] = *selectGpuModel(models)
-	}
-	return selected
-}
-
+// listSlices returns all the ResourceSlices, once every NVIDIA pool has all the slices of its latest
+// generation. The driver publishes a pool of several slices with one API call per slice, so the cache
+// can hold only some of the new generation for a moment, and counting those would show a node with
+// 8 GPUs as having 4. It reads the slices again until the pools are complete, and returns an error if
+// they are not within completePoolsWait, so that no partial inventory is ever derived from them.
 func (r *NodeGpuInventoryReader) listSlices(ctx context.Context) ([]resourcev1.ResourceSlice, error) {
-	slices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
-	if err != nil {
-		if meta.IsNoMatchError(err) || apierrors.IsNotFound(err) {
-			// No resource.k8s.io version is served (DRA is off), so there is no inventory to report.
-			return nil, nil
+	deadline := time.Now().Add(r.completePoolsWait)
+	for {
+		slices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
+		if err != nil {
+			if meta.IsNoMatchError(err) || apierrors.IsNotFound(err) {
+				// No resource.k8s.io version is served (DRA is off), so there is no inventory to report.
+				return nil, nil
+			}
+			return nil, fmt.Errorf("list ResourceSlices: %w", err)
 		}
-		return nil, fmt.Errorf("list ResourceSlices: %w", err)
+
+		incomplete := incompletePools(slices.Items)
+		if len(incomplete) == 0 {
+			return slices.Items, nil
+		}
+		if !time.Now().Before(deadline) {
+			return nil, fmt.Errorf("the ResourceSlices of pools %v are still incomplete after %s: not all slices of their latest generation were received",
+				incomplete, r.completePoolsWait)
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("wait for the ResourceSlices of pools %v to be complete: %w", incomplete, ctx.Err())
+		case <-time.After(r.completePoolsPollInterval):
+		}
 	}
-	return slices.Items, nil
+}
+
+// incompletePools returns the NVIDIA pools whose latest generation has fewer slices than the driver
+// published (Pool.ResourceSliceCount), by name. An unset count counts as complete.
+func incompletePools(slices []resourcev1.ResourceSlice) []string {
+	type generation struct {
+		number             int64
+		received, expected int64
+	}
+	pools := map[string]*generation{}
+
+	for _, slice := range slices {
+		if slice.Spec.Driver != nvidiaGpuDeviceClassName {
+			continue
+		}
+		pool := slice.Spec.Pool
+		latest := pools[pool.Name]
+		switch {
+		case latest == nil || pool.Generation > latest.number:
+			pools[pool.Name] = &generation{number: pool.Generation, received: 1, expected: pool.ResourceSliceCount}
+		case pool.Generation == latest.number:
+			latest.received++
+			latest.expected = max(latest.expected, pool.ResourceSliceCount)
+		}
+	}
+
+	var incomplete []string
+	for name, latest := range pools {
+		if latest.received < latest.expected {
+			incomplete = append(incomplete, name)
+		}
+	}
+	sort.Strings(incomplete)
+	return incomplete
 }
 
 // NodeGpuInventories returns the full GPUs of one node grouped by GPU model, keyed by the device
 // name the driver publishes, as GFD groups them. Count is the number of GPUs of the model. Memory
-// is the memory of one GPU of the model: like GFD, the last device overwrites it, and a device
-// without memory leaves the earlier value.
+// is the memory of one GPU of the model: the largest one published by its devices, and nil when
+// none published any.
 func NodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
-	models := nodeGpuModels(slices, func(name string) bool { return name == nodeName })
+	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
 		return inventories
 	}
 	return map[string]NodeGpuInventory{}
 }
 
-// nodeGpuModels groups the full GPUs of every node accepted by keepNode (all nodes when nil) by
-// GPU model. Nodes without a full GPU are absent.
-func nodeGpuModels(slices []resourcev1.ResourceSlice, keepNode func(string) bool) map[string]map[string]NodeGpuInventory {
+// nodeGpuModels groups the full GPUs of the desired node by GPU model. A node without a full GPU is
+// absent.
+func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
 	nodes := map[string]map[string]NodeGpuInventory{}
 
 	for _, slice := range currentPoolSlices(slices) {
 		for _, device := range slice.Spec.Devices {
 			nodeName, found := deviceNodeName(slice, device)
-			if !found || !isGpu(device) || (keepNode != nil && !keepNode(nodeName)) {
+			if !found || !isGpu(device) || nodeName != desiredNodeName {
 				continue
 			}
 
@@ -143,31 +199,13 @@ func nodeGpuModels(slices []resourcev1.ResourceSlice, keepNode func(string) bool
 			inventory := nodes[nodeName][deviceName]
 			inventory.Product = sanitizeProductName(deviceName)
 			inventory.Count++
-			if memory := memoryBytes(device); memory != nil {
+			if memory := memoryBytes(device); memory != nil && (inventory.MemoryBytes == nil || *memory > *inventory.MemoryBytes) {
 				inventory.MemoryBytes = memory
 			}
 			nodes[nodeName][deviceName] = inventory
 		}
 	}
 	return nodes
-}
-
-// selectGpuModel picks the model a node is described by. GFD writes one set of labels per model and
-// lets the later one overwrite the earlier, walking the models in Go map order, so its winner on a
-// mixed node varies from run to run. Walking them in device-name order makes it stable: the last
-// model by device name wins. It returns nil for a node without a full GPU.
-func selectGpuModel(models map[string]NodeGpuInventory) *NodeGpuInventory {
-	if len(models) == 0 {
-		return nil
-	}
-
-	deviceNames := make([]string, 0, len(models))
-	for deviceName := range models {
-		deviceNames = append(deviceNames, deviceName)
-	}
-	sort.Strings(deviceNames)
-	selected := models[deviceNames[len(deviceNames)-1]]
-	return &selected
 }
 
 // currentPoolSlices keeps the NVIDIA driver's slices and, per pool, only the slices of the highest

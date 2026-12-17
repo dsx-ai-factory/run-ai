@@ -1072,6 +1072,46 @@ var _ = Describe("Parsers", Ordered, func() {
 				Expect(nodeParser.ParseNodeToServerScheme(node).GpuInfo.IsSet()).To(BeFalse())
 			})
 
+			It("describes a mixed node by the model with the most GPUs, even when it sorts first", func() {
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com",
+					gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), gpuDevice("gpu-1", "gpu", "NVIDIA A100", "80Gi"),
+					gpuDevice("gpu-2", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-3")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo.GpuType).To(Equal("NVIDIA-A100"))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(3))
+				Expect(*gpuInfo.GpuMemoryBytes).To(BeEquivalentTo(80 * gib))
+			})
+
+			It("gives a tie between GPU models to the lower product name, in any order of the devices", func() {
+				for _, devices := range [][]resourcev1.Device{
+					{gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-1")},
+					{t4("gpu-0"), gpuDevice("gpu-1", "gpu", "NVIDIA A100", "80Gi")},
+				} {
+					parserWithSlices(slice("s", node.Name, "gpu.nvidia.com", devices...))
+
+					for run := 0; run < 10; run++ {
+						gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+						Expect(gpuInfo.GpuType).To(Equal("NVIDIA-A100"))
+						Expect(gpuInfo.GpuCount).To(BeEquivalentTo(1))
+						Expect(*gpuInfo.GpuMemoryBytes).To(BeEquivalentTo(80 * gib))
+					}
+				}
+			})
+
+			It("picks the most GPUs among three models", func() {
+				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com",
+					gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), gpuDevice("gpu-1", "gpu", "NVIDIA H100", "80Gi"),
+					gpuDevice("gpu-2", "gpu", "NVIDIA H100", "80Gi"), t4("gpu-3"), t4("gpu-4"), t4("gpu-5")))
+
+				gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+				Expect(gpuInfo.GpuType).To(Equal("Tesla-T4"))
+				Expect(gpuInfo.GpuCount).To(BeEquivalentTo(3))
+			})
+
 			It("reports one GPU model of a mixed node, with its own count and memory", func() {
 				parserWithSlices(slice("s", node.Name, "gpu.nvidia.com",
 					gpuDevice("gpu-0", "gpu", "NVIDIA A100", "80Gi"), t4("gpu-1"), t4("gpu-2")))
