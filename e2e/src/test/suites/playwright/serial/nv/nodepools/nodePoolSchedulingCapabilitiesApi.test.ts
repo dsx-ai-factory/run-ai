@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { V1EnvVar } from '@kubernetes/client-node';
+
 import { StatusCodes } from 'http-status-codes';
 import { merge, remove } from 'lodash-es';
 import {
@@ -111,10 +111,8 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
         };
         const defaultRankPriority = 100;
         const methods = ['PATCH', 'PUT'] as const;
-        const flagName = 'EDITABLE_NODEPOOL_SCHEDULING_CAPABILITIES_ENABLED';
+
         const schedulingUpdateTimeout = 20;
-        let originalFlag: V1EnvVar | undefined;
-        let flagCaptured = false;
 
         const baselineResources = {
             gpu: { ...unlimitedResource, deserved: 0 },
@@ -146,11 +144,7 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
             limits: false
         };
 
-        test.beforeAll('Enable editable capabilities and create shared scheduling resources', async () => {
-            originalFlag = await clusterUtils.getClusterServiceEnvVar(flagName);
-            flagCaptured = true;
-            await clusterUtils.setClusterServiceEnvVar(flagName, { value: 'true' });
-
+        test.beforeAll('Create shared scheduling resources', async () => {
             const pools = await nodePoolUtils.createSchedulingPools(
                 [allCapabilities, allCapabilities],
                 labelKey,
@@ -175,16 +169,8 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
             await waitUtils.waitForSchedulingSnapshots(sharedUnits, pools);
         });
 
-        test.afterAll('Delete shared scheduling resources and restore the feature flag', async () => {
+        test.afterAll('Delete shared scheduling resources', async () => {
             const cleanupErrors: unknown[] = [];
-
-            if (flagCaptured) {
-                try {
-                    await clusterUtils.setClusterServiceEnvVar(flagName, originalFlag);
-                } catch (error) {
-                    logger.error('Failed to restore editable scheduling capabilities', error);
-                }
-            }
 
             try {
                 const rules = [...departmentAdminRules, ...createdRules];
@@ -248,14 +234,14 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
             }[] = [
                 {
                     title: 'Verify defaults when scheduling capabilities are omitted',
-                    poolRequests: [{ expected: { quota: true, ranks: true, limits: true } }]
+                    poolRequests: [{ expected: { quota: true, ranks: true, limits: false } }]
                 },
                 {
                     title: 'Verify defaults for capabilities omitted from a partial request',
                     poolRequests: [
                         {
                             capabilities: { quota: true, ranks: false },
-                            expected: { quota: true, ranks: false, limits: true }
+                            expected: { quota: true, ranks: false, limits: false }
                         }
                     ]
                 },
@@ -337,10 +323,6 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
             });
 
             test('Configure default pool capabilities when creating a cluster (T6685946)', async () => {
-                test.skip(
-                    true,
-                    'Not implemented: defaultNodepoolConfig.schedulingCapabilities — https://github.com/dsx-ai-factory/run-ai/issues/4271'
-                );
                 let clusterId: string;
 
                 await test.step('Create the cluster with explicit capabilities', async () => {
@@ -568,21 +550,12 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                 });
             }
 
-            test('Restore default node pool capabilities when omitted from PUT (T6685941)', async () => {
-                let defaultCapabilities: SchedulingCapabilities;
+            test('Preserve node pool capabilities when omitted from PUT (T6685941)', async () => {
                 let targetBefore: SchedulingSnapshot[];
                 let controlBefore: SchedulingSnapshot[];
+                const initialCapabilities = { ...allCapabilities, ranks: false };
 
-                await test.step('Read tenant defaults and configure different target capabilities', async () => {
-                    const settings = await nodePoolUtils.getNodePoolSettings();
-                    expect(settings.response.statusCode).toBe(StatusCodes.OK);
-                    defaultCapabilities = nodePoolUtils.getExpectedDefaultNodePoolCapabilities(settings.body);
-
-                    const initialCapabilities = {
-                        ...allCapabilities,
-                        ranks: false,
-                        adjustableWeights: defaultCapabilities.adjustableWeights
-                    };
+                await test.step('Configure non-default capabilities', async () => {
                     await nodePoolUtils.updateCapabilities(targetPool, initialCapabilities);
                     await validateNodePoolCapabilities(targetPool, initialCapabilities);
                 });
@@ -604,21 +577,9 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                     expect(response.response.statusCode).toBe(StatusCodes.OK);
                 });
 
-                await test.step('Verify tenant defaults and preserve the control pool', async () => {
-                    await validateNodePoolCapabilities(targetPool, defaultCapabilities);
-                    if (defaultCapabilities.cpuQuota) {
-                        const after = await waitUtils.waitForSchedulingSnapshots(sharedUnits, [targetPool]);
-                        validateNodePoolAllocationsUnchanged(targetBefore, after);
-                    } else {
-                        const after = await waitUtils.waitForSchedulingSnapshotsFromBaseline(
-                            targetBefore,
-                            (previous, current): boolean =>
-                                orgUnitUtils.matchesCpuMemoryReset(previous, current)
-                        );
-                        for (const [index, snapshot] of after.entries()) {
-                            validateCpuMemoryReset(targetBefore[index], snapshot);
-                        }
-                    }
+                await test.step('Verify both pools and their allocations are unchanged', async () => {
+                    await validateNodePoolCapabilities(targetPool, initialCapabilities);
+                    await validateSchedulingUnchanged(targetBefore);
                     await validateSchedulingUnchanged(controlBefore);
                 });
             });
@@ -3077,55 +3038,5 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                 });
             });
         });
-
-        for (const { method, templateId } of [
-            { method: 'PATCH', templateId: 'T6685945' },
-            { method: 'PUT', templateId: 'T6688741' }
-        ] as const) {
-            test(`Ignore supplied scheduling capabilities when the feature flag is disabled using ${method} (${templateId})`, async () => {
-                await test.step('Enable editable capabilities for the initial baseline', async () => {
-                    await clusterUtils.setClusterServiceEnvVar(flagName, { value: 'true' });
-                });
-
-                let defaultCapabilities: SchedulingCapabilities;
-                let baseline: SchedulingSnapshot[];
-
-                await test.step('Record tenant defaults and the original allocations', async () => {
-                    const settings = await nodePoolUtils.getNodePoolSettings();
-                    expect(settings.response.statusCode).toBe(StatusCodes.OK);
-                    defaultCapabilities = nodePoolUtils.getExpectedDefaultNodePoolCapabilities(settings.body);
-                    await nodePoolUtils.updateCapabilities(targetPool, defaultCapabilities);
-                    baseline = await waitUtils.waitForSchedulingSnapshots(sharedUnits, [
-                        targetPool,
-                        controlPool
-                    ]);
-                });
-
-                await test.step('Disable editable scheduling capabilities', async () => {
-                    await clusterUtils.setClusterServiceEnvVar(flagName, { value: 'false' });
-                });
-
-                await test.step('Create a pool and verify the flags are ignored', async () => {
-                    const pool = await nodePoolUtils.createSchedulingPool(
-                        disabledCapabilities,
-                        labelKey,
-                        poolsToDelete
-                    );
-                    expect(pool.statusCode).toBe(StatusCodes.CREATED);
-                    await validateNodePoolCapabilities(pool, defaultCapabilities);
-                });
-
-                await test.step('Verify updates leave capabilities and allocations unchanged', async () => {
-                    const response = await nodePoolUtils.updateCapabilities(
-                        targetPool,
-                        method === 'PATCH' ? { ranks: false } : disabledCapabilities,
-                        method
-                    );
-                    expect(response.response.statusCode).toBe(StatusCodes.OK);
-                    await validateNodePoolCapabilities(targetPool, defaultCapabilities);
-                    await validateSchedulingUnchanged(baseline);
-                });
-            });
-        }
     });
 });
