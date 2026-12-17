@@ -283,6 +283,18 @@ var inferenceTests = []TableEntry{
 		expectedError: "autoscaling: metric 'my_custom_metric' is not supported when minReplicas is 0",
 	}),
 
+	Entry("inference autoscaling - latency metric with minReplicas omitted (defaults to 1)", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_INFERENCE),
+		specFname:     "autoscaling_latency_metric_default_min",
+		expectedFname: "autoscaling_latency_metric_default_min_inf",
+	}),
+
+	Entry("inference autoscaling - custom metric with minReplicas omitted (defaults to 1)", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_INFERENCE),
+		specFname:     "autoscaling_custom_metric_default_min",
+		expectedFname: "autoscaling_custom_metric_default_min_inf",
+	}),
+
 	Entry("inference invalid autoscaling - metricThresholdPercentage with latency metric", ComposerTest{
 		workloadType:  string(workloadsApi.WORKLOADTYPE_INFERENCE),
 		specFname:     "autoscaling_invalid_metric_threshold_percentage_with_latency_metric",
