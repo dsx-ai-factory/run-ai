@@ -320,9 +320,8 @@ func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, s
 
 			if !convutils.BoolIsTrue(extendedResource.Exclude.Get()) {
 				if convutils.HasValue(extendedResource.Quantity) {
-					_, err := resource.ParseQuantity(*extendedResource.Quantity.Get())
-					if err != nil {
-						return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("malformed quantity: %v", err.Error()))
+					if qtyErr := validateExtendedResourceQuantity(extendedResource.GetResource(), *extendedResource.Quantity.Get()); qtyErr != nil {
+						return qtyErr
 					}
 				} else if !fc.Options.IgnoreMissingValues {
 					return workloadsApi.NewError(http.StatusBadRequest, "compute.extendedResources: quantity is not provided")
