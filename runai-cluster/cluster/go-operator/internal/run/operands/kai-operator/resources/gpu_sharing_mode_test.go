@@ -132,7 +132,7 @@ var _ = Describe("GPU sharing mode", func() {
 	})
 
 	It("does not read a missing fractioning config object as a missing API", func() {
-		mode, err := gpuSharingModeFor(context.TODO(), gpuSharingTestClient(gpuAPIs{fractioningAPI: true}))
+		mode, err := GpuSharingModeFor(context.TODO(), gpuSharingTestClient(gpuAPIs{fractioningAPI: true}))
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(mode).To(Equal(kaicommon.GpuSharingModeNvFractions))

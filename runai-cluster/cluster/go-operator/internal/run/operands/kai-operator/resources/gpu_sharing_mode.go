@@ -34,7 +34,7 @@ var (
 	}
 )
 
-// gpuSharingModeFor picks the GPU sharing mode kai-config is given.
+// GpuSharingModeFor picks the GPU sharing mode kai-config is given.
 //
 // It is Disabled where GPU fractions cannot work, so KAI neither waits for a GpuFractioningConfig
 // that will never be ready nor admits fractional pods that would stay Pending: on a GPUCluster
@@ -46,7 +46,7 @@ var (
 // signal; a missing object is not. A ClusterPolicy cluster has the GpuFractioningConfig API while
 // its default object is still being created, and reading that gap as "no fractions" would flip
 // kai-config from Disabled to NvFractions on every fresh install.
-func gpuSharingModeFor(ctx context.Context, k8sReader client.Reader) (kaicommon.GpuSharingMode, error) {
+func GpuSharingModeFor(ctx context.Context, k8sReader client.Reader) (kaicommon.GpuSharingMode, error) {
 	gpuClusterMode, err := isGPUClusterMode(ctx, k8sReader)
 	if err != nil {
 		return "", err

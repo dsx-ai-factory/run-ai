@@ -42,7 +42,7 @@ func KAIConfigForRunaiConfig(
 		return nil, err
 	}
 
-	gpuSharingMode, err := gpuSharingModeFor(ctx, k8sReader)
+	gpuSharingMode, err := GpuSharingModeFor(ctx, k8sReader)
 	if err != nil {
 		return nil, err
 	}
