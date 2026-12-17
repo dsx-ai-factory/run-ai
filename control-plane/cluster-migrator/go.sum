@@ -77,8 +77,8 @@ github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15 h1:
 github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15/go.mod h1:jexHFdTYwuAZG5uc1QOSMh82QEJAcexuFW/6ucGnz9U=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16 h1:wA2aITlw26GczAMQW6fVMW63XtjzWB3TqUhHxTGmIBY=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16/go.mod h1:pcuy4AAtHyn2p/MTTHL0ffaNWeEIRiinFIgt8OsqynM=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 h1:uqBBzF3UEUM3C0k4Vl8SdxCWphgVJCZUEkHdHLe+R+Y=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7/go.mod h1:WgHQhYkDbOJK47WNU0iAMKptnKaEgu37NyVpuycn16I=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8-dev.0 h1:eGZcX/DlEAcWo3UNkcBbTTb1NWLyFBpGFVngzyAVXPc=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8-dev.0/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11 h1:ksyk9DQxdfazlghTKOW5VrcWaRh5VR9PLt18bErkw5I=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11/go.mod h1:fKMkcO9/eWcg3f1yPG5TMUQYA0h8eiGdzUxG9rpbylo=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.15 h1:IjmkPEyB67qcoszNbcy0u1IB4wC09b9pJFYgsGP1edc=
