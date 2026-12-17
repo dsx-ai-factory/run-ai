@@ -723,13 +723,16 @@ func validateEnforcementValues(prefix string, enforcement api.PolicyRuleEnforcem
 	return nil
 }
 
+var idpTokenAttributeTypes = map[gvk_compliance.UserGroupAttribute]api.MappingFieldType{
+	gvk_compliance.UIDAttribute:                api.MAPPINGFIELDTYPE_INTEGER,
+	gvk_compliance.GIDAttribute:                api.MAPPINGFIELDTYPE_INTEGER,
+	gvk_compliance.SupplementalGroupsAttribute: api.MAPPINGFIELDTYPE_INTEGERS,
+}
+
 // validateIdPTokenTarget checks the target at policy save time so an invalid
 // rule is reported before a workload uses it.
 func validateIdPTokenTarget(prefix string, attribute gvk_compliance.UserGroupAttribute, fieldType api.MappingFieldType, specRef string, hasArrayKey bool) *api.Error {
-	attributeType := api.MAPPINGFIELDTYPE_INTEGER
-	if attribute == gvk_compliance.SupplementalGroupsAttribute {
-		attributeType = api.MAPPINGFIELDTYPE_INTEGERS
-	}
+	attributeType := idpTokenAttributeTypes[attribute]
 	if fieldType != attributeType {
 		return api.NewValidationError(fmt.Sprintf("%s: fromIdpToken %q requires field type %q", prefix, attribute, attributeType))
 	}
