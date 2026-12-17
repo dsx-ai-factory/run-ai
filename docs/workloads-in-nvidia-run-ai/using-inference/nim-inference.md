@@ -234,6 +234,13 @@ Manually configure the settings below as needed. The changes will apply to this 
 
 When you select a model from the NGC catalog while creating a workload, the compute resources side pane lists GPU recommendations above the saved compute resources. A recommendation shows the minimum GPU type, number of GPU devices, and GPU memory per device that one replica needs to start. For how a recommendation is calculated and its limits, see [GPU Sizing Recommendations for NVIDIA NIM](nim-gpu-sizing.md).
 
+In the side pane, each recommendation is a card labeled **Recommended**. The card title names the GPU type and ends with **Min resources**, for example **NVIDIA-A100-SXM4-40GB - Min resources**. The line beneath the title describes the allocation:
+
+* **A share of a GPU** - The line gives the number of GPUs, the percentage of GPU memory per device, and the total memory of that GPU, for example `1 A100 GPU 28.61% per device, 41.94 GB`.
+* **Whole GPUs** - The line gives only the number of GPUs, for example `1 P100 GPU`.
+
+Hover over the help icon next to a title to read how the recommendation is estimated. Click the information icon on the right of a card to open a details pane for that recommendation. The pane lists the GPU type, the number of GPU devices, and the GPU memory per device, which for the example above is 12 GB (28.61%).
+
 1. Click the **load** icon. A side pane appears. Recommendations are listed first, one for each GPU type and GPU memory size that the project can use.
 2. Select a recommendation and apply it. The GPU type, GPU devices, and GPU memory fields are filled in, and the matching node pools are selected in the order of priority.
 3. Optionally, edit the allocation. Click **Reset** to apply the recommendation again, or **Clear** to restore the previous GPU settings and node pool priorities.
