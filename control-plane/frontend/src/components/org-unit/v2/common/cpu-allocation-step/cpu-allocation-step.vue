@@ -32,13 +32,6 @@
     </div>
     <div v-if="resourcesLoadFailed && !readOnly" class="cpu-allocation-actions row items-center justify-end no-wrap">
       <p class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ RESOURCES_LOAD_FAILED_MESSAGE }}</p>
-      <runai-btn
-        aid="retry-cpu-allocation-resources"
-        flat
-        color="primary"
-        label="Retry"
-        @click="emit('retry-resources')"
-      />
     </div>
     <div v-if="showSaveButton" class="cpu-allocation-actions row items-center justify-end no-wrap">
       <p v-if="message" class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
@@ -109,7 +102,7 @@ const props = withDefaults(defineProps<Props>(), {
   resourcesLoadFailed: false,
 });
 
-const emit = defineEmits<{ saved: []; "retry-resources": [] }>();
+const emit = defineEmits<{ saved: [] }>();
 
 interface ISnapshot {
   cpu: number | null;
@@ -237,7 +230,7 @@ function patchRequest() {
 const INVALID_MESSAGE = "Fix the CPU quota before saving.";
 const RESOURCES_PENDING_MESSAGE = "Wait for the latest GPU allocation to load before saving.";
 const RESOURCES_LOAD_FAILED_MESSAGE =
-  "The latest GPU allocation couldn't be loaded, so the CPU quota can't be saved yet.";
+  "The latest GPU allocation couldn't be loaded, so the CPU quota can't be saved yet. Try refreshing the page.";
 
 watch(
   () => props.resourcesPending,

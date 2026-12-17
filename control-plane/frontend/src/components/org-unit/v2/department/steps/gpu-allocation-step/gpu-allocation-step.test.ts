@@ -51,6 +51,7 @@ const TableStub = defineComponent({
     currentDepartmentId: String,
     hideNewDepartment: Boolean,
     ownRowOnly: Boolean,
+    showErrorState: Boolean,
     readonly: Boolean,
     draft: Object,
     savedCapabilities: Object,
@@ -163,6 +164,22 @@ describe("GpuAllocationStep", () => {
 
       expect(title()).toBe("Total node pool capacity");
     });
+  });
+
+  it("shows the table's error state when the department's own row fails to load", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockRejectedValue(new Error("Unavailable"));
+    await mountStep({ departmentId: "dep-9" });
+
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("shows the table's error state, with no banner, when the node pool fails to load", async () => {
+    setData({ loadError: ref("Couldn't load the node pool.") });
+    await mountStep();
+
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it("fetches the department's row when it isn't on the loaded pages", async () => {

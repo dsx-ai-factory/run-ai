@@ -146,7 +146,7 @@ const cpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi
 
 const CpuAllocationStepStub = defineComponent({
   name: "CpuAllocationStep",
-  emits: ["saved", "retry-resources"],
+  emits: ["saved"],
   props: {
     orgUnitId: String,
     nodePoolId: String,
@@ -1636,25 +1636,13 @@ describe("DepartmentEditFormV3", () => {
       });
     });
 
-    it("blocks the CPU save when the GPU maximum saved in the GPU step fails to load, until a retry loads it", async () => {
+    it("blocks the CPU save when the GPU maximum saved in the GPU step fails to load", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       wrapper.findComponent(GpuAllocationStepStub).vm.$emit("saved");
       vi.mocked(orgUnitService.getDepartment).mockRejectedValueOnce(new Error("Unavailable"));
 
       await clickStep(wrapper, EStepNames.CPUQuota);
       expect(cpuStub(wrapper).props()).toMatchObject({ resourcesPending: false, resourcesLoadFailed: true });
-
-      const callsBeforeRetry = vi.mocked(orgUnitService.getDepartment).mock.calls.length;
-      vi.mocked(orgUnitService.getDepartment).mockResolvedValueOnce(withResource({ gpu: { deserved: 0, limit: 0 } }));
-      cpuStub(wrapper).vm.$emit("retry-resources");
-      await flushPromises();
-
-      expect(orgUnitService.getDepartment).toHaveBeenCalledTimes(callsBeforeRetry + 1);
-      expect(cpuStub(wrapper).props()).toMatchObject({
-        resourcesPending: false,
-        resourcesLoadFailed: false,
-        resources: [expect.objectContaining({ gpu: { deserved: 0, limit: 0 } })],
-      });
     });
 
     it("asks before leaving the step with unsaved CPU values, and saves them first", async () => {

@@ -363,7 +363,7 @@ describe("CpuAllocationStep", () => {
     },
   );
 
-  it("saves nothing and offers a retry when the latest GPU maximum couldn't load", async () => {
+  it("saves nothing and asks for a refresh when the latest GPU maximum couldn't load", async () => {
     await mountStep({ resourcesLoadFailed: true });
     await setCpu(6);
 
@@ -371,10 +371,8 @@ describe("CpuAllocationStep", () => {
     expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
     expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeDefined();
     expect(wrapper.text()).toContain("The latest GPU allocation couldn't be loaded");
-
-    await wrapper.get('[aid="retry-cpu-allocation-resources"]').trigger("click");
-
-    expect(wrapper.emitted("retry-resources")).toHaveLength(1);
+    expect(wrapper.text()).toContain("Try refreshing the page.");
+    expect(wrapper.find('[aid="retry-cpu-allocation-resources"]').exists()).toBe(false);
   });
 
   it("sends an unlimited quota's limit as -1 even without GPU over-quota", async () => {

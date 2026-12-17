@@ -156,7 +156,6 @@
             :resources-pending="savedResourcesStale && !savedResourcesLoadFailed"
             :resources-load-failed="savedResourcesStale && savedResourcesLoadFailed"
             @saved="handleCpuAllocationSaved"
-            @retry-resources="retrySavedResources"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -600,10 +599,6 @@ const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> 
 // keeps what it saved and the next department update loads it again.
 const handleCpuAllocationSaved = async (): Promise<void> => {
   resourcesSavedVersion.value++;
-  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
-};
-const retrySavedResources = async (): Promise<void> => {
-  savedResourcesLoadFailed.value = false;
   await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
 };
 

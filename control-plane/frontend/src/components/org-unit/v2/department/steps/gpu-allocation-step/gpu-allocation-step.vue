@@ -14,10 +14,6 @@
       loading-label="Loading node pool capacity"
     />
     <runai-section-title flat class="capacity-description" :title="description" />
-    <q-banner v-if="loadError" class="text-negative" role="alert"
-      >{{ loadError
-      }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
-    ></q-banner>
     <node-pool-department-table
       :pool-id="nodePoolId"
       :department-pages="departmentPages"
@@ -37,6 +33,7 @@
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"
+      :show-error-state="showsErrorState"
       :search-term="search"
       :rank-filter="rank"
       :load-quota-context="loadQuotaContext"
@@ -230,12 +227,14 @@ const savedDraft = computed<SchedulingDraft>(() =>
 // access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
 const isCurrentRowLoading = ref(false);
+const hasCurrentRowError = ref(false);
 let currentRowRequest = 0;
 watch(
   [pool, loading],
   async ([loadedPool, isLoading]) => {
     if (isLoading) return;
     const request = ++currentRowRequest;
+    hasCurrentRowError.value = false;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
       isCurrentRowLoading.value = false;
@@ -256,13 +255,17 @@ watch(
       );
       if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
     } catch {
-      if (request === currentRowRequest) currentRow.value = undefined;
+      if (request !== currentRowRequest) return;
+      currentRow.value = undefined;
+      hasCurrentRowError.value = true;
     } finally {
       if (request === currentRowRequest) isCurrentRowLoading.value = false;
     }
   },
   { immediate: true },
 );
+// Other departments without the one being edited would read as if it had no allocation in this node pool.
+const showsErrorState = computed(() => !!loadError.value || hasCurrentRowError.value);
 // The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
 const rows = computed(() =>
   currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)
