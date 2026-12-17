@@ -12,12 +12,12 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/s3 v1.0.16
@@ -46,7 +46,7 @@ require (
 	github.com/ThreeDotsLabs/watermill v1.5.3 // indirect
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/aws/smithy-go v1.31.1 // indirect
+	github.com/aws/smithy-go v1.31.2 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
@@ -68,7 +68,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/golang-migrate/migrate/v4 v4.20.1 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
-	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/pgx/v5 v5.13.0 // indirect
