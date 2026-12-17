@@ -100,7 +100,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     const pool = options.pool.value;
     if (!pool) return "";
     try {
-      buildPatches(pool);
+      buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
     } catch (error) {
       return extractErrorMessages(error).join("; ");
     }

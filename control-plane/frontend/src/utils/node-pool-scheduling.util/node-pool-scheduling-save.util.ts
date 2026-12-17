@@ -95,7 +95,7 @@ export function buildDepartmentSchedulingPatches(
     if (active.weight !== undefined) gpu.overQuotaWeight = active.weight;
     if (active.quota !== undefined) gpu.deserved = active.quota;
     // Use the explicit unlimited sentinel. Null is omitted by the Go patch model.
-    if (active.limit !== undefined) gpu.limit = active.limit ?? -1;
+    if (active.limit !== undefined) gpu.limit = active.limit ?? UNLIMITED;
     const rank = fields.rank ? edit.rank : undefined;
     if (rank !== undefined && !ENTITY_PRIORITY_SELECT_OPTIONS.some((option) => option.value === rank))
       throw new Error("Select a valid rank.");

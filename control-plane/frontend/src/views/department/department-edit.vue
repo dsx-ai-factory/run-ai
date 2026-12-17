@@ -297,19 +297,6 @@ const onCancel = async (): Promise<void> => {
 
 // ==================== Save Logic Helpers ====================
 
-// The server rejects a weight other than the quota in a pool whose weights aren't adjustable, and a new
-// department starts every pool with the default weight.
-const resetWeightsWhereNotAdjustable = (resources: Resources[]): Resources[] => {
-  const fixedWeightPoolIds = new Set(
-    nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.adjustableWeights !== true).map((np) => np.id),
-  );
-  return resources.map((resource) =>
-    fixedWeightPoolIds.has(resource.nodePool?.id ?? "")
-      ? orgUnitUtil.updateOverQuotaWeightToDeserved([resource])[0]
-      : resource,
-  );
-};
-
 /**
  * Prepares department data for API submission by applying transformations
  */
@@ -325,7 +312,11 @@ const prepareDepartmentForSave = (
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
     if (ENABLE_ORG_UNIT_FORMS_V3) {
-      prepared.resources = resetWeightsWhereNotAdjustable(prepared.resources as Resources[]);
+      // A new department starts every pool with the default weight, which fixed-weight pools reject.
+      prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
+        prepared.resources as Resources[],
+        nodePoolsMinimal.value,
+      );
     } else if (!settingStore.isOverQuotaPriorityEnabled) {
       prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
     }

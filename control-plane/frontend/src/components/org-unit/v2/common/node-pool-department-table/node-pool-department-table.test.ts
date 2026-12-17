@@ -653,7 +653,7 @@ describe("simulation capacity", () => {
 });
 
 describe("scheduling department table", () => {
-  it("keeps Reset active by default but respects an explicit discard restriction and temporary locks", async () => {
+  it("keeps Reset active except while loading or read-only", async () => {
     const wrapper = renderSimulation(40);
     try {
       const reset = wrapper.get<HTMLButtonElement>('[aid="reset-scheduling"]');
@@ -662,12 +662,7 @@ describe("scheduling department table", () => {
       await reset.trigger("click");
       expect(wrapper.emitted("discard")).toHaveLength(1);
 
-      await wrapper.setProps({ canDiscard: false });
-      expect(reset.element.disabled).toBe(true);
-      await reset.trigger("click");
-      expect(wrapper.emitted("discard")).toHaveLength(1);
-
-      await wrapper.setProps({ canDiscard: true, loading: true });
+      await wrapper.setProps({ loading: true });
       expect(reset.element.disabled).toBe(true);
       await wrapper.setProps({ loading: false, readonly: true });
       expect(reset.element.disabled).toBe(true);

@@ -61,7 +61,7 @@
           size="sm"
           icon="ph-bold ph-arrow-counter-clockwise"
           label="Reset"
-          :disable="readonly || loading || !canDiscard"
+          :disable="readonly || loading"
           @click="emit('discard')" />
         <q-btn
           v-if="canView && !ownRowOnly"
@@ -484,7 +484,6 @@ const props = withDefaults(
     readonly: boolean;
     canView?: boolean;
     settingsOpen?: boolean;
-    canDiscard?: boolean;
     totalsComplete?: boolean;
     rawWeightsAvailable?: boolean;
     canEditDepartment?: (id: string) => boolean;
@@ -513,7 +512,6 @@ const props = withDefaults(
     totalsComplete: true,
     rawWeightsAvailable: true,
     canView: true,
-    canDiscard: true,
     entity: EOrgUnitSchedulingEntity.Department,
   },
 );
