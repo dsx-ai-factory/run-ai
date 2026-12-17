@@ -179,7 +179,15 @@ func crashLoopMessage(pods []corev1.Pod, revision string) string {
 			if status.RestartCount == 0 || status.Ready {
 				continue
 			}
-			message := fmt.Sprintf("Container %q keeps crashing: restarted %d times", status.Name, status.RestartCount)
+			restarts := fmt.Sprintf("restarted %d times", status.RestartCount)
+			if status.RestartCount == 1 {
+				restarts = "restarted once"
+			}
+			message := fmt.Sprintf("Container %q %s", status.Name, restarts)
+			// One exit (e.g. a single OOM kill) is not a loop: require CrashLoopBackOff or repeated restarts.
+			if status.RestartCount > 1 || (status.State.Waiting != nil && status.State.Waiting.Reason == "CrashLoopBackOff") {
+				message = fmt.Sprintf("Container %q keeps crashing: %s", status.Name, restarts)
+			}
 			if terminated := status.LastTerminationState.Terminated; terminated != nil {
 				message += fmt.Sprintf(", last exit code %d (%s)", terminated.ExitCode, terminated.Reason)
 			}

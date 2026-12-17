@@ -6,6 +6,7 @@
 package inference
 
 import (
+	"strings"
 	"testing"
 
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -405,6 +406,82 @@ func TestCalculateWithRevisionFailure(t *testing.T) {
 			got := Calculate(Input{Service: tt.service, BuildError: tt.buildError, RevisionFailure: diagnostic})
 			if got.Phase != tt.want.Phase || got.Message != tt.want.Message {
 				t.Fatalf("Calculate() = (%q, %q), want (%q, %q)", got.Phase, got.Message, tt.want.Phase, tt.want.Message)
+			}
+		})
+	}
+}
+
+func TestCalculateCrashWordingRequiresRepeatedExits(t *testing.T) {
+	const diagnostic = "ExitCode0: container stopped"
+	running := corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}
+	restartedPod := func(restarts int32, state corev1.ContainerState, lastTermination *corev1.ContainerStateTerminated) corev1.Pod {
+		p := crashLoopPod("rev-1", lastTermination)
+		p.Status.ContainerStatuses[0].RestartCount = restarts
+		p.Status.ContainerStatuses[0].State = state
+		return p
+	}
+	oomKilled := &corev1.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"}
+	backOff := corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}
+
+	tests := []struct {
+		name            string
+		pods            []corev1.Pod
+		revisionFailure string
+		wantContains    []string
+		wantMissing     []string
+		wantExact       string
+	}{
+		{
+			name:         "single OOM restart now running but unready is not called a crash loop",
+			pods:         []corev1.Pod{restartedPod(1, running, oomKilled)},
+			wantContains: []string{"user-container", "137", "OOMKilled"},
+			wantMissing:  []string{"keeps crashing"},
+		},
+		{
+			name:         "single restart in CrashLoopBackOff is a crash loop",
+			pods:         []corev1.Pod{restartedPod(1, backOff, oomKilled)},
+			wantContains: []string{"keeps crashing"},
+		},
+		{
+			name:         "repeated exits while running but unready are a crash loop",
+			pods:         []corev1.Pod{restartedPod(2, running, oomKilled)},
+			wantContains: []string{"keeps crashing"},
+		},
+		{
+			name:            "no pods falls back to the revision diagnostic",
+			revisionFailure: diagnostic,
+			wantExact:       diagnostic,
+		},
+		{
+			name:            "pod crash evidence wins over the revision diagnostic",
+			pods:            []corev1.Pod{restartedPod(3, running, oomKilled)},
+			revisionFailure: diagnostic,
+			wantContains:    []string{"keeps crashing"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Calculate(Input{
+				Service:         failedService("rev-1", "", "revision failed"),
+				Pods:            tt.pods,
+				RevisionFailure: tt.revisionFailure,
+			})
+			if got.Phase != statuscontract.Failed {
+				t.Fatalf("Phase = %q, want %q (message %q)", got.Phase, statuscontract.Failed, got.Message)
+			}
+			if tt.wantExact != "" && got.Message != tt.wantExact {
+				t.Fatalf("Message = %q, want %q", got.Message, tt.wantExact)
+			}
+			for _, want := range tt.wantContains {
+				if !strings.Contains(got.Message, want) {
+					t.Errorf("Message = %q, want it to contain %q", got.Message, want)
+				}
+			}
+			for _, missing := range tt.wantMissing {
+				if strings.Contains(got.Message, missing) {
+					t.Errorf("Message = %q, want it not to contain %q", got.Message, missing)
+				}
 			}
 		})
 	}
