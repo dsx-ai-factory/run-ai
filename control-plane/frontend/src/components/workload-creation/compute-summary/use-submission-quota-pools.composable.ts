@@ -94,7 +94,8 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
   // Pool membership can change along with usage. Selectors and estimates need the same
   // last successful project without writing back to the editable wizard model.
   const project = computed(() => (options.isAsset() ? source.project.value : quota.project.value));
-  provide(submissionInventoryKey, { ...source, project });
+  const inventory = { ...source, project };
+  provide(submissionInventoryKey, inventory);
 
   // Check newly granted pools only. A missing pool must not trigger a reload on every usage poll.
   const inventoryIds = computed(() => new Set(source.inventory.value?.map(({ id }) => id)));
@@ -162,6 +163,7 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
   });
 
   return {
+    inventory,
     pools,
     loading: source.loading,
     error: computed(() => source.error.value || quota.error.value),

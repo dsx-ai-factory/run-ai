@@ -4,10 +4,11 @@
 -->
 
 <template>
-  <section class="gpu-devices-section row items-center q-gutter-x-sm">
+  <section class="gpu-devices-section row items-center">
     <policy-number-input
+      ref="devices"
       aid="gpu-devices-input"
-      class="col-3 q-mr-lg"
+      class="col-3 gpu-devices-input"
       label="GPU devices"
       :min-value="0"
       :model-value="modelValue.gpuDevicesRequest"
@@ -27,7 +28,10 @@
       :tooltip="fractioningDisabledTooltip"
       aid="gpu-fraction-toggle"
     />
-    <runai-tooltip tooltip-text="Enable GPU fractioning to allocate a portion of the GPU memory to each device" />
+    <runai-tooltip
+      class="q-ml-sm"
+      tooltip-text="Enable GPU fractioning to allocate a portion of the GPU memory to each device"
+    />
   </section>
 </template>
 
@@ -92,6 +96,9 @@ export default defineComponent({
     },
   },
   computed: {
+    hasSpecificGpuType(): boolean {
+      return !!this.modelValue.gpuType && this.modelValue.gpuType !== "any";
+    },
     defaultPortionRequest(): number {
       return this.policyDefaults?.gpuPortionRequest || 0.5;
     },
@@ -121,13 +128,14 @@ export default defineComponent({
   },
   methods: {
     isValidDeviceCount(devices: number): boolean | string {
+      if (this.hasSpecificGpuType && !(devices > 0)) return errorMessages.VALUE_ABOVE_ZERO;
       if (this.isFractioning && !this.supportMultiFractionGpu && devices > 1) {
         return errorMessages.GPU_FRACTIONING_REQUIRES_SINGLE_DEVICE;
       }
       return true;
     },
     supportsFractioning(devices: number): boolean {
-      return this.supportGpuFractioning && devices > 0 && (devices === 1 || this.supportMultiFractionGpu);
+      return this.supportGpuFractioning && devices >= 1 && (devices === 1 || this.supportMultiFractionGpu);
     },
     policyLocksFractioning(type?: GpuRequestType | null): boolean {
       const rules = this.policyRules;
@@ -193,10 +201,25 @@ export default defineComponent({
       this.$emit(EEmitNames.UpdateModelValue, next);
     },
   },
+  watch: {
+    hasSpecificGpuType: {
+      immediate: true,
+      handler(specific: boolean, previous?: boolean) {
+        if (specific || previous) {
+          this.$nextTick(() => (this.$refs.devices as InstanceType<typeof PolicyNumberInput>)?.validate());
+        }
+      },
+    },
+  },
 });
 </script>
 <style lang="scss" scoped>
 .gpu-devices-section {
-  margin-bottom: 30px;
+  margin-bottom: 18px;
+}
+
+.gpu-devices-input {
+  // Quasar insets the visible switch by 10px inside its click target.
+  margin-inline-end: calc(var(--space-xl, 26px) - 10px);
 }
 </style>

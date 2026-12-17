@@ -560,6 +560,7 @@ export default defineComponent({
     },
     async continueToWorkers(): Promise<void> {
       this.syncWorkerContextFromLeader();
+      this.workerContext.createSectionsClearedStates();
 
       this.saveFormState();
       this.wizardLayout.markStepComplete(EDistributedInferenceType.Leader);
