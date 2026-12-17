@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.31
 	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
