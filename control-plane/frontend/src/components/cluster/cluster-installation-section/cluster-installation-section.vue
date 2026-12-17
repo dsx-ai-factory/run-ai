@@ -10,91 +10,77 @@
     default-opened
     :section-invalid="false"
   >
-    <div class="q-pb-md">
-      Before installing the Run:ai cluster, refer to the
-      <a
-        aid="system-requirements-link"
-        v-if="DOCS.INSTALLATION.PREREQUISITES"
-        :href="DOCS.INSTALLATION.PREREQUISITES"
-        target="_blank"
-        >system</a
-      >
-      <span v-else>system</span>
-      and
-      <a
-        aid="network-requirements-link"
-        v-if="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
-        :href="DOCS.INSTALLATION.NETWORK_REQUIREMENTS"
-        target="_blank"
-      >
-        network
-      </a>
-      <span v-else>network</span>
-      requirements and follow the instructions.
+    <helm-installation-intro v-if="!isGuidedView" :is-manual-helm="isManualHelmView" />
+
+    <notification-alert-bar
+      v-if="loadFailed"
+      aid="installation-info-error"
+      :variant="ENotificationBarVariant.Error"
+      orientation="vertical"
+      show-h1-content
+      title="Couldn't load the installation instructions."
+    >
+      To try again, go to the Clusters table, select the cluster, and click "Get installation instructions".
+    </notification-alert-bar>
+    <div v-else-if="loading" class="row justify-center q-pa-lg">
+      <!-- no RunAI wrapper -->
+      <q-spinner-dots aid="installation-info-loading" size="32px" color="primary" />
     </div>
-    <div class="dashed-seperator"></div>
-    <div class="q-my-md">Once all the requirements are met, run the following commands:</div>
+    <template v-else>
+      <notification-alert-bar
+        aid="bootstrap-token-expiry-notice"
+        :class="isGuidedView ? 'q-mb-md' : 'q-mb-lg'"
+        :variant="ENotificationBarVariant.Info"
+        orientation="vertical"
+        show-h1-content
+        title="Bootstrap token expires after 2 hours."
+      >
+        For a new one, go to the Clusters table, select the cluster, and click "Get installation instructions".
+      </notification-alert-bar>
 
-    <!-- HELM -->
-    <template v-if="showHelmInstructions">
-      <installation-command-box :max-height="60">
-        <template #top>Download the Run:ai Helm values file by running the following command:</template>
-
-        <template #commands>
-          curl '{{ currentURL }}/v1/k8s/clusters/{{ createdCluster?.uuid }}/installfile?cloud={{ k8sDist
-          }}{{ clusterURL }}' --header 'Authorization: Bearer {{ authBearer }}' > runai-{{
-            selectedInstallationModel.name
-          }}.yaml
-        </template>
-
-        <template #bottom>
-          <div class="italic">
-            Optional: To customize the cluster installation,
-            <a aid="helm-values-guide-link" v-if="helmLink" :href="helmLink" target="_blank">
-              edit the Helm values file</a
-            >
-            <span v-else> edit the Helm values file</span>
-          </div>
-        </template>
-      </installation-command-box>
+      <guided-installation-commands
+        v-if="isGuidedView"
+        :download-command="guidedDownloadStr"
+        :install-command="installationInfo?.installationStr ?? ''"
+      />
+      <helm-installation-commands
+        v-else
+        :created-cluster="createdCluster"
+        :selected-installation-model="selectedInstallationModel"
+        :show-values-file="showHelmInstructions"
+        :install-command="installationInfo?.installationStr"
+      />
     </template>
-
-    <!-- RUN COMMAND -->
-    <installation-command-box>
-      <template #top>Run the following command:</template>
-      <template #bottom>
-        <div class="italic">
-          For more information, see the
-          <a target="_blank" :href="DOCS.INSTALLATION.HELM_INSTALL">install using Helm</a>
-          guide
-        </div>
-      </template>
-
-      <template #commands>
-        {{ installationInstructions }}
-      </template>
-    </installation-command-box>
   </runai-expansion-item>
 </template>
 <script lang="ts">
 // cmps
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
-import { InstallationCommandBox } from "./installation-command-box";
-import { clusterK8SDistributionOptions } from "@/models/cluster.model";
-import type { IClusterInstalltionModel } from "@/models/cluster.model";
+import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar";
+import { GuidedInstallationCommands } from "./guided-installation-commands";
+import { HelmInstallationCommands } from "./helm-installation-commands";
+import { HelmInstallationIntro } from "./helm-installation-intro";
+import { EClusterInstallVariant } from "@/models/cluster.model";
+import type { IClusterInstalltionModel, TInstallerPlatform } from "@/models/cluster.model";
+import {
+  buildInstallerDownloadCommand,
+  detectInstallerPlatform,
+  resolveInstallationClusterUrl,
+} from "@/utils/cluster-install.util";
 // types
 import type { PropType } from "vue";
-import { useAuthStore } from "@/stores/auth.store";
 import { defineComponent } from "vue";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
-import { DOCS } from "@/constants/docs";
+import type { ClusterInstallationInfoResponse, ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 
 export default defineComponent({
   name: "cluster-installation-section",
   components: {
     RunaiExpansionItem,
-    InstallationCommandBox,
+    NotificationAlertBar,
+    GuidedInstallationCommands,
+    HelmInstallationCommands,
+    HelmInstallationIntro,
   },
   props: {
     createdCluster: {
@@ -121,46 +107,53 @@ export default defineComponent({
       type: Object as PropType<Record<string, string>>,
       required: true,
     },
-    preloadedInstructions: {
-      type: String as PropType<string>,
+    installVariant: {
+      type: String as PropType<EClusterInstallVariant>,
+      required: true,
+    },
+    preloadedInfo: {
+      type: Object as PropType<ClusterInstallationInfoResponse>,
       required: false,
     },
   },
   data() {
     return {
-      authStore: useAuthStore(),
-      installationInstructions: this.preloadedInstructions ?? ("" as string | undefined),
-      DOCS,
+      installationInfo: this.preloadedInfo as ClusterInstallationInfoResponse | undefined,
+      installerPlatform: undefined as TInstallerPlatform | undefined,
+      loadFailed: false,
+      loading: !this.preloadedInfo?.installationStr,
+      ENotificationBarVariant,
     };
   },
   async created() {
-    if (this.preloadedInstructions !== undefined) return;
-    this.installationInstructions = await this.getInstallationInstructions();
+    detectInstallerPlatform()
+      .then((platform) => (this.installerPlatform = platform))
+      .catch((error: unknown) => console.error("Failed to detect the installer platform:", error));
+    if (this.installationInfo?.installationStr) return;
+    // The parent's preload failed or came back without commands: retry once, then show an
+    // error rather than an empty command box.
+    try {
+      this.installationInfo = await this.getInstallationInfo();
+      this.loadFailed = !this.installationInfo?.installationStr;
+    } catch (error: unknown) {
+      console.error("Failed to load installation instructions:", error);
+      this.loadFailed = true;
+    } finally {
+      this.loading = false;
+    }
   },
   computed: {
-    helmLink(): string | undefined {
-      return DOCS.INSTALLATION.CUSTOM_INSTALL;
+    guidedDownloadStr(): string {
+      return buildInstallerDownloadCommand(this.getClusterVersion, this.installerPlatform);
+    },
+    isGuidedView(): boolean {
+      return this.installVariant === EClusterInstallVariant.GUIDED;
+    },
+    isManualHelmView(): boolean {
+      return this.installVariant === EClusterInstallVariant.MANUAL_HELM;
     },
     showHelmInstructions(): boolean {
       return !this.isHigherClusterVersion;
-    },
-    clusterURL(): string {
-      return this.selectedInstallationModel.prerequisites.clusterUrl
-        ? `&clusterip=${this.selectedInstallationModel.prerequisites.clusterUrl}`
-        : "";
-    },
-    k8sDist(): string {
-      return (
-        clusterK8SDistributionOptions.find(
-          (dist) => dist.id === this.selectedInstallationModel.prerequisites.k8sDistribution,
-        )?.value || ""
-      );
-    },
-    currentURL(): string {
-      return window.location.origin;
-    },
-    authBearer(): string {
-      return this.authStore.accessToken;
     },
     getClusterVersion(): string {
       if (!this.selectedInstallationModel.version) return "";
@@ -168,13 +161,18 @@ export default defineComponent({
     },
   },
   methods: {
-    async getInstallationInstructions(): Promise<string | undefined> {
+    async getInstallationInfo(): Promise<ClusterInstallationInfoResponse | undefined> {
       const response = await clusterService.getClusterInstallationInfo(
         this.createdCluster?.uuid as string,
         String(this.getClusterVersion),
-        this.selectedInstallationModel.prerequisites.clusterUrl,
+        resolveInstallationClusterUrl(
+          this.selectedInstallationModel.installationType,
+          this.selectedInstallationModel.prerequisites.clusterUrl,
+          this.createdCluster?.domain,
+        ),
+        this.selectedInstallationModel.installationType,
       );
-      return response ? response.data.installationStr : undefined;
+      return response?.data;
     },
   },
 });
@@ -183,9 +181,6 @@ export default defineComponent({
 .installation-section {
   .dev-mode-span {
     color: blue;
-  }
-  .dashed-seperator {
-    border: 1px solid $black-12;
   }
   .list {
     li {

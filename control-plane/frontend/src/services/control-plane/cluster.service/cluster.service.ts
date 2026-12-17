@@ -25,6 +25,7 @@ import type {
   MetricsResponse,
   GroupedMetricsResponse,
   ClusterInstallationInfoResponse,
+  ClusterInstallationTypeEnum,
   Nodepool,
   NodepoolCreateFields,
   NodepoolUpdateFields,
@@ -142,9 +143,15 @@ function getClusterInstallationInfo(
   clusterId: string,
   version: string,
   remoteClusterUrl?: string,
+  installationType?: ClusterInstallationTypeEnum,
 ): Promise<AxiosResponse<ClusterInstallationInfoResponse>> {
   try {
-    return clusterServiceApi.clustersApi.getClusterInstallInfoByUuid(clusterId, version, remoteClusterUrl);
+    return clusterServiceApi.clustersApi.getClusterInstallInfoByUuid(
+      clusterId,
+      version,
+      remoteClusterUrl,
+      installationType,
+    );
   } catch (err: unknown) {
     throw httpService.handleHttpError(err);
   }
