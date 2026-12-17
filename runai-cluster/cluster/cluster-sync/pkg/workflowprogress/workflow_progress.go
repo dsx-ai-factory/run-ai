@@ -299,7 +299,7 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		return
 	}
 	taskNode := b.nodes[taskNodeId]
-	exitCode, action, reported := taskExit(taskNode)
+	exitCode, action, _ := taskExit(taskNode)
 	entry := ProgressEntry{
 		Path:       string(attemptPath.task(task)),
 		Type:       EntryTask,
@@ -309,9 +309,6 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		NodeName:   taskNode.HostNodeName,
 		ExitCode:   exitCode,
 		Action:     action,
-	}
-	if reported && action == exitActionReschedule {
-		entry.Message = fmt.Sprintf(msgRescheduled, *exitCode)
 	}
 	b.add(taskNodeId, entry)
 }
@@ -334,20 +331,29 @@ func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
 	return exitCode(node), taskExitAction(node.Phase), false
 }
 
-// add adds an entry with the status, the message and the times of its node, unless the entry has a message of its own.
-// An entry whose pod the scheduler evicted is Preempted, with the scheduler's message, once Argo ends its node.
+// add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
+// Preempted, with the scheduler's message, once Argo ends its node.
 func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
 	entry.Status = progressStatus(node.Phase)
-	if entry.Message == "" {
-		entry.Message = strings.TrimPrefix(node.Message, argoMainContainerPrefix)
-	}
+	entry.Message = nodeMessage(node)
 	if eviction, evicted := b.evictions[nodeId]; evicted && entry.Status == progressFailed {
 		entry.Status, entry.Message = progressPreempted, eviction
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)
 	b.entries = append(b.entries, entry)
+}
+
+// nodeMessage is the message of a node's entries. Every entry of a task's pod gets the message of its rescheduling, since
+// the attempt and the group of a single task are the pod's node too.
+func nodeMessage(node workflow.NodeStatus) string {
+	if node.Type == workflow.NodeTypePod {
+		if exitCode, action, reported := taskExit(node); reported && action == exitActionReschedule {
+			return fmt.Sprintf(msgRescheduled, *exitCode)
+		}
+	}
+	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
 }
 
 func progressStatus(phase workflow.NodePhase) string {

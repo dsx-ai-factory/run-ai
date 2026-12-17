@@ -291,6 +291,20 @@ var _ = Describe("Compute of rescheduled and preempted attempts", func() {
 		Expect(worker.Action).To(Equal(exitActionReschedule))
 	})
 
+	It("explains the attempt and the group of a single task that the wrapper rescheduled the same way, since they're "+
+		"the pod's node too", func() {
+		wf := progressWorkflow()
+		endAsError(wf, "wf-prepare", "6:RESCHEDULE")
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		for _, path := range []string{"prepare", "prepare(1)", "prepare(1).prepare"} {
+			Expect(byPath[path].Message).To(Equal("Rescheduled: the command exited with code 6."), path)
+		}
+	})
+
 	It("shows a task whose pod the scheduler evicted as Preempted with the scheduler's message, once Argo ends it", func() {
 		wf := progressWorkflow()
 		endAsError(wf, "wf-train-0-worker", "143:RESCHEDULE")
