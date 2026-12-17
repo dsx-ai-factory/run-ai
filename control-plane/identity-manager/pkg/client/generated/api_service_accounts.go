@@ -126,6 +126,11 @@ type ServiceAccountsAPI interface {
 	self-healed by creating it) internally, so callers only need to say
 	which cluster the token is for.
 
+	Authorized as cluster:create, the same permission cluster-service enforces
+	on the install-info call that triggers this. The authorization middleware
+	also puts the caller's permitted scopes in the request context, which the
+	cross-tenant (tenantId) path requires.
+
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@return ApiMintInstallerBootstrapTokenRequest
@@ -1215,6 +1220,11 @@ The per-cluster installer client is resolved (and, if needed,
 self-healed by creating it) internally, so callers only need to say
 which cluster the token is for.
 
+Authorized as cluster:create, the same permission cluster-service enforces
+on the install-info call that triggers this. The authorization middleware
+also puts the caller's permitted scopes in the request context, which the
+cross-tenant (tenantId) path requires.
+
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiMintInstallerBootstrapTokenRequest
 */
@@ -1296,6 +1306,28 @@ func (a *ServiceAccountsAPIService) MintInstallerBootstrapTokenExecute(r ApiMint
 		newErr := &GenericOpenAPIError{
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 500 {
 			var v Error

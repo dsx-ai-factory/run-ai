@@ -12,10 +12,17 @@ post:
     The per-cluster installer client is resolved (and, if needed,
     self-healed by creating it) internally, so callers only need to say
     which cluster the token is for.
+
+    Authorized as cluster:create, the same permission cluster-service enforces
+    on the install-info call that triggers this. The authorization middleware
+    also puts the caller's permitted scopes in the request context, which the
+    cross-tenant (tenantId) path requires.
   x-service: identity-manager
   x-test-coverage: not-applicable
   operationId: mint_installer_bootstrap_token
-  x-no-authorization: true
+  x-authorize:
+    resource-type: cluster
+    action: create
   tags:
     - Service Accounts
   parameters:
@@ -28,6 +35,10 @@ post:
         application/json:
           schema:
             $ref: '../../schemas/ServiceAccounts/InstallerBootstrapResponse.yaml'
+    '401':
+      $ref: '../../../../../infra/openapi/docs/responses/401Unauthorized.yaml'
+    '403':
+      $ref: '../../../../../infra/openapi/docs/responses/403Forbidden.yaml'
     '500':
       $ref: '../../../../../infra/openapi/docs/responses/500InternalServerError.yaml'
     '503':

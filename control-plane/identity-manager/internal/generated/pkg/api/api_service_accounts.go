@@ -199,6 +199,15 @@ func (c *ServiceAccountsAPIController) Routes() Routes {
 			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
 			BuildHandlerChain(
 				func(next http.HandlerFunc) http.HandlerFunc {
+					return c.authorizationClient.AuthorizeMiddleware(
+						next,
+						"cluster",
+						"create",
+						false,
+						"",
+					)
+				},
+				func(next http.HandlerFunc) http.HandlerFunc {
 					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
 					return c.MintInstallerBootstrapToken
 					////////////////////////////// RUNAI START (11.5) ///////////////////////////////

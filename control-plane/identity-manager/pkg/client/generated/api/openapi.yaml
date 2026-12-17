@@ -2740,6 +2740,11 @@ paths:
         The per-cluster installer client is resolved (and, if needed,
         self-healed by creating it) internally, so callers only need to say
         which cluster the token is for.
+
+        Authorized as cluster:create, the same permission cluster-service enforces
+        on the install-info call that triggers this. The authorization middleware
+        also puts the caller's permitted scopes in the request context, which the
+        cross-tenant (tenantId) path requires.
       operationId: mint_installer_bootstrap_token
       parameters:
       - description: If exists will return the relevant resource for the tenant ID
@@ -2771,6 +2776,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/InstallerBootstrapResponse'
           description: Bootstrap token minted successfully.
+        "401":
+          content:
+            application/json:
+              example:
+                code: 401
+                message: Issuer is not familiar.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              example:
+                code: 403
+                message: You do not have sufficient permissions.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
         "500":
           content:
             application/json:
@@ -2794,7 +2817,9 @@ paths:
       - Service Accounts
       x-service: identity-manager
       x-test-coverage: not-applicable
-      x-no-authorization: true
+      x-authorize:
+        resource-type: cluster
+        action: create
     x-internal: true
   /api/v1/service-accounts/{serviceAccountId}:
     delete:
