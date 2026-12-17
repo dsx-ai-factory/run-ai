@@ -315,7 +315,12 @@ func (h *ExternalWorkloadHandler) handleDeletedOwnedObject(ctx context.Context, 
 		return nil
 	}
 	_, topOwnerMeta, err := h.getTopResourceOwnerWithHandler(ctx, deleteObj)
-	if err != nil || topOwnerMeta == nil {
+	if err != nil {
+		log.Debug().Msgf("Not passing deleted %s to the handler of its top owner, which wasn't found: %s",
+			objectLogStr(deleteObj), err.Error())
+		return nil
+	}
+	if topOwnerMeta == nil {
 		return nil
 	}
 	gvkHandler := h.supportedGVKsHandlers[topOwnerMeta.GroupVersionKind()]
