@@ -6,7 +6,7 @@
 package resources
 
 import (
-	"fmt"
+	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -16,6 +16,11 @@ import (
 	"k8s.io/utils/ptr"
 )
 
+func TestDeployment(t *testing.T) {
+	RegisterFailHandler(Fail)
+	RunSpecs(t, "Status Updater Deployment")
+}
+
 var _ = Describe("Deployment", func() {
 
 	var runaiConfig *runaiv1.RunaiConfig
@@ -24,23 +29,30 @@ var _ = Describe("Deployment", func() {
 		runaiConfig = utils.GetDefaultRunaiConfig()
 	})
 
+	DescribeTable("renders verbosity as a zap log level", func(verbosity int, level string) {
+		runaiConfig.Spec.StatusUpdater.Args.Verbosity = ptr.To(verbosity)
+		deployment := &v1.Deployment{}
+		deploymentForRunaiConfig(runaiConfig, deployment)
+		Expect(deployment.Spec.Template.Spec.Containers[0].Args).To(ContainElement("--zap-log-level=" + level))
+	},
+		Entry("info", 0, "info"),
+		Entry("debug", -1, "debug"),
+	)
+
 	Context("Change Default Image", func() {
 
 		deployment := &v1.Deployment{}
 
 		It("update image and tag", func() {
 			deploymentForRunaiConfig(runaiConfig, deployment)
-			tag := runaiConfig.Spec.PodGrouper.Image.Tag
-			name := runaiConfig.Spec.PodGrouper.Image.Name
-			repository := runaiConfig.Spec.PodGrouper.Image.Registry
-			Expect(deployment.Spec.Template.Spec.Containers[0].Image).To(BeEquivalentTo(fmt.Sprintf("%s/%s:%s",
-				*repository, *name, *tag)))
+			image := runaiConfig.Spec.StatusUpdater.Image
+			Expect(deployment.Spec.Template.Spec.Containers[0].Image).To(Equal(image.Reference()))
 
-			runaiConfig.Spec.PodGrouper.Image.Tag = ptr.To[string]("tag")
-			runaiConfig.Spec.PodGrouper.Image.Name = ptr.To[string]("name")
+			image.Tag = ptr.To("tag")
+			image.Name = ptr.To("name")
 
 			deploymentForRunaiConfig(runaiConfig, deployment)
-			Expect(deployment.Spec.Template.Spec.Containers[0].Image).To(BeEquivalentTo("registry.example.com/runai/name:tag"))
+			Expect(deployment.Spec.Template.Spec.Containers[0].Image).To(Equal(*image.Registry + "/name:tag"))
 		})
 	})
 })

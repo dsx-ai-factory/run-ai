@@ -111,7 +111,7 @@ func (r *Resources) SetDefaultsWhereNeeded() {
 
 // Args defines command line arguments for the status-updater
 type Args struct {
-	// Verbosity specifies the logging verbosity of the pod grouper
+	// Verbosity specifies the logging verbosity of the status-updater
 	// use 0 for info, -1 for debug
 	// ToDo: verify
 	// +kubebuilder:validation:Optional
