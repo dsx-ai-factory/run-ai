@@ -39,7 +39,7 @@ Dependencies
 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | MIT | https://github.com/gabriel-vasile/mimetype/blob/v1.4.16/LICENSE |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
 | `github.com/go-openapi/core/json` | v0.0.5 | Apache-2.0 | https://github.com/go-openapi/core/blob/json/v0.0.5/json/LICENSE |
-| `github.com/go-openapi/go-yaml` | v0.0.6 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.6/LICENSE |
+| `github.com/go-openapi/go-yaml` | v0.0.7 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.7/LICENSE |
 | `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/swag` | v0.30.1 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.30.1/LICENSE |
@@ -93,7 +93,7 @@ Dependencies
 | `go.yaml.in/yaml/v2` | v2.4.5 | Apache-2.0 | https://pkg.go.dev/go.yaml.in/yaml/v2@v2.4.5?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
 | `golang.org/x/crypto/sha3` | v0.62.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.62.0?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261214193729-c46b427933ef | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261214193729-c46b427933ef?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261216152054-b7a3c825e62f | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261216152054-b7a3c825e62f?tab=licenses |
 | `golang.org/x/net` | v0.65.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.65.0?tab=licenses |
 | `golang.org/x/oauth2` | v0.38.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0?tab=licenses |
 | `golang.org/x/sync/errgroup` | v0.25.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0?tab=licenses |
@@ -3686,7 +3686,7 @@ Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/go-yaml` v0.0.6
+  - `github.com/go-openapi/go-yaml` v0.0.7
 --------------------------------------------------------------------------------
 
 Copyright 2026 go-swagger maintainers

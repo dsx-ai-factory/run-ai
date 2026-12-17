@@ -73,10 +73,9 @@ type NimServiceDefaults struct {
 	Labels *LabelsDefaults `json:"labels,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -168,6 +167,11 @@ func AssertNimServiceDefaultsRequired(obj NimServiceDefaults) error {
 	}
 	if obj.Labels != nil {
 		if err := AssertLabelsDefaultsRequired(*obj.Labels); err != nil {
+			return err
+		}
+	}
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -304,6 +308,11 @@ func AssertNimServiceDefaultsConstraints(obj NimServiceDefaults) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

@@ -40,6 +40,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - nvidia-smi
         command:
@@ -86,12 +88,22 @@ Workflow:
           run.ai/workflow-group: portion
           run.ai/workflow-task: portion
       name: task-0-portion
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - nvidia-smi
         command:
@@ -136,7 +148,15 @@ Workflow:
           run.ai/workflow-group: memory
           run.ai/workflow-task: memory
       name: task-1-memory
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

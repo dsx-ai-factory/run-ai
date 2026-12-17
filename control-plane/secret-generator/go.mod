@@ -8,7 +8,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
 	github.com/google/uuid v1.6.0
 	github.com/onsi/ginkgo/v2 v2.38.0
-	github.com/onsi/gomega v1.45.1
+	github.com/onsi/gomega v1.46.0
 	github.com/sethvargo/go-password v0.4.0
 	k8s.io/api v0.37.0
 	k8s.io/apimachinery v0.37.0

@@ -58,6 +58,8 @@ var nodepoolLabels = strings.Join([]string{"nodepool"}, ", ")
 var nodeLabels = strings.Join([]string{"node", "nodepool", "modelName", "ready", "schedulable"}, ", ")
 var gpuLabels = strings.Join([]string{"UUID", "gpu", "node", "nodepool", "modelName"}, ", ")
 
+const instanceHostRegex = `\\[?([^\\]]+)\\]?:[0-9]+`
+
 var runaiJobCpuUsageLabels = "workload_name, workload_id, pod_namespace, project"
 var workloadNameUidLabels = "workload_name, workload_id"
 var metricsPerMigPodRuleLabels = "pod_name, pod_namespace, workload_name, workload_type, workload_id, pod_uuid, project, department, queue_name"
@@ -1884,7 +1886,7 @@ func vllmJoinPodInfo(expr string, podInfoMetric string) string {
 }
 
 func getOomKillerMetric(metricName string, labels string) string {
-	return fmt.Sprintf(`sum by(%s) (label_replace(%s, "pod_ip", "$1", "instance", "\\[?([^\\]]+)\\]?:[0-9]+") * on (pod_ip) group_left(node) topk(1, kube_pod_info{pod_ip!=""}) by (pod_ip) * on (node) group_left(nodepool, modelName) runai_node_info_enriched)`, labels, metricName)
+	return fmt.Sprintf(`sum by(%s) (label_replace(%s, "pod_ip", "$1", "instance", "%s") * on (pod_ip) group_left(node) topk(1, kube_pod_info{pod_ip!=""}) by (pod_ip) * on (node) group_left(nodepool, modelName) runai_node_info_enriched)`, labels, metricName, instanceHostRegex)
 }
 
 func AdvancedRuleGroup() monitoringv1.RuleGroup {
@@ -2247,8 +2249,8 @@ func amdMetricsRule(amdMetric string) string {
 }
 
 func dcgmMetricsRule(dcgmMetric string) string {
-	return fmt.Sprintf(`label_replace(label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "\\[?([^\\]]+)\\]?:[0-9]+"), "pod_name", "$1", "exported_pod", "(.+)"), "pod_namespace", "$1", "exported_namespace", "(.+)"), "gpu_instance_id",
-	"$1", "GPU_I_ID", "(.+)") * on (pod_ip) group_left(node) kube_pod_info{created_by_name=~".*dcgm-exporter(-dra)?", pod_ip!=""} * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric)
+	return fmt.Sprintf(`label_replace(label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "%s"), "pod_name", "$1", "exported_pod", "(.+)"), "pod_namespace", "$1", "exported_namespace", "(.+)"), "gpu_instance_id",
+	"$1", "GPU_I_ID", "(.+)") * on (pod_ip) group_left(node) kube_pod_info{created_by_name=~".*dcgm-exporter(-dra)?", pod_ip!=""} * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric, instanceHostRegex)
 }
 
 func gpuMetricsPerWholePodRule(runaiDcgmMetric string) string {
