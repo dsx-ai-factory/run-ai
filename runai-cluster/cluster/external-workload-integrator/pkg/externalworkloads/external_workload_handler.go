@@ -301,6 +301,46 @@ func getExternalWorkloadName(obj client.Object) string {
 
 func (h *ExternalWorkloadHandler) HandleDeleteEvent(ctx context.Context, deleteObj client.Object, _ schema.GroupVersionKind, _ utils.TaskOperation) error {
 	log.Debug().Msgf("Handling workload delete event for %s", objectLogStr(deleteObj))
+	deletedErr := h.handleDeletedOwnedObject(ctx, deleteObj)
+	if err := h.deleteChildOfExternalWorkload(ctx, deleteObj); err != nil || deletedErr != nil {
+		return multierror.Append(err, deletedErr)
+	}
+	return nil
+}
+
+// handleDeletedOwnedObject passes the last state of a deleted object to the handler of its top owner, when the handler
+// needs it. A top owner that is gone, or that can't be found, has nothing left to handle it.
+func (h *ExternalWorkloadHandler) handleDeletedOwnedObject(ctx context.Context, deleteObj client.Object) error {
+	if len(deleteObj.GetOwnerReferences()) == 0 {
+		return nil
+	}
+	_, topOwnerMeta, err := h.getTopResourceOwnerWithHandler(ctx, deleteObj)
+	if err != nil {
+		log.Debug().Msgf("Not passing deleted %s to the handler of its top owner, which wasn't found: %s",
+			objectLogStr(deleteObj), err.Error())
+		return nil
+	}
+	if topOwnerMeta == nil {
+		return nil
+	}
+	gvkHandler := h.supportedGVKsHandlers[topOwnerMeta.GroupVersionKind()]
+	deletedOwnedObjectHandler, ok := gvkHandler.(DeletedOwnedObjectHandler)
+	if !ok {
+		return nil
+	}
+	topOwner, err := gvkHandler.GetObject(ctx, topOwnerMeta.GetName(), topOwnerMeta.GetNamespace())
+	if errors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get the top owner %s of deleted %s: %w",
+			objectLogStr(topOwnerMeta), objectLogStr(deleteObj), err)
+	}
+	return deletedOwnedObjectHandler.HandleDeletedOwnedObject(ctx, topOwner, deleteObj)
+}
+
+// deleteChildOfExternalWorkload removes a deleted object from the status of its ExternalWorkload.
+func (h *ExternalWorkloadHandler) deleteChildOfExternalWorkload(ctx context.Context, deleteObj client.Object) error {
 	childId := h.createChildId(deleteObj)
 	childIdsToDelete := []v1alpha1.ChildId{*childId}
 
@@ -468,6 +508,11 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForObject(ctx context.Co
 		return err
 	}
 
+	err = h.deleteExternalWorkloadOfRecreatedObject(ctx, object, externalWorkload)
+	if err != nil {
+		return err
+	}
+
 	err = h.createExternalWorkloadAndUpdateStatus(ctx, externalWorkload)
 	if err != nil {
 		return err
@@ -545,6 +590,36 @@ func (h *ExternalWorkloadHandler) rebindExternalWorkloadToObject(ctx context.Con
 	log.Info().Msgf("Re-bound externalworkload <%s/%s> to recreated %s",
 		reboundEW.Namespace, reboundEW.Name, objectLogStr(object))
 	return reboundEW, nil
+}
+
+// deleteExternalWorkloadOfRecreatedObject deletes the ExternalWorkload that a separate workload's object left under the
+// name of the one to create, when the object was recreated under the same name. For example, Argo recreates the pod of
+// a workflow task's attempt that was deleted while it ran. The object's owners own the ExternalWorkload, so it outlives
+// the object it was created for, and the new object's ExternalWorkload replaces it.
+func (h *ExternalWorkloadHandler) deleteExternalWorkloadOfRecreatedObject(ctx context.Context, object client.Object,
+	externalWorkload *v1alpha1.ExternalWorkload,
+) error {
+	existing := &v1alpha1.ExternalWorkload{}
+	if err := h.cachedClient.Get(ctx, client.ObjectKeyFromObject(externalWorkload), existing); err != nil {
+		if errors.IsNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get externalworkload <%s/%s>: %w", externalWorkload.Namespace, externalWorkload.Name, err)
+	}
+	if existing.Spec.OriginalWorkloadUID == externalWorkload.Spec.OriginalWorkloadUID ||
+		!reflect.DeepEqual(existing.OwnerReferences, externalWorkload.OwnerReferences) ||
+		!h.alsoTreatAsSeparateWorkload(ctx, object, object.GetObjectKind().GroupVersionKind()) {
+		return nil
+	}
+
+	err := h.cachedClient.Delete(ctx, existing, client.Preconditions{UID: &existing.UID})
+	if client.IgnoreNotFound(err) != nil {
+		return fmt.Errorf("delete externalworkload <%s/%s> of a previous %s: %w",
+			existing.Namespace, existing.Name, objectLogStr(object), err)
+	}
+	log.Info().Msgf("Deleted externalworkload <%s/%s> of a previous %s, which was recreated under the same name",
+		existing.Namespace, existing.Name, objectLogStr(object))
+	return nil
 }
 
 func (h *ExternalWorkloadHandler) getOriginalWorkloadUidName(object client.Object) (types.UID, string, error) {

@@ -53411,8 +53411,10 @@ components:
         for its pods to start. Running - the entry is running. Completed - the
         entry ended successfully. Failed - the entry ended with a failure.
         Omitted - the group won't run, since a group that it depends on failed.
-        Preempted - reserved for a task that was preempted. A preempted task is
-        currently reported as Failed.
+        Preempted - the scheduler evicted the entry's pod, for example to run a
+        workload of a higher priority, and the message says why. On a cluster
+        whose scheduler doesn't mark the pods that it evicts (its
+        update-pod-eviction-condition argument), such an entry is Failed.
       enum:
         - NotStarted
         - Pending
