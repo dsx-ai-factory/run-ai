@@ -26,7 +26,11 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-const upstreamURLFormat = "http://%s.%s.svc.cluster.local:%d"
+const (
+	clusterLocalServiceHostFormat = "%s.%s.svc.cluster.local"
+	clusterLocalServiceScheme     = "http"
+	upstreamURLFormat             = clusterLocalServiceScheme + "://" + clusterLocalServiceHostFormat + ":%d"
+)
 
 // HandleAdditionalResources dispatches on the configured input shape; see README "Input shapes".
 func (p *Plugin) HandleAdditionalResources(
@@ -261,6 +265,22 @@ func (p *Plugin) setOwnerAndApply(
 	resource client.Object,
 	resourceType string,
 ) error {
+	return p.setOwnerAndApplyObserved(ctx, runner, k8sClient, owner, resource, resourceType, nil)
+}
+
+// setOwnerAndApplyObserved is setOwnerAndApply for a resource whose desired
+// state depends on the live object. resolve receives the live object (nil when
+// absent) from the same read the apply is bound to, so a change made after
+// that read fails the apply with a conflict instead of being overwritten.
+func (p *Plugin) setOwnerAndApplyObserved(
+	ctx context.Context,
+	runner *dromosv1alpha1.WorkloadRunner,
+	k8sClient client.Client,
+	owner client.Object,
+	resource client.Object,
+	resourceType string,
+	resolve func(live client.Object) error,
+) error {
 	logger := log.FromContext(ctx)
 	var live client.Object
 	if p.enforceOwnership {
@@ -277,6 +297,22 @@ func (p *Plugin) setOwnerAndApply(
 					return err
 				}
 			}
+		}
+	}
+
+	if resolve != nil {
+		if !p.enforceOwnership {
+			observed := resource.DeepCopyObject().(client.Object)
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(resource), observed); err != nil {
+				if !apierrors.IsNotFound(err) {
+					return fmt.Errorf("failed to read %s: %w", resourceType, err)
+				}
+			} else {
+				live = observed
+			}
+		}
+		if err := resolve(live); err != nil {
+			return err
 		}
 	}
 

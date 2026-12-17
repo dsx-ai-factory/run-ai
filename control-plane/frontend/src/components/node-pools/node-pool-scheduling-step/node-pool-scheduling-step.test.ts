@@ -2,18 +2,19 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
+import type { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { mount, flushPromises } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { Notify, Quasar } from "quasar";
 import * as nodePoolFlags from "@/constants/node-pool.constants";
-import { PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
-import { assert, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { NodePoolSchedulingSettings as Settings } from "@/components/node-pools/node-pool-scheduling-settings";
-import { NodePoolDepartmentTable as Table } from "@/components/node-pools/node-pool-department-table";
+import { NodePoolDepartmentTable as Table } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolSchedulingStep from "./node-pool-scheduling-step.vue";
 import { NodePoolNewDepartmentDialog as NewDepartment } from "@/components/node-pools/node-pool-new-department-dialog";
@@ -21,6 +22,7 @@ import RunaiWizardLayout from "@/components/common/runai-wizard-layout/runai-wiz
 import NodePoolWizardSummary from "../node-pool-wizard-summary/node-pool-wizard-summary.vue";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
+import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
 import { DepartmentResourceEditor } from "../department-resource-editor";
 import type { Nodepool } from "@/swagger-models/cluster-service-client";
 
@@ -50,14 +52,172 @@ function render(input = pool, stubs = {}) {
   return mount(NodePoolSchedulingStep, {
     props: { pool: input },
     global: {
-      plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+      plugins: [[Quasar, { plugins: { Notify } }], createTestingPinia({ createSpy: vi.fn })],
       directives: { "click-outside": {}, permission: {} },
       stubs,
     },
   });
 }
 
+function notificationText() {
+  return Array.from(document.querySelectorAll(".q-notification__message"), (element) => element.textContent).join(" ");
+}
+
 describe("temporarily restricted scheduling modes", () => {
+  it("limits the loading placeholders to the department rows and respects view access", async () => {
+    const wrapper = render();
+    try {
+      await wrapper.setProps({ loading: true, resources: { gpus: 16 } });
+      expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("16 GPUs");
+      expect(wrapper.findAll(".scheduling-loading-row")).toHaveLength(5);
+      expect(wrapper.text()).not.toContain("No departments yet");
+      await wrapper.setProps({ canViewDepartments: false });
+      expect(wrapper.find(".scheduling-loading-rows").exists()).toBe(false);
+      expect(wrapper.text()).toContain("missing permissions to view departments");
+      await wrapper.setProps({ canViewDepartments: true, loading: false });
+      expect(wrapper.find(".scheduling-loading-rows").exists()).toBe(false);
+      expect(wrapper.text()).toContain("No departments yet");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("shows a view-only badge and keeps simulation available only when departments are visible", async () => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true, cpuQuota: false, limits: true },
+    });
+    try {
+      await wrapper.setProps({
+        resources: { gpus: 144 },
+        ranks: ["MediumLow"],
+        rows: ["Research", "Training"].map((name, index) => ({
+          id: `resource-${index}`,
+          orgUnitId: String(index),
+          orgUnitName: name,
+          rank: "MediumLow",
+          clusterId: pool.clusterId,
+          nodePoolId: pool.id,
+          nodePoolName: pool.name,
+          resources: { gpu: { deserved: 4, overQuotaWeight: 5, limit: 36 } },
+        })),
+        canEditDepartments: false,
+      });
+
+      const badge = '[aid="view-only-section-badge"]';
+      const tools = '.runai-general-search, [aid="reset-scheduling"], [aid="advanced-settings"]';
+      expect(wrapper.get(badge).text()).toContain("You can only view this page");
+      expect(wrapper.findAll(tools)).toHaveLength(0);
+      expect(wrapper.get('[aid="new-department"]').attributes("disabled")).toBeDefined();
+      expect(wrapper.find(".advanced-filters[inert] .add-filter-btn").exists()).toBe(true);
+      expect(wrapper.findAll(".department-name").map((item) => item.text())).toEqual(["Research", "Training"]);
+      expect(wrapper.findAll('.cell-trigger[aria-disabled="true"]')).toHaveLength(6);
+      expect(wrapper.findAll('.column-selection [role="checkbox"][aria-disabled="true"]')).toHaveLength(2);
+      expect(wrapper.get('[aid="simulate-demand"]').attributes("aria-disabled")).not.toBe("true");
+
+      await wrapper.setProps({ canViewDepartments: false });
+      expect(wrapper.get(badge).text()).toContain("You can only view this page");
+      expect(wrapper.findAll(tools)).toHaveLength(0);
+      expect(wrapper.find(".department-name").exists()).toBe(false);
+      expect(wrapper.get('[aid="simulate-demand"]').attributes("aria-disabled")).toBe("true");
+
+      await wrapper.setProps({ canViewDepartments: true, canEditDepartments: true });
+      expect(wrapper.find(badge).exists()).toBe(false);
+      expect(wrapper.findAll(tools)).toHaveLength(3);
+      expect(wrapper.find(".advanced-filters[inert]").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("shows the configured GPU share and wizard editors before simulation", async () => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: true, cpuQuota: false, limits: true },
+    });
+    try {
+      await wrapper.setProps({
+        resources: { gpus: 144 },
+        rows: [
+          {
+            id: "resource-1",
+            orgUnitId: "1",
+            orgUnitName: "Research",
+            rank: "MediumLow",
+            resources: { gpu: { deserved: 4, overQuotaWeight: 5, limit: 36 } },
+            clusterId: pool.clusterId,
+            nodePoolId: pool.id,
+            nodePoolName: pool.name,
+          },
+        ],
+        ranks: ["MediumLow"],
+      });
+      const fill = wrapper.get<HTMLElement>(".guaranteed-allocation");
+      expect(parseFloat(fill.element.style.width)).toBeCloseTo((4 / 144) * 100);
+      expect(wrapper.get<HTMLElement>(".result-bar").element.style.getPropertyValue("--max-allocation")).toBe("25%");
+      expect(wrapper.getComponent(SchedulingFilters).props("nodePoolWizard")).toBe(true);
+      const editors = wrapper.findAllComponents(DepartmentResourceEditor);
+      expect(editors.filter((editor) => editor.props("nodePoolWizard")).map((editor) => editor.props("kind"))).toEqual([
+        "quota",
+        "weight",
+        "limit",
+      ]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each([
+    { role: "editor", canEdit: true, canReset: true, savedCustom: false, contactAdmin: false },
+    { role: "department viewer", canEdit: false, canReset: false, savedCustom: false, contactAdmin: true },
+    { role: "limited editor", canEdit: true, canReset: false, savedCustom: false, contactAdmin: true },
+    { role: "editor reverting to saved Custom", canEdit: true, canReset: false, savedCustom: true, contactAdmin: false },
+  ])("explains how to change Automatic weights for $role", async ({ canEdit, canReset, savedCustom, contactAdmin }) => {
+    const wrapper = render({
+      ...pool,
+      schedulingCapabilities: {
+        quota: true,
+        ranks: true,
+        adjustableWeights: savedCustom,
+        cpuQuota: false,
+        limits: false,
+      },
+    });
+    try {
+      await wrapper.setProps({
+        canSavePool: true,
+        canEditDepartments: canEdit,
+        canEditDepartment: () => canEdit,
+        canResetResources: canReset,
+        ranks: ["MediumLow"],
+        rows: [
+          {
+            id: "resource-1",
+            orgUnitId: "1",
+            orgUnitName: "Research",
+            clusterId: pool.clusterId,
+            nodePoolId: pool.id,
+            nodePoolName: pool.name,
+            rank: "MediumLow",
+            resources: { gpu: { deserved: 4, overQuotaWeight: 5 } },
+          },
+        ],
+      });
+      if (savedCustom) {
+        await wrapper.get('[aid="advanced-settings"]').trigger("click");
+        await wrapper.get('[aid="radio-option-Automatic"]').trigger("click");
+      }
+      const weight = wrapper.findAllComponents(DepartmentResourceEditor).find((cell) => cell.props("kind") === "weight");
+      expect(weight?.props("disabled")).toBe(true);
+      expect(weight?.props("disabledTooltip")).toBe(
+        "The department’s weight is proportional to its assigned GPU quota. To set a custom value, " +
+          (contactAdmin ? "contact your administrator." : "select Custom in Advanced settings."),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
     try {
@@ -93,7 +253,7 @@ describe("scheduling step with all modes enabled", () => {
       });
       try {
         await wrapper.setProps({ canSavePool: true });
-        wrapper.findComponent(Table).vm.$emit("new-department");
+        wrapper.findComponent(Table).vm.$emit("new-org-unit");
         await flushPromises();
         const department = wrapper.findComponent(NewDepartment);
         department.vm.$emit("saving", true);
@@ -367,55 +527,6 @@ describe("scheduling step with all modes enabled", () => {
     }
   });
 
-  it("requires reset permission before resuming unfinished weights after reloading a Custom pool", async () => {
-    const automatic = {
-      ...pool,
-      schedulingCapabilities: { quota: true, ranks: true, adjustableWeights: false, cpuQuota: false, limits: false },
-    };
-    const resetDepartments = vi.spyOn(orgUnitService, "resetDepartmentResources").mockResolvedValue(undefined);
-    const resetProjects = vi
-      .spyOn(orgUnitService, "resetProjectResources")
-      .mockRejectedValueOnce(new Error("project reset failed"))
-      .mockResolvedValue(undefined);
-    const departments = vi
-      .spyOn(orgUnitService, "getDepartmentNodePoolResources")
-      .mockResolvedValue({ nodePoolResources: [] });
-    const projects = vi
-      .spyOn(orgUnitService, "getProjectNodePoolResources")
-      .mockResolvedValue({ nodePoolResources: [] });
-    saveMocks.patchPool.mockReset().mockImplementation(async (_id, payload) => ({ ...automatic, ...payload }));
-    let wrapper = render(automatic);
-    try {
-      await wrapper.setProps({ canSavePool: true, canResetResources: true });
-      await wrapper.get('[aid="advanced-settings"]').trigger("click");
-      wrapper.findComponent(Settings).vm.$emit("patch", { automaticWeights: false });
-      await wrapper.vm.$nextTick();
-      await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
-      await flushPromises();
-      const saved = wrapper.emitted<[Nodepool]>("pool-saved")?.[0][0];
-      assert.isDefined(saved);
-      expect(saved.schedulingCapabilities?.adjustableWeights).toBe(true);
-      wrapper.unmount();
-
-      wrapper = render(saved);
-      await wrapper.setProps({ canSavePool: true, canResetResources: false });
-      expect(wrapper.get('[role="alert"]').text()).toContain("Switching weights to Custom requires update permission");
-      expect(wrapper.get('[aid="scheduling-save-close"]').attributes("disabled")).toBeDefined();
-      await wrapper.setProps({ canResetResources: true });
-      expect(wrapper.get('.scheduling-footer [role="status"]').text()).toContain("Save to finish initializing weights");
-      await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
-      await flushPromises();
-      expect(resetDepartments).toHaveBeenCalledTimes(1);
-      expect(resetProjects).toHaveBeenCalledTimes(2);
-      expect(wrapper.emitted("saved")).toHaveLength(1);
-      expect(wrapper.find('.scheduling-footer [role="status"]').exists()).toBe(false);
-    } finally {
-      wrapper.unmount();
-      for (const spy of [resetDepartments, resetProjects, departments, projects]) spy.mockRestore();
-      sessionStorage.clear();
-    }
-  });
-
   it("identifies unsaved pool settings when a changed retry fails after partial success", async () => {
     const wrapper = render();
     await wrapper.setProps({ canSavePool: true });
@@ -426,12 +537,12 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 5 });
     await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toContain("Pool settings were saved");
+    expect(notificationText()).toContain("Pool settings were saved");
     await wrapper.get('[aid="mode-ranked"]').trigger("click");
     saveMocks.patchPool.mockRejectedValueOnce(new Error("latest pool update failed"));
     await wrapper.get('[aid="scheduling-save-close"]').trigger("click");
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toContain("Current pool settings were not saved");
+    expect(notificationText()).toContain("Update scheduling settings failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     expect(wrapper.findComponent(Table).props("draft").departments.a.weight).toBe(5);
     wrapper.unmount();
@@ -647,11 +758,19 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.unmount();
   });
 
-  it("shows Empty until capacity is reported and preserves a measured zero for a nonempty pool", async () => {
+  it("does not flash Empty while loading the first capacity snapshot", async () => {
+    const wrapper = render();
+    await wrapper.setProps({ loading: true });
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).not.toContain("Empty");
+    await wrapper.setProps({ resources: { nodes: 2, gpus: 4 } });
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("4 GPUs");
+    wrapper.unmount();
+  });
+  it("distinguishes missing GPU data on a populated pool from an empty pool and measured zero", async () => {
     const wrapper = render();
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
     await wrapper.setProps({ resources: { nodes: 2 } });
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("—");
     expect(wrapper.getComponent(Table).props("capacity")).toBeUndefined();
     await wrapper.setProps({ resources: { nodes: 2, gpus: 8 } });
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("8 GPUs");
@@ -711,6 +830,7 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.emitted("open-topology")).toBeUndefined();
     finishDepartments({ succeeded: [{ orgUnitId: "a", nodePoolId: "pool-1" }], failed: [], totalFailed: 0 });
     await flushPromises();
+    expect(wrapper.emitted("pool-saved")).toEqual([[wrapper.emitted("saved")?.[0]?.[0]]]);
     expect(wrapper.emitted("saved")?.[0]?.[1]).toBe("continue");
     wrapper.unmount();
   });
@@ -726,7 +846,9 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.emitted("saved")).toBeUndefined();
     expect(wrapper.emitted("pool-saved")).toBeUndefined();
     expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
-    expect(wrapper.get('[role="alert"]').text()).toContain("pool update failed");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(notificationText()).toContain("Update scheduling settings failed");
+    expect(notificationText()).not.toContain("pool update failed");
     expect(wrapper.get('[aid="mode-ranked"]').attributes("aria-checked")).toBe("true");
     wrapper.unmount();
   });
@@ -743,7 +865,8 @@ describe("scheduling step with all modes enabled", () => {
     await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
     await flushPromises();
     expect(wrapper.emitted("saved")).toBeUndefined();
-    expect(wrapper.get('[role="alert"]').text()).toContain("remain unsaved");
+    expect(notificationText()).toContain("remain unsaved");
+    expect(notificationText()).not.toContain("department conflict");
     expect(wrapper.findComponent(Table).props("draft").departments.a.weight).toBe(5);
     await wrapper.get('[aid="scheduling-save-continue"]').trigger("click");
     await flushPromises();
@@ -753,12 +876,19 @@ describe("scheduling step with all modes enabled", () => {
   });
 
   it.each(["canEditDepartments", "canViewDepartments"] as const)(
-    "lets a pool editor continue without writing when %s is missing",
+    "lets a pool editor close or continue without writing when %s is missing",
     async (permission) => {
       const wrapper = render();
       await wrapper.setProps({ canSavePool: true, [permission]: false });
       saveMocks.patchPool.mockClear();
       saveMocks.patchDepartments.mockClear();
+      expect(wrapper.find('[aid="scheduling-save-close"]').exists()).toBe(false);
+      expect(wrapper.find('[aid="scheduling-save-continue"]').exists()).toBe(false);
+      const close = wrapper.get('[aid="scheduling-close"]');
+      expect(close.text()).toBe("Close");
+      await close.trigger("click");
+      expect(wrapper.emitted("close")).toHaveLength(1);
+      expect(wrapper.emitted("saved")).toBeUndefined();
       const next = wrapper.get('[aid="scheduling-continue"]');
       expect(next.text()).toBe("Continue");
       await next.trigger("click");
@@ -769,7 +899,27 @@ describe("scheduling step with all modes enabled", () => {
     },
   );
 
-  it("navigates through the stepper without saving a dirty or invalid draft", async () => {
+  it("keeps the two save actions for department editors", () => {
+    const wrapper = render();
+    expect(wrapper.get('[aid="scheduling-save-close"]').text()).toBe("Save & close");
+    expect(wrapper.get('[aid="scheduling-save-continue"]').text()).toBe("Save & continue");
+    expect(wrapper.find('[aid="scheduling-close"]').exists()).toBe(false);
+    expect(wrapper.find('[aid="scheduling-continue"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("moves through the stepper without a dialog when nothing changed", async () => {
+    const wrapper = render();
+    await wrapper.setProps({ canSavePool: true });
+    await wrapper.get('[aid="wizard-step-item-topology"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+    expect(wrapper.emitted("open-topology")).toHaveLength(1);
+    expect(wrapper.emitted("leave-approved")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it("asks to save or discard a dirty draft before the stepper moves, and stays while it is invalid", async () => {
     const wrapper = render();
     await wrapper.setProps({ canSavePool: true });
     saveMocks.patchPool.mockClear();
@@ -777,14 +927,60 @@ describe("scheduling step with all modes enabled", () => {
     wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 1.5 });
     await wrapper.vm.$nextTick();
     expect(wrapper.get('[aid="scheduling-save-continue"]').attributes("disabled")).toBeDefined();
+
     await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
-    expect(wrapper.emitted("open-identity")).toHaveLength(1);
-    expect(wrapper.emitted("open-topology")).toBeUndefined();
+    await flushPromises();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+    await flushPromises();
+    expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+    expect(wrapper.emitted("open-identity")).toBeUndefined();
+
     await wrapper.get('[aid="wizard-step-item-topology"]').trigger("click");
+    await flushPromises();
+    wrapper.findComponent(UnsavedChangesDialog).vm.$emit("discard");
+    await flushPromises();
     expect(wrapper.emitted("open-topology")).toHaveLength(1);
+    expect(wrapper.emitted("open-identity")).toBeUndefined();
     expect(saveMocks.patchPool).not.toHaveBeenCalled();
     expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  it("explains why the dialog save is blocked when edited departments are still loading", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const wrapper = render();
+    try {
+      const pages = { nextOffset: 2, loadingAll: false, loadNext: vi.fn(), loadAll: vi.fn() };
+      await wrapper.setProps({ canSavePool: true, departmentPages: pages });
+      saveMocks.patchPool.mockClear();
+      saveMocks.patchDepartments.mockClear();
+      wrapper.findComponent(Table).vm.$emit("edit", { id: "a", weight: 5 });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.get('[aid="scheduling-save-continue"]').attributes("disabled")).toBeDefined();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+      await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
+      wrapper.findComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      expect(wrapper.findComponent(UnsavedChangesDialog).exists()).toBe(false);
+      expect(wrapper.emitted("open-identity")).toBeUndefined();
+      expect(notificationText()).toContain(
+        "Some edited departments are still loading. Wait for them to load, then save again.",
+      );
+      expect(saveMocks.patchPool).not.toHaveBeenCalled();
+      expect(saveMocks.patchDepartments).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("preserves applied edits when changing mode without a discard dialog", async () => {

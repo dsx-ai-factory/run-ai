@@ -85,8 +85,6 @@ test.describe('Workload Priority Testing', () => {
         'NonPreemptibleOverQuota: Non-preemptible workload is over quota';
     const EVENT_QUOTA_LIMIT_MSG = 'quota has reached the allowable limit of GPUs';
 
-    const WORKLOAD_NAME_1 = objectGenerator.generateNameByPrefix('pcw1');
-    const WORKLOAD_NAME_2 = objectGenerator.generateNameByPrefix('pcw2');
     const TRAINING_WORKLOAD = objectGenerator.generateNameByPrefix('training');
 
     const ERROR_MESSAGE_INVALID_PRIORITY_CLASS_CLI =
@@ -295,11 +293,22 @@ test.describe('Workload Priority Testing', () => {
 
     test.describe(`Workload Priority Control, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.loong}`, () => {
         supportedFrom(SupportedVersions.V2_18)(function () {
+            let workloadName1: string;
+            let workloadName2: string;
+
+            test.beforeEach(() => {
+                workloadName1 = objectGenerator.generateNameByPrefix('pcw1');
+                workloadName2 = objectGenerator.generateNameByPrefix('pcw2');
+            });
+
             test.describe('Workload Priority Control - CLI', () => {
                 test('T5075496: Standard training workload with interactive-preemptible/build priorityClass', async () => {
-                    for (const priority of [PRIORITY_INTERACTIVE_PREEMPTIBLE, PRIORITY_BUILD]) {
+                    for (const [name, priority] of [
+                        [workloadName1, PRIORITY_INTERACTIVE_PREEMPTIBLE],
+                        [workloadName2, PRIORITY_BUILD]
+                    ]) {
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_1,
+                            name,
                             gpu: 1,
                             priority,
                             phase: Phase.Running,
@@ -311,7 +320,7 @@ test.describe('Workload Priority Testing', () => {
                 test('T5075549: Training workload with "interactive-preemptible" priorityClass is allowed to run over quota', async () => {
                     await withProjectConfig({ deserved: 1, maxAllowed: -1, overQuotaWeight: 2 }, async () => {
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_1,
+                            name: workloadName1,
                             gpu: 2,
                             priority: PRIORITY_INTERACTIVE_PREEMPTIBLE,
                             preemptible: true,
@@ -326,13 +335,13 @@ test.describe('Workload Priority Testing', () => {
                 test('T5075565: Training workload with "build" priorityClass is not allowed to run over quota', async () => {
                     await withProjectConfig({ deserved: 1, maxAllowed: -1, overQuotaWeight: 2 }, async () => {
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_1,
+                            name: workloadName1,
                             gpu: 2,
                             priority: PRIORITY_BUILD,
                             phase: Phase.Pending,
                             phaseTimeout: 60,
                             expectDescribe: async () => {
-                                const pods = await kubeCli.listPodsOfJob(namespace, WORKLOAD_NAME_1);
+                                const pods = await kubeCli.listPodsOfJob(namespace, workloadName1);
                                 expect(pods.length).toBeGreaterThan(0);
                                 const podName = pods[0].metadata.name;
                                 const describeOutput = bashCli.exec(
@@ -343,7 +352,7 @@ test.describe('Workload Priority Testing', () => {
                                     () => {
                                         const describeOutput = runaiCliV2.describe(
                                             {},
-                                            WORKLOAD_NAME_1,
+                                            workloadName1,
                                             cliV2WorkloadType.training
                                         );
                                         return describeOutput.includes(EVENT_NONPREEMPTIBLE_OVERQUOTA_FULL);
@@ -361,56 +370,56 @@ test.describe('Workload Priority Testing', () => {
                 test('T5075566: Training workload with higher priorityClass can preempt resources', async () => {
                     await withProjectConfig({ deserved: 2, maxAllowed: 2, overQuotaWeight: 0 }, async () => {
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_1,
+                            name: workloadName1,
                             gpu: 1,
                             priority: PRIORITY_LOW,
                             preemptible: true,
                             phase: Phase.Running,
                             phaseTimeout: 240,
-                            expectDescribe: (output) => expect(output).toContain(WORKLOAD_NAME_1),
+                            expectDescribe: (output) => expect(output).toContain(workloadName1),
                             deleteAfter: false
                         });
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_2,
+                            name: workloadName2,
                             gpu: 2,
                             priority: PRIORITY_BUILD,
                             phase: Phase.Running,
-                            expectDescribe: (output) => expect(output).toContain(WORKLOAD_NAME_2),
+                            expectDescribe: (output) => expect(output).toContain(workloadName2),
                             deleteAfter: false
                         });
                         await waitUtils.waitForBackendWorkloadPhase(
-                            WORKLOAD_NAME_1,
+                            workloadName1,
                             project.id,
                             Phase.Pending,
                             120
                         );
-                        await deleteAndCheckWorkloads([WORKLOAD_NAME_1, WORKLOAD_NAME_2]);
+                        await deleteAndCheckWorkloads([workloadName1, workloadName2]);
                     });
                 });
 
                 test('T5075567: Training workload with "build" priorityClass can not be preempted', async () => {
                     await withProjectConfig({ deserved: 2, maxAllowed: 2, overQuotaWeight: 0 }, async () => {
                         await runStandardWorkloadLifecycle({
-                            name: WORKLOAD_NAME_1,
+                            name: workloadName1,
                             gpu: 1,
                             priority: PRIORITY_BUILD,
                             phase: Phase.Running,
-                            expectDescribe: (output) => expect(output).toContain(WORKLOAD_NAME_1),
+                            expectDescribe: (output) => expect(output).toContain(workloadName1),
                             deleteAfter: false
                         });
-                        submitWorkload({ name: WORKLOAD_NAME_2, gpu: 2 });
+                        submitWorkload({ name: workloadName2, gpu: 2 });
                         await waitUtils.sleep(30 * 1000);
                         const describeOutput1After = runaiCliV2.describe(
                             {},
-                            WORKLOAD_NAME_1,
+                            workloadName1,
                             cliV2WorkloadType.training
                         );
                         expect(describeOutput1After).toContain(Phase.Running);
                         expect(
-                            (await kubeCli.listPodsOfJob(namespace, WORKLOAD_NAME_1)).length
+                            (await kubeCli.listPodsOfJob(namespace, workloadName1)).length
                         ).toBeGreaterThan(0);
-                        checkPendingWithEvent(WORKLOAD_NAME_2, EVENT_QUOTA_LIMIT_MSG);
-                        await deleteAndCheckWorkloads([WORKLOAD_NAME_1, WORKLOAD_NAME_2]);
+                        checkPendingWithEvent(workloadName2, EVENT_QUOTA_LIMIT_MSG);
+                        await deleteAndCheckWorkloads([workloadName1, workloadName2]);
                     });
                 });
 
@@ -422,7 +431,7 @@ test.describe('Workload Priority Testing', () => {
                     } as Partial<typeof SubmitFlagsMerged>;
                     expectCliSubmitError(
                         submitFlag,
-                        WORKLOAD_NAME_1,
+                        workloadName1,
                         ERROR_MESSAGE_INVALID_PRIORITY_CLASS_CLI
                     );
                 });
@@ -432,15 +441,19 @@ test.describe('Workload Priority Testing', () => {
                 test('T5075583: Create training workloads with different priorityClass by using API', async () => {
                     const clusterId = project.clusterUuid;
                     const projectId = String(project.id);
-                    const name = WORKLOAD_NAME_1;
-                    await createAndValidateTraining(name, clusterId, projectId, 'interactive-preemptible');
-                    await createAndValidateTraining(name, clusterId, projectId, 'build');
+                    await createAndValidateTraining(
+                        workloadName1,
+                        clusterId,
+                        projectId,
+                        'interactive-preemptible'
+                    );
+                    await createAndValidateTraining(workloadName2, clusterId, projectId, 'build');
                 });
 
                 test('T5075584: Create a training workload by using API with invalid priorityClass should fail', async () => {
                     const clusterId = project.clusterUuid;
                     const projectId = String(project.id);
-                    const name = WORKLOAD_NAME_1;
+                    const name = workloadName1;
                     const spec = buildApiSpec('invalid-priorityclass');
                     try {
                         await workloadsCrudUtils.createTraining(

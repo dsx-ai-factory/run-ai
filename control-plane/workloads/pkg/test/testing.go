@@ -33,6 +33,7 @@ const (
 	TestClusterVersionForOwnershipProtection = "2.18.0"
 	TestClusterVersionForUpdateInference     = "2.19.0"
 	TestClusterVersionNativeSubmission       = "2.26.0"
+	TestClusterVersionWorkflows              = "3.1.0"
 
 	// Make sure that TestUuid1 < TestUuid2 < TestUuid3
 	TestUuid1            = "2e4483c9-1ccc-4079-b9d6-943a93e1077b"
@@ -132,6 +133,7 @@ func CleanTables() {
 	gormDb.Unscoped().Delete(&models.Pod{}, All)
 	gormDb.Unscoped().Delete(&models.WorkloadChild{}, All)
 	gormDb.Unscoped().Delete(&models.WorkloadElement{}, All)
+	gormDb.Unscoped().Delete(&models.WorkflowProgressEntry{}, All)
 	gormDb.Unscoped().Delete(&models.Event{}, All)
 	gormDb.Unscoped().Delete(&models.Workload{}, All)
 	gormDb.Unscoped().Delete(&models.Revision{}, All)

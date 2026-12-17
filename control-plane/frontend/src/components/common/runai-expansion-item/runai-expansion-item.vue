@@ -25,6 +25,7 @@
           <slot name="header">
             <div :aid="aidLabel">{{ label }}</div>
           </slot>
+          <runai-view-only-badge v-if="viewOnly" class="runai-expansion-view-only" />
         </div>
         <div
           class="flex-1 runai-expansion-header-content-right justify-between text-weight-regular"
@@ -78,11 +79,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType, ref, type Ref } from "vue";
+import { computed, defineComponent, inject, type PropType, ref, type Ref } from "vue";
 import type { QForm, QFormChildComponent, QField } from "quasar";
 import { useFormChild } from "quasar";
+import { RunaiViewOnlyBadge, VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
 export default defineComponent({
+  components: { RunaiViewOnlyBadge },
   emits: ["after-show"],
   props: {
     label: {
@@ -190,7 +193,10 @@ export default defineComponent({
       validate,
     });
 
-    return { formRef };
+    const viewOnlySections = inject(VIEW_ONLY_SECTIONS_KEY, null);
+    const viewOnly = computed(() => !!viewOnlySections?.value);
+
+    return { formRef, viewOnly };
   },
   computed: {
     hasContent(): boolean {
@@ -266,6 +272,9 @@ export default defineComponent({
       .runai-expansion-header-content-left {
         width: 370px;
         color: var(--b-text-main);
+      }
+      .runai-expansion-view-only {
+        margin-left: var(--space-s);
       }
       .runai-expansion-header-content-right {
         display: flex;

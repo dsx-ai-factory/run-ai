@@ -73,6 +73,7 @@
               :workload-spec="templateModel.spec"
               :support-multi-fraction-gpu="supportMultiFractionGpu"
               :cluster-id="templateModel.clusterId"
+              :project-id="gpuInventoryProjectId"
               :support-tolerations="supportTolerations"
               :hide-specific-sections="{
                 nodes: true,
@@ -343,6 +344,9 @@ const TemplateTrainingHybrid = defineComponent({
     this.appStore.setPageLoading(false);
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.templateModel, true);
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },
@@ -382,7 +386,7 @@ const TemplateTrainingHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.templateModel.spec?.backoffLimit)
           ? this.templateModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds ?? null,
         completions: this.templateModel.spec?.completions || null,
         parallelism: this.templateModel.spec?.parallelism || null,
         priorityClass: this.templateModel.spec?.priorityClass || null,

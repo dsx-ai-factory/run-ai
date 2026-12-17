@@ -47,6 +47,11 @@ rules:
     verbs:
       - get
       - list
+      - create
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations, mutatingwebhookconfigurations]
+    resourceNames: [runai-argo-setup, runai-argo-setup-pod]
+    verbs: [update, patch, delete]
   - apiGroups:
       - rbac.authorization.k8s.io
     resources:

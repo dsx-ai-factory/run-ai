@@ -58,6 +58,8 @@ var nodepoolLabels = strings.Join([]string{"nodepool"}, ", ")
 var nodeLabels = strings.Join([]string{"node", "nodepool", "modelName", "ready", "schedulable"}, ", ")
 var gpuLabels = strings.Join([]string{"UUID", "gpu", "node", "nodepool", "modelName"}, ", ")
 
+const instanceHostRegex = `\\[?([^\\]]+)\\]?:[0-9]+`
+
 var runaiJobCpuUsageLabels = "workload_name, workload_id, pod_namespace, project"
 var workloadNameUidLabels = "workload_name, workload_id"
 var metricsPerMigPodRuleLabels = "pod_name, pod_namespace, workload_name, workload_type, workload_id, pod_uuid, project, department, queue_name"
@@ -88,18 +90,18 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			Expr:   intstr.FromString(`topk by(workload_id) (1,runai_workload_info)`),
 		},
 		{
-			// fixing the gpu label in runai_pod_gpu_info - gpu label value is actually the UUID so we are taking the UUID from the dcgm metric
+			// fixing the gpu label in runai_pod_gpu_info - gpu label value is actually the UUID so we are taking the GPU index from the dcgm metric
 			Record: "runai_pod_gpu_info_fixed",
-			// KAI fraction pods get NVIDIA_VISIBLE_DEVICES at container-create via NRI, never in
-			// the pod spec, so the exporter emits no gpu label for them and the first branch is
-			// empty. metricsd carries the pod-to-GPU mapping on its own series; take it from there
-			// for exactly those pods, so one is never counted from both sources.
+			// KAI fraction pods can get NVIDIA_VISIBLE_DEVICES at container-create via NRI, outside
+			// the pod spec, so the first branch may not resolve all GPU assignments.
+			// metricsd carries the pod-to-GPU mapping on its own series; take it from there
+			// for each missing pod/GPU UUID pair, so one is never counted from both sources.
 			//
 			// group, not count: downstream rules multiply by this value, so it has to be 1 however
 			// many series metricsd emits for the pod.
 			Expr: intstr.FromString(
 				`(label_replace(runai_pod_gpu_info{gpu!=""}, "UUID", "$1", "gpu", "(.*)")) * on (UUID) group_left(gpu) (count(runai_dcgm_gpu_utilization) by (UUID, gpu))` +
-					` or (group by (pod_uuid, gpu, UUID) (label_replace(runai_pod_gpu_utilization, "UUID", "$1", "gpu_uuid", "(.*)")) unless on (pod_uuid) runai_pod_gpu_info{gpu!=""})`),
+					` or on (pod_uuid, UUID) (group by (pod_uuid, gpu, UUID) (label_replace(runai_pod_gpu_utilization, "UUID", "$1", "gpu_uuid", "(.*)")))`),
 		},
 		{
 			Record: "runai_pod_info_unique", // same
@@ -155,12 +157,16 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			Expr:   intstr.FromString(fmt.Sprintf(`(runai_pod_info_enriched * on(%s, nodepool) group_left() topk(1, group(runai_pod_info_enriched) by(nodepool, %s)) by(%s))`, workloadIdLabel, workloadIdLabel, workloadIdLabel)),
 		},
 		{
+			Record: "runai_pod_info_enriched_workload_nodepool",
+			Expr:   intstr.FromString(fmt.Sprintf(`(runai_pod_info_enriched * on(%s, nodepool) group_left() runai_workload_info_unique) or on(%s) runai_pod_info_enriched_nodepool_unique`, workloadIdLabel, workloadIdLabel)),
+		},
+		{
 			Record: "runai_pod_completion_time",
 			Expr:   intstr.FromString(`runai_pod_info_enriched_nodepool_unique  * on(pod_uuid) group_left() label_replace(kube_pod_completion_time, "pod_uuid", "$1", "uid", "(.*)")`),
 		},
 		{
 			Record: "runai_pod_info_enriched_nodepool_unique_with_gpu_for_core_pods",
-			Expr:   intstr.FromString(fmt.Sprintf(`runai_pod_info_enriched_nodepool_unique * on(pod_uuid) group_right(%s) runai_pod_gpu_info_fixed{gpu!=""}  or on(pod_uuid) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutGpu)),
+			Expr:   intstr.FromString(fmt.Sprintf(`runai_pod_info_enriched_workload_nodepool * on(pod_uuid) group_right(%s) runai_pod_gpu_info_fixed{gpu!=""}  or on(pod_uuid) runai_pod_info_enriched_workload_nodepool`, podLabelsWithoutGpu)),
 		},
 		// ================================== Requested GPUs ===================================
 		{
@@ -275,7 +281,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ================================== Allocated GPUs ===================================
 			{
 				Record: "runai_allocated_gpu_count_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`sum by(%s) (runai_scheduler_allocated_gpus_per_pod_unique) * on (pod_uuid) group_right() runai_pod_info_enriched_nodepool_unique`, podLabels)),
+				Expr:   intstr.FromString(fmt.Sprintf(`sum by(%s) (runai_scheduler_allocated_gpus_per_pod_unique) * on (pod_uuid) group_right() runai_pod_info_enriched_workload_nodepool`, podLabels)),
 			},
 			{
 				Record: "runai_allocated_gpu_count_per_workload",
@@ -1880,7 +1886,7 @@ func vllmJoinPodInfo(expr string, podInfoMetric string) string {
 }
 
 func getOomKillerMetric(metricName string, labels string) string {
-	return fmt.Sprintf(`sum by(%s) (label_replace(%s, "pod_ip", "$1", "instance", "(.*):(.*)") * on (pod_ip) group_left(node) topk(1, kube_pod_info{pod_ip!=""}) by (pod_ip) * on (node) group_left(nodepool, modelName) runai_node_info_enriched)`, labels, metricName)
+	return fmt.Sprintf(`sum by(%s) (label_replace(%s, "pod_ip", "$1", "instance", "%s") * on (pod_ip) group_left(node) topk(1, kube_pod_info{pod_ip!=""}) by (pod_ip) * on (node) group_left(nodepool, modelName) runai_node_info_enriched)`, labels, metricName, instanceHostRegex)
 }
 
 func AdvancedRuleGroup() monitoringv1.RuleGroup {
@@ -2243,8 +2249,8 @@ func amdMetricsRule(amdMetric string) string {
 }
 
 func dcgmMetricsRule(dcgmMetric string) string {
-	return fmt.Sprintf(`label_replace(label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "(.*):(.*)"), "pod_name", "$1", "exported_pod", "(.+)"), "pod_namespace", "$1", "exported_namespace", "(.+)"), "gpu_instance_id",
-	"$1", "GPU_I_ID", "(.+)") * on (pod_ip) group_left(node) kube_pod_info{created_by_name=~".*dcgm-exporter", pod_ip!=""} * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric)
+	return fmt.Sprintf(`label_replace(label_replace(label_replace(label_replace(%s, "pod_ip", "$1", "instance", "%s"), "pod_name", "$1", "exported_pod", "(.+)"), "pod_namespace", "$1", "exported_namespace", "(.+)"), "gpu_instance_id",
+	"$1", "GPU_I_ID", "(.+)") * on (pod_ip) group_left(node) kube_pod_info{created_by_name=~".*dcgm-exporter(-dra)?", pod_ip!=""} * on(node) group_left(nodepool) runai_node_nodepool_excluded`, dcgmMetric, instanceHostRegex)
 }
 
 func gpuMetricsPerWholePodRule(runaiDcgmMetric string) string {

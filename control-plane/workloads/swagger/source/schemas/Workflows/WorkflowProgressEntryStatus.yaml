@@ -1,0 +1,15 @@
+type: string
+description: >
+  The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and
+  waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended
+  successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on
+  failed. Preempted - reserved for a task that was preempted. A preempted task is currently reported as Failed.
+enum:
+  - NotStarted
+  - Pending
+  - Running
+  - Completed
+  - Failed
+  - Omitted
+  - Preempted
+example: Running

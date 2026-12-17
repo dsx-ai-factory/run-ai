@@ -25,6 +25,22 @@ import { PROPERTY_TO_ROLE_MAPPING } from '../config/roleMapping';
 import { StatusCodes } from 'http-status-codes';
 
 export class UsersManager {
+    async cleanupUsers(userIds: string[]): Promise<void> {
+        await Promise.all(
+            [...userIds].map(async (userId) => {
+                try {
+                    await this.deleteLocalUser(flowRootState.users.system_administrator.accessToken, userId);
+                    const index = userIds.indexOf(userId);
+                    if (index >= 0) {
+                        userIds.splice(index, 1);
+                    }
+                } catch (error) {
+                    logger.error(`Failed to delete user ${userId}`, error);
+                }
+            })
+        );
+    }
+
     private ssoUsersWarnedNoRefreshToken = new Set<string>();
 
     async getUserById(accessToken: string, userId: string): Promise<User> {
@@ -300,7 +316,9 @@ export class UsersManager {
                         user.idToken = tokenResponse.idToken;
                         user.refreshToken = tokenResponse.refreshToken ?? user.refreshToken;
                         user.accessToken = tokenResponse.accessToken;
-                        logger.debug(`User ${user.email} (${propertyName}) refreshed successfully using refresh token`);
+                        logger.debug(
+                            `User ${user.email} (${propertyName}) refreshed successfully using refresh token`
+                        );
                         return;
                     } catch (refreshError) {
                         logger.warn(

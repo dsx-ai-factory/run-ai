@@ -35,15 +35,15 @@ type WorkloadV2MetadataUpdateParams struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Configuration *WorkloadV2Configuration `json:"configuration,omitempty"`
-	Configuration *WorkloadV2Configuration `json:"configuration,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//Configuration *WorkloadV2MetadataUpdateConfiguration `json:"configuration,omitempty"`
+	Configuration *WorkloadV2MetadataUpdateConfiguration `json:"configuration,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertWorkloadV2MetadataUpdateParamsRequired checks if the required fields are not zero-ed
 func AssertWorkloadV2MetadataUpdateParamsRequired(obj WorkloadV2MetadataUpdateParams) error {
 	if obj.Configuration != nil {
-		if err := AssertWorkloadV2ConfigurationRequired(*obj.Configuration); err != nil {
+		if err := AssertWorkloadV2MetadataUpdateConfigurationRequired(*obj.Configuration); err != nil {
 			return err
 		}
 	}
@@ -74,7 +74,7 @@ func AssertWorkloadV2MetadataUpdateParamsConstraints(obj WorkloadV2MetadataUpdat
 
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Configuration != nil {
-		if err := AssertWorkloadV2ConfigurationConstraints(*obj.Configuration); err != nil {
+		if err := AssertWorkloadV2MetadataUpdateConfigurationConstraints(*obj.Configuration); err != nil {
 			return err
 		}
 	}

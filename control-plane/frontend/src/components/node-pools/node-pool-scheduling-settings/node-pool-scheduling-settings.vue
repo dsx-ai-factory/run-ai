@@ -23,7 +23,6 @@
         <scheduling-section-title
           title="Weight within rank"
           interactive-tooltip
-          tooltip-icon="ph-bold ph-info"
           tooltip-text="For more information, see The NVIDIA Run:ai Scheduler: Concepts and Principles guide"
         >
           <template #tooltip-content>
@@ -58,7 +57,7 @@
         </q-option-group>
       </section>
       <section v-if="isSupportedSchedulingMode(draft.mode)" class="toggle-section">
-        <scheduling-section-title title="Max GPU allocation" tooltip-icon="ph-bold ph-info" :tooltip-text="maxHelp">
+        <scheduling-section-title title="Max GPU allocation" :tooltip-text="maxHelp">
           <template #tooltip-content>
             <span class="node-pool-settings-help node-pool-settings-help--standard">{{ maxHelp }}</span>
           </template>
@@ -70,13 +69,11 @@
           @update:model-value="setMax"
         />
       </section>
-      <p v-if="maxAllocationError" role="alert" class="text-negative q-mt-sm">{{ maxAllocationError }}</p>
       <section>
         <div class="toggle-section">
           <scheduling-section-title
             title="Time-based fairshare"
             interactive-tooltip
-            tooltip-icon="ph-bold ph-info"
             width="427px"
             tooltip-text="When enabled, the Scheduler adjusts fairshare scores based on each project's weight and historical usage records. To use this feature, persistent data must be enabled. When disabled, the Scheduler uses the default fairshare, with scheduling fairness based on the current project's weight and resource usage. For more information, see the Time-based fairshare guide."
           >
@@ -181,11 +178,7 @@
         </div>
       </section>
       <section class="runtime-section">
-        <scheduling-section-title
-          title="Set the minimum guaranteed runtime"
-          tooltip-icon="ph-bold ph-info"
-          :tooltip-text="runtimeHelp"
-        >
+        <scheduling-section-title title="Set the minimum guaranteed runtime" :tooltip-text="runtimeHelp">
           <template #tooltip-content>
             <span class="node-pool-settings-help node-pool-settings-help--standard">{{ runtimeHelp }}</span>
           </template>
@@ -218,7 +211,6 @@
           <scheduling-section-title
             title="CPU quota"
             interactive-tooltip
-            tooltip-icon="ph-bold ph-info"
             tooltip-text="When enabled, CPU resources can be set per department or project. For more information, see the Departments guide and Projects guide."
           >
             <template #tooltip-content>
@@ -275,12 +267,12 @@
   </aside>
 </template>
 <script setup lang="ts">
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
-
+import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeric-input.util/numeric-input.util";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { QBtn } from "quasar";
-import { extractErrorMessages } from "@/utils/error-alert.util";
+import { QBtn, useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 import { DOCS } from "@/constants/docs/index";
 import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-tooltip";
@@ -297,6 +289,7 @@ const props = defineProps<{
   savedCpuQuota?: boolean;
 }>();
 const emit = defineEmits<{ close: []; patch: [Partial<SchedulingDraft>] }>();
+const $q = useQuasar();
 const closeButton = ref<QBtn>();
 onMounted(() => closeButton.value?.$el.focus({ preventScroll: true }));
 const weightOptions = [
@@ -343,12 +336,21 @@ function setDuration(field: "historicalWindow" | "minimumRuntime", unit: string,
 }
 const checkingLimits = ref(false);
 const resetPending = computed(() => checkingLimits.value || !!confirmation.value);
-const maxAllocationError = ref("");
 let limitCheckVersion = 0;
+let dismissLimitCheckError: (() => void) | undefined;
+function clearLimitCheckError() {
+  dismissLimitCheckError?.();
+  dismissLimitCheckError = undefined;
+}
+function notifyLimitCheckError() {
+  dismissLimitCheckError = $q.notify(
+    alertUtil.getError(ErrorAlert.failedToValidateMessage("GPU allocation limits"), { group: false }),
+  );
+}
 function invalidateLimitCheck() {
   limitCheckVersion++;
   checkingLimits.value = false;
-  maxAllocationError.value = "";
+  clearLimitCheckError();
 }
 watch(
   [() => props.draft.mode, () => props.draft.maxAllocation, () => props.readonly, () => props.canResetResources],
@@ -371,7 +373,7 @@ async function setMax(value: boolean) {
     (!value && (props.savedMaxAllocation ?? props.draft.maxAllocation) && !props.canResetResources)
   )
     return;
-  maxAllocationError.value = "";
+  clearLimitCheckError();
   if (value) {
     patch({ maxAllocation: true });
     return;
@@ -380,20 +382,19 @@ async function setMax(value: boolean) {
     disableWithoutSavedLimits();
     return;
   }
+  if (!props.loadHasGpuLimits) {
+    notifyLimitCheckError();
+    return;
+  }
   const version = ++limitCheckVersion;
   checkingLimits.value = true;
   try {
-    if (!props.loadHasGpuLimits) throw new Error("Failed to check GPU allocation limits. Try again.");
     const hasLimits = await props.loadHasGpuLimits();
     if (version !== limitCheckVersion) return;
     if (hasLimits) confirmation.value = "maxAllocation";
     else disableWithoutSavedLimits();
-  } catch (error) {
-    if (version === limitCheckVersion) {
-      maxAllocationError.value = extractErrorMessages(error, "Failed to check GPU allocation limits. Try again.").join(
-        " ",
-      );
-    }
+  } catch {
+    if (version === limitCheckVersion) notifyLimitCheckError();
   } finally {
     if (version === limitCheckVersion) checkingLimits.value = false;
   }

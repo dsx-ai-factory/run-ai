@@ -177,6 +177,7 @@ Class | Method | HTTP request | Description
  - [ClusterHistory](docs/ClusterHistory.md)
  - [ClusterInfoSyncRequest](docs/ClusterInfoSyncRequest.md)
  - [ClusterInstallationInfoResponse](docs/ClusterInstallationInfoResponse.md)
+ - [ClusterInstallationTypeEnum](docs/ClusterInstallationTypeEnum.md)
  - [ClusterLivenessSyncRequest](docs/ClusterLivenessSyncRequest.md)
  - [ClusterNotification](docs/ClusterNotification.md)
  - [ClusterReportedConfig](docs/ClusterReportedConfig.md)

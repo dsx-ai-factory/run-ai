@@ -1965,6 +1965,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
+        - $ref: '#/components/parameters/ClusterInstallationType'
       responses:
         '200':
           description: Executed successfully.
@@ -1972,6 +1973,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -3133,6 +3136,15 @@ components:
       schema:
         type: string
         example: https://cluster.runai
+    ClusterInstallationType:
+      name: installationType
+      in: query
+      required: false
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      schema:
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     clusterIds:
       name: clusterId
       in: query
@@ -3447,6 +3459,10 @@ components:
           nullable: true
           description: indicates if Gateway API HTTPRoute resources should be created for workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -5247,6 +5263,16 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/ClusterReportedStatus'
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -5257,6 +5283,8 @@ components:
       properties:
         installationStr:
           type: string
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
         repositoryName:
           type: string
         chartRepoURL:

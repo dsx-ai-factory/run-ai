@@ -11,6 +11,7 @@ import { setActivePinia } from "pinia";
 import { createTestingPinia } from "@pinia/testing";
 import { useRoute, type LocationQuery } from "vue-router";
 import { AssetKind } from "@/swagger-models/assets-service-client";
+import { MIN_CLUSTER_VERSION_FOR_TERMINATION_GRACE_PERIOD } from "@/common/version.constant";
 
 import WorkspaceHybrid from "./workspace-hybrid.vue";
 import { useAppStore } from "@/stores/app.store";
@@ -170,6 +171,28 @@ describe("workspace-hybrid.vue", () => {
         name: "workspace-copy",
         spec: expect.objectContaining({ nodeAffinityRequired, restartPolicy: "OnFailure" }),
       }),
+    );
+  });
+
+  it("preserves a zero termination grace period when copying and submitting", async () => {
+    await flushPromises();
+    useWorkspaceStore(pinia).clearFlatFormState();
+    vi.mocked(useClusterStore(pinia).getClusterVersion).mockReturnValue("3.0.28");
+    vi.mocked(useClusterStore(pinia).isClusterVersionSufficient).mockImplementation(
+      (_, minVersion) => minVersion === MIN_CLUSTER_VERSION_FOR_TERMINATION_GRACE_PERIOD,
+    );
+    vi.mocked(workloadService.getUnifiedWorkload).mockResolvedValueOnce({
+      spec: { worker: { image: "test-image", terminationGracePeriodSeconds: 0 } },
+    });
+    await remount({ fromCopyId: "source-workspace", clusterId: "old-cluster", projectId: "123" });
+
+    expect(wrapper.vm.generalSectionModel.terminationGracePeriodSeconds).toBe(0);
+    wrapper.vm.updateGeneralModel(wrapper.vm.generalSectionModel);
+    wrapper.vm.onNameChanged("workspace-copy");
+    await wrapper.vm.onSubmit();
+
+    expect(workspaceService.createWorkspaceFlat).toHaveBeenCalledWith(
+      expect.objectContaining({ spec: expect.objectContaining({ terminationGracePeriodSeconds: 0 }) }),
     );
   });
 

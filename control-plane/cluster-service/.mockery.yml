@@ -14,6 +14,9 @@ packages:
       dir: mocks/pkg/business/cluster-cp-config/provider
     interfaces:
       ClusterAccessControlCreator: {}
+      ClusterGetter:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
       ClusterOAuthClientGetter: {}
   github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control:
     interfaces:
@@ -24,6 +27,9 @@ packages:
       ClusterCapabilityChecker:
         config:
           dir: mocks/pkg/services
+      ClusterVersionGetter:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
   github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend:
     config:
       dir: mocks/pkg/clients/backend
@@ -39,7 +45,28 @@ packages:
       dir: mocks/pkg/services
     interfaces:
       ClusterAccessControlManager: {}
+      ClusterConfigDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
       ClusterConfigProvider: {}
+      ClusterDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
+      ClustersHistoriesDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
+      NetworkTopologyDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
+      NodeDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
+      NodeNumaDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
+      NodepoolDao:
+        config:
+          dir: '{{.InterfaceDir}}/mocks'
   github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-state-calculator:
     config:
       dir: mocks/pkg/services/cluster-state-calculator
@@ -50,8 +77,19 @@ packages:
       Handler: {}
   github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete:
     interfaces:
+      ClusterConfigDao: {}
+      ClusterDao: {}
       ClusterDeleter: {}
+      NodeDao: {}
+      NodepoolDao: {}
   github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation:
     interfaces:
       ClusterInstallService: {}
       HelmActions: {}
+  github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners:
+    interfaces:
+      PendingDeletionClustersGetter: {}
+  github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/sync:
+    interfaces:
+      ClusterDao: {}
+      NodepoolsClient: {}

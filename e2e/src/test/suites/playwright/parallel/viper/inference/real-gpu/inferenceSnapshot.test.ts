@@ -170,7 +170,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale up and the new replica is restored from the snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 2)
                     );
@@ -199,7 +199,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale to zero and the snapshot is kept', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 0)
                     );
@@ -226,7 +226,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale back to one and the replica is restored from the snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 1)
                     );
@@ -275,7 +275,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('change the pod spec: a new snapshot is captured and the old one is deleted', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 1, { version: 'v2' })
                     );
@@ -318,7 +318,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale up and the new replica is restored from the new snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 2, { version: 'v2' })
                     );

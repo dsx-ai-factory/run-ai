@@ -40,11 +40,19 @@ type Mutator struct {
 
 	// Where Snapshot's agent runs; only those nodes can take a restore pod.
 	agentNodeSelector map[string]string
+
+	// The seccomp profile a restore pod names. Empty when Snapshot sets none
+	// on capture pods: a restored replica runs as the pod it was captured from.
+	seccompProfile string
 }
 
 // NewMutator returns the restore webhook handler.
-func NewMutator(apiReader client.Reader, agentNodeSelector map[string]string) *Mutator {
-	return &Mutator{apiReader: apiReader, agentNodeSelector: agentNodeSelector}
+func NewMutator(apiReader client.Reader, agentNodeSelector map[string]string, seccompProfileApplied bool) *Mutator {
+	mutator := &Mutator{apiReader: apiReader, agentNodeSelector: agentNodeSelector}
+	if seccompProfileApplied {
+		mutator.seccompProfile = podcontract.DefaultSeccompLocalhostProfile
+	}
+	return mutator
 }
 
 // Handle stamps the key and restores from a ready snapshot, or admits the pod
@@ -126,7 +134,7 @@ func (m *Mutator) restore(ctx context.Context, pod *corev1.Pod, key string) (*co
 	restored, err := podcontract.Build(pod,
 		podcontract.Request{SnapshotName: snapshot.Name, SourceContainer: target},
 		podcontract.Options{
-			SeccompProfile: podcontract.DefaultSeccompLocalhostProfile,
+			SeccompProfile: m.seccompProfile,
 			// Withhold readiness until the restore completes.
 			EnableStartupGate: true,
 		})

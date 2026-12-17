@@ -4,16 +4,24 @@
 -->
 
 <template>
-  <q-list :class="{ 'runai-expansion-wrapper--no-first-top-padding': noFirstTopPadding }"><slot /></q-list>
+  <q-list
+    :class="{
+      'runai-expansion-wrapper--no-first-top-padding': noFirstTopPadding,
+      'runai-expansion-wrapper--no-last-bottom-padding': noLastBottomPadding,
+    }"
+    ><slot
+  /></q-list>
 </template>
 
 <script setup lang="ts">
 withDefaults(
   defineProps<{
     noFirstTopPadding?: boolean;
+    noLastBottomPadding?: boolean;
   }>(),
   {
     noFirstTopPadding: false,
+    noLastBottomPadding: false,
   },
 );
 </script>
@@ -22,6 +30,11 @@ withDefaults(
 .runai-expansion-wrapper--no-first-top-padding {
   :deep(> .q-expansion-item:first-child) {
     padding-top: 0 !important;
+  }
+}
+.runai-expansion-wrapper--no-last-bottom-padding {
+  :deep(> .q-expansion-item:last-child) {
+    padding-bottom: 0 !important;
   }
 }
 </style>

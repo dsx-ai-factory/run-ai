@@ -35,6 +35,11 @@ const (
 
 	WorkloadCategoryLabel = "run.ai/category"
 
+	// SubmittedByAnnotation holds the submitter on the pods of a Run:ai workflow's tasks. The control plane sets the
+	// submitter of the workflow's row when the workflow is submitted, while the row of each task is created by the
+	// sync, so the integrator copies the annotation to the task's ExternalWorkload and cluster-sync sends it.
+	SubmittedByAnnotation = "run.ai/submitted-by"
+
 	ExternalWorkloadName = "run.ai/external-workload-name"
 
 	KnativeRevisionLabel = "serving.knative.dev/revision"

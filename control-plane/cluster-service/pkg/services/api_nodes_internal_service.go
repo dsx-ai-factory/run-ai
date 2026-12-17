@@ -21,7 +21,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
@@ -36,7 +35,7 @@ func (s *NodeService) GetNodeInternal(ctx context.Context, clusterUuid string, n
 	// Select only the fields we need for performance
 	selectFields := []string{"name", "cluster_uuid", "network_topology_label_values"}
 
-	node, err := dao.GetNodeInternal(ctx, tenantId, clusterUuid, nodeName, selectFields)
+	node, err := s.nodeDao.GetNodeInternal(ctx, tenantId, clusterUuid, nodeName, selectFields)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get node <%s> in cluster <%s>, error: %v",
 			nodeName, clusterUuid, err)
@@ -68,7 +67,7 @@ func (s *NodeService) GetNodesInternal(
 	if (labelKey == nil) != (labelValue == nil) || (labelKey != nil && *labelKey == "") {
 		return NewErrorResponse(api.NewError(http.StatusBadRequest, "Supply a nonempty labelKey together with labelValue", nil)), nil
 	}
-	nodes, dbErr := dao.ListClusterNodes(ctx, tenantID, clusterID.String(), nodePoolIds, labelKey, labelValue, offset, limit)
+	nodes, dbErr := s.nodeDao.ListClusterNodes(ctx, tenantID, clusterID.String(), nodePoolIds, labelKey, labelValue, offset, limit)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}

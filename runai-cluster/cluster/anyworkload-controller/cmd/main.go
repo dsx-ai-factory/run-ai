@@ -17,6 +17,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/argoworkflows"
 	anyworkloadconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/mnnvlconv"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/ownership"
@@ -61,6 +62,7 @@ func run() error {
 			mnnvl.WithWorkloadLabelStampDisabled(),
 		)),
 		app.WithManagerSetup(
+			argoworkflows.NewSetup(),
 			networkingIntegration.NewSetup(),
 			ownership.NewSetup(),
 		),
@@ -76,6 +78,9 @@ func run() error {
 		)
 	}
 
+	// Before the plugin checks a workload: a profile is refused on a Snapshot too old for it.
+	snapshots.InstalledSnapshot = cfg.SnapshotVersion
+
 	// Registered with or without Snapshot: the pod labels it stamps depend only on
 	// the workload's opt-in, so installing or removing Snapshot never rolls a workload.
 	snapshotIntegration := snapshots.NewIntegration(cfg.SnapshotEnabled, cfg.AgentNodeSelector())
@@ -87,11 +92,12 @@ func run() error {
 	if cfg.SnapshotEnabled {
 		log.Info().
 			Str("agentNodeSelector", cfg.SnapshotAgentNodeSelector).
+			Bool("seccompProfileApplied", cfg.SnapshotSeccompProfileApplied).
 			Msg("snapshot integration enabled")
 		options = append(options,
 			// Before the plugin builds its watches on Snapshot's kinds; manager setups run later.
 			app.WithSchemeBuilders(snapshotv1alpha1.AddToScheme),
-			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector())),
+			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector(), cfg.SnapshotSeccompProfileApplied)),
 			app.WithManagerSetup(snapshotIntegration.NewSetup()),
 		)
 	} else {

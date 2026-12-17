@@ -69,8 +69,8 @@
           :policy="policy"
           :support-multi-fraction-gpu="supportMultiFractionGpu"
           :cluster-id="workspaceModel.clusterId"
+          :project-id="workspaceModel.projectId?.toString()"
           :support-tolerations="supportTolerations"
-          section-sub-title="Set the resources for your workload"
           @load-section-templates="displayComputesList"
           @update="workspaceModel.spec = $event"
           @reset="resetComputeToDefault"
@@ -391,7 +391,7 @@ const WorkspaceHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.workspaceModel.spec?.backoffLimit)
           ? this.workspaceModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.workspaceModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.workspaceModel.spec?.terminationGracePeriodSeconds ?? null,
         priorityClass: this.workspaceModel.spec?.priorityClass || null,
         preemptibility: this.workspaceModel.spec?.preemptibility || null,
       };

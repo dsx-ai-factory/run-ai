@@ -68,7 +68,9 @@ describe("permissions changing during topology creation", () => {
       await pending;
       await flushPromises();
       expect(wrapper.findComponent(Selector).exists()).toBe(false);
-      expect(wrapper.text()).toContain("permission to view network topologies");
+      expect(wrapper.get('.topology-fields > [role="status"]').text()).toBe(
+        "You do not have permission to view network topologies.",
+      );
       expect(wrapper.emitted("saving")?.at(-1)).toEqual([false]);
     } finally {
       wrapper.unmount();
