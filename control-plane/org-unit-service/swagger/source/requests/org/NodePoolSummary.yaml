@@ -23,6 +23,10 @@ get:
             properties:
               orgUnitsNodepoolSummary:
                 $ref: '../../schemas/OrgUnitsNodepoolSummary.yaml'
+              scheduling:
+                nullable: true
+                allOf:
+                  - $ref: '../../schemas/NodePoolSchedulingSummary.yaml'
     400:
       $ref: '../../../../../infra/openapi/docs/responses/400BadRequest.yaml'
     503:

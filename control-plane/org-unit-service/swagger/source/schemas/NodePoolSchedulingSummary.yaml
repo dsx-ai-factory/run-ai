@@ -1,0 +1,23 @@
+type: object
+description: Scheduling signals across all active projects and departments in the node pool.
+properties:
+  hasQuota:
+    type: boolean
+    x-go-pointer: true
+    description: A resource matches HAS_QUOTA, including CPU or memory quota or limits.
+  hasGpuQuota:
+    type: boolean
+    x-go-pointer: true
+    description: A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled.
+  hasLimit:
+    type: boolean
+    x-go-pointer: true
+    description: A resource matches HAS_LIMIT across GPU, CPU and memory.
+  hasGpuLimit:
+    type: boolean
+    x-go-pointer: true
+    description: A GPU limit is set, including zero. Use when CPU quota is disabled.
+  hasNonDefaultRank:
+    type: boolean
+    x-go-pointer: true
+    description: A rank recognized by the scheduler differs from the default rank.

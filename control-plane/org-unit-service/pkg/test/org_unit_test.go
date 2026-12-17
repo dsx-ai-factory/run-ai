@@ -16,6 +16,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/departments"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/projects"
 	v1 "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/v1"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"k8s.io/utils/ptr"
@@ -450,6 +451,56 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				_, _ = departmentApiService.DeleteDepartment(ctx, id)
 			}
 			departmentIds = []string{}
+		})
+
+		It("summarizes GPU resources independently of hidden CPU and memory values", func() {
+			db := runaidb.DB().Actual()
+			pool := uuid.NewString()
+			DeferCleanup(func() {
+				Expect(db.Exec("DELETE FROM resources WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			})
+			for _, unit := range []struct{ table, id string }{
+				{"project", projQuotaNoRank_np2RankAndQuota.Id},
+				{"department", depQuotaNoRank_np2NoQuotaNoRank.Id},
+			} {
+				result := db.Exec(`INSERT INTO resources (id,node_pool_id,node_pool_name,org_unit_data_id,gpu_deserved,gpu_limit,cpu_deserved)
+ SELECT ?, ?, 'legacy', org_unit_data_id, 0, -1, 0 FROM `+unit.table+` WHERE id = ? AND tenant_id = ?`, uuid.New(), pool, unit.id, TestTenant)
+				Expect(result.Error).To(Succeed())
+				Expect(result.RowsAffected).To(Equal(int64(1)))
+			}
+			summary := func() *api.NodePoolSchedulingSummary {
+				GinkgoHelper()
+				res, err := orgUnitApiService.OrgsNodePoolSummary(ctx, pool, api.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				body := res.Body.(api.OrgsNodePoolSummary200Response)
+				Expect(body.OrgUnitsNodepoolSummary).To(Equal([]api.OrgUnitsNodepoolSummaryInner{}))
+				Expect(body.Scheduling).NotTo(BeNil())
+				return body.Scheduling
+			}
+			want := &api.NodePoolSchedulingSummary{
+				HasQuota: ptr.To(true), HasGpuQuota: ptr.To(false),
+				HasLimit: ptr.To(false), HasGpuLimit: ptr.To(false), HasNonDefaultRank: ptr.To(false),
+			}
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec("UPDATE resources SET priority='Critical', cpu_limit=2000, memory_limit=10 WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasLimit = ptr.To(true)
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec(`UPDATE resources SET gpu_deserved=-1, gpu_limit=0 WHERE node_pool_id = ?
+                AND org_unit_data_id IN (SELECT org_unit_data_id FROM project)`, pool).Error).To(Succeed())
+			Expect(db.Exec(`UPDATE resources SET priority='Low' WHERE node_pool_id = ?
+                AND org_unit_data_id IN (SELECT org_unit_data_id FROM department)`, pool).Error).To(Succeed())
+			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(true), ptr.To(true), ptr.To(true)
+			Expect(summary()).To(Equal(want))
+			Expect(db.Exec("UPDATE resources SET gpu_deserved=0, gpu_limit=NULL, priority='MediumLow' WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(false), ptr.To(false), ptr.To(false)
+			Expect(summary()).To(Equal(want))
+			var preserved int64
+			Expect(db.Table("resources").Where("node_pool_id = ? AND cpu_limit=2000 AND memory_limit=10", pool).Count(&preserved).Error).To(Succeed())
+			Expect(preserved).To(Equal(int64(2)))
+			Expect(db.Exec("UPDATE resources SET deleted_at=now() WHERE node_pool_id = ?", pool).Error).To(Succeed())
+			want.HasQuota, want.HasLimit = ptr.To(false), ptr.To(false)
+			Expect(summary()).To(Equal(want))
 		})
 
 		It("test nodepool hasQuota summary", func() {
@@ -1618,6 +1669,77 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(err).To(BeNil())
 				Expect(resP.Code).To(Equal(http.StatusBadRequest))
 				Expect(resP.Body.(api.Error).Message).To(ContainSubstring("ranks is not enabled on nodepool id <2>"))
+			})
+
+			It("edits legacy Custom projects and departments without losing hidden CPU and memory limits", func() {
+				resources := []api.ResourcesNullable{CreateNodePoolApiResources(false, fmt.Sprint(defaultNodePoolId), "default"), CreateNodePoolApiResourcesNoQuota("2", "pool2")}
+				depReq := getDepartmentCreateRequest(createDepartmentName(), clusterId2)
+				depReq.Resources = resources
+				depRes, err := departmentApiService2.CreateDepartment(ctx, depReq)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(depRes.Code).To(Equal(http.StatusCreated))
+				depID := depRes.Body.(api.Department).Id
+				depIds = append(depIds, depID)
+				projReq := getProjectCreateRequest(createProjectName(), "", defaultDepId, clusterId2)
+				projReq.Resources = resources
+				projRes, err := projectApiService2.CreateProject(ctx, projReq)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(projRes.Code).To(Equal(http.StatusCreated))
+				projID := projRes.Body.(api.Project).Id
+				projIds = append(projIds, projID)
+				db := runaidb.DB().Actual()
+				const hiddenRows = `node_pool_id = '2' AND org_unit_data_id IN (
+					SELECT org_unit_data_id FROM project WHERE id = ? AND tenant_id = ?
+					UNION ALL
+					SELECT org_unit_data_id FROM department WHERE id = ? AND tenant_id = ?
+				)`
+				args := []any{projID, TestTenant, depID, TestTenant}
+				result := db.Exec("UPDATE resources SET cpu_limit=2000, memory_limit=10 WHERE "+hiddenRows, args...)
+				Expect(result.Error).To(Succeed())
+				Expect(result.RowsAffected).To(Equal(int64(2)))
+				depRes, err = departmentApiService2.GetDepartment(ctx, depID)
+				Expect(err).NotTo(HaveOccurred())
+				projRes, err = projectApiService2.GetProject(ctx, projID)
+				Expect(err).NotTo(HaveOccurred())
+				dep := getDepartmentUpdateRequest(depRes.Body.(api.Department))
+				proj := getProjectUpdateRequest(projRes.Body.(api.Project))
+				for _, rows := range [][]api.ResourcesNullable{dep.Resources, proj.Resources} {
+					for _, r := range rows {
+						if r.NodePool.Id == "2" {
+							Expect(r.Cpu).To(BeNil())
+							Expect(r.Memory).To(BeNil())
+						}
+					}
+				}
+				for _, tc := range []struct {
+					weight *float64
+					cpu    *api.ResourcesCpu
+					status int
+				}{
+					{nil, &api.ResourcesCpu{Limit: ptr.To(2000.0)}, http.StatusBadRequest},
+					{ptr.To(2.0), nil, http.StatusBadRequest},
+					{nil, nil, http.StatusOK},
+					{ptr.To(0.0), nil, http.StatusOK},
+					{ptr.To(0.01), nil, http.StatusOK},
+				} {
+					for _, rows := range [][]api.ResourcesNullable{dep.Resources, proj.Resources} {
+						for i := range rows {
+							if rows[i].NodePool.Id == "2" {
+								rows[i].Gpu.OverQuotaWeight = tc.weight
+								rows[i].Cpu = tc.cpu
+							}
+						}
+					}
+					depRes, err = departmentApiService2.UpdateDepartment(ctx, depID, dep)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(depRes.Code).To(Equal(tc.status), fmt.Sprint(depRes.Body))
+					projRes, err = projectApiService2.UpdateProject(ctx, projID, proj)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(projRes.Code).To(Equal(tc.status), fmt.Sprint(projRes.Body))
+					var preserved int64
+					Expect(db.Table("resources").Where(hiddenRows, args...).Where("cpu_limit=2000 AND memory_limit=10").Count(&preserved).Error).To(Succeed())
+					Expect(preserved).To(Equal(int64(2)))
+				}
 			})
 
 			It("update returns errors when quota/ranks are disabled on pool2", func() {

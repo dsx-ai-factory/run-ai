@@ -4,10 +4,12 @@ go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service v0.0.0
+	github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
 	github.com/google/uuid v1.6.0
 	github.com/lib/pq v1.12.3
@@ -52,7 +54,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38 // indirect
