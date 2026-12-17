@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"testing"
 	"time"
 
 	backendclient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/backend-client"
@@ -18,9 +20,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/controllers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/handlers"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/test/fakecachedclient"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/ghttp"
+	"github.com/stretchr/testify/require"
 	resourcev1 "k8s.io/api/resource/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clientgocache "k8s.io/client-go/tools/cache"
@@ -29,7 +30,227 @@ import (
 	fakerunaiclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-const nvidiaDraDriver = "gpu.nvidia.com"
+const (
+	nvidiaDraDriver = "gpu.nvidia.com"
+
+	resourceSliceTestGpuNode      = "gpu-node-1"
+	resourceSliceTestOtherGpuNode = "gpu-node-2"
+	resourceSliceTestExcludedNode = "excluded-node"
+)
+
+var (
+	server *ghttp.Server
+	puts   sync.Map
+)
+
+func TestResourceSliceControllerResyncsNodeWhenGpuSliceIsCreated(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	before := nodePuts(resourceSliceTestGpuNode)
+
+	require.NoError(t, fakeCachedClient.Create(ctx, buildResourceSlice("slice-1", nvidiaDraDriver, resourceSliceTestGpuNode)))
+
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > before
+	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerResyncsNodeWhenGpuSliceIsUpdated(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	slice := buildResourceSlice("slice-1", nvidiaDraDriver, resourceSliceTestGpuNode)
+	require.NoError(t, fakeCachedClient.Create(ctx, slice))
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > 0
+	}, 5*time.Second, 50*time.Millisecond)
+	time.Sleep(time.Second)
+	before := nodePuts(resourceSliceTestGpuNode)
+
+	slice.Spec.Devices = append(slice.Spec.Devices, resourcev1.Device{Name: "gpu-1"})
+	require.NoError(t, fakeCachedClient.Update(ctx, slice))
+
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > before
+	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerResyncsNodeWhenGpuSliceIsDeleted(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	slice := buildResourceSlice("slice-1", nvidiaDraDriver, resourceSliceTestGpuNode)
+	require.NoError(t, fakeCachedClient.Create(ctx, slice))
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > 0
+	}, 5*time.Second, 50*time.Millisecond)
+	time.Sleep(time.Second)
+	before := nodePuts(resourceSliceTestGpuNode)
+
+	require.NoError(t, fakeCachedClient.Delete(ctx, slice))
+
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > before
+	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerResyncsEveryNodeOfPerDeviceNodeSelectionSlice(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	slice := buildResourceSlice("shared", nvidiaDraDriver, resourceSliceTestGpuNode)
+	slice.Spec.NodeName = nil
+	slice.Spec.PerDeviceNodeSelection = ptr.To(true)
+	slice.Spec.Devices = []resourcev1.Device{
+		{Name: "gpu-0", NodeName: ptr.To(resourceSliceTestGpuNode)},
+		{Name: "gpu-1", NodeName: ptr.To(resourceSliceTestOtherGpuNode)},
+	}
+	beforeFirst, beforeSecond := nodePuts(resourceSliceTestGpuNode), nodePuts(resourceSliceTestOtherGpuNode)
+
+	require.NoError(t, fakeCachedClient.Create(ctx, slice))
+
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) > beforeFirst
+	}, 5*time.Second, 50*time.Millisecond)
+	require.Eventually(t, func() bool {
+		return nodePuts(resourceSliceTestOtherGpuNode) > beforeSecond
+	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerIgnoresSlicesOfOtherDraDrivers(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	before := nodePuts(resourceSliceTestGpuNode)
+
+	require.NoError(t, fakeCachedClient.Create(ctx, buildResourceSlice("other", "example.com", resourceSliceTestGpuNode)))
+
+	require.Never(t, func() bool {
+		return nodePuts(resourceSliceTestGpuNode) != before
+	}, 2*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerIgnoresSlicesOfExcludedNodes(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+	before := nodePuts(resourceSliceTestExcludedNode)
+
+	require.NoError(t, fakeCachedClient.Create(ctx, buildResourceSlice("excluded", nvidiaDraDriver, resourceSliceTestExcludedNode)))
+
+	require.Never(t, func() bool {
+		return nodePuts(resourceSliceTestExcludedNode) != before
+	}, 2*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerIgnoresSlicesOfNodesThatNoLongerExist(t *testing.T) {
+	ctx, fakeCachedClient := setupResourceSliceTestEnv(t)
+
+	require.NoError(t, fakeCachedClient.Create(ctx, buildResourceSlice("gone", nvidiaDraDriver, "deleted-node")))
+
+	time.Sleep(2 * time.Second)
+	for _, request := range server.ReceivedRequests() {
+		require.False(t, strings.Contains(request.URL.Path, "deleted-node"))
+	}
+}
+
+func TestResourceSliceControllerStartsWithoutResourceSliceInformer(t *testing.T) {
+	cachedClient := &noResourceSliceCachedClient{
+		CachedClient: fakecachedclient.NewFakeCachedClient(fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme())),
+	}
+
+	require.NotPanics(t, func() {
+		controllers.AddResourceSliceHandlerToCache(cachedClient, nil)
+	})
+}
+
+func TestResourceSliceControllerListsResourceSliceAsOptionalInformerType(t *testing.T) {
+	require.Contains(t, cachedclient.AllSupportedTypes, cachedclient.ResourceSliceType)
+}
+
+func TestResourceSliceControllerEventsResyncsBothOldAndNewNodeOnMove(t *testing.T) {
+	informer, recorder := setupResourceSliceEventsTestEnv(t)
+
+	informer.handler.OnUpdate(buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-1"), buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-2"))
+
+	require.Eventually(t, func() bool {
+		return recorder.resynced("gpu-node-1") && recorder.resynced("gpu-node-2")
+	}, 5*time.Second, 50*time.Millisecond)
+	require.False(t, recorder.resynced("gpu-node-3"))
+}
+
+func TestResourceSliceControllerEventsResyncsNodeOnTombstoneDelete(t *testing.T) {
+	informer, recorder := setupResourceSliceEventsTestEnv(t)
+
+	informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-3")})
+
+	require.Eventually(t, func() bool {
+		return recorder.resynced("gpu-node-3")
+	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerEventsIgnoresTombstoneOfOtherDraDriver(t *testing.T) {
+	informer, recorder := setupResourceSliceEventsTestEnv(t)
+
+	informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: buildResourceSlice("slice", "example.com", "gpu-node-3")})
+
+	require.Never(t, func() bool {
+		return recorder.resynced("gpu-node-3")
+	}, time.Second, 50*time.Millisecond)
+}
+
+func TestResourceSliceControllerEventsIgnoresTombstoneWithNoSlice(t *testing.T) {
+	informer, recorder := setupResourceSliceEventsTestEnv(t)
+
+	informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: BuildNode("gpu-node-3")})
+
+	require.Never(t, func() bool {
+		return recorder.resynced("gpu-node-3")
+	}, time.Second, 50*time.Millisecond)
+}
+
+func setupResourceSliceTestEnv(t *testing.T) (context.Context, cachedclient.CachedClient) {
+	MockEnv(t)
+
+	puts = sync.Map{}
+	server = CreateBasicRunaiBackend()
+	t.Cleanup(server.Close)
+	server.AllowUnhandledRequests = true
+
+	server.RouteToHandler(http.MethodPost, fmt.Sprintf("/api/v1/clusters/%s/nodes/sync", ClusterIdForTests), ghttp.RespondWith(http.StatusNoContent, "ok"))
+	server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/gpu-node-1", ClusterIdForTests), nodePutRecorder(&puts, resourceSliceTestGpuNode))
+	server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/gpu-node-2", ClusterIdForTests), nodePutRecorder(&puts, resourceSliceTestOtherGpuNode))
+	server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/excluded-node", ClusterIdForTests), nodePutRecorder(&puts, resourceSliceTestExcludedNode))
+
+	builder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
+		WithObjects(BuildNode(resourceSliceTestGpuNode), BuildNode(resourceSliceTestOtherGpuNode), BuildExcludedNode(resourceSliceTestExcludedNode))
+	fakeCachedClient := fakecachedclient.NewFakeCachedClient(builder)
+
+	backendClient := backendclient.NewBackendClient(server.URL(), nil)
+	nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient)
+	nodeController := controllers.AddNodeHandlerToCache(backendClient, fakeCachedClient, nodeHandler)
+	controllers.AddResourceSliceHandlerToCache(fakeCachedClient, nodeController)
+
+	ctx, cancel := context.WithCancel(context.TODO())
+	stopper := make(chan struct{})
+	go backendClient.StartSendingLivenessPeriodically(stopper)
+	fakeCachedClient.Start(ctx, stopper)
+	t.Cleanup(func() {
+		close(stopper)
+		cancel()
+	})
+	// Let the startup sync and the informers' first events settle, so a PUT seen later is ours.
+	time.Sleep(2 * time.Second)
+
+	return ctx, fakeCachedClient
+}
+
+func setupResourceSliceEventsTestEnv(t *testing.T) (*handlerCapturingInformer, *resyncRecorder) {
+	MockEnv(t)
+
+	builder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
+		WithObjects(BuildNode("gpu-node-1"), BuildNode("gpu-node-2"), BuildNode("gpu-node-3"))
+	informer := &handlerCapturingInformer{}
+	cachedClient := &sliceEventsCachedClient{CachedClient: fakecachedclient.NewFakeCachedClient(builder), informer: informer}
+
+	recorder := &resyncRecorder{}
+	nodeController := cachedclient.NewRateLimitedController(cachedclient.NodeRL, recorder)
+	nodeController.Run()
+	t.Cleanup(nodeController.ShutDown)
+
+	controllers.AddResourceSliceHandlerToCache(cachedClient, nodeController)
+
+	return informer, recorder
+}
 
 // A cached client of a cluster that does not serve resource.k8s.io/v1: it has no ResourceSlice informer.
 type noResourceSliceCachedClient struct {
@@ -60,158 +281,18 @@ func buildResourceSlice(name, driver, nodeName string) *resourcev1.ResourceSlice
 	}
 }
 
-var _ = Describe("ResourceSlice controller", Serial, func() {
-	const (
-		gpuNode      = "gpu-node-1"
-		otherGpuNode = "gpu-node-2"
-		excluded     = "excluded-node"
-	)
-
-	var (
-		server           *ghttp.Server
-		fakeCachedClient cachedclient.CachedClient
-		ctx              context.Context
-		cancel           context.CancelFunc
-		stopper          chan struct{}
-
-		putsMutex sync.Mutex
-		puts      map[string]int
-	)
-
-	nodePuts := func(nodeName string) int {
-		putsMutex.Lock()
-		defer putsMutex.Unlock()
-		return puts[nodeName]
+func nodePuts(nodeName string) int {
+	if count, ok := puts.Load(nodeName); ok {
+		return int(count.(*atomic.Int64).Load())
 	}
+	return 0
+}
 
-	BeforeEach(func() {
-		puts = map[string]int{}
-		server = CreateBasicRunaiBackend()
-		DeferCleanup(server.Close)
-		server.AllowUnhandledRequests = true
-
-		server.RouteToHandler(http.MethodPost, fmt.Sprintf("/api/v1/clusters/%s/nodes/sync", ClusterIdForTests),
-			ghttp.RespondWith(http.StatusNoContent, "ok"))
-		server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/gpu-node-1", ClusterIdForTests), nodePutRecorder(&putsMutex, puts, gpuNode))
-		server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/gpu-node-2", ClusterIdForTests), nodePutRecorder(&putsMutex, puts, otherGpuNode))
-		server.RouteToHandler(http.MethodPut, fmt.Sprintf("/api/v1/clusters/%s/nodes/excluded-node", ClusterIdForTests), nodePutRecorder(&putsMutex, puts, excluded))
-
-		builder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
-			WithObjects(BuildNode(gpuNode), BuildNode(otherGpuNode), BuildExcludedNode(excluded))
-		fakeCachedClient = fakecachedclient.NewFakeCachedClient(builder)
-
-		backendClient := backendclient.NewBackendClient(server.URL(), nil)
-		nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient)
-		nodeController := controllers.AddNodeHandlerToCache(backendClient, fakeCachedClient, nodeHandler)
-		controllers.AddResourceSliceHandlerToCache(fakeCachedClient, nodeController)
-
-		ctx, cancel = context.WithCancel(context.TODO())
-		stopper = make(chan struct{})
-		go backendClient.StartSendingLivenessPeriodically(stopper)
-		fakeCachedClient.Start(ctx, stopper)
-		DeferCleanup(func() {
-			close(stopper)
-			cancel()
-		})
-		// Let the startup sync and the informers' first events settle, so a PUT seen later is ours.
-		time.Sleep(2 * time.Second)
-	})
-
-	It("resyncs the node when a GPU slice is created", func() {
-		before := nodePuts(gpuNode)
-
-		Expect(fakeCachedClient.Create(ctx, buildResourceSlice("slice-1", nvidiaDraDriver, gpuNode))).To(Succeed())
-
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", before))
-	})
-
-	It("resyncs the node when a GPU slice is updated", func() {
-		slice := buildResourceSlice("slice-1", nvidiaDraDriver, gpuNode)
-		Expect(fakeCachedClient.Create(ctx, slice)).To(Succeed())
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", 0))
-		time.Sleep(time.Second)
-		before := nodePuts(gpuNode)
-
-		slice.Spec.Devices = append(slice.Spec.Devices, resourcev1.Device{Name: "gpu-1"})
-		Expect(fakeCachedClient.Update(ctx, slice)).To(Succeed())
-
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", before))
-	})
-
-	It("resyncs the node when a GPU slice is deleted", func() {
-		slice := buildResourceSlice("slice-1", nvidiaDraDriver, gpuNode)
-		Expect(fakeCachedClient.Create(ctx, slice)).To(Succeed())
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", 0))
-		time.Sleep(time.Second)
-		before := nodePuts(gpuNode)
-
-		Expect(fakeCachedClient.Delete(ctx, slice)).To(Succeed())
-
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", before))
-	})
-
-	It("resyncs every node of a slice that selects nodes per device", func() {
-		slice := buildResourceSlice("shared", nvidiaDraDriver, gpuNode)
-		slice.Spec.NodeName = nil
-		slice.Spec.PerDeviceNodeSelection = ptr.To(true)
-		slice.Spec.Devices = []resourcev1.Device{
-			{Name: "gpu-0", NodeName: ptr.To(gpuNode)},
-			{Name: "gpu-1", NodeName: ptr.To(otherGpuNode)},
-		}
-		beforeFirst, beforeSecond := nodePuts(gpuNode), nodePuts(otherGpuNode)
-
-		Expect(fakeCachedClient.Create(ctx, slice)).To(Succeed())
-
-		Eventually(func() int { return nodePuts(gpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", beforeFirst))
-		Eventually(func() int { return nodePuts(otherGpuNode) }).WithTimeout(5 * time.Second).Should(BeNumerically(">", beforeSecond))
-	})
-
-	It("ignores slices of other DRA drivers", func() {
-		before := nodePuts(gpuNode)
-
-		Expect(fakeCachedClient.Create(ctx, buildResourceSlice("other", "example.com", gpuNode))).To(Succeed())
-
-		Consistently(func() int { return nodePuts(gpuNode) }).WithTimeout(2 * time.Second).Should(Equal(before))
-	})
-
-	It("ignores slices of nodes excluded from the cluster", func() {
-		before := nodePuts(excluded)
-
-		Expect(fakeCachedClient.Create(ctx, buildResourceSlice("excluded", nvidiaDraDriver, excluded))).To(Succeed())
-
-		Consistently(func() int { return nodePuts(excluded) }).WithTimeout(2 * time.Second).Should(Equal(before))
-	})
-
-	It("ignores slices of nodes that no longer exist", func() {
-		Expect(fakeCachedClient.Create(ctx, buildResourceSlice("gone", nvidiaDraDriver, "deleted-node"))).To(Succeed())
-
-		time.Sleep(2 * time.Second)
-		for _, request := range server.ReceivedRequests() {
-			Expect(strings.Contains(request.URL.Path, "deleted-node")).To(BeFalse())
-		}
-	})
-})
-
-var _ = Describe("ResourceSlice controller on a cluster without the DRA API", func() {
-	It("starts without a ResourceSlice informer", func() {
-		cachedClient := &noResourceSliceCachedClient{
-			CachedClient: fakecachedclient.NewFakeCachedClient(fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme())),
-		}
-
-		Expect(func() { controllers.AddResourceSliceHandlerToCache(cachedClient, nil) }).ToNot(Panic())
-	})
-
-	It("lists ResourceSlice as an optional informer type", func() {
-		Expect(cachedclient.AllSupportedTypes).To(ContainElement(cachedclient.ResourceSliceType))
-	})
-})
-
-func nodePutRecorder(mutex *sync.Mutex, puts map[string]int, nodeName string) http.HandlerFunc {
+func nodePutRecorder(puts *sync.Map, nodeName string) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		ghttp.RespondWith(http.StatusNoContent, "ok")(writer, request)
-		mutex.Lock()
-		defer mutex.Unlock()
-		puts[nodeName]++
+		count, _ := puts.LoadOrStore(nodeName, &atomic.Int64{})
+		count.(*atomic.Int64).Add(1)
 	}
 }
 
@@ -243,66 +324,15 @@ func (c *sliceEventsCachedClient) GetInformer(objectType cachedclient.SupportedT
 
 // resyncRecorder stands for the node handler: it records the nodes the controller asked to resync.
 type resyncRecorder struct {
-	mutex sync.Mutex
-	nodes map[string]bool
+	nodes sync.Map
 }
 
 func (recorder *resyncRecorder) HandleUpdateItem(key client.ObjectKey) error {
-	recorder.mutex.Lock()
-	defer recorder.mutex.Unlock()
-	recorder.nodes[key.Name] = true
+	recorder.nodes.Store(key.Name, true)
 	return nil
 }
 
 func (recorder *resyncRecorder) resynced(nodeName string) bool {
-	recorder.mutex.Lock()
-	defer recorder.mutex.Unlock()
-	return recorder.nodes[nodeName]
+	_, ok := recorder.nodes.Load(nodeName)
+	return ok
 }
-
-var _ = Describe("ResourceSlice controller events", Serial, func() {
-	var (
-		informer *handlerCapturingInformer
-		recorder *resyncRecorder
-	)
-
-	BeforeEach(func() {
-		builder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
-			WithObjects(BuildNode("gpu-node-1"), BuildNode("gpu-node-2"), BuildNode("gpu-node-3"))
-		informer = &handlerCapturingInformer{}
-		cachedClient := &sliceEventsCachedClient{CachedClient: fakecachedclient.NewFakeCachedClient(builder), informer: informer}
-
-		recorder = &resyncRecorder{nodes: map[string]bool{}}
-		nodeController := cachedclient.NewRateLimitedController(cachedclient.NodeRL, recorder)
-		nodeController.Run()
-		DeferCleanup(nodeController.ShutDown)
-
-		controllers.AddResourceSliceHandlerToCache(cachedClient, nodeController)
-	})
-
-	It("resyncs both the old and the new node when a slice moves from one to the other", func() {
-		informer.handler.OnUpdate(buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-1"), buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-2"))
-
-		Eventually(func() bool { return recorder.resynced("gpu-node-1") && recorder.resynced("gpu-node-2") }).
-			WithTimeout(5 * time.Second).Should(BeTrue())
-		Expect(recorder.resynced("gpu-node-3")).To(BeFalse())
-	})
-
-	It("resyncs the node of a slice whose deletion the informer missed, which arrives as a tombstone", func() {
-		informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: buildResourceSlice("slice", nvidiaDraDriver, "gpu-node-3")})
-
-		Eventually(func() bool { return recorder.resynced("gpu-node-3") }).WithTimeout(5 * time.Second).Should(BeTrue())
-	})
-
-	It("ignores a tombstone of a slice of another DRA driver", func() {
-		informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: buildResourceSlice("slice", "example.com", "gpu-node-3")})
-
-		Consistently(func() bool { return recorder.resynced("gpu-node-3") }).WithTimeout(time.Second).Should(BeFalse())
-	})
-
-	It("ignores a tombstone that holds no slice", func() {
-		informer.handler.OnDelete(clientgocache.DeletedFinalStateUnknown{Key: "slice", Obj: BuildNode("gpu-node-3")})
-
-		Consistently(func() bool { return recorder.resynced("gpu-node-3") }).WithTimeout(time.Second).Should(BeFalse())
-	})
-})
