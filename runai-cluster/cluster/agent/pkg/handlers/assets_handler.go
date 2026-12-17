@@ -189,9 +189,13 @@ func (ah *AssetsHandler) MetricLabel() string {
 	return ah.metricLabel
 }
 
+// processAssetsConcurrently splits the batch across worker goroutines and
+// returns once every worker has recorded its error and written its entries of
+// the sync report, which is sent to the control plane on the next poll.
 func (ah *AssetsHandler) processAssetsConcurrently(numUpdates int, numWorkers int, updates *AssetsUpdateFromBackend) error {
 	var wg sync.WaitGroup
 	var err error
+	var errMu sync.Mutex
 
 	syncReport, _ := syncReportPerAssetType.Load(ah.assetGroup)
 
@@ -221,9 +225,18 @@ func (ah *AssetsHandler) processAssetsConcurrently(numUpdates int, numWorkers in
 
 		log.Debug().Msgf("Worker %d: start processing, start: %v, end: %v", i, start, end)
 		go func() {
-			perAssetError, innerErr := ah.ProcessAssets(updates.Assets[start:end], &wg)
+			// wg.Done is deferred here (and not inside ProcessAssets) so that wg.Wait
+			// only returns after this worker has appended its error and written its
+			// report entries. Otherwise the caller could return err before it is set,
+			// send an incomplete report, or reallocate syncReport.theReport.Updates
+			// while this goroutine still writes to it (index out of range).
+			defer wg.Done()
+
+			perAssetError, innerErr := ah.ProcessAssets(updates.Assets[start:end])
 			if innerErr != nil {
+				errMu.Lock()
 				err = multierror.Append(err, innerErr)
+				errMu.Unlock()
 			}
 
 			for idx := start; idx < end; idx++ {
@@ -244,8 +257,11 @@ func (ah *AssetsHandler) processAssetsConcurrently(numUpdates int, numWorkers in
 	return err
 }
 
-func (ah *AssetsHandler) ProcessAssets(backendAsset []AssetsFromBackend, wg *sync.WaitGroup) ([]error, error) {
-	defer wg.Done()
+// ProcessAssets converts one chunk of backend assets to cluster objects and
+// applies or deletes them. It returns one error slot per asset of the chunk,
+// set when the cluster operation for that asset failed, and the aggregated
+// error of the chunk.
+func (ah *AssetsHandler) ProcessAssets(backendAsset []AssetsFromBackend) ([]error, error) {
 	var err error
 
 	var clusterUpdates clusterUpdatesOfAssets

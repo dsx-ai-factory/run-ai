@@ -10,6 +10,8 @@ package handlers
 import (
 	_ "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/tests/helper"
 
+	"fmt"
+
 	assetsApi "github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
@@ -21,7 +23,8 @@ var _ = Describe("K8sObjectsHandler", func() {
 
 	BeforeEach(func() {
 		// namespaceFor does not touch any client or state on the handler,
-		// so a zero-value handler is enough for this unit.
+		// so a zero-value handler is enough for its specs. Specs that need
+		// kind handlers set them on the handler themselves.
 		handler = &K8sObjectsHandler{}
 	})
 
@@ -95,6 +98,30 @@ var _ = Describe("K8sObjectsHandler", func() {
 			_, err := handler.namespaceFor(update, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("unknown scope"))
+		})
+	})
+
+	Describe("processUpdatesConcurrently", func() {
+		It("returns every worker error and has written the whole sync report when it returns", func() {
+			handler.kindHandlers = map[assetsApi.AssetKind]*CommonHandler{
+				assetsApi.ASSETKIND_RESOURCE_CLAIM_TEMPLATE: {cachedClient: failingListReader{}},
+			}
+
+			updates := &K8sObjectsUpdateFromBackend{Assets: make([]K8sObjectFromBackend, concurrentSyncBatchSize)}
+			for idx := range updates.Assets {
+				updates.Assets[idx] = K8sObjectFromBackend{
+					Meta:        metaWithProject(fmt.Sprintf("rct-%d", idx), 42),
+					UpdateCount: int64(idx + 1),
+				}
+			}
+
+			for round := 0; round < concurrentSyncRounds; round++ {
+				report := newSyncReport(concurrentSyncBatchSize)
+
+				err := handler.processUpdatesConcurrently(concurrentSyncBatchSize, maxNumAssetWorkers, updates, report)
+
+				expectWholeBatchReported(err, report, maxNumAssetWorkers)
+			}
 		})
 	})
 })
