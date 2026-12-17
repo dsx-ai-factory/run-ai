@@ -129,6 +129,6 @@ spec:
 
 ### Viewing Template Usage
 
-To list the workloads whose pods reference a template, use the [List the workloads using a resource claim template](api:main-api:GET/api/v1/k8s-objects/resource-claim-templates/{AssetId}/workloads) API. For each workload, the response lists the pods that use the template and the `ResourceClaim` that Kubernetes created for each pod. Only workloads that you are permitted to view are listed.
+To list the workloads whose pods reference a template, use the [List the workloads using a resource claim template](api:main-api:GET/api/v1/k8s-objects/resource-claim-templates/{AssetId}/workloads) API. For each workload, the response lists the pods that use the template and the `ResourceClaim` that Kubernetes created for each pod. To use this API, you need read permission on the resource claim template. The response lists only the workloads in the scope of the template that you have permission to view. If you do not have permission to view workloads, the request is rejected.
 
 To see the claims that one workload uses, use the [Get workload resource claims](api:main-api:GET/api/v1/workloads/{workloadId}/resource-claims) API. The response lists the claims for each pod, and for claims that came from a template, the template name. This covers claims from templates managed by NVIDIA Run:ai, templates you created in the cluster yourself, and claims that you created directly.
