@@ -23,6 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -807,3 +808,15 @@ func (m *mockConflictClient) IsObjectNamespaced(obj runtime.Object) (bool, error
 func (m *mockConflictClient) RESTMapper() meta.RESTMapper {
 	return nil
 }
+
+var _ = Describe("syncCounterAheadOfBackend", func() {
+	It("is true only when the backend's highest update is below the stored counter", func() {
+		// A control plane with a new database restarts its update sequence below the counter.
+		Expect(syncCounterAheadOfBackend("workloads v2", 16, ptr.To[int64](3))).To(BeTrue())
+		Expect(syncCounterAheadOfBackend("workloads v2", 16, ptr.To[int64](16))).To(BeFalse())
+		Expect(syncCounterAheadOfBackend("workloads v2", 16, ptr.To[int64](20))).To(BeFalse())
+		Expect(syncCounterAheadOfBackend("workloads v2", 16, nil)).To(BeFalse())
+		// The backend reports 0 when it cannot read its sequence; that must not reset.
+		Expect(syncCounterAheadOfBackend("workloads v2", 16, ptr.To[int64](0))).To(BeFalse())
+	})
+})
