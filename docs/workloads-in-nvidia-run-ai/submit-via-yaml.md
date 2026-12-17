@@ -136,6 +136,46 @@ The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), 
     For more information, see [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
 9. Click **CREATE WORKLOAD**
 
+## Rolling Updates
+
+After you submit a workload via YAML, you may need to change its configuration without deleting and resubmitting it. Rolling updates allow you to submit changes to an existing workload, so it keeps its identity and history.
+
+To update a workload, select the workload and click **UPDATE**.
+
+### Supported Updates
+
+You can update various aspects of the workload specification, for example:
+
+* **Container image** - Deploy a new version.
+* **Configuration parameters** - Modify command arguments and environment variables.
+* **Compute resources** - Adjust resources to optimize performance.
+* **Replica count** - Adapt to changing workload demands.
+* **Framework-specific fields** - Change any other field in the manifest that the workload type allows to change.
+
+Keep `apiVersion`, `kind`, `metadata.name`, and `metadata.namespace` unchanged. A request that changes the name or namespace is rejected.
+
+### Update Process
+
+1. Go to Workload manager → Workloads.
+2. Select the workload and click **UPDATE**. The YAML editor opens with the latest requested manifest. **Cluster**, **Project**, and **General** are read-only.
+3. Edit the YAML, or click **UPLOAD YAML FILE** to replace it.
+4. Click **UPDATE WORKLOAD**. When the request is accepted, you return to the Workloads table.
+
+When a workload is updated:
+
+* The updated manifest is applied to the workload's resource in the cluster. The resource is not deleted and recreated.
+* How running pods are affected, for example whether they are replaced, depends on the workload type and its controller. Changes that Kubernetes treats as immutable, such as the selector of a Deployment, are rejected.
+* Only one update can be pending at a time. **UPDATE** is disabled while a previous update is pending. If another update becomes pending after you open the editor, the request is rejected and your edits stay in the editor, so you can submit them again.
+* If an update fails, the editor opens with the latest requested manifest, so you can correct the change and submit it again.
+
+<Note>
+
+**Note**
+
+NVIDIA Run:ai submits the updated manifest to the framework running the workload. Whether the framework accepts the change and how it applies it depend on the framework’s capabilities and behavior.
+
+</Note>
+
 ## Managing and Monitoring
 
 After the workload is created, it is added to the [Workloads](workloads.md) table, where it can be managed and monitored.
@@ -192,7 +232,7 @@ To view the available actions, see the [CLI v2 reference](../reference/cli/runai
 
 ## Using API
 
-To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference.
+To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference. To update a workload, use the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API.
 
 ## Troubleshooting
 
