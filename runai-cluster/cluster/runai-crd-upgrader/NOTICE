@@ -31,7 +31,7 @@ Dependencies
 | `github.com/fxamacker/cbor/v2` | v2.10.0 | MIT | https://pkg.go.dev/github.com/fxamacker/cbor/v2@v2.10.0?tab=licenses |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | https://github.com/go-logr/logr/blob/v1.4.4/LICENSE |
 | `github.com/go-openapi/core/json` | v0.0.5 | Apache-2.0 | https://github.com/go-openapi/core/blob/json/v0.0.5/json/LICENSE |
-| `github.com/go-openapi/go-yaml` | v0.0.6 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.6/LICENSE |
+| `github.com/go-openapi/go-yaml` | v0.0.7 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.7/LICENSE |
 | `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/jsonreference` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.4/LICENSE |
 | `github.com/go-openapi/swag` | v0.30.1 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.30.1/LICENSE |
@@ -2149,7 +2149,7 @@ section 4(d) of the Apache License, Version 2.0 requires.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/go-yaml` v0.0.6
+  - `github.com/go-openapi/go-yaml` v0.0.7
 --------------------------------------------------------------------------------
 
 Copyright 2026 go-swagger maintainers
