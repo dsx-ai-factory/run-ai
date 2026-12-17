@@ -44,7 +44,7 @@ NVIDIA Run:ai uses the following third-party components which are managed as Kub
       ```bash
       --set keycloakx.replicas=<NUMBER_OF_REPLICAS>
       ```
-    * Autoscaling, with a minimum of 3 replicas that scales to more on transaction load:
+    * Autoscaling, with a minimum of 3 and a maximum of 10 replicas, scaling up when average CPU use passes 80%:
 
       ```bash
       --set keycloakx.autoscaling.enabled=true
