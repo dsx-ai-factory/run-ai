@@ -22,7 +22,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/versions v1.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities v0.0.0-20260205082336-62820b5e4517
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8-dev.0
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.20
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.6

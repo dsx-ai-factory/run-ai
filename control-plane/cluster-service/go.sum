@@ -88,8 +88,8 @@ github.com/dsx-ai-factory/run-ai/runai-application-packages/versions v1.0.0 h1:x
 github.com/dsx-ai-factory/run-ai/runai-application-packages/versions v1.0.0/go.mod h1:2bS5oDOfQsAZjcs3/9ujNdjF2BoeE3s9uWp9bHlJ2jc=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.8 h1:wfRi0f/HUWqTd7Qe/X+I2nCgmwyGQj08Fry8YRP5OKM=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.8/go.mod h1:a9t6O2GZ7Zp+1flJpcFeHD067Vj4WGvfMV+eCWY/6bw=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8-dev.0 h1:eGZcX/DlEAcWo3UNkcBbTTb1NWLyFBpGFVngzyAVXPc=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8-dev.0/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0 h1:D/mXmXAi7r5Ua9ZD1lfR4OXDzsPw6jl8hu8Ap8atIsg=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0/go.mod h1:PBdD9mpQ7MAAbU4rkHhDxDU8VjKbGpn8RaPfdWEBB04=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.20 h1:usyN+dtsk9tHbta9o+KCszuGnz6JzAWza0uV74WFNCA=
