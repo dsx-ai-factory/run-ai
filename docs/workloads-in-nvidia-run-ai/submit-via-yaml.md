@@ -168,6 +168,14 @@ When a workload is updated:
 * Only one update can be pending at a time. **UPDATE** is disabled while a previous update is pending. If another update becomes pending after you open the editor, the request is rejected and your edits stay in the editor, so you can submit them again.
 * If an update fails, the editor opens with the latest requested manifest, so you can correct the change and submit it again.
 
+<Note>
+
+**Note**
+
+NVIDIA Run:ai submits the updated manifest to the framework running the workload. Whether the framework accepts the change and how it applies it depend on the framework’s capabilities and behavior.
+
+</Note>
+
 ## Managing and Monitoring
 
 After the workload is created, it is added to the [Workloads](workloads.md) table, where it can be managed and monitored.
