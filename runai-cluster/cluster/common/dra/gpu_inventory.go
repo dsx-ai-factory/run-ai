@@ -55,9 +55,9 @@ type NodeGpuInventory struct {
 type NodeGpuInventoryReader struct {
 	draClient *draclient.Client
 
-	// completePoolsWait bounds how long listSlices waits for the rest of a pool's slices, and
-	// completePoolsPollInterval is how often it reads them again meanwhile.
-	completePoolsWait         time.Duration
+	// bounds how long listSlices waits for the rest of a pool's slices, and
+	completePoolsWait time.Duration
+	// how often it reads them again meanwhile.
 	completePoolsPollInterval time.Duration
 }
 
@@ -70,27 +70,20 @@ const (
 // the API version (v1, v1beta2, v1beta1) the same way as for claims.
 func NewNodeGpuInventoryReader(cachedReader client.Reader) *NodeGpuInventoryReader {
 	return &NodeGpuInventoryReader{
-		draClient:                 draclient.New(newCachedKubeClient(cachedReader, nil)),
-		completePoolsWait:         defaultCompletePoolsWait,
-		completePoolsPollInterval: defaultCompletePoolsPollInterval,
+		draClient: draclient.New(newCachedKubeClient(cachedReader, nil)),
 	}
-}
-
-// ListNodeGpuInventories returns the GPU inventory of one node per GPU model, keyed by the device
-// name the driver publishes. It is empty when the node has no full GPU or DRA is not served.
-func (r *NodeGpuInventoryReader) ListNodeGpuInventories(ctx context.Context, nodeName string) (map[string]NodeGpuInventory, error) {
-	slices, err := r.listSlices(ctx, nodeName)
-	if err != nil {
-		return nil, err
-	}
-	return NodeGpuInventories(slices, nodeName), nil
 }
 
 // GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
 // name order, so the same node gives the same list every time. It is empty when the node has no
 // full GPU or DRA is not served.
 func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
-	models, err := r.ListNodeGpuInventories(ctx, nodeName)
+	resourceSlices, err := r.listResourceSlices(ctx, nodeName)
+	if err != nil {
+		return nil, err
+	}
+
+	models, err := nodeGpuInventories(resourceSlices, nodeName), nil
 	if err != nil {
 		return nil, err
 	}
@@ -100,10 +93,10 @@ func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeNa
 	return inventories, nil
 }
 
-func (r *NodeGpuInventoryReader) listSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
-	deadline := time.Now().Add(r.completePoolsWait)
+func (r *NodeGpuInventoryReader) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
+	deadline := time.After(r.completePoolsWait)
 	for {
-		slices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
+		resourceSlices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
 		if err != nil {
 			if meta.IsNoMatchError(err) || apierrors.IsNotFound(err) {
 				// No resource.k8s.io version is served (DRA is off), so there is no inventory to report.
@@ -112,74 +105,71 @@ func (r *NodeGpuInventoryReader) listSlices(ctx context.Context, nodeName string
 			return nil, fmt.Errorf("list ResourceSlices: %w", err)
 		}
 
-		incomplete := incompletePools(slices.Items, nodeName)
+		incomplete := incompletePools(resourceSlices.Items, nodeName)
 		if len(incomplete) == 0 {
-			return slices.Items, nil
-		}
-		if !time.Now().Before(deadline) {
-			return nil, fmt.Errorf("the ResourceSlices of pools %v are still incomplete after %s: not all slices of their latest generation were received",
-				incomplete, r.completePoolsWait)
+			return resourceSlices.Items, nil
 		}
 
 		select {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("wait for the ResourceSlices of pools %v to be complete: %w", incomplete, ctx.Err())
+		case <-deadline:
+			return nil, fmt.Errorf("the ResourceSlices of pools %v are still incomplete after %s: not all slices of their latest generation were received", incomplete, r.completePoolsWait)
 		case <-time.After(r.completePoolsPollInterval):
 		}
 	}
 }
 
-func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
-	type generation struct {
-		number             int64
-		received, expected int64
-	}
-	pools := map[string]*generation{}
-
-	relevant := map[string]bool{}
-	for _, slice := range slices {
-		if slice.Spec.Driver != nvidiaGpuDeviceClassName {
-			continue
-		}
-		// A pool that selects nodes per device can hold the node's devices in a slice that was not
-		// received yet, so until it is complete it can describe any node. Only a pool proven to belong
-		// to other nodes is left out.
-		if describesNode(slice, nodeName) || ptr.Deref(slice.Spec.PerDeviceNodeSelection, false) {
-			relevant[slice.Spec.Pool.Name] = true
-		}
-	}
-
-	for _, slice := range slices {
-		if !relevant[slice.Spec.Pool.Name] {
-			continue
-		}
-		pool := slice.Spec.Pool
-		latest := pools[pool.Name]
-		switch {
-		case latest == nil || pool.Generation > latest.number:
-			pools[pool.Name] = &generation{number: pool.Generation, received: 1, expected: pool.ResourceSliceCount}
-		case pool.Generation == latest.number:
-			latest.received++
-			latest.expected = max(latest.expected, pool.ResourceSliceCount)
-		}
-	}
-
-	var incomplete []string
-	for name, latest := range pools {
-		if latest.received < latest.expected {
-			incomplete = append(incomplete, name)
-		}
-	}
-	sort.Strings(incomplete)
-	return incomplete
-}
-
-func NodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
+func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
 	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
 		return inventories
 	}
 	return map[string]NodeGpuInventory{}
+}
+
+func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
+	type poolState struct {
+		generation         int64
+		received, expected int64
+		relevant           bool
+	}
+	pools := map[string]*poolState{}
+
+	for _, slice := range slices {
+		if slice.Spec.Driver != nvidiaGpuDeviceClassName {
+			continue
+		}
+		pool := slice.Spec.Pool
+		state := pools[pool.Name]
+		switch {
+		case state == nil:
+			state = &poolState{generation: pool.Generation, received: 1, expected: pool.ResourceSliceCount}
+			pools[pool.Name] = state
+		case pool.Generation > state.generation:
+			state.generation = pool.Generation
+			state.received = 1
+			state.expected = pool.ResourceSliceCount
+		case pool.Generation == state.generation:
+			state.received++
+			state.expected = max(state.expected, pool.ResourceSliceCount)
+		}
+		// A pool that selects nodes per device can hold the node's devices in a slice that was not
+		// received yet, so until it is complete it can describe any node. Only a pool proven to belong
+		// to other nodes is left out.
+		if describesNode(slice, nodeName) || ptr.Deref(slice.Spec.PerDeviceNodeSelection, false) {
+			state.relevant = true
+		}
+	}
+
+	var incomplete []string
+	for name, state := range pools {
+		if state.relevant && state.received < state.expected {
+			incomplete = append(incomplete, name)
+		}
+	}
+	sort.Strings(incomplete)
+	return incomplete
 }
 
 func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
