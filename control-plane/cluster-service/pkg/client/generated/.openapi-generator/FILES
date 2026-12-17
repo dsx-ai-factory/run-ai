@@ -35,6 +35,7 @@ docs/ClusterFullConfigData.md
 docs/ClusterHistory.md
 docs/ClusterInfoSyncRequest.md
 docs/ClusterInstallationInfoResponse.md
+docs/ClusterInstallationTypeEnum.md
 docs/ClusterLivenessSyncRequest.md
 docs/ClusterNotification.md
 docs/ClusterReportedConfig.md
@@ -199,6 +200,7 @@ model_cluster_full_config_data.go
 model_cluster_history.go
 model_cluster_info_sync_request.go
 model_cluster_installation_info_response.go
+model_cluster_installation_type_enum.go
 model_cluster_liveness_sync_request.go
 model_cluster_notification.go
 model_cluster_reported_config.go
