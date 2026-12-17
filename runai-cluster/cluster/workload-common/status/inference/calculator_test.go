@@ -422,6 +422,13 @@ func TestCalculateCrashWordingRequiresRepeatedExits(t *testing.T) {
 	}
 	oomKilled := &corev1.ContainerStateTerminated{ExitCode: 137, Reason: "OOMKilled"}
 	backOff := corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}
+	// Kubelet sorts statuses by name, so queue-proxy precedes user-container.
+	sidecarRestartedOnce := restartedPod(8, backOff, oomKilled)
+	sidecarRestartedOnce.Status.ContainerStatuses = append([]corev1.ContainerStatus{{
+		Name: "queue-proxy", RestartCount: 1, State: running,
+	}}, sidecarRestartedOnce.Status.ContainerStatuses...)
+	currentlyTerminated := restartedPod(2, corev1.ContainerState{Terminated: oomKilled},
+		&corev1.ContainerStateTerminated{ExitCode: 0, Reason: "Completed"})
 
 	tests := []struct {
 		name            string
@@ -457,6 +464,27 @@ func TestCalculateCrashWordingRequiresRepeatedExits(t *testing.T) {
 			pods:            []corev1.Pod{restartedPod(3, running, oomKilled)},
 			revisionFailure: diagnostic,
 			wantContains:    []string{"keeps crashing"},
+		},
+		{
+			name:            "single restart yields to the revision diagnostic",
+			pods:            []corev1.Pod{restartedPod(1, running, oomKilled)},
+			revisionFailure: diagnostic,
+			wantExact:       diagnostic,
+		},
+		{
+			name:         "crash loop in a later container wins over a single restart in an earlier one",
+			pods:         []corev1.Pod{sidecarRestartedOnce},
+			wantContains: []string{`"user-container" keeps crashing`},
+		},
+		{
+			name:         "crash loop in a later pod wins over a single restart in an earlier pod",
+			pods:         []corev1.Pod{restartedPod(1, running, oomKilled), restartedPod(5, backOff, nil)},
+			wantContains: []string{"keeps crashing: restarted 5 times"},
+		},
+		{
+			name:         "current termination is reported instead of the previous one",
+			pods:         []corev1.Pod{currentlyTerminated},
+			wantContains: []string{"last exit code 137 (OOMKilled)"},
 		},
 	}
 
