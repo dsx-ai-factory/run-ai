@@ -10,12 +10,12 @@ import {
   type IUIWorkloadStorageFields,
   type IWorkloadSupportedRoutes,
 } from "@/models/workload.model";
-import type { IUIComputeAssetFields } from "@/models/workload-hybrid.model";
 import { INFERENCE_ROUTE_NAMES } from "@/router/inference.routes/inference.routes.names";
 import { TRAINING_ROUTE_NAMES } from "@/router/training.routes/training.routes.names";
 import { WORKLOAD_TEMPLATE_ROUTE_NAMES } from "@/router/workload-template.routes/workload-template.routes.names";
 import { WORKSPACE_ROUTE_NAMES } from "@/router/workspace.routes/workspace.routes.names";
 import { workloadService } from "@/services/cluster/workload.service/workload.service";
+import type { ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import { type UnifiedWorkload, type UnifiedWorkloadRequest, WorkloadType } from "@/swagger-models/workloads-client";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
@@ -31,10 +31,10 @@ interface IUseHybridTemplatesMapper {
     initialWorkloadModel: IUISuperWorkloadCreationRequest,
     envFields: IUIEnvironmentFields,
   ) => IUISuperWorkloadCreationRequest;
-  getRelevantComputeFields?: (model: IUISuperWorkloadCreationRequest) => IUIComputeAssetFields;
+  getRelevantComputeFields?: (model: IUISuperWorkloadCreationRequest) => ComputeAssetSpec;
   combineWorkloadModelWithComputeDetails?: (
     initialWorkloadModel: IUISuperWorkloadCreationRequest,
-    computeFields: IUIComputeAssetFields | null | undefined,
+    computeFields: ComputeAssetSpec,
   ) => IUISuperWorkloadCreationRequest;
   getRelevantStorageFields?: (model: IUISuperWorkloadCreationRequest) => IUIWorkloadStorageFields;
   combineWorkloadModelWithStorageDetails?: (

@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="training-hybrid column items-center q-pt-md">
+  <compute-summary-layout class="training-hybrid" :spec="trainingModel.spec" :project="selectedProject">
     <workload-form-wrapper
       ref="formWrapperRef"
       :greedy="triggerValidationOnStartUp"
@@ -118,10 +118,11 @@
       @select-multiple="handleMultiSelection"
       @create-new="onCreateNew"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
@@ -192,6 +193,7 @@ import type { IWorkloadPriorityData } from "@/components/section/general-section
 const TrainingHybrid = defineComponent({
   name: "training-hybrid",
   components: {
+    ComputeSummaryLayout,
     WorkloadCreationDrawer,
     HybridEnvironmentSection,
     HybridComputeResourceSection,
@@ -316,13 +318,18 @@ const TrainingHybrid = defineComponent({
         templateId?.toString(),
       );
 
-    await Promise.all([
-      this.loadSourceValueOptions(true, this.trainingModel.projectId),
-      this.loadSecrets(),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.trainingModel.clusterId),
-      this.loadProjectById(this.trainingModel.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSourceValueOptions(true, this.trainingModel.projectId),
+        this.loadSecrets(),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.trainingModel.clusterId),
+        this.loadProjectById(this.trainingModel.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     // Load default priority
     if (this.supportPriorityClass) {

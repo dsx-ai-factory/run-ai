@@ -5,6 +5,7 @@
 
 import { createTestingPinia } from "@pinia/testing";
 import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
+import { Quasar } from "quasar";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogService } from "@/services/control-plane/catalog.service/catalog.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -29,9 +30,14 @@ const sizing: RecommendationResponse = {
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => {
-  vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
-    resources: [{ nodePool: { id: "1", name: "small" } }, { nodePool: { id: "2", name: "large" } }],
-  } as Project);
+  vi.spyOn(orgUnitService, "getProject").mockImplementation(
+    async (id) =>
+      ({
+        id,
+        clusterId: "cluster",
+        resources: [{ nodePool: { id: "1", name: "small" } }, { nodePool: { id: "2", name: "large" } }],
+      }) as Project,
+  );
   vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(
     ["small", "large"].map((name, i) => ({
       id: String(i + 1),
@@ -68,7 +74,11 @@ async function mountForm() {
         uiState: { selectedModelSource: "nim" },
       },
     } as unknown as InstanceType<typeof Form>["$props"],
-    global: { plugins: [createTestingPinia({ createSpy: vi.fn })], mocks: { $q: { notify } } },
+    global: {
+      plugins: [createTestingPinia({ createSpy: vi.fn }), Quasar],
+      stubs: { ComputeSummaryLayout: false },
+      mocks: { $q: { notify } },
+    },
   });
   await flushPromises();
   const vm = wrapper.vm;
@@ -81,6 +91,14 @@ async function mountForm() {
 }
 
 describe("NIM recommendations in the submission form", () => {
+  it("shares one project and node pool lookup between the summary and recommendations", async () => {
+    const { wrapper, vm } = await mountForm();
+    expect(wrapper.find(".summary-panel").exists()).toBe(true);
+    expect(vm.gpuRecommendationItems).toHaveLength(2);
+    expect(orgUnitService.getProject).toHaveBeenCalledTimes(1);
+    expect(clusterService.getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
   it("dismisses the hint only for the current inference form, including after reselecting its model", async () => {
     const { wrapper, vm, modelValue } = await mountForm();
     expect(vm.showRecommendationHint).toBe(true);

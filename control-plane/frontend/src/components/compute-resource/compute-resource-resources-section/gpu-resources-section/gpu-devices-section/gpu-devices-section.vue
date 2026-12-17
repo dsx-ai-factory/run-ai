@@ -8,13 +8,14 @@
     <policy-number-input
       ref="devices"
       aid="gpu-devices-input"
-      :rules="[validateDeviceCount]"
       class="col-3 gpu-devices-input"
       label="GPU devices"
       :min-value="0"
       :model-value="modelValue.gpuDevicesRequest"
       @update:model-value="updateGpuDevicesRequest"
       :policy-rules="policyRules?.gpuDevicesRequest"
+      :rules="[isValidDeviceCount]"
+      reactive-rules
       :disable="sectionDisabled"
       is-integer
     />
@@ -36,7 +37,6 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
-import { errorMessages } from "@/common/error-message.constant";
 // Components
 import { PolicyNumberInput } from "@/components/common/policy-number-input";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
@@ -45,6 +45,7 @@ import { RunaiToggle } from "@/components/common/runai-toggle";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
 import { GpuRequestType } from "@/swagger-models/assets-service-client";
+import { errorMessages } from "@/common/error-message.constant";
 
 export enum EEmitNames {
   UpdateModelValue = "update:model-value",
@@ -98,15 +99,17 @@ export default defineComponent({
     hasSpecificGpuType(): boolean {
       return !!this.modelValue.gpuType && this.modelValue.gpuType !== "any";
     },
+    defaultPortionRequest(): number {
+      return this.policyDefaults?.gpuPortionRequest || 0.5;
+    },
     isFractioning(): boolean {
       return !!this.modelValue.gpuRequestType;
     },
     isFractioningDisabled(): boolean {
       return (
         this.sectionDisabled ||
-        !this.supportGpuFractioning ||
-        this.modelValue.gpuDevicesRequest < 1 ||
-        (this.modelValue.gpuDevicesRequest > 1 && !this.supportMultiFractionGpu)
+        !this.supportsFractioning(this.modelValue.gpuDevicesRequest) ||
+        this.policyLocksFractioning(this.modelValue.gpuRequestType)
       );
     },
     fractioningDisabledTooltip(): string {
@@ -119,20 +122,43 @@ export default defineComponent({
       if (this.modelValue.gpuDevicesRequest > 1 && !this.supportMultiFractionGpu) {
         return "Cluster version does not support GPU fractioning for multiple devices, to enable this set 1 GPU device";
       }
-      return "To use GPU fractioning, set at least 1 GPU device";
+      if (this.modelValue.gpuDevicesRequest < 1) return errorMessages.GPU_FRACTIONING_REQUIRES_DEVICE;
+      return errorMessages.CANT_BE_MODIFIED_POLICY;
     },
   },
   methods: {
-    validateDeviceCount(value: number): boolean | string {
-      return !this.hasSpecificGpuType || value > 0 || errorMessages.VALUE_ABOVE_ZERO;
+    isValidDeviceCount(devices: number): boolean | string {
+      if (this.hasSpecificGpuType && !(devices > 0)) return errorMessages.VALUE_ABOVE_ZERO;
+      if (this.isFractioning && !this.supportMultiFractionGpu && devices > 1) {
+        return errorMessages.GPU_FRACTIONING_REQUIRES_SINGLE_DEVICE;
+      }
+      return true;
+    },
+    supportsFractioning(devices: number): boolean {
+      return this.supportGpuFractioning && devices >= 1 && (devices === 1 || this.supportMultiFractionGpu);
+    },
+    policyLocksFractioning(type?: GpuRequestType | null): boolean {
+      const rules = this.policyRules;
+      if (rules?.gpuRequestType?.blocked) return !type;
+      if (rules?.gpuRequestType?.canEdit === false) return true;
+      // Whole GPUs omit both fields. A required fraction can be set but cannot be cleared.
+      if (!type) return false;
+      const memory = type === GpuRequestType.Memory;
+      const request = memory ? rules?.gpuMemoryRequest : rules?.gpuPortionRequest;
+      const limit = memory ? rules?.gpuMemoryLimit : rules?.gpuPortionLimit;
+      return (
+        !!rules?.gpuRequestType?.required ||
+        [request, this.supportGpuLimit ? limit : undefined].some((rule) => rule?.required || rule?.canEdit === false)
+      );
     },
     updateIsFractioning(value: boolean): void {
+      if (this.isFractioningDisabled) return;
       const defaultPortionLimit = this.supportGpuLimit ? this.policyDefaults?.gpuPortionLimit || 0.5 : undefined;
 
       this.$emit(EEmitNames.UpdateModelValue, {
         ...this.modelValue,
         gpuRequestType: value ? GpuRequestType.Portion : undefined,
-        gpuPortionRequest: value ? this.policyDefaults?.gpuPortionRequest || 0.5 : undefined,
+        gpuPortionRequest: value ? this.defaultPortionRequest : undefined,
         gpuPortionLimit: value ? defaultPortionLimit : undefined,
         gpuMemoryRequest: undefined,
         gpuMemoryLimit: undefined,
@@ -149,12 +175,30 @@ export default defineComponent({
           gpuPortionLimit: undefined,
           gpuRequestType: undefined,
         });
-      } else {
-        this.$emit(EEmitNames.UpdateModelValue, {
-          ...this.modelValue,
-          gpuDevicesRequest: +gpuDevicesRequest,
-        });
+        return;
       }
+
+      const next = { ...this.modelValue, gpuDevicesRequest: +gpuDevicesRequest };
+      const defaults = this.policyDefaults;
+      // After a reset the first nonzero count may still be ineligible for fractions.
+      if (
+        !this.isFractioning &&
+        !this.supportsFractioning(this.modelValue.gpuDevicesRequest) &&
+        defaults?.gpuRequestType &&
+        this.supportsFractioning(next.gpuDevicesRequest) &&
+        this.policyLocksFractioning(defaults.gpuRequestType)
+      ) {
+        if (defaults.gpuRequestType === GpuRequestType.Memory) {
+          next.gpuRequestType = GpuRequestType.Memory;
+          next.gpuMemoryRequest = defaults.gpuMemoryRequest;
+          if (this.supportGpuLimit) next.gpuMemoryLimit = defaults.gpuMemoryLimit;
+        } else if (this.defaultPortionRequest < 1) {
+          next.gpuRequestType = GpuRequestType.Portion;
+          next.gpuPortionRequest = this.defaultPortionRequest;
+          if (this.supportGpuLimit) next.gpuPortionLimit = defaults.gpuPortionLimit;
+        }
+      }
+      this.$emit(EEmitNames.UpdateModelValue, next);
     },
   },
   watch: {

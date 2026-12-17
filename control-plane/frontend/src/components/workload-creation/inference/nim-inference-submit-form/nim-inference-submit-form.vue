@@ -4,7 +4,12 @@
 -->
 
 <template>
-  <section class="nim-inference-submit-form column items-center q-pt-md">
+  <compute-summary-layout
+    class="nim-inference-submit-form"
+    :spec="summarySpec"
+    :template-mode="uiState.isWorkloadTemplate"
+    :quota-pools="quotaPools"
+  >
     <workload-form-wrapper
       :form-state="modelValue"
       :submitting="uiState.submitting"
@@ -125,6 +130,7 @@
             :support-tolerations="features.supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
@@ -230,10 +236,13 @@
       @recommendations-revealed="recommendationsRevealed = true"
       :recommendations-loading="recommendationsLoading"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { useInferenceSummarySpec } from "../use-inference-summary-spec.composable";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
+import { provideSubmissionQuotaPools } from "@/components/workload-creation/compute-summary/use-submission-quota-pools.composable";
 import { computed, defineComponent, type PropType } from "vue";
 
 // components
@@ -305,7 +314,10 @@ import {
   type IGpuRecommendation,
   GPU_RECOMMENDATION_ID_PREFIX,
 } from "./nim-gpu-recommendations";
-import { useProjectGpuInventory } from "@/components/workload-creation/hybrid-compute-resource-section/use-project-gpu-inventory";
+import {
+  allowedGpuPoolNames,
+  useProjectGpuInventory,
+} from "@/components/workload-creation/hybrid-compute-resource-section/use-project-gpu-inventory";
 import { useNimGpuRecommendations } from "./use-nim-gpu-recommendations";
 
 export enum EEmitName {
@@ -340,6 +352,7 @@ function applyItemModificationsAfterLoaded(
 export default defineComponent({
   name: "nim-inference-submit-form",
   components: {
+    ComputeSummaryLayout,
     TitleAndBackSection,
     WorkloadFormWrapper,
     WorkloadNameSection,
@@ -443,11 +456,22 @@ export default defineComponent({
     const gpuInventoryProjectId = computed(() =>
       scopeUtil.getGpuInventoryProject(props.modelValue, !!props.uiState.isWorkloadTemplate),
     );
+    // The drawer needs the same inventory as the summary before either child mounts.
+    const quotaPools = provideSubmissionQuotaPools({
+      getClusterId: () => (props.uiState.isWorkloadTemplate ? undefined : props.modelValue.clusterId),
+      getProjectId: () => (props.uiState.isWorkloadTemplate ? undefined : gpuInventoryProjectId.value),
+      getNames: () => props.modelValue.spec.nodePools,
+      isAsset: () => false,
+    });
     const gpuInventory = useProjectGpuInventory(
       () => (showModelResources.value ? props.modelValue.clusterId : undefined),
       () => gpuInventoryProjectId.value,
-      () => props.policy?.policyData?.rules?.nodePools?.options,
-      () => props.clusterConfig.projectNodePoolsResources,
+      () =>
+        allowedGpuPoolNames(
+          props.policy?.policyData?.rules?.nodePools?.options,
+          props.clusterConfig.projectNodePoolsResources,
+        ),
+      quotaPools.inventory,
     );
     // Keep the request stable when applying a recommendation replaces the workload spec.
     const cluster = computed(() => (isNimCatalogSource.value ? props.modelValue.clusterId : ""));
@@ -456,6 +480,8 @@ export default defineComponent({
       getNimRecommendationRequest(cluster.value, image.value),
     );
     return {
+      quotaPools,
+      summarySpec: useInferenceSummarySpec(props),
       ...useNimGpuRecommendations(
         gpuInventory,
         () => props.modelValue.projectId,

@@ -88,6 +88,21 @@ describe("hybrid-compute-resource-section.vue", () => {
     wrapper.unmount();
   });
 
+  it("shows the linked GPU type until the user explicitly overrides it, including Any", async () => {
+    const wrapper = factory({ isLinked: true, linkedGpuType: "A100" });
+    const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(selector.props("modelValue")).toBe("A100");
+    await selector.vm.$emit("update:model-value", "any");
+    expect(wrapper.emitted("update")?.at(-1)?.[0]).toMatchObject({ gpuType: "any" });
+    await wrapper.setProps({ workloadSpec: { gpuType: "any" } });
+    expect(selector.props("modelValue")).toBe("any");
+    await wrapper.setProps({ workloadSpec: { gpuType: "H100" } });
+    expect(selector.props("modelValue")).toBe("H100");
+    await wrapper.setProps({ workloadSpec: {}, isLinked: false });
+    expect(selector.props("modelValue")).toBe("any");
+    wrapper.unmount();
+  });
+
   it("offers each exact model once across the accessible project pools", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       {
@@ -141,6 +156,8 @@ describe("hybrid-compute-resource-section.vue", () => {
       { id: "4", name: "restricted", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
     ]);
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: [
         { nodePool: { id: "1" }, gpu: { limit: 0 } },
         { nodePool: { id: "3", name: "cpu" } },
@@ -186,7 +203,7 @@ describe("hybrid-compute-resource-section.vue", () => {
     const project = vi
       .spyOn(orgUnitService, "getProject")
       .mockReturnValueOnce(previous)
-      .mockResolvedValue({ resources: [{ nodePool: { id: "new" } }] } as Project);
+      .mockResolvedValue({ id: "current", clusterId: "cluster", resources: [{ nodePool: { id: "new" } }] } as Project);
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       { id: "old", name: "old", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
       { id: "new", name: "new", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
@@ -201,7 +218,7 @@ describe("hybrid-compute-resource-section.vue", () => {
         { label: "H100", value: "H100", disable: false },
       ];
       expect(selector.props("options")).toEqual(currentOptions);
-      finishPrevious({ resources: [{ nodePool: { id: "old" } }] } as Project);
+      finishPrevious({ id: "previous", clusterId: "cluster", resources: [{ nodePool: { id: "old" } }] } as Project);
       await flushPromises();
       expect(selector.props("options")).toEqual(currentOptions);
       expect(inventory).toHaveBeenCalledTimes(1);
@@ -262,6 +279,8 @@ describe("hybrid-compute-resource-section.vue", () => {
         }),
     );
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: pools.map(({ id }) => ({ nodePool: { id } })),
     } as Project);
     const wrapper = factory({
@@ -340,6 +359,8 @@ describe("hybrid-compute-resource-section.vue", () => {
     ];
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(pools);
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: pools.slice(0, 3).map(({ id }) => ({ nodePool: { id } })),
     } as Project);
     const saved = ["west", "east"];
@@ -364,6 +385,8 @@ describe("hybrid-compute-resource-section.vue", () => {
   it("keeps authorized named pools addable when GPU inventory is unavailable", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockRejectedValue(new Error("unavailable"));
     const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
       resources: [{ nodePool: { id: "1", name: "cpu" }, gpu: { limit: 0 } }],
     } as Project);
     try {
@@ -374,11 +397,18 @@ describe("hybrid-compute-resource-section.vue", () => {
         nodePoolsResources: [{ value: "outside" }, { value: "cpu" }],
       });
       await flushPromises();
-      expect(wrapper.get('[role="status"]').text()).toContain("GPU types could not be loaded");
+      expect(wrapper.get('[role="status"]').text()).toContain("GPU types couldn't be loaded.");
       expect(wrapper.getComponent(NodePoolsResourceSection).getComponent(RunaiDropdown).props("options")).toEqual([
         { id: "cpu", name: "cpu" },
       ]);
       expect(wrapper.emitted("update")).toBeUndefined();
+
+      inventory.mockResolvedValue([]);
+      await wrapper.get('[aid="retry-gpu-types"]').trigger("click");
+      await flushPromises();
+      expect(inventory).toHaveBeenCalledTimes(2);
+      expect(project).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[role="status"]').exists()).toBe(false);
     } finally {
       inventory.mockRestore();
       project.mockRestore();

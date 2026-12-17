@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import type { StringOption } from "@/swagger-models/policy-service-client";
 import type { UnifiedPolicyInfoPerReplicaType, UnifiedProjectInfo } from "@/swagger-models/workloads-client";
 import type { IPolicyViewDetails } from "@/utils/policy.util/policy-view.util";
@@ -20,8 +21,6 @@ export type THybridFormState = {
   completedSteps?: string[];
 };
 
-export type IUIComputeAssetFields = NonNullable<IUISuperWorkloadSpec["compute"]> & Pick<IUISuperWorkloadSpec, "gpuType">;
-
 export type THybridSelectedTemplates = {
   [WorkloadCreationDrawerEntities.Environment]: {
     name: string;
@@ -35,8 +34,8 @@ export type THybridSelectedTemplates = {
   [WorkloadCreationDrawerEntities.Compute]: {
     name: string;
     id: string;
-    defaultData: IUIComputeAssetFields | null;
-    clearedState: IUIComputeAssetFields | null;
+    defaultData: ComputeAssetSpec | null;
+    clearedState: ComputeAssetSpec | null;
     renderKey: number;
     sectionKey: number;
     isLinked?: boolean;

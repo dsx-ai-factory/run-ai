@@ -1850,6 +1850,46 @@ describe("workload-hybrid.util", () => {
     });
   });
 
+  describe("compute preset GPU types", () => {
+    const model = {
+      name: "job",
+      clusterId: "cluster",
+      projectId: "project",
+      spec: { gpuType: "H100", compute: { gpuDevicesRequest: 1 }, nodePools: ["primary"] },
+    };
+
+    it("applies and resets the GPU model alongside compute while keeping it out of the workload compute object", () => {
+      const original = workloadHybridUtil.getRelevantComputeFields(model);
+      const applied = workloadHybridUtil.combineWorkloadModelWithComputeDetails(model, {
+        gpuType: "A100",
+        gpuDevicesRequest: 2,
+      });
+      expect(applied.spec).toEqual({ gpuType: "A100", compute: { gpuDevicesRequest: 2 }, nodePools: ["primary"] });
+      const reset = workloadHybridUtil.combineWorkloadModelWithComputeDetails(applied, original);
+      expect(reset).toEqual(model);
+      const unrestricted = workloadHybridUtil.combineWorkloadModelWithComputeDetails(applied, { gpuDevicesRequest: 1 });
+      expect(unrestricted.spec.gpuType).toBeUndefined();
+    });
+
+    it("updates only the selected distributed inference role", () => {
+      const leader = { gpuType: "H100", compute: { gpuDevicesRequest: 2 } };
+      const worker = { gpuType: "A100", compute: { gpuDevicesRequest: 1 } };
+      const distributed = { ...model, spec: { leader, worker } };
+      const fields = workloadHybridUtil.getRelevantComputeFields(distributed, "leader");
+      const applied = workloadHybridUtil.combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
+        distributed,
+        fields,
+      );
+      expect(applied.spec).toEqual({ leader, worker: leader });
+      const otherFields = workloadHybridUtil.getRelevantComputeFields(distributed, "worker");
+      const changed = workloadHybridUtil.combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
+        distributed,
+        otherFields,
+      );
+      expect(changed.spec).toEqual({ leader: worker, worker });
+    });
+  });
+
   describe("combineDistributedInferenceLeaderWorkloadModelWithComputeDetails", () => {
     it("should preserve existing leader environment fields when updating compute", () => {
       const mockWorkloadModel: IUISuperWorkloadCreationRequest = {

@@ -110,7 +110,7 @@ import {
 } from "@/models/workload.model";
 import { isNullOrUndefined } from "../common.util";
 import { UI_EMPTY_DIR_KIND, UI_VOLUME_KIND } from "@/models/data-source.model";
-import type { IUIComputeAssetFields, THybridSelectedTemplates } from "@/models/workload-hybrid.model";
+import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import { isBoolean } from "../common.util/common.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
 import { computeAssetDescription } from "@/utils/compute-resource.util/compute-resource-description";
@@ -137,6 +137,7 @@ export const workloadHybridUtil = {
   setTrainingUIDefaults,
   setDistributedUIDefaults,
   getRelevantComputeFields,
+  getEffectiveGpuType,
   getRelevantStorageFields,
   getRelevantEnvironmentFields,
   getInferenceRelevantEnvironmentFields,
@@ -459,9 +460,7 @@ function _computeResourceRawToDetails(compute: ComputeAsset): TItemDetail[] {
   _hasValue(compute.meta.description) &&
     itemDetails.push({ title: "Description", content: [compute.meta.description || ""] });
 
-  if (compute.spec.gpuType) {
-    itemDetails.push({ title: "GPU type", content: [compute.spec.gpuType] });
-  }
+  if (compute.spec.gpuType) itemDetails.push({ title: "GPU type", content: [compute.spec.gpuType] });
 
   _hasValue(compute.spec.gpuDevicesRequest) &&
     itemDetails.push({
@@ -1718,12 +1717,21 @@ function getUIDefaultsByClusterVersion(clusterVersion: string, uiModelSpec: IUIS
   };
 }
 
-function getRelevantComputeFields(
-  model: IUISuperWorkloadCreationRequest,
-  role?: "leader" | "worker",
-): IUIComputeAssetFields {
-  const spec = role ? model.spec[role] : model.spec;
+function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest, role?: "leader" | "worker"): ComputeAssetSpec {
+  const spec = role === "leader" ? model.spec.leader : role === "worker" ? model.spec.worker : model.spec;
   return { ...spec?.compute, gpuType: spec?.gpuType };
+}
+
+// Resolve placement for display or an independent copy. Only the override belongs in a linked template request.
+function getEffectiveGpuType(override?: string | null, linkedType?: string | null): string | undefined {
+  const gpuType = override ?? linkedType;
+  return gpuType && gpuType !== "any" ? gpuType : undefined;
+}
+
+// A compute asset stores gpuType alongside its resources. Workloads store it at the replica level.
+function workloadComputeFields(preset: ComputeAssetSpec) {
+  const { gpuType, ...compute } = preset;
+  return { compute, gpuType, recommendedGpuCapacityBytes: undefined };
 }
 
 function getRelevantStorageFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["storage"] {
@@ -1792,43 +1800,42 @@ function getDistributedInferenceLeaderClearedEnvironmentFields(
   return environmentFields;
 }
 
-function combineSpecWithComputeAsset(
-  spec: IUISuperWorkloadSpec | undefined,
-  computeFields: IUIComputeAssetFields | null | undefined,
-): IUISuperWorkloadSpec {
-  const { gpuType, ...compute } = computeFields ?? {};
-  return { ...spec, gpuType, recommendedGpuCapacityBytes: undefined, compute: computeFields ? compute : computeFields };
-}
-
 function combineWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUIComputeAssetFields | null | undefined,
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: combineSpecWithComputeAsset(initialWorkloadModel.spec, computeFields),
+    spec: {
+      ...initialWorkloadModel.spec,
+      ...workloadComputeFields(computeFields),
+    },
   };
 }
 
 function combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUIComputeAssetFields | null | undefined,
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
-  const { spec } = initialWorkloadModel;
   return {
     ...initialWorkloadModel,
-    spec: { ...spec, leader: combineSpecWithComputeAsset(spec.leader, computeFields) },
+    spec: {
+      ...initialWorkloadModel.spec,
+      leader: { ...initialWorkloadModel.spec.leader, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 
 function combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUIComputeAssetFields | null | undefined,
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
-  const { spec } = initialWorkloadModel;
   return {
     ...initialWorkloadModel,
-    spec: { ...spec, worker: combineSpecWithComputeAsset(spec.worker, computeFields) },
+    spec: {
+      ...initialWorkloadModel.spec,
+      worker: { ...initialWorkloadModel.spec.worker, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 

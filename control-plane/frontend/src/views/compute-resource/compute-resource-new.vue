@@ -11,7 +11,7 @@
         workloads using this environment.
       </span>
     </notification-alert-bar>
-    <section class="compute-resource-new-page column items-center q-pt-md">
+    <section class="compute-resource-new-page column items-center">
       <compute-resource-create-form
         v-if="!isPageLoading && computeResource"
         @cancel="onCancel"

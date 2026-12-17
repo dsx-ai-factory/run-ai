@@ -4,10 +4,17 @@
 -->
 
 <template>
-  <section class="compute-resource-create-form">
+  <compute-summary-layout
+    class="compute-resource-create-form"
+    asset
+    :spec="{ compute: computeModel.spec }"
+    :cluster-id="parentClusterId || undefined"
+    :project-id="scopeModel.projectId?.toString()"
+  >
     <runai-form-wrapper class="compute-resource-form" :form-state="computeModel" :enter-callback="save">
       <q-form ref="elComputeResourceForm">
         <runai-scope-section
+          prevent-top-padding-when-open
           kind-of-asset="compute resource"
           :read-only="!isScopeSelectable || isEditMode"
           :scope-model="scopeModel"
@@ -31,32 +38,22 @@
         <transition name="fade">
           <compute-resource-resources-section
             v-if="isScopeSelected"
+            :cluster-id="parentClusterId || undefined"
+            :project-id="scopeModel.projectId?.toString()"
+            :department-id="scopeModel.departmentId?.toString()"
+            :tenant-scope="isTenantScope"
             :resources-model="resourceSectionModel"
+            :recheck-gpu-type="recheckGpuType"
             :large-shm-request="computeModel.spec.largeShmRequest || false"
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :support-gpu-limit="supportGpuLimit"
+            @inventory-loading="gpuTypesLoading = $event"
             @update-resources-model="updateResourceSectionModel"
             @update-shm-request="updateShmRequest"
             @update-extended-resources="updateExtendedResources"
             @is-section-invalid="sectionValidation.resources = !$event"
-          >
-            <template #gpu-type>
-              <runai-select
-                aid="compute-resource-gpu-type"
-                label="GPU type"
-                class="gpu-type-select q-mb-md"
-                :model-value="computeModel.spec.gpuType ?? null"
-                :options="gpuTypeOptions"
-                :loading="gpuTypesLoading"
-                :hint="gpuTypesUnavailable ? 'GPU types could not be loaded' : undefined"
-                emit-value
-                stack-label
-                selected-ellipsis
-                @update:model-value="computeModel.spec.gpuType = $event"
-              />
-            </template>
-          </compute-resource-resources-section>
+          />
         </transition>
 
         <section class="row items-center q-mt-md">
@@ -86,10 +83,11 @@
         </section>
       </q-form>
     </runai-form-wrapper>
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 // Components
 import { RunaiFormWrapper } from "@/components/common/runai-form-wrapper";
@@ -97,7 +95,6 @@ import { ComputeResourceResourcesSection } from "../compute-resource-resources-s
 import { RunaiNameSection } from "@/components/common/runai-name-section";
 import { RunaiScopeSection } from "@/components/common/runai-scope-section";
 import { RunaiBtn } from "@/components/common/runai-btn";
-import { RunaiSelect } from "@/components/common/runai-select";
 // Models
 import type { IResourcesSectionModel, IUIComputeResourceCreation } from "@/models/compute-resource.model";
 import type { PermittedScopes } from "@/swagger-models/authorization-client";
@@ -108,13 +105,11 @@ import {
   type ExtendedResource,
 } from "@/swagger-models/assets-service-client";
 // Services
-import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { gpuTypesForPools, loadGpuPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 import { scopeUtil } from "@/utils/scope.util";
 import { deepCopy } from "@/utils/common.util";
 // Stores
 import { useClusterStore } from "@/stores/cluster.store";
-import type { IScopeModel, ISelectOption } from "@/models/global.model";
+import type { IScopeModel } from "@/models/global.model";
 import { MIN_CLUSTER_VERSION_FOR_MULTI_FRACTION_GPU } from "@/common/version.constant";
 import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/org-tree.service";
 import { useAuthStore } from "@/stores/auth.store";
@@ -127,12 +122,12 @@ export interface ISectionValidation {
 
 export default defineComponent({
   components: {
+    ComputeSummaryLayout,
     RunaiFormWrapper,
     RunaiNameSection,
     ComputeResourceResourcesSection,
     RunaiScopeSection,
     RunaiBtn,
-    RunaiSelect,
   },
   emits: ["cancel", "submit"],
   props: {
@@ -166,15 +161,14 @@ export default defineComponent({
       computeModel: deepCopy(this.initialModel) as IUIComputeResourceCreation,
       computeForm: null as HTMLFormElement | null,
       clusterStore: useClusterStore(),
-      gpuTypes: [] as string[],
-      gpuTypesLoading: false,
-      gpuTypesUnavailable: false,
       sectionValidation: {
         resources: true,
       } as ISectionValidation,
       displayFormHint: false as boolean,
       timeOutId: null as ReturnType<typeof setTimeout> | null,
       validating: false as boolean,
+      recheckGpuType: false,
+      gpuTypesLoading: false,
     };
   },
   mounted() {
@@ -183,6 +177,9 @@ export default defineComponent({
   computed: {
     checkingGpuType(): boolean {
       return !this.isEditMode && this.gpuTypesLoading && !!this.computeModel.spec.gpuType;
+    },
+    isTenantScope(): boolean {
+      return this.scopeModel.scope === Scope.Tenant;
     },
     isScopeSelected(): boolean {
       return !!this.scopeModel.scope;
@@ -194,15 +191,6 @@ export default defineComponent({
         departmentId: this.computeModel.meta.departmentId,
         clusterId: this.computeModel.meta.clusterId,
       };
-    },
-    gpuTypeOptions(): ISelectOption[] {
-      const options: ISelectOption[] = [{ label: "Any", value: null }];
-      options.push(...this.gpuTypes.map((type) => ({ label: type, value: type })));
-      const selectedType = this.computeModel.spec.gpuType;
-      if (selectedType && !this.gpuTypes.includes(selectedType)) {
-        options.push({ label: selectedType, value: selectedType });
-      }
-      return options;
     },
     resourceSectionModel(): IResourcesSectionModel {
       return {
@@ -241,26 +229,23 @@ export default defineComponent({
     },
   },
   methods: {
-    async loadGpuTypes(scope: Scope, scopeId: string, isCurrent: () => boolean): Promise<string[]> {
-      const orgUnit =
-        scope === Scope.Project
-          ? await orgUnitService.getProject(scopeId)
-          : scope === Scope.Department
-            ? await orgUnitService.getDepartment(scopeId)
-            : undefined;
-      const clusterId = scope === Scope.Cluster ? scopeId : orgUnit?.clusterId;
-      const pools = await loadGpuPools(clusterId, orgUnit ? (orgUnit.resources ?? []) : undefined, isCurrent);
-      return gpuTypesForPools(pools);
-    },
     updateDescription(description: string): void {
       this.computeModel.meta.description = description;
     },
     updateScope(updatedScope: IScopeModel): void {
+      // A saved GPU type can outlive its pool. Only reconsider it on an explicit scope change.
+      if (
+        this.scopeModel.scope !== updatedScope.scope ||
+        scopeUtil.getScopeId(this.scopeModel) !== scopeUtil.getScopeId(updatedScope)
+      ) {
+        this.recheckGpuType = !this.isEditMode && !!this.computeModel.spec.gpuType;
+      }
       this.computeModel.meta = scopeUtil.updateScope(this.computeModel.meta, updatedScope);
     },
     updateResourceSectionModel(resourceSectionModel: IResourcesSectionModel): void {
       this.computeModel.spec = {
         ...this.computeModel.spec,
+        gpuType: resourceSectionModel.gpuType,
         gpuRequestType: resourceSectionModel.gpuRequestType,
         gpuDevicesRequest: resourceSectionModel.gpuDevicesRequest,
         gpuPortionLimit: resourceSectionModel.gpuPortionLimit,
@@ -331,52 +316,8 @@ export default defineComponent({
       return !val ? true : "Please review and fix the issues in the form";
     },
   },
-  watch: {
-    scopeModel: {
-      immediate: true,
-      async handler(
-        { scope }: IScopeModel,
-        previous: IScopeModel | undefined,
-        onCleanup: (cleanup: () => void) => void,
-      ) {
-        this.gpuTypes = [];
-        this.gpuTypesLoading = false;
-        this.gpuTypesUnavailable = false;
-        const scopeId = assetsUtil.getAssetScopeIdFromAssetMeta(this.computeModel.meta);
-        if (!scope || (scope !== Scope.Tenant && !scopeId)) return;
-
-        let active = true;
-        onCleanup(() => (active = false));
-        this.gpuTypesLoading = true;
-        try {
-          const types = await this.loadGpuTypes(scope, scopeId, () => active);
-          if (!active) return;
-          this.gpuTypes = types;
-          const selected = this.computeModel.spec.gpuType;
-          const scopeChanged = previous && (scope !== previous.scope || scopeId !== scopeUtil.getScopeId(previous));
-          if (scopeChanged && !this.isEditMode && selected && !types.includes(selected)) {
-            this.computeModel.spec.gpuType = null;
-          }
-        } catch {
-          if (active) this.gpuTypesUnavailable = true;
-        } finally {
-          if (active) this.gpuTypesLoading = false;
-        }
-      },
-    },
-  },
   unmounted() {
     this.timeOutId && clearTimeout(this.timeOutId);
   },
 });
 </script>
-
-<style lang="scss" scoped>
-.runai-form-wrapper {
-  width: 800px;
-}
-
-.gpu-type-select {
-  width: min(250px, 100%);
-}
-</style>

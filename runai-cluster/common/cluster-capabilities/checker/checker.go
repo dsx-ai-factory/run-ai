@@ -287,6 +287,9 @@ const (
 	// WorkloadRunner update results to workloads-manager.
 	MinVersionWorkloadUpdateResults
 
+	// MinVersionOfWorkflows is the first cluster release that can run workflows submitted through the workflows API.
+	MinVersionOfWorkflows
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -373,6 +376,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionVLLMTokenUsageMetrics:                     "3.1.0",
 	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
 	MinVersionWorkloadUpdateResults:                     "3.1.0",
+	MinVersionOfWorkflows:                               "3.1.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.
