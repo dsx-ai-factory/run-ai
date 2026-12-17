@@ -803,6 +803,7 @@ Class | Method | HTTP request | Description
  - [WorkflowGroupsInner](docs/WorkflowGroupsInner.md)
  - [WorkflowPlacementProfile](docs/WorkflowPlacementProfile.md)
  - [WorkflowProgressEntry](docs/WorkflowProgressEntry.md)
+ - [WorkflowProgressEntryStatus](docs/WorkflowProgressEntryStatus.md)
  - [WorkflowProgressEntryType](docs/WorkflowProgressEntryType.md)
  - [WorkflowProgressResponse](docs/WorkflowProgressResponse.md)
  - [WorkflowProgressSyncRequest](docs/WorkflowProgressSyncRequest.md)

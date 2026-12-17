@@ -25,8 +25,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const workflowProgressNotStarted = "NotStarted"
-
 func getWorkflowProgress(ctx context.Context, workloadsDao *dao.WorkloadsDao, workloadId string, offset, limit int32,
 ) (api.ImplResponse, error) {
 	tenantId, apiErr := services_utils.ParseTenantId(ctx)
@@ -177,7 +175,7 @@ func notStartedWorkflowEntries(spec *workloadsApi.WorkflowSpecSpec, entries []ap
 			Type:      api.WORKFLOWPROGRESSENTRYTYPE_GROUP,
 			Name:      groupName,
 			DependsOn: dependsOn,
-			Status:    workflowProgressNotStarted,
+			Status:    api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED,
 		})
 
 		for _, task := range group.Tasks {
@@ -188,7 +186,7 @@ func notStartedWorkflowEntries(spec *workloadsApi.WorkflowSpecSpec, entries []ap
 				Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
 				Name:       taskName,
 				ParentPath: &groupName,
-				Status:     workflowProgressNotStarted,
+				Status:     api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED,
 			})
 		}
 	}
@@ -238,7 +236,7 @@ func toWorkflowProgressEntryModels(tenantId uint, workloadId string, entries []a
 			ParentPath: entry.ParentPath,
 			DependsOn:  entry.DependsOn,
 			Attempt:    entry.Attempt,
-			Status:     entry.Status,
+			Status:     string(entry.Status),
 			Message:    entry.Message,
 			StartedAt:  entry.StartedAt,
 			FinishedAt: entry.FinishedAt,
@@ -264,7 +262,7 @@ func toWorkflowProgressEntry(entry models.WorkflowProgressEntry) api.WorkflowPro
 		ParentPath: entry.ParentPath,
 		DependsOn:  entry.DependsOn,
 		Attempt:    entry.Attempt,
-		Status:     entry.Status,
+		Status:     api.WorkflowProgressEntryStatus(entry.Status),
 		Message:    entry.Message,
 		StartedAt:  entry.StartedAt,
 		FinishedAt: entry.FinishedAt,
