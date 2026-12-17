@@ -193,7 +193,8 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 	nodeHandler := handlers.NewNodeHandler(runaiBackendClient, cachedClient)
 	numaNodeHandler := handlers.NewNumaNodeHandler(runaiBackendClient, cachedClient)
 	podHandler := handlers.NewPodHandler(runaiBackendClient, cachedClient)
-	controllers.AddNodeHandlerToCache(runaiBackendClient, cachedClient, nodeHandler)
+	nodeRateLimitedController := controllers.AddNodeHandlerToCache(runaiBackendClient, cachedClient, nodeHandler)
+	controllers.AddResourceSliceHandlerToCache(cachedClient, nodeRateLimitedController)
 	if controllers.AddNumaNodeHandlerToCache(cachedClient, numaNodeHandler) {
 		nodeHandler.SetNumaNodeHandler(numaNodeHandler)
 	}

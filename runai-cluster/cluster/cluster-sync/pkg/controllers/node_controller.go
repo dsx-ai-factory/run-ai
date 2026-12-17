@@ -18,8 +18,10 @@ import (
 	clientgocache "k8s.io/client-go/tools/cache"
 )
 
+// AddNodeHandlerToCache returns the node rate-limited controller, so other controllers can ask for
+// a node to be resynced.
 func AddNodeHandlerToCache(backendClient *backendclient.BackendClient, cachedClient cachedclient.CachedClient,
-	nodeHandler *handlers.NodeHandler) {
+	nodeHandler *handlers.NodeHandler) *cachedclient.RateLimitedController {
 	backendClient.RegisterSyncHandler(nodeHandler)
 
 	rateLimitedController := cachedClient.NewRateLimitedController(cachedclient.NodeRL, nodeHandler)
@@ -70,6 +72,7 @@ func AddNodeHandlerToCache(backendClient *backendclient.BackendClient, cachedCli
 	}
 
 	zap.S().Debug("Node handling has started")
+	return rateLimitedController
 }
 
 // The fractioning verdict lives in the cluster-info ConfigMap, not on the Node objects whose
