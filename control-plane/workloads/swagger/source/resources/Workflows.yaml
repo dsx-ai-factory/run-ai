@@ -1,9 +1,10 @@
 post:
   summary: Create a workflow.
   operationId: create_workflow
-  description: Create a workflow using container related fields.
+  description: >
+    Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the
+    tasks of a group are scheduled together.
   x-service: workloads
-  x-internal: true
   x-test-coverage:
     - control-plane/workloads/pkg/services_crud/workflows_service_test.go
   x-authorize:

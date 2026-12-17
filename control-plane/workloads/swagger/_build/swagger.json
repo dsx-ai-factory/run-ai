@@ -4986,9 +4986,8 @@
       "post": {
         "summary": "Create a workflow.",
         "operationId": "create_workflow",
-        "description": "Create a workflow using container related fields.",
+        "description": "Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.\n",
         "x-service": "workloads",
-        "x-internal": true,
         "x-test-coverage": [
           "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
         ],
@@ -5040,7 +5039,6 @@
         "operationId": "delete_workflow",
         "description": "Delete a workflow using a workflow id.",
         "x-service": "workloads",
-        "x-internal": true,
         "x-test-coverage": [
           "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
         ],
@@ -5083,7 +5081,6 @@
         "operationId": "get_workflow",
         "description": "Retrieve workflow details using a workflow id.",
         "x-service": "workloads",
-        "x-internal": true,
         "x-test-coverage": [
           "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
         ],
@@ -5135,12 +5132,11 @@
         "description": "Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven't started yet, and their tasks, come from the workflow's spec.\n",
         "operationId": "get_workflow_progress",
         "x-service": "workloads",
-        "x-internal": true,
         "x-test-coverage": [
           "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
         ],
         "x-authorize": {
-          "resource-type": "workloads",
+          "resource-type": "workflows",
           "action": "read",
           "resource-id": "workloadId"
         },
@@ -13770,7 +13766,7 @@
       },
       "WorkflowProgressEntryPath": {
         "type": "string",
-        "description": "The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.\n",
+        "description": "The name of the entry's group, then the number of an attempt in parentheses, then the name of a task after a dot. A group's path is its name, such as train. An attempt's path adds the attempt's number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt's entry has. A task's path adds the task's name to its attempt's path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.\n",
         "example": "train(1).worker",
         "maxLength": 512
       },
@@ -13817,9 +13813,17 @@
       },
       "WorkflowProgressEntryStatus": {
         "type": "string",
-        "description": "The status of the entry.",
-        "example": "Running",
-        "maxLength": 63
+        "description": "The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - reserved for a task that was preempted. A preempted task is currently reported as Failed.\n",
+        "enum": [
+          "NotStarted",
+          "Pending",
+          "Running",
+          "Completed",
+          "Failed",
+          "Omitted",
+          "Preempted"
+        ],
+        "example": "Running"
       },
       "WorkflowProgressEntryMessage": {
         "type": "string",
@@ -13844,7 +13848,7 @@
         "type": "string",
         "format": "uuid",
         "nullable": true,
-        "description": "The ID of the pod of a task."
+        "description": "The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.\n"
       },
       "WorkflowProgressEntryNodeName": {
         "type": "string",
@@ -13862,7 +13866,7 @@
       "WorkflowProgressEntryAction": {
         "type": "string",
         "nullable": true,
-        "description": "The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.",
+        "description": "The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes. RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was preempted, so it's retried while it has retries left. FAIL - any other exit code.\n",
         "example": "FAIL",
         "maxLength": 63
       },
@@ -19987,7 +19991,7 @@
         "type": "object"
       },
       "TaskRetry": {
-        "description": "When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group's result restarts the whole group.",
+        "description": "When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.",
         "properties": {
           "limit": {
             "$ref": "#/components/schemas/TaskRetryLimit"
@@ -20014,6 +20018,24 @@
         "example": "s3",
         "nullable": true
       },
+      "WorkflowStorageRefInputGroup": {
+        "description": "The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 63,
+        "example": "prepare",
+        "nullable": true,
+        "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "WorkflowStorageRefInputTask": {
+        "description": "The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 63,
+        "example": "prepare",
+        "nullable": true,
+        "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
       "WorkflowS3MountPath": {
         "description": "The path of the folder in the task's container. (mandatory)",
         "type": "string",
@@ -20027,10 +20049,10 @@
         "description": "The outputs of another task that the task reads.",
         "properties": {
           "group": {
-            "$ref": "#/components/schemas/GroupName"
+            "$ref": "#/components/schemas/WorkflowStorageRefInputGroup"
           },
           "task": {
-            "$ref": "#/components/schemas/TaskName"
+            "$ref": "#/components/schemas/WorkflowStorageRefInputTask"
           },
           "mountPath": {
             "$ref": "#/components/schemas/WorkflowS3MountPath"
@@ -20058,7 +20080,7 @@
             "nullable": true
           },
           "output": {
-            "description": "The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.",
+            "description": "The folder in which the task writes its output. When the task ends, its files are copied to the storage's bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project's namespace. Every attempt of the task copies its files to the same folder.",
             "properties": {
               "mountPath": {
                 "$ref": "#/components/schemas/WorkflowS3MountPath"

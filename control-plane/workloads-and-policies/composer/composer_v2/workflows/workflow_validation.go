@@ -162,8 +162,14 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, prof
 		taskNames.Add(name)
 	}
 
-	if leader := convutils.Deref(group.Leader.Get(), ""); leader != "" && !taskNames.Has(leader) {
-		return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, leader))
+	if leader := group.Leader.Get(); leader != nil {
+		if !taskNames.Has(*leader) {
+			return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
+		}
+		return badRequest(location + ": leader is not supported yet")
+	}
+	if group.SynchronizedStart.Get() != nil {
+		return badRequest(location + ": synchronizedStart is not supported yet")
 	}
 	return validateNoArgoTags(location, group, "tasks")
 }
