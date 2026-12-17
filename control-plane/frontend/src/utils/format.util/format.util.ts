@@ -10,6 +10,7 @@ export const formatUtil = {
   parseSizeString,
   roundToDecimal,
   toPercent,
+  portionToPercent,
   formatToFixedOrZero,
   numberWithPercentFormat,
   onlyPercentFormat,
@@ -22,6 +23,12 @@ export const formatUtil = {
   formatBytesRate,
   formatCompactNumber,
 };
+
+const wholePercentFormatter = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 0,
+  useGrouping: false,
+});
 
 export function numberFormat(val: string | number, formatOnlyIfFloat = false, suffix?: string): string {
   const isInt = Number.isInteger(Number(val));
@@ -125,6 +132,11 @@ export function toPercent(val: string | number, compareVal: string | number): st
   }
   const calculatedVal: number = (+val / +compareVal) * 100;
   return `${calculatedVal.toFixed(2)}%`;
+}
+
+export function portionToPercent(portion: number, includePercentSign = true): string {
+  const percent = wholePercentFormatter.format(portion === 0 ? 0 : portion);
+  return includePercentSign ? percent : percent.replace("%", "");
 }
 
 export function formatToFixedOrZero(num: number): number {
