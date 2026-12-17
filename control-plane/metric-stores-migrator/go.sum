@@ -4,8 +4,8 @@ github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.3
 github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.31/go.mod h1:DMVc31IkXS37mPkjTfVILY18kN/CCJcJa+7ZG5D1PAs=
 github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.16 h1:dnVTGwT770dPQ2BnI7OVwnCte0fH0Uq77jvW2nqwOGQ=
 github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.16/go.mod h1:4alz5YYnijHeWSIwWSnN58wIGxzu1zkyqgo9JJrA1Ag=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 h1:uqBBzF3UEUM3C0k4Vl8SdxCWphgVJCZUEkHdHLe+R+Y=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7/go.mod h1:WgHQhYkDbOJK47WNU0iAMKptnKaEgu37NyVpuycn16I=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11 h1:ksyk9DQxdfazlghTKOW5VrcWaRh5VR9PLt18bErkw5I=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11/go.mod h1:fKMkcO9/eWcg3f1yPG5TMUQYA0h8eiGdzUxG9rpbylo=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25 h1:4Rt50e8sbAC10BqhCteaNWPJXKva2J9Q0B+gHMq6TCc=
