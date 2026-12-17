@@ -376,7 +376,8 @@ def collect_npm(component_dir):
             continue
         if entry.get("dev") or entry.get("devOptional"):
             continue
-        name = key.split("node_modules/")[-1]
+        # npm aliases install under the requested name but ship the resolved package.
+        name = entry.get("name") or key.split("node_modules/")[-1]
         version = entry.get("version", "")
         if not version:
             continue
