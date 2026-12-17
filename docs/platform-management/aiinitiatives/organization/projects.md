@@ -308,7 +308,7 @@ The NVIDIA Run:ai MCP server exposes [Resources and Organization](../../../agent
 
 * `list_projects` - list projects by name, count, or parent department
 * `list_project_resources` - see a project's configured and allocated GPU, CPU, and memory quota per node pool
-* `get_org_unit_metrics` - track a project's GPU, CPU, and memory allocation and utilization over time
+* `get_org_unit_metrics` - track a project's GPU, CPU, and memory allocation and utilization over time, and the input and output token totals of its vLLM workloads
 * `manage_org_unit` - create, update, or delete a project, including quota per node pool
 
 See [AI Agents](../../../agents/overview.md) for setup.

@@ -51,5 +51,5 @@ The MCP server exposes read and write tools, organized by domain. Write tools ar
 | `list_departments` | Read | List NVIDIA Run:ai department entities, by name or count. Includes departments with no resource quota configured. Each entity carries allocated and quota values for point-in-time over-quota checks. For per-node-pool quota, use `list_department_resources`. |
 | `list_project_resources` | Read | What GPU, CPU, and memory quotas are configured for a project, and how much is currently allocated? Broken down per node pool. |
 | `list_department_resources` | Read | What GPU, CPU, and memory quota is configured for a department on each node pool? Returns the department's own configured quota per node pool. Does not include child-project quotas or live allocation. |
-| `get_org_unit_metrics` | Read | How has a project's or department's GPU, CPU, and memory allocation and utilization trended over time? |
+| `get_org_unit_metrics` | Read | How has a project's or department's GPU, CPU, and memory allocation and utilization trended over time? For vLLM inference workloads, also returns input and output token totals for a period. |
 | `manage_org_unit` | Write | Create, update, or delete a project or department, including quota per node pool and scheduler enforcement. Deleting a project permanently deletes all its workloads. |

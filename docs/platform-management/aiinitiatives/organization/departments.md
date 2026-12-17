@@ -313,7 +313,7 @@ The NVIDIA Run:ai MCP server exposes [Resources and Organization](../../../agent
 
 * `list_departments` - list departments by name or count
 * `list_department_resources` - see a department's configured GPU, CPU, and memory quota per node pool
-* `get_org_unit_metrics` - track a department's GPU, CPU, and memory allocation and utilization over time
+* `get_org_unit_metrics` - track a department's GPU, CPU, and memory allocation and utilization over time, and the input and output token totals of its vLLM workloads
 * `manage_org_unit` - create, update, or delete a department, including quota per node pool
 
 See [AI Agents](../../../agents/overview.md) for setup.
