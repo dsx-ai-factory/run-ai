@@ -12,6 +12,12 @@ kai-resource-management:
                 fractiond:
                     repository: registry.local:5000/runai/gpu-fractioning/fractiond
                     tag: v0.1.9
+                metricsd:
+                    repository: registry.local:5000/runai/gpu-fractioning/metricsd
+                    tag: v0.1.9
+                mpsd:
+                    repository: registry.local:5000/runai/gpu-fractioning/mpsd
+                    tag: v0.1.9
                 operator:
                     repository: registry.local:5000/runai/gpu-fractioning/operator
                     tag: v0.1.9
