@@ -1182,6 +1182,27 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(gpuInfo.GpuCount).To(BeZero())
 		})
 
+		It("Parse Node To Update Info Request - Nvidia Gpu with a count that does not fit in 32 bits", func() {
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+			node.Labels[parsers.NvidiaGpuTypeLabelKey] = testGpuTypeA100
+			node.Labels[parsers.NvidiaGpuCountLabelKey] = "4294967297"
+
+			gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+			Expect(gpuInfo).ToNot(BeNil())
+			Expect(gpuInfo.GpuCount).To(BeZero(), "an out of range count must not wrap around to 1")
+		})
+
+		It("Parse Node To Update Info Request - AMD Gpu with a count that does not fit in 32 bits", func() {
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+			node.Labels[parsers.AmdGpuTypeLabelPrefix+"VI"] = "4294967297"
+
+			gpuInfo := nodeParser.ParseNodeToServerScheme(node).GpuInfo.Get()
+
+			Expect(gpuInfo).ToNot(BeNil())
+			Expect(gpuInfo.GpuCount).To(BeZero(), "an out of range count must not wrap around to 1")
+		})
+
 		DescribeTable("Parse Node To Update Info Request - Nvidia Gpu with a memory label that is not usable",
 			func(memory string) {
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition}

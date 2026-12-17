@@ -603,10 +603,16 @@ func TestIncompletePools(t *testing.T) {
 		return resourcev1.ResourceSlice{
 			ObjectMeta: metav1.ObjectMeta{Name: name},
 			Spec: resourcev1.ResourceSliceSpec{
-				Driver: driver,
-				Pool:   resourcev1.ResourcePool{Name: pool, Generation: generation, ResourceSliceCount: count},
+				Driver:   driver,
+				NodeName: ptr.To("n"),
+				Pool:     resourcev1.ResourcePool{Name: pool, Generation: generation, ResourceSliceCount: count},
 			},
 		}
+	}
+
+	otherNode := func(s resourcev1.ResourceSlice) resourcev1.ResourceSlice {
+		s.Spec.NodeName = ptr.To("another-node")
+		return s
 	}
 
 	tests := []struct {
@@ -624,13 +630,17 @@ func TestIncompletePools(t *testing.T) {
 			slice("a", "p", 1, 3, nvidiaGpuDeviceClassName), slice("b", "p", 2, 1, nvidiaGpuDeviceClassName)}, want: nil},
 		{name: "an unset count is complete", slices: []resourcev1.ResourceSlice{slice("a", "p", 1, 0, nvidiaGpuDeviceClassName)}, want: nil},
 		{name: "other drivers are ignored", slices: []resourcev1.ResourceSlice{slice("a", "p", 1, 2, "example.com")}, want: nil},
+		{name: "a pool of another node is not the node's concern", slices: []resourcev1.ResourceSlice{
+			otherNode(slice("a", "p", 1, 2, nvidiaGpuDeviceClassName))}, want: nil},
+		{name: "only the pools of the node are listed", slices: []resourcev1.ResourceSlice{
+			slice("a", "mine", 1, 2, nvidiaGpuDeviceClassName), otherNode(slice("b", "theirs", 1, 2, nvidiaGpuDeviceClassName))}, want: []string{"mine"}},
 		{name: "several pools are listed in name order", slices: []resourcev1.ResourceSlice{
 			slice("a", "z-pool", 1, 2, nvidiaGpuDeviceClassName), slice("b", "a-pool", 1, 2, nvidiaGpuDeviceClassName),
 			slice("c", "ok-pool", 1, 1, nvidiaGpuDeviceClassName)}, want: []string{"a-pool", "z-pool"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := incompletePools(tt.slices); !reflect.DeepEqual(got, tt.want) {
+			if got := incompletePools(tt.slices, "n"); !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("got %v, want %v", got, tt.want)
 			}
 		})
@@ -701,5 +711,63 @@ func TestGetNodeGpuInventoryOfANodeWithoutGpus(t *testing.T) {
 
 	if err != nil || len(inventories) != 0 {
 		t.Fatalf("want an empty list and no error, got %+v and %v", inventories, err)
+	}
+}
+
+func TestListSlicesIgnoresAnIncompletePoolOfAnotherNode(t *testing.T) {
+	mine, theirs := poolOf(testNode, 1, 2, 4), poolOf(testNode2, 1, 2, 4)
+	reader, reads := readerThatLatesSlices(time.Hour, 1<<30, map[string]bool{theirs[1].Name: true}, append(mine, theirs...)...)
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
+
+	if err != nil || len(inventories) != 1 || inventories[0].Count != 8 {
+		t.Fatalf("want the node's 8 GPUs although another node's pool is incomplete, got %+v and %v", inventories, err)
+	}
+	if *reads != 1 {
+		t.Fatalf("want one read, as no pool of this node is missing a slice, got %d", *reads)
+	}
+}
+
+func TestListSlicesStillRejectsAPartialInventoryOfTheRequestedNode(t *testing.T) {
+	mine, theirs := poolOf(testNode, 1, 2, 4), poolOf(testNode2, 1, 2, 4)
+	reader, _ := readerThatLatesSlices(30*time.Millisecond, 1<<30, map[string]bool{theirs[1].Name: true}, append(mine, theirs...)...)
+
+	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode2)
+
+	if err == nil || inventories != nil {
+		t.Fatalf("want an error, not 4 of the node's 8 GPUs, got %+v and %v", inventories, err)
+	}
+}
+
+func TestIncompletePoolsOfAPoolThatSpansNodes(t *testing.T) {
+	// One pool of two slices. Each slice holds the devices of a different node.
+	device := func(name, node string) resourcev1.Device {
+		d := gpuDevice(name, "gpu", "Tesla T4", "15Gi")
+		d.NodeName = ptr.To(node)
+		return d
+	}
+	shared := func(name string, devices ...resourcev1.Device) resourcev1.ResourceSlice {
+		return resourcev1.ResourceSlice{
+			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Spec: resourcev1.ResourceSliceSpec{
+				Driver:                 nvidiaGpuDeviceClassName,
+				PerDeviceNodeSelection: ptr.To(true),
+				Pool:                   resourcev1.ResourcePool{Name: "shared", Generation: 1, ResourceSliceCount: 2},
+				Devices:                devices,
+			},
+		}
+	}
+	onlyFirst := []resourcev1.ResourceSlice{shared("a", device("gpu-0", testNode))}
+
+	if got := incompletePools(onlyFirst, testNode); !reflect.DeepEqual(got, []string{"shared"}) {
+		t.Fatalf("want the pool incomplete for the node whose slice arrived, got %v", got)
+	}
+	if got := incompletePools(onlyFirst, testNode2); got != nil {
+		t.Fatalf("want nothing for a node no received slice describes, got %v", got)
+	}
+
+	both := append(onlyFirst, shared("b", device("gpu-1", testNode2)))
+	if got := incompletePools(both, testNode); got != nil {
+		t.Fatalf("want the pool complete once both slices arrived, got %v", got)
 	}
 }

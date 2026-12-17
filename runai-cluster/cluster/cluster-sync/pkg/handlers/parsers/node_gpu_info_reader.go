@@ -93,7 +93,7 @@ func getNvidiaGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.Gp
 		return result
 	}
 
-	nvidiaGpuCount, err := strconv.Atoi(nvidiaGpuCountStr)
+	nvidiaGpuCount, err := strconv.ParseInt(nvidiaGpuCountStr, 10, 32)
 	if err != nil {
 		zap.S().Errorf("Failed to parse nvidia gpu count label value: <%s> for node <%s>, error: %s",
 			nvidiaGpuCountStr, nodeName, err.Error())
@@ -162,7 +162,7 @@ func getAmdGpuInfoFromLabel(nodeName, key, value string) (*swagger.GpuInfo, erro
 		amdGpuFamily = parts[1]
 	}
 
-	amdGpuCount, err := strconv.Atoi(value)
+	amdGpuCount, err := strconv.ParseInt(value, 10, 32)
 	if err != nil {
 		zap.S().Errorf("Failed to parse amd gpu count label value: <%s> for node <%s>, error: %s", value, nodeName, err.Error())
 		return &swagger.GpuInfo{

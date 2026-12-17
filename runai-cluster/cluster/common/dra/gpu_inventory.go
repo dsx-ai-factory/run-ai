@@ -79,7 +79,7 @@ func NewNodeGpuInventoryReader(cachedReader client.Reader) *NodeGpuInventoryRead
 // ListNodeGpuInventories returns the GPU inventory of one node per GPU model, keyed by the device
 // name the driver publishes. It is empty when the node has no full GPU or DRA is not served.
 func (r *NodeGpuInventoryReader) ListNodeGpuInventories(ctx context.Context, nodeName string) (map[string]NodeGpuInventory, error) {
-	slices, err := r.listSlices(ctx)
+	slices, err := r.listSlices(ctx, nodeName)
 	if err != nil {
 		return nil, err
 	}
@@ -100,12 +100,7 @@ func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeNa
 	return inventories, nil
 }
 
-// listSlices returns all the ResourceSlices, once every NVIDIA pool has all the slices of its latest
-// generation. The driver publishes a pool of several slices with one API call per slice, so the cache
-// can hold only some of the new generation for a moment, and counting those would show a node with
-// 8 GPUs as having 4. It reads the slices again until the pools are complete, and returns an error if
-// they are not within completePoolsWait, so that no partial inventory is ever derived from them.
-func (r *NodeGpuInventoryReader) listSlices(ctx context.Context) ([]resourcev1.ResourceSlice, error) {
+func (r *NodeGpuInventoryReader) listSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
 	deadline := time.Now().Add(r.completePoolsWait)
 	for {
 		slices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
@@ -117,7 +112,7 @@ func (r *NodeGpuInventoryReader) listSlices(ctx context.Context) ([]resourcev1.R
 			return nil, fmt.Errorf("list ResourceSlices: %w", err)
 		}
 
-		incomplete := incompletePools(slices.Items)
+		incomplete := incompletePools(slices.Items, nodeName)
 		if len(incomplete) == 0 {
 			return slices.Items, nil
 		}
@@ -134,17 +129,22 @@ func (r *NodeGpuInventoryReader) listSlices(ctx context.Context) ([]resourcev1.R
 	}
 }
 
-// incompletePools returns the NVIDIA pools whose latest generation has fewer slices than the driver
-// published (Pool.ResourceSliceCount), by name. An unset count counts as complete.
-func incompletePools(slices []resourcev1.ResourceSlice) []string {
+func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
 	type generation struct {
 		number             int64
 		received, expected int64
 	}
 	pools := map[string]*generation{}
 
+	relevant := map[string]bool{}
 	for _, slice := range slices {
-		if slice.Spec.Driver != nvidiaGpuDeviceClassName {
+		if slice.Spec.Driver == nvidiaGpuDeviceClassName && describesNode(slice, nodeName) {
+			relevant[slice.Spec.Pool.Name] = true
+		}
+	}
+
+	for _, slice := range slices {
+		if slice.Spec.Driver != nvidiaGpuDeviceClassName || !relevant[slice.Spec.Pool.Name] {
 			continue
 		}
 		pool := slice.Spec.Pool
@@ -168,10 +168,6 @@ func incompletePools(slices []resourcev1.ResourceSlice) []string {
 	return incomplete
 }
 
-// NodeGpuInventories returns the full GPUs of one node grouped by GPU model, keyed by the device
-// name the driver publishes, as GFD groups them. Count is the number of GPUs of the model. Memory
-// is the memory of one GPU of the model: the largest one published by its devices, and nil when
-// none published any.
 func NodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
 	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
@@ -180,8 +176,6 @@ func NodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[
 	return map[string]NodeGpuInventory{}
 }
 
-// nodeGpuModels groups the full GPUs of the desired node by GPU model. A node without a full GPU is
-// absent.
 func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
 	nodes := map[string]map[string]NodeGpuInventory{}
 
@@ -232,6 +226,18 @@ func currentPoolSlices(slices []resourcev1.ResourceSlice) []resourcev1.ResourceS
 	}
 	sort.Slice(current, func(i, j int) bool { return current[i].Name < current[j].Name })
 	return current
+}
+
+func describesNode(slice resourcev1.ResourceSlice, nodeName string) bool {
+	if ptr.Deref(slice.Spec.NodeName, "") == nodeName {
+		return true
+	}
+	for _, device := range slice.Spec.Devices {
+		if name, found := deviceNodeName(slice, device); found && name == nodeName {
+			return true
+		}
+	}
+	return false
 }
 
 // deviceNodeName returns the node a device is bound to. Slices that are not tied to one node,
