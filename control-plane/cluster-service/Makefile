@@ -26,9 +26,8 @@ BUILD_FLAGS=use_mocks:false
 test: build test-go integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-go-integration: BUILD_FLAGS=use_mocks:true
-build-go-integration: BUILD_DIR=bin/integration
-build-go-integration: build-go
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
 .PHONY: build-go-integration
 
 build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
