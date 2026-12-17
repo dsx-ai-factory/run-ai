@@ -526,16 +526,16 @@ type SetEnforcement struct {
 	overwrite bool
 }
 
-func newSetOrDefaultEnforcement(ctx context.Context, rule *ResolvedRule, args map[string]any, overwrite bool) (Enforcement, *policyApi.Error) {
+func newSetOrDefaultEnforcement(ctx context.Context, rule *ResolvedRule, args map[string]any, isSetEnforcement bool) (Enforcement, *policyApi.Error) {
 	formatter := rule.variation.GetFormatter()
 	attribute, err := ParseIdPTokenSource(args, formatter.GetBuiltin())
 	if err != nil {
 		return nil, idpTokenRuleError(rule.rule.Field, err.Error())
 	}
 	if attribute != "" {
-		return newIdPTokenEnforcement(ctx, rule, attribute, overwrite)
+		return newIdPTokenEnforcement(ctx, rule, attribute, isSetEnforcement)
 	}
-	return &SetEnforcement{value: args, overwrite: overwrite}, nil
+	return &SetEnforcement{value: args, overwrite: isSetEnforcement}, nil
 }
 
 func (ac *SetEnforcement) Exec(fieldName string, rule *ResolvedRule, _ []any, v any) *policyApi.Error {
