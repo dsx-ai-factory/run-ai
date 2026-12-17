@@ -305,6 +305,19 @@ func (fc *FieldsComposer) ComposeExtendedResources(itemPrefix string, src []work
 	return fc.ComposeContainerExtendedResources(itemPrefix, src, nil, target, setter, cookie)
 }
 
+// ComposeContainerExtendedResources composes compute.extendedResources into the
+// container. A non-excluded entry with a malformed quantity is a 400, and so is
+// one with no quantity unless Options.IgnoreMissingValues is set.
+//
+// With GPU sizing, a non-excluded entry that names the sizing's accelerator
+// resource is also a 400 in two cases:
+//   - whole devices with an explicit accelerator (the caller passed one to the
+//     sizing; RequestedAccelerator makes a gpuType-only request explicit);
+//   - a fractional request (portion below 1 or a GPU memory request), with or
+//     without an accelerator.
+//
+// Whole devices without an explicit accelerator keep such an entry, and nil
+// sizing skips both checks.
 func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, src []workloadsApi.ExtendedResource, sizing *GpuSizingInfo,
 	target any, setter FnMapToMapSetter[workloadsApi.ExtendedResource], cookie any,
 ) func() *workloadsApi.Error {
@@ -339,8 +352,22 @@ func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, s
 				}
 			}
 		}
+		if sizing != nil && sizing.isFractionalRequest() {
+			for _, entry := range extendedResourcesItems {
+				if !convutils.BoolIsTrue(entry.Exclude.Get()) && entry.GetResource() == sizing.ResourceName {
+					return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("compute.extendedResources cannot request %q together with a fractional GPU (gpuMemoryPortionRequest below 1 or gpuMemoryRequest)", sizing.ResourceName))
+				}
+			}
+		}
 		return setter(extendedResourcesItems, target, cookie)
 	}
+}
+
+// isFractionalRequest reports whether the sizing asks for a GPU fraction, by
+// portion below 1 or by memory. Such pods get the GPU through the fraction
+// mechanism, so the device resource must not also appear in extended resources.
+func (sizing *GpuSizingInfo) isFractionalRequest() bool {
+	return sizing.IsFractionalPortion() || (sizing.MemoryRequest != nil && *sizing.MemoryRequest != "")
 }
 
 const bytesToMB = 1000 * 1000

@@ -44,7 +44,7 @@ func (wc *WorkflowComposer) composeCompute(name string, src *workloadsApi.Workfl
 				src.GpuMemoryPortionRequest.Get(), src.GpuMemoryPortionLimit.Get(),
 				src.GpuMemoryRequest.Get(), src.GpuMemoryLimit.Get(), composer.WholeGpusToK8sResources,
 				&container.Resources, nil, &sizing),
-			wc.fc.ComposeExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources,
+			wc.fc.ComposeContainerExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources, &sizing,
 				&container.Resources, composer.ExtendedResourcesToK8sResources, nil),
 			wc.fc.ComposeLargeShm(src.LargeShmRequest.Get(), &volumesAndMounts, composer.MapEmptyDirToK8sVol, nil),
 		)
