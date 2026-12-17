@@ -116,7 +116,7 @@ export class NodePoolUtils {
         return {
             quota: true,
             ranks: true,
-            limits: true,
+            limits: false,
             adjustableWeights: settings.projectManualOverQuota.enabled,
             cpuQuota: settings.cpuResourcesQuota.enabled
         };
