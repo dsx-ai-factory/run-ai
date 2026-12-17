@@ -77,6 +77,7 @@
               :project-id="gpuInventoryProjectId"
               :support-tolerations="supportTolerations"
               :is-linked="!!selectedTemplates['compute-resource'].isLinked"
+              :linked-gpu-type="selectedTemplates['compute-resource'].defaultData?.gpuType"
               :hide-specific-sections="{
                 nodes: true,
                 affinity: true,
@@ -386,7 +387,7 @@ const TemplateWorkspaceHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.templateModel.spec?.backoffLimit)
           ? this.templateModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds ?? null,
         priorityClass: this.templateModel.spec?.priorityClass || null,
         preemptibility: this.templateModel.spec?.preemptibility || null,
       };
@@ -524,13 +525,15 @@ const TemplateWorkspaceHybrid = defineComponent({
         if (fromCopyId) {
           const workloadTemplate = await workloadTemplateService.getWorkspaceTemplateById(fromCopyId);
 
-          if (workloadTemplate.combinedSpec) workloadTemplate.spec = workloadTemplate.combinedSpec;
-
-          const uiModel = workloadHybridUtil.getHybridWorkspaceTemplateModel(workloadTemplate);
+          const uiModel = workloadHybridUtil.getHybridWorkspaceTemplateModel({
+            ...workloadTemplate,
+            spec: workloadTemplate.combinedSpec ?? workloadTemplate.spec,
+          });
 
           this.templateModel = uiModel;
 
-          if (workloadTemplate.assets) await this.setupLinkedEntities(workloadTemplate.assets);
+          if (workloadTemplate.assets)
+            await this.setupLinkedEntities(workloadTemplate.assets, workloadTemplate.spec?.gpuType);
 
           if (this.isEditMode) {
             this.originalName = uiModel.name;

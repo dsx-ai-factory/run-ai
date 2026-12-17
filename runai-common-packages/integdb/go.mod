@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb
 go 1.27.5
 
 require (
-	github.com/aws/smithy-go v1.31.0
+	github.com/aws/smithy-go v1.31.1
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
 	github.com/stretchr/testify v1.12.1
@@ -74,7 +74,7 @@ require (
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

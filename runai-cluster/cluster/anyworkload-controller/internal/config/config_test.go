@@ -65,6 +65,21 @@ var _ = Describe("SnapshotSeccompProfileApplied", func() {
 	})
 })
 
+var _ = Describe("SnapshotVersion", func() {
+	It("is empty when the env is unset", func() {
+		Expect(rcpconfig.Register[*Config]()).To(Succeed())
+		Expect(rcpconfig.Get[*Config]().SnapshotVersion).To(BeEmpty(),
+			"an operator that does not report it must refuse no profile")
+	})
+
+	It("is what SNAPSHOT_VERSION says", func() {
+		GinkgoT().Setenv("SNAPSHOT_VERSION", "v0.3.0")
+
+		Expect(rcpconfig.Register[*Config]()).To(Succeed())
+		Expect(rcpconfig.Get[*Config]().SnapshotVersion).To(Equal("v0.3.0"))
+	})
+})
+
 var _ = Describe("AgentNodeSelector", func() {
 	DescribeTable("parses the operator's comma-separated list",
 		func(raw string, expected map[string]string) {

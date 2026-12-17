@@ -62,12 +62,16 @@ const (
 	progressOmitted   = "Omitted"
 )
 
-// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper will report
-// it, and until then it is derived from Argo's phases.
+// An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper reports it,
+// and for a task without the wrapper's report it is derived from Argo's phases.
 const (
 	exitActionComplete = "COMPLETE"
 	exitActionFail     = "FAIL"
 )
+
+// exitCodeParameter is the task's output in which the wrapper reports the exit code of the task's command and its
+// action, such as "6:RESCHEDULE".
+const exitCodeParameter = "runai-exit-code"
 
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
@@ -158,16 +162,16 @@ func workflowNodes(wf *workflow.Workflow) (workflow.Nodes, error) {
 }
 
 // progressPath is the path of a progress entry, which is unique in the workflow. A group's path is its name, such as
-// "train", an attempt's path adds the attempt's index to its group's path, such as "train(1)", and a task's path adds
-// the task's name to its attempt's path, such as "train(1).worker".
+// "train", an attempt's path adds the attempt's number, starting at 1, to its group's path, such as "train(1)", and a
+// task's path adds the task's name to its attempt's path, such as "train(1).worker".
 type progressPath string
 
 func groupPath(group string) progressPath {
 	return progressPath(group)
 }
 
-func (p progressPath) attempt(index int32) progressPath {
-	return progressPath(fmt.Sprintf("%s(%d)", p, index))
+func (p progressPath) attempt(attempt int32) progressPath {
+	return progressPath(fmt.Sprintf("%s(%d)", p, attempt))
 }
 
 func (p progressPath) task(task string) progressPath {
@@ -220,27 +224,28 @@ func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId
 	case workflow.NodeTypeSkipped:
 		// Argo won't run the group, so it has no attempts.
 	case workflow.NodeTypeRetry:
+		// Argo's index of an attempt starts at 0, while its number starts at 1.
 		for _, attemptNodeId := range groupNode.Children {
 			if index, found := attemptIndex(b.nodes[attemptNodeId].Name); found {
-				b.addAttempt(group, index, attemptNodeId, template)
+				b.addAttempt(group, index+1, attemptNodeId, template)
 			}
 		}
 	default:
-		b.addAttempt(group, 0, groupNodeId, template)
+		b.addAttempt(group, 1, groupNodeId, template)
 	}
 }
 
 // addAttempt adds an attempt and its tasks. The attempt of a group of a single task is the task's pod, while the
 // attempt of a group of several tasks is a DAG, whose tasks have it as their boundary.
-func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, template string) {
+func (b *progressBuilder) addAttempt(group string, attempt int32, attemptNodeId, template string) {
 	attemptNode := b.nodes[attemptNodeId]
-	path := groupPath(group).attempt(index)
+	path := groupPath(group).attempt(attempt)
 	b.add(attemptNode, ProgressEntry{
 		Path:       string(path),
 		Type:       EntryAttempt,
 		Name:       group,
 		ParentPath: string(groupPath(group)),
-		Attempt:    index + 1,
+		Attempt:    attempt,
 	})
 
 	if attemptNode.Type == workflow.NodeTypePod {
@@ -264,6 +269,7 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		return
 	}
 	taskNode := b.nodes[taskNodeId]
+	exitCode, action := taskExit(taskNode)
 	b.add(taskNode, ProgressEntry{
 		Path:       string(attemptPath.task(task)),
 		Type:       EntryTask,
@@ -271,9 +277,27 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		ParentPath: string(attemptPath),
 		PodUID:     b.podUIDs[taskNodeId],
 		NodeName:   taskNode.HostNodeName,
-		ExitCode:   exitCode(taskNode),
-		Action:     taskExitAction(taskNode.Phase),
+		ExitCode:   exitCode,
+		Action:     action,
 	})
+}
+
+// taskExit returns the exit code of the task's command and its action, as the wrapper reports them. A task without the
+// wrapper's report, such as one whose wrapper was killed, gets its container's exit code and an action derived from
+// Argo's phase.
+func taskExit(node workflow.NodeStatus) (*int32, string) {
+	if node.Outputs != nil {
+		for _, parameter := range node.Outputs.Parameters {
+			if parameter.Name != exitCodeParameter {
+				continue
+			}
+			code, action, found := strings.Cut(parameter.Value, ":")
+			if parsed, err := strconv.ParseInt(code, 10, 32); found && err == nil && action != "" {
+				return ptr.To(int32(parsed)), action
+			}
+		}
+	}
+	return exitCode(node), taskExitAction(node.Phase)
 }
 
 // add adds an entry with the status, the message and the times of its node.

@@ -80,6 +80,7 @@
                 affinity: true,
               }"
               :is-linked="!!selectedTemplates['compute-resource'].isLinked"
+              :linked-gpu-type="selectedTemplates['compute-resource'].defaultData?.gpuType"
               @load-section-templates="displayComputesList"
               @update="templateModel.spec = $event"
               @reset="resetComputeToDefault"
@@ -386,7 +387,7 @@ const TemplateTrainingHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.templateModel.spec?.backoffLimit)
           ? this.templateModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds ?? null,
         completions: this.templateModel.spec?.completions || null,
         parallelism: this.templateModel.spec?.parallelism || null,
         priorityClass: this.templateModel.spec?.priorityClass || null,
@@ -532,13 +533,15 @@ const TemplateTrainingHybrid = defineComponent({
         if (fromCopyId) {
           const workloadTemplate = await workloadTemplateService.getTrainingTemplateById(fromCopyId);
 
-          if (workloadTemplate.combinedSpec) workloadTemplate.spec = workloadTemplate.combinedSpec;
-
-          const uiModel = workloadHybridUtil.getHybridTrainingTemplateModel(workloadTemplate);
+          const uiModel = workloadHybridUtil.getHybridTrainingTemplateModel({
+            ...workloadTemplate,
+            spec: workloadTemplate.combinedSpec ?? workloadTemplate.spec,
+          });
 
           this.templateModel = uiModel;
 
-          if (workloadTemplate.assets) await this.setupLinkedEntities(workloadTemplate.assets);
+          if (workloadTemplate.assets)
+            await this.setupLinkedEntities(workloadTemplate.assets, workloadTemplate.spec?.gpuType);
 
           if (this.isEditMode) {
             this.originalName = uiModel.name;

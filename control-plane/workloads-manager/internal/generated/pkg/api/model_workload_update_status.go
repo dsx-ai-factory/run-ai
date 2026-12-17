@@ -20,7 +20,7 @@ var dummyWorkloadUpdateStatus = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkloadUpdateStatus - Result of the latest requested configuration.
+// WorkloadUpdateStatus - Reports the delivery and reconciliation status of the latest requested configuration, identified by its updateCount. The controller can report success before the agent acknowledges delivery, so the state can be Accepted while syncInfo.status is still Applying.
 type WorkloadUpdateStatus struct {
 
 	// the value of an update counter of a data in the system.

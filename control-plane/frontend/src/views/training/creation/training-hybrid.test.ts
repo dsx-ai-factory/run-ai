@@ -151,6 +151,23 @@ describe("training-hybrid.vue", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the recovery page when cluster priorities fail to load", async () => {
+    await flushPromises();
+    wrapper.unmount();
+    vi.mocked(workloadService.getDefaultWorkloadPriorityByType).mockClear();
+    const failure = new Error("Priorities unavailable");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(workloadService.getWorkloadClusterPriorities).mockRejectedValueOnce(failure);
+    seedFormState();
+
+    factory();
+    await flushPromises();
+
+    expect(errorSpy).toHaveBeenCalledWith(expect.any(String), failure);
+    expect(useAppStore(pinia).isFallback).toBe(true);
+    expect(workloadService.getDefaultWorkloadPriorityByType).not.toHaveBeenCalled();
+  });
+
   it("preserves image pull secrets when copying a training workload", async () => {
     await flushPromises();
     useTrainingStore(pinia).clearFlatFormState();
@@ -165,6 +182,26 @@ describe("training-hybrid.vue", () => {
 
     expect(trainingService.createTrainingFlat).toHaveBeenCalledWith(
       expect.objectContaining({ name: "training-copy", spec: expect.objectContaining({ imagePullSecrets }) }),
+    );
+  });
+
+  it("preserves a zero termination grace period when copying and submitting", async () => {
+    await flushPromises();
+    useTrainingStore(pinia).clearFlatFormState();
+    vi.mocked(useClusterStore(pinia).getClusterVersion).mockReturnValue("3.0.28");
+    vi.mocked(useClusterStore(pinia).isClusterVersionSufficient).mockReturnValue(true);
+    vi.mocked(workloadService.getUnifiedWorkload).mockResolvedValueOnce({
+      spec: { worker: { image: "test-image", terminationGracePeriodSeconds: 0 } },
+    });
+    await remount({ fromCopyId: "source-training", clusterId: "priority-only-cluster", projectId: "123" });
+
+    expect(wrapper.vm.generalSectionModel.terminationGracePeriodSeconds).toBe(0);
+    wrapper.vm.updateGeneralModel(wrapper.vm.generalSectionModel);
+    wrapper.vm.onNameChanged("training-copy");
+    await wrapper.vm.onSubmit();
+
+    expect(trainingService.createTrainingFlat).toHaveBeenCalledWith(
+      expect.objectContaining({ spec: expect.objectContaining({ terminationGracePeriodSeconds: 0 }) }),
     );
   });
 

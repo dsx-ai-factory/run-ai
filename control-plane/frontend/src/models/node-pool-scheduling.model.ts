@@ -101,7 +101,11 @@ export function recommendedDepartmentQuotaMinimum(context: IDepartmentValidation
 export function roundGpuQuota(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
-export function departmentQuotaBudget(originalQuota: number | undefined, context: IDepartmentValidationContext) {
+export function departmentQuotaBudget(
+  originalQuota: number | undefined,
+  context: IDepartmentValidationContext,
+  { allowUnlimitedPeers = false } = {},
+) {
   const { capacity, finiteQuotaSum, unlimitedQuotaCount } = context;
   if (
     context.totalsComplete === false ||
@@ -121,7 +125,7 @@ export function departmentQuotaBudget(originalQuota: number | undefined, context
     return undefined;
   const otherUnlimited = unlimitedQuotaCount - (originalQuota === -1 ? 1 : 0);
   const otherFiniteQuota = roundGpuQuota(finiteQuotaSum - (originalQuota >= 0 ? originalQuota : 0));
-  if (otherUnlimited !== 0 || otherFiniteQuota < 0) return undefined;
+  if (otherUnlimited < 0 || (otherUnlimited > 0 && !allowUnlimitedPeers) || otherFiniteQuota < 0) return undefined;
   return { available: Math.max(0, roundGpuQuota(capacity - otherFiniteQuota)), otherFiniteQuota };
 }
 export function weightPercentage(weight: number, total: number | undefined): number | undefined {

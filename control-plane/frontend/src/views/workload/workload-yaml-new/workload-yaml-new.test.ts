@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
@@ -14,6 +15,7 @@ import WorkloadYamlNew from "./workload-yaml-new.vue";
 import { useAppStore } from "@/stores/app.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { useSettingStore } from "@/stores/setting.store";
 import { useWorkloadStore } from "@/stores/workload.store";
 
 // services
@@ -24,7 +26,14 @@ import { permissionService } from "@/services/authorization/permission.service/p
 // models
 import { Preemptibility } from "@/models/workload.model";
 import type { ProjectMetadata } from "@/swagger-models/org-unit-service-client";
-import type { WorkloadV2 } from "@/swagger-models/workloads-manager-client";
+import {
+  DesiredPhase,
+  WorkloadUpdateState,
+  type WorkloadV2,
+  type WorkloadV2GetResponse,
+} from "@/swagger-models/workloads-manager-client";
+import { WORKLOAD_ROUTE_NAMES } from "@/router/workloads.routes/workloads.routes.names";
+import { yamlUtil } from "@/utils/yaml.util";
 
 // Mock services
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
@@ -62,6 +71,7 @@ setActivePinia(pinia);
 
 const mockRouter = {
   push: vi.fn(),
+  replace: vi.fn(),
   back: vi.fn(),
 };
 
@@ -107,6 +117,7 @@ describe("workload-yaml-new.vue", () => {
     vi.mocked(workloadService.canSubmitWorkload).mockReturnValue(null);
 
     clusterStore.$patch({ clusters: mockClusters as never });
+    useSettingStore(pinia).$patch({ yamlSubmissionSetting: { enabled: true } });
     vi.spyOn(clusterStore, "getClusterById").mockImplementation(
       (id: string) => mockClusters.find((c) => c.uuid === id) as never,
     );
@@ -114,21 +125,22 @@ describe("workload-yaml-new.vue", () => {
     authStore.$patch({ orgUnits: [] });
   });
 
-  function createWrapper() {
+  function createWrapper(workloadId?: string) {
     return mount(WorkloadYamlNew, {
       global: {
         plugins: [Quasar, pinia],
         mocks: {
           $router: mockRouter,
-          $route: {
+          $route: reactive({
             query: { clusterId: "cluster-1" },
-            params: {},
-          },
+            params: { id: workloadId },
+          }),
           $q: {
             notify: mockNotify,
           },
         },
         stubs: {
+          TitleAndBackSection: { props: ["summary"], template: "<span>{{ summary }}</span>" },
           RunaiClusterSection: {
             template: "<div aid='cluster-section'>Cluster Section</div>",
             props: ["entityName", "clusterId", "disabledClusterOptions"],
@@ -144,6 +156,7 @@ describe("workload-yaml-new.vue", () => {
             template: "<div aid='general-section'>General Section</div>",
             props: [
               "workloadFormType",
+              "sectionDisabled",
               "singlePodWorkload",
               "generalModel",
               "supportPreemptibility",
@@ -156,7 +169,7 @@ describe("workload-yaml-new.vue", () => {
           },
           YamlWorkloadSection: {
             template: "<div aid='yaml-workload-section'>YAML Section</div>",
-            props: ["yaml", "clusterId", "selectedFormValues"],
+            props: ["yaml", "clusterId", "selectedFormValues", "isUpdate"],
             emits: ["yaml-input", "validation-changed", "yaml-loaded", "dryrun-success"],
           },
           WorkloadFormWrapper: {
@@ -194,6 +207,202 @@ describe("workload-yaml-new.vue", () => {
       await flushPromises();
 
       expect(wrapper.vm.selectedClusterId).toBe("cluster-1");
+    });
+  });
+
+  it.each([undefined, "a"])("redirects before loading the form when YAML submission is disabled (id %s)", async (id) => {
+    useSettingStore(pinia).$patch({ yamlSubmissionSetting: { enabled: false } });
+    wrapper = createWrapper(id);
+    await flushPromises();
+
+    expect(mockRouter.replace).toHaveBeenCalledWith({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+    expect(workloadService.getWorkloadV2ById).not.toHaveBeenCalled();
+    expect(permissionService.getPermittedScopesForAction).not.toHaveBeenCalled();
+  });
+
+  describe("Update via YAML", () => {
+    const requested = { apiVersion: "apps/v1", kind: "Deployment", metadata: { name: "demo" }, spec: { replicas: 3 } };
+    const response: WorkloadV2GetResponse = {
+      workload: {
+        metadata: {
+          id: "a",
+          name: "demo",
+          projectId: "1",
+          projectName: "p1",
+          clusterId: "cluster-1",
+          priority: "high",
+        } as WorkloadV2["metadata"],
+        desiredPhase: DesiredPhase.Running,
+        rawManifest: requested,
+        workloadManifest: { ...requested, spec: { replicas: 4 } },
+      },
+      updateInfo: {
+        updateStatus: { state: WorkloadUpdateState.Failed, updateCount: 130 },
+        acceptedManifest: {
+          rawManifest: { ...requested, spec: { replicas: 2 } },
+          workloadManifest: {},
+          updateCount: 120,
+        },
+      },
+    };
+
+    it("loads the requested manifest and keeps Cluster, Project and General read-only", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce(response);
+      wrapper = createWrapper("a");
+      await flushPromises();
+
+      expect(workloadService.getWorkloadV2ById).toHaveBeenCalledWith("a");
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+      expect(appStore.setPageTitleOverride).toHaveBeenCalledWith("Update workload demo");
+      expect(wrapper.text()).toContain("Test Cluster");
+      expect(wrapper.text()).toContain("p1");
+      expect(wrapper.find("[aid='project-section']").exists()).toBe(false);
+      expect(wrapper.getComponent({ name: "GeneralSection" }).props("sectionDisabled")).toBe(true);
+      expect(useWorkloadStore().getYamlFormState).not.toHaveBeenCalled();
+    });
+
+    it("resets the form when switching between Create and different workloads", async () => {
+      const secondManifest = { ...requested, metadata: { name: "second" } };
+      vi.mocked(workloadService.getWorkloadV2ById)
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce({
+          ...response,
+          workload: {
+            ...response.workload,
+            metadata: { ...response.workload.metadata, id: "b", name: "second" },
+            rawManifest: secondManifest,
+          },
+        });
+      wrapper = createWrapper();
+      await flushPromises();
+      wrapper.vm.onYamlInput("kind: Job");
+      wrapper.vm.$route.params.id = "a";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+      wrapper.vm.onYamlValidationChanged(true);
+
+      wrapper.vm.$route.params.id = "b";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(secondManifest);
+      expect(wrapper.vm.isYamlValid).toBe(false);
+
+      delete wrapper.vm.$route.params.id;
+      await flushPromises();
+      expect(wrapper.vm.yamlContent).toBe("");
+      expect(wrapper.vm.selectedProjectId).toBeNull();
+      expect(wrapper.find("[aid='cluster-section']").exists()).toBe(true);
+      expect(appStore.setPageTitleOverride).toHaveBeenLastCalledWith(null);
+    });
+
+    it.each(["resolves", "rejects"])("ignores an old GET that %s after returning to workload A", async (outcome) => {
+      let finishFirst!: () => void;
+      const first = new Promise<void>((resolve) => (finishFirst = resolve));
+      vi.mocked(workloadService.getWorkloadV2ById)
+        .mockImplementationOnce(async () => {
+          await first;
+          if (outcome === "rejects") throw new Error("Workload unavailable");
+          return response;
+        })
+        .mockResolvedValueOnce({
+          ...response,
+          workload: { ...response.workload, metadata: { ...response.workload.metadata, id: "b" } },
+        })
+        .mockResolvedValueOnce(response);
+      wrapper = createWrapper("a");
+      await flushPromises();
+      wrapper.vm.$route.params.id = "b";
+      await flushPromises();
+      wrapper.vm.$route.params.id = "a";
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+
+      const draft = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: 5";
+      wrapper.vm.onYamlInput(draft);
+      finishFirst();
+      await flushPromises();
+      expect(wrapper.vm.yamlContent).toBe(draft);
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it("submits only the replacement manifest and preserves the original project on paste or upload", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce(response);
+      wrapper = createWrapper("a");
+      await flushPromises();
+
+      const replacement = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: 5";
+      wrapper.vm.onYamlValidationChanged(true);
+      wrapper.vm.onYamlInput(replacement);
+      wrapper.vm.onYamlLoaded(replacement);
+      expect(wrapper.vm.selectedProjectId).toBe(1);
+      expect(wrapper.vm.generalModel.priorityClass).toBe("high");
+      expect(orgUnitService.getProjectsMetadata).not.toHaveBeenCalled();
+      await wrapper.vm.onSubmit();
+
+      expect(workloadService.updateWorkloadFromYaml).toHaveBeenCalledExactlyOnceWith("a", {
+        manifest: { apiVersion: "apps/v1", kind: "Deployment", spec: { replicas: 5 } },
+      });
+      expect(workloadService.createWorkloadFromYaml).not.toHaveBeenCalled();
+      expect(useWorkloadStore().setWorkloadAdded).not.toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX,
+        query: { clusterId: "cluster-1" },
+      });
+    });
+
+    it("keeps the editor closed for a native workload", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce({ ...response, updateInfo: undefined });
+      wrapper = createWrapper("a");
+      await flushPromises();
+      expect(wrapper.find("[aid='yaml-workload-section']").exists()).toBe(false);
+      expect(mockRouter.replace).toHaveBeenCalledWith({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+    });
+
+    it("returns to the grid if the workload could not be loaded", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockRejectedValueOnce(new Error("Workload not found"));
+      wrapper = createWrapper("a");
+      await flushPromises();
+      expect(wrapper.find("[aid='yaml-workload-section']").exists()).toBe(false);
+      expect(mockRouter.replace).toHaveBeenCalledWith({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX });
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ message: "Workload not found" }));
+    });
+
+    it("doesn't submit empty or invalid YAML", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce(response);
+      wrapper = createWrapper("a");
+      await flushPromises();
+      wrapper.vm.onYamlInput("");
+      wrapper.vm.onYamlValidationChanged(true);
+      await wrapper.vm.onSubmit();
+      wrapper.vm.onYamlInput("spec: [");
+      wrapper.vm.onYamlValidationChanged(false);
+      await wrapper.vm.onSubmit();
+      expect(workloadService.updateWorkloadFromYaml).not.toHaveBeenCalled();
+      expect(workloadService.createWorkloadFromYaml).not.toHaveBeenCalled();
+    });
+
+    it("opens a pending workload and keeps the edits if PUT returns 409", async () => {
+      vi.mocked(workloadService.getWorkloadV2ById).mockResolvedValueOnce({
+        ...response,
+        updateInfo: { updateStatus: { state: WorkloadUpdateState.Pending, updateCount: 140 }, acceptedManifest: null },
+      });
+      const message = "Another update is pending";
+      vi.mocked(workloadService.updateWorkloadFromYaml).mockRejectedValueOnce({
+        response: { status: 409, data: { message } },
+      });
+      wrapper = createWrapper("a");
+      await flushPromises();
+      expect(yamlUtil.yamlToObject(wrapper.vm.yamlContent)).toEqual(requested);
+      const edited = "apiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: 6";
+      wrapper.vm.onYamlInput(edited);
+      wrapper.vm.onYamlValidationChanged(true);
+      await wrapper.vm.onSubmit();
+      expect(workloadService.updateWorkloadFromYaml).toHaveBeenCalledOnce();
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative", message }));
+      expect(wrapper.vm.yamlContent).toBe(edited);
+      expect(wrapper.vm.submitting).toBe(false);
+      expect(mockRouter.push).not.toHaveBeenCalled();
     });
   });
 
