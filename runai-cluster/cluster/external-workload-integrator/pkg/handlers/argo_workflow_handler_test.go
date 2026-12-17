@@ -21,6 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -230,5 +231,86 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.recordEvictions", func() {
 
 		Expect(apierrors.IsConflict(handler.HandleDeletedOwnedObject(ctx, object, &deleted))).To(BeTrue())
 		Expect(storedEvictions(c, object)).To(BeEmpty())
+	})
+})
+
+var _ = Describe("ArgoWorkflowTopOwnerHandler.endTaskAttempt", func() {
+	const preemptedMessage = "Pod team-a/wf-train was preempted by higher priority workload team-a/serve"
+	ctx := context.Background()
+
+	// storedAttempt stores the ExternalWorkload of a task's attempt, as the last update of its pod left it.
+	storedAttempt := func(podUID string, phase v1alpha1.ExternalWorkloadPhase) (client.Client, *v1alpha1.ExternalWorkload) {
+		scheme := runtime.NewScheme()
+		Expect(v1alpha1.AddToScheme(scheme)).To(Succeed())
+		externalWorkload := &v1alpha1.ExternalWorkload{
+			ObjectMeta: metav1.ObjectMeta{Name: "ew-pod-wf-train", Namespace: "team-a"},
+			Spec:       v1alpha1.ExternalWorkloadSpec{OriginalWorkloadUID: types.UID(podUID)},
+			Status: v1alpha1.ExternalWorkloadStatus{
+				ObservedStatus: v1alpha1.ExternalWorkloadObservedStatus{Phase: phase},
+			},
+		}
+		c := fakeclient.NewClientBuilder().
+			WithScheme(scheme).
+			WithObjects(externalWorkload).
+			WithStatusSubresource(&v1alpha1.ExternalWorkload{}).
+			WithIndex(&v1alpha1.ExternalWorkload{}, constants.ExternalWorkloadByOriginalUIDIndexerName,
+				func(object client.Object) []string {
+					return []string{string(object.(*v1alpha1.ExternalWorkload).Spec.OriginalWorkloadUID)}
+				}).
+			Build()
+		return c, externalWorkload
+	}
+
+	deletedPod := func(phase corev1.PodPhase, conditions ...corev1.PodCondition) *corev1.Pod {
+		return &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "wf-train",
+				Namespace: "team-a",
+				UID:       "pod-uid",
+				Labels:    map[string]string{constants.WorkflowLabelKey: "wf"},
+			},
+			Status: corev1.PodStatus{Phase: phase, Conditions: conditions},
+		}
+	}
+
+	storedStatus := func(c client.Client, externalWorkload *v1alpha1.ExternalWorkload) v1alpha1.ExternalWorkloadObservedStatus {
+		stored := &v1alpha1.ExternalWorkload{}
+		Expect(c.Get(ctx, client.ObjectKeyFromObject(externalWorkload), stored)).To(Succeed())
+		return stored.Status.ObservedStatus
+	}
+
+	It("ends the attempt of a pod that the scheduler evicted as Failed, with the scheduler's message", func() {
+		c, externalWorkload := storedAttempt("pod-uid", v1alpha1.ExWRunningPhase)
+		evicted := corev1.PodCondition{
+			Type:    corev1.DisruptionTarget,
+			Status:  corev1.ConditionTrue,
+			Reason:  corev1.PodReasonPreemptionByScheduler,
+			Message: preemptedMessage,
+		}
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+
+		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodRunning, evicted))).To(Succeed())
+		status := storedStatus(c, externalWorkload)
+		Expect(status.Phase).To(Equal(v1alpha1.ExWFailedPhase))
+		Expect(status.Message).To(Equal(preemptedMessage))
+	})
+
+	It("keeps the status of an attempt that ended before its pod was deleted", func() {
+		c, externalWorkload := storedAttempt("pod-uid", v1alpha1.ExWCompletedPhase)
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+
+		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodSucceeded))).To(Succeed())
+		Expect(storedStatus(c, externalWorkload).Phase).To(Equal(v1alpha1.ExWCompletedPhase))
+	})
+
+	It("leaves an attempt whose ExternalWorkload is gone", func() {
+		c, externalWorkload := storedAttempt("another-pod-uid", v1alpha1.ExWRunningPhase)
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+
+		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodRunning))).To(Succeed())
+		Expect(storedStatus(c, externalWorkload).Phase).To(Equal(v1alpha1.ExWRunningPhase))
 	})
 })

@@ -21,8 +21,11 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	monorepocommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	topowner "github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner"
+	"github.com/hashicorp/go-multierror"
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/util/retry"
 	"k8s.io/utils/ptr"
@@ -111,15 +114,45 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 }
 
 // HandleDeletedOwnedObject records the eviction of a Run:ai workflow's pod from the pod's last state, which still has
-// the scheduler's mark. A pod that is gone before any reconcile of its Workflow lists it is seen only here.
+// the scheduler's mark, and ends the attempt of the pod's task. A pod that is gone before any reconcile of its
+// Workflow lists it is seen only here.
 func (h *ArgoWorkflowTopOwnerHandler) HandleDeletedOwnedObject(ctx context.Context, topOwner client.Object,
 	deletedObject client.Object) error {
 	pod, ok := deletedObject.(*corev1.Pod)
 	if !ok {
 		return nil
 	}
-	_, err := h.recordEvictions(ctx, topOwner, []corev1.Pod{*pod})
-	return err
+	_, recordErr := h.recordEvictions(ctx, topOwner, []corev1.Pod{*pod})
+	if endErr := h.endTaskAttempt(ctx, pod); recordErr != nil || endErr != nil {
+		return multierror.Append(recordErr, endErr)
+	}
+	return nil
+}
+
+// endTaskAttempt sets the final status of the ExternalWorkload of a task's attempt from its deleted pod's last state,
+// since the ExternalWorkload outlives its pod, and nothing updates it once the pod is gone.
+func (h *ArgoWorkflowTopOwnerHandler) endTaskAttempt(ctx context.Context, pod *corev1.Pod) error {
+	if pod.Labels[constants.WorkflowLabelKey] == "" {
+		return nil
+	}
+	externalWorkload, err := utils.GetExternalWorkloadOfObject(ctx, string(pod.UID), pod.Namespace, h.cachedClient)
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get the ExternalWorkload of pod <%s/%s>: %w", pod.Namespace, pod.Name, err)
+	}
+
+	ended := externalWorkload.DeepCopy()
+	setPodObservedStatus(&pod.Status, &ended.Status.ObservedStatus)
+	setWorkflowTaskStatus(pod, true, &ended.Status.ObservedStatus)
+	if equality.Semantic.DeepEqual(ended.Status, externalWorkload.Status) {
+		return nil
+	}
+	if err := h.cachedClient.Status().Patch(ctx, ended, client.MergeFrom(externalWorkload)); err != nil {
+		return fmt.Errorf("patch the status of ExternalWorkload <%s/%s>: %w", ended.Namespace, ended.Name, err)
+	}
+	return nil
 }
 
 // recordEvictions adds to the evictions annotation of a Run:ai workflow's Workflow the scheduler's message for each of
