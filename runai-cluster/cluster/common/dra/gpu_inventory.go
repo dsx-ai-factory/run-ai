@@ -138,13 +138,19 @@ func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []strin
 
 	relevant := map[string]bool{}
 	for _, slice := range slices {
-		if slice.Spec.Driver == nvidiaGpuDeviceClassName && describesNode(slice, nodeName) {
+		if slice.Spec.Driver != nvidiaGpuDeviceClassName {
+			continue
+		}
+		// A pool that selects nodes per device can hold the node's devices in a slice that was not
+		// received yet, so until it is complete it can describe any node. Only a pool proven to belong
+		// to other nodes is left out.
+		if describesNode(slice, nodeName) || ptr.Deref(slice.Spec.PerDeviceNodeSelection, false) {
 			relevant[slice.Spec.Pool.Name] = true
 		}
 	}
 
 	for _, slice := range slices {
-		if slice.Spec.Driver != nvidiaGpuDeviceClassName || !relevant[slice.Spec.Pool.Name] {
+		if !relevant[slice.Spec.Pool.Name] {
 			continue
 		}
 		pool := slice.Spec.Pool

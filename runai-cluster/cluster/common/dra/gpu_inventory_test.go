@@ -762,12 +762,57 @@ func TestIncompletePoolsOfAPoolThatSpansNodes(t *testing.T) {
 	if got := incompletePools(onlyFirst, testNode); !reflect.DeepEqual(got, []string{"shared"}) {
 		t.Fatalf("want the pool incomplete for the node whose slice arrived, got %v", got)
 	}
-	if got := incompletePools(onlyFirst, testNode2); got != nil {
-		t.Fatalf("want nothing for a node no received slice describes, got %v", got)
+	if got := incompletePools(onlyFirst, testNode2); !reflect.DeepEqual(got, []string{"shared"}) {
+		t.Fatalf("want the pool incomplete for a node it may describe in the slice not received yet, got %v", got)
 	}
 
 	both := append(onlyFirst, shared("b", device("gpu-1", testNode2)))
 	if got := incompletePools(both, testNode); got != nil {
 		t.Fatalf("want the pool complete once both slices arrived, got %v", got)
 	}
+}
+
+func TestListSlicesWaitsForTheSliceOfAPerDevicePoolThatHoldsTheNode(t *testing.T) {
+	// One pool of two slices that select nodes per device. The slice with the devices of testNode2 is
+	// the one that arrives late, so nothing received yet says that the pool describes testNode2.
+	shared := func(name string, devices ...resourcev1.Device) *resourcev1.ResourceSlice {
+		return &resourcev1.ResourceSlice{
+			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Spec: resourcev1.ResourceSliceSpec{
+				Driver:                 nvidiaGpuDeviceClassName,
+				PerDeviceNodeSelection: ptr.To(true),
+				Pool:                   resourcev1.ResourcePool{Name: "shared", Generation: 1, ResourceSliceCount: 2},
+				Devices:                devices,
+			},
+		}
+	}
+	device := func(name, node string) resourcev1.Device {
+		d := gpuDevice(name, "gpu", "Tesla T4", "15Gi")
+		d.NodeName = ptr.To(node)
+		return d
+	}
+	first, second := shared("a", device("gpu-0", testNode)), shared("b", device("gpu-1", testNode2), device("gpu-2", testNode2))
+
+	t.Run("the node is read once the slice that holds its devices arrived", func(t *testing.T) {
+		reader, reads := readerThatLatesSlices(5*time.Second, 3, map[string]bool{second.Name: true}, first, second)
+
+		inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode2)
+
+		if err != nil || len(inventories) != 1 || inventories[0].Count != 2 {
+			t.Fatalf("want the node's 2 GPUs from the late slice, not no GPUs, got %+v and %v", inventories, err)
+		}
+		if *reads != 4 {
+			t.Fatalf("want 3 reads that waited for the pool and a 4th that saw it complete, got %d", *reads)
+		}
+	})
+
+	t.Run("a pool that stays incomplete is an error, not an empty inventory", func(t *testing.T) {
+		reader, _ := readerThatLatesSlices(30*time.Millisecond, 1<<30, map[string]bool{second.Name: true}, first, second)
+
+		inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode2)
+
+		if err == nil || inventories != nil {
+			t.Fatalf("want an error while the node's devices may be in a missing slice, got %+v and %v", inventories, err)
+		}
+	})
 }
