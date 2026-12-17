@@ -17,18 +17,6 @@
       :loading="isCapacityLoading"
     />
     <runai-section-title flat class="capacity-description" :title="description" />
-    <q-banner v-if="loadError" class="text-negative" role="alert"
-      >{{ loadError }}<template #action><runai-btn aid="retry-projects" flat label="Retry" @click="refresh" /></template
-    ></q-banner>
-    <q-banner
-      v-else-if="hasQuota && departmentQuotaError"
-      class="text-negative"
-      role="alert"
-      aid="department-quota-error"
-      >{{ departmentQuotaError
-      }}<template #action
-        ><runai-btn aid="retry-department-quota" flat label="Retry" @click="reloadDepartmentQuota" /></template
-    ></q-banner>
     <node-pool-department-table
       :entity="EOrgUnitSchedulingEntity.Project"
       :parent-id="departmentId"
@@ -51,6 +39,7 @@
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"
+      :show-error-state="showsErrorState"
       :search-term="search"
       :rank-filter="rank"
       :load-quota-context="loadRowQuotaContext"
@@ -232,6 +221,7 @@ async function loadLatestRows(projectIds: string[]): Promise<ProjectNodePoolReso
 // The project being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
 // Checked after every completed load, since a reload can replace the pages that held it.
 const currentRow = ref<ProjectNodePoolResources>();
+const hasCurrentRowError = ref(false);
 let currentRowRequest = 0;
 watch(
   [pool, loading],
@@ -239,6 +229,7 @@ watch(
     if (isLoading) return;
     const request = ++currentRowRequest;
     const projectId = props.currentProjectId;
+    hasCurrentRowError.value = false;
     if (!projectId || !loadedPool || baselineRows.value.some((row) => row.orgUnitId === projectId)) {
       currentRow.value = undefined;
       return;
@@ -247,11 +238,15 @@ watch(
       const row = await loadProjectRow(loadedPool, projectId);
       if (request === currentRowRequest) currentRow.value = row;
     } catch {
-      if (request === currentRowRequest) currentRow.value = undefined;
+      if (request !== currentRowRequest) return;
+      currentRow.value = undefined;
+      hasCurrentRowError.value = true;
     }
   },
   { immediate: true },
 );
+// Sibling projects without the project being edited would read as if it had no allocation in this node pool.
+const showsErrorState = computed(() => !!loadError.value || hasCurrentRowError.value);
 // The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
 const rows = computed(() =>
   currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)
@@ -304,7 +299,6 @@ const departmentQuota = ref<number>();
 const departmentWeight = ref<number>();
 const departmentWeightsSum = ref<number>();
 const departmentQuotaLoading = ref(true);
-const departmentQuotaError = ref("");
 let departmentQuotaRequest = 0;
 async function loadDepartmentTotals(loadedPool: { id: string; clusterId: string }) {
   try {
@@ -316,7 +310,6 @@ async function loadDepartmentTotals(loadedPool: { id: string; clusterId: string 
 async function loadDepartmentQuota(loadedPool: { id: string; clusterId: string }): Promise<void> {
   const request = ++departmentQuotaRequest;
   departmentQuotaLoading.value = true;
-  departmentQuotaError.value = "";
   try {
     const [page, departmentTotals] = await Promise.all([
       orgUnitService.getDepartmentNodePoolResources(
@@ -344,8 +337,6 @@ async function loadDepartmentQuota(loadedPool: { id: string; clusterId: string }
       departmentQuota.value = undefined;
       departmentWeight.value = undefined;
       departmentWeightsSum.value = undefined;
-      departmentQuotaError.value =
-        "The department's quota couldn't be loaded, so projects' quota isn't checked against it.";
     }
   } finally {
     if (request === departmentQuotaRequest) departmentQuotaLoading.value = false;
@@ -359,9 +350,6 @@ watch(
   },
   { immediate: true },
 );
-function reloadDepartmentQuota(): void {
-  if (pool.value) void loadDepartmentQuota({ id: pool.value.id, clusterId: pool.value.clusterId });
-}
 // An unlimited department quota sets no ceiling.
 const quotaCeiling = computed(() =>
   hasQuota.value && departmentQuota.value != null && departmentQuota.value >= 0 ? departmentQuota.value : undefined,

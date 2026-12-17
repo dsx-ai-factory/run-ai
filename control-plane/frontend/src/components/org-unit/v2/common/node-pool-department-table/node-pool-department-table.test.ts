@@ -1393,6 +1393,22 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).toContain("Beta");
     wrapper.unmount();
   });
+  it("shows the app's table error state in place of the rows", async () => {
+    const wrapper = mount(Table, {
+      props: { rows, draft, aggregates: {}, ranks: [], readonly: false, loading: false, showErrorState: true },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+    expect(wrapper.get('[aid="scheduling-error-state"]').text()).toContain("this page can't be displayed right now");
+    expect(wrapper.text()).not.toContain("Alpha");
+    expect(wrapper.find(".scheduling-empty").exists()).toBe(false);
+    await wrapper.setProps({ showErrorState: false });
+    expect(wrapper.find('[aid="scheduling-error-state"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Alpha");
+    wrapper.unmount();
+  });
   it("uses the reference zero-state copy and uses Show settings during search, including matching rows", async () => {
     const wrapper = mount(Table, {
       props: { rows: [], draft, aggregates: {}, ranks: [], readonly: false, loading: false },

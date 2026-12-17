@@ -62,6 +62,7 @@ const TableStub = defineComponent({
     entity: String,
     parentId: String,
     quotaCeiling: Number,
+    showErrorState: Boolean,
     capacity: Number,
     hideNewDepartment: Boolean,
     currentDepartmentId: String,
@@ -182,30 +183,22 @@ describe("ProjectsStep", () => {
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
   });
 
-  it("says when the department's quota fails to load, and loads it again on retry", async () => {
+  it("shows the department's quota as unknown, and sets no ceiling, when it fails to load", async () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockRejectedValueOnce(new Error("boom"));
     await mountStep();
 
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("Unknown/144");
-    expect(wrapper.get('[aid="department-quota-error"]').text()).toContain(
-      "The department's quota couldn't be loaded, so projects' quota isn't checked against it.",
-    );
     expect(table().props("quotaCeiling")).toBeUndefined();
-
-    await wrapper.get('[aid="retry-department-quota"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
-    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
-    expect(table().props("quotaCeiling")).toBe(30);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
-  it("stops loading the capacity when the node pool fails to load", async () => {
+  it("stops loading the capacity and shows the table's error state when the node pool fails to load", async () => {
     setData({ snapshot: ref(undefined), resources: ref(undefined), loadError: ref("Couldn't load the node pool.") });
     await mountStep({ minimalNodePool: POOL });
 
     expect(wrapper.find('[aid="projects-gpu-capacity-loading"]').exists()).toBe(false);
-    expect(wrapper.find('[aid="retry-projects"]').exists()).toBe(true);
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it.each([
@@ -280,7 +273,6 @@ describe("ProjectsStep", () => {
       await mountStep();
 
       expect(wrapper.text()).toContain("Total node pool capacity");
-      expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
     });
   });
 
@@ -541,6 +533,19 @@ describe("ProjectsStep", () => {
         "p-1",
         "p-2",
       ]);
+    });
+
+    it("shows the table's error state when the project's own row fails to load", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockRejectedValue(new Error("Unavailable"));
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(true);
+    });
+
+    it("shows the projects once the project's row loads", async () => {
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(false);
     });
 
     it("checks the non-preemptible usage of a project row loaded beyond the pages", async () => {
