@@ -27,6 +27,9 @@ var log = logger.Log.WithName("DRAParser")
 
 const nvidiaGpuDeviceClassName = "gpu.nvidia.com"
 
+// NvidiaGpuDriverName is the DRA driver that publishes NVIDIA GPUs, and the name of its DeviceClass.
+const NvidiaGpuDriverName = nvidiaGpuDeviceClassName
+
 // NvidiaGpuResourceName is the extended resource name for NVIDIA GPUs.
 const NvidiaGpuResourceName corev1.ResourceName = "nvidia.com/gpu"
 
