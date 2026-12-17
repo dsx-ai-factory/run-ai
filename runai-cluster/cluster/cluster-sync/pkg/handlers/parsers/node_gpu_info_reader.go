@@ -44,35 +44,7 @@ func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {
 		return amdGpuInfo
 	}
 
-	// ResourceSlices are listed per call, so only nodes that can have NVIDIA GPUs pay for it.
-	if !shouldNodeHaveNvidiaComponents(node.Labels) {
-		return nil
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-
-	inventories, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
-	if err != nil {
-		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
-		return nil
-	}
-	if len(inventories) == 0 {
-		return nil
-	}
-
-	mostGpus := inventories[0]
-	for _, inventory := range inventories[1:] {
-		if inventory.Count > mostGpus.Count {
-			mostGpus = inventory
-		}
-	}
-
-	return &swagger.GpuInfo{
-		GpuType:        mostGpus.Product,
-		GpuCount:       mostGpus.Count,
-		GpuMemoryBytes: mostGpus.MemoryBytes,
-	}
+	return reader.getDRAGpuInfo(node)
 }
 
 func getNvidiaGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
@@ -174,4 +146,36 @@ func getAmdGpuInfoFromLabel(nodeName, key, value string) (*swagger.GpuInfo, erro
 		GpuCount: int32(amdGpuCount),
 		GpuType:  amdGpuFamily,
 	}, nil
+}
+
+func (reader *nodeGpuInfoReader) getDRAGpuInfo(node *corev1.Node) *swagger.GpuInfo {
+	// ResourceSlices are listed per call, so only nodes that can have NVIDIA GPUs pay for it.
+	if !shouldNodeHaveNvidiaComponents(node.Labels) {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	inventories, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
+	if err != nil {
+		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
+		return nil
+	}
+	if len(inventories) == 0 {
+		return nil
+	}
+
+	mostGpus := inventories[0]
+	for _, inventory := range inventories[1:] {
+		if inventory.Count > mostGpus.Count {
+			mostGpus = inventory
+		}
+	}
+
+	return &swagger.GpuInfo{
+		GpuType:        mostGpus.Product,
+		GpuCount:       mostGpus.Count,
+		GpuMemoryBytes: mostGpus.MemoryBytes,
+	}
 }
