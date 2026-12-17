@@ -159,27 +159,27 @@ var _ = Describe("Compute", func() {
 		Expect(entries).To(Equal([]ProgressEntry{
 			{Path: "prepare", Type: EntryGroup, Name: "prepare", Status: progressCompleted, StartedAt: started,
 				FinishedAt: ended},
-			{Path: "prepare(0)", Type: EntryAttempt, Name: "prepare", ParentPath: "prepare", Attempt: 1,
+			{Path: "prepare(1)", Type: EntryAttempt, Name: "prepare", ParentPath: "prepare", Attempt: 1,
 				Status: progressCompleted, StartedAt: started, FinishedAt: ended},
-			{Path: "prepare(0).prepare", Type: EntryTask, Name: "prepare", ParentPath: "prepare(0)",
+			{Path: "prepare(1).prepare", Type: EntryTask, Name: "prepare", ParentPath: "prepare(1)",
 				Status: progressCompleted, StartedAt: started, FinishedAt: ended, PodUID: "pod-prepare",
 				NodeName: "node-a", ExitCode: ptr.To(int32(0)), Action: exitActionComplete},
 			{Path: "report", Type: EntryGroup, Name: "report", DependsOn: []string{"train"}, Status: progressOmitted,
 				Message: "omitted: depends condition not met"},
 			{Path: "train", Type: EntryGroup, Name: "train", DependsOn: []string{"prepare"}, Status: progressRunning,
 				StartedAt: started},
-			{Path: "train(0)", Type: EntryAttempt, Name: "train", ParentPath: "train", Attempt: 1,
+			{Path: "train(1)", Type: EntryAttempt, Name: "train", ParentPath: "train", Attempt: 1,
 				Status: progressFailed, Message: "child failed", StartedAt: started, FinishedAt: ended},
-			{Path: "train(0).master", Type: EntryTask, Name: "master", ParentPath: "train(0)", Status: progressFailed,
+			{Path: "train(1).master", Type: EntryTask, Name: "master", ParentPath: "train(1)", Status: progressFailed,
 				StartedAt: started, FinishedAt: ended, ExitCode: ptr.To(int32(143)), Action: exitActionFail},
-			{Path: "train(0).worker", Type: EntryTask, Name: "worker", ParentPath: "train(0)", Status: progressFailed,
+			{Path: "train(1).worker", Type: EntryTask, Name: "worker", ParentPath: "train(1)", Status: progressFailed,
 				Message: "Error (exit code 3)", StartedAt: started, FinishedAt: ended, PodUID: "pod-worker-0",
 				NodeName: "node-b", ExitCode: ptr.To(int32(3)), Action: exitActionFail},
-			{Path: "train(1)", Type: EntryAttempt, Name: "train", ParentPath: "train", Attempt: 2,
+			{Path: "train(2)", Type: EntryAttempt, Name: "train", ParentPath: "train", Attempt: 2,
 				Status: progressRunning, StartedAt: started},
-			{Path: "train(1).master", Type: EntryTask, Name: "master", ParentPath: "train(1)",
+			{Path: "train(2).master", Type: EntryTask, Name: "master", ParentPath: "train(2)",
 				Status: progressPending},
-			{Path: "train(1).worker", Type: EntryTask, Name: "worker", ParentPath: "train(1)",
+			{Path: "train(2).worker", Type: EntryTask, Name: "worker", ParentPath: "train(2)",
 				Status: progressRunning, StartedAt: started},
 		}))
 	})
@@ -192,8 +192,8 @@ var _ = Describe("Compute", func() {
 		entries, err := Compute(wf, nil)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(progressPaths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "report",
-			"train", "train(0)", "train(0).master", "train(0).worker", "train(1)", "train(1).master", "train(1).worker"}))
+		Expect(progressPaths(entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "report",
+			"train", "train(1)", "train(1).master", "train(1).worker", "train(2)", "train(2).master", "train(2).worker"}))
 	})
 
 	It("fails on compressed nodes that it can't decode", func() {
@@ -219,3 +219,32 @@ var _ = Describe("Compute", func() {
 		Expect(Compute(wf, nil)).To(BeEmpty())
 	})
 })
+
+// reported are the outputs of a task whose wrapper reported the command's exit code and its action.
+func reported(containerExitCode, result string) *workflow.Outputs {
+	return &workflow.Outputs{
+		ExitCode:   ptr.To(containerExitCode),
+		Parameters: []workflow.Parameter{{Name: exitCodeParameter, Value: result}},
+	}
+}
+
+var _ = DescribeTable("a task's exit code and action",
+	func(phase workflow.NodePhase, outputs *workflow.Outputs, expectedExitCode *int32, expectedAction string) {
+		node := progressNode("wf.prepare", workflow.NodeTypePod, phase, "wf", "task-0-prepare")
+		node.Outputs = outputs
+
+		exitCode, action := taskExit(node)
+
+		Expect(exitCode).To(Equal(expectedExitCode))
+		Expect(action).To(Equal(expectedAction))
+	},
+	Entry("come from the wrapper on a RESCHEDULE, which Argo ends as Error", workflow.NodeError, reported("0", "6:RESCHEDULE"),
+		ptr.To(int32(6)), "RESCHEDULE"),
+	Entry("come from the wrapper on a success exit code, for which the wrapper exits with 0", workflow.NodeSucceeded,
+		reported("0", "9:COMPLETE"), ptr.To(int32(9)), exitActionComplete),
+	Entry("come from Argo when the wrapper was killed before it reported them", workflow.NodeError, reported("137", "none"),
+		ptr.To(int32(137)), exitActionFail),
+	Entry("come from Argo without the wrapper's report", workflow.NodeFailed, &workflow.Outputs{ExitCode: ptr.To("3")},
+		ptr.To(int32(3)), exitActionFail),
+	Entry("are unknown while the task runs", workflow.NodeRunning, nil, nil, ""),
+)

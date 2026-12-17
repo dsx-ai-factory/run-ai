@@ -91,7 +91,14 @@ test.describe(
                     );
                 }
 
-                test.beforeAll(async function () {
+                test.beforeAll(async function ({}, testInfo) {
+                    // The dedicated Phoenix project also runs on multi-tenant clusters without the usual name prefix.
+                    const isMultiTenant =
+                        testInfo.project.name === 'phoenix-suite' ||
+                        settings.isMultiTenancyCluster ||
+                        process.env.MULTI_TENANCY_ENABLED === 'true';
+                    test.skip(!isMultiTenant, 'System-scoped roles require the multi-tenant console');
+
                     // phoenix-playwright-setup runs in playwright's globalSetup
                     // process; workers re-import config/settings fresh and
                     // don't see the mutations to config.tenantUrl /

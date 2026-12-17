@@ -20,6 +20,7 @@
       @submit="$emit(EEmitName.Submit)"
     >
       <hybrid-environment-section
+        prevent-top-padding-when-open
         authenticated-ngc-only
         :key="`he-${hybridContext.selectedTemplates.value.environment.sectionKey}`"
         :render-key="hybridContext.selectedTemplates.value.environment.renderKey.toString()"

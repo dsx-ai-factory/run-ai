@@ -238,25 +238,51 @@ export async function mockGpuMemoryLimit(page: Page, enabled: boolean): Promise<
 
 export async function mockPoolInventory(
     page: Page,
-    pools: Pick<NodepoolMinimal, 'id' | 'name' | 'gpuTypes'>[],
+    pools: (Pick<NodepoolMinimal, 'id' | 'name' | 'gpuTypes' | 'schedulingCapabilities'> & {
+        projectGpu?: { deserved: number; allocated: number | null; limit?: number | null };
+    })[],
     allowed: string[],
-    policy: { selected?: string[]; canEdit?: boolean; options?: string[]; lockedMode?: string } = {}
+    policy: {
+        selected?: string[];
+        canEdit?: boolean;
+        options?: string[];
+        lockedMode?: string;
+        preemptibility?: { value: 'preemptible' | 'non-preemptible'; canEdit?: boolean };
+    } = {}
 ): Promise<void> {
     const { selected = allowed, canEdit = true, options = allowed } = policy;
     await page.route('**/api/v1/node-pools/minimal*', (route) => {
         const params = new URL(route.request().url()).searchParams;
         const offset = Number(params.get('offset') ?? 0);
         const limit = Number(params.get('limit') ?? 50);
-        return route.fulfill({
-            json: { nodepools: pools.slice(offset, offset + limit), total: pools.length }
-        });
+        const clusterId = params.get('filterBy')?.match(/clusterId==([\w-]+)/)?.[1];
+        const nodepools = pools
+            .slice(offset, offset + limit)
+            .map(({ projectGpu: _projectGpu, ...pool }) => ({ clusterId, ...pool }));
+        return route.fulfill({ json: { nodepools, total: pools.length } });
     });
     await page.route(/\/api\/v1\/org-unit\/projects\/\d+(?:\?.*)?$/, async (route) => {
         const response = await route.fetch();
         const project = await response.json();
-        project.resources = pools
-            .filter((pool) => allowed.includes(pool.name))
-            .map(({ id, name }) => ({ nodePool: { id, name }, gpu: { deserved: 0, limit: 0 } }));
+        const assigned = pools.filter((pool) => allowed.includes(pool.name));
+        project.resources = assigned.map(({ id, name, projectGpu }) => ({
+            nodePool: { id, name },
+            gpu: projectGpu
+                ? { deserved: projectGpu.deserved, limit: projectGpu.limit ?? null }
+                : { deserved: 0, limit: 0 }
+        }));
+        if (assigned.some((pool) => pool.projectGpu)) {
+            project.status = {
+                ...project.status,
+                nodePoolQuotaStatuses: assigned.map(({ id, name, projectGpu }) => ({
+                    nodePoolId: id,
+                    nodePoolName: name,
+                    allocated:
+                        projectGpu?.allocated === null ? undefined : { gpu: projectGpu?.allocated ?? 0 },
+                    allocatedNonPreemptible: { gpu: 0 }
+                }))
+            };
+        }
         await route.fulfill({ response, json: project });
     });
     await page.route('**/api/v1/workloads/unified*', async (route) => {
@@ -269,6 +295,15 @@ export async function mockPoolInventory(
             if (!rolePolicy) continue;
             rolePolicy.defaults = { ...rolePolicy.defaults, nodePools: selected };
             rolePolicy.rules = { ...rolePolicy.rules, nodePools: nodePoolRule };
+        }
+        if (policy.preemptibility) {
+            const workerPolicy = body.policyInfo.worker;
+            const { value, canEdit } = policy.preemptibility;
+            body.spec.worker.preemptibility = value;
+            workerPolicy.defaults.preemptibility = value;
+            if (canEdit === false) {
+                workerPolicy.rules.preemptibility = { canEdit, options: [{ value }] };
+            }
         }
         if (policy.lockedMode) {
             const workerPolicy = body.policyInfo.worker;

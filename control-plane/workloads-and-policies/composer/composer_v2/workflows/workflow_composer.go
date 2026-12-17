@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
@@ -276,9 +277,14 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
-			wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil),
+			wc.fc.ComposeWorkflowWrapper(wrapperExitCodeOptions(task), template, workflowWrapperToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
+		// A group of several tasks will restart as a whole, so its tasks can't have a retry, and the validation rejects
+		// one. Only the task of a single-task group retries on its own.
+		if len(group.Tasks) == 1 {
+			runner.Run(wc.composeTaskRetry(task.Retry.Get(), template, taskRetryToTemplate, nil))
+		}
 		if err := runner.Error(); err != nil {
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 		}
@@ -296,6 +302,17 @@ func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.
 			ValueType: composer.EnvValuePodFieldRef,
 			ValueFrom: fmt.Sprintf("metadata.labels['%s']", commonconstants.TopOwnerWorkloadIdLabel),
 		}}, target, cookie)
+	}
+}
+
+// composeTaskRetry composes the task's retry. A task without a retry, or with a limit of 0, isn't retried.
+func (wc *WorkflowComposer) composeTaskRetry(src *workloadsApi.TaskRetry, target any, setter fnTaskRetrySetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if src == nil || src.GetLimit() == 0 {
+			return nil
+		}
+		return setter(src, target, cookie)
 	}
 }
 
@@ -345,4 +362,26 @@ func groupDependencies(group *workloadsApi.WorkflowGroupsInner, mainDAGTaskNames
 		}
 	}
 	return dependencies
+}
+
+// wrapperExitCodeOptions are the wrapper's options for the task's exit codes: those that end the task as succeeded, and
+// those that retry it.
+func wrapperExitCodeOptions(task *workloadsApi.WorkflowTask) []string {
+	var options []string
+	if len(task.SuccessExitCodes) > 0 {
+		options = append(options, "--complete", exitCodeRanges(task.SuccessExitCodes))
+	}
+	if onExitCodes := task.GetRetry().OnExitCodes; len(onExitCodes) > 0 {
+		options = append(options, "--reschedule", exitCodeRanges(onExitCodes))
+	}
+	return options
+}
+
+// exitCodeRanges are the ranges as the wrapper takes them, separated by commas, such as "0-2,5-5".
+func exitCodeRanges(ranges []workloadsApi.TaskExitCodeRange) string {
+	items := make([]string, len(ranges))
+	for index := range ranges {
+		items[index] = fmt.Sprintf("%d-%d", ranges[index].GetFrom(), ranges[index].GetTo())
+	}
+	return strings.Join(items, ",")
 }
