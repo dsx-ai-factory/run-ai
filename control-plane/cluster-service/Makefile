@@ -19,12 +19,18 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GO_TEST_PACKAGES=./pkg/... ./internal/... ./cmd/...
 
+BUILD_FLAGS=use_mocks:false
+
 ##@ Basic Commands
 
 test: build test-go integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-integration-tests: build build-integration-tests-generic
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
+build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
 	docker compose --profile tests -f ./integration-tests/docker-compose.yaml build
 
 integration-tests: build-integration-tests ## Build and run the docker-compose environment and the integration tests.
