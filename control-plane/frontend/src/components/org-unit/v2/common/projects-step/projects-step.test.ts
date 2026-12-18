@@ -46,6 +46,8 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     getDepartmentNodePoolResources: vi.fn(),
     sumDepartmentNodePoolResources: vi.fn(),
     batchPatchProjectNodePoolResources: vi.fn(),
+    getProjectNodePoolResources: vi.fn(),
+    nodePoolResourcesWritesSettled: vi.fn(() => Promise.resolve()),
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({
@@ -60,11 +62,14 @@ const TableStub = defineComponent({
     entity: String,
     parentId: String,
     quotaCeiling: Number,
+    showErrorState: Boolean,
     capacity: Number,
     hideNewDepartment: Boolean,
+    currentDepartmentId: String,
     readonly: Boolean,
     draft: Object,
     savedCapabilities: Object,
+    loadQuotaContext: Function,
   },
   setup: () => () => h("div", { class: "table-stub" }),
 });
@@ -117,6 +122,14 @@ const mountStep = async (props: Record<string, unknown> = {}) => {
   await flushPromises();
 };
 
+// Unless a test says otherwise, a project's row as saved now is the one the table loaded.
+const savedRowPage = async (filterBy: string[] = []) => {
+  const id = filterBy.find((filter) => filter.startsWith("orgUnitId=="))?.slice("orgUnitId==".length);
+  const loaded = (data.state.baselineRows as { value: ProjectNodePoolResources[] }).value;
+  const saved = loaded.find((candidate) => candidate.orgUnitId === id);
+  return { nodePoolResources: saved ? [saved] : [] };
+};
+
 const table = () => wrapper.findComponent(TableStub);
 const step = () => wrapper.vm as unknown as { save: () => Promise<void>; isDirty: boolean; savesInFooter: boolean };
 
@@ -130,6 +143,9 @@ describe("ProjectsStep", () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ nodePoolResources: [{ resources: { gpu: { deserved: 30 } } }] } as never);
+    vi.mocked(orgUnitService.getProjectNodePoolResources)
+      .mockReset()
+      .mockImplementation(savedRowPage as never);
     vi.mocked(orgUnitService.sumDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ ranks: [{ weightsSum: 4 }, { weightsSum: 8 }] } as never);
@@ -175,30 +191,22 @@ describe("ProjectsStep", () => {
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
   });
 
-  it("says when the department's quota fails to load, and loads it again on retry", async () => {
+  it("shows the department's quota as unknown, and sets no ceiling, when it fails to load", async () => {
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockRejectedValueOnce(new Error("boom"));
     await mountStep();
 
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("Unknown/144");
-    expect(wrapper.get('[aid="department-quota-error"]').text()).toContain(
-      "The department's quota couldn't be loaded, so projects' quota isn't checked against it.",
-    );
     expect(table().props("quotaCeiling")).toBeUndefined();
-
-    await wrapper.get('[aid="retry-department-quota"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
-    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
-    expect(table().props("quotaCeiling")).toBe(30);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
-  it("stops loading the capacity when the node pool fails to load", async () => {
+  it("stops loading the capacity and shows the table's error state when the node pool fails to load", async () => {
     setData({ snapshot: ref(undefined), resources: ref(undefined), loadError: ref("Couldn't load the node pool.") });
     await mountStep({ minimalNodePool: POOL });
 
     expect(wrapper.find('[aid="projects-gpu-capacity-loading"]').exists()).toBe(false);
-    expect(wrapper.find('[aid="retry-projects"]').exists()).toBe(true);
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it.each([
@@ -273,11 +281,40 @@ describe("ProjectsStep", () => {
       await mountStep();
 
       expect(wrapper.text()).toContain("Total node pool capacity");
-      expect(wrapper.find('[aid="department-quota-error"]').exists()).toBe(false);
     });
   });
 
-  it("saves project rows through the projects API, then clears the draft", async () => {
+  it("completes a save from the edited project's row as saved now", async () => {
+    await mountStep();
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+      nodePoolResources: [{ ...row("p-1", 2), resources: { gpu: { deserved: 2, limit: 6 } } }],
+    } as never);
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await flushPromises();
+
+    await step().save();
+
+    expect(orgUnitService.nodePoolResourcesWritesSettled).toHaveBeenCalled();
+    expect(vi.mocked(orgUnitService.getProjectNodePoolResources).mock.calls.at(-1)?.[0]).toContain("orgUnitId==p-1");
+    const [[request]] = vi.mocked(orgUnitService.batchPatchProjectNodePoolResources).mock.calls;
+    expect(request.patchRequests?.[0].resources?.gpu).toEqual({ deserved: 4, limit: 6 });
+  });
+
+  it("saves nothing and shows why when a project's saved row comes back empty", async () => {
+    await mountStep();
+    vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+    table().vm.$emit("edit", { id: "p-1", quota: 4 });
+    await flushPromises();
+
+    await expect(step().save()).rejects.toThrow();
+    await flushPromises();
+
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("The project's saved allocation in this node pool couldn't be loaded.");
+    expect(step().isDirty).toBe(true);
+  });
+
+  it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: "p-1", quota: 4 });
     await flushPromises();
@@ -287,7 +324,7 @@ describe("ProjectsStep", () => {
     await flushPromises();
 
     expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
-      { patchRequests: [{ orgUnitId: "p-1", nodePoolId: POOL.id, resources: { gpu: { deserved: 4 } } }] },
+      { patchRequests: [{ orgUnitId: "p-1", nodePoolId: POOL.id, resources: { gpu: { deserved: 4, limit: -1 } } }] },
       { resolveRowFailures: true },
     );
     expect(wrapper.emitted("saved")).toHaveLength(1);
@@ -461,6 +498,7 @@ describe("ProjectsStep", () => {
 
   it("creates a project under the department and reloads the table", async () => {
     await mountStep({ clusterName: "tokyo" });
+    const notify = vi.spyOn(wrapper.vm.$q, "notify");
     table().vm.$emit("new-org-unit");
     await flushPromises();
 
@@ -470,10 +508,11 @@ describe("ProjectsStep", () => {
       departmentId: DEPARTMENT_ID,
       clusterName: "tokyo",
     });
-    dialog.vm.$emit("created", { id: "p-3" });
+    dialog.vm.$emit("created", { id: "p-3", name: "vision" });
     await flushPromises();
 
-    expect(wrapper.emitted("project-created")?.[0]).toEqual([{ id: "p-3" }]);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "Project vision created" }));
+    expect(wrapper.emitted("project-created")?.[0]).toEqual([{ id: "p-3", name: "vision" }]);
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -482,5 +521,93 @@ describe("ProjectsStep", () => {
 
     expect(wrapper.find('[aid="save-projects"]').exists()).toBe(false);
     expect(table().props("hideNewDepartment")).toBe(true);
+  });
+
+  describe("in the project form", () => {
+    beforeEach(() => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources)
+        .mockReset()
+        .mockResolvedValue({ nodePoolResources: [row("p-9", 5)] } as never);
+    });
+
+    const currentValues = () => wrapper.emitted("update:current-values")?.at(-1);
+
+    it("marks the project's row as the current one and offers no New project action", async () => {
+      await mountStep({ currentProjectId: "p-1" });
+
+      expect(table().props()).toMatchObject({ currentDepartmentId: "p-1", hideNewDepartment: true });
+      expect(wrapper.find('[aid="project-gpu-allocation-default"]').exists()).toBe(true);
+      expect(orgUnitService.getProjectNodePoolResources).not.toHaveBeenCalled();
+    });
+
+    it("loads the project's row first when it isn't among the loaded projects", async () => {
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(orgUnitService.getProjectNodePoolResources).toHaveBeenCalledWith(
+        [`clusterId==${POOL.clusterId}`, `nodePoolId==${POOL.id}`, "orgUnitId==p-9"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
+      expect((table().props("rows") as ProjectNodePoolResources[]).map((item) => item.orgUnitId)).toEqual([
+        "p-9",
+        "p-1",
+        "p-2",
+      ]);
+    });
+
+    it("shows the table's error state when the project's own row fails to load", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockRejectedValue(new Error("Unavailable"));
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(true);
+    });
+
+    it("shows the table's error state when the project's own row comes back empty", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(true);
+      expect((table().props("rows") as ProjectNodePoolResources[]).map((item) => item.orgUnitId)).not.toContain("p-9");
+    });
+
+    it("shows the projects once the project's row loads", async () => {
+      await mountStep({ currentProjectId: "p-9" });
+
+      expect(table().props("showErrorState")).toBe(false);
+    });
+
+    it("checks the non-preemptible usage of a project row loaded beyond the pages", async () => {
+      vi.mocked(orgUnitService.getProjectNodePoolResources).mockResolvedValue({
+        nodePoolResources: [
+          { ...row("p-9", 5), quotaStatus: { allocatedNonPreemptible: { gpu: 4 } } } as ProjectNodePoolResources,
+        ],
+      } as never);
+      setData({
+        loadQuotaContext: vi.fn().mockResolvedValue({ entity: "project", enforceQuotaLimit: false }),
+      });
+      await mountStep({ currentProjectId: "p-9" });
+
+      const loadQuotaContext = table().props("loadQuotaContext") as (id: string) => Promise<unknown>;
+
+      await expect(loadQuotaContext("p-9")).resolves.toMatchObject({ nonPreemptibleUsage: 4 });
+    });
+
+    it("reports the project's values as they're edited, for the form's summary", async () => {
+      await mountStep({ currentProjectId: "p-1" });
+      expect(currentValues()).toEqual([POOL.name, { quota: 2, rank: "MEDIUM_LOW", weight: 2, limit: -1 }]);
+
+      table().vm.$emit("edit", { id: "p-1", quota: 4 });
+      await flushPromises();
+
+      expect(currentValues()).toEqual([POOL.name, expect.objectContaining({ quota: 4 })]);
+    });
+
+    it("reports nothing about a current project in the department form", async () => {
+      await mountStep();
+
+      expect(wrapper.emitted("update:current-values")).toBeUndefined();
+    });
   });
 });

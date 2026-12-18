@@ -156,7 +156,7 @@ describe("DepartmentEdit", () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.createDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.updateDepartment).mockResolvedValue(mockDepartment as Department);
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+    vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
       mockCpuEnabledNodePool,
       mockCpuDisabledNodePool,
     ] as NodepoolMinimal[]);
@@ -398,7 +398,14 @@ describe("DepartmentEdit", () => {
     it("loads node pools metadata on mount for new department", async () => {
       await mountComponent();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
+    });
+
+    it("loads every node pool of the cluster, not only the first page", async () => {
+      await mountComponent();
+
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID}`]);
+      expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
     });
 
     it("passes all node pools metadata to form", async () => {
@@ -413,7 +420,7 @@ describe("DepartmentEdit", () => {
     });
 
     it("says the node pools couldn't load and shows the error page instead of empty steps", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
       const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await mountComponent();
@@ -430,7 +437,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("loads GPU, CPU core and CPU memory totals on mount, whatever the CPU quota setting", async () => {
@@ -475,7 +482,7 @@ describe("DepartmentEdit", () => {
       form.vm.$emit("update-scope", { clusterId: newClusterId });
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("reloads node pool telemetry when scope changes", async () => {
@@ -1076,7 +1083,7 @@ describe("DepartmentEdit", () => {
     });
 
     it("creates a department with the weight equal to the quota in pools without adjustable weights", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
         mockCpuEnabledNodePool,
         {
           ...mockCpuDisabledNodePool,
@@ -1173,7 +1180,7 @@ describe("DepartmentEdit", () => {
     it("keeps the latest cluster's node pools when an earlier cluster answers last", async () => {
       await mountComponent();
       let answerFirst: (pools: NodepoolMinimal[]) => void = () => undefined;
-      vi.mocked(clusterService.getNodepoolsMinimal)
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
         .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
         .mockResolvedValueOnce([mockCpuDisabledNodePool] as NodepoolMinimal[]);
       const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });

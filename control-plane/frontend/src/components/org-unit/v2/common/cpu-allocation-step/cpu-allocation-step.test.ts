@@ -13,10 +13,17 @@ import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-
 import { QuotaInput } from "@/components/org-unit/v2/common/quota-input";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { EQuotaInputState } from "@/models/org-unit.model";
+import { EQuotaEntity } from "@/models/resource.model";
 import { Units, type AggregatedResources, type Resources } from "@/swagger-models/org-unit-service-client";
 
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
-  orgUnitService: { batchPatchDepartmentNodePoolResources: vi.fn() },
+  orgUnitService: {
+    batchPatchDepartmentNodePoolResources: vi.fn(),
+    batchPatchProjectNodePoolResources: vi.fn(),
+    getDepartmentNodePoolResources: vi.fn(),
+    getProjectNodePoolResources: vi.fn(),
+    nodePoolResourcesWritesSettled: vi.fn(),
+  },
 }));
 
 const POOL = { id: "pool-1", name: "default" };
@@ -34,7 +41,7 @@ let wrapper: VueWrapper;
 const mountStep = async (props: Record<string, unknown> = {}, overSubscription = false) => {
   wrapper = mount(CpuAllocationStep, {
     props: {
-      departmentId: "dep-1",
+      orgUnitId: "dep-1",
       nodePoolId: POOL.id,
       nodePoolName: POOL.name,
       resources: [resource()],
@@ -64,11 +71,29 @@ const setCpu = async (value: number | null) => {
   await flushPromises();
 };
 
+// Unless a test says otherwise, the row as saved now is the one the step shows.
+const savedRowPage = async () => {
+  const saved = (wrapper.props() as { resources: Resources[] }).resources.find(
+    (candidate) => candidate.nodePool?.id === POOL.id,
+  );
+  return { nodePoolResources: saved ? [{ resources: { gpu: saved.gpu, cpu: saved.cpu, memory: saved.memory } }] : [] };
+};
+const latestRow = (resources: Partial<Resources>) => ({
+  nodePoolResources: [{ resources: { ...resource(), ...resources } }],
+});
+
 describe("CpuAllocationStep", () => {
   beforeEach(() => {
     vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources)
+      .mockReset()
+      .mockImplementation(savedRowPage as never);
+    vi.mocked(orgUnitService.getProjectNodePoolResources)
+      .mockReset()
+      .mockImplementation(savedRowPage as never);
+    vi.mocked(orgUnitService.nodePoolResourcesWritesSettled).mockReset().mockResolvedValue();
   });
 
   afterEach(() => wrapper?.unmount());
@@ -362,7 +387,7 @@ describe("CpuAllocationStep", () => {
     },
   );
 
-  it("saves nothing and offers a retry when the latest GPU maximum couldn't load", async () => {
+  it("saves nothing and asks for a refresh when the latest GPU maximum couldn't load", async () => {
     await mountStep({ resourcesLoadFailed: true });
     await setCpu(6);
 
@@ -370,10 +395,8 @@ describe("CpuAllocationStep", () => {
     expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
     expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeDefined();
     expect(wrapper.text()).toContain("The latest GPU allocation couldn't be loaded");
-
-    await wrapper.get('[aid="retry-cpu-allocation-resources"]').trigger("click");
-
-    expect(wrapper.emitted("retry-resources")).toHaveLength(1);
+    expect(wrapper.text()).toContain("Try refreshing the page.");
+    expect(wrapper.find('[aid="retry-cpu-allocation-resources"]').exists()).toBe(false);
   });
 
   it("sends an unlimited quota's limit as -1 even without GPU over-quota", async () => {
@@ -442,6 +465,122 @@ describe("CpuAllocationStep", () => {
     expect(step().isDirty).toBe(false);
   });
 
+  it("shares one request between a save and a second save asked while it is in flight", async () => {
+    let finishRequest: (result: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (finishRequest = resolve)) as never,
+    );
+    await mountStep();
+    await setCpu(6);
+
+    const fromCard = step().save();
+    const fromDialog = step().save();
+    finishRequest({ failed: [], totalFailed: 0 });
+    await Promise.all([fromCard, fromDialog]);
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted("saved")).toHaveLength(1);
+  });
+
+  it("sends a new request for a save asked after the previous one finished", async () => {
+    await mountStep();
+    await setCpu(6);
+    await step().save();
+    await setCpu(7);
+    await step().save();
+
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).toHaveBeenCalledTimes(2);
+  });
+
+  describe("builds its request from the row as saved now", () => {
+    it("keeps memory that another tab saved when only the CPU quota changed", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ memory: { deserved: 12288, limit: -1, units: Units.Mb } } as Partial<Resources>) as never,
+      );
+      await setCpu(6);
+
+      await step().save();
+      await flushPromises();
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 6000, limit: -1 },
+        memory: { deserved: 12288, limit: -1, units: Units.Mb },
+      });
+      expect(memoryInput().props("modelValue")).toBe(12288);
+      expect(step().isDirty).toBe(false);
+    });
+
+    it("keeps the CPU quota that another tab saved when only memory changed", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ cpu: { deserved: 9000, limit: -1 } } as Partial<Resources>) as never,
+      );
+      memoryInput().vm.$emit("update:model-value", 4096);
+      await flushPromises();
+
+      await step().save();
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 9000, limit: -1 },
+        memory: { deserved: 4096, limit: -1, units: Units.Mb },
+      });
+    });
+
+    it("waits for earlier writes, then caps the limits at a GPU maximum they set", async () => {
+      let settle: () => void = () => undefined;
+      vi.mocked(orgUnitService.nodePoolResourcesWritesSettled).mockReturnValue(
+        new Promise<void>((resolve) => (settle = resolve)),
+      );
+      await mountStep({ resources: [resource({ gpu: { deserved: 0, limit: -1 } } as Partial<Resources>)] });
+      await setCpu(6);
+
+      const saving = step().save();
+      await flushPromises();
+      expect(orgUnitService.getDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue(
+        latestRow({ gpu: { deserved: 0, limit: 0 } } as Partial<Resources>) as never,
+      );
+      settle();
+      await saving;
+
+      expect(sentResources()).toEqual({
+        cpu: { deserved: 6000, limit: 6000 },
+        memory: { deserved: 1024, limit: 1024, units: Units.Mb },
+      });
+    });
+
+    it("saves nothing and shows why when the saved row comes back empty", async () => {
+      await mountStep();
+      vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+      await setCpu(6);
+
+      await expect(step().save()).rejects.toThrow();
+      await flushPromises();
+
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain("The department's saved allocation in this node pool couldn't be loaded.");
+      expect(cpuInput().props("modelValue")).toBe(6);
+    });
+
+    it("looks the row up by node pool and org unit", async () => {
+      await mountStep();
+      await setCpu(6);
+
+      await step().save();
+
+      expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledWith(
+        ["nodePoolId==pool-1", "orgUnitId==dep-1"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
+    });
+  });
+
   describe("when the parent reloads after a save", () => {
     const saveCpu = async (value: number) => {
       await setCpu(value);
@@ -478,6 +617,65 @@ describe("CpuAllocationStep", () => {
 
       expect(cpuInput().props("modelValue")).toBe(9);
       expect(step().isDirty).toBe(false);
+    });
+  });
+
+  describe("for a project", () => {
+    const mountProjectStep = (props: Record<string, unknown> = {}, overSubscription = false) =>
+      mountStep({ entityType: EQuotaEntity.project, orgUnitId: "project-1", ...props }, overSubscription);
+
+    beforeEach(() => {
+      vi.mocked(orgUnitService.batchPatchProjectNodePoolResources)
+        .mockReset()
+        .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
+    });
+
+    it("describes the project's quota", async () => {
+      await mountProjectStep();
+
+      expect(wrapper.text()).toContain("Set the CPU quota for the project in the selected node pool");
+      expect(wrapper.find('[aid="project-cpu-allocation-default"]').exists()).toBe(true);
+    });
+
+    it("saves through the projects API", async () => {
+      await mountProjectStep();
+      await setCpu(6);
+
+      await step().save();
+
+      expect(orgUnitService.batchPatchProjectNodePoolResources).toHaveBeenCalledWith(
+        { patchRequests: [expect.objectContaining({ orgUnitId: "project-1", nodePoolId: POOL.id })] },
+        { resolveRowFailures: true },
+      );
+      expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+      expect(orgUnitService.getProjectNodePoolResources).toHaveBeenCalledWith(
+        ["nodePoolId==pool-1", "orgUnitId==project-1"],
+        "orgUnitId",
+        "asc",
+        0,
+        1,
+      );
+    });
+
+    it.each([{ resourcesPending: true }, { resourcesLoadFailed: true }])(
+      "saves nothing until the latest GPU maximum loads: %o",
+      async (loadState) => {
+        await mountProjectStep(loadState);
+        await setCpu(6);
+
+        await expect(step().save()).rejects.toThrow();
+
+        expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+      },
+    );
+
+    it("warns when the quota goes above the department's quota in the node pool", async () => {
+      await mountProjectStep({ parentResources: [resource({ cpu: { deserved: 5000 } } as Partial<Resources>)] });
+      expect(cpuInput().props("state")).toBe(EQuotaInputState.Default);
+
+      await setCpu(6);
+
+      expect(cpuInput().props("state")).toBe(EQuotaInputState.Warning);
     });
   });
 });
