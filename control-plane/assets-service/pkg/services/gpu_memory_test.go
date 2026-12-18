@@ -30,6 +30,8 @@ func TestGPUMemoryAssetSelectorCompatibility(t *testing.T) {
 		{"memory request valid, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5M"}`, false, ""},
 		{"memory request invalid, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5MM"}`, true, ""},
 		{"memory request invalid exponent, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"1e"}`, true, ""},
+		{"memory request zero, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"0"}`, true, "gpuMemoryRequest"},
+		{"memory limit zero", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"1G","gpuMemoryLimit":"0"}`, true, ""},
 		{"memory request negative, no limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"-1"}`, true, ""},
 		{"memory request negative, valid limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"-1","gpuMemoryLimit":"1G"}`, true, ""},
 		{"memory request invalid, valid limit", `{"gpuDevicesRequest":1,"gpuRequestType":"memory","gpuMemoryRequest":"5MM","gpuMemoryLimit":"10G"}`, true, ""},

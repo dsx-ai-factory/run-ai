@@ -418,7 +418,8 @@ func validateSingleComputeGpuRequest(computeSpec api.ComputeAssetSpec, supportMu
 	if gpuMemoryRequest != "" {
 		var err error
 		gpuMemoryRequestQuantity, err = resource.ParseQuantity(gpuMemoryRequest)
-		if err != nil || gpuMemoryRequestQuantity.Sign() < 0 {
+		// zero is rejected later by the workload composer ("must be greater than zero"), so fail it here too
+		if err != nil || gpuMemoryRequestQuantity.Sign() <= 0 {
 			return api.NewValidationError(fmt.Sprintf(MemoryFormatError, "gpuMemoryRequest", gpuMemoryRequest))
 		}
 	}
