@@ -14,6 +14,7 @@ import (
 	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	jsonpatch "github.com/evanphx/json-patch/v5"
@@ -312,6 +313,79 @@ func TestReadySnapshotProducesARestorePod(t *testing.T) {
 
 	if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; !ok {
 		t.Errorf("no %s annotation; the pod was not built as a restore pod", podcontract.RestoreFromAnnotation)
+	}
+	if admitted.Labels[constants.SnapshotKeyLabel] == "" {
+		t.Error("the key label was not stamped")
+	}
+	if len(admitted.Spec.Containers) != 1 {
+		t.Errorf("%d containers, want the replica's one: this snapshot's profile adds nothing",
+			len(admitted.Spec.Containers))
+	}
+}
+
+// sglangSnapshot is a ready PodSnapshot of the pod's key that the sglang
+// profile captured: it records the admin key's Secret and the engine's port.
+func sglangSnapshot(t *testing.T, pod *corev1.Pod) *snapshotv1alpha1.PodSnapshot {
+	t.Helper()
+	snapshot := readySnapshot(t, pod, ready())
+	snapshot.Annotations = map[string]string{
+		profiles.Annotation:               "sglang",
+		profiles.AdminKeySecretAnnotation: "sglang-admin",
+		profiles.SignalPortAnnotation:     "8000",
+	}
+	return snapshot
+}
+
+// sglangMutator restores the pod from an SGLang snapshot, with the sglang
+// profile adding what its engine needs.
+func sglangMutator(t *testing.T, pod *corev1.Pod) *Mutator {
+	t.Helper()
+	return NewMutator(snapshotReader(t, sglangSnapshot(t, pod)),
+		map[string]string{"nvidia.com/gpu.present": "true"}, true)
+}
+
+// SGLang resumes only on a call that carries its admin key, which Snapshot's
+// own call cannot. A replica restored from an SGLang snapshot gets the
+// container that makes that call; a cold replica never does.
+func TestReplicaRestoredFromAnSglangSnapshotGetsTheResumeContainer(t *testing.T) {
+	pod := optedInPod("replica-0")
+
+	admitted := admittedPod(t, sglangMutator(t, pod), pod)
+
+	if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; !ok {
+		t.Fatalf("no %s annotation; the pod was not built as a restore pod", podcontract.RestoreFromAnnotation)
+	}
+	if len(admitted.Spec.Containers) != 2 {
+		t.Fatalf("%d containers, want the engine and the resume container", len(admitted.Spec.Containers))
+	}
+	resume := admitted.Spec.Containers[1]
+	if resume.Image != pod.Spec.Containers[0].Image {
+		t.Errorf("resume container runs %q, want the engine's image %q", resume.Image, pod.Spec.Containers[0].Image)
+	}
+	var keySecret string
+	for _, env := range resume.Env {
+		if env.ValueFrom != nil && env.ValueFrom.SecretKeyRef != nil {
+			keySecret = env.ValueFrom.SecretKeyRef.Name
+		}
+	}
+	if keySecret != "sglang-admin" {
+		t.Errorf("resume container reads its key from Secret %q, want the one the snapshot recorded", keySecret)
+	}
+}
+
+// A resume container that cannot be added would leave a restored engine
+// paused for good, so the replica cold-starts instead.
+func TestReplicaWhoseResumeContainerCannotBeAddedColdStarts(t *testing.T) {
+	pod := optedInPod("replica-0")
+	pod.Spec.Containers = append(pod.Spec.Containers, corev1.Container{Name: "snapshot-resume", Image: "busybox"})
+
+	admitted := admittedPod(t, sglangMutator(t, pod), pod)
+
+	if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; ok {
+		t.Error("restored a replica that nothing would resume")
+	}
+	if len(admitted.Spec.Containers) != 2 {
+		t.Errorf("%d containers, want the pod's own two", len(admitted.Spec.Containers))
 	}
 	if admitted.Labels[constants.SnapshotKeyLabel] == "" {
 		t.Error("the key label was not stamped")
