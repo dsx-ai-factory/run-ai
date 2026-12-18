@@ -4,18 +4,32 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { CoreV1Api, KubeConfig } from '@kubernetes/client-node';
+import { CoreV1Api, KubeConfig, Watch } from '@kubernetes/client-node';
 import { ZipArchive } from 'archiver';
+import axios from 'axios';
 import { globSync } from 'glob';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import https from 'node:https';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import request from 'request';
 import { getTarEntries } from '../../modules/helpers/utils/TarUtils';
+
+function kubeConfigForServer(server: http.Server): KubeConfig {
+    const address = server.address() as import('node:net').AddressInfo;
+    const kubeConfig = new KubeConfig();
+    kubeConfig.loadFromOptions({
+        clusters: [{ name: 'example', server: `http://127.0.0.1:${address.port}`, skipTLSVerify: true }],
+        users: [{ name: 'example', token: 'test-token' }],
+        contexts: [{ name: 'example', cluster: 'example', user: 'example' }],
+        currentContext: 'example'
+    });
+    return kubeConfig;
+}
 
 test.describe('dependency compatibility', () => {
     // Keep archive fixtures identical on macOS and Linux.
@@ -231,16 +245,7 @@ test.describe('dependency compatibility', () => {
         });
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
         try {
-            const address = server.address() as import('node:net').AddressInfo;
-            const kubeConfig = new KubeConfig();
-            kubeConfig.loadFromOptions({
-                clusters: [
-                    { name: 'example', server: `http://127.0.0.1:${address.port}`, skipTLSVerify: true }
-                ],
-                users: [{ name: 'example', token: 'test-token' }],
-                contexts: [{ name: 'example', cluster: 'example', user: 'example' }],
-                currentContext: 'example'
-            });
+            const kubeConfig = kubeConfigForServer(server);
             const api = kubeConfig.makeApiClient(CoreV1Api);
             const namespaces = await api.listNamespace({ labelSelector: 'app=example' });
             expect(namespaces.items.map((namespace) => namespace.metadata.name)).toEqual(['example']);
@@ -248,6 +253,145 @@ test.describe('dependency compatibility', () => {
                 'app=example'
             );
             expect(receivedAuthorization).toBe('Bearer test-token');
+        } finally {
+            await new Promise<void>((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve()))
+            );
+        }
+    });
+
+    test('preserves Kubernetes API error status and response details', async () => {
+        const status = {
+            apiVersion: 'v1',
+            kind: 'Status',
+            status: 'Failure',
+            reason: 'NotFound',
+            message: 'namespaces "missing" not found',
+            code: 404
+        };
+        const server = http.createServer((_req, res) => {
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(status));
+        });
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        try {
+            const api = kubeConfigForServer(server).makeApiClient(CoreV1Api);
+            await expect(api.readNamespace({ name: 'missing' })).rejects.toMatchObject({
+                code: 404,
+                body: JSON.stringify(status)
+            });
+        } finally {
+            await new Promise<void>((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve()))
+            );
+        }
+    });
+
+    test('streams Kubernetes watch events with authentication and query parameters', async () => {
+        let receivedUrl: string;
+        let receivedAuthorization: string;
+        const events = [
+            { type: 'ADDED', object: { metadata: { name: 'example' }, status: { phase: 'Pending' } } },
+            { type: 'MODIFIED', object: { metadata: { name: 'example' }, status: { phase: 'Running' } } }
+        ];
+        const receivedEvents: typeof events = [];
+        const server = http.createServer((req, res) => {
+            receivedUrl = req.url;
+            receivedAuthorization = req.headers.authorization;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(events.map((event) => JSON.stringify(event)).join('\n') + '\n');
+        });
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        let controller: AbortController;
+        try {
+            let complete: (error?: Error) => void;
+            const finished = new Promise<void>((resolve, reject) => {
+                complete = (error): void => (error ? reject(error) : resolve());
+            });
+            controller = await new Watch(kubeConfigForServer(server)).watch(
+                '/apis/example.test/v1/widgets',
+                { fieldSelector: 'metadata.name=example', resourceVersion: '123' },
+                (type, object) => receivedEvents.push({ type, object }),
+                complete
+            );
+            await finished;
+            expect(receivedEvents).toEqual(events);
+            const query = new URL(receivedUrl, 'http://example.test').searchParams;
+            expect(query.get('watch')).toBe('true');
+            expect(query.get('fieldSelector')).toBe('metadata.name=example');
+            expect(query.get('resourceVersion')).toBe('123');
+            expect(receivedAuthorization).toBe('Bearer test-token');
+        } finally {
+            controller?.abort();
+            await new Promise<void>((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve()))
+            );
+        }
+    });
+
+    test('validates Kubernetes and Axios TLS certificates using the configured certificate authority', async () => {
+        const keyFile = path.join(directory, 'server.key');
+        const certFile = path.join(directory, 'server.crt');
+        execFileSync(
+            'openssl',
+            [
+                'req',
+                '-x509',
+                '-newkey',
+                'rsa:2048',
+                '-nodes',
+                '-keyout',
+                keyFile,
+                '-out',
+                certFile,
+                '-days',
+                '1',
+                '-subj',
+                '/CN=localhost',
+                '-addext',
+                'subjectAltName=IP:127.0.0.1'
+            ],
+            { stdio: 'ignore' }
+        );
+        const certificate = await fs.readFile(certFile);
+        let receivedAuthorization: string;
+        const server = https.createServer(
+            { key: await fs.readFile(keyFile), cert: certificate },
+            (req, res) => {
+                receivedAuthorization = req.headers.authorization;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ apiVersion: 'v1', kind: 'NamespaceList', items: [] }));
+            }
+        );
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        try {
+            const address = server.address() as import('node:net').AddressInfo;
+            const kubeConfig = new KubeConfig();
+            const cluster = { name: 'example', server: `https://127.0.0.1:${address.port}` };
+            kubeConfig.loadFromOptions({
+                clusters: [cluster],
+                users: [{ name: 'example', token: 'test-token' }],
+                contexts: [{ name: 'example', cluster: 'example', user: 'example' }],
+                currentContext: 'example'
+            });
+            await expect(kubeConfig.makeApiClient(CoreV1Api).listNamespace()).rejects.toThrow();
+            kubeConfig.loadFromOptions({
+                clusters: [{ ...cluster, caData: certificate.toString('base64') }],
+                users: [{ name: 'example', token: 'test-token' }],
+                contexts: [{ name: 'example', cluster: 'example', user: 'example' }],
+                currentContext: 'example'
+            });
+            const result = await kubeConfig.makeApiClient(CoreV1Api).listNamespace();
+            expect(result.items).toEqual([]);
+            expect(receivedAuthorization).toBe('Bearer test-token');
+            await expect(axios.get(cluster.server, { proxy: false })).rejects.toThrow();
+            const response = await axios.get(cluster.server, {
+                httpsAgent: new https.Agent({ ca: certificate }),
+                headers: { Authorization: 'Bearer example-token' },
+                proxy: false
+            });
+            expect(response.data.items).toEqual([]);
+            expect(receivedAuthorization).toBe('Bearer example-token');
         } finally {
             await new Promise<void>((resolve, reject) =>
                 server.close((error) => (error ? reject(error) : resolve()))
