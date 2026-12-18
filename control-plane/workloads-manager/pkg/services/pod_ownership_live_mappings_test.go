@@ -45,6 +45,54 @@ func TestPodOwnershipStampLiveMappings(t *testing.T) {
 			}
 		})
 	}
+	// KServe switches topology on the presence of these fields: prefill enables P/D
+	// disaggregation, worker enables multi-node, router.scheduler a managed scheduler.
+	// Stamping must never create them.
+	for _, tc := range []struct {
+		name, manifest string
+		labels         [][]string
+		absent         [][]string
+	}{
+		{"llmisvc-single-node", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"model":{"uri":"hf://example/model"},"template":{"containers":[{"name":"main","image":"example"}]}}}`,
+			[][]string{{"spec", "labels"}},
+			[][]string{{"spec", "worker"}, {"spec", "prefill"}, {"spec", "router"}}},
+		{"llmisvc-preset-only", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"model":{"uri":"hf://example/model"},"baseRefs":[{"name":"preset"}]}}`,
+			[][]string{{"spec", "labels"}},
+			[][]string{{"spec", "template"}, {"spec", "worker"}, {"spec", "prefill"}, {"spec", "router"}}},
+		{"llmisvc-multi-node", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"model":{"uri":"hf://example/model"},"parallelism":{"pipeline":2},"template":{"containers":[]},"worker":{"containers":[]}}}`,
+			[][]string{{"spec", "labels"}},
+			[][]string{{"spec", "prefill"}, {"spec", "router"}}},
+		{"llmisvc-prefill-and-scheduler", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"model":{"uri":"hf://example/model"},"template":{"containers":[]},"prefill":{"template":{"containers":[]}},"router":{"scheduler":{"template":{"containers":[]}}}}}`,
+			[][]string{{"spec", "labels"}, {"spec", "prefill", "labels"}, {"spec", "router", "scheduler", "labels"}},
+			[][]string{{"spec", "worker"}, {"spec", "prefill", "worker"}}},
+		// Scheduler pods take labels only from router.scheduler.labels, also when the template comes from a preset.
+		{"llmisvc-scheduler-from-preset", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"template":{"containers":[{"name":"main","image":"example"}]},"router":{"scheduler":{}}}}`,
+			[][]string{{"spec", "labels"}, {"spec", "router", "scheduler", "labels"}},
+			[][]string{{"spec", "router", "scheduler", "template"}, {"spec", "prefill"}, {"spec", "worker"}}},
+		// KServe creates no scheduler Deployment for a referenced InferencePool.
+		{"llmisvc-scheduler-referenced-pool", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"template":{"containers":[{"name":"main","image":"example"}]},"router":{"scheduler":{"pool":{"ref":{"name":"pool"}}}}}}`,
+			[][]string{{"spec", "labels"}},
+			[][]string{{"spec", "router", "scheduler", "labels"}, {"spec", "router", "scheduler", "template"}}},
+		{"llmisvc-multi-node-prefill", `{"apiVersion":"serving.kserve.io/v1alpha2","kind":"LLMInferenceService","metadata":{},"spec":{"template":{"containers":[{"name":"main","image":"example"}]},"prefill":{"template":{"containers":[{"name":"main","image":"example"}]},"worker":{"containers":[{"name":"main","image":"example"}]}}}}`,
+			[][]string{{"spec", "labels"}, {"spec", "prefill", "labels"}},
+			[][]string{{"spec", "worker"}, {"spec", "router"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, stamped, err := ownershipTestStamp(t, ownershipTestManifest(t, tc.manifest), ownershipLiveType(t, "krt-v1alpha2-serving-kserve-io-llminferenceservice"))
+			if err != nil || !stamped {
+				t.Fatalf("stamp: %v, %v", stamped, err)
+			}
+			for _, path := range tc.labels {
+				labels, _, _ := unstructured.NestedFieldNoCopy(result, path...)
+				ownershipTestLabels(t, labels)
+			}
+			for _, path := range tc.absent {
+				if _, found, _ := unstructured.NestedFieldNoCopy(result, path...); found {
+					t.Fatalf("invented optional field %v", path)
+				}
+			}
+		})
+	}
 	t.Run("argo-multiple-templates", func(t *testing.T) {
 		manifest := ownershipTestManifest(t, `{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{},"spec":{"templates":[{"name":"one","container":{"image":"example"}},{"name":"two","container":{"image":"example"}}]}}`)
 		result, stamped, err := ownershipTestStamp(t, manifest, ownershipLiveType(t, "krt-v1alpha1-argoproj-io-workflow"))
