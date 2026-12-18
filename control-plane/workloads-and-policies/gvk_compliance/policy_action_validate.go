@@ -6,8 +6,10 @@
 package gvk_compliance
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/validation"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -51,13 +53,14 @@ func ValidateFloat32RangeBounds(minVal, maxVal, stepVal *float32) error {
 // ValidateNumericElementAgainstRange validates one scalar against range bounds
 // (same semantics as RangeEnforcement.Exec).
 func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *float32) error {
+	element = decimalElement(element)
 	if minVal != nil {
-		if err := validation.Min(*minVal).Validate(element); err != nil {
+		if err := validation.Min(minBound(*minVal)).Validate(element); err != nil {
 			return err
 		}
 	}
 	if maxVal != nil {
-		if err := validation.Max(*maxVal).Validate(element); err != nil {
+		if err := validation.Max(maxBound(*maxVal)).Validate(element); err != nil {
 			return err
 		}
 	}
@@ -68,13 +71,68 @@ func ValidateNumericElementAgainstRange(element any, minVal, maxVal, stepVal *fl
 		}
 		anchor := float64(0)
 		if minVal != nil {
-			anchor = float64(*minVal)
+			anchor = decimalBound(*minVal)
 		}
-		if !OnStep(numeric, float64(*stepVal), anchor) {
+		if !OnStep(numeric, decimalBound(*stepVal), anchor) {
 			return fmt.Errorf("value %v must be a multiple of %v from %v", numeric, *stepVal, anchor)
 		}
 	}
 	return nil
+}
+
+// decimalBound widens a float32 bound through its shortest decimal form, so a
+// bound of 0.9 compares as 0.9 and not as 0.8999999761581421. Integral bounds
+// are already exact and are widened as is, since their shortest float32 form
+// can drop digits (1073741824 prints as 1.0737418e+09).
+func decimalBound(v float32) float64 {
+	f := float64(v)
+	if f == math.Trunc(f) {
+		return f
+	}
+	if d, err := strconv.ParseFloat(strconv.FormatFloat(f, 'g', -1, 32), 64); err == nil {
+		return d
+	}
+	return f
+}
+
+// minBound and maxBound take the looser of the bound as decoded and its
+// shortest decimal form. A value equal to the bound as written then passes,
+// and a bound with more digits than float32 keeps (max 0.100000001) is not
+// made stricter than before.
+func minBound(v float32) float64 {
+	return math.Min(float64(v), decimalBound(v))
+}
+
+func maxBound(v float32) float64 {
+	return math.Max(float64(v), decimalBound(v))
+}
+
+// decimalElement converts a numeric string or json.Number to float64 at
+// decimal precision. validation.ToFloat reads them through the quantity's
+// AsApproximateFloat64, which can be off in the last bit ("0.3" becomes
+// 0.30000000000000004), so a value equal to a bound would fail. Strings that
+// are neither a number nor a quantity are left for validation.ToFloat to reject.
+func decimalElement(element any) any {
+	var s string
+	switch e := element.(type) {
+	case json.Number:
+		s = string(e)
+	case string:
+		s = e
+	default:
+		return element
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil {
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return element
+		}
+		return f
+	}
+	q, err := resource.ParseQuantity(s)
+	if err != nil {
+		return element
+	}
+	return q.AsFloat64Slow()
 }
 
 // ValidateQuantityRangeBounds checks min <= max, step > 0, and step <= max-min when all three set.
