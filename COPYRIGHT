@@ -10874,7 +10874,7 @@ Components:
   github.com/grpc-ecosystem/grpc-gateway v1.16.0
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.32.0
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0
-  github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
+  github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0
 
 Copyright (c) 2015, Gengo, Inc.
 All rights reserved.
@@ -18063,7 +18063,7 @@ Components:
   cloud.google.com/go/monitoring v1.30.0
   cloud.google.com/go/monitoring v1.33.0
   cloud.google.com/go/storage v1.68.0
-  cloud.google.com/go/storage v1.71.1
+  cloud.google.com/go/storage v1.72.0
   dompurify 3.4.17
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.37.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.61.0
@@ -18896,7 +18896,7 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.31.1
+  github.com/aws/smithy-go/ptr v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -19681,7 +19681,7 @@ Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.co
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261216194454-6736155abab1
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261217194559-144a35b9ee01
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -26509,7 +26509,7 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.31.1
+  github.com/aws/smithy-go v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
