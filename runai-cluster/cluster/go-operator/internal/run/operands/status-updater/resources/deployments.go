@@ -145,5 +145,9 @@ func handleDeploymentArgs(config *status_updater.StatusUpdater) []string {
 	if *config.Replicas > 1 {
 		args = append(args, "--leader-elect")
 	}
-	return args
+	logLevel := "info"
+	if *config.Args.Verbosity == -1 {
+		logLevel = "debug"
+	}
+	return append(args, "--zap-log-level="+logLevel)
 }
