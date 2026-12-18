@@ -8,7 +8,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 
 	"github.com/dsx-ai-factory/run-ai/runai-mcp-server/internal/auth"
@@ -117,9 +116,8 @@ func runServe(ctx context.Context, cfg serveConfig) error {
 			return fmt.Errorf("init metrics: %w", err)
 		}
 		verifier, err := auth.NewJWKSVerifier(ctx, auth.JWKSVerifierConfig{
-			IssuerURL:  cfg.runaiBaseURL,
-			HTTPClient: http.DefaultClient,
-			Logger:     logger,
+			IssuerURL: cfg.runaiBaseURL,
+			Logger:    logger,
 		})
 		if err != nil {
 			return fmt.Errorf("init jwks verifier: %w", err)
