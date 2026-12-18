@@ -34,6 +34,7 @@ The following apply to each tenant cluster.
 | Leader-Worker Set (LWS)               | 0.7.0 - 0.10.0       |
 | NIM Operator                          | 3.1.x                |
 | Dynamo Operator                        | 1.5.x                |
+| Snapshot                              | TBD                  |
 
 <sup>3</sup> On OpenShift, Knative is installed through the OpenShift Serverless operator, which supports Knative 1.17 only.
 
