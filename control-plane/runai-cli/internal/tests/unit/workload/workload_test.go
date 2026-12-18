@@ -30,6 +30,7 @@ func TestJobs(t *testing.T) {
 const (
 	TestFilePath                                    = "workload"
 	ExpectedWorkloadListWithProjectThatDoesNotExist = "project name: p300, not found\n"
+	deleteFailedMsg                                 = "At least one workload can't be deleted. You're either not authorized to delete them or they are not managed by Run:ai, delete them the way they were created."
 )
 
 var _ = Describe("Workload Test", Ordered, func() {
@@ -138,9 +139,26 @@ var _ = Describe("Workload Test", Ordered, func() {
 
 		It("workload delete workload-01 workload-03 - failed on 03", func() {
 			output, err := cli.RunCommand("workload delete -y -p p301 workload-01 workload-03", envMap)
-			Expect(err).To(BeNil())
-			Expect(output).To(ContainSubstring("At least one workload can't be deleted. You're either not authorized to delete them or they are not managed by Run:ai, delete them the way they were created."))
+			Expect(err).To(MatchError(deleteFailedMsg))
+			Expect(output).To(ContainSubstring(deleteFailedMsg))
 			Expect(output).To(ContainSubstring("You are not permitted"))
+		})
+
+		It("workload delete workload-01 workload-03 -q - failures still shown", func() {
+			output, err := cli.RunCommand("workload delete -y -q -p p301 workload-01 workload-03", envMap)
+			Expect(err).To(MatchError(deleteFailedMsg))
+			Expect(output).To(ContainSubstring(deleteFailedMsg))
+			Expect(output).To(ContainSubstring("You are not permitted"))
+		})
+
+		It("workload delete workload-01 workload-03 - error survives metrics reporting", func() {
+			_, err := cli.RunCommand("report metrics config --metrics enabled", envMap)
+			Expect(err).To(BeNil())
+			DeferCleanup(func() {
+				_, _ = cli.RunCommand("report metrics config --metrics disabled", envMap)
+			})
+			_, err = cli.RunCommand("workload delete -y -p p301 workload-01 workload-03", envMap)
+			Expect(err).To(MatchError(deleteFailedMsg))
 		})
 
 		It("workload delete workload-04 - error", func() {
