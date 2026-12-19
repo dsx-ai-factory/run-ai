@@ -17,6 +17,8 @@ allOf:
       $ref: ../resources/PriorityClass.yaml
     restartPolicy:
       $ref: ./DistributedInferenceRestartPolicy.yaml
+    rolloutStrategy:
+      $ref: ./DistributedInferenceRolloutStrategy.yaml
     servingPort:
       $ref: ./DistributedInferenceServingPort.yaml
   type: object

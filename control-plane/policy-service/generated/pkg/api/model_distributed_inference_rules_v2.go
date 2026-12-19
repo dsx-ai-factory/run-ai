@@ -53,6 +53,11 @@ type DistributedInferenceRulesV2 struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RolloutStrategy *DistributedInferenceRolloutStrategyRules `json:"rolloutStrategy,omitempty"`
+	RolloutStrategy *DistributedInferenceRolloutStrategyRules `json:"rolloutStrategy,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ServingPort *DistributedInferenceServingPortRules `json:"servingPort,omitempty"`
 	ServingPort *DistributedInferenceServingPortRules `json:"servingPort,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -114,6 +119,11 @@ func AssertDistributedInferenceRulesV2Required(obj DistributedInferenceRulesV2) 
 	}
 	if obj.RestartPolicy != nil {
 		if err := AssertDistributedInferenceRestartPolicyRulesRequired(*obj.RestartPolicy); err != nil {
+			return err
+		}
+	}
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyRulesRequired(*obj.RolloutStrategy); err != nil {
 			return err
 		}
 	}
@@ -209,6 +219,16 @@ func AssertDistributedInferenceRulesV2Constraints(obj DistributedInferenceRulesV
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.RestartPolicy != nil {
 		if err := AssertDistributedInferenceRestartPolicyRulesConstraints(*obj.RestartPolicy); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyRulesConstraints(*obj.RolloutStrategy); err != nil {
 			return err
 		}
 	}

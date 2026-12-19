@@ -31834,6 +31834,40 @@ components:
       - None
       nullable: true
       type: string
+    DistributedInferenceRolloutStrategy:
+      description: |
+        Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image
+        or the model. Each replica is a group of one leader pod and its worker pods.
+        For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the
+        serving capacity does not drop during the update.
+        maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.
+        If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.
+      example:
+        maxSurge: 1
+        maxUnavailable: 0
+      nullable: true
+      properties:
+        maxUnavailable:
+          description: |
+            The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set,
+            defaults to 1.
+          example: 0
+          format: int32
+          maximum: 1000
+          minimum: 0
+          nullable: true
+          type: integer
+        maxSurge:
+          description: |
+            The maximum number of replicas that can be created above the desired number of replicas during the update. If
+            omitted while maxUnavailable is set, defaults to 0.
+          example: 1
+          format: int32
+          maximum: 1000
+          minimum: 0
+          nullable: true
+          type: integer
+      type: object
     DistributedInferenceServingPortProtocol:
       default: http
       description: The protocol used to access the port.
@@ -31992,6 +32026,8 @@ components:
             $ref: '#/components/schemas/PriorityClass'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
+          rolloutStrategy:
+            $ref: '#/components/schemas/DistributedInferenceRolloutStrategy'
           servingPort:
             $ref: '#/components/schemas/DistributedInferenceServingPort'
         type: object
@@ -33785,6 +33821,9 @@ components:
           type: wandb
           url: https://my-url.com
         tty: null
+        rolloutStrategy:
+          maxSurge: 1
+          maxUnavailable: 0
         category: null
     AutoDeletionTimeAfterPreemptionMaster:
       deprecated: true
@@ -36042,6 +36081,9 @@ components:
             type: wandb
             url: https://my-url.com
           tty: null
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
           category: null
         master:
           terminationGracePeriodSeconds: 20

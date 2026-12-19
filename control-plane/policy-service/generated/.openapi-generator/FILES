@@ -95,6 +95,8 @@ pkg/api/model_distributed_inference_restart_policy.go
 pkg/api/model_distributed_inference_restart_policy_options.go
 pkg/api/model_distributed_inference_restart_policy_options_options_inner.go
 pkg/api/model_distributed_inference_restart_policy_rules.go
+pkg/api/model_distributed_inference_rollout_strategy.go
+pkg/api/model_distributed_inference_rollout_strategy_rules.go
 pkg/api/model_distributed_inference_rules_v2.go
 pkg/api/model_distributed_inference_serving_port.go
 pkg/api/model_distributed_inference_serving_port_access.go

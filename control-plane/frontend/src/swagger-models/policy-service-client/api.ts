@@ -1604,6 +1604,12 @@ export interface DistributedInferenceCommonDefaultsV2 {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonDefaultsV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
@@ -1671,6 +1677,12 @@ export interface DistributedInferenceCommonDefaultsV2AllOf {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonDefaultsV2AllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferenceCommonDefaultsV2AllOf
      */
@@ -1718,6 +1730,12 @@ export interface DistributedInferenceCommonRulesV2 {
      * @memberof DistributedInferenceCommonRulesV2
      */
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferenceCommonRulesV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {DistributedInferenceServingPortRules}
@@ -1787,6 +1805,12 @@ export interface DistributedInferenceCommonRulesV2AllOf {
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferenceCommonRulesV2AllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPortRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
@@ -1834,6 +1858,12 @@ export interface DistributedInferenceDefaultsV2 {
      * @memberof DistributedInferenceDefaultsV2
      */
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceDefaultsV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {DistributedInferenceServingPort}
@@ -2791,6 +2821,12 @@ export interface DistributedInferencePolicyDefaultsAndRulesV2Defaults {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferencePolicyDefaultsAndRulesV2Defaults
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferencePolicyDefaultsAndRulesV2Defaults
      */
@@ -2868,6 +2904,12 @@ export interface DistributedInferencePolicyDefaultsAndRulesV2Rules {
      * @memberof DistributedInferencePolicyDefaultsAndRulesV2Rules
      */
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferencePolicyDefaultsAndRulesV2Rules
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {DistributedInferenceServingPortRules}
@@ -3065,6 +3107,44 @@ export interface DistributedInferenceRestartPolicyRules {
     'options'?: Array<DistributedInferenceRestartPolicyOptionsOptionsInner> | null;
 }
 /**
+ * Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image or the model. Each replica is a group of one leader pod and its worker pods. For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the serving capacity does not drop during the update. maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas. If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0. 
+ * @export
+ * @interface DistributedInferenceRolloutStrategy
+ */
+export interface DistributedInferenceRolloutStrategy {
+    /**
+     * The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set, defaults to 1. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxUnavailable'?: number | null;
+    /**
+     * The maximum number of replicas that can be created above the desired number of replicas during the update. If omitted while maxUnavailable is set, defaults to 0. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxSurge'?: number | null;
+}
+/**
+ * 
+ * @export
+ * @interface DistributedInferenceRolloutStrategyRules
+ */
+export interface DistributedInferenceRolloutStrategyRules {
+    /**
+     * 
+     * @type {IntegerRules}
+     * @memberof DistributedInferenceRolloutStrategyRules
+     */
+    'maxUnavailable'?: IntegerRules | null;
+    /**
+     * 
+     * @type {IntegerRules}
+     * @memberof DistributedInferenceRolloutStrategyRules
+     */
+    'maxSurge'?: IntegerRules | null;
+}
+/**
  * 
  * @export
  * @interface DistributedInferenceRulesV2
@@ -3106,6 +3186,12 @@ export interface DistributedInferenceRulesV2 {
      * @memberof DistributedInferenceRulesV2
      */
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferenceRulesV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {DistributedInferenceServingPortRules}
@@ -5369,6 +5455,12 @@ export interface FallbackPolicyDefaultsAndRulesDefaults {
     'restartPolicy'?: string | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof FallbackPolicyDefaultsAndRulesDefaults
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {SupersetServingPort}
      * @memberof FallbackPolicyDefaultsAndRulesDefaults
      */
@@ -5693,6 +5785,12 @@ export interface FallbackPolicyDefaultsAndRulesRules {
      * @memberof FallbackPolicyDefaultsAndRulesRules
      */
     'restartPolicy'?: StringRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof FallbackPolicyDefaultsAndRulesRules
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {SupersetServingPortRules}
@@ -15815,6 +15913,12 @@ export interface SupersetDefaults {
     'restartPolicy'?: string | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof SupersetDefaults
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {SupersetServingPort}
      * @memberof SupersetDefaults
      */
@@ -16675,6 +16779,12 @@ export interface SupersetRules {
      * @memberof SupersetRules
      */
     'restartPolicy'?: StringRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof SupersetRules
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {SupersetServingPortRules}

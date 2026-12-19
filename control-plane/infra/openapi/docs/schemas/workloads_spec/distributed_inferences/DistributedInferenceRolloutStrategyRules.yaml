@@ -1,0 +1,7 @@
+properties:
+  maxUnavailable:
+    $ref: "../../policy_rules/IntegerRules.yaml"
+  maxSurge:
+    $ref: "../../policy_rules/IntegerRules.yaml"
+nullable: true
+type: object
