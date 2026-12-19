@@ -42,6 +42,15 @@ func inferenceServingURL(config composer.ClusterStorageConfig, projectName, work
 	return parsed.String(), nil
 }
 
+// processComputeFields composes spec.compute into the Knative Service's user
+// container and pod template: CPU and memory requests and limits, whole or
+// fractional GPU requests, compute.extendedResources (mirrored into both
+// requests and limits, excluded entries skipped, as for workspace and
+// training), and the GPU sizing annotations or legacy env vars. A nil src is
+// a no-op. The first failing step's error is returned. A non-excluded extended
+// resource with a malformed quantity is a 400, as is a missing quantity unless
+// IgnoreMissingValues is set, and so is an entry that repeats the GPU resource
+// already sized by a whole-device request.
 func (itc *InferenceToKnativeComposer) processComputeFields(
 	_ context.Context,
 	src *workloadsApi.WorkspaceSpecSpecAllOfCompute, accelerator *workloadsApi.AcceleratorSelection,
@@ -69,12 +78,11 @@ func (itc *InferenceToKnativeComposer) processComputeFields(
 			itc.fc.ComposeCpuMemoryLimit(src.CpuMemoryLimit.Get(), src.CpuMemoryRequest.Get(), &container.Resources.Limits, composer.StringToK8sResourceList, composer.ResourceMemory),
 
 			itc.fc.ComposeContainerGPUSizing(src, accelerator, &container.Resources, composer.WholeGpusToK8sResources, nil, &sizingInfo),
+
+			itc.fc.ComposeContainerExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources, &sizingInfo,
+				&container.Resources, composer.ExtendedResourcesToK8sResources, nil),
 		)
 
-		if accelerator != nil {
-			runner.Run(itc.fc.ComposeContainerExtendedResources(itemized.ExtendedResourceNickPrefix, src.ExtendedResources, &sizingInfo,
-				&container.Resources, composer.ExtendedResourcesToK8sResources, nil))
-		}
 		if sizingInfo.MemoryLimit != nil || sizingInfo.PortionLimit != nil {
 			itc.WorkloadRequirements.GpuOptimization = true
 		}
