@@ -73,10 +73,130 @@ Follow the setup and installation instructions below to get the installation ins
 
 ### Installation Instructions
 
-1. Follow the installation instructions and run the commands provided on your Kubernetes cluster. For more information, see [Install the Cluster](../installation/install-using-helm/helm-install.md).
+1. Follow the installation instructions and run the commands provided on your Kubernetes cluster. For more information, see [Install the Cluster](../installation/install-using-helm/helm-install.md). The generated command contains a bootstrap token that expires after 2 hours. For a non-interactive installation, see [Long-Lived Installation Credentials](#long-lived-installation-credentials).
 2. Click **DONE**
 
 The cluster is displayed in the table with the status **Waiting to connect**. Once installation is complete, the cluster status changes to **Connected**.
+
+## Long-Lived Installation Credentials
+
+By default, the installation command generated for a cluster contains a bootstrap token that expires 2 hours after it is generated. For non-interactive installations that cannot use a short-lived token, use a long-lived credential instead: a dedicated service account with the predefined **Cluster installer** role.
+
+The **Cluster installer** role is a system role that you assign at cluster scope. It grants one permission, **Cluster configuration (read)**, and has no Kubernetes permissions. A service account with this role can read the control plane configuration of the cluster it is assigned to. It cannot read any other cluster, and it cannot list clusters, users, projects, or any other entity.
+
+### Prerequisites
+
+* The control plane URL, and a user that can create service accounts and access rules, such as a System administrator
+* An existing cluster in the control plane. Copy the cluster UUID from **Resources** -> **Clusters**, or from the response of `GET /api/v1/clusters`
+
+### Create the Service Account
+
+<Tabs>
+
+<Tab title="UI">
+
+1. Go to **Access** -> **Service accounts** and click **+NEW SERVICE ACCOUNT**
+2. Enter a name, for example `cluster-installer`, and click **CREATE**
+3. In the review step, copy the **Client ID** and the **Client secret**. Use the eye icon to reveal the secret
+4. Click **ADD ACCESS RULES**
+5. In the **Role** list, select **Cluster installer**
+6. Click the scope picker, select the cluster (not the tenant), click **APPLY**, and then click **SAVE RULE**
+7. Click **CLOSE**
+
+Under **Access** -> **Access rules**, the new rule shows the service account, the role **Cluster installer**, and the cluster scope.
+
+</Tab>
+
+<Tab title="API">
+
+Set the variables once:
+
+```bash
+CP_URL=<CONTROL_PLANE_URL>
+CLUSTER_UUID=<CLUSTER_UUID>
+SA_NAME=<SERVICE_ACCOUNT_NAME>
+```
+
+1. Get an access token for a user with permission to create service accounts and access rules. See the [Tokens](api:main-api:POST/api/v2/token) API reference for more details:
+
+   ```bash
+   ADMIN_TOKEN=$(curl -s -X POST $CP_URL/api/v2/token \
+     -H 'Content-Type: application/x-www-form-urlencoded' \
+     --data-urlencode 'grant_type=password' \
+     --data-urlencode 'username=<ADMIN_USERNAME>' \
+     --data-urlencode 'password=<ADMIN_PASSWORD>' \
+     | jq -r .access_token)
+   ```
+
+2. Create the service account:
+
+   ```bash
+   curl -s -X POST $CP_URL/api/v1/service-accounts \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"name\":\"$SA_NAME\"}"
+   ```
+
+   The response (201) includes the `clientId` and the `clientSecret`. The client secret is returned only once, so store it securely:
+
+   ```json
+   {"id":"<SERVICE_ACCOUNT_ID>","name":"<SERVICE_ACCOUNT_NAME>","clientId":"<CLIENT_ID>","clientSecret":"<CLIENT_SECRET>"}
+   ```
+
+3. Find the ID of the predefined **Cluster installer** role:
+
+   ```bash
+   ROLE_ID=$(curl -s "$CP_URL/api/v2/authorization/roles?filterBy=name==Cluster%20installer" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.roles[0].id')
+   ```
+
+4. Assign the role to the service account, scoped to the cluster:
+
+   ```bash
+   curl -s -X POST $CP_URL/api/v1/authorization/access-rules \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"subjectId\":\"$SA_NAME\",\"subjectType\":\"service-account\",\"roleId\":$ROLE_ID,\"scopeType\":\"cluster\",\"scopeId\":\"$CLUSTER_UUID\"}"
+   ```
+
+For the full set of actions, see the [Service accounts](api:main-api:GET/api/v1/service-accounts) and [Access rules](api:main-api:GET/api/v1/authorization/access-rules) API references.
+
+</Tab>
+
+</Tabs>
+
+### Use the Credentials to Install the Cluster
+
+Both flows produce a client ID and a client secret. Store the client secret in a Kubernetes Secret in the `runai` namespace, and reference it from the cluster Helm chart:
+
+1. Create the Secret:
+
+   ```bash
+   kubectl create namespace runai
+   kubectl create secret generic runai-cluster-installer -n runai \
+     --from-literal=client-secret=<CLIENT_SECRET>
+   ```
+
+2. Install the cluster chart. Use the same command as in [Install the Cluster](../installation/install-using-helm/helm-install.md), and replace the `controlPlane.bootstrapToken` flag with the following flags:
+
+   ```bash
+   helm upgrade -i runai-cluster runai/runai-cluster -n runai \
+     --set cluster.uid=<CLUSTER_UUID> \
+     --set controlPlane.url=<CONTROL_PLANE_URL> \
+     --set controlPlane.clientID=<CLIENT_ID> \
+     --set controlPlane.existingSecret=runai-cluster-installer \
+     --set controlPlane.secretKeys.clientSecret=client-secret
+   ```
+
+   * `controlPlane.clientID` - The client ID of the service account. Always set it. The chart default is the internal installer client
+   * `controlPlane.existingSecret` - The name of the Secret that holds the client secret. When set, `controlPlane.clientSecret` and `controlPlane.bootstrapToken` are ignored
+   * `controlPlane.secretKeys.clientSecret` - The key inside that Secret. The default is `client-secret`
+
+<Note>
+
+**Note**
+
+The client secret cannot be displayed again. If it is lost, regenerate it as described in [Regenerating a Client Secret](../../platform-management/authentication/service-accounts.md#regenerating-a-client-secret). Regenerating a secret revokes the previous one.
+
+</Note>
 
 ## Managing Network Topologies
 
