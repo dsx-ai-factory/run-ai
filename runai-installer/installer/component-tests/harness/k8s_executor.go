@@ -11,6 +11,7 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -38,7 +39,7 @@ type FakeK8sExecutor struct {
 	Existing map[client.ObjectKey]bool
 	// SeededObjects provides object content returned by Get (for detects that
 	// inspect contents, e.g. CRD versions). A seeded key is also treated as
-	// present. Only unstructured targets are populated.
+	// present. Both typed and unstructured targets are populated.
 	SeededObjects map[client.ObjectKey]*unstructured.Unstructured
 	// AppliedManifests records the raw manifests passed to ApplyManifest, in
 	// order, so tests can assert non-Helm prerequisites were applied.
@@ -60,8 +61,10 @@ func (f *FakeK8sExecutor) Get(_ context.Context, key client.ObjectKey, obj clien
 		if reqKind == "" || reqKind == seeded.GetKind() {
 			if u, ok := obj.(*unstructured.Unstructured); ok {
 				u.Object = seeded.DeepCopy().Object
+				return nil
 			}
-			return nil
+
+			return runtime.DefaultUnstructuredConverter.FromUnstructured(seeded.Object, obj)
 		}
 	}
 	if f.Existing[key] {
@@ -151,6 +154,17 @@ func (f *FakeK8sExecutor) markExisting(obj client.Object) {
 		f.Existing = map[client.ObjectKey]bool{}
 	}
 	f.Existing[client.ObjectKeyFromObject(obj)] = true
+}
+
+func (f *FakeK8sExecutor) SeedObject(obj *unstructured.Unstructured) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.SeededObjects == nil {
+		f.SeededObjects = map[client.ObjectKey]*unstructured.Unstructured{}
+	}
+
+	f.SeededObjects[client.ObjectKeyFromObject(obj)] = obj.DeepCopy()
 }
 
 func (f *FakeK8sExecutor) CallsByVerb(verb string) []K8sCall {
