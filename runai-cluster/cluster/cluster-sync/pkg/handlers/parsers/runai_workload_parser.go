@@ -1149,7 +1149,7 @@ func (p *WorkloadParser) parseQueueDetails(podGroupSpecQueue string, explanation
 	details := explanation.Details.QueueDetails
 	result := openapi.SchedulingConditionQueueDetails{
 		OrgType:                                  p.getOrgTypeFromQueueName(podGroupSpecQueue, details.Name),
-		ExceedingResources:                       parseResourcesForSchedulingCondition(getExceedingResources(explanation)),
+		ExceedingResources:                       parseResourcesForSchedulingCondition(p.getExceedingResources(explanation)),
 		QueueRequestedResources:                  parseResourcesForSchedulingCondition(details.QueueRequestedResources),
 		QueueDeservedResources:                   parseResourcesForSchedulingCondition(details.QueueDeservedResources),
 		QueueAllocatedResources:                  parseResourcesForSchedulingCondition(details.QueueAllocatedResources),
@@ -1164,13 +1164,36 @@ func (p *WorkloadParser) parseQueueDetails(podGroupSpecQueue string, explanation
 	return nullableResult
 }
 
-func getExceedingResources(explanation *kubeaischedv2alpha2.UnschedulableExplanation) corev1.ResourceList {
-	exceedingResources, err := unschedulable.ParseExceedingResources(*explanation)
+func (p *WorkloadParser) getExceedingResources(explanation *kubeaischedv2alpha2.UnschedulableExplanation) corev1.ResourceList {
+	exceedingResources, err := unschedulable.ParseExceedingResources(*explanation, p.getUnlimitedQueueResources(explanation)...)
 	if err != nil {
 		zap.S().Errorf("Failed parsing exceeding resources, error: %s", err.Error())
 		return corev1.ResourceList{}
 	}
 	return exceedingResources
+}
+
+// getUnlimitedQueueResources reads the queue spec, because KAI sends an unlimited GPU limit or quota as 0
+// in the explanation, the same as a real limit of 0.
+func (p *WorkloadParser) getUnlimitedQueueResources(explanation *kubeaischedv2alpha2.UnschedulableExplanation) []corev1.ResourceName {
+	queue := &kaiv2.Queue{}
+	err := p.cachedReader.Get(context.TODO(), types.NamespacedName{Name: explanation.Details.QueueDetails.Name}, queue)
+	if err != nil {
+		zap.S().Errorf("Failed getting queue <%s>, error: %s", explanation.Details.QueueDetails.Name, err.Error())
+		return nil
+	}
+	if queue.Spec.Resources == nil {
+		return nil
+	}
+
+	gpu := queue.Spec.Resources.GPU.Limit
+	if explanation.Reason == kubeaischedv2alpha2.NonPreemptibleOverQuota {
+		gpu = queue.Spec.Resources.GPU.Quota
+	}
+	if gpu < 0 {
+		return []corev1.ResourceName{clusterconstants.NvidiaGpuResourceName}
+	}
+	return nil
 }
 
 func (p *WorkloadParser) getOrgTypeFromQueueName(podGroupSpecQueue string, detailsQueueName string) openapi.OrgType {
