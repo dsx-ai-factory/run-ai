@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
 **RestartPolicy** | Pointer to [**NullableDistributedInferenceRestartPolicy**](DistributedInferenceRestartPolicy.md) |  | [optional] [default to DISTRIBUTEDINFERENCERESTARTPOLICY_RECREATE_GROUP_ON_POD_RESTART]
+**RolloutStrategy** | Pointer to [**NullableDistributedInferenceRolloutStrategy**](DistributedInferenceRolloutStrategy.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableDistributedInferenceServingPort**](DistributedInferenceServingPort.md) |  | [optional] 
 
 ## Methods
@@ -349,6 +350,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *DistributedInferenceCommonSpec) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRolloutStrategy
+
+`func (o *DistributedInferenceCommonSpec) GetRolloutStrategy() DistributedInferenceRolloutStrategy`
+
+GetRolloutStrategy returns the RolloutStrategy field if non-nil, zero value otherwise.
+
+### GetRolloutStrategyOk
+
+`func (o *DistributedInferenceCommonSpec) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategy, bool)`
+
+GetRolloutStrategyOk returns a tuple with the RolloutStrategy field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRolloutStrategy
+
+`func (o *DistributedInferenceCommonSpec) SetRolloutStrategy(v DistributedInferenceRolloutStrategy)`
+
+SetRolloutStrategy sets RolloutStrategy field to given value.
+
+### HasRolloutStrategy
+
+`func (o *DistributedInferenceCommonSpec) HasRolloutStrategy() bool`
+
+HasRolloutStrategy returns a boolean if a field has been set.
+
+### SetRolloutStrategyNil
+
+`func (o *DistributedInferenceCommonSpec) SetRolloutStrategyNil(b bool)`
+
+ SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+
+### UnsetRolloutStrategy
+`func (o *DistributedInferenceCommonSpec) UnsetRolloutStrategy()`
+
+UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
 ### GetServingPort
 
 `func (o *DistributedInferenceCommonSpec) GetServingPort() DistributedInferenceServingPort`

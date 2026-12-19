@@ -373,6 +373,8 @@ Class | Method | HTTP request | Description
  - [DistributedInferenceRestartPolicyOptions](docs/DistributedInferenceRestartPolicyOptions.md)
  - [DistributedInferenceRestartPolicyOptionsOptionsInner](docs/DistributedInferenceRestartPolicyOptionsOptionsInner.md)
  - [DistributedInferenceRestartPolicyRules](docs/DistributedInferenceRestartPolicyRules.md)
+ - [DistributedInferenceRolloutStrategy](docs/DistributedInferenceRolloutStrategy.md)
+ - [DistributedInferenceRolloutStrategyRules](docs/DistributedInferenceRolloutStrategyRules.md)
  - [DistributedInferenceServingPort](docs/DistributedInferenceServingPort.md)
  - [DistributedInferenceServingPortAccess](docs/DistributedInferenceServingPortAccess.md)
  - [DistributedInferenceServingPortAccessAuthorizationTypeEnum](docs/DistributedInferenceServingPortAccessAuthorizationTypeEnum.md)

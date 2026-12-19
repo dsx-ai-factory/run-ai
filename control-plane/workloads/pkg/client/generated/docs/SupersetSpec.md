@@ -12,6 +12,7 @@ Name | Type | Description | Notes
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
 **RestartPolicy** | Pointer to **NullableString** |  | [optional] 
+**RolloutStrategy** | Pointer to [**NullableDistributedInferenceRolloutStrategy**](DistributedInferenceRolloutStrategy.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableSupersetServingPort**](SupersetServingPort.md) |  | [optional] 
 **StartupPolicy** | Pointer to [**NullableDistributedInferenceStartupPolicy**](DistributedInferenceStartupPolicy.md) |  | [optional] [default to DISTRIBUTEDINFERENCESTARTUPPOLICY_LEADER_CREATED]
 **Workers** | Pointer to **NullableInt32** | Specifies the number of worker nodes to run. If set to 0, only the leader node will run, and no worker pods will be created. In this case, worker spec is not required. | [optional] [default to 0]
@@ -358,6 +359,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *SupersetSpec) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRolloutStrategy
+
+`func (o *SupersetSpec) GetRolloutStrategy() DistributedInferenceRolloutStrategy`
+
+GetRolloutStrategy returns the RolloutStrategy field if non-nil, zero value otherwise.
+
+### GetRolloutStrategyOk
+
+`func (o *SupersetSpec) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategy, bool)`
+
+GetRolloutStrategyOk returns a tuple with the RolloutStrategy field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRolloutStrategy
+
+`func (o *SupersetSpec) SetRolloutStrategy(v DistributedInferenceRolloutStrategy)`
+
+SetRolloutStrategy sets RolloutStrategy field to given value.
+
+### HasRolloutStrategy
+
+`func (o *SupersetSpec) HasRolloutStrategy() bool`
+
+HasRolloutStrategy returns a boolean if a field has been set.
+
+### SetRolloutStrategyNil
+
+`func (o *SupersetSpec) SetRolloutStrategyNil(b bool)`
+
+ SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+
+### UnsetRolloutStrategy
+`func (o *SupersetSpec) UnsetRolloutStrategy()`
+
+UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
 ### GetServingPort
 
 `func (o *SupersetSpec) GetServingPort() SupersetServingPort`

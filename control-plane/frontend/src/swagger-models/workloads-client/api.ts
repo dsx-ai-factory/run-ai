@@ -3219,6 +3219,12 @@ export interface DistributedInferenceCommonDefaultsV2 {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonDefaultsV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
@@ -3284,6 +3290,12 @@ export interface DistributedInferenceCommonRulesV2 {
      * @memberof DistributedInferenceCommonRulesV2
      */
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferenceCommonRulesV2
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {DistributedInferenceServingPortRules}
@@ -3353,6 +3365,12 @@ export interface DistributedInferenceCommonRulesV2AllOf {
     'restartPolicy'?: DistributedInferenceRestartPolicyRules | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof DistributedInferenceCommonRulesV2AllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPortRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
@@ -3400,6 +3418,12 @@ export interface DistributedInferenceCommonSpec {
      * @memberof DistributedInferenceCommonSpec
      */
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {DistributedInferenceServingPort}
@@ -3467,6 +3491,12 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @memberof DistributedInferenceCommonSpecAllOf
      */
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonSpecAllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {DistributedInferenceServingPort}
@@ -5032,6 +5062,44 @@ export interface DistributedInferenceRestartPolicyRules {
     'options'?: Array<DistributedInferenceRestartPolicyOptionsOptionsInner> | null;
 }
 /**
+ * Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image or the model. Each replica is a group of one leader pod and its worker pods. For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the serving capacity does not drop during the update. maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas. If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0. 
+ * @export
+ * @interface DistributedInferenceRolloutStrategy
+ */
+export interface DistributedInferenceRolloutStrategy {
+    /**
+     * The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set, defaults to 1. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxUnavailable'?: number | null;
+    /**
+     * The maximum number of replicas that can be created above the desired number of replicas during the update. If omitted while maxUnavailable is set, defaults to 0. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxSurge'?: number | null;
+}
+/**
+ * 
+ * @export
+ * @interface DistributedInferenceRolloutStrategyRules
+ */
+export interface DistributedInferenceRolloutStrategyRules {
+    /**
+     * 
+     * @type {IntegerRules}
+     * @memberof DistributedInferenceRolloutStrategyRules
+     */
+    'maxUnavailable'?: IntegerRules | null;
+    /**
+     * 
+     * @type {IntegerRules}
+     * @memberof DistributedInferenceRolloutStrategyRules
+     */
+    'maxSurge'?: IntegerRules | null;
+}
+/**
  * Defines the configuration for the inference serving endpoint. This determines how applications or services can send inference requests to the workload.
  * @export
  * @interface DistributedInferenceServingPort
@@ -5389,6 +5457,12 @@ export interface DistributedInferenceSpecSpec {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceSpecSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferenceSpecSpec
      */
@@ -5663,6 +5737,12 @@ export interface DistributedInferenceTemplateSpec {
      * @memberof DistributedInferenceTemplateSpec
      */
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceTemplateSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {DistributedInferenceServingPort}
@@ -17227,6 +17307,12 @@ export interface SupersetDefaults {
     'restartPolicy'?: string | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof SupersetDefaults
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {SupersetServingPort}
      * @memberof SupersetDefaults
      */
@@ -18068,6 +18154,12 @@ export interface SupersetRules {
      * @memberof SupersetRules
      */
     'restartPolicy'?: StringRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof SupersetRules
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {SupersetServingPortRules}
@@ -19068,6 +19160,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'restartPolicy'?: string | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof SupersetSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {SupersetServingPort}
@@ -22196,6 +22294,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
     'restartPolicy'?: string | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {SupersetServingPort}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
@@ -22520,6 +22624,12 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
     'restartPolicy'?: StringRules | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategyRules}
+     * @memberof UnifiedPolicyInfoPerReplicaTypeRules
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategyRules | null;
     /**
      * 
      * @type {SupersetServingPortRules}
@@ -23089,6 +23199,12 @@ export interface UnifiedSpecWorker {
     'restartPolicy'?: string | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof UnifiedSpecWorker
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {SupersetServingPort}
      * @memberof UnifiedSpecWorker
      */
@@ -23502,6 +23618,12 @@ export interface UpdateSpecSpec {
      * @memberof UpdateSpecSpec
      */
     'replicas'?: number | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof UpdateSpecSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
 }
 /**
  * 
@@ -23515,6 +23637,12 @@ export interface UpdateSpecSpecAllOf {
      * @memberof UpdateSpecSpecAllOf
      */
     'replicas'?: number | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof UpdateSpecSpecAllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
 }
 /**
  * 

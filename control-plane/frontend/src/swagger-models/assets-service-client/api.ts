@@ -3721,6 +3721,12 @@ export interface DistributedInferenceCommonSpec {
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
     /**
      * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
+    /**
+     * 
      * @type {DistributedInferenceServingPort}
      * @memberof DistributedInferenceCommonSpec
      */
@@ -3786,6 +3792,12 @@ export interface DistributedInferenceCommonSpecAllOf {
      * @memberof DistributedInferenceCommonSpecAllOf
      */
     'restartPolicy'?: DistributedInferenceRestartPolicy | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof DistributedInferenceCommonSpecAllOf
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {DistributedInferenceServingPort}
@@ -4292,6 +4304,25 @@ export const DistributedInferenceRestartPolicy = {
 export type DistributedInferenceRestartPolicy = typeof DistributedInferenceRestartPolicy[keyof typeof DistributedInferenceRestartPolicy];
 
 
+/**
+ * Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image or the model. Each replica is a group of one leader pod and its worker pods. For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the serving capacity does not drop during the update. maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas. If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0. 
+ * @export
+ * @interface DistributedInferenceRolloutStrategy
+ */
+export interface DistributedInferenceRolloutStrategy {
+    /**
+     * The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set, defaults to 1. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxUnavailable'?: number | null;
+    /**
+     * The maximum number of replicas that can be created above the desired number of replicas during the update. If omitted while maxUnavailable is set, defaults to 0. 
+     * @type {number}
+     * @memberof DistributedInferenceRolloutStrategy
+     */
+    'maxSurge'?: number | null;
+}
 /**
  * Defines the configuration for the inference serving endpoint. This determines how applications or services can send inference requests to the workload.
  * @export
@@ -10638,6 +10669,12 @@ export interface SupersetSpec {
      * @memberof SupersetSpec
      */
     'restartPolicy'?: string | null;
+    /**
+     * 
+     * @type {DistributedInferenceRolloutStrategy}
+     * @memberof SupersetSpec
+     */
+    'rolloutStrategy'?: DistributedInferenceRolloutStrategy | null;
     /**
      * 
      * @type {SupersetServingPort}

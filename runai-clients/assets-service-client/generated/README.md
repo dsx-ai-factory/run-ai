@@ -300,6 +300,7 @@ Class | Method | HTTP request | Description
  - [DistributedInferenceLeaderWorkerSpecStorage](docs/DistributedInferenceLeaderWorkerSpecStorage.md)
  - [DistributedInferenceReplicasField](docs/DistributedInferenceReplicasField.md)
  - [DistributedInferenceRestartPolicy](docs/DistributedInferenceRestartPolicy.md)
+ - [DistributedInferenceRolloutStrategy](docs/DistributedInferenceRolloutStrategy.md)
  - [DistributedInferenceServingPort](docs/DistributedInferenceServingPort.md)
  - [DistributedInferenceServingPortAccess](docs/DistributedInferenceServingPortAccess.md)
  - [DistributedInferenceServingPortAccessAuthorizationTypeEnum](docs/DistributedInferenceServingPortAccessAuthorizationTypeEnum.md)

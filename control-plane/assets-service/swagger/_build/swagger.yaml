@@ -8704,6 +8704,37 @@ components:
         - None
       nullable: true
       default: RecreateGroupOnPodRestart
+    DistributedInferenceRolloutStrategy:
+      description: |
+        Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image
+        or the model. Each replica is a group of one leader pod and its worker pods.
+        For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the
+        serving capacity does not drop during the update.
+        maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.
+        If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.
+      type: object
+      nullable: true
+      properties:
+        maxUnavailable:
+          description: |
+            The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set,
+            defaults to 1.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000
+          example: 0
+          nullable: true
+        maxSurge:
+          description: |
+            The maximum number of replicas that can be created above the desired number of replicas during the update. If
+            omitted while maxUnavailable is set, defaults to 0.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000
+          example: 1
+          nullable: true
     DistributedInferenceServingPortProtocol:
       description: The protocol used to access the port.
       type: string
@@ -8837,6 +8868,8 @@ components:
               $ref: '#/components/schemas/PriorityClass'
             restartPolicy:
               $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
+            rolloutStrategy:
+              $ref: '#/components/schemas/DistributedInferenceRolloutStrategy'
             servingPort:
               $ref: '#/components/schemas/DistributedInferenceServingPort'
           type: object

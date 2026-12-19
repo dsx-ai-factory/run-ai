@@ -12,4 +12,6 @@ properties:
             maximum: 1000
             example: 2
             nullable: true
+          rolloutStrategy:
+            $ref: "../workloads_spec/distributed_inferences/DistributedInferenceRolloutStrategy.yaml"
         nullable: true

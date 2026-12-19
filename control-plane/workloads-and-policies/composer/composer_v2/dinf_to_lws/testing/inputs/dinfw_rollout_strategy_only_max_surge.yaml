@@ -1,0 +1,7 @@
+servingPort:
+  port: 8081
+replicas: 2
+rolloutStrategy:
+  maxSurge: 1
+leader:
+  image: python:3.8
