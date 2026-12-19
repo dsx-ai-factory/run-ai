@@ -71,6 +71,21 @@ func convertProjectController(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess 
 	}
 }
 
+// projectControllerDeletesNamespaces reports whether deleting a project should
+// also delete its generated namespace. The project controller only deletes
+// namespaces it created, so the option has no effect without CreateNamespaces.
+//
+// The KRM ProjectController CR has no field for this yet: the controller reads
+// it from the RUN_AI_PROJECT_CONTROLLER_FEATURE_FINALIZE_NS environment
+// variable. Once ProjectControllerFeatures grows a matching field, the result
+// is meant to be set on Features in convertProjectController.
+func projectControllerDeletesNamespaces(config *project_controller.ProjectController) bool {
+	if config == nil {
+		return false
+	}
+	return ptr.Deref(config.CreateNamespaces, false) && ptr.Deref(config.DeleteNamespaceOnProjectDeletion, false)
+}
+
 func projectControllerMetricsPorts(config *project_controller.ProjectController) *kaiv1alpha1.PortMapping {
 	if config.Service == nil {
 		return nil

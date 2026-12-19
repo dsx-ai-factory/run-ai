@@ -213,6 +213,21 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 			Expect(features.LimitRange).To(Equal(ptr.To(false)))
 		})
 
+		It("leaves namespace deletion on project deletion off by default", func() {
+			runaiConfig := defaultRunaiConfig()
+			Expect(runaiConfig.Spec.ProjectController.DeleteNamespaceOnProjectDeletion).To(Equal(ptr.To(false)))
+			Expect(projectControllerDeletesNamespaces(runaiConfig.Spec.ProjectController)).To(BeFalse())
+		})
+
+		It("deletes namespaces on project deletion only when it also creates them", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.ProjectController.DeleteNamespaceOnProjectDeletion = ptr.To(true)
+			Expect(projectControllerDeletesNamespaces(runaiConfig.Spec.ProjectController)).To(BeTrue())
+
+			runaiConfig.Spec.ProjectController.CreateNamespaces = ptr.To(false)
+			Expect(projectControllerDeletesNamespaces(runaiConfig.Spec.ProjectController)).To(BeFalse())
+		})
+
 		It("carries the runai label vocabulary", func() {
 			args := krmConfigFor(defaultRunaiConfig()).Spec.ProjectController.Args
 			Expect(args.ProjectNamePrefix).To(Equal(ptr.To(clustercommonconstants.NamespaceRunAi)))

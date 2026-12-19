@@ -42,6 +42,13 @@ type ProjectController struct {
 	// +kubebuilder:validation:Optional
 	CreateNamespaces *bool `json:"createNamespaces,omitempty"`
 
+	// DeleteNamespaceOnProjectDeletion specifies if the namespace generated
+	// for a project should be deleted, with everything in it including PVCs,
+	// when the project is deleted. It only applies when CreateNamespaces is
+	// true; namespaces supplied by the user are never deleted. Off by default.
+	// +kubebuilder:validation:Optional
+	DeleteNamespaceOnProjectDeletion *bool `json:"deleteNamespaceOnProjectDeletion,omitempty"`
+
 	// CreateRoleBindings specifies if role bindings should be created
 	// in the project's namespace
 	// +kubebuilder:validation:Optional
@@ -127,6 +134,10 @@ func (p *ProjectController) SetDefaultsWhereNeeded(internalSpec *internal.Intern
 
 	if p.CreateNamespaces == nil {
 		p.CreateNamespaces = ptr.To[bool](true)
+	}
+
+	if p.DeleteNamespaceOnProjectDeletion == nil {
+		p.DeleteNamespaceOnProjectDeletion = ptr.To[bool](false)
 	}
 
 	if p.CreateRoleBindings == nil {
