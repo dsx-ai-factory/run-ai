@@ -37,13 +37,21 @@ func TrainingJobMaxIdleDurationSecs(project *kaiorg.Project) int64 {
 	return projectLimitSeconds(project, commonconstants.TrainingJobMaxIdleDurationSecondsAnnotation)
 }
 
+// InferenceJobTimeLimitSecs returns the project time limit for inference
+// workloads. Inference has no idle limit: a serving endpoint is idle by design
+// between requests.
+func InferenceJobTimeLimitSecs(project *kaiorg.Project) int64 {
+	return projectLimitSeconds(project, commonconstants.InferenceJobTimeLimitSecondsAnnotation)
+}
+
 // ProjectHasLimits reports whether the kai project sets any job time/idle limit.
 func ProjectHasLimits(project *kaiorg.Project) bool {
 	return InteractiveJobMaxIdleDurationSecs(project) > 0 ||
 		InteractiveJobTimeLimitSecs(project) > 0 ||
 		TrainingJobMaxIdleDurationSecs(project) > 0 ||
 		TrainingJobTimeLimitSecs(project) > 0 ||
-		InteractivePreemptibleJobMaxIdleDurationSecs(project) > 0
+		InteractivePreemptibleJobMaxIdleDurationSecs(project) > 0 ||
+		InferenceJobTimeLimitSecs(project) > 0
 }
 
 func projectLimitSeconds(project *kaiorg.Project, annotationKey string) int64 {

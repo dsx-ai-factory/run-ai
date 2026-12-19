@@ -318,6 +318,9 @@ func getLimitsByWorkloadType(projectQueue *ProjectQueue, workloadTask *WorkloadT
 	case constants.KindWorkloadRunner:
 		// A runner is governed by the category derived from its wrapped Kind.
 		// An empty Category yields zero limits (observed but not enforced).
+		// Inference is classified and carries InferenceJobTimeLimitSecs, but stays
+		// observed only: SuspendRunner cannot suspend the resource it wraps, so the
+		// limit is routed here once inference has its own stop action.
 		switch workloadTask.Category {
 		case constants.KindInteractiveWorkload, constants.KindTrainingWorkload, constants.KindDistributedWorkload:
 			timeLimitSecs, idleLimitSecs := limitsForCategory(projectQueue, workloadTask.Category, workloadTask.IsPreemptible)

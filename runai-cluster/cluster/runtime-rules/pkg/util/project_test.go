@@ -23,6 +23,7 @@ func kaiProjectWithLimits() *kaiorg.Project {
 				commonconstants.InteractivePreemptibleJobMaxIdleDurationSecondsAnnotation: "30",
 				commonconstants.TrainingJobTimeLimitSecondsAnnotation:                     "40",
 				commonconstants.TrainingJobMaxIdleDurationSecondsAnnotation:               "50",
+				commonconstants.InferenceJobTimeLimitSecondsAnnotation:                    "60",
 			},
 		},
 	}
@@ -40,6 +41,7 @@ func TestKaiProjectLimitAccessors(t *testing.T) {
 		"InteractivePreemptibleJobMaxIdleDurationSecs": {InteractivePreemptibleJobMaxIdleDurationSecs(project), 30},
 		"TrainingJobTimeLimitSecs":                     {TrainingJobTimeLimitSecs(project), 40},
 		"TrainingJobMaxIdleDurationSecs":               {TrainingJobMaxIdleDurationSecs(project), 50},
+		"InferenceJobTimeLimitSecs":                    {InferenceJobTimeLimitSecs(project), 60},
 	}
 	for name, c := range cases {
 		if c.got != c.want {
@@ -68,5 +70,22 @@ func TestKaiProjectHasLimits(t *testing.T) {
 	}
 	if ProjectHasLimits(bad) {
 		t.Error("ProjectHasLimits = true, want false when the only annotation is unparseable")
+	}
+}
+
+func TestKaiProjectHasLimitsInferenceOnly(t *testing.T) {
+	project := &kaiorg.Project{ObjectMeta: metav1.ObjectMeta{
+		Name:        "inference-only",
+		Annotations: map[string]string{commonconstants.InferenceJobTimeLimitSecondsAnnotation: "3600"},
+	}}
+	if !ProjectHasLimits(project) {
+		t.Error("ProjectHasLimits = false, want true when only the inference time limit is set")
+	}
+}
+
+func TestCategoryForWrappedKindInference(t *testing.T) {
+	category, ok := categoryForWrappedKind("Inference")
+	if !ok || category != commonconstants.KindInferenceWorkload {
+		t.Errorf("categoryForWrappedKind(Inference) = (%q, %v), want (%q, true)", category, ok, commonconstants.KindInferenceWorkload)
 	}
 }

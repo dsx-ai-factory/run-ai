@@ -81,6 +81,7 @@ const (
 	InteractivePreemptibleJobMaxIdleDurationSecondsAnnotation = "run.ai/interactive-preemptible-job-max-idle-duration-seconds"
 	TrainingJobTimeLimitSecondsAnnotation                     = "run.ai/training-job-time-limit-seconds"
 	TrainingJobMaxIdleDurationSecondsAnnotation               = "run.ai/training-job-max-idle-duration-seconds"
+	InferenceJobTimeLimitSecondsAnnotation                    = "run.ai/inference-job-time-limit-seconds"
 	// Deprecated node-affinity fields, owned by the nodeType epic. JSON-encoded []string.
 	NodeAffinityInteractiveAnnotation = "run.ai/node-affinity-interactive"
 	NodeAffinityTrainAnnotation       = "run.ai/node-affinity-train"
