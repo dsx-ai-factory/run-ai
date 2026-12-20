@@ -123,7 +123,8 @@ The simulation shows the fairshare, which is the Scheduler's target. Actual allo
 ## Considerations
 
 * Each node pool has its own scheduling mode. A department or project can therefore use different modes in different node pools.
-* After you save a node pool, its scheduling mode cannot be changed.
+* The scheduling modes apply only to node pools, departments, and projects created in 3.1. Existing ones remain on **Guaranteed quota**.
+* After you save a node pool, you can change its scheduling mode to a mode with more capabilities, such as from **Proportional** to **Ranked**, or from **Ranked** to **Guaranteed quota**. You cannot change a **Guaranteed quota** node pool to another mode.
 
 ## Next Steps
 

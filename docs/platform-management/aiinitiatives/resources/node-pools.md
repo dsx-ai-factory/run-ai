@@ -126,7 +126,7 @@ To create a new node pool:
 
     * The node pool is created and appears in the **Node pools** table.
     * When you select **CREATE NODE POOL & CLOSE**, the node pool is created without further settings. The following defaults are applied:
-      * The scheduling mode is **Guaranteed quota**.
+      * The scheduling mode is **Proportional**. Departments have no guaranteed quota and no rank, so the Scheduler divides the node pool's GPUs between departments according to their weights. For more information, see [Scheduling Modes](../scheduling-modes.md).
       * MNNVL is set to **Auto-detect**.
       * GPU node placement, GPU device placement, and CPU node placement use **Bin-pack**.
       * NUMA-aware scheduling is off.
@@ -135,7 +135,7 @@ To create a new node pool:
 
 ### Setting the Scheduling Mode
 
-In the **Scheduling mode** step, set how the node pool's GPUs are divided between departments. Select a **scheduling mode** - **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, the scheduling mode cannot be changed. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
+In the **Scheduling mode** step, set how the node pool's GPUs are divided between departments. Select a **scheduling mode** - **Proportional**, **Ranked**, or **Guaranteed quota**. After you save a node pool, you can change its scheduling mode to a mode with more capabilities, such as from **Proportional** to **Ranked**, or from **Ranked** to **Guaranteed quota**. You cannot change a **Guaranteed quota** node pool to another mode. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
 
 For each mode, the order of its settings is the order in which the Scheduler considers resource allocation in real time. For more details about how the Scheduler divides the GPUs, see [How Resources Are Divided](../scheduling-modes.md#how-resources-are-divided).
 
@@ -151,7 +151,7 @@ In every mode, you can also:
 * Click **SEARCH** to find a department.
 * Turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 * Click **ADVANCED SETTINGS** to set additional scheduling settings for the node pool. For more details, see [Advanced Settings](#advanced-settings).
-* Click **+NEW DEPARTMENT** to create a department without leaving the form. The department is created when you click **CREATE DEPARTMENT**, even if you do not save the step.
+* Click **+NEW DEPARTMENT** to create a department without leaving the form. Enter a name, an optional description, and the department administrators, and then click **CREATE DEPARTMENT**. The department is created under the node pool's cluster, so it is available in all of the cluster's node pools. It is created immediately, even if you do not save this step.
 * Click **RESET** to discard your unsaved changes.
 
 #### Proportional Mode
@@ -369,7 +369,7 @@ When editing a node pool:
 * You can navigate directly to a specific form without completing the full node pool creation flow again.
 * Changes apply only to the selected form; previously configured settings in other forms remain unchanged.
 * In the **Cluster & name** form, only the description can be changed. The cluster, name, and label cannot be modified after the node pool is created.
-* The scheduling mode cannot be changed after the node pool is saved.
+* You can change the scheduling mode to a mode with more capabilities, such as from **Proportional** to **Ranked**, or from **Ranked** to **Guaranteed quota**. You cannot change a **Guaranteed quota** node pool to another mode.
 
 </Note>
 
