@@ -340,10 +340,6 @@ func autoScalingSetter(src *workloadsApi.AutoScaling, target any, _ any) *worklo
 		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("autoScalingSetter: target type %T is not of type *field_groups.AutoScalingFields", target))
 	}
 
-	if convutils.HasValue(src.ScaleWindowSeconds) {
-		return workloadsApi.NewError(http.StatusBadRequest, "autoscaling: scaleWindowSeconds is not supported on this cluster version")
-	}
-
 	_ = intToIntField(src.MinReplicas.Get(), &targetPtr.MinScale, nil)
 	_ = intToIntField(src.MaxReplicas.Get(), &targetPtr.MaxScale, nil)
 

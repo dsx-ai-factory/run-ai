@@ -126,6 +126,8 @@ func TestInferenceUpdateScaleWindowPolicy(t *testing.T) {
 	}
 }
 
+const legacyScaleWindowErr = "autoscaling: scaleWindowSeconds is not supported on this cluster version"
+
 func TestInferenceUpdateScaleWindowNativePath(t *testing.T) {
 	var spec workloadsApi.SupersetSpec
 	require.NoError(t, json.Unmarshal([]byte(storedScaleWindowSpec), &spec))
@@ -133,5 +135,27 @@ func TestInferenceUpdateScaleWindowNativePath(t *testing.T) {
 	_, err := composeInferenceUpdateNative(context.Background(), &models_crud.Workload{RequestedName: "my-llm", WorkloadType: Inference, Spec: &spec}, workloadsComposer.FieldsComposerOptions{})
 	require.NotNil(t, err)
 	require.Equal(t, int32(http.StatusBadRequest), err.Code)
-	require.Contains(t, err.Message, "autoscaling: scaleWindowSeconds is not supported on this cluster version")
+	require.Contains(t, err.Message, legacyScaleWindowErr)
+
+	// Without the window the native update composes as before.
+	spec.Autoscaling.Get().ScaleWindowSeconds.Unset()
+	_, err = composeInferenceUpdateNative(context.Background(), &models_crud.Workload{RequestedName: "my-llm", WorkloadType: Inference, Spec: &spec}, workloadsComposer.FieldsComposerOptions{})
+	require.Nil(t, err)
+}
+
+func TestInferenceSubmitScaleWindowNativePath(t *testing.T) {
+	var spec workloadsApi.SupersetSpec
+	require.NoError(t, json.Unmarshal([]byte(storedScaleWindowSpec), &spec))
+
+	_, err := composeInferenceNative(context.Background(), &workloadContext{workloadType: Inference, workloadName: "my-llm", spec: &spec})
+	require.NotNil(t, err)
+	require.Equal(t, int32(http.StatusBadRequest), err.Code)
+	require.Contains(t, err.Message, legacyScaleWindowErr)
+
+	// Omitted, absent autoscaling and a nil spec pass the check unchanged.
+	spec.Autoscaling.Get().ScaleWindowSeconds.Unset()
+	require.Nil(t, validateNativeScaleWindow(&spec))
+	spec.Autoscaling.Unset()
+	require.Nil(t, validateNativeScaleWindow(&spec))
+	require.Nil(t, validateNativeScaleWindow(nil))
 }
