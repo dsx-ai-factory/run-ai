@@ -29,8 +29,7 @@ const (
 // NVIDIA DRA DeviceClass, so a pod that requests nvidia.com/gpu is satisfied from DRA devices.
 // The DeviceClass is owned by the NVIDIA DRA driver chart, so only the single field is applied,
 // with server-side apply under a dedicated field manager. In device-plugin mode the DeviceClass
-// does not exist and the reconciler does nothing. It needs the DRAExtendedResource feature gate;
-// without it the API server drops the field.
+// does not exist and the reconciler does nothing.
 type DeviceClassExtendedResourceReconciler struct {
 	client client.Client
 }
