@@ -52,6 +52,8 @@ import ClusterAuthenticationsSection from "@/components/settings/sections/cluste
 import { unleashService } from "@/services/infra/unleash.service/unleash.service";
 import { MIN_CLUSTER_VERSION_FOR_NGC_API_KEY } from "@/common/version.constant";
 import { SECURITY_SECTION_QUERY } from "@/router/settings.routes/settings.routes.constants";
+import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
 
 // Read is included intentionally: users with only Read permission should see
 // these sections with controls disabled, not a blank page.
@@ -81,8 +83,10 @@ export default defineComponent({
   async created() {
     this.appStore.setPageLoading(false);
     if (!this.canViewGeneralSettings) return;
-    await this.settingStore.loadNodePoolServiceSettings();
-    this.nodePoolSettingsLoaded = true;
+    this.nodePoolSettingsLoaded = await this.settingStore.loadNodePoolServiceSettings();
+    if (!this.nodePoolSettingsLoaded) {
+      this.$q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pool settings")));
+    }
   },
   computed: {
     analyticsSectionSettings(): IAnalyticsSectionSettings {
@@ -167,7 +171,8 @@ export default defineComponent({
 
       return setting;
     },
-    // Only this page reads the node pool settings, so they load here and their toggles show once loaded.
+    // Only this page reads the node pool settings, so they load here. Their toggles show only after a
+    // successful load: a failed one leaves defaults that would read as real "off" values.
     getNodePoolSettingValue(key: string): Setting | undefined {
       return this.nodePoolSettingsLoaded ? this.getSettingValue(key) : undefined;
     },

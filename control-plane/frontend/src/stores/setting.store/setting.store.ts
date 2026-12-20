@@ -277,13 +277,15 @@ export const useSettingStore = defineStore("Setting", {
         console.warn("Failed to load org unit service settings:", error);
       }
     },
-    async loadNodePoolServiceSettings(): Promise<void> {
+    async loadNodePoolServiceSettings(): Promise<boolean> {
       try {
         const settings = await nodePoolSettingsService.getAll();
         this.projectManualOverQuota = settings.projectManualOverQuota;
         this.cpuResourcesQuota = settings.cpuResourcesQuota;
+        return true;
       } catch (error) {
         console.warn("Failed to load node pool service settings:", error);
+        return false;
       }
     },
     async updateEnablePolicies(enabled: boolean): Promise<void> {
