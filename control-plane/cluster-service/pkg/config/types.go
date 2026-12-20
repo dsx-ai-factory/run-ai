@@ -142,14 +142,14 @@ func (a *AsyncClusterDelete) SetDefaults() {
 	a.Enabled = true
 }
 
-// EditableNodepoolCapabilities stays off until the project and department forms handle the capabilities of
-// each nodepool; they still assume the tenant-wide settings, so a per-nodepool change makes their saves fail.
+// EditableNodepoolCapabilities allows node pools to override tenant scheduling defaults.
+// Disable it for deployments whose project and department forms require uniform capabilities.
 type EditableNodepoolCapabilities struct {
 	Enabled bool `mapstructure:"editable_nodepool_scheduling_capabilities_enabled"`
 }
 
 func (e *EditableNodepoolCapabilities) SetDefaults() {
-	e.Enabled = false
+	e.Enabled = true
 }
 
 // ImagePullSecret holds the static image pull secret (a docker config JSON)

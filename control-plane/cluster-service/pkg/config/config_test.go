@@ -76,6 +76,12 @@ func TestRegister_Installation_rejectsInvalidInstallationType(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestEditableNodepoolCapabilitiesDefault(t *testing.T) {
+	var capabilities config.EditableNodepoolCapabilities
+	capabilities.SetDefaults()
+	assert.True(t, capabilities.Enabled)
+}
+
 func TestInit_CustomEnvVars(t *testing.T) {
 	// Set environment variables before initialization
 	t.Setenv("SERVICE_PORT", "9090")
@@ -83,6 +89,7 @@ func TestInit_CustomEnvVars(t *testing.T) {
 	t.Setenv("CLUSTER_HOST_TEMPLATE", "custom-{{.Uuid}}")
 	t.Setenv("NODEPOOL_SYNC_INTERVAL_MINUTES", "360")
 	t.Setenv("ASYNC_CLUSTER_DELETE_ENABLED", "false")
+	t.Setenv("EDITABLE_NODEPOOL_SCHEDULING_CAPABILITIES_ENABLED", "false")
 	t.Setenv("WORKLOADS_SVC_URL", "http://custom-workloads:9000")
 
 	initConfigForTesting(t, "")
@@ -101,6 +108,7 @@ func TestInit_CustomEnvVars(t *testing.T) {
 
 	asyncDeleteConfig := runai_config.Get[*config.AsyncClusterDelete]()
 	assert.False(t, asyncDeleteConfig.Enabled)
+	assert.False(t, runai_config.Get[*config.EditableNodepoolCapabilities]().Enabled)
 }
 
 func TestInit_SecretsFromFiles(t *testing.T) {
