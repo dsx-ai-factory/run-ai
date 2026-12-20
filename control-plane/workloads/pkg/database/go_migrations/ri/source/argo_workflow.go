@@ -88,14 +88,34 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 		},
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Running"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     `(.spec.shutdown // "") == "" and .status.phase == "Running"`,
+					ExpectedResult: "true",
+				}},
 			},
 			Completed: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Succeeded"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     `(.spec.shutdown // "") == "" and .status.phase == "Succeeded"`,
+					ExpectedResult: "true",
+				}},
 			},
 			Failed: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Failed"},
-				{ByPhase: "Error"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     `(.spec.shutdown // "") == "" and (.status.phase == "Failed" or .status.phase == "Error")`,
+					ExpectedResult: "true",
+				}},
+			},
+			Suspending: []kartav1alpha1.StatusMatcher{
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     `(.spec.shutdown // "") != "" and (.status.phase != "Succeeded" and .status.phase != "Failed" and .status.phase != "Error")`,
+					ExpectedResult: "true",
+				}},
+			},
+			Suspended: []kartav1alpha1.StatusMatcher{
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     `(.spec.shutdown // "") != "" and (.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`,
+					ExpectedResult: "true",
+				}},
 			},
 		},
 	}

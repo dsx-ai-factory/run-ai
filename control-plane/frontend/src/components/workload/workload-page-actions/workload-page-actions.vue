@@ -7,7 +7,7 @@
   <div class="row items-center justify-start workload-page-actions">
     <!--Run-->
     <runai-tooltip-wrapper
-      v-if="!isDeletedViewType"
+      v-if="!isDeletedViewType && showRunButton"
       :display-tooltip="isRunBtnDisabled"
       :tooltip-text="runBtnTooltip"
       max-width="300px"
@@ -262,6 +262,9 @@ export default defineComponent({
         EWorkloadType.DistributedInference,
       ].includes(this.workload.type as EWorkloadType);
     },
+    showRunButton(): boolean {
+      return this.selectedWorkloads.some((workload: Workload) => !workloadUtil.isWorkflow(workload));
+    },
     canRunWorkloads(): boolean {
       if (this.isMultipleWorkloadsSelected && !this.isMultipleWorkloadsActionSupported) return false;
       if (!this.canCreateWorkload) return false;
@@ -309,7 +312,7 @@ export default defineComponent({
         return EWorkloadErrorMessage.StopActionNotAuthorized;
       }
 
-      if (this.isInferenceWorkload || this.isDistributedInferenceWorkload || this.isSubmittedByWorkloadV2) {
+      if (this.isInferenceWorkload || this.isDistributedInferenceWorkload) {
         return EWorkloadErrorMessage.ActionNotSupported;
       }
 
@@ -532,7 +535,7 @@ export default defineComponent({
     selectedStoppableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          this.isWorkloadStoppable(workload) &&
+          workloadUtil.isWorkloadStoppable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -540,25 +543,13 @@ export default defineComponent({
     selectedRunnableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          workload.phase === Phase.Stopped &&
+          workloadUtil.isWorkloadResumable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
     },
   },
   methods: {
-    isWorkloadStoppable(workload: Workload): boolean {
-      const nonStoppablePhases: Phase[] = [
-        Phase.Creating,
-        Phase.Stopping,
-        Phase.Deleting,
-        Phase.Stopped,
-        Phase.Failed,
-        Phase.Completed,
-        Phase.Terminating,
-      ];
-      return !nonStoppablePhases.includes(workload?.phase);
-    },
     isWorkloadSupportSuspend(workload: Workload): boolean {
       return !!workload.actionsSupport?.suspend;
     },

@@ -1810,11 +1810,19 @@ var unstoppablePhases = map[workloadsApi.Phase]bool{
 	workloadsApi.PHASE_TERMINATING: true,
 }
 
+func isArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
+	return record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow"
+}
+
 // validateSuspendAllowed gates suspend on the actual cluster phase when it is known, and falls back to
 // the stored DesiredPhase otherwise. The actual-phase branch is intentionally kept identical to the
-// workloads service (pkg/services_crud/change_desired_phase.go).
+// workloads service (pkg/services_crud/change_desired_phase.go), except that Argo workflows can be
+// canceled before their first task starts.
 func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase workloadsApi.Phase) *api.Error {
 	if actualPhase != "" {
+		if actualPhase == workloadsApi.PHASE_CREATING && isArgoWorkflow(qRecord) {
+			return nil
+		}
 		if unstoppablePhases[actualPhase] {
 			return api.NewError(http.StatusBadRequest,
 				fmt.Sprintf("suspend request is not permitted for %s workloads", actualPhase), nil)
@@ -1865,6 +1873,10 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	if dbErr != nil {
 		return nil, dbErr
 	}
+	if isArgoWorkflow(qRecord) && request.Value == api.RUNSTATE_RESUME {
+		return nil, api.NewError(http.StatusBadRequest, "workflows cannot be resumed after cancellation", nil)
+	}
+
 	// The stored DesiredPhase only reflects run-state changes made through this API. It does not
 	// capture cluster-driven transitions (e.g. a workload suspended by the runtime-rules or one
 	// that has failed). We therefore consult the actual phase from the workloads service and gate
@@ -1897,23 +1909,27 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 			"suspend/resume is supported for cluster version 2.26 and above", nil)
 	}
 
-	componentDef, clientErr := w.getComponentDefinition(ctx,
-		qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
-	if clientErr != nil {
-		return nil, api.NewError(http.StatusServiceUnavailable,
-			fmt.Sprintf("failed to fetch component definition: %s", clientErr.Message), nil)
-	}
-	if componentDef == nil || componentDef.SuspendDefinition == nil {
-		return nil, api.NewError(http.StatusBadRequest,
-			"workload type does not support suspend/resume", nil)
-	}
-
 	suspend := request.Value == api.RUNSTATE_SUSPEND
-	updatedRaw, patchErr := patchManifestSuspendActions(ctx, qRecord.RawManifest, *componentDef, suspend)
+	patchManifest := patchWorkflowCancel
+	if !isArgoWorkflow(qRecord) {
+		componentDef, clientErr := w.getComponentDefinition(ctx,
+			qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
+		if clientErr != nil {
+			return nil, api.NewError(http.StatusServiceUnavailable,
+				fmt.Sprintf("failed to fetch component definition: %s", clientErr.Message), nil)
+		}
+		if componentDef == nil || componentDef.SuspendDefinition == nil {
+			return nil, api.NewError(http.StatusBadRequest, "workload type does not support suspend/resume", nil)
+		}
+		patchManifest = func(manifest dbmodels.JsonBMap) (dbmodels.JsonBMap, *api.Error) {
+			return patchManifestSuspendActions(ctx, manifest, *componentDef, suspend)
+		}
+	}
+	updatedRaw, patchErr := patchManifest(qRecord.RawManifest)
 	if patchErr != nil {
 		return nil, patchErr
 	}
-	updatedEffective, patchErr := patchManifestSuspendActions(ctx, qRecord.EffectiveManifest, *componentDef, suspend)
+	updatedEffective, patchErr := patchManifest(qRecord.EffectiveManifest)
 	if patchErr != nil {
 		return nil, patchErr
 	}
@@ -1951,6 +1967,20 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	responsePayload := qRecord.ToWorkloadV2()
 	redactWorkloadV2SensitiveValues(&responsePayload)
 	return &responsePayload, nil
+}
+
+// patchWorkflowCancel changes only the shutdown strategy, preserving the queued configuration.
+func patchWorkflowCancel(manifest dbmodels.JsonBMap) (dbmodels.JsonBMap, *api.Error) {
+	if manifest == nil {
+		return nil, api.NewError(http.StatusBadRequest, "workflow manifest is missing", nil)
+	}
+	patched := manifest.Clone()
+	spec, ok := patched["spec"].(map[string]interface{})
+	if !ok {
+		return nil, api.NewError(http.StatusBadRequest, "workflow spec must be an object", nil)
+	}
+	spec["shutdown"] = "Terminate"
+	return patched, nil
 }
 
 // patchManifestSuspendActions applies karta suspend/resume actions to a manifest clone via the karta accessor.

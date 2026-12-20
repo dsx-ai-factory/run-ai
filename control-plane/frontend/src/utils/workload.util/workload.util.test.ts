@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InternalConnectionType } from "@/swagger-models/assets-service-client";
 import type { Connection, Workload } from "@/swagger-models/workloads-client";
-import { EWorkloadType } from "@/models/workload.model";
+import { EExternalWorkloadType, EWorkloadType } from "@/models/workload.model";
 
 import {
   advancedFilterPhaseMockRunning,
@@ -30,7 +30,7 @@ import { EFilterOperator, EColumnFilterType } from "@/models/filter.model";
 import { filterService } from "@/services/filter.service/filter.service";
 import { storageUtil } from "@/utils/storage.util";
 import { ETableFilters } from "@/models/table.model";
-import { WorkloadSortFilterFields } from "@/swagger-models/workloads-client";
+import { Phase, SourceApi, WorkloadSortFilterFields } from "@/swagger-models/workloads-client";
 import { STORAGE_KEYS } from "@/models/storage.model";
 import { LLM_IMAGE_FOR_HUGGING_FACE, LLM_IMAGE_FOR_TGI } from "@/models/inference.model";
 import { GENERIC_WORKLOAD_ICON } from "@/common/icons.constant";
@@ -39,6 +39,34 @@ vi.mock("@/utils/storage.util/storage.util.ts");
 vi.mock("@/services/infra/unleash.service/unleash.service");
 
 describe("workload.util", () => {
+  describe("workflow cancellation", () => {
+    const makeWorkload = (type: string, phase: Phase): Workload => ({ ...workspaceWorkload, type, phase });
+
+    it.each([SourceApi.WorkloadsV2, undefined])("allows cancel while Creating for source %s", (sourceApi) => {
+      const workflow = { ...makeWorkload(EExternalWorkloadType.Workflow, Phase.Creating), sourceApi };
+      expect(workloadUtil.isWorkloadStoppable(workflow)).toBe(true);
+      expect(workloadUtil.isWorkloadStoppable(makeWorkload(EWorkloadType.Training, Phase.Creating))).toBe(false);
+    });
+
+    it.each([Phase.Pending, Phase.Initializing, Phase.Running])("allows cancel in %s", (phase) => {
+      expect(workloadUtil.isWorkloadStoppable(makeWorkload(EExternalWorkloadType.Workflow, phase))).toBe(true);
+    });
+
+    it.each([Phase.Stopping, Phase.Stopped, Phase.Deleting, Phase.Failed, Phase.Completed, Phase.Terminating])(
+      "rejects cancel in %s",
+      (phase) => {
+        expect(workloadUtil.isWorkloadStoppable(makeWorkload(EExternalWorkloadType.Workflow, phase))).toBe(false);
+      },
+    );
+
+    it("excludes canceled workflows from a mixed bulk resume while preserving resumable workloads", () => {
+      const workflow = makeWorkload(EExternalWorkloadType.Workflow, Phase.Stopped);
+      const training = makeWorkload(EWorkloadType.Training, Phase.Stopped);
+      const running = makeWorkload(EWorkloadType.Workspace, Phase.Running);
+      expect([workflow, training, running].filter(workloadUtil.isWorkloadResumable)).toEqual([training]);
+    });
+  });
+
   describe("adjustWorkloadPhaseFilter", () => {
     const testAdjustWorkloadPhaseFilter = (input: IAdvancedFilterModel[], expectedSelectedValues: string[]) => {
       const expected = [

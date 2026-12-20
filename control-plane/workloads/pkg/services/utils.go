@@ -236,6 +236,9 @@ func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 
 	if workload.SourceApi != nil && *workload.SourceApi == api.SOURCEAPI_WORKLOADS_V2 {
 		actionsSupport.Delete = true
+		if !actionsSupport.Suspend && services_utils.CanCancelWorkflow(ctx, &workload) {
+			actionsSupport.Suspend = true
+		}
 	}
 
 	if clusterConfig == nil || services_utils.CheckWorkloadOwnershipProtectionWithClusterConfig(ctx, clusterConfig,

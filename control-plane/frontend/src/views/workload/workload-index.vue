@@ -680,7 +680,7 @@ const WorkloadIndex = defineComponent({
     selectedStoppableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          this.isWorkloadStoppable(workload) &&
+          workloadUtil.isWorkloadStoppable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -688,7 +688,7 @@ const WorkloadIndex = defineComponent({
     selectedRunnableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          workload.phase === Phase.Stopped &&
+          workloadUtil.isWorkloadResumable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -701,18 +701,6 @@ const WorkloadIndex = defineComponent({
     },
   },
   methods: {
-    isWorkloadStoppable(workload: Workload): boolean {
-      const nonStoppablePhases: Phase[] = [
-        Phase.Creating,
-        Phase.Stopping,
-        Phase.Deleting,
-        Phase.Stopped,
-        Phase.Failed,
-        Phase.Completed,
-        Phase.Terminating,
-      ];
-      return !nonStoppablePhases.includes(workload?.phase);
-    },
     isWorkloadSupportSuspend(workload: Workload): boolean {
       return !!workload.actionsSupport?.suspend;
     },

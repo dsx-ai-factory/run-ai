@@ -306,6 +306,19 @@ var _ = Describe("ChangeDesiredStates — V2 proxy routing", func() {
 	})
 
 	Context("suspend request (STOPPED desired phase)", func() {
+		It("cancels an existing Creating workflow whose stored suspend capability is false", func() {
+			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
+			_, err := runaidb.DB().Table("workloads").Where("id = ?", id).Updates(map[string]interface{}{
+				"type": "Workflow", "k8s_object_group": "argoproj.io", "phase": api.PHASE_CREATING,
+			})
+			Expect(err).To(BeNil())
+			response, apiErr := ChangeDesiredStates(ctx, []string{id}, api.WORKLOADDESIREDPHASE_STOPPED)
+			Expect(apiErr).To(BeNil())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(mgr.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
+			Expect(mgr.lastIds).To(ConsistOf(id))
+		})
+
 		It("should proxy to workloads-manager with SUSPEND action when SupportSuspend=true", func() {
 			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, true)
 

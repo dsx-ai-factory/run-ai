@@ -3823,6 +3823,109 @@ var _ = Describe("SetWorkloadRunState", func() {
 		})
 	})
 
+	Context("workflow cancellation", func() {
+		createWorkflow := func() string {
+			def := &kartav1alpha1.ComponentDefinition{Name: "workflow"}
+			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId, def))
+			request := &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "cancel-workflow", ProjectId: randoms.ProjectIdStr},
+				Manifest: map[string]interface{}{
+					"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
+					"metadata": map[string]interface{}{"name": "cancel-workflow"},
+					"spec":     map[string]interface{}{"entrypoint": "main"},
+				},
+			}
+			id, _ := createWorkloadForTest(router, randoms, request)
+			waitForCreationNotification(workloadsMock, id)
+			return id
+		}
+
+		DescribeTable("terminates a workflow through the run-state endpoint",
+			func(phase workloadsApi.Phase) {
+				id := createWorkflow()
+				workloadsMock.SetWorkloadPhase(id, phase)
+				workloadsMock.WorkloadTypes = nil
+				cache.ClearStore[componentDefCacheEntry]()
+				before := getWorkloadForTest(router, randoms, id)
+				result := runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				Expect(result.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+				stored := getWorkloadForTest(router, randoms, id)
+				for _, manifest := range []map[string]interface{}{stored.Workload.RawManifest, stored.Workload.WorkloadManifest} {
+					Expect(manifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+					Expect(manifest["spec"]).To(HaveKeyWithValue("entrypoint", "main"))
+				}
+				Expect(stored.Workload.Metadata.UpdateCount).To(BeNumerically(">", before.Workload.Metadata.UpdateCount))
+			},
+			Entry("Creating", workloadsApi.PHASE_CREATING),
+			Entry("Pending", workloadsApi.PHASE_PENDING),
+			Entry("Running", workloadsApi.PHASE_RUNNING),
+		)
+
+		It("rejects resume without changing a canceled workflow or recording an action", func() {
+			id := createWorkflow()
+			runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			recorder := &capturingWorkloadActionRecorder{}
+			impl.workloadActionRecorder = recorder
+			before := getWorkloadForTest(router, randoms, id)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("workflows cannot be resumed"))
+			after := getWorkloadForTest(router, randoms, id)
+			Expect(after.Workload.RawManifest).To(Equal(before.Workload.RawManifest))
+			Expect(after.Workload.WorkloadManifest).To(Equal(before.Workload.WorkloadManifest))
+			Expect(after.Workload.DesiredPhase).To(Equal(before.Workload.DesiredPhase))
+			Expect(after.Workload.Metadata.UpdateCount).To(Equal(before.Workload.Metadata.UpdateCount))
+			Expect(recorder.recorded()).To(BeEmpty())
+		})
+
+		It("rejects workflow resume even when its Karta advertises resume actions", func() {
+			id := createWorkflow()
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId,
+				&kartav1alpha1.ComponentDefinition{Name: "workflow", SuspendDefinition: suspendDefinitionForBatchJob()}))
+			before := getWorkloadForTest(router, randoms, id)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("workflows cannot be resumed"))
+			Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+		})
+
+		It("cancels through batch and rejects a batch resume without modifying the workflow", func() {
+			id := createWorkflow()
+			batch := func(action api.WorkloadsV2BatchAction) api.BatchResponse {
+				req, err := http.NewRequest("POST", batchUrl, makePayload(api.WorkloadsV2Batch{Action: action, Ids: []string{id}}))
+				Expect(err).NotTo(HaveOccurred())
+				req.Header = *headerForAdmin(randoms)
+				resp := httptest.NewRecorder()
+				router.ServeHTTP(resp, req)
+				Expect(resp.Code).To(Equal(http.StatusOK), resp.Body.String())
+				var result api.BatchResponse
+				Expect(json.Unmarshal(resp.Body.Bytes(), &result)).To(Succeed())
+				return result
+			}
+			canceled := batch(api.WORKLOADSV2BATCHACTION_SUSPEND)
+			Expect(canceled.Succeeded).To(ConsistOf(id))
+			Expect(canceled.Failed).To(BeEmpty())
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			before := getWorkloadForTest(router, randoms, id)
+			resumed := batch(api.WORKLOADSV2BATCHACTION_RESUME)
+			Expect(resumed.Succeeded).To(BeEmpty())
+			Expect(resumed.Failed).To(HaveLen(1))
+			Expect(resumed.Failed[0].Code).To(Equal(int32(http.StatusBadRequest)))
+			Expect(resumed.Failed[0].Message).To(ContainSubstring("workflows cannot be resumed"))
+			after := getWorkloadForTest(router, randoms, id)
+			Expect(after.Workload).To(Equal(before.Workload))
+		})
+
+		It("rejects suspending a Creating job", func() {
+			id := createRunningJob("creating-job")
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_CREATING)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 	Context("resume", func() {
 		It("records an accepted resume", func() {
 			recorder := &capturingWorkloadActionRecorder{}

@@ -240,7 +240,9 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 	addedResource := operation == utils.AddOperation
 
 	ownerRefs := object.GetOwnerReferences()
-	if len(ownerRefs) == 0 {
+	// A managed Workflow must be tracked before its first pod, including when canceled immediately.
+	managedWorkflow := gvk.Group == "argoproj.io" && gvk.Kind == "Workflow" && h.workloadRunnerOf(ctx, object) != nil
+	if len(ownerRefs) == 0 || managedWorkflow {
 		// this is the top-owned object
 		return h.handleTopOwnedObject(ctx, object, addedResource)
 	}
