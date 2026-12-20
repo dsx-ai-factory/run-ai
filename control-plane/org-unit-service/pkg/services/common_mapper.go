@@ -93,19 +93,43 @@ func MapRequestToOrgUnitData(
 	var err error
 	if originalOrgUnitData != nil {
 		originalResourcesNodePoolToId := make(map[string]uuid.UUID)
-		originalResourcesNodePoolIdToStatus := make(map[string]models.ResourcesStatus)
-		for _, originalResources := range originalOrgUnitData.Resources {
-			originalResourcesNodePoolToId[originalResources.NodePoolId] = originalResources.ID
-			originalResourcesNodePoolIdToStatus[originalResources.NodePoolId] = originalResources.ResourcesStatus
+		originalByPool := make(map[string]*models.Resources, len(originalOrgUnitData.Resources))
+		for i := range originalOrgUnitData.Resources {
+			original := &originalOrgUnitData.Resources[i]
+			originalResourcesNodePoolToId[original.NodePoolId] = original.ID
+			originalByPool[original.NodePoolId] = original
 		}
 		data.ID = originalOrgUnitData.ID
 		data.Resources, err = ApiResourcesToModel(ctx, resources, isDepartment, nodePoolsMetadata, true, originalResourcesNodePoolToId)
 		if err != nil {
 			return data, err
 		}
-		// Status columns are written by the cluster sync; carry them over so the save doesn't null them.
 		for i := range data.Resources {
-			data.Resources[i].ResourcesStatus = originalResourcesNodePoolIdToStatus[data.Resources[i].NodePoolId]
+			row := &data.Resources[i]
+			original := originalByPool[row.NodePoolId]
+			if original == nil {
+				continue
+			}
+			// Status columns are written by cluster sync.
+			row.ResourcesStatus = original.ResourcesStatus
+
+			// GET omits CPU and memory on these pools. A round-trip edit must
+			// preserve their stored values unless the request supplies them.
+			caps, _ := GetSchedulingCapabilitiesPerNodePoolId(nodePoolsMetadata, row.NodePoolId)
+			if caps.CpuQuota || i >= len(resources) {
+				continue
+			}
+			if resources[i].Cpu == nil {
+				row.CpuDeserved = original.CpuDeserved
+				row.CpuLimit = original.CpuLimit
+				row.CpuOverQuotaWeight = original.CpuOverQuotaWeight
+			}
+			if resources[i].Memory == nil {
+				row.MemoryDeserved = original.MemoryDeserved
+				row.MemoryLimit = original.MemoryLimit
+				row.MemoryOverQuotaWeight = original.MemoryOverQuotaWeight
+				row.MemoryUnits = original.MemoryUnits
+			}
 		}
 	} else {
 		data.Resources, err = ApiNewResourcesToModel(ctx, resources, isDepartment, nodePoolsMetadata)

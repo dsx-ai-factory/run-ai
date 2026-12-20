@@ -3207,6 +3207,10 @@ paths:
                 properties:
                   orgUnitsNodepoolSummary:
                     $ref: '#/components/schemas/OrgUnitsNodepoolSummary'
+                  scheduling:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/NodePoolSchedulingSummary'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '503':
@@ -30907,10 +30911,22 @@ components:
             - DELETED
     OrgUnitsNodepoolSummaryType:
       type: string
+      description: >
+        HAS_QUOTA and HAS_LIMIT list matching projects and departments across
+        GPU, CPU and memory.
+
+        NON_DEFAULT_RANK lists units with a stored non-default rank.
+
+        SCHEDULING returns aggregate scheduling flags for migration and an empty
+        unit list.
+
+        Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU
+        and memory values.
       enum:
         - HAS_QUOTA
         - NON_DEFAULT_RANK
         - HAS_LIMIT
+        - SCHEDULING
     OrgUnitsNodepoolSummary:
       type: array
       description: >-
@@ -30929,6 +30945,36 @@ components:
             enum:
               - department
               - project
+    NodePoolSchedulingSummary:
+      type: object
+      description: >-
+        Scheduling signals across all active projects and departments in the
+        node pool.
+      properties:
+        hasQuota:
+          type: boolean
+          x-go-pointer: true
+          description: >-
+            A resource matches HAS_QUOTA, including CPU or memory quota or
+            limits.
+        hasGpuQuota:
+          type: boolean
+          x-go-pointer: true
+          description: >-
+            A GPU quota is nonzero, including unlimited quota. Use when CPU
+            quota is disabled.
+        hasLimit:
+          type: boolean
+          x-go-pointer: true
+          description: 'A resource matches HAS_LIMIT across GPU, CPU and memory.'
+        hasGpuLimit:
+          type: boolean
+          x-go-pointer: true
+          description: 'A GPU limit is set, including zero. Use when CPU quota is disabled.'
+        hasNonDefaultRank:
+          type: boolean
+          x-go-pointer: true
+          description: A rank recognized by the scheduler differs from the default rank.
     NodepoolResourcesResetAction:
       type: string
       description: The action to apply
