@@ -212,6 +212,8 @@ spec:
 
 For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
 
+To restrict who can call a workload endpoint, see [Exposing a Workload Endpoint with Authorization](../tutorials/inference-tutorials/workload-endpoint-authorization.md).
+
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 
 **Using an endpoint:**
