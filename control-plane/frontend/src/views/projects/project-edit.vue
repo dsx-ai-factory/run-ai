@@ -6,7 +6,6 @@
 <template>
   <template v-if="!initialLoading && project">
     <project-edit-form-v3
-      v-if="ENABLE_ORG_UNIT_FORMS_V3"
       :key="formKey"
       :project="project"
       :department="department"
@@ -14,18 +13,6 @@
       :is-project-submitting="isProjectSubmitting"
       :is-scope-loading="isScopeLoading"
       :read-only="isReadOnly"
-      :node-pools-minimal="nodePoolsMinimal"
-      @update-scope="updateScope"
-      @on-cancel="onCancel"
-      @on-save="onSave"
-    />
-    <project-edit-form-v2
-      v-else
-      :key="formKey"
-      :project="project"
-      :department="department"
-      :is-new-project="isNewProject"
-      :is-project-submitting="isProjectSubmitting"
       :node-pools-minimal="nodePoolsMinimal"
       @update-scope="updateScope"
       @on-cancel="onCancel"
@@ -41,7 +28,6 @@ import { useQuasar } from "quasar";
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
 
 // cmps
-import { ProjectEditFormV2 } from "@/components/org-unit/v2/project/project-edit-form-v2";
 import { ProjectEditFormV3 } from "@/components/org-unit/v2/project/project-edit-form-v3";
 
 // services
@@ -53,7 +39,6 @@ import { permissionService } from "@/services/authorization/permission.service/p
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
-import { useSettingStore } from "@/stores/setting.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { usePermissionStore } from "@/stores/permissions.store";
 
@@ -72,7 +57,6 @@ import { ErrorAlert } from "@/utils/error-alert.util";
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload } from "@/models/org-unit-forms.model";
 import { filterUtil } from "@/utils/filter.util/filter.util";
-import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { isProjectInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
 
@@ -81,7 +65,6 @@ const router = useRouter();
 const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
-const settingStore = useSettingStore();
 const clusterStore = useClusterStore();
 const permissionStore = usePermissionStore();
 
@@ -112,9 +95,8 @@ const isNewProject = computed(() => {
 });
 
 const projectId = computed(() => route.params.id as string);
-const isReadOnly = computed(() => ENABLE_ORG_UNIT_FORMS_V3 && !isNewProject.value && !canUpdateProject.value);
+const isReadOnly = computed(() => !isNewProject.value && !canUpdateProject.value);
 const editTitle = (name: string): string => `${isReadOnly.value ? "Review" : "Edit"} project: ${name}`;
-const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 
 // Methods
 const initClusterId = (): void => {
@@ -146,7 +128,7 @@ const getEmptyProjectModelConfig = (clusterId: string): IEmptyProjectModelConfig
   return {
     nodePoolsNamesAndIds,
     clusterId: clusterId,
-    isCpuEnabled: ENABLE_ORG_UNIT_FORMS_V3 || isCpuEnabled.value,
+    isCpuEnabled: true,
     parentId: department.value?.id || "",
     defaultNodePools: defaultNodePools.length ? defaultNodePools : [DEFAULT_NODE_POOL_NAME],
     memoryUnits: Units.Mb,
@@ -197,10 +179,10 @@ const updateScope = async (scope: { clusterId: string; departmentId?: string }):
   const isCurrent = () => request === scopeRequest && !(project.value as Project | null)?.id;
   isScopeLoading.value = true;
   try {
-    // The V3 form builds the new project's resources from the node pools' capabilities, so they load first. They
+    // The form builds the new project's resources from the node pools' capabilities, so they load first. They
     // apply only with the department: if it fails, the project stays under the earlier one, with its pools.
     let nodePools: NodepoolMinimal[] | undefined;
-    if (ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
+    if (scope.clusterId) {
       try {
         nodePools = await fetchNodepoolsMinimal(scope.clusterId);
       } catch (err) {
@@ -212,9 +194,6 @@ const updateScope = async (scope: { clusterId: string; departmentId?: string }):
       }
     }
     await loadNewProject(scope.clusterId, scope.departmentId, isCurrent, nodePools);
-    if (!ENABLE_ORG_UNIT_FORMS_V3 && scope.clusterId) {
-      await loadNodepoolsSchedulingCapabilities(scope.clusterId, isCurrent);
-    }
   } finally {
     if (request === scopeRequest) isScopeLoading.value = false;
   }
@@ -270,19 +249,15 @@ const loadNewProject = async (
   rawProjectDefaultNodePools = null;
   const emptyModelConfig = getEmptyProjectModelConfig(clusterId);
   const emptyProject = orgUnitUtil.getEmptyProjectModel(emptyModelConfig);
-  if (ENABLE_ORG_UNIT_FORMS_V3) {
-    // In V3 CPU quota is enabled per node pool, not by the tenant setting.
-    const cpuQuotaPoolIds = cpuQuotaNodePoolIds();
-    emptyProject.resources = emptyProject.resources?.map((resource) =>
-      cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
-    );
-  }
+  const cpuQuotaPoolIds = cpuQuotaNodePoolIds();
+  emptyProject.resources = emptyProject.resources?.map((resource) =>
+    cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
+  );
   project.value = initializeProjectNodePools(emptyProject);
 };
 
 // The update permission alone doesn't say which projects it covers; the permitted scopes do.
 const loadEditAccess = async (loadedProject: Project): Promise<void> => {
-  if (!ENABLE_ORG_UNIT_FORMS_V3) return;
   if (!permissionStore.hasPermission(ResourceType.Project, Action.Update)) {
     canUpdateProject.value = false;
     return;
@@ -315,7 +290,7 @@ const fetchNodepoolsMinimal = (clusterIdToFilter: string): Promise<NodepoolMinim
     filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter),
   ]);
 
-// V3 builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
+// The form builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
 // "no pools" or "CPU quota off"; it fails the page, which offers a refresh.
 const loadNodepoolsSchedulingCapabilities = async (
   clusterIdToFilter: string,
@@ -327,23 +302,17 @@ const loadNodepoolsSchedulingCapabilities = async (
   } catch (err) {
     if (!isCurrent()) throw err;
     nodePoolsMinimal.value = [];
-    if (ENABLE_ORG_UNIT_FORMS_V3) {
-      $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
-      throw err;
-    }
-    console.error("Failed to load node pools minimal:", err);
+    $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+    throw err;
   }
 };
 
 const loadProject = async (clusterIdParam: string, parentId?: string): Promise<void> => {
   if (isNewProject.value) {
-    if (ENABLE_ORG_UNIT_FORMS_V3 && clusterIdParam) {
+    if (clusterIdParam) {
       await loadNodepoolsSchedulingCapabilities(clusterIdParam);
     }
     await loadNewProject(clusterIdParam, parentId);
-    if (!ENABLE_ORG_UNIT_FORMS_V3 && clusterIdParam) {
-      await loadNodepoolsSchedulingCapabilities(clusterIdParam);
-    }
   } else if (projectId.value) {
     await loadExistingProject();
     // For existing projects, use the project's clusterId
@@ -367,7 +336,7 @@ const onCancel = async (): Promise<void> => {
  * The backend interprets null as unlimited (-1), which exceeds any finite department quota.
  */
 const adjustUnlimitedCpuByDepartment = (resources: Resources[]): Resources[] => {
-  if (!department.value || !(ENABLE_ORG_UNIT_FORMS_V3 || isCpuEnabled.value)) return resources;
+  if (!department.value) return resources;
 
   return resources.map((resource) => {
     const deptResource = department.value?.resources.find((r) => r.nodePool?.name === resource.nodePool?.name);
@@ -403,16 +372,11 @@ const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): P
     prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (ENABLE_ORG_UNIT_FORMS_V3) {
-      // A new project starts every pool with the default weight, which fixed-weight pools reject.
-      prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
-        prepared.resources as Resources[],
-        nodePoolsMinimal.value,
-      );
-    } else if (!settingStore.isOverQuotaPriorityEnabled) {
-      // Reset over-quota weights to deserved if priority feature is disabled
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
+    // A new project starts every pool with the default weight, which fixed-weight pools reject.
+    prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
+      prepared.resources as Resources[],
+      nodePoolsMinimal.value,
+    );
   }
 
   // Update scheduling rules
@@ -470,14 +434,14 @@ const handleSaveSuccess = (savedProject: Project, action: ESaveOrgUnitAction): v
   rawProjectDefaultNodePools = savedProject.defaultNodePools?.length ? [...savedProject.defaultNodePools] : null;
   project.value = initializeProjectNodePools(savedProject);
 
-  if (ENABLE_ORG_UNIT_FORMS_V3 && wasNew && action !== ESaveOrgUnitAction.Close) {
+  if (wasNew && action !== ESaveOrgUnitAction.Close) {
     appStore.setPageTitleOverride(editTitle(savedProject.name));
     // Without this a refresh reopens an empty create form, and creating again makes a duplicate.
     router.replace({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: savedProject.id }, query: route.query });
     return;
   }
 
-  if (action === ESaveOrgUnitAction.Close || (!ENABLE_ORG_UNIT_FORMS_V3 && isNewProject.value)) {
+  if (action === ESaveOrgUnitAction.Close) {
     const routeQuery = route.meta.backPageName;
     const routeName = routeQuery ? routeQuery.toString() : PROJECT_ROUTE_NAMES.PROJECT_INDEX;
     const shouldApplyClusterFilter = wasNew && routeName === PROJECT_ROUTE_NAMES.PROJECT_INDEX;
