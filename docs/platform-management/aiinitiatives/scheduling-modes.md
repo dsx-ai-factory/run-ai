@@ -20,25 +20,22 @@ NVIDIA Run:ai supports three scheduling modes:
 
 ## Scheduling Capabilities by Mode
 
-Each mode turns a set of capabilities on or off for the node pool. The mode fixes **Guaranteed GPUs** and **Rank**. For the other capabilities, the mode determines whether they are available, and you set them when you configure the node pool. For more details, refer to [Node Pools](resources/node-pools.md). The department and project forms show only the inputs that the mode of each node pool supports.
+Each scheduling mode defines which scheduling capabilities are enabled for a node pool. The table below lists the state of each capability in each mode, using the following values:
+
+* **On** or **Off** - The mode enables or disables the capability. You cannot change this state.
+* **Optional** - The capability is disabled by default. You can enable it when you configure the node pool.
+* **Unlimited by default** - The capability is a cap that is off by default, so there is no limit. You can turn it on when you configure the node pool.
+* **Automatic or Custom** - The capability is always enabled. You choose whether the weight is calculated from **Guaranteed GPUs** or set manually.
+
+For more details, refer to [Node Pools](resources/node-pools.md). The department and project forms show only the inputs that the mode of each node pool supports.
 
 | Capability | Proportional | Ranked | Guaranteed quota |
 |---|---|---|---|
 | Guaranteed GPUs | Off | Off | On |
 | Rank | Off | On | On |
-| Weight within rank | On | Optional | On |
+| Weight within rank | On | On | Automatic or Custom |
 | CPU quota | Off | Off | Optional |
-| Max GPU allocation | Optional | Optional | Optional |
-
-<Note>
-
-**Note**
-
-**CPU quota** is available only when **Guaranteed GPUs** is on. When **Guaranteed GPUs** is off, **Max GPU allocation** applies to GPUs only. In **Proportional** node pools there is no rank, so the weight field is named **Weight**.
-
-</Note>
-
-[Engineering/Product to confirm: the Optional value of **Weight within rank** in **Ranked** node pools, and where it is set, because the node pool form shows **Weight within rank** only in **Guaranteed quota** node pools. Remove this line after confirmation.]
+| Max GPU allocation | Unlimited by default | Unlimited by default | Unlimited by default |
 
 ## How Resources Are Divided
 
@@ -59,10 +56,8 @@ The following table describes how each capability changes the calculation:
 |---|---|---|
 | Guaranteed GPUs | Each department and project receives its Guaranteed GPUs, its deserved quota, in step 1. | The deserved quota is 0, so the Scheduler divides all GPUs in step 2. |
 | Rank | Step 2 serves higher ranks first. | All departments and projects share one rank. |
-| Weight within rank | You set the over-quota weight of each department and project. | The weight equals the deserved quota. A department or project with a quota of 0 gets the minimum weight of 0.01. When Guaranteed GPUs is also off, all weights are equal. |
+| Weight within rank | You set the over-quota weight of each department and project. | The weight equals the deserved quota. A department or project with a quota of 0 gets the minimum weight of 0.01. |
 | Max GPU allocation | Each department and project receives no more than its Max GPU allocation. | No cap is applied. |
-
-The Scheduler considers resource allocation in real time.
 
 ## How Each Mode Works
 
@@ -86,7 +81,7 @@ Choose this mode when some departments or projects have precedence over others, 
 
 In **Ranked** and **Proportional** node pools, no department or project has a deserved GPU quota. A non-preemptible workload requires guaranteed quota, so a non-preemptible GPU workload in these node pools remains pending. Workspaces and all inference workloads are non-preemptible by default, and training workloads are preemptible by default. To run a workload in these node pools, set it as preemptible, or select a node pool that uses **Guaranteed quota**.
 
-[Engineering/Product to confirm: that a non-preemptible GPU workload never schedules in Ranked and Proportional node pools, and the behavior of non-preemptible CPU-only workloads. Remove this line after confirmation.]
+[Scheduler team to confirm: that a non-preemptible GPU workload never schedules in Ranked and Proportional node pools, and that a non-preemptible CPU-only workload can still be scheduled. Remove this line after confirmation.]
 
 </Warning>
 
@@ -102,29 +97,35 @@ The mode is set on the node pool, but it determines what each department and pro
 
 | Mode | Each department and project sets |
 |---|---|
-| **Proportional** | Weight. Max GPU allocation is available when you turn it on for the node pool. |
-| **Ranked** | Rank. Weight within rank, as noted in the confirmation above. Max GPU allocation is available when you turn it on for the node pool. |
-| **Guaranteed quota** | Guaranteed GPUs and rank. The weight is calculated from Guaranteed GPUs by default, or set manually when you select **Custom** for **Weight within rank**. Max GPU allocation and CPU quota are available when you turn them on for the node pool. |
-
-Because each node pool has its own mode, the same department or project can have Guaranteed GPUs in one node pool and only a weight in another.
+| **Proportional** | Weight. Max GPU allocation is unlimited unless you turn it on for the node pool. |
+| **Ranked** | Rank. Weight within rank. Max GPU allocation is unlimited unless you turn it on for the node pool. |
+| **Guaranteed quota** | Guaranteed GPUs and rank. The weight is calculated from Guaranteed GPUs by default, or set manually when you select **Custom** for **Weight within rank**. Max GPU allocation is unlimited unless you turn it on for the node pool. CPU quota is available when you turn it on for the node pool. |
 
 ## Simulating the Division
 
-You can preview how a node pool would divide its GPUs between departments before you save it. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), with the values that you entered, including unsaved changes. For the steps, refer to [Node Pools](resources/node-pools.md#simulating-workload-demand).
+Before you save a node pool, you can preview how it would divide its GPUs between departments. The preview uses the Scheduler's [fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#fairshare-and-fairshare-balancing) calculation, as described in [How Resources Are Divided](#how-resources-are-divided), and it reflects the values that you entered, including unsaved changes. Use it to see the effect of a change before it applies to real workloads.
+
+The simulation assumes a demand for each department, which is the number of GPUs that the department's workloads would request. Given that demand, the result for each department shows three parts:
+
+* **Guaranteed** - The GPUs that the department receives first, up to its deserved quota. Shown only in **Guaranteed quota** mode.
+* **Over-quota** - The GPUs that the department receives from the remaining capacity, according to its rank and weight.
+* **Unmet demand** - The part of the demand that the department does not receive.
+
+Change a rank, a weight, a guaranteed amount, or a maximum, and the result updates, so you can compare how each setting shifts GPUs between departments. For the steps and the values that you can read for each department, refer to [Node Pools](resources/node-pools.md#simulating-workload-demand).
 
 <Note>
 
 **Note**
 
-The simulation shows the fairshare, which is the Scheduler's target. Actual allocation can differ, for example, because GPUs are allocated as whole devices, workloads are scheduled as gangs, and reclaiming resources takes time.
+The simulation shows the fairshare, which is the Scheduler's target. Actual allocation can differ, for example, because GPUs are allocated as whole devices, workloads are scheduled as gangs, and reclaiming resources takes time. The simulation does not include [time-based fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#time-based-fairshare).
 
 </Note>
 
 ## Considerations
 
 * Each node pool has its own scheduling mode. A department or project can therefore use different modes in different node pools.
-* The scheduling modes apply only to node pools, departments, and projects created in 3.1. Existing ones remain on **Guaranteed quota**.
-* After you save a node pool, you can change its scheduling mode to a mode with more capabilities, such as from **Proportional** to **Ranked**, or from **Ranked** to **Guaranteed quota**. You cannot change a **Guaranteed quota** node pool to another mode.
+* After you upgrade to 3.1, each existing node pool is assigned the scheduling mode that matches its configuration. A node pool with any quota becomes **Guaranteed quota**. A node pool with no quota and a non-default rank becomes **Ranked**. A node pool with no quota and custom weights becomes **Proportional**.
+* After you save the node pool, you can only switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
 
 ## Next Steps
 
