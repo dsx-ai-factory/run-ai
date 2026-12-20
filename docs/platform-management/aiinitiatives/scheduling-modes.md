@@ -117,7 +117,7 @@ Change a rank, a weight, a guaranteed amount, or a maximum, and the result updat
 
 **Note**
 
-The simulation shows the fairshare, which is the Scheduler's target. Actual allocation can differ, for example, because GPUs are allocated as whole devices, workloads are scheduled as gangs, and reclaiming resources takes time. The simulation does not include [time-based fairshare](../runai-scheduler/scheduling/concepts-and-principles.md#time-based-fairshare).
+The simulation shows the fairshare, which is the Scheduler's target. Actual allocation can differ, for example, because GPUs are allocated as whole devices, workloads are scheduled as gangs, and reclaiming resources takes time.
 
 </Note>
 
