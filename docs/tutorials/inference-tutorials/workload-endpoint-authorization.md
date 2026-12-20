@@ -62,14 +62,12 @@ metadata.configuration.networking[]
     httpRoute              Gateway API HTTPRoute (can be set alone or next to either)
 ```
 
-Use the following table to choose the access level:
+Use the following options to choose the access level:
 
-| You want | `authorizationType` |
-| --- | --- |
-| Anyone with the URL can call the endpoint, for example behind your own gateway policy | No `authorization` object |
-| Any signed-in NVIDIA Run:ai user, or any holder of an NVIDIA Run:ai access token, can call it | `authenticatedUsers` |
-| Only listed users or service accounts can call it | `authorizedUsers`, with `authorizedUsers` |
-| Only members of listed groups can call it | `authorizedGroups`, with `authorizedGroups` |
+* **No `authorization` object** - Anyone with the URL can call the endpoint, for example behind your own gateway policy.
+* **`authenticatedUsers`** - Any signed-in NVIDIA Run:ai user, or any holder of an NVIDIA Run:ai access token, can call the endpoint.
+* **`authorizedUsers`** - Only listed users or service accounts can call the endpoint. Set the `authorizedUsers` list.
+* **`authorizedGroups`** - Only members of listed groups can call the endpoint. Set the `authorizedGroups` list.
 
 <Warning>
 
@@ -263,13 +261,20 @@ Point `backendRefs` (HTTPRoute), `backend.service` (Ingress), or `to` (Route) in
 
 ## Step 6: Calling the Protected Endpoint
 
-The following table shows how each type of caller reaches the endpoint:
+The following callers can reach the endpoint:
 
-| Caller | What to do | Result |
-| --- | --- | --- |
-| Browser | Open `https://my-app.<YOUR-DOMAIN>/` and sign in to NVIDIA Run:ai. | Users that match the policy see the application. Other users are refused. |
-| Script or API client | `curl -H "Authorization: Bearer <TOKEN>" https://my-app.<YOUR-DOMAIN>/` | The request succeeds when the token's user matches the policy. |
-| No token | `curl -i https://my-app.<YOUR-DOMAIN>/` | The request is redirected to the NVIDIA Run:ai login page. With `forceJsonResponse` set to `true`, the proxy returns a JSON error instead. |
+* **Browser** - Open `https://my-app.<YOUR-DOMAIN>/` and sign in to NVIDIA Run:ai. Users that match the policy see the application. Other users are refused.
+* **Script or API client** - Send the access token in the `Authorization` header. The request succeeds when the token's user matches the policy.
+
+  ```bash
+  curl -H "Authorization: Bearer <TOKEN>" https://my-app.<YOUR-DOMAIN>/
+  ```
+
+* **No token** - The request is redirected to the NVIDIA Run:ai login page. With `forceJsonResponse` set to `true`, the proxy returns a JSON error instead.
+
+  ```bash
+  curl -i https://my-app.<YOUR-DOMAIN>/
+  ```
 
 ## Cleaning Up
 
