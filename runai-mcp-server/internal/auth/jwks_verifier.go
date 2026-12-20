@@ -37,9 +37,6 @@ type openidConfiguration struct {
 	JWKSURI string `json:"jwks_uri"`
 }
 
-// openIDDiscoveryTimeout matches the Run:ai API client. The serve context
-// ends only on SIGTERM, and http.DefaultClient has no timeout, so a discovery
-// endpoint that accepts the connection and never answers would block startup.
 var openIDDiscoveryTimeout = 30 * time.Second
 
 func NewJWKSVerifier(ctx context.Context, cfg JWKSVerifierConfig) (*JWKSVerifier, error) {
