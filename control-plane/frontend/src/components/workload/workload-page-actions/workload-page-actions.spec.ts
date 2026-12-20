@@ -8,9 +8,10 @@ import { shallowMount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import WorkloadPageActions from "./workload-page-actions.vue";
 import { Phase, Source, SourceApi } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import type { Workload, Connection } from "@/swagger-models/workloads-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
-import { EWorkloadCategory, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
+import { EWorkloadAction, EWorkloadCategory, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
 
 const makeConnection = (overrides: Partial<Connection> = {}): Connection => ({
   name: "Jupyter",
@@ -58,6 +59,7 @@ const mountComponent = (workload: Workload, orgUnitProjectIds: string[] = [workl
           createSpy: vi.fn,
           stubActions: false,
           initialState: {
+            Cluster: { clusters: [{ uuid: workload.clusterId, version: "3.1.0" }] },
             Auth: {
               orgUnits: orgUnitProjectIds.map((id) => ({ type: ResourceType.Project, id })),
             },
@@ -299,6 +301,68 @@ describe("workload-page-actions - copy action", () => {
 
     expect(wrapper.vm.isCopyWorkloadDisabled).toBe(true);
     expect(wrapper.vm.copyBtnTooltip).toBe(EWorkloadErrorMessage.ActionNotSupported);
+  });
+});
+
+describe("workload-page-actions - Update", () => {
+  const workload = makeWorkload({ source: Source.ControlPlane, sourceApi: SourceApi.WorkloadsV2, type: "Deployment" });
+
+  it.each([WorkloadUpdateState.Accepted, WorkloadUpdateState.Delivered, WorkloadUpdateState.Failed])(
+    "emits the Update action for a %s YAML result",
+    async (state) => {
+      const wrapper = mountComponent(workload);
+      await wrapper.setProps({ yamlUpdateState: state });
+      expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(false);
+      await wrapper.get('[aid="update-workload-btn"]').trigger("click");
+      expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
+    },
+  );
+
+  it("keeps YAML Update disabled without tracking, while Pending and during multiple selection", async () => {
+    const wrapper = mountComponent(workload);
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Pending });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    expect(wrapper.vm.updateBtnTooltip).toBe(EWorkloadErrorMessage.WorkloadUpdatePending);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted, selectedWorkloadsAmount: 2 });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it.each([Phase.Deleting, Phase.Terminating])("disables a cached YAML action when the phase is %s", async (phase) => {
+    const wrapper = mountComponent({ ...workload, phase });
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it("disables a cached YAML action if the cluster disconnects or the project is gone", async () => {
+    const wrapper = mountComponent(workload);
+    await wrapper.setProps({ yamlUpdateState: WorkloadUpdateState.Accepted, isClusterConnected: false });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    await wrapper.setProps({ isClusterConnected: true, workload: { ...workload, projectId: "missing" } });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it.each([undefined, SourceApi.WorkloadsV2])(
+    "enables Update for native inference without a Kubernetes reference (sourceApi %s)",
+    async (sourceApi) => {
+      const wrapper = mountComponent(
+        makeWorkload({ source: Source.ControlPlane, type: EWorkloadType.Inference, sourceApi }),
+      );
+      expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(false);
+      await wrapper.get('[aid="update-workload-btn"]').trigger("click");
+      expect(wrapper.emitted("action")).toEqual([[EWorkloadAction.update]]);
+    },
+  );
+
+  it("keeps distributed inference out of the standard inference editor", () => {
+    const wrapper = mountComponent({ ...workload, type: EWorkloadType.DistributedInference });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+  });
+
+  it("keeps native inference phase restrictions and tooltips when submitted through workloads-v2", () => {
+    const wrapper = mountComponent({ ...workload, type: EWorkloadType.Inference, phase: Phase.Failed });
+    expect(wrapper.vm.isUpdateWorkloadDisabled).toBe(true);
+    expect(wrapper.vm.updateBtnTooltip).toBe(EWorkloadErrorMessage.WorkloadFailedCantBeUpdated);
   });
 });
 

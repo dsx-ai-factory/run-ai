@@ -17,7 +17,15 @@
     </template>
 
     <div class="yaml-section-content q-pa-md">
-      <div class="q-mb-sm">Upload or paste a workload YAML</div>
+      <div v-if="isUpdate" class="q-mb-sm row items-center">
+        Edit the YAML, or upload or paste a new version
+        <runai-tooltip
+          tooltip-text="Edit the content of the YAML, or paste or upload an updated version. For the update to succeed, the following fields must remain unchanged: apiVersion, kind, metadata.name and metadata.namespace."
+          width="300px"
+          tooltip-position="right"
+        />
+      </div>
+      <div v-else class="q-mb-sm">Upload or paste a workload YAML</div>
 
       <runai-btn
         class="upload-btn q-mb-md q-mt-lg btn-icon-sm"
@@ -116,6 +124,7 @@ import { debounce } from "quasar";
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { RunaiEditor } from "@/components/common/runai-editor";
 import { RunaiBtn } from "@/components/common/runai-btn";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 
 // Utils
 import { yamlUtil } from "@/utils/yaml.util";
@@ -149,6 +158,7 @@ export default defineComponent({
     RunaiExpansionItem,
     RunaiEditor,
     RunaiBtn,
+    RunaiTooltip,
   },
   emits: [
     "yaml-input", // Fires on every keystroke
@@ -157,6 +167,7 @@ export default defineComponent({
     "dryrun-success", // Fires when dry-run validation succeeds (errors handled internally)
   ],
   props: {
+    isUpdate: Boolean,
     yaml: {
       type: String as PropType<string>,
       default: "",
@@ -306,6 +317,7 @@ export default defineComponent({
       }
     },
     checkDryRunFieldsChanged(content: string): void {
+      if (this.isUpdate) return;
       if (!this.isYamlValid || !content) {
         this.clearDryRunValidation();
         return;
@@ -323,6 +335,8 @@ export default defineComponent({
       }
     },
     async runDryRunValidation(content: string): Promise<void> {
+      // The dry run validates a new submission. Updates are validated by PUT.
+      if (this.isUpdate) return;
       // Need clusterId and valid YAML to run validation
       if (!this.clusterId || !this.isYamlValid || !content) {
         this.clearDryRunValidation();

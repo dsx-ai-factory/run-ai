@@ -68,9 +68,13 @@ Workflow:
                 - cpu
       container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
         - prepare
         command:
-        - echo
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -79,6 +83,28 @@ Workflow:
         image: busybox:1.37
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
@@ -87,7 +113,18 @@ Workflow:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - inputs: {}
       metadata:
         labels:
@@ -203,9 +240,13 @@ Workflow:
                 - robotics-spare
       container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
         - train.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -218,6 +259,28 @@ Workflow:
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
@@ -228,8 +291,19 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: train
       name: task-1-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"train","subdomain":"placement-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -271,8 +345,13 @@ Workflow:
                 values:
                 - robotics-spare
       container:
-        command:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
         - ./ctrl.sh
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -285,6 +364,28 @@ Workflow:
         image: my-robot:latest
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
@@ -295,13 +396,24 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: robot
       name: task-1-robot
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"robot","subdomain":"placement-hil"}'
       tolerations:
       - effect: NoSchedule
         key: arch
         operator: Equal
         value: arm64
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -318,9 +430,13 @@ Workflow:
                 - robotics-spare
       container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
         - monitor
         command:
-        - echo
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -333,6 +449,28 @@ Workflow:
         image: busybox:1.37
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
@@ -343,8 +481,19 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: monitor
       name: task-1-monitor
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"monitor","subdomain":"placement-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -356,9 +505,13 @@ Workflow:
                 - NVIDIA-H100-80GB-HBM3
       container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
         - evaluate.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -367,6 +520,28 @@ Workflow:
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
@@ -375,7 +550,18 @@ Workflow:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

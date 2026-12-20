@@ -1,5 +1,5 @@
 description: When and how many times the task is retried. Each retry runs the task again as a new attempt.
-  Retrying a task that decides its group's result restarts the whole group.
+  Only the task of a group with a single task can have a retry.
 properties:
   limit:
     $ref: "./TaskRetryLimit.yaml"

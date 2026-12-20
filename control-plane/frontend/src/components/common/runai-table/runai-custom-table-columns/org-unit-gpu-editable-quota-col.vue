@@ -105,7 +105,6 @@ const parentLimit = computed(() => {
   return Math.max(0, available + currentQuota);
 });
 
-// Validation using the composable (same as in gpu-quota-step)
 const allocatedNonPreemptibleGpu = computed(() => props.row?.allocatedNonPreemptibleGpu ?? 0);
 
 const { quotaState, quotaMessage } = useQuotaValidation({

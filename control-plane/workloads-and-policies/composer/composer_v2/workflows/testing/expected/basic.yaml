@@ -37,10 +37,14 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
         - hello
         - world
         command:
-        - echo
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -49,13 +53,46 @@ Workflow:
         image: busybox:1.37
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
           run.ai/workflow-group: hello
           run.ai/workflow-task: hello
       name: task-0-hello
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

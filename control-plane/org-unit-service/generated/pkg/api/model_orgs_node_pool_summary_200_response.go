@@ -27,6 +27,11 @@ type OrgsNodePoolSummary200Response struct {
 	//OrgUnitsNodepoolSummary []OrgUnitsNodepoolSummaryInner `json:"orgUnitsNodepoolSummary"`
 	OrgUnitsNodepoolSummary []OrgUnitsNodepoolSummaryInner `json:"orgUnitsNodepoolSummary" gorm:"serializer:json; type:jsonb;not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Scheduling *NodePoolSchedulingSummary `json:"scheduling,omitempty"`
+	Scheduling *NodePoolSchedulingSummary `json:"scheduling,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertOrgsNodePoolSummary200ResponseRequired checks if the required fields are not zero-ed
@@ -45,6 +50,11 @@ func AssertOrgsNodePoolSummary200ResponseRequired(obj OrgsNodePoolSummary200Resp
 			return err
 		}
 	}
+	if obj.Scheduling != nil {
+		if err := AssertNodePoolSchedulingSummaryRequired(*obj.Scheduling); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -57,6 +67,16 @@ func AssertOrgsNodePoolSummary200ResponseConstraints(obj OrgsNodePoolSummary200R
 	//////////////////////// RUNAI END //////////////////////////
 	for _, el := range obj.OrgUnitsNodepoolSummary {
 		if err := AssertOrgUnitsNodepoolSummaryInnerConstraints(el); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.Scheduling != nil {
+		if err := AssertNodePoolSchedulingSummaryConstraints(*obj.Scheduling); err != nil {
 			return err
 		}
 	}

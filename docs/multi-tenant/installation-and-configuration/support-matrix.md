@@ -7,6 +7,14 @@ The support matrix outlines the verified compatibility standards for NVIDIA Run:
 
 ## Operator and Framework Versions <a href="#operator-and-framework-versions" id="operator-and-framework-versions"></a>
 
+<Note>
+
+**Note**
+
+The component versions listed in these tables were tested and validated with the corresponding NVIDIA Run:ai release and were supported at the time of release. Subsequent infrastructure changes or components reaching end of support may affect compliance with this support matrix. Verify that each component is still supported and upgrade any components that have reached end of support.
+
+</Note>
+
 ### Prerequisites
 
 The following apply to each tenant cluster.

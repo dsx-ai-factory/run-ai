@@ -37,7 +37,6 @@ const (
 
 // API endpoints
 const (
-	PublicWorkloadsAPIPath   = "/api/v2/workloads"
 	InternalWorkloadsAPIPath = "/internal/v2/workloads"
 	NimServicesAPIPath       = "/api/v2/workloads/nim-services"
 )

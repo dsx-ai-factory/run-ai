@@ -4,8 +4,8 @@
 -->
 
 <template>
-  <runai-section class="gpu-memory-section" title="Set the fraction for each device">
-    <section class="row q-gutter-x-md">
+  <runai-section class="gpu-memory-section" title="Set the memory fractions for each device">
+    <section class="row q-gutter-x-md" @beforeinput="onDecimalInput">
       <runai-select
         class="col-3"
         aid="gpu-type-select"
@@ -14,7 +14,7 @@
         :options="requestTypeOptions"
         :policy-rules="requestTypeRules"
         :policy-defaults="policyDefaults?.gpuRequestType"
-        :disable="sectionDisabled"
+        :disable="requestTypeDisabled"
         unclearable
         @update:model-value="updateGpuRequestType"
       />
@@ -23,9 +23,10 @@
         <policy-number-input
           class="col-3"
           aid="gpu-request-input"
+          :lang="numberInputLanguage"
           label="Request"
           :min-value="0"
-          :input-step="10"
+          input-step="any"
           :max-value="99"
           :rules="[isValidPortionRequest]"
           :model-value="gpuPortionRequest"
@@ -39,11 +40,12 @@
           v-if="supportGpuLimit"
           class="col-3"
           aid="gpu-limit-input"
+          :lang="numberInputLanguage"
           stack-label
           label="Limit"
           :model-value="gpuPortionLimit"
           :min-value="0"
-          :input-step="10"
+          input-step="any"
           :max-value="100"
           :disable="sectionDisabled"
           @update:model-value="updateGpuPortionLimit"
@@ -54,8 +56,10 @@
       </template>
 
       <template v-else-if="modelValue.gpuRequestType === 'memory'">
+        <!-- WebKit can replay several request and limit edits in a single undo or redo. -->
         <policy-quantity-input
           aid="gpu-request-input"
+          :lang="numberInputLanguage"
           label="Request"
           class="col-3"
           :model-value="gpuMemoryRequest"
@@ -63,6 +67,7 @@
           :min-value="0"
           :max-value="gpuMemoryMaxValue"
           :step="gpuMemoryStep"
+          :debounce="0"
           :rules="[isValidMemoryRequest]"
           @update:model-value="updateGpuMemoryRequest"
           :disable="sectionDisabled"
@@ -72,6 +77,7 @@
         <policy-quantity-input
           v-if="supportGpuLimit"
           aid="gpu-limit-input"
+          :lang="numberInputLanguage"
           label="Limit"
           stack-label
           class="col-3"
@@ -80,6 +86,7 @@
           :min-value="0"
           :max-value="gpuMemoryMaxValue"
           :step="gpuMemoryStep"
+          :debounce="0"
           @update:model-value="updateGpuMemoryLimit"
           :disable="sectionDisabled"
           :rules="[isValidMemoryLimit]"
@@ -108,12 +115,34 @@ import type {
 import type { IGenericSelectPolicyRules } from "@/models/policy.model";
 import { EMemoryUnitValue, type ISelectOption } from "@/models/global.model";
 import { GpuRequestType } from "@/swagger-models/assets-service-client";
-import { parseSizeString } from "@/utils/format.util";
+import { resourceUtil } from "@/utils/resource.util";
 import type { NumberRules } from "@/swagger-models/policy-service-client";
 import { errorMessagesUtils } from "@/common/error-message.constant";
 
 const GPU_PORTION_FACTOR = 100;
 const PortionRequestMax = 99;
+
+// Convert units without turning 50.1% into 50% or 0.29 into 28.999999999999996%.
+function portionToPercent(portion: number): number {
+  return Number((portion * GPU_PORTION_FACTOR).toPrecision(15));
+}
+
+function percentToPortion(percent: string): number {
+  return Number((Number(percent) / GPU_PORTION_FACTOR).toPrecision(15));
+}
+
+function memoryInUnit(quantity: string | null | undefined, unit: EMemoryUnitValue): number | null {
+  if (!quantity) return null;
+  try {
+    const bytes = Number(quantity);
+    return resourceUtil.convertBytesToK8sResourceSizeUnit(
+      Number.isFinite(bytes) ? bytes : resourceUtil.parseK8sResourceSizeToBytes(quantity),
+      unit,
+    );
+  } catch {
+    return null;
+  }
+}
 
 export enum EEmitNames {
   UpdateModelValue = "update:model-value",
@@ -156,15 +185,37 @@ export default defineComponent({
     },
   },
   computed: {
+    numberInputLanguage(): string | undefined {
+      // Firefox parses noncancelable composition events using the number field's language.
+      const language = navigator.language;
+      try {
+        return new Intl.NumberFormat(language).format(1.1) === "1,1" ? language : undefined;
+      } catch {
+        // Headless Firefox can return an invalid language tag. Keep native parsing in that case.
+        return undefined;
+      }
+    },
     selectedRequestType(): string {
       if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
-        if (this.modelValue.gpuMemoryRequest?.endsWith(EMemoryUnitValue.MB)) {
-          return EMemoryUnitValue.MB;
-        } else {
-          return EMemoryUnitValue.GB;
-        }
+        return this.gpuMemoryRequestUnit;
       }
       return this.modelValue.gpuRequestType || GpuRequestType.Portion;
+    },
+    lockedLimit(): number | null {
+      if (!this.supportGpuLimit) return null;
+      if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
+        return this.policyRules?.gpuMemoryLimit?.canEdit === false ? this.gpuMemoryLimit : null;
+      }
+      return this.policyRules?.gpuPortionLimit?.canEdit === false ? this.gpuPortionLimit : null;
+    },
+    requestTypeDisabled(): boolean {
+      if (this.sectionDisabled || this.policyRules?.gpuRequestType?.canEdit === false) return true;
+      // Changing units replaces both values. Even equivalent quantities can violate a policy lock.
+      if (this.lockedLimit !== null) return true;
+      if (this.modelValue.gpuRequestType === GpuRequestType.Memory) {
+        return this.policyRules?.gpuMemoryRequest?.canEdit === false && this.modelValue.gpuMemoryRequest != null;
+      }
+      return this.policyRules?.gpuPortionRequest?.canEdit === false && this.modelValue.gpuPortionRequest != null;
     },
     requestTypeOptions(): ISelectOption[] {
       return gpuRequestTypeOptions;
@@ -197,35 +248,46 @@ export default defineComponent({
     },
     gpuPortionRequest(): number {
       if (!this.modelValue.gpuPortionRequest) return 0;
-      return +(this.modelValue.gpuPortionRequest * GPU_PORTION_FACTOR).toFixed(0);
+      return portionToPercent(this.modelValue.gpuPortionRequest);
     },
     gpuPortionLimit(): number | null {
       if (!this.modelValue.gpuPortionLimit) return null;
-      return +(this.modelValue.gpuPortionLimit * GPU_PORTION_FACTOR).toFixed(0);
+      return portionToPercent(this.modelValue.gpuPortionLimit);
     },
-    gpuMemoryRequest(): number | null | undefined {
-      if (!this.modelValue.gpuMemoryRequest) return null;
-      return this.modelValue.gpuMemoryRequest ? parseFloat(this.modelValue.gpuMemoryRequest) : null;
+    gpuMemoryRequest(): number | null {
+      return memoryInUnit(this.modelValue.gpuMemoryRequest, this.gpuMemoryRequestUnit);
     },
-    gpuMemoryLimit(): number | null | undefined {
-      if (!this.modelValue.gpuMemoryLimit) return null;
-      return this.modelValue.gpuMemoryLimit
-        ? parseFloat(this.modelValue.gpuMemoryLimit || "0")
-        : parseFloat(this.modelValue.gpuMemoryRequest || "0");
+    gpuMemoryLimit(): number | null {
+      return memoryInUnit(this.modelValue.gpuMemoryLimit, this.gpuMemoryRequestUnit);
     },
     gpuMemoryRequestUnit(): EMemoryUnitValue {
-      const parsed = parseSizeString(this.modelValue.gpuMemoryRequest || "");
-      return (parsed?.[1] as EMemoryUnitValue) || EMemoryUnitValue.MB;
+      const request = this.modelValue.gpuMemoryRequest;
+      return !request || request.endsWith(EMemoryUnitValue.GB) ? EMemoryUnitValue.GB : EMemoryUnitValue.MB;
     },
     gpuMemoryMaxValue(): number {
       return this.selectedRequestType === EMemoryUnitValue.MB ? 1000000 : 1000;
     },
     gpuMemoryStep(): number {
-      return this.selectedRequestType === EMemoryUnitValue.MB ? 100 : 1;
+      return this.selectedRequestType === EMemoryUnitValue.MB ? 1 : 0.01;
     },
   },
   methods: {
+    onDecimalInput(event: InputEvent) {
+      const { data, target } = event;
+      if (!data?.includes(",") || event.isComposing || !event.cancelable || event.defaultPrevented) return;
+      if (!(target instanceof HTMLInputElement) || target.type !== "number" || target.disabled || target.readOnly)
+        return;
+      if (!/^\d*,\d*$/.test(data) || !this.numberInputLanguage) return;
+
+      // Some browsers silently turn 2,5 into 25. Native number fields have no selection API.
+      // Insert at the caret with undo support and leave native editing alone if unsupported.
+      const doc = target.ownerDocument;
+      if (doc.activeElement === target && doc.execCommand?.("insertText", false, data.replace(",", "."))) {
+        event.preventDefault();
+      }
+    },
     updateGpuRequestType(requestType: ISelectOption): void {
+      if (this.requestTypeDisabled) return;
       const fieldsDefaults = {
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,
         gpuPortionRequest: undefined,
@@ -262,9 +324,9 @@ export default defineComponent({
     },
     // Portion
     updateGpuPortionRequest(gpuPortionRequest: string): void {
-      const request: number = +gpuPortionRequest / GPU_PORTION_FACTOR;
+      const request: number = percentToPortion(gpuPortionRequest);
       const portionLimit = this.modelValue.gpuPortionLimit;
-      if (portionLimit && request > portionLimit) {
+      if (this.lockedLimit === null && portionLimit && request > portionLimit) {
         this.$emit("update:model-value", {
           ...this.modelValue,
           gpuPortionRequest: request,
@@ -278,7 +340,7 @@ export default defineComponent({
       }
     },
     updateGpuPortionLimit(gpuPortionLimit: string): void {
-      const limit: number | null = gpuPortionLimit === "" ? null : +gpuPortionLimit / GPU_PORTION_FACTOR;
+      const limit: number | null = gpuPortionLimit === "" ? null : percentToPortion(gpuPortionLimit);
       this.$emit("update:model-value", {
         ...this.modelValue,
         gpuPortionLimit: limit,
@@ -294,8 +356,7 @@ export default defineComponent({
       }
       request += this.selectedRequestType;
 
-      const memoryLimit = this.modelValue.gpuMemoryLimit;
-      if (memoryLimit && parseFloat(request) > parseFloat(memoryLimit)) {
+      if (this.lockedLimit === null && this.gpuMemoryLimit !== null && parseFloat(request) > this.gpuMemoryLimit) {
         this.$emit("update:model-value", {
           ...this.modelValue,
           gpuMemoryRequest: request,
@@ -329,38 +390,33 @@ export default defineComponent({
     },
     convertGpuPortionRules(portionRules: NumberRules): NumberRules | undefined {
       if (!portionRules) return undefined;
-      let convertedMax;
-      let convertedMin;
-      let convertedStep;
-
-      if (portionRules.max) {
-        convertedMax = +(portionRules.max * GPU_PORTION_FACTOR).toFixed(0);
-      }
-      if (portionRules.min) {
-        convertedMin = +(portionRules.min * GPU_PORTION_FACTOR).toFixed(0);
-      }
-      if (portionRules.step) {
-        convertedStep = +(portionRules.step * GPU_PORTION_FACTOR).toFixed(0);
-      }
+      const { min, max, step } = portionRules;
       return {
         ...portionRules,
-        max: convertedMax,
-        min: convertedMin,
-        step: convertedStep,
+        min: min == null ? undefined : portionToPercent(min),
+        max: max == null ? undefined : portionToPercent(max),
+        step: step == null ? undefined : portionToPercent(step),
       };
     },
     // Rules
+    isWithinLockedLimit(value: number): boolean | string {
+      return (
+        this.lockedLimit === null ||
+        value <= this.lockedLimit ||
+        errorMessagesUtils.VALUE_OVER_UP_TO(0, this.lockedLimit)
+      );
+    },
     isValidMemoryRequest(value: number): boolean | string {
       if (value <= 0 || value > this.gpuMemoryMaxValue) {
         return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.gpuMemoryMaxValue);
       }
-      return true;
+      return this.isWithinLockedLimit(value);
     },
     isValidPortionRequest(value: number): boolean | string {
       if (value <= 0 || value >= 100) {
         return errorMessagesUtils.VALUE_OVER_UP_TO(0, PortionRequestMax);
       }
-      return true;
+      return this.isWithinLockedLimit(value);
     },
     isValidPortionLimit(value: number | null): boolean | string {
       if (value === null) {

@@ -75,6 +75,15 @@ func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUni
 		}
 	}
 
+	resetWeightsFromQuota := weightsBecomeAdjustableWithQuota(before, after)
+	if resetWeightsFromQuota {
+		if apiErr := s.validateCallerCanResetOrgUnits(ctx, after, fmt.Sprintf(
+			"Cannot turn on custom weights on nodepool %s. It sets every department and project weight from its quota.",
+			after.Name)); apiErr != nil {
+			return nil, apiErr
+		}
+	}
+
 	var completedResets []string
 	if before.AllowCpuQuota && !after.AllowCpuQuota {
 		if apiErr := s.resetOrgUnits(ctx, after, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT); apiErr != nil {
@@ -96,6 +105,13 @@ func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUni
 		}
 		completedResets = append(completedResets, string(openapi.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT))
 	}
+	if resetWeightsFromQuota {
+		if apiErr := s.resetOrgUnits(ctx, after, openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA); apiErr != nil {
+			apiErr.Message += describeCompletedResets(completedResets)
+			return nil, apiErr
+		}
+		completedResets = append(completedResets, string(openapi.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA))
+	}
 
 	return completedResets, nil
 }
@@ -107,6 +123,10 @@ func weightsStartDividingWithoutQuota(before, after models.Nodepool) bool {
 		return !nodepool.AllowQuota && nodepool.AllowAdjustableWeights
 	}
 	return dividesWithoutQuota(after) && !dividesWithoutQuota(before)
+}
+
+func weightsBecomeAdjustableWithQuota(before, after models.Nodepool) bool {
+	return after.AllowQuota && after.AllowAdjustableWeights && !before.AllowAdjustableWeights
 }
 
 func (s *NodePoolsApiService) resetOrgUnits(ctx context.Context, nodepool models.Nodepool,

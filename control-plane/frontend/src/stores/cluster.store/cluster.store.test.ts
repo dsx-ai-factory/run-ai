@@ -8,6 +8,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { useClusterStore } from "./cluster.store";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import type { DisplayedCluster } from "@/swagger-models/cluster-service-client";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
+import { getSavedInstallationType, saveInstallationType } from "@/utils/cluster-install.util";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
@@ -17,10 +19,10 @@ vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   },
 }));
 
+const { loadUserOrgUnits } = vi.hoisted(() => ({ loadUserOrgUnits: vi.fn() }));
+
 vi.mock("@/stores/auth.store", () => ({
-  useAuthStore: () => ({
-    loadUserOrgUnits: vi.fn().mockResolvedValue(undefined),
-  }),
+  useAuthStore: () => ({ loadUserOrgUnits }),
 }));
 
 vi.mock("@/services/cluster/cluster-api.service/cluster-api-old.service", () => ({
@@ -46,6 +48,7 @@ const mockNewCluster: DisplayedCluster = {
 
 describe("ClusterStore", () => {
   beforeEach(() => {
+    loadUserOrgUnits.mockReset().mockResolvedValue(undefined);
     setActivePinia(createPinia());
     vi.clearAllMocks();
   });
@@ -90,11 +93,36 @@ describe("ClusterStore", () => {
       const store = useClusterStore();
 
       store.clusters = [{ uuid: "cluster-to-delete", name: "test", tenantId: 1 }];
+      saveInstallationType("cluster-to-delete", ClusterInstallationTypeEnum.Helm);
       expect(store.clusters).toHaveLength(1);
 
       await store.deleteCluster("cluster-to-delete");
 
       expect(store.clusters).toHaveLength(0);
+      expect(getSavedInstallationType("cluster-to-delete")).toBeUndefined();
+    });
+
+    it("should resolve once the cluster is deleted even if refreshing the org units fails", async () => {
+      vi.mocked(clusterService.remove).mockResolvedValue(undefined);
+      loadUserOrgUnits.mockRejectedValueOnce(new Error("org units unavailable"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const store = useClusterStore();
+      store.clusters = [{ uuid: "cluster-to-delete", name: "test", tenantId: 1 }];
+
+      await expect(store.deleteCluster("cluster-to-delete")).resolves.toBeUndefined();
+
+      expect(store.clusters).toHaveLength(0);
+    });
+
+    it("should reject and keep the cluster when the delete fails", async () => {
+      vi.mocked(clusterService.remove).mockRejectedValue(new Error("delete failed"));
+      const store = useClusterStore();
+      store.clusters = [{ uuid: "cluster-to-delete", name: "test", tenantId: 1 }];
+
+      await expect(store.deleteCluster("cluster-to-delete")).rejects.toThrow("delete failed");
+
+      expect(store.clusters).toHaveLength(1);
+      expect(loadUserOrgUnits).not.toHaveBeenCalled();
     });
   });
 

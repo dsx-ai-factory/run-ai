@@ -260,6 +260,71 @@ func (_c *IWorkloadsManagerClient_GetWorkloadV2ById_Call) RunAndReturn(run func(
 	return _c
 }
 
+// ReportWorkloadV2UpdateResults provides a mock function for the type IWorkloadsManagerClient
+func (_mock *IWorkloadsManagerClient) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []openapi.WorkloadUpdateReportEntry) *openapi.Error {
+	ret := _mock.Called(ctx, clusterId, reports)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReportWorkloadV2UpdateResults")
+	}
+
+	var r0 *openapi.Error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []openapi.WorkloadUpdateReportEntry) *openapi.Error); ok {
+		r0 = returnFunc(ctx, clusterId, reports)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.Error)
+		}
+	}
+	return r0
+}
+
+// IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReportWorkloadV2UpdateResults'
+type IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call struct {
+	*mock.Call
+}
+
+// ReportWorkloadV2UpdateResults is a helper method to define mock.On call
+//   - ctx context.Context
+//   - clusterId string
+//   - reports []openapi.WorkloadUpdateReportEntry
+func (_e *IWorkloadsManagerClient_Expecter) ReportWorkloadV2UpdateResults(ctx any, clusterId any, reports any) *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call {
+	return &IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call{Call: _e.mock.On("ReportWorkloadV2UpdateResults", ctx, clusterId, reports)}
+}
+
+func (_c *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call) Run(run func(ctx context.Context, clusterId string, reports []openapi.WorkloadUpdateReportEntry)) *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []openapi.WorkloadUpdateReportEntry
+		if args[2] != nil {
+			arg2 = args[2].([]openapi.WorkloadUpdateReportEntry)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call) Return(error *openapi.Error) *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call {
+	_c.Call.Return(error)
+	return _c
+}
+
+func (_c *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call) RunAndReturn(run func(ctx context.Context, clusterId string, reports []openapi.WorkloadUpdateReportEntry) *openapi.Error) *IWorkloadsManagerClient_ReportWorkloadV2UpdateResults_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateWorkloadInternal provides a mock function for the type IWorkloadsManagerClient
 func (_mock *IWorkloadsManagerClient) UpdateWorkloadInternal(ctx context.Context, workloadId string, req openapi.WorkloadV2UpdateRequest) (*openapi.WorkloadV2, *openapi.Error) {
 	ret := _mock.Called(ctx, workloadId, req)

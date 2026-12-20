@@ -2,10 +2,10 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { getSchedulingMode } from "@/models/scheduling-mode.model";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { Quasar } from "quasar";
-import { getSchedulingMode } from "@/models/node-pool.model";
 import NodePoolWizardSummary from "./node-pool-wizard-summary.vue";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 const { createNodePoolDraft } = nodePoolUtil;
@@ -37,6 +37,7 @@ describe("node pool wizard summary", () => {
     expect(wrapper.text()).toContain("Guaranteed quota");
     expect(summaryValues(wrapper)).toMatchObject({
       Nodes: "None",
+      "GPU types": "None",
       MNNVL: "Auto detect",
       "NUMA-aware scheduling": "Disabled",
       "GPU device placement strategy": "Bin-pack",
@@ -108,14 +109,31 @@ describe("node pool wizard summary", () => {
   it("renders measured zero and supplied resource totals distinctly from unknown", async () => {
     const wrapper = render();
     await wrapper.setProps({ resources: { nodes: 0, gpus: 0, gpuMemoryBytes: 0, gpuTypes: [] } });
-    expect(summaryValues(wrapper)).toMatchObject({ Nodes: "0", GPUs: "0", "GPU memory": "0 Bytes" });
-    await wrapper.setProps({ resources: { nodes: 2, gpus: 8, gpuTypes: ["A100", "H100"] } });
+    expect(summaryValues(wrapper)).toMatchObject({
+      Nodes: "0",
+      GPUs: "0",
+      "GPU memory": "0 Bytes",
+      "GPU types": "None",
+    });
+    await wrapper.setProps({ resources: { nodes: 2, gpus: 8, gpuTypes: ["A100"] } });
     expect(summaryValues(wrapper)).toMatchObject({
       Nodes: "2",
       GPUs: "8",
-      "GPU types": "A100, H100",
+      "GPU types": "A100",
       "GPU memory": "None",
     });
+    wrapper.unmount();
+  });
+  it("lists multiple GPU types on separate lines under the label and keeps a single type inline", async () => {
+    const wrapper = render();
+    const gpuTypes = ["NVIDIA-A100-SXM4-40GB", "NVIDIA-A100-SXM4-80GB", "Tesla-P100"];
+    await wrapper.setProps({ resources: { gpuTypes } });
+    const row = wrapper.get(".resource-rows .stacked-resource");
+    expect(row.get("dt").text()).toBe("GPU types");
+    expect(row.get("dd").text()).toBe("NVIDIA-A100-SXM4-40GB,\nNVIDIA-A100-SXM4-80GB,\nTesla-P100");
+    await wrapper.setProps({ resources: { gpuTypes: ["Tesla-P100"] } });
+    expect(wrapper.find(".stacked-resource").exists()).toBe(false);
+    expect(summaryValues(wrapper)["GPU types"]).toBe("Tesla-P100");
     wrapper.unmount();
   });
 });

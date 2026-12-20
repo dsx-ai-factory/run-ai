@@ -4,12 +4,15 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -60,7 +63,7 @@ func TestInstall(t *testing.T) {
 	}
 }
 
-func TestHelloWorld(t *testing.T) {
+func TestRun(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -68,27 +71,145 @@ func TestHelloWorld(t *testing.T) {
 		text string
 	}{
 		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
-		{name: "command is not executed", args: []string{"--", "/bin/sh", "-c", "exit 7"}, text: "Hello from Run:ai workflow wrapper!"},
-		{name: "missing command is ignored", args: []string{"--", "/no-such-workflow-wrapper-command"}, text: "Hello from Run:ai workflow wrapper!"},
+		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
+		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
+		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
+		{name: "command from PATH", args: []string{"sh", "-c", "echo application-from-path"}, text: "application-from-path"},
+		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
+		{name: "missing command after separator", args: []string{"--"}, code: 1, text: "application command is required"},
+		{name: "missing command after options", args: []string{"--complete", "1"}, code: 1, text: "application command is required"},
+		{name: "option without a value", args: []string{"--exit-markers-dir"}, code: 1, text: "requires a value"},
+		{name: "reversed exit code range", args: []string{"--complete", "3-1", "--", "true"}, code: 1, text: "invalid exit code range"},
+		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
+		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
+		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			args := append([]string{"-test.run=^TestWrapperProcess$", "--"}, tc.args...)
-			command := exec.Command(os.Args[0], args...)
-			command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1")
-			output, err := command.CombinedOutput()
-			code := 0
-			if err != nil {
-				var exitError *exec.ExitError
-				if !errors.As(err, &exitError) {
-					t.Fatalf("run wrapper process: %v", err)
-				}
-				code = exitError.ExitCode()
-			}
-			if code != tc.code || !strings.Contains(string(output), tc.text) {
+			output, err := wrapperCommand(tc.args...).CombinedOutput()
+			if code := exitCode(t, err); code != tc.code || !strings.Contains(string(output), tc.text) {
 				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
 			}
 		})
+	}
+}
+
+func TestApplicationContext(t *testing.T) {
+	directory := t.TempDir()
+	command := exec.Command(os.Args[0], "-test.run=^TestWrapperProcess$", "--", "--", "/bin/sh", "-c", `printf '%s:%s' "$PWD" "$WRAPPER_APPLICATION_VALUE"`)
+	command.Dir = directory
+	command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1", "WRAPPER_APPLICATION_VALUE=inherited")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("run application: %v; output=%s", err, output)
+	}
+	// macOS resolves /var and /tmp symlinks when the shell initializes PWD.
+	resolved, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(output), resolved+":inherited") {
+		t.Fatalf("application did not inherit directory and environment: %s", output)
+	}
+}
+
+func TestResult(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		args           []string
+		code           int
+		result         string
+		dontReschedule bool
+	}{
+		{name: "zero completes", args: []string{"--", "/bin/sh", "-c", "exit 0"}, result: "0:COMPLETE", dontReschedule: true},
+		{name: "success exit code completes", args: []string{"--complete", "1-2,9", "--", "/bin/sh", "-c", "exit 9"}, result: "9:COMPLETE", dontReschedule: true},
+		{name: "retry exit code reschedules", args: []string{"--reschedule", "5-7", "--", "/bin/sh", "-c", "exit 6"}, result: "6:RESCHEDULE"},
+		{name: "other exit code fails", args: []string{"--complete", "1", "--reschedule", "5-7", "--", "/bin/sh", "-c", "exit 4"}, code: 4, result: "4:FAIL", dontReschedule: true},
+		{name: "missing executable fails", args: []string{"--reschedule", "1", "--", "/no-such-workflow-wrapper-command"}, code: 1, result: "1:FAIL", dontReschedule: true},
+		{name: "command that signals its own group isn't stopped", args: []string{"--", "/bin/sh", "-c", "trap '' TERM; kill 0; exit 0"}, result: "0:COMPLETE", dontReschedule: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := t.TempDir()
+			output, err := wrapperCommand(append([]string{"--exit-markers-dir", directory}, tc.args...)...).CombinedOutput()
+			if code := exitCode(t, err); code != tc.code {
+				t.Fatalf("exit=%d, want %d; output=%q", code, tc.code, output)
+			}
+			checkMarkers(t, directory, tc.result, tc.dontReschedule)
+		})
+	}
+}
+
+// TestSignals sends signals to the wrapper's process group, as Argo's emissary does, and checks that the wrapper
+// forwards them to the command, which has a group of its own, and reschedules the task on the stop signal.
+func TestSignals(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		signal         syscall.Signal
+		trap           string
+		output         string
+		result         string
+		dontReschedule bool
+	}{
+		{name: "stop signal reschedules", signal: syscall.SIGTERM, trap: "trap 'echo stopped; exit 3' TERM", output: "stopped\n", result: "3:RESCHEDULE"},
+		{name: "other signals are forwarded", signal: syscall.SIGUSR1, trap: "trap 'echo forwarded; exit 0' USR1", output: "forwarded\n", result: "0:COMPLETE", dontReschedule: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := t.TempDir()
+			command := wrapperCommand("--exit-markers-dir", directory, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")
+			stdout, err := command.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := command.Start(); err != nil {
+				t.Fatal(err)
+			}
+			reader := bufio.NewReader(stdout)
+			if line, err := reader.ReadString('\n'); err != nil || line != "ready\n" {
+				t.Fatalf("read the command's readiness: line=%q, err=%v", line, err)
+			}
+			if err := syscall.Kill(-command.Process.Pid, tc.signal); err != nil {
+				t.Fatal(err)
+			}
+			output, err := io.ReadAll(reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code := exitCode(t, command.Wait()); code != 0 || string(output) != tc.output {
+				t.Fatalf("exit=%d, output=%q, want exit code 0 and output %q", code, output, tc.output)
+			}
+			checkMarkers(t, directory, tc.result, tc.dontReschedule)
+		})
+	}
+}
+
+// wrapperCommand runs the wrapper in a session of its own, without a controlling terminal, as in a task without a tty.
+func wrapperCommand(args ...string) *exec.Cmd {
+	command := exec.Command(os.Args[0], append([]string{"-test.run=^TestWrapperProcess$", "--"}, args...)...)
+	command.Env = append(os.Environ(), "RUNAI_WRAPPER_TEST_PROCESS=1")
+	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return command
+}
+
+func exitCode(t *testing.T, err error) int {
+	t.Helper()
+	if err == nil {
+		return 0
+	}
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) {
+		t.Fatalf("run wrapper process: %v", err)
+	}
+	return exitError.ExitCode()
+}
+
+func checkMarkers(t *testing.T, directory, result string, dontReschedule bool) {
+	t.Helper()
+	got, err := os.ReadFile(filepath.Join(directory, exitCodeFile))
+	if err != nil || string(got) != result {
+		t.Fatalf("exit-code=%q, err=%v, want %q", got, err, result)
+	}
+	if _, err := os.Stat(filepath.Join(directory, dontRescheduleFile)); (err == nil) != dontReschedule {
+		t.Fatalf("dont-reschedule exists=%v, want %v", err == nil, dontReschedule)
 	}
 }
 

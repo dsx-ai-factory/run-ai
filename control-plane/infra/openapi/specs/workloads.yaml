@@ -751,6 +751,42 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /internal/workloads/{workloadId}/manifest-snapshots/{updateCount}:
+    get:
+      summary: Get the archived YAML configuration for a workload and queue count.
+      operationId: internal_get_manifest_snapshot
+      x-service: workloads
+      x-internal: true
+      x-no-authorization: true
+      x-test-coverage:
+        - control-plane/workloads/pkg/services/manifest_snapshot_http_test.go
+        - control-plane/workloads/pkg/services/manifest_snapshots_test.go
+      tags:
+        - Workloads
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - name: updateCount
+          in: path
+          required: true
+          description: Queue count assigned to the archived configuration.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: The saved YAML configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManifestSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '412':
+          $ref: '#/components/responses/412PreconditionFailed'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
     put:
       summary: Save the outgoing YAML configuration before its queue row is replaced.
       operationId: internal_save_manifest_snapshot
@@ -1448,7 +1484,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Events
       parameters:
@@ -1492,7 +1528,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Events
       parameters:
@@ -1581,7 +1617,7 @@ paths:
       x-authorize:
         resource-type: workloads
         action: read
-        id: workloadId
+        resource-id: workloadId
       tags:
         - Workloads
       parameters:
@@ -3149,9 +3185,9 @@ paths:
     post:
       summary: Create a workflow.
       operationId: create_workflow
-      description: Create a workflow using container related fields.
+      description: |
+        Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
       x-service: workloads
-      x-internal: true
       x-test-coverage:
         - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
@@ -3185,7 +3221,6 @@ paths:
       operationId: delete_workflow
       description: Delete a workflow using a workflow id.
       x-service: workloads
-      x-internal: true
       x-test-coverage:
         - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
@@ -3214,7 +3249,6 @@ paths:
       operationId: get_workflow
       description: Retrieve workflow details using a workflow id.
       x-service: workloads
-      x-internal: true
       x-test-coverage:
         - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
@@ -3249,11 +3283,10 @@ paths:
         Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven't started yet, and their tasks, come from the workflow's spec.
       operationId: get_workflow_progress
       x-service: workloads
-      x-internal: true
       x-test-coverage:
         - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
-        resource-type: workloads
+        resource-type: workflows
         action: read
         resource-id: workloadId
       tags:
@@ -7696,6 +7729,42 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/WorkloadActionRecordInput'
+    WorkloadUpdateReportState:
+      type: string
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - AttemptFailed
+    WorkloadUpdateReport:
+      type: object
+      description: Cluster-sync's observation of a control-plane-managed WorkloadRunner.
+      required:
+        - runnerUid
+        - updateCount
+        - state
+      properties:
+        runnerUid:
+          type: string
+          minLength: 1
+        updateCount:
+          type: integer
+          format: int64
+          minimum: 1
+        observedGeneration:
+          description: Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 1
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateReportState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
     WorkloadNetworkStatus:
       type: object
       properties:
@@ -8041,6 +8110,11 @@ components:
           $ref: '#/components/schemas/Source'
         conditions:
           $ref: '#/components/schemas/Conditions'
+        updateResult:
+          writeOnly: true
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/WorkloadUpdateReport'
         phaseMessage:
           type: string
           example: Not enough resources in the requested nodepool
@@ -8778,6 +8852,24 @@ components:
         softDelete:
           type: boolean
           example: true
+    ManifestSnapshotResponse:
+      type: object
+      required:
+        - rawManifest
+        - effectiveManifest
+      properties:
+        rawManifest:
+          type: string
+          format: json
+          description: Saved raw manifest encoded as a JSON object.
+        effectiveManifest:
+          type: string
+          format: json
+          description: Saved effective manifest encoded as a JSON object.
+        configuration:
+          type: string
+          format: json
+          description: Saved plugin settings encoded as a JSON object, when present.
     ManifestSnapshotRequest:
       type: object
       required:
@@ -9191,7 +9283,7 @@ components:
     WorkflowProgressEntryPath:
       type: string
       description: |
-        The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.
+        The name of the entry's group, then the number of an attempt in parentheses, then the name of a task after a dot. A group's path is its name, such as train. An attempt's path adds the attempt's number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt's entry has. A task's path adds the task's name to its attempt's path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.
       example: train(1).worker
       maxLength: 512
     WorkflowProgressEntryType:
@@ -9230,9 +9322,17 @@ components:
       example: 2
     WorkflowProgressEntryStatus:
       type: string
-      description: The status of the entry.
+      description: |
+        The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed.
+      enum:
+        - NotStarted
+        - Pending
+        - Running
+        - Completed
+        - Failed
+        - Omitted
+        - Preempted
       example: Running
-      maxLength: 63
     WorkflowProgressEntryMessage:
       type: string
       nullable: true
@@ -9253,7 +9353,8 @@ components:
       type: string
       format: uuid
       nullable: true
-      description: The ID of the pod of a task.
+      description: |
+        The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.
     WorkflowProgressEntryNodeName:
       type: string
       nullable: true
@@ -9268,7 +9369,8 @@ components:
     WorkflowProgressEntryAction:
       type: string
       nullable: true
-      description: The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+      description: |
+        The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes. RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was preempted, so it's retried while it has retries left. FAIL - any other exit code.
       example: FAIL
       maxLength: 63
     WorkflowProgressEntry:
@@ -11597,11 +11699,76 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec'
           nullable: true
           type: object
-    LoadAwareRouting:
-      description: Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-      type: boolean
-      default: false
+    LoadAwareRoutingProfile:
+      type: string
+      enum:
+        - balanced
+        - leastLoaded
+        - cacheAffinity
+        - custom
+      description: |
+        How load-aware routing picks a replica for each request. Requires enabled to be true.
+
+        Possible values:
+        - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
+        - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
+        - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
+        - `custom`: Set the weights yourself. For experts with measured traffic.
       nullable: true
+    LoadAwareRoutingWeights:
+      description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+      type: object
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+    LoadAwareRoutingModelServer:
+      type: string
+      enum:
+        - vllm
+        - sglang
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      nullable: true
+    LoadAwareRouting:
+      description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
+      type: object
+      nullable: true
+      properties:
+        enabled:
+          description: Turns load-aware routing on.
+          type: boolean
+          default: false
+          nullable: true
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -11737,9 +11904,7 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/LoadAwareRouting'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -13654,7 +13819,7 @@ components:
       nullable: true
       type: object
     TaskRetry:
-      description: When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group's result restarts the whole group.
+      description: When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
       properties:
         limit:
           $ref: '#/components/schemas/TaskRetryLimit'
@@ -13674,6 +13839,22 @@ components:
         - s3
       example: s3
       nullable: true
+    WorkflowStorageRefInputGroup:
+      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: prepare
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    WorkflowStorageRefInputTask:
+      description: The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: prepare
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     WorkflowS3MountPath:
       description: The path of the folder in the task's container. (mandatory)
       type: string
@@ -13686,9 +13867,9 @@ components:
       description: The outputs of another task that the task reads.
       properties:
         group:
-          $ref: '#/components/schemas/GroupName'
+          $ref: '#/components/schemas/WorkflowStorageRefInputGroup'
         task:
-          $ref: '#/components/schemas/TaskName'
+          $ref: '#/components/schemas/WorkflowStorageRefInputTask'
         mountPath:
           $ref: '#/components/schemas/WorkflowS3MountPath'
       nullable: true
@@ -13708,7 +13889,7 @@ components:
           maxItems: 1000
           nullable: true
         output:
-          description: The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
+          description: The folder in which the task writes its output. When the task ends, its files are copied to the storage's bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project's namespace. Every attempt of the task copies its files to the same folder.
           properties:
             mountPath:
               $ref: '#/components/schemas/WorkflowS3MountPath'
@@ -15675,9 +15856,7 @@ components:
             category:
               $ref: '#/components/schemas/Category'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/LoadAwareRouting'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -16776,6 +16955,64 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2'
           nullable: true
           type: object
+    LoadAwareRoutingProfileOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingProfile'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingProfileRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingProfileOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingModelServer'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingRules:
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServerRules'
+      nullable: true
+      type: object
     PreemptibilityOptions:
       properties:
         options:
@@ -16905,9 +17142,7 @@ components:
             category:
               $ref: '#/components/schemas/StringRules'
             loadAwareRouting:
-              allOf:
-                - $ref: '#/components/schemas/BooleanRules'
-              x-internal: true
+              $ref: '#/components/schemas/LoadAwareRoutingRules'
             nodePools:
               $ref: '#/components/schemas/ArrayRules'
             preemptibility:

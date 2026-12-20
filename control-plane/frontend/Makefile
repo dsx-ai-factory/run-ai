@@ -7,6 +7,7 @@ include ../../build/makefile/index.mk
 # Change for every new service
 SERVICE_NAME=frontend
 NODEJS_VERSION=22-bullseye
+GO_VERSION ?= 1.27.5
 ENVIRONMENT ?= prod
 OPENAPI_OUT_PATH=${OPENAPI_PUBLIC_SPEC_PATH}
 OPENAPI_GENERATOR_CLIENT_CODE_PATH=src/swagger-models/generated
@@ -20,8 +21,14 @@ OPENAPI_SPEC_DST=./dist/openapi/runai-api.yaml
 
 ##@ Basic Commands
 
-test: test-js ## Run unit-tests.
+test: test-js test-entrypoint ## Run unit-tests.
 .PHONY: test
+
+test-entrypoint: ## Run Go unit-tests for the container entrypoint.
+	@ ${ECHO_COMMAND} ${GREEN_CONSOLE} "${CONSOLE_PREFIX} Running entrypoint Go tests on service ${SERVICE_NAME}" ${BASE_CONSOLE}
+	${DOCKER_COMMAND} -e GOCACHE=/tmp/.gocache -w /local/control-plane/frontend/entrypoint ${DOCKERHUB_PROXY}library/golang:${GO_VERSION}-alpine go test -v ./... || ${FAILURE_MESSAGE_HANDLER}
+	${SUCCESS_MESSAGE_HANDLER}
+.PHONY: test-entrypoint
 
 lint: lint-js js-checks ## Run linter.
 .PHONY: lint

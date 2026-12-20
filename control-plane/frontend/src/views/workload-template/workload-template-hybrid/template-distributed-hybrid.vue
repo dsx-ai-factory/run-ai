@@ -511,8 +511,8 @@ const TemplateDistributedHybrid = defineComponent({
 
       // whether its a copy and edit or its based on a template
       // at this point the UI takes over and masterSpecSameAsWorker loses its purpose and is set to undefined
-      this.workerContext.hybridWorkloadModel.value.masterSpecSameAsWorker = undefined;
       this.copyWorkerSpecToMaster();
+      this.workerContext.hybridWorkloadModel.value.masterSpecSameAsWorker = undefined;
     },
     copyWorkerSpecToMaster(): void {
       const workerSpec = deepCopy(this.workerContext.hybridWorkloadModel.value.spec);
@@ -520,6 +520,10 @@ const TemplateDistributedHybrid = defineComponent({
       delete workerSpec.podAffinity;
       delete workerSpec.distributedFramework;
 
+      const compute = this.workerContext.selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+      if (compute.isLinked && !this.masterMetaData.sameAsWorker) {
+        workerSpec.gpuType = workloadHybridUtil.getEffectiveGpuType(workerSpec.gpuType, compute.defaultData?.gpuType);
+      }
       this.masterContext.hybridWorkloadModel.value.spec = workerSpec;
 
       this.matchModelToSameAsWorkerChanges();
@@ -547,15 +551,18 @@ const TemplateDistributedHybrid = defineComponent({
       this.masterContext.createSectionsClearedStates();
     },
     matchMasterToWorkerSelectedAssetTemplates(): void {
-      // policy has no effect on templates therefore master is always initialized based on the worker spec,
-      // when worker has chosen to link its selected assets,
-      // we need to match master selected templates states to be the same as the worker's
-      const workerSelectedTemplates = this.workerContext.selectedTemplates.value;
+      const selected = deepCopy(this.workerContext.selectedTemplates.value);
+      const compute = selected[WorkloadCreationDrawerEntities.Compute];
       if (
-        workerSelectedTemplates?.[WorkloadCreationDrawerEntities.Compute].isLinked ||
-        workerSelectedTemplates?.environment.isLinked
-      )
-        this.masterContext.selectedTemplates.value = deepCopy(workerSelectedTemplates);
+        this.masterMetaData.framework === DistributedFramework.Mpi &&
+        compute.isLinked &&
+        (compute.defaultData?.gpuDevicesRequest ?? 0) > 0
+      ) {
+        // The launcher keeps the worker's CPU values. A compute link would restore the stripped GPU fields.
+        selected[WorkloadCreationDrawerEntities.Compute] =
+          workloadHybridUtil.getWorkloadHybridTemplatesSetup()[WorkloadCreationDrawerEntities.Compute];
+      }
+      this.masterContext.selectedTemplates.value = selected;
     },
     updateWorkerSpec(spec: IUISuperWorkloadSpec): void {
       this.workerContext.hybridWorkloadModel.value.spec = spec;
@@ -581,22 +588,8 @@ const TemplateDistributedHybrid = defineComponent({
         this.submitting = true;
 
         const linkedAssetsIdsPerReplica = {
-          worker: {
-            environment: this.workerContext.selectedTemplates.value.environment.isLinked
-              ? this.workerContext.selectedTemplates.value.environment.id
-              : undefined,
-            compute: this.workerContext.selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked
-              ? this.workerContext.selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].id
-              : undefined,
-          },
-          master: {
-            environment: this.masterContext.selectedTemplates.value.environment.isLinked
-              ? this.masterContext.selectedTemplates.value.environment.id
-              : undefined,
-            compute: this.masterContext.selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].isLinked
-              ? this.masterContext.selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].id
-              : undefined,
-          },
+          worker: this.workerContext.linkedEntitiesIds.value,
+          master: this.masterContext.linkedEntitiesIds.value,
         };
 
         const cleanedWorkerSpec = policyUtil.cleanupFlatItemizeBeforeSubmission(
@@ -684,17 +677,21 @@ const TemplateDistributedHybrid = defineComponent({
         if (fromCopyId) {
           const workloadTemplate = await workloadTemplateService.getDistributedTemplateById(fromCopyId);
 
-          // combineSpec is the spec as its suppose to be with the linked assets
-          if (workloadTemplate.combinedSpec) workloadTemplate.spec = workloadTemplate.combinedSpec;
-          if (workloadTemplate.combinedMasterSpec && workloadTemplate.master) {
-            workloadTemplate.master.spec = workloadTemplate.combinedMasterSpec;
-          }
-
-          const uiModel = workloadHybridUtil.getHybridDistributedTemplateModel(workloadTemplate, noMaster, true);
+          const { master } = workloadTemplate;
+          const uiModel = workloadHybridUtil.getHybridDistributedTemplateModel(
+            {
+              ...workloadTemplate,
+              spec: workloadTemplate.combinedSpec ?? workloadTemplate.spec,
+              master: master && { ...master, spec: workloadTemplate.combinedMasterSpec ?? master.spec },
+            },
+            noMaster,
+            true,
+          );
 
           this.workerContext.hybridWorkloadModel.value = uiModel;
 
-          if (workloadTemplate.assets) await this.workerContext.setupLinkedEntities(workloadTemplate.assets);
+          if (workloadTemplate.assets)
+            await this.workerContext.setupLinkedEntities(workloadTemplate.assets, workloadTemplate.spec?.gpuType);
 
           // if its based on existing template, and sameAsWorker is true, we need to set master to be truthy so the form would recognize the need for a master step
           if (this.workerContext.hybridWorkloadModel.value.masterSpecSameAsWorker) {
@@ -704,8 +701,7 @@ const TemplateDistributedHybrid = defineComponent({
             this.masterContext.hybridWorkloadModel.value.spec = this.workerContext.hybridWorkloadModel.value.masterSpec;
           }
 
-          if (workloadTemplate.master?.assets)
-            await this.masterContext.setupLinkedEntities(workloadTemplate.master.assets);
+          if (master?.assets) await this.masterContext.setupLinkedEntities(master.assets, master.spec?.gpuType);
 
           if (this.isEditMode) {
             this.originalName = uiModel.name;

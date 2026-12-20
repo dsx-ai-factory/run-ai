@@ -204,7 +204,7 @@ func (c *WorkflowsAPIController) Routes() Routes {
 				func(next http.HandlerFunc) http.HandlerFunc {
 					return c.authorizationClient.AuthorizeMiddleware(
 						next,
-						"workloads",
+						"workflows",
 						"read",
 						true,
 						"workloadId",

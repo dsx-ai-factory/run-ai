@@ -123,4 +123,16 @@ describe("duration-input-section.vue", () => {
     const expected = errorMessagesUtils.TIMEFRAME_BETWEEN_MIN_SECONDS_AND_MAX_MINUTES(60, maxInMinutes);
     expect(wrapper.vm.timeframeErrorMessage).toBe(expected);
   });
+
+  it("validates the minimum without a maximum", () => {
+    const wrapper = mountCmp({ max: null, modelValue: 4 });
+    expect(wrapper.vm.rangeRule()).toBe("Enter a timeframe of at least 5 seconds");
+  });
+
+  it("preserves policy step validation without a maximum", () => {
+    const wrapper = mountCmp({ max: null, modelValue: 1205 }, { min: 5, step: 10 });
+    expect(wrapper.vm.rangeRule()).toBe(true);
+    expect(wrapper.vm.validStepRule(1205)).toBe(true);
+    expect(wrapper.vm.validStepRule(1206)).not.toBe(true);
+  });
 });
