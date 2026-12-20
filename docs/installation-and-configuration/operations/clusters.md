@@ -59,22 +59,135 @@ Click one of the values in the Network topologies column to view the list of net
 
 ## Adding a New Cluster
 
-Follow the setup and installation instructions below to get the installation instructions to install the NVIDIA Run:ai cluster.
+Use the cluster wizard to register a new NVIDIA Run:ai cluster and get the commands to install it.
 
 ### **Setup**
 
 1. In the NVIDIA Run:ai UI, go to **Resources -> Clusters** and click **NEW CLUSTER**.
 2. Enter a unique **name** for your cluster.
 3. Optional: Choose the NVIDIA Run:ai cluster version (latest, by default).
-4. Set the cluster location:
+4. For self-hosted deployments with cluster version 3.0 and above, select the **Installation type**:
+   * **[Guided (recommended)](../installation/guided-installation/README.md)** - Use the `runai-installer` CLI. The installer reads a single configuration YAML file, validates it against your Kubernetes cluster, and installs every required component. This option is selected by default.
+   * **[Manual Helm](../installation/install-using-helm/preparations.md)** - Install the cluster yourself by running the Helm charts.
+5. Manual Helm only (the only option for versions earlier than 3.0): Set the cluster location:
    * **Same as control plane** - Install the NVIDIA Run:ai cluster on the same Kubernetes cluster as the NVIDIA Run:ai control plane.
    * **Remote control plane** - Install the NVIDIA Run:ai cluster on a different Kubernetes cluster than the NVIDIA Run:ai control plane. Enter the Cluster URL. For more information, see [Fully Qualified Domain Name](../system-requirements/networking-setup.md#fqdn-and-dns) requirement.
-5. Click **CONTINUE**
+6. Click **CONTINUE**
+
+<Note>
+
+**Note**
+
+* With **Guided**, the cluster location is always **Same as control plane**.
+* After you click **CONTINUE**, the cluster is created and you can no longer go back to the setup step.
+
+</Note>
 
 ### Installation Instructions
 
-1. Follow the installation instructions and run the commands provided on your Kubernetes cluster. For more information, see [Install the Cluster](../installation/install-using-helm/helm-install.md).
-2. Click **DONE**
+<Note>
+
+**Note**
+
+The bootstrap token in the installation instructions expires 2 hours after the wizard generates it. If it expires, go to the Clusters table, select the cluster, and click **Get installation instructions** to get a new one. The new instructions use the installation type you selected when you created the cluster.
+
+</Note>
+
+The instructions depend on the installation type you selected.
+
+<Tabs>
+
+<Tab title="Guided">
+
+1. Download the installer by running the command shown in the wizard. The wizard detects the operating system and CPU architecture of your browser and shows the matching command. For example, on Linux with an x86-64 (Intel or AMD) CPU:
+
+   ```sh
+   # Linux, x86-64 (Intel or AMD)
+   curl -fLo runai-installer \
+     https://github.com/dsx-ai-factory/run-ai/releases/download/<VERSION>/runai-installer-linux-amd64 \
+     && chmod +x runai-installer
+   ```
+
+   For more information, see the [Preparations](../installation/guided-installation/connected/preparations.md) guide.
+2. Install the cluster by running the command shown in the wizard. The command creates a `cluster.yaml` file with the cluster details and then runs the installer with that file. For example:
+
+   ```sh
+   cat > cluster.yaml <<'EOF'
+   install:
+     mode: runai_cluster_only
+     connectivity: connected
+
+   externalConnection:
+     type: ingress
+     ingress:
+       className: <INGRESS_CLASS>
+
+   cluster:
+     enabled: true
+     name: <CLUSTER_NAME>
+     version: <VERSION>
+     domain: <DOMAIN>
+     controlPlaneUrl: <CONTROL_PLANE_URL>
+     uid: <CLUSTER_UID>
+     bootstrapToken: <BOOTSTRAP_TOKEN>
+
+   prerequisites:
+     gpuOperator:
+       mode: install
+   EOF
+   ./runai-installer install --config cluster.yaml --yes
+   ```
+
+   For more information, see the [Guided Installation](../installation/guided-installation/README.md) guide.
+
+   <Note>
+
+   **Note**
+
+   * The ingress class in the command is the ingress class used by the control plane.
+   * When FIPS mode is enabled, the command also includes a `customHelmValues` section under `cluster`, with `global.fipsMode` set to the FIPS mode.
+
+   </Note>
+3. Click **DONE**.
+
+</Tab>
+
+<Tab title="Manual Helm">
+
+1. Complete the installation requirements. For more information, see the [Preparations](../installation/install-using-helm/preparations.md) guide.
+2. Install the cluster by running the commands shown in the wizard on your Kubernetes cluster. For example:
+
+   ```sh
+   helm repo add runai https://helm.ngc.nvidia.com/nvidia/runai-oss --force-update
+   helm repo update
+   helm upgrade -i runai-cluster runai/runai-cluster -n runai \
+     --set controlPlane.url=<CONTROL_PLANE_URL> \
+     --set controlPlane.bootstrapToken=<BOOTSTRAP_TOKEN> \
+     --set cluster.uid=<CLUSTER_UID> \
+     --set cluster.url=<CLUSTER_URL> \
+     --version="<VERSION>" \
+     --create-namespace \
+     --set clusterConfig.global.ingress.ingressClass=<INGRESS_CLASS> \
+     --set global.fipsMode=<FIPS_MODE>
+   ```
+
+   For more information, see the [Manual Helm](../installation/install-using-helm/helm-install.md) guide.
+
+   <Note>
+
+   **Note**
+
+   * The recommended ingress controller is HAProxy. If you are using a different ingress controller, update the ingress class to match the ingress controller configured during the [control plane installation](../installation/install-using-helm/install-control-plane.md).
+   * If the control plane uses a custom certificate authority, the command also includes `--set global.customCA.enabled=true`.
+   * Keep the remaining `--set` values exactly as generated by the UI.
+
+   </Note>
+
+3. Click **DONE**.
+
+</Tab>
+
+</Tabs>
 
 The cluster is displayed in the table with the status **Waiting to connect**. Once installation is complete, the cluster status changes to **Connected**.
 

@@ -200,7 +200,8 @@ cluster:
       certPath: /path/to/wildcard-cert.pem
       keyPath: /path/to/wildcard-key.pem
   controlPlaneUrl: ""
-  uid: "" # alternative to controlPlaneCredentials, together with bootstrapTokenPath or clientSecretPath
+  uid: "" # alternative to controlPlaneCredentials, together with bootstrapToken, bootstrapTokenPath, or clientSecretPath
+  bootstrapToken: ""
   bootstrapTokenPath: ""
   controlPlaneCredentials:
     tokenPath: ""
@@ -226,10 +227,11 @@ cluster:
 |---|---|---|---|
 | `domain` | string | No | Fully qualified domain name (FQDN) for the NVIDIA Run:ai cluster component when it is installed on a different Kubernetes cluster than the NVIDIA Run:ai control plane. Omit for a same-cluster (`mode: full_installation`) installation. |
 | `controlPlaneUrl` | string | No | URL of the NVIDIA Run:ai control plane, reachable over HTTPS. Required when the NVIDIA Run:ai cluster component is installed on a different Kubernetes cluster than the NVIDIA Run:ai control plane (`mode: runai_cluster_only`), so the installer can reach the control plane to register the cluster. |
-| `uid` | string | No | Unique identifier of an existing cluster in the control plane, obtained from the control plane UI or API. Used together with exactly one of `bootstrapTokenPath` or `clientSecretPath` to register with an existing cluster, as an alternative to `controlPlaneCredentials`. |
+| `uid` | string | No | Unique identifier of an existing cluster in the control plane, obtained from the control plane UI or API. Used together with `bootstrapToken`, `bootstrapTokenPath`, or `clientSecretPath` to register with an existing cluster, as an alternative to `controlPlaneCredentials`. |
+| `bootstrapToken` | string | No | The bootstrap token for the existing cluster identified by `uid`, written directly in the file. The NVIDIA Run:ai UI generates it in the cluster installation instructions. Mutually exclusive with `clientSecretPath`. |
 | `bootstrapTokenPath` | string | No | Path to a file containing the bootstrap token for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `clientSecretPath`. |
-| `clientSecretPath` | string | No | Path to a file containing the client secret for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `bootstrapTokenPath`. |
-| `controlPlaneCredentials` | object | No | Control plane login used to create the cluster in the control plane if it does not already exist, or reuse it if it does, as an alternative to `uid` plus `bootstrapTokenPath`/`clientSecretPath`. Accepts either a username and password (`username`, and `passwordPath` or inline `password`) or a token (`tokenPath` or inline `token`), but not both. |
+| `clientSecretPath` | string | No | Path to a file containing the client secret for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `bootstrapToken` and `bootstrapTokenPath`. |
+| `controlPlaneCredentials` | object | No | Control plane login used to create the cluster in the control plane if it does not already exist, or reuse it if it does, as an alternative to `uid` plus `bootstrapToken`, `bootstrapTokenPath`, or `clientSecretPath`. Accepts either a username and password (`username`, and `passwordPath` or inline `password`) or a token (`tokenPath` or inline `token`), but not both. |
 
 ---
 
