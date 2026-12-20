@@ -351,3 +351,46 @@ var _ = Describe("Compute of rescheduled and preempted attempts", func() {
 		Expect(entries).To(Equal(expected))
 	})
 })
+
+// The table's workflow is progressWorkflow whose train group has worker as its leader, so that master is a daemon.
+var _ = DescribeTable("Compute of a task of a group with a leader other than the leader, which Argo runs as a daemon",
+	func(phase workflow.NodePhase, message string, outputs *workflow.Outputs, evicted bool, expected ProgressEntry) {
+		wf := progressWorkflow()
+		for i := range wf.Spec.Templates {
+			if wf.Spec.Templates[i].Name == "task-1-master" {
+				wf.Spec.Templates[i].Daemon = ptr.To(true)
+			}
+		}
+		master := wf.Status.Nodes["wf-train-0-master"]
+		master.Phase, master.Message, master.Outputs = phase, message, outputs
+		wf.Status.Nodes["wf-train-0-master"] = master
+		if evicted {
+			withEvictions(wf, map[string]string{"wf-train-0-master": preemptedMessage})
+		}
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		entry := entriesByPath(entries)["train(1).master"]
+		Expect(entry.Status).To(Equal(expected.Status))
+		Expect(entry.Message).To(Equal(expected.Message))
+		Expect(entry.ExitCode).To(Equal(expected.ExitCode))
+		Expect(entry.Action).To(Equal(expected.Action))
+	},
+	Entry("is Completed when Argo stopped it once the leader ended, without the exit code of the stop",
+		workflow.NodeSucceeded, "", reported("0", "143:RESCHEDULE"), false,
+		ProgressEntry{Status: progressCompleted, Message: msgStoppedByLeader}),
+	Entry("is Completed when its command succeeded, although Argo ends it as Failed",
+		workflow.NodeFailed, "", reported("0", "0:COMPLETE"), false,
+		ProgressEntry{Status: progressCompleted, ExitCode: ptr.To(int32(0)), Action: exitActionComplete}),
+	Entry("fails with Argo's message when its command failed, also once the wrapper ran out of retries",
+		workflow.NodeFailed, "main: Error (exit code 5)", reported("5", "5:FAIL"), false,
+		ProgressEntry{Status: progressFailed, Message: "Error (exit code 5)", ExitCode: ptr.To(int32(5)), Action: exitActionFail}),
+	Entry("fails when its pod was deleted, which stopped its container",
+		workflow.NodeError, "pod deleted", reported("0", "143:RESCHEDULE"), false,
+		ProgressEntry{Status: progressFailed, Message: msgPodDeleted, ExitCode: ptr.To(int32(143)), Action: exitActionReschedule}),
+	Entry("is Preempted when the scheduler evicted its pod",
+		workflow.NodeFailed, "", reported("0", "143:RESCHEDULE"), true,
+		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(143)), Action: exitActionReschedule}),
+	Entry("runs while Argo runs it", workflow.NodeRunning, "", nil, false, ProgressEntry{Status: progressRunning}),
+)

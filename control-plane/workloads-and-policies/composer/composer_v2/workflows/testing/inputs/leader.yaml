@@ -1,10 +1,30 @@
 groups:
-- name: hil
-  leader: train
+- name: prepare
+  leader: prepare
   tasks:
-  - name: train
-    image: busybox:1.37
-    command: "true"
+  - image: busybox:1.37
+    command: ./prepare.sh
+    retry:
+      limit: 2
+- name: hil
+  dependsOn:
+  - prepare
+  leader: robot
+  tasks:
+  - name: robot
+    image: nvcr.io/nvidia/isaac-sim:4.5.0
+    command: ./run-robot.sh
+    successExitCodes:
+    - from: 5
+      to: 5
   - name: sim
+    image: nvcr.io/nvidia/isaac-sim:4.5.0
+    command: ./run-sim.sh
+    retry:
+      limit: 2
+      onExitCodes:
+      - from: 3
+        to: 4
+  - name: monitor
     image: busybox:1.37
-    command: "true"
+    command: ./monitor.sh

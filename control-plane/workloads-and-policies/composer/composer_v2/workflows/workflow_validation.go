@@ -162,11 +162,8 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, prof
 		taskNames.Add(name)
 	}
 
-	if leader := group.Leader.Get(); leader != nil {
-		if !taskNames.Has(*leader) {
-			return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
-		}
-		return badRequest(location + ": leader is not supported yet")
+	if leader := group.Leader.Get(); leader != nil && !taskNames.Has(*leader) {
+		return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
 	}
 	if group.SynchronizedStart.Get() != nil {
 		return badRequest(location + ": synchronizedStart is not supported yet")
@@ -206,9 +203,14 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
 	}
-	// A group of several tasks will restart as a whole, which isn't supported yet, so its tasks can't retry.
+	// A group of several tasks will restart as a whole, which isn't supported yet, so only the leader's other tasks can
+	// retry, each in its own container.
 	if retry := task.GetRetry(); len(group.Tasks) > 1 && (retry.GetLimit() > 0 || len(retry.OnExitCodes) > 0) {
-		return badRequest(location + ": retry is not supported yet in a group of several tasks")
+		if leader := convutils.Deref(group.Leader.Get(), ""); leader == "" {
+			return badRequest(location + ": retry is not supported yet in a group of several tasks without a leader")
+		} else if leader == taskName(group, task) {
+			return badRequest(location + ": retry is not supported yet for the leader of a group of several tasks")
+		}
 	}
 	if err := validateExitCodes(location, task); err != nil {
 		return err

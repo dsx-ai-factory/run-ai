@@ -83,6 +83,13 @@ const exitCodeParameter = "runai-exit-code"
 // so the exit code is all that tells why.
 const msgRescheduled = "Rescheduled: the command exited with code %d."
 
+// The messages of a task of a group with a leader other than the leader, which ended without its command ending on its
+// own.
+const (
+	msgStoppedByLeader = "Stopped when the leader ended."
+	msgPodDeleted      = "The pod was deleted before it ended."
+)
+
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
 const argoMainContainerPrefix = "main: "
@@ -337,12 +344,32 @@ func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
 	entry.Status = progressStatus(node.Phase)
 	entry.Message = nodeMessage(node)
+	if template := b.templates[node.TemplateName]; template != nil && ptr.Deref(template.Daemon, false) {
+		setLeaderFollowerStatus(&entry, node)
+	}
 	if eviction, evicted := b.evictions[nodeId]; evicted && entry.Status == progressFailed {
 		entry.Status, entry.Message = progressPreempted, eviction
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)
 	b.entries = append(b.entries, entry)
+}
+
+// setLeaderFollowerStatus sets the status of a task of a group with a leader other than the leader, which Argo runs as a
+// daemon. Argo ends a daemon as Succeeded only when it stops it, once the leader ended, and as Failed or Error when it
+// ends on its own, even when its command succeeded, or when its pod is deleted. Its status then comes from the action
+// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container.
+func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
+	switch {
+	case node.Phase == workflow.NodeSucceeded:
+		// The command didn't end on its own, and Argo records no exit code of a daemon that it stopped.
+		entry.Message, entry.ExitCode, entry.Action = msgStoppedByLeader, nil, ""
+	case node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError:
+	case entry.Action == exitActionComplete:
+		entry.Status, entry.Message = progressCompleted, ""
+	case entry.Action == exitActionReschedule:
+		entry.Message = msgPodDeleted
+	}
 }
 
 // nodeMessage is the message of a node's entries. Every entry of a task's pod gets the message of its rescheduling, since

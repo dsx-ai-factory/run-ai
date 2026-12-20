@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -81,6 +82,8 @@ func TestRun(t *testing.T) {
 		{name: "option without a value", args: []string{"--exit-markers-dir"}, code: 1, text: "requires a value"},
 		{name: "reversed exit code range", args: []string{"--complete", "3-1", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
+		{name: "negative retries", args: []string{"--retries", "-1", "--", "true"}, code: 1, text: "invalid number of retries"},
+		{name: "retries that aren't a number", args: []string{"--retries", "two", "--", "true"}, code: 1, text: "invalid number of retries"},
 		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
 		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
@@ -139,11 +142,49 @@ func TestResult(t *testing.T) {
 	}
 }
 
+// TestRetriesInPlace checks the task that the wrapper retries itself: it runs the command again in the same process
+// tree on each exit code that retries the task, up to its retries, and then fails the task.
+func TestRetriesInPlace(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		retries string
+		// succeedOnRun is the run on which the command exits with 0, while it exits with exitCode before it.
+		succeedOnRun int
+		exitCode     int
+		code         int
+		result       string
+		runs         int
+		text         string
+	}{
+		{name: "runs the command again until it succeeds", retries: "2", succeedOnRun: 3, exitCode: 5, result: "0:COMPLETE", runs: 3, text: "exited with code 5, so it runs again (retry 2 of 2)"},
+		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3, text: "exited with code 5, and ran out of retries"},
+		{name: "fails the task without retries", retries: "0", exitCode: 5, code: 5, result: "5:FAIL", runs: 1},
+		{name: "doesn't run the command again on a failure", retries: "2", exitCode: 4, code: 4, result: "4:FAIL", runs: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := t.TempDir()
+			runsFile := filepath.Join(t.TempDir(), "runs")
+			script := fmt.Sprintf(`echo run >> "$1"; [ "$(wc -l < "$1")" -eq %d ] && exit 0; exit %d`, tc.succeedOnRun, tc.exitCode)
+			output, err := wrapperCommand("--exit-markers-dir", directory, "--reschedule", "5", "--retries", tc.retries,
+				"--", "/bin/sh", "-c", script, "sh", runsFile).CombinedOutput()
+			if code := exitCode(t, err); code != tc.code || !strings.Contains(string(output), tc.text) {
+				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
+			}
+			checkMarkers(t, directory, tc.result, true)
+			runs, err := os.ReadFile(runsFile)
+			if err != nil || strings.Count(string(runs), "run\n") != tc.runs {
+				t.Fatalf("runs=%q, err=%v, want %d runs", runs, err, tc.runs)
+			}
+		})
+	}
+}
+
 // TestSignals sends signals to the wrapper's process group, as Argo's emissary does, and checks that the wrapper
 // forwards them to the command, which has a group of its own, and reschedules the task on the stop signal.
 func TestSignals(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
+		options        []string
 		signal         syscall.Signal
 		trap           string
 		output         string
@@ -152,10 +193,20 @@ func TestSignals(t *testing.T) {
 	}{
 		{name: "stop signal reschedules", signal: syscall.SIGTERM, trap: "trap 'echo stopped; exit 3' TERM", output: "stopped\n", result: "3:RESCHEDULE"},
 		{name: "other signals are forwarded", signal: syscall.SIGUSR1, trap: "trap 'echo forwarded; exit 0' USR1", output: "forwarded\n", result: "0:COMPLETE", dontReschedule: true},
+		{
+			name:           "stop signal doesn't run the command again when the wrapper retries the task",
+			options:        []string{"--reschedule", "3", "--retries", "2"},
+			signal:         syscall.SIGTERM,
+			trap:           "trap 'echo stopped; exit 3' TERM",
+			output:         "stopped\n",
+			result:         "3:RESCHEDULE",
+			dontReschedule: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			directory := t.TempDir()
-			command := wrapperCommand("--exit-markers-dir", directory, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")
+			args := append([]string{"--exit-markers-dir", directory}, tc.options...)
+			command := wrapperCommand(append(args, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")...)
 			stdout, err := command.StdoutPipe()
 			if err != nil {
 				t.Fatal(err)

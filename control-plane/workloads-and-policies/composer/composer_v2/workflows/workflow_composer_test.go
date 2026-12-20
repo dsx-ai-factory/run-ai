@@ -131,6 +131,10 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "exit-codes",
 			expectedFname: "exit-codes",
 		}),
+		Entry("a leader, whose group's other tasks are daemons that the wrapper retries, and the leader of a single task", composerTest{
+			specFname:     "leader",
+			expectedFname: "leader",
+		}),
 	)
 
 	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
@@ -228,10 +232,6 @@ var _ = Describe("workflow composer", func() {
 		Entry("a leader that isn't a task of the group",
 			"unknown-leader",
 			"group 'hil': leader 'boss' is not a task of the group",
-		),
-		Entry("a leader, which isn't supported yet",
-			"leader",
-			"group 'hil': leader is not supported yet",
 		),
 		Entry("a synchronized start, which isn't supported yet",
 			"synchronized-start",
@@ -462,9 +462,13 @@ var _ = Describe("workflow composer", func() {
 			"overlapping-exit-codes",
 			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
 		),
-		Entry("a retry of a task in a group of several tasks",
+		Entry("a retry of a task in a group of several tasks without a leader",
 			"retry-in-group",
-			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks",
+			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks without a leader",
+		),
+		Entry("a retry of the leader of a group of several tasks",
+			"retry-of-leader",
+			"group 'hil', task 'robot': retry is not supported yet for the leader of a group of several tasks",
 		),
 	)
 })
