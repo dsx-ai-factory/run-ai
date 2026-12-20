@@ -1,10 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-GINKGO_PROCS?=4
-GINKGO_COMPILERS?=4
-GINKGO_TIMEOUT?=9m
-
 include ../../build/makefile/control-plane.mk
 include ../../build/makefile/index.mk
 
@@ -21,14 +17,20 @@ SHARED_PACKAGES_PATH=pkg
 OPENAPI_CLIENT_NAME_GO=client
 SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
-GINKGO_COMMAND+=--skip-package=integration-tests
+GO_TEST_PACKAGES=./pkg/... ./internal/... ./cmd/...
+
+BUILD_FLAGS=use_mocks:false
 
 ##@ Basic Commands
 
-test: build test-ginkgo integration-tests ## Run unit tests + integration tests.
+test: build test-go integration-tests ## Run unit tests + integration tests.
 .PHONY: test
 
-build-integration-tests: build build-integration-tests-generic
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
+build-integration-tests: openapi-build build-go-integration build-integration-tests-generic
 	docker compose --profile tests -f ./integration-tests/docker-compose.yaml build
 
 integration-tests: build-integration-tests ## Build and run the docker-compose environment and the integration tests.

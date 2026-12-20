@@ -6,17 +6,23 @@
 package runaistatus
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	podphase "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/pod"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	statuscontract "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/status/contract"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // ComputeWorkflowStatus derives the Run:ai (phase, phaseMessage) of a Run:ai workflow from its Workflow, its pods and
@@ -70,8 +76,8 @@ func ComputeWorkflowStatus(wf *workflow.Workflow, pods []corev1.Pod,
 // workflowRunningStatus derives the phase of a Workflow that Argo runs. Once a task has started, the workflow is
 // Running until it ends, even while its next tasks start or wait, so that its phase and the time in it won't change on
 // every task. Before that, its first pods decide. Only the pod of a task counts as running, so that the pod of a
-// resource task, which creates a group's PodGroup, won't make the workflow Running, while any pod counts as starting
-// or waiting, so that a resource task's pod that waits isn't hidden.
+// resource task, which creates a group's PodGroup or Service, won't make the workflow Running, while any pod counts as
+// starting or waiting, so that a resource task's pod that waits isn't hidden.
 func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.ExternalWorkloadPhase, string) {
 	switch {
 	// a task's pod can be ready a moment before Argo moves the task past Pending
@@ -88,40 +94,168 @@ func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.E
 
 const (
 	msgWorkflowTaskFailed = "Task %s failed: %s"
+	// msgWorkflowTaskOutOfRetries is the message of a task whose last attempt ended as Error, which Argo retries.
+	msgWorkflowTaskOutOfRetries = "Task %s ran out of retries: %s"
+	// msgCommandExited replaces Argo's message of an attempt that the wrapper rescheduled, which is the failure of
+	// Argo's wait container on the missing dont-reschedule. The wrapper reschedules a command that a stop signal ended
+	// as well, so the exit code is all that tells why.
+	msgCommandExited     = "the command exited with code %d."
+	msgGroupObjectExists = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
+		"in the project, since the PodGroup and the Service of a group of several tasks are named " +
+		"<workflow>-<group>. Rename the group or the workflow."
+	msgGroupObjectFailed = "Group %s can't start: creating its %s failed: %s"
 	// argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of
 	// Argo's containers, such as wait, start with their names.
 	argoMainContainerPrefix = "main: "
+	// kubectlAlreadyExists is in kubectl's error when the object that a resource task creates exists.
+	kubectlAlreadyExists = "(AlreadyExists)"
+	// exitCodeParameter is the task's output in which the wrapper reports the exit code of the task's command and its
+	// action, such as "6:RESCHEDULE".
+	exitCodeParameter    = "runai-exit-code"
+	exitActionReschedule = "RESCHEDULE"
 )
 
-var argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+var (
+	argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
+	// kubectlCreateError matches kubectl's error in a resource task's message, after the manifest's path that Argo
+	// gave it.
+	kubectlCreateError = regexp.MustCompile(`error when creating "[^"]*": (.*)$`)
+)
+
+// groupObjectTasks are the prefixes of the templates of the resource tasks that Run:ai adds to a workflow, which create
+// the PodGroup and the Service of a group of several tasks, and are named after the group. They're matched by their
+// templates rather than by their names, since a workflow that was submitted before these names were reserved may have
+// a task of such a name.
+var groupObjectTasks = []struct{ prefix, kind string }{
+	{prefix: "runai-podgroup-", kind: "PodGroup"},
+	{prefix: "runai-service-", kind: "Service"},
+}
 
 // workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
-// which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
-// task's container, which the user never named. When there is no such attempt, for example when Argo compressed the
-// nodes, it returns Argo's message.
+// which is the message of the Workflow's main DAG and not of the task that failed. An attempt that Argo retried doesn't
+// count, since the workflow didn't fail because of it. It names the task in place of the task's container, which the
+// user never named. When there is no such attempt, for example when Argo compressed the nodes, it returns Argo's
+// message.
 func workflowFailureMessage(wf *workflow.Workflow) string {
 	// Argo calls each part of the Workflow's run a node: a node of type Pod is an attempt of a task, while the other
-	// nodes are the DAGs and the retries that hold the attempts.
+	// nodes are the DAGs and the retries that hold the attempts. The attempt of a group of several tasks is a DAG,
+	// which is the boundary of the nodes of its tasks.
+	retried, lastAttempts := retryAttempts(wf.Status.Nodes)
+	firstId := ""
 	var first *workflow.NodeStatus
-	for _, node := range wf.Status.Nodes {
-		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) {
+	for id, node := range wf.Status.Nodes {
+		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) ||
+			retried.Has(id) || retried.Has(node.BoundaryID) {
 			continue
 		}
 		if first == nil || node.FinishedAt.Before(&first.FinishedAt) ||
 			(node.FinishedAt.Equal(&first.FinishedAt) && node.Name < first.Name) {
-			first = &node
+			firstId, first = id, &node
 		}
 	}
-
-	if first == nil || first.Message == "" {
+	if first == nil {
 		return wf.Status.Message
 	}
-	message := strings.TrimPrefix(first.Message, argoMainContainerPrefix)
+
+	message := attemptFailureMessage(wf, firstId, *first)
+	if message == "" {
+		return wf.Status.Message
+	}
 	task := workflowTaskPath(wf.Name, first.Name)
 	if task == "" {
 		return message
 	}
+	if groupMessage, found := groupObjectFailureMessage(wf.Name, first.TemplateName, message); found {
+		return groupMessage
+	}
+	if first.Phase == workflow.NodeError && (lastAttempts.Has(firstId) || lastAttempts.Has(first.BoundaryID)) {
+		return fmt.Sprintf(msgWorkflowTaskOutOfRetries, task, message)
+	}
 	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
+}
+
+// retryAttempts returns the attempts of the Workflow's Retry nodes, split into those that Argo retried and the last
+// ones. Argo starts an attempt only after the previous one ended, so each attempt of a Retry node but its last was
+// retried.
+func retryAttempts(nodes workflow.Nodes) (retried, last datastructs.Set[string]) {
+	retried, last = datastructs.NewSet[string](), datastructs.NewSet[string]()
+	for _, node := range nodes {
+		if node.Type != workflow.NodeTypeRetry || len(node.Children) == 0 {
+			continue
+		}
+		retried.Add(node.Children[:len(node.Children)-1]...)
+		last.Add(node.Children[len(node.Children)-1])
+	}
+	return retried, last
+}
+
+// attemptFailureMessage returns why an attempt failed: the scheduler's message when the scheduler evicted the
+// attempt's pod, the exit code of the attempt's command when the wrapper rescheduled it, or else Argo's message.
+func attemptFailureMessage(wf *workflow.Workflow, id string, node workflow.NodeStatus) string {
+	if eviction, evicted := WorkflowEvictions(wf)[id]; evicted {
+		return eviction
+	}
+	if code, rescheduled := rescheduledExitCode(node); rescheduled {
+		return fmt.Sprintf(msgCommandExited, code)
+	}
+	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
+}
+
+// WorkflowEvictions returns the scheduler's messages of the Workflow's pods that the scheduler evicted, by their Argo
+// node IDs. An annotation that isn't a JSON object, which only a manual edit can make, is logged and taken as empty.
+func WorkflowEvictions(wf metav1.Object) map[string]string {
+	evictions := map[string]string{}
+	recorded := wf.GetAnnotations()[commonconstants.WorkflowEvictionsAnnotation]
+	if recorded == "" {
+		return evictions
+	}
+	if err := json.Unmarshal([]byte(recorded), &evictions); err != nil {
+		log.Warn().Msgf("runaistatus: ignoring the evictions of workflow <%s/%s>, which aren't a JSON object: %s",
+			wf.GetNamespace(), wf.GetName(), err.Error())
+		return map[string]string{}
+	}
+	// JSON's null unmarshals as a nil map, which the caller can't add to
+	if evictions == nil {
+		return map[string]string{}
+	}
+	return evictions
+}
+
+// rescheduledExitCode returns the exit code of the attempt's command when the wrapper reported its action as
+// RESCHEDULE.
+func rescheduledExitCode(node workflow.NodeStatus) (int64, bool) {
+	if node.Outputs == nil {
+		return 0, false
+	}
+	for _, parameter := range node.Outputs.Parameters {
+		if parameter.Name != exitCodeParameter {
+			continue
+		}
+		code, action, _ := strings.Cut(parameter.Value, ":")
+		parsed, err := strconv.ParseInt(code, 10, 32)
+		return parsed, err == nil && action == exitActionReschedule
+	}
+	return 0, false
+}
+
+// groupObjectFailureMessage explains the failure of a resource task that creates a group's PodGroup or Service in terms
+// of the group, since the user never named the task. When the object exists, it's most likely the object of a group of
+// another workflow, whose name and group's name, joined by '-', are the same.
+func groupObjectFailureMessage(workflowName, template, message string) (string, bool) {
+	for _, object := range groupObjectTasks {
+		group, found := strings.CutPrefix(template, object.prefix)
+		if !found {
+			continue
+		}
+		if strings.Contains(message, kubectlAlreadyExists) {
+			return fmt.Sprintf(msgGroupObjectExists, group, object.kind, workflowName+"-"+group), true
+		}
+		if match := kubectlCreateError.FindStringSubmatch(message); match != nil {
+			message = match[1]
+		}
+		return fmt.Sprintf(msgGroupObjectFailed, group, object.kind, message), true
+	}
+	return "", false
 }
 
 // workflowTaskPath turns Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), into group/task, where a
@@ -169,18 +303,24 @@ func anyPodUnschedulable(pods []corev1.Pod) bool {
 	return false
 }
 
-// anyTaskStarted reports whether an attempt has started. Argo moves an attempt past Pending once its pod runs, while
-// its startedAt is the time that Argo created the pod. The resource tasks that gang scheduling will add run in pods
-// too, so their nodes will have to be left out here.
+// anyTaskStarted reports whether an attempt of a task has started. Argo moves an attempt past Pending once its pod
+// runs, while its startedAt is the time that Argo created the pod. The resource tasks that create the PodGroup and the
+// Service of a group run in pods too, but their templates aren't a task's, so their nodes don't count.
 func anyTaskStarted(wf *workflow.Workflow) bool {
-	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started. The compressed
-	// nodes will be decoded later, for the workflow's progress, and for now they only keep the workflow Running rather
-	// than Creating.
+	// Argo compresses the nodes only once the status passes 1 MB, long after the first task started, so the compressed
+	// nodes keep the workflow Running rather than Creating without decoding them.
 	if wf.Status.CompressedNodes != "" {
 		return true
 	}
+	tasksTemplates := datastructs.NewSet[string]()
+	for i := range wf.Spec.Templates {
+		if wf.Spec.Templates[i].Metadata.Labels[constants.WorkflowTaskLabelKey] != "" {
+			tasksTemplates.Add(wf.Spec.Templates[i].Name)
+		}
+	}
 	for _, node := range wf.Status.Nodes {
-		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending {
+		if node.Type == workflow.NodeTypePod && node.Phase != "" && node.Phase != workflow.NodePending &&
+			tasksTemplates.Has(node.TemplateName) {
 			return true
 		}
 	}

@@ -20,12 +20,19 @@ import (
 	"github.com/google/uuid"
 )
 
+type NodeNumaDao struct {
+}
+
+func NewNodeNumaDao() *NodeNumaDao {
+	return &NodeNumaDao{}
+}
+
 type NodeNumaSnapshot struct {
 	NodeName  string
 	NumaNodes []models.NodeNuma
 }
 
-func GetNumaNodes(ctx context.Context, tenantId int32, nodeId uuid.UUID) ([]models.NodeNuma, *api.Error) {
+func (d *NodeNumaDao) GetNumaNodes(ctx context.Context, tenantId int32, nodeId uuid.UUID) ([]models.NodeNuma, *api.Error) {
 	numaNodes := []models.NodeNuma{}
 	err := runaidb.DB().WithContext(ctx).
 		Where("tenant_id = ?", tenantId).
@@ -42,7 +49,7 @@ func GetNumaNodes(ctx context.Context, tenantId int32, nodeId uuid.UUID) ([]mode
 	return numaNodes, nil
 }
 
-func SyncNumaNodes(
+func (d *NodeNumaDao) SyncNumaNodes(
 	ctx context.Context,
 	snapshots []NodeNumaSnapshot,
 	tenantId int32,

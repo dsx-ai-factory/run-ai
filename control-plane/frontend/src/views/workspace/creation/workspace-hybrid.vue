@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="workspace-hybrid column items-center q-pt-md">
+  <compute-summary-layout class="workspace-hybrid" :spec="workspaceModel.spec" :project="selectedProject">
     <workload-form-wrapper
       ref="formWrapperRef"
       :greedy="triggerValidationOnStartUp"
@@ -69,8 +69,8 @@
           :policy="policy"
           :support-multi-fraction-gpu="supportMultiFractionGpu"
           :cluster-id="workspaceModel.clusterId"
+          :project-id="workspaceModel.projectId?.toString()"
           :support-tolerations="supportTolerations"
-          section-sub-title="Set the resources for your workload"
           @load-section-templates="displayComputesList"
           @update="workspaceModel.spec = $event"
           @reset="resetComputeToDefault"
@@ -116,10 +116,11 @@
       @select-multiple="handleMultiSelection"
       @create-new="onCreateNew"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
@@ -190,6 +191,7 @@ import type { Project } from "@/swagger-models/org-unit-service-client";
 const WorkspaceHybrid = defineComponent({
   name: "workspace-hybrid",
   components: {
+    ComputeSummaryLayout,
     WorkloadCreationDrawer,
     HybridEnvironmentSection,
     HybridComputeResourceSection,
@@ -315,13 +317,18 @@ const WorkspaceHybrid = defineComponent({
         templateId?.toString(),
       );
 
-    await Promise.all([
-      this.loadSourceValueOptions(true, this.workspaceModel.projectId),
-      this.loadSecrets(),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.workspaceModel.clusterId),
-      this.loadProjectById(this.workspaceModel.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSourceValueOptions(true, this.workspaceModel.projectId),
+        this.loadSecrets(),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.workspaceModel.clusterId),
+        this.loadProjectById(this.workspaceModel.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     if (this.supportPriorityClass) {
       const defaultPriority = await this.loadDefaultWorkloadPriority(EWorkloadName.Workspace);
@@ -391,7 +398,7 @@ const WorkspaceHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.workspaceModel.spec?.backoffLimit)
           ? this.workspaceModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.workspaceModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.workspaceModel.spec?.terminationGracePeriodSeconds ?? null,
         priorityClass: this.workspaceModel.spec?.priorityClass || null,
         preemptibility: this.workspaceModel.spec?.preemptibility || null,
       };

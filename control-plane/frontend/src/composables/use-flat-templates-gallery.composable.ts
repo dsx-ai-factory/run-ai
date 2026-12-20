@@ -66,15 +66,19 @@ export function useFlatTemplatesGallery() {
     listQuery.value = newQuery;
   };
 
-  const list = async (workloadType: WorkloadType, projectId: string, applyOffset = false, amountRequired?: number) => {
+  const list = async (
+    workloadType: WorkloadType,
+    projectId: string,
+    applyOffset = false,
+    amountRequired?: number,
+    isCurrent: () => boolean = () => true,
+  ) => {
     const filterBy = `${listBaseFilterBy[workloadType]},projectId==${projectId}`;
 
     if (!applyOffset) {
-      totalCount.value = await workloadTemplateService.templatesCount(
-        [filterBy],
-        listQuery.value.search?.toString(),
-        true,
-      );
+      const count = await workloadTemplateService.templatesCount([filterBy], listQuery.value.search?.toString(), true);
+      if (!isCurrent()) return;
+      totalCount.value = count;
     }
 
     // this logic is mostly due to issues caused by the emptyCard we add to the list
@@ -100,6 +104,8 @@ export function useFlatTemplatesGallery() {
       true,
       projectId,
     );
+
+    if (!isCurrent()) return;
 
     if (applyOffset) {
       setTemplates([...templates.value, ...(response.entries || [])]);

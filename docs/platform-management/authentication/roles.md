@@ -103,6 +103,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -195,6 +196,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -240,6 +242,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -285,6 +288,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -330,6 +334,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -375,6 +380,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -420,6 +426,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -465,6 +472,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -510,6 +518,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -555,6 +564,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -600,6 +610,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -645,6 +656,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -690,6 +702,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -735,6 +748,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -780,6 +794,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -825,6 +840,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -870,6 +886,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -915,6 +932,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -960,6 +978,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 

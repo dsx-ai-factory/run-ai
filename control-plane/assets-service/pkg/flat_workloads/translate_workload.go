@@ -39,6 +39,7 @@ var securityFields = jsonutils.NewJsonCracker(workloadsService.WorkspaceSpecSpec
 
 var (
 	workloadCracker            = jsonutils.NewJsonCracker(workloadsService.SupersetSpec{})
+	workloadGpuTypeField       = workloadCracker.NameOf(&workloadCracker.Struct().GpuType)
 	workloadComputeField       = workloadCracker.NameOf(&workloadCracker.Struct().Compute)
 	workloadStorageField       = workloadCracker.NameOf(&workloadCracker.Struct().Storage)
 	workloadSecurityField      = workloadCracker.NameOf(&workloadCracker.Struct().Security)
@@ -376,6 +377,9 @@ func NewPayloadMap(ctx context.Context, specificRunParams *api.SpecificRunParams
 }
 
 func RearrangePayload(payloadMap map[string]interface{}) {
+	// GPU model placement lives on the workload or replica alongside its compute resources.
+	moveFieldsByName(convutils.MapMe(payloadMap[workloadComputeField]), payloadMap, []string{workloadGpuTypeField}, false)
+
 	//
 	//   move all the security fields which we loaded from the environment asset to the security section
 	//

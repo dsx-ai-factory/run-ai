@@ -89,6 +89,7 @@ export interface INimInferenceSubmitFormFeatures {
 
 export interface INimInferenceSubmitFormUIState {
   isDrawerOpen: boolean;
+  applyingSelection?: boolean;
   drawerDataEntity: WorkloadCreationDrawerEntities | null;
   recentlyCreatedEntityId?: string | null;
   submitting: boolean;

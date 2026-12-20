@@ -31,7 +31,7 @@ type NimServiceRules struct {
 	ImagePullPolicy      NullableImagePullPolicyRules            `json:"imagePullPolicy,omitempty"`
 	ImagePullSecrets     NullableImagePullSecretsRules           `json:"imagePullSecrets,omitempty"`
 	Labels               NullableInstancesRules                  `json:"labels,omitempty"`
-	LoadAwareRouting     NullableBooleanRules                    `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting     NullableLoadAwareRoutingRules           `json:"loadAwareRouting,omitempty"`
 	ModelStore           NullableNimServiceRulesAllOfModelStore  `json:"modelStore,omitempty"`
 	MultiNode            NullableNimServiceMultiNodeRules        `json:"multiNode,omitempty"`
 	NgcAuthSecret        NullableStringRules                     `json:"ngcAuthSecret,omitempty"`
@@ -450,9 +450,9 @@ func (o *NimServiceRules) UnsetLabels() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NimServiceRules) GetLoadAwareRouting() BooleanRules {
+func (o *NimServiceRules) GetLoadAwareRouting() LoadAwareRoutingRules {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret BooleanRules
+		var ret LoadAwareRoutingRules
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -461,7 +461,7 @@ func (o *NimServiceRules) GetLoadAwareRouting() BooleanRules {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NimServiceRules) GetLoadAwareRoutingOk() (*BooleanRules, bool) {
+func (o *NimServiceRules) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -477,8 +477,8 @@ func (o *NimServiceRules) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBooleanRules and assigns it to the LoadAwareRouting field.
-func (o *NimServiceRules) SetLoadAwareRouting(v BooleanRules) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRoutingRules and assigns it to the LoadAwareRouting field.
+func (o *NimServiceRules) SetLoadAwareRouting(v LoadAwareRoutingRules) {
 	o.LoadAwareRouting.Set(&v)
 }
 

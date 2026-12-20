@@ -21,14 +21,18 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/metrics_exporter/pkg/event_handlers"
 )
 
+type GPUResolver interface {
+	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
+}
+
 type PodReconciler struct {
 	client        client.Client
 	eventHandlers []event_handlers.EventHandler
 }
 
-func NewPodReconciler(client client.Client) *PodReconciler {
+func NewPodReconciler(client client.Client, gpuResolver GPUResolver) *PodReconciler {
 	eventHandlers := []event_handlers.EventHandler{
-		event_handlers.NewPodGpuInfoEventHandler(client),
+		event_handlers.NewPodGpuInfoEventHandler(client, gpuResolver),
 	}
 
 	return &PodReconciler{

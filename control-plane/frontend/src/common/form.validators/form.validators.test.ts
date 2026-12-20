@@ -312,7 +312,15 @@ describe("isValidRunaiAppNameFormat", () => {
 
 describe("nimModelNameValidator", () => {
   it("should return true for valid model names", () => {
-    const validNames = ["model123", "model_123", "model-123", "model.123", "Model-Name/Path", "path/to.model"];
+    const validNames = [
+      "model123",
+      "model_123",
+      "model-123",
+      "model.123",
+      "Model-Name/Path",
+      "path/to.model",
+      "meta/llama:1.2-rc_1",
+    ];
 
     validNames.forEach((name) => {
       expect(nimModelNameValidator(name)).toBe(true);
@@ -328,6 +336,8 @@ describe("nimModelNameValidator", () => {
       "model!name", // contains special character !
       "model%name", // contains special character %
       "model^name", // contains special character ^
+      "meta/llama:",
+      "meta/llama:tag/extra",
       "", // empty string
       " model123", // leading space
       "model123 ", // trailing space

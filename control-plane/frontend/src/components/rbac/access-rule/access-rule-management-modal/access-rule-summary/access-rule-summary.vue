@@ -31,10 +31,8 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 import type { EAccessRuleModalPage } from "@/models/access-rule.model";
-import { ALL_AUTHENTICATED_USERS_LABEL } from "@/models/access-rule.model";
 import { accessRuleUtil } from "@/utils/rbac.util/access-rule.util";
 import type { AccessRule } from "@/swagger-models/authorization-client";
-import { SubjectTypeExtended } from "@/swagger-models/authorization-client";
 import { RunaiEllipsisTextWithTooltip } from "@/components/common/runai-ellipsis-text-with-tooltip";
 
 export default defineComponent({
@@ -60,17 +58,7 @@ export default defineComponent({
         : this.accessRule.scopeType;
     },
     formattedSubject(): string {
-      switch (this.accessRule.subjectType) {
-        case SubjectTypeExtended.AllAuthenticatedUsers:
-          return ALL_AUTHENTICATED_USERS_LABEL;
-        case SubjectTypeExtended.Group:
-          return `Group - ${this.accessRule.subjectId}`;
-        case SubjectTypeExtended.ServiceAccount:
-        case SubjectTypeExtended.App:
-          return `Service account - ${this.accessRule.subjectId}`;
-        default:
-          return this.accessRule.subjectId;
-      }
+      return accessRuleUtil.formatSubject(this.accessRule);
     },
   },
 });

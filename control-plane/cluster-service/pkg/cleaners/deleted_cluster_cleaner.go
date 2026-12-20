@@ -10,24 +10,26 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	cluster_delete "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
 type ClusterCleaner struct {
+	pendingDeletionClustersGetter   PendingDeletionClustersGetter
 	clusterDeleter                  cluster_delete.ClusterDeleter
 	maxWaitForClusterGracefulDelete time.Duration
 	runDuration                     time.Duration
 }
 
 func NewClusterCleaner(
+	pendingDeletionClustersGetter PendingDeletionClustersGetter,
 	clusterDeleter cluster_delete.ClusterDeleter,
 	maxWaitForClusterGracefulDelete time.Duration,
 	runDuration time.Duration,
 ) *ClusterCleaner {
 	return &ClusterCleaner{
+		pendingDeletionClustersGetter:   pendingDeletionClustersGetter,
 		clusterDeleter:                  clusterDeleter,
 		maxWaitForClusterGracefulDelete: maxWaitForClusterGracefulDelete,
 		runDuration:                     runDuration,
@@ -59,7 +61,7 @@ func (c *ClusterCleaner) pendingDeletionWorker(ctx context.Context) {
 }
 
 func (c *ClusterCleaner) handlePendingDeletionClusters(ctx context.Context) error {
-	clusters, error := dao.GetPendingDeletionClusters(ctx)
+	clusters, error := c.pendingDeletionClustersGetter.GetPendingDeletionClusters(ctx)
 	if error != nil {
 		return fmt.Errorf("failed to get pending deletion clusters: %s", error.Message)
 	}

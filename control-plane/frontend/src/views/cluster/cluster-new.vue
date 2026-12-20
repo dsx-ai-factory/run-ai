@@ -15,6 +15,7 @@
             :cluster-form-model="clusterFormModel"
             :versions="sortedVersions"
             :is-higher-cluster-version="isHigherClusterVersion"
+            :install-variant="installVariant"
             @update-form-model="onUpdateCreationFormModel"
           ></cluster-creation-step>
         </runai-form-wrapper>
@@ -29,7 +30,8 @@
           :created-cluster="createdCluster"
           :versions-map="operatorVersionsMap"
           :is-higher-cluster-version="isHigherClusterVersion"
-          :preloaded-instructions="installationInstructions"
+          :install-variant="installVariant"
+          :preloaded-info="installationInfo"
         ></cluster-installation-step>
       </div>
     </div>
@@ -49,14 +51,29 @@
           label="Back"
           class="q-mr-md"
         />
-        <runai-btn aid="leave-btn" @click="leave" color="primary" label="Done" />
+        <runai-btn
+          v-else
+          flat
+          @click="cancelCreation"
+          :loading="cancelling"
+          aid="cancel-btn"
+          color="primary"
+          label="Cancel"
+          class="q-mr-md"
+        />
+        <runai-btn aid="leave-btn" @click="leave" :disable="cancelling" color="primary" label="Done" />
       </div>
     </template>
   </runai-wizard-layout>
 </template>
 
 <script lang="ts">
-import { clusterNewInstallerThreshold, EClusterLocations, type IClusterInstalltionModel } from "@/models/cluster.model";
+import {
+  clusterNewInstallerThreshold,
+  type EClusterInstallVariant,
+  EClusterLocations,
+  type IClusterInstalltionModel,
+} from "@/models/cluster.model";
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useClusterStore } from "@/stores/cluster.store";
@@ -73,19 +90,38 @@ import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { clusterUtil } from "@/utils/cluster.util";
+import {
+  getDefaultInstallationType,
+  getInstallVariant,
+  getSavedInstallationType,
+  resolveInstallationClusterUrl,
+  saveInstallationType,
+} from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { defineComponent } from "vue";
 import { getVersionWithoutPatch } from "@/utils/version.util/version.util";
-import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
+import {
+  ClusterState,
+  type ClusterInstallationInfoResponse,
+  type ClusterInstallationTypeEnum,
+  type ClustersMinimalData,
+  type DisplayedCluster,
+} from "@/swagger-models/cluster-service-client";
 import DOCS from "@/constants/docs";
+
+function isNeverConnected(cluster: DisplayedCluster): boolean {
+  if (cluster.lastLiveness) return false;
+  return !cluster.status?.state || cluster.status.state === ClusterState.WaitingToConnect;
+}
 
 export default defineComponent({
   components: { ClusterCreationStep, ClusterInstallationStep, RunaiFormWrapper, RunaiWizardLayout, RunaiBtn },
   data() {
     return {
       loading: false,
+      cancelling: false,
       clusterCreationStepLoading: false,
       appStore: useAppStore(),
       clusterStore: useClusterStore(),
@@ -104,7 +140,7 @@ export default defineComponent({
         },
       } as IClusterInstalltionModel,
       operatorVersionsMap: null as Record<string, string> | null,
-      installationInstructions: undefined as string | undefined,
+      installationInfo: undefined as ClusterInstallationInfoResponse | undefined,
     };
   },
   async created() {
@@ -141,6 +177,13 @@ export default defineComponent({
     isHigherClusterVersion(): boolean {
       if (!this.clusterFormModel.version) return false;
       return isNewerVersion(this.clusterFormModel.version, clusterNewInstallerThreshold);
+    },
+    installVariant(): EClusterInstallVariant {
+      return getInstallVariant(
+        this.clusterFormModel.version,
+        this.clusterFormModel.installationType,
+        this.isMultiTenant,
+      );
     },
   },
   methods: {
@@ -179,13 +222,22 @@ export default defineComponent({
       this.clusterFormModel.prerequisites.location = isSameAsControlPlane
         ? EClusterLocations.CONTROL_PLANE
         : EClusterLocations.REMOTE;
+      this.setDefaultInstallationType(getSavedInstallationType(selectedCluster.uuid));
       this.isClusterEditMode = true;
+    },
+    setDefaultInstallationType(saved?: ClusterInstallationTypeEnum): void {
+      this.clusterFormModel.installationType = getDefaultInstallationType(
+        this.clusterFormModel.version,
+        this.isMultiTenant,
+        saved,
+      );
     },
     setClusterDataCreateMode(): void {
       this.clusterFormModel.version = this.sortedVersions[0];
       this.clusterFormModel.prerequisites.location = this.isMultiTenant
         ? EClusterLocations.REMOTE
         : EClusterLocations.CONTROL_PLANE;
+      this.setDefaultInstallationType();
     },
     async setOperatorVersionMap(): Promise<void> {
       try {
@@ -247,19 +299,43 @@ export default defineComponent({
       await this.createCluster();
     },
     async loadInstallationInstructions(): Promise<void> {
-      this.installationInstructions = undefined;
+      this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
-      if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
+      const installationType = this.clusterFormModel.installationType;
+      const clusterUrl = this.getInstallationClusterUrl();
+      const clusterUuid = this.createdCluster?.uuid;
+      if (!clusterUuid || !this.operatorVersionsMap || !version) return;
       try {
         const response = await clusterService.getClusterInstallationInfo(
-          this.createdCluster.uuid,
+          clusterUuid,
           String(this.operatorVersionsMap[version]),
-          this.clusterFormModel.prerequisites.clusterUrl,
+          clusterUrl,
+          installationType,
         );
-        this.installationInstructions = response?.data.installationStr;
+        // The request inputs changed while it was in flight: drop the stale response so the
+        // installation step loads instructions for the current ones.
+        if (
+          this.clusterFormModel.installationType !== installationType ||
+          this.clusterFormModel.version !== version ||
+          this.getInstallationClusterUrl() !== clusterUrl ||
+          this.createdCluster?.uuid !== clusterUuid
+        ) {
+          return;
+        }
+        this.installationInfo = response?.data;
+        if (installationType && this.installationInfo?.installationStr) {
+          saveInstallationType(clusterUuid, installationType);
+        }
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }
+    },
+    getInstallationClusterUrl(): string | undefined {
+      return resolveInstallationClusterUrl(
+        this.clusterFormModel.installationType,
+        this.clusterFormModel.prerequisites.clusterUrl,
+        this.createdCluster?.domain,
+      );
     },
     goBack(): void {
       this.currentStep = 1;
@@ -273,6 +349,34 @@ export default defineComponent({
         name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX,
         query: { createdEntityId: this.createdCluster?.uuid },
       });
+    },
+    async cancelCreation(): Promise<void> {
+      const clusterUuid = this.createdCluster?.uuid;
+      if (!clusterUuid) return;
+      try {
+        this.cancelling = true;
+        // The cluster may have connected while step 2 was open; deleting it then would orphan a live installation.
+        const cluster: DisplayedCluster = await clusterService.getClusterByUuid(clusterUuid);
+        if (!isNeverConnected(cluster)) {
+          this.$q.notify(
+            alertUtil.getError(`Cluster ${cluster.name} has already connected, so it was not deleted. Select Done.`),
+          );
+          return;
+        }
+        await this.clusterStore.deleteCluster(clusterUuid);
+        clusterUtil.removeSessionCreatedCluster(clusterUuid);
+        this.$router.push({ name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX });
+      } catch (error: unknown) {
+        if (error instanceof HttpErrorResponse) {
+          console.error(error.serialize());
+          this.$q.notify(alertUtil.getError(error.message));
+        } else {
+          console.error(error);
+          this.$q.notify(alertUtil.getError("Failed to delete cluster"));
+        }
+      } finally {
+        this.cancelling = false;
+      }
     },
     showHint(): void {
       this.displayFormHint = true;

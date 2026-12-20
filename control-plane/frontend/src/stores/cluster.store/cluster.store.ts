@@ -17,6 +17,7 @@ import { MIN_VERSION_BACKOFF_LIMIT } from "@/common/version.constant";
 import type { ClustersMinimalData, DisplayedCluster } from "@/swagger-models/cluster-service-client";
 import { storageUtil } from "@/utils/storage.util";
 import { CLUSTER_ID_FILTER } from "@/common/storage.constant";
+import { removeSavedInstallationType } from "@/utils/cluster-install.util";
 import { clusterApi } from "@/services/infra/client-apis/cluster-api/cluster-api";
 
 export const useClusterStore = defineStore("Cluster", {
@@ -139,8 +140,14 @@ export const useClusterStore = defineStore("Cluster", {
     },
     async deleteCluster(uuid: string): Promise<void> {
       await clusterService.remove(uuid);
+      removeSavedInstallationType(uuid);
       this.clusters = this.clusters.filter((cluster) => cluster.uuid !== uuid);
-      await useAuthStore().loadUserOrgUnits();
+      // The cluster is already deleted here, so a failed refresh must not reach callers as a failed delete.
+      try {
+        await useAuthStore().loadUserOrgUnits();
+      } catch (error: unknown) {
+        console.error("Cluster deleted, but refreshing the org units failed:", error);
+      }
     },
     async updateCluster(uuid: string, updatedCluster: DisplayedCluster): Promise<void> {
       await clusterService.update(uuid, updatedCluster);

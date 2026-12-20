@@ -43,6 +43,10 @@ global:
     serviceMonitorEnabled: false
   multiTenancy:
     enabled: false
+  networkPolicy:
+    ## @param global.networkPolicy.enabled Specifies whether NetworkPolicies should be created
+    ##
+    enabled: true
   ingress:
     enabled: true
     # Ingress controller class. Supported: nginx (default), haproxy
@@ -1258,7 +1262,7 @@ keycloakx:
   fullnameOverride: keycloak
   image:
     repository: quay.io/keycloak/keycloak
-    tag: "26.8.2"
+    tag: "26.8.3"
   imagePullSecrets:
     - name: runai-reg-creds
   command:
@@ -1668,7 +1672,6 @@ thanos:
       - cluster
     stores:
       - dnssrv+_grpc._tcp.runai-backend-thanos-receive
-    #- thanos-grpc-port-forwarder:10901
     serviceAccount:
       name: runai-backend-thanos-querier
       automountServiceAccountToken: false
@@ -2217,11 +2220,6 @@ clusterService:
     # external registry is involved.
     imagePullSecret:
       enabled: true
-
-  networkPolicy:
-    ## @param clusterService.networkPolicy.enabled Specifies whether a NetworkPolicy should be created
-    ##
-    enabled: true
 
 k8sObjectsTracker:
   enabled: true

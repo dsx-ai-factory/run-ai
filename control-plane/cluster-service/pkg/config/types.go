@@ -15,8 +15,8 @@ type Service struct {
 	MaxWaitForClusterGracefulDelete        time.Duration `mapstructure:"max_wait_for_cluster_graceful_delete"`
 	ClusterCleanerRunTiming                time.Duration `mapstructure:"cluster_cleaner_run_timing"`
 	PubsubInitialized                      bool
-	// UseMocks swaps the authorization client for a permissive mock. Integration tests only.
-	UseMocks bool `mapstructure:"use_mocks"`
+	// UseMocks swaps the authorization client and the service clients for permissive mocks. Integration tests only.
+	UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (s *Service) SetDefaults() {
@@ -101,6 +101,7 @@ type Installation struct {
 	InstallationType                string   `mapstructure:"installation_type" validate:"oneof=selfhosted launchpad airgap saas"` // OpenAPI ClusterControlPlaneConfig.installationType; enforced by runai config Register
 	FipsMode                        string   `mapstructure:"cluster_installation_fips_mode" validate:"oneof=off on only"`
 	CustomCAEnabled                 bool     `mapstructure:"cluster_installation_custom_ca_enabled"`
+	ControlPlaneIngressClass        string   `mapstructure:"cluster_installation_control_plane_ingress_class"`
 }
 
 func (i *Installation) SetDefaults() {

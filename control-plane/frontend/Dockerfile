@@ -1,8 +1,15 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-ARG NGINX_IMAGE=nginx:1.31.10
+ARG NGINX_IMAGE=nginx:1.31.11
+ARG GO_VERSION=1.27.3
+ARG DOCKERHUB_PROXY=
 FROM ${NGINX_IMAGE} AS nginx-source
+
+FROM ${DOCKERHUB_PROXY}library/golang:${GO_VERSION}-alpine AS entrypoint-builder
+WORKDIR /src
+COPY entrypoint/go.mod entrypoint/main.go ./
+RUN CGO_ENABLED=0 go build -o /entrypoint .
 
 FROM registry.access.redhat.com/ubi9/ubi-minimal AS fips-builder
 RUN microdnf install -y openssl-libs && microdnf clean all && \
@@ -44,7 +51,7 @@ RUN mkdir -p /var/cache/nginx/client_temp \
              /var/lib/nginx/tmp/client_body \
              /var/log/nginx \
              /nginx-run/pid && \
-    touch /var/lib/nginx/.keep /var/log/nginx/.keep /nginx-run/pid/nginx.pid && \
+    touch /var/lib/nginx/.keep /var/log/nginx/.keep /nginx-run/pid/nginx.pid /nginx-run/pid/listen-ipv6.conf && \
     chown -R 1001:0 /var/cache/nginx /var/lib/nginx /var/log/nginx /nginx-run && \
     chmod -R g+rwX /var/cache/nginx /var/lib/nginx /var/log/nginx /nginx-run
 
@@ -107,6 +114,9 @@ COPY --from=base /etc/group /etc/group
 # Networking & SSL
 COPY --from=nginx-source /etc/ssl/certs/ /etc/ssl/certs/
 
+# entrypoint binary (detects IPv6 support at runtime before exec'ing nginx)
+COPY --from=entrypoint-builder /entrypoint /entrypoint
+
 # nginx binary
 COPY --from=nginx-source /usr/sbin/nginx /usr/sbin/nginx
 
@@ -132,4 +142,5 @@ EXPOSE 8080
 
 USER 1001:0
 
+ENTRYPOINT ["/entrypoint"]
 CMD ["nginx", "-g", "daemon off;"]

@@ -28,7 +28,7 @@ MOCKERY_VERSION=v3.9.2
 # Must be new enough to decode the Go release's export data: v2.9.0 fails
 # every package on Go 1.27 with "export data version 4 ... (typecheck)".
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
-GOLANGCI_LINT_VERSION=v2.15.0
+GOLANGCI_LINT_VERSION=v2.16.0
 GOPRIVATE=github.com/run-ai/*
 
 # Ginkgo runner settings. Override per service if needed.
@@ -124,6 +124,11 @@ GO_ACC_COMMAND=go install github.com/ory/go-acc@v0.2.8 && \
 	grep -v zz_ < /tmp/coverage.out | grep -v "/generated/pkg" > cover.out
 
 GO_LDFLAGS=''
+
+# Comma-separated key:value list read by runai-common-packages/config.
+# Appended to GO_LDFLAGS so a service that sets its own GO_LDFLAGS keeps both.
+BUILD_FLAGS=
+BUILD_FLAGS_LDFLAG=$(if ${BUILD_FLAGS},' -X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=${BUILD_FLAGS}')
 
 # Build tags for lint-go.
 GO_BUILD_TAGS?=
@@ -283,13 +288,13 @@ build-go: build-go-amd build-go-arm
 
 build-go-amd: git-config-command format-go gocache
 	@ ${ECHO_COMMAND} ${GREEN_CONSOLE} "${CONSOLE_PREFIX} Building ${SERVICE_NAME}, GOOS: ${OS}, GOARCH ${ARCH}" ${BASE_CONSOLE}
-	${DOCKER_GO_COMMAND} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS} -o ${BUILD_OUT_PATH_AMD} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
+	${DOCKER_GO_COMMAND} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS}${BUILD_FLAGS_LDFLAG} -o ${BUILD_OUT_PATH_AMD} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
 	${SUCCESS_MESSAGE_HANDLER}
 .PHONY: build-go
 
 build-go-arm: git-config-command format-go gocache
 	@ ${ECHO_COMMAND} ${GREEN_CONSOLE} "${CONSOLE_PREFIX} Building ${SERVICE_NAME}, GOOS: linux, GOARCH arm64" ${BASE_CONSOLE}
-	${DOCKER_GO_COMMAND_ARM} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS} -o ${BUILD_OUT_PATH_ARM} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
+	${DOCKER_GO_COMMAND_ARM} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS}${BUILD_FLAGS_LDFLAG} -o ${BUILD_OUT_PATH_ARM} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
 	${SUCCESS_MESSAGE_HANDLER}
 .PHONY: build-go
 
