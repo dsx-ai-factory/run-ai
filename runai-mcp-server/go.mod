@@ -36,7 +36,7 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/old-auth-token-middleware v1.0.1 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38 // indirect

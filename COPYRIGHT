@@ -10875,6 +10875,7 @@ Components:
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.32.0
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
+  github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0
 
 Copyright (c) 2015, Gengo, Inc.
 All rights reserved.
@@ -18046,7 +18047,7 @@ Components:
    limitations under the License.
 
 --------------------------------------------------------------------------------
-Copyright the authors of cel.dev/expr, cloud.google.com/go/auth, cloud.google.com/go/auth/oauth2adapt and 121 others - (MPL-2.0 OR Apache-2.0) / Apache-2.0
+Copyright the authors of cel.dev/expr, cloud.google.com/go/auth, cloud.google.com/go/auth/oauth2adapt and 122 others - (MPL-2.0 OR Apache-2.0) / Apache-2.0
 License Text(http://www.apache.org/licenses/LICENSE-2.0)
 Components:
   cel.dev/expr v0.25.2
@@ -18063,7 +18064,7 @@ Components:
   cloud.google.com/go/monitoring v1.30.0
   cloud.google.com/go/monitoring v1.33.0
   cloud.google.com/go/storage v1.68.0
-  cloud.google.com/go/storage v1.71.1
+  cloud.google.com/go/storage v1.72.0
   dompurify 3.5.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.37.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.61.0
@@ -18077,6 +18078,7 @@ Components:
   github.com/aws/aws-sdk-go v1.55.8
   github.com/coreos/go-semver/semver v0.3.1
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.3
+  github.com/envoyproxy/protoc-gen-validate/validate v1.3.4
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
   github.com/go-openapi/analysis v1.0.4
@@ -18201,12 +18203,14 @@ Components:
   k8s.io/api v0.37.0
   k8s.io/api v0.37.1
   k8s.io/api v0.37.4
+  k8s.io/api v0.38.0
+  k8s.io/apiextensions-api/pkg v0.38.0
   k8s.io/apiextensions-apiserver/pkg v0.35.4
   k8s.io/apiextensions-apiserver/pkg v0.35.7
   k8s.io/apiextensions-apiserver/pkg v0.36.2
   k8s.io/apiextensions-apiserver/pkg v0.36.4
   k8s.io/apiextensions-apiserver/pkg v0.37.1
-  k8s.io/apiextensions-apiserver/pkg v0.37.4
+  k8s.io/apiextensions-apiserver/pkg v0.38.0
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.35.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.36.4
   k8s.io/apiextensions-apiserver/pkg/apis/apiextensions v0.37.0
@@ -18219,6 +18223,7 @@ Components:
   k8s.io/apimachinery/pkg v0.37.0
   k8s.io/apimachinery/pkg v0.37.1
   k8s.io/apimachinery/pkg v0.37.4
+  k8s.io/apimachinery/pkg v0.38.0
   k8s.io/apimachinery/pkg/util v0.36.2
   k8s.io/apiserver v0.37.0
   k8s.io/apiserver/pkg v0.35.4
@@ -18233,6 +18238,7 @@ Components:
   k8s.io/client-go v0.37.0
   k8s.io/client-go v0.37.1
   k8s.io/client-go v0.37.4
+  k8s.io/client-go v0.38.0
   k8s.io/client-go v1.5.2
   k8s.io/client-go/util/workqueue v0.35.4
   k8s.io/code-generator v0.36.0
@@ -18255,6 +18261,7 @@ Components:
   k8s.io/kube-openapi/pkg v0.0.0-20260501160325-927ab1f70cd6
   k8s.io/kube-openapi/pkg v0.0.0-20260721132016-d427ff9ee9ad
   k8s.io/kube-openapi/pkg v0.0.0-20260821135717-be32def86098
+  k8s.io/kube-openapi/pkg v0.0.0-20261124193638-7c5f465a2be7
   k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260721132016-d427ff9ee9ad
   k8s.io/kube-openapi/pkg/validation/errors v0.0.0-20260821135717-be32def86098
@@ -18263,6 +18270,7 @@ Components:
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260501160325-927ab1f70cd6
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260721132016-d427ff9ee9ad
   k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20260821135717-be32def86098
+  k8s.io/kube-openapi/pkg/validation/spec v0.0.0-20261124193638-7c5f465a2be7
   k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260317180543-43fb72c5454a
   k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260721132016-d427ff9ee9ad
   k8s.io/kube-openapi/pkg/validation/strfmt v0.0.0-20260821135717-be32def86098
@@ -18891,6 +18899,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.31.1
+  github.com/aws/smithy-go/ptr v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -19671,11 +19680,11 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 --------------------------------------------------------------------------------
-Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.com/go-logr/logr, github.com/go-logr/zapr and 26 others - Apache-2.0
+Copyright the authors of github.com/envoyproxy/go-control-plane/envoy, github.com/go-logr/logr, github.com/go-logr/zapr and 27 others - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261216194454-6736155abab1
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261217194559-144a35b9ee01
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
@@ -19723,6 +19732,7 @@ Components:
   sigs.k8s.io/structured-merge-diff/v6 v6.3.2
   sigs.k8s.io/structured-merge-diff/v6 v6.3.3
   sigs.k8s.io/structured-merge-diff/v6 v6.4.2
+  sigs.k8s.io/structured-merge-diff/v7 v7.0.1
 
                                  Apache License
                            Version 2.0, January 2004
@@ -22752,8 +22762,10 @@ Components:
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f
+  golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp/slices v0.0.0-20261216152054-b7a3c825e62f
+  golang.org/x/exp/slices v0.0.0-20261217223541-e6460879a3b2
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.59.0
@@ -22838,6 +22850,7 @@ Components:
   k8s.io/apimachinery/third_party/forked/golang v0.37.0
   k8s.io/apimachinery/third_party/forked/golang v0.37.1
   k8s.io/apimachinery/third_party/forked/golang v0.37.4
+  k8s.io/apimachinery/third_party/forked/golang v0.38.0
   k8s.io/client-go/third_party/forked/golang/template v0.37.1
   k8s.io/client-go/third_party/forked/golang/template v1.5.2
   k8s.io/kubernetes/third_party/forked/golang/expansion v1.35.4
@@ -26502,6 +26515,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.31.1
+  github.com/aws/smithy-go v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.

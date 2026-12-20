@@ -858,7 +858,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 
 	var outgoing *models.WorkloadsQueueRecord
 	var blockIfUpdatePending bool
-	if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() {
+	isPublicYAMLUpdate := !options.translatedFromNative && qRecord.IsPublicYAMLSubmission()
+	if isPublicYAMLUpdate {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
@@ -892,6 +893,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	// Override with new values if provided
 	if request.Metadata.Priority != nil {
 		mergedMetadata.Priority = request.Metadata.Priority
+	} else if isPublicYAMLUpdate && qRecord.Preemptibility != nil {
+		mergedMetadata.Preemptibility = convutils.Ref(api.Preemptibility(*qRecord.Preemptibility))
 	}
 	if request.Metadata.Category != nil {
 		mergedMetadata.Category = request.Metadata.Category
@@ -960,7 +963,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if configErr != nil {
 			return nil, SubmissionErrorToApiError(configErr)
 		}
-		if !options.translatedFromNative && qRecord.IsPublicYAMLSubmission() && configParams.Networking == nil && qRecord.Configuration != nil {
+		if isPublicYAMLUpdate && configParams.Networking == nil && qRecord.Configuration != nil {
 			configuration.Networking = cloneNetworkingConfig((*[]api.NetworkingEndpoint)(qRecord.Configuration.Networking))
 		}
 		// The routing path is fixed at creation, so the replaced configuration keeps

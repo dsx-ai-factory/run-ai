@@ -8,7 +8,13 @@
     class="compute-resource-section-layout"
     :class="{ 'q-pb-sm q-mb-sm': !$slots.scheduling && !$slots['after-cpu'] }"
   >
-    <div class="resource-grid" :class="{ 'full-width-subsections': !!$slots.scheduling || !!$slots['after-cpu'] }">
+    <div
+      class="resource-grid"
+      :class="{
+        'single-column': hasComputeSummary,
+        'full-width-subsections': !!$slots.scheduling || !!$slots['after-cpu'],
+      }"
+    >
       <div class="left-panel">
         <slot name="top-left" />
         <runai-section :title="sectionTitle">
@@ -27,7 +33,7 @@
           <slot name="below-gpu-resources-section" />
         </runai-section>
       </div>
-      <div class="right-panel">
+      <div v-if="!hasComputeSummary" class="right-panel">
         <gpu-resources-summary
           v-if="showGpuResourcesSummary"
           :gpu-resources="gpuResourcesModel"
@@ -58,6 +64,7 @@
 </template>
 
 <script lang="ts">
+import { useComputeSummary } from "@/components/workload-creation/compute-summary/compute-summary-key";
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
 // Components
@@ -140,12 +147,16 @@ export default defineComponent({
       required: false,
     },
   },
+  setup() {
+    return { hasComputeSummary: useComputeSummary() };
+  },
   computed: {
     showGpuResourcesSummary(): boolean {
       return !this.hideGpuResources && (!this.$slots.scheduling || this.modelValue.gpuDevicesRequest > 0);
     },
     gpuResourcesModel(): IGpuRequestModel {
       return {
+        gpuType: this.modelValue.gpuType,
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,
         gpuRequestType: this.modelValue.gpuRequestType,
         gpuMemoryRequest: this.modelValue.gpuMemoryRequest,
@@ -192,6 +203,9 @@ export default defineComponent({
   display: grid;
   grid-template-columns: minmax(0, 1fr) $distributed-gpu-summary-width;
   align-items: start;
+  &.single-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .right-panel {
   grid-column: 2;

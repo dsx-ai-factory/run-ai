@@ -7,7 +7,16 @@
   <overlay-drawer-section-wrapper @close="$emit('close')" :header-style="{ background: '#EEEEEE' }">
     <template #header-title>
       <span class="row items-center">
-        <item-icon-with-counter :icons="displayedItem.icons || []" /><span>{{ displayedItem?.name }}</span>
+        <q-icon
+          v-if="displayedItem.recommendation"
+          name="ph-bold ph-sparkle"
+          size="24px"
+          class="recommendation-icon"
+          aria-hidden="true"
+        />
+        <item-icon-with-counter v-else :icons="displayedItem.icons || []" />
+        <span>{{ displayedItem.name }}</span>
+        <gpu-recommendation-help v-if="displayedItem.recommendation" />
       </span>
     </template>
 
@@ -25,6 +34,7 @@ import { OverlayDrawerSectionWrapper } from "@/components/workload-creation/over
 import { defineComponent } from "vue";
 import type { PropType } from "vue";
 import { ItemIconWithCounter } from "../item-icon-with-counter";
+import GpuRecommendationHelp from "../workload-drawer-item/gpu-recommendation-help.vue";
 import { ItemDetails } from "../item-details";
 export default defineComponent({
   name: "drawer-item-details-section",
@@ -32,6 +42,7 @@ export default defineComponent({
     OverlayDrawerSectionWrapper,
     ItemIconWithCounter,
     ItemDetails,
+    GpuRecommendationHelp,
   },
   emits: ["close"],
   props: {
@@ -46,3 +57,10 @@ export default defineComponent({
   },
 });
 </script>
+
+<style lang="scss" scoped>
+.recommendation-icon {
+  margin-inline-end: var(--space-xs);
+  color: var(--text-brand);
+}
+</style>

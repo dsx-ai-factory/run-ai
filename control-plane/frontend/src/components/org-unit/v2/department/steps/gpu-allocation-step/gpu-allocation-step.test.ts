@@ -51,6 +51,7 @@ const TableStub = defineComponent({
     currentDepartmentId: String,
     hideNewDepartment: Boolean,
     ownRowOnly: Boolean,
+    showErrorState: Boolean,
     readonly: Boolean,
     draft: Object,
     savedCapabilities: Object,
@@ -165,6 +166,29 @@ describe("GpuAllocationStep", () => {
     });
   });
 
+  it("shows the table's error state when the department's own row fails to load", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockRejectedValue(new Error("Unavailable"));
+    await mountStep({ departmentId: "dep-9" });
+
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("shows the table's error state when the department's own row comes back empty", async () => {
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockResolvedValue({ nodePoolResources: [] } as never);
+    await mountStep({ departmentId: "dep-9" });
+
+    expect(table().props("showErrorState")).toBe(true);
+  });
+
+  it("shows the table's error state, with no banner, when the node pool fails to load", async () => {
+    setData({ loadError: ref("Couldn't load the node pool.") });
+    await mountStep();
+
+    expect(table().props("showErrorState")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("fetches the department's row when it isn't on the loaded pages", async () => {
     setData({ baselineRows: ref([row("dep-2", 2)]) });
     await mountStep();
@@ -214,6 +238,31 @@ describe("GpuAllocationStep", () => {
 
     expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
+  });
+
+  it("shows a placeholder, not Unknown, while the department's row loads", async () => {
+    setData({ baselineRows: ref([]), loading: ref(true) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unknown");
+  });
+
+  it("shows a placeholder while the department's row is fetched from beyond the loaded pages", async () => {
+    let resolveRow: (value: unknown) => void = () => undefined;
+    vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockReturnValue(
+      new Promise((resolve) => (resolveRow = resolve)) as never,
+    );
+    setData({ baselineRows: ref([row("dep-2", 2)]) });
+    await mountStep();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+
+    resolveRow({ nodePoolResources: [row(DEPARTMENT_ID, 7)] });
+    await flushPromises();
+
+    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(false);
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("7/16");
   });
 
   it("reports the department's values as they're edited", async () => {

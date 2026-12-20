@@ -27,6 +27,7 @@
             <q-tooltip>Load from existing setup</q-tooltip>
           </q-btn>
           <q-separator class="q-ml-sm" vertical />
+          <slot name="load-action" />
         </div>
         <div v-if="selectedName" class="row items-center">
           <template v-if="supportLinking">

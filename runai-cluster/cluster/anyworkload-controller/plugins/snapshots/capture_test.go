@@ -138,6 +138,10 @@ var _ = Describe("HandleAdditionalResources", func() {
 			func() *unstructured.Unstructured { return deployment(nil, gpu) }),
 		Entry("ineligible", capturePlugin(),
 			func() *unstructured.Unstructured { return deployment(optIn, gpu, gpuContainer("sidecar")) }),
+		Entry("a custom profile that names no signals", capturePlugin(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileCustom}, gpu)
+			}),
 	)
 
 	newImage := func(pod *corev1.Pod) { pod.Spec.Containers[0].Image = "vllm/vllm-openai:v0.32.0" }
@@ -184,6 +188,13 @@ var _ = Describe("HandleAdditionalResources", func() {
 					pod.Spec.Containers[0].Ports = nil
 				})}
 			}, "set "+profiles.SignalPortAnnotation),
+		Entry("a custom signal on a port name the replica doesn't declare", capturePlugin(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profileAnnotation: profileCustom,
+					profiles.ReadyAnnotation: "http:metrics/ready",
+				}, gpu)
+			}, oneReady, profiles.ReadyAnnotation),
 	)
 
 	It("uses Snapshot's sentinel files with the files profile", func() {
@@ -211,6 +222,40 @@ var _ = Describe("HandleAdditionalResources", func() {
 			optInAnnotation: "true", profileAnnotation: profileVLLM, profiles.SignalPortAnnotation: "9000",
 		}, int32(9000)),
 	)
+
+	It("has Snapshot use the workload's own signals and capture args with the custom profile", func() {
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+		workload := deployment(map[string]string{
+			optInAnnotation: "true", profileAnnotation: profileCustom, profiles.CaptureArgsAnnotation: "--my-prepare-flag",
+			profiles.ReadyAnnotation: "http:8000/checkpoint/status", profiles.ResumeAnnotation: "http:8000/checkpoint/restore",
+		}, gpu)
+
+		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal(httpSignalsOn(intstr.FromInt32(8000))))
+		Expect(jobs[0].Spec.PodTemplate.Spec.Containers[0].Args).To(Equal([]string{"--my-prepare-flag"}))
+	})
+
+	It("has Snapshot capture once Triton is ready, with no args and no resume call, with the triton profile", func() {
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileTriton}, gpu)
+
+		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
+
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(Equal([]snapshotv1alpha1.ContainerSnapshotConfig{{
+			Name: "main",
+			CheckpointReadinessProbe: &snapshotv1alpha1.CheckpointReadinessProbe{
+				CheckpointReadinessProbeHandler: snapshotv1alpha1.CheckpointReadinessProbeHandler{
+					HTTPGet: &snapshotv1alpha1.HTTPGetAction{Path: "/v2/health/ready", Port: intstr.FromInt32(8000)},
+				},
+			},
+		}}))
+		Expect(jobs[0].Spec.PodTemplate.Spec.Containers[0].Args).To(BeEmpty())
+	})
 
 	It("gives the profile only the workload's snapshot annotations", func() {
 		recording := &recordingProfile{}

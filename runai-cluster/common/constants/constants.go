@@ -51,6 +51,12 @@ const (
 	// EwiStatusAnnotation: set "true" by EWI so cluster-sync skips the wlr phase override.
 	EwiStatusAnnotation = "run.ai/ewi-status"
 
+	// WorkflowEvictionsAnnotation holds, on the Argo Workflow of a Run:ai workflow, a JSON object of the scheduler's
+	// message for each pod that the scheduler evicted, by the pod's Argo node ID. The scheduler marks a pod that it
+	// evicts with a DisruptionTarget condition and then deletes it, and Argo keeps nothing of the condition, so EWI
+	// records the message while the pod exists, and cluster-sync shows the pod's attempt as Preempted.
+	WorkflowEvictionsAnnotation = "run.ai/workflow-evictions"
+
 	// WorkloadIssueConditionType marks an ObservedCondition EWI adds to carry a runtime issue
 	// (Reason = issue group, Message = detail); cluster-sync maps it to the workload's issues.
 	WorkloadIssueConditionType = "WorkloadIssue"

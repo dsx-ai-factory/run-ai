@@ -595,6 +595,7 @@ docs/WorkflowGroupFields.md
 docs/WorkflowGroupsInner.md
 docs/WorkflowPlacementProfile.md
 docs/WorkflowProgressEntry.md
+docs/WorkflowProgressEntryStatus.md
 docs/WorkflowProgressEntryType.md
 docs/WorkflowProgressResponse.md
 docs/WorkflowProgressSyncRequest.md
@@ -1255,6 +1256,7 @@ model_workflow_group_fields.go
 model_workflow_groups_inner.go
 model_workflow_placement_profile.go
 model_workflow_progress_entry.go
+model_workflow_progress_entry_status.go
 model_workflow_progress_entry_type.go
 model_workflow_progress_response.go
 model_workflow_progress_sync_request.go
