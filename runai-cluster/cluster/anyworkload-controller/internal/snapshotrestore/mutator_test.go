@@ -319,7 +319,7 @@ func TestReadySnapshotProducesARestorePod(t *testing.T) {
 		t.Error("the key label was not stamped")
 	}
 	if len(admitted.Spec.Containers) != 1 {
-		t.Errorf("%d containers, want the replica's one: this snapshot's profile adds nothing",
+		t.Errorf("the restore pod has %d containers, want 1: only an SGLang snapshot adds a container",
 			len(admitted.Spec.Containers))
 	}
 }

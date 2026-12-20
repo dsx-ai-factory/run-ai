@@ -533,7 +533,10 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 			ActiveDeadlineSeconds: in.timeoutSeconds,
 			PodSnapshotTemplate: snapshotv1alpha1.PodSnapshotTemplate{
 				// Copied to the PodSnapshot, so it is tied to its runner and key too.
-				Metadata:         &snapshotv1alpha1.PodSnapshotTemplateMetadata{Labels: maps.Clone(identity)},
+				Metadata: &snapshotv1alpha1.PodSnapshotTemplateMetadata{
+					Labels:      maps.Clone(identity),
+					Annotations: map[string]string{},
+				},
 				TargetContainers: []string{target},
 			},
 		},
@@ -552,7 +555,7 @@ func enrichCaptureByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) e
 	}
 	// Copied to the PodSnapshot so the restore webhook can select the profile
 	// that captured it.
-	sj.Spec.PodSnapshotTemplate.Metadata.Annotations = map[string]string{profiles.Annotation: in.profile}
+	sj.Spec.PodSnapshotTemplate.Metadata.Annotations[profiles.Annotation] = in.profile
 	return named.EnrichCapture(sj, in.annotations)
 }
 
