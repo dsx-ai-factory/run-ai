@@ -9,6 +9,7 @@ import { WorkloadsV2Api } from '../../modules/api/apis/workloadsManagerApi/gener
 import apiRequest from 'request';
 
 test.describe('Generated API transport', () => {
+    let base: string;
     const server = createServer(async (req, res) => {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -18,16 +19,17 @@ test.describe('Generated API transport', () => {
         }
         if (req.url === '/binary') return res.end(Buffer.from([0, 255]));
         if (req.url.includes('/nodes/count') || req.url.includes('/api/v2/workloads')) res.statusCode = 403;
+        const url = new URL(req.url, base);
         res.end(
             JSON.stringify({
-                url: req.url,
+                path: url.pathname,
+                query: [...url.searchParams],
                 auth: req.headers.authorization,
                 contentType: req.headers['content-type'],
                 data: Buffer.concat(chunks).toString()
             })
         );
     });
-    let base: string;
     test.beforeAll(async () => {
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
         base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
@@ -49,7 +51,8 @@ test.describe('Generated API transport', () => {
         const api = new NodesApi(base);
         api.accessToken = 'test';
         const body = {
-            url: '/api/v1/clusters/example/nodes/count?filterBy=a%2Cb',
+            path: '/api/v1/clusters/example/nodes/count',
+            query: [['filterBy', 'a,b']],
             auth: 'Bearer test',
             data: ''
         };

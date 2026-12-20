@@ -14,13 +14,13 @@ build/scripts/generate-notice.py — do not edit by hand.
 Summary
 ================================================================================
 
-327 third-party packages:
+297 third-party packages:
 
-  - MIT: 254
+  - MIT: 233
   - Apache-2.0: 26
-  - ISC: 21
+  - ISC: 15
   - BSD-3-Clause: 8
-  - BlueOak-1.0.0: 7
+  - BlueOak-1.0.0: 4
   - BSD-2-Clause: 3
   - MIT-0: 2
   - Unlicense: 2
@@ -45,10 +45,8 @@ Dependencies
 | `@jsep-plugin/assignment` | 1.3.0 | MIT | https://www.npmjs.com/package/@jsep-plugin/assignment/v/1.3.0 |
 | `@jsep-plugin/regex` | 1.0.4 | MIT | https://www.npmjs.com/package/@jsep-plugin/regex/v/1.0.4 |
 | `@kubernetes/client-node` | 1.4.0 | Apache-2.0 | https://www.npmjs.com/package/@kubernetes/client-node/v/1.4.0 |
-| `@types/node` | 25.6.0 | MIT | https://www.npmjs.com/package/@types/node/v/24.12.2 |
-| `jose` | 4.15.9 | MIT | https://www.npmjs.com/package/jose/v/6.2.2 |
-| `openid-client` | 5.7.1 | MIT | https://www.npmjs.com/package/openid-client/v/6.8.2 |
-| `undici-types` | 7.19.2 | MIT | https://www.npmjs.com/package/undici-types/v/7.16.0 |
+| `form-data` | 4.0.7 | MIT | https://www.npmjs.com/package/form-data/v/4.0.6 |
+| `openid-client` | 6.8.2 | MIT | https://www.npmjs.com/package/openid-client/v/6.8.2 |
 | `@nodable/entities` | 3.1.0 | MIT | https://www.npmjs.com/package/@nodable/entities/v/3.1.0 |
 | `@playwright/test` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/@playwright/test/v/1.61.1 |
 | `@so-ric/colorspace` | 1.1.6 | MIT | https://www.npmjs.com/package/@so-ric/colorspace/v/1.1.6 |
@@ -58,7 +56,7 @@ Dependencies
 | `@tsconfig/node16` | 1.0.4 | MIT | https://www.npmjs.com/package/@tsconfig/node16/v/1.0.4 |
 | `@types/chai` | 4.3.20 | MIT | https://www.npmjs.com/package/@types/chai/v/4.3.20 |
 | `@types/js-yaml` | 4.0.9 | MIT | https://www.npmjs.com/package/@types/js-yaml/v/4.0.9 |
-| `@types/node` | 25.6.0 | MIT | https://www.npmjs.com/package/@types/node/v/25.6.0 |
+| `@types/node` | 20.19.43 | MIT | https://www.npmjs.com/package/@types/node/v/20.19.43 |
 | `@types/node-fetch` | 2.6.13 | MIT | https://www.npmjs.com/package/@types/node-fetch/v/2.6.13 |
 | `@types/pg` | 8.20.0 | MIT | https://www.npmjs.com/package/@types/pg/v/8.20.0 |
 | `@types/stream-buffers` | 3.0.8 | MIT | https://www.npmjs.com/package/@types/stream-buffers/v/3.0.8 |
@@ -70,8 +68,8 @@ Dependencies
 | `allure-js-commons` | 3.7.1 | Apache-2.0 | https://www.npmjs.com/package/allure-js-commons/v/3.7.1 |
 | `allure-playwright` | 3.7.1 | Apache-2.0 | https://www.npmjs.com/package/allure-playwright/v/3.7.1 |
 | `anynum` | 1.0.1 | MIT | https://www.npmjs.com/package/anynum/v/1.0.1 |
-| `archiver` | 7.0.1 | MIT | https://www.npmjs.com/package/archiver/v/7.0.1 |
-| `archiver-utils` | 5.0.2 | MIT | https://www.npmjs.com/package/archiver-utils/v/5.0.2 |
+| `archiver` | 8.0.0 | MIT | https://www.npmjs.com/package/archiver/v/8.0.0 |
+| `is-stream` | 2.0.1 | MIT | https://www.npmjs.com/package/is-stream/v/4.0.1 |
 | `arg` | 4.1.3 | MIT | https://www.npmjs.com/package/arg/v/4.1.3 |
 | `argparse` | 2.0.1 | Python-2.0 | https://www.npmjs.com/package/argparse/v/2.0.1 |
 | `asn1` | 0.2.6 | MIT | https://www.npmjs.com/package/asn1/v/0.2.6 |
@@ -85,6 +83,7 @@ Dependencies
 | `aws-ssl-profiles` | 1.1.2 | MIT | https://www.npmjs.com/package/aws-ssl-profiles/v/1.1.2 |
 | `aws4` | 1.13.2 | MIT | https://www.npmjs.com/package/aws4/v/1.13.2 |
 | `axios` | 0.34.0 | MIT | https://www.npmjs.com/package/axios/v/0.34.0 |
+| `form-data` | 4.0.7 | MIT | https://www.npmjs.com/package/form-data/v/4.0.6 |
 | `b4a` | 1.8.0 | Apache-2.0 | https://www.npmjs.com/package/b4a/v/1.8.0 |
 | `balanced-match` | 4.0.4 | MIT | https://www.npmjs.com/package/balanced-match/v/4.0.4 |
 | `bare-events` | 2.8.2 | Apache-2.0 | https://www.npmjs.com/package/bare-events/v/2.8.2 |
@@ -97,8 +96,7 @@ Dependencies
 | `bcrypt-pbkdf` | 1.0.2 | BSD-3-Clause | https://www.npmjs.com/package/bcrypt-pbkdf/v/1.0.2 |
 | `bl` | 4.1.0 | MIT | https://www.npmjs.com/package/bl/v/4.1.0 |
 | `readable-stream` | 3.6.2 | MIT | https://www.npmjs.com/package/readable-stream/v/3.6.2 |
-| `brace-expansion` | 5.1.0 | MIT | https://www.npmjs.com/package/brace-expansion/v/5.1.0 |
-| `braces` | 3.0.3 | MIT | https://www.npmjs.com/package/braces/v/3.0.3 |
+| `brace-expansion` | 5.1.4 | MIT | https://www.npmjs.com/package/brace-expansion/v/5.1.4 |
 | `buffer` | 6.0.3 | MIT | https://www.npmjs.com/package/buffer/v/5.7.1 |
 | `buffer-crc32` | 1.0.0 | MIT | https://www.npmjs.com/package/buffer-crc32/v/1.0.0 |
 | `call-bind-apply-helpers` | 1.0.2 | MIT | https://www.npmjs.com/package/call-bind-apply-helpers/v/1.0.2 |
@@ -115,10 +113,11 @@ Dependencies
 | `color-convert` | 3.1.3 | MIT | https://www.npmjs.com/package/color-convert/v/3.1.3 |
 | `color-name` | 2.1.0 | MIT | https://www.npmjs.com/package/color-name/v/2.1.0 |
 | `combined-stream` | 1.0.8 | MIT | https://www.npmjs.com/package/combined-stream/v/1.0.8 |
-| `compress-commons` | 6.0.2 | MIT | https://www.npmjs.com/package/compress-commons/v/6.0.2 |
+| `compress-commons` | 7.0.1 | MIT | https://www.npmjs.com/package/compress-commons/v/7.0.1 |
+| `is-stream` | 2.0.1 | MIT | https://www.npmjs.com/package/is-stream/v/4.0.1 |
 | `core-util-is` | 1.0.2 | MIT | https://www.npmjs.com/package/core-util-is/v/1.0.2 |
 | `crc-32` | 1.2.2 | Apache-2.0 | https://www.npmjs.com/package/crc-32/v/1.2.2 |
-| `crc32-stream` | 6.0.0 | MIT | https://www.npmjs.com/package/crc32-stream/v/6.0.0 |
+| `crc32-stream` | 7.0.1 | MIT | https://www.npmjs.com/package/crc32-stream/v/7.0.1 |
 | `create-require` | 1.1.1 | MIT | https://www.npmjs.com/package/create-require/v/1.1.1 |
 | `cross-spawn` | 7.1.2 | MIT | https://www.npmjs.com/package/cross-spawn/v/7.1.2 |
 | `crypt` | 0.0.2 | BSD-3-Clause | https://www.npmjs.com/package/crypt/v/0.0.2 |
@@ -128,7 +127,6 @@ Dependencies
 | `debug` | 4.4.3 | MIT | https://www.npmjs.com/package/debug/v/4.4.3 |
 | `deep-eql` | 4.1.4 | MIT | https://www.npmjs.com/package/deep-eql/v/4.1.4 |
 | `delayed-stream` | 1.0.0 | MIT | https://www.npmjs.com/package/delayed-stream/v/1.0.0 |
-| `detect-file` | 1.0.0 | MIT | https://www.npmjs.com/package/detect-file/v/1.0.0 |
 | `dotenv` | 14.3.2 | BSD-2-Clause | https://www.npmjs.com/package/dotenv/v/16.6.1 |
 | `dunder-proto` | 1.0.1 | MIT | https://www.npmjs.com/package/dunder-proto/v/1.0.1 |
 | `ecc-jsbn` | 0.1.2 | MIT | https://www.npmjs.com/package/ecc-jsbn/v/0.1.2 |
@@ -141,17 +139,13 @@ Dependencies
 | `event-target-shim` | 5.0.1 | MIT | https://www.npmjs.com/package/event-target-shim/v/5.0.1 |
 | `events` | 3.3.0 | MIT | https://www.npmjs.com/package/events/v/3.3.0 |
 | `events-universal` | 1.0.1 | Apache-2.0 | https://www.npmjs.com/package/events-universal/v/1.0.1 |
-| `expand-tilde` | 2.0.2 | MIT | https://www.npmjs.com/package/expand-tilde/v/2.0.2 |
 | `extend` | 3.0.2 | MIT | https://www.npmjs.com/package/extend/v/3.0.2 |
 | `extsprintf` | 1.3.0 | MIT | https://www.npmjs.com/package/extsprintf/v/1.3.0 |
 | `fast-fifo` | 1.3.2 | MIT | https://www.npmjs.com/package/fast-fifo/v/1.3.2 |
 | `fast-xml-builder` | 1.3.0 | MIT | https://www.npmjs.com/package/fast-xml-builder/v/1.3.0 |
 | `fast-xml-parser` | 5.12.1 | MIT | https://www.npmjs.com/package/fast-xml-parser/v/5.12.1 |
 | `fecha` | 4.2.3 | MIT | https://www.npmjs.com/package/fecha/v/4.2.3 |
-| `fill-range` | 7.1.1 | MIT | https://www.npmjs.com/package/fill-range/v/7.1.1 |
 | `filter-obj` | 1.1.0 | MIT | https://www.npmjs.com/package/filter-obj/v/1.1.0 |
-| `findup-sync` | 2.0.0 | MIT | https://www.npmjs.com/package/findup-sync/v/2.0.0 |
-| `is-glob` | 3.1.0 | MIT | https://www.npmjs.com/package/is-glob/v/3.1.0 |
 | `fn.name` | 1.1.0 | MIT | https://www.npmjs.com/package/fn.name/v/1.1.0 |
 | `follow-redirects` | 1.16.3 | MIT | https://www.npmjs.com/package/follow-redirects/v/1.16.3 |
 | `forever-agent` | 0.6.1 | Apache-2.0 | https://www.npmjs.com/package/forever-agent/v/0.6.1 |
@@ -162,19 +156,12 @@ Dependencies
 | `get-intrinsic` | 1.3.0 | MIT | https://www.npmjs.com/package/get-intrinsic/v/1.3.0 |
 | `get-proto` | 1.0.1 | MIT | https://www.npmjs.com/package/get-proto/v/1.0.1 |
 | `getpass` | 0.1.7 | MIT | https://www.npmjs.com/package/getpass/v/0.1.7 |
-| `git-branch` | 2.0.1 | MIT | https://www.npmjs.com/package/git-branch/v/2.0.1 |
-| `glob` | 14.0.9 | BlueOak-1.0.0 | https://www.npmjs.com/package/glob/v/14.0.9 |
-| `minimatch` | 5.1.9 | BlueOak-1.0.0 | https://www.npmjs.com/package/minimatch/v/11.0.13 |
-| `global-modules` | 1.0.0 | MIT | https://www.npmjs.com/package/global-modules/v/1.0.0 |
-| `global-prefix` | 1.0.2 | MIT | https://www.npmjs.com/package/global-prefix/v/1.0.2 |
-| `which` | 2.0.2 | ISC | https://www.npmjs.com/package/which/v/1.3.1 |
+| `glob` | 15.0.3 | BlueOak-1.0.0 | https://www.npmjs.com/package/glob/v/15.0.3 |
 | `globrex` | 0.1.2 | MIT | https://www.npmjs.com/package/globrex/v/0.1.2 |
 | `gopd` | 1.2.0 | MIT | https://www.npmjs.com/package/gopd/v/1.2.0 |
-| `graceful-fs` | 4.2.11 | ISC | https://www.npmjs.com/package/graceful-fs/v/4.2.11 |
 | `has-symbols` | 1.1.0 | MIT | https://www.npmjs.com/package/has-symbols/v/1.1.0 |
 | `has-tostringtag` | 1.0.2 | MIT | https://www.npmjs.com/package/has-tostringtag/v/1.0.2 |
 | `hasown` | 2.0.4 | MIT | https://www.npmjs.com/package/hasown/v/2.0.4 |
-| `homedir-polyfill` | 1.0.3 | MIT | https://www.npmjs.com/package/homedir-polyfill/v/1.0.3 |
 | `hpagent` | 1.2.0 | MIT | https://www.npmjs.com/package/hpagent/v/1.2.0 |
 | `html-escaper` | 3.0.3 | MIT | https://www.npmjs.com/package/html-escaper/v/3.0.3 |
 | `http-signature` | 1.4.0 | MIT | https://www.npmjs.com/package/http-signature/v/1.4.0 |
@@ -184,24 +171,20 @@ Dependencies
 | `influxdb-lite` | 1.1.0 | MIT | https://www.npmjs.com/package/influxdb-lite/v/1.1.0 |
 | `phin-retry` | 1.0.3 | MIT | https://www.npmjs.com/package/phin-retry/v/2.0.0 |
 | `inherits` | 2.0.4 | ISC | https://www.npmjs.com/package/inherits/v/2.0.4 |
-| `ini` | 1.3.8 | ISC | https://www.npmjs.com/package/ini/v/1.3.8 |
 | `ip-address` | 10.7.7 | MIT | https://www.npmjs.com/package/ip-address/v/10.7.7 |
 | `ipv6-normalize` | 1.0.1 | MIT | https://www.npmjs.com/package/ipv6-normalize/v/1.0.1 |
 | `is-buffer` | 1.1.6 | MIT | https://www.npmjs.com/package/is-buffer/v/1.1.6 |
-| `is-extglob` | 2.1.1 | MIT | https://www.npmjs.com/package/is-extglob/v/2.1.1 |
-| `is-number` | 7.0.0 | MIT | https://www.npmjs.com/package/is-number/v/7.0.0 |
 | `is-property` | 1.0.2 | MIT | https://www.npmjs.com/package/is-property/v/1.0.2 |
 | `is-stream` | 2.0.1 | MIT | https://www.npmjs.com/package/is-stream/v/2.0.1 |
 | `is-typedarray` | 1.0.0 | MIT | https://www.npmjs.com/package/is-typedarray/v/1.0.0 |
 | `is-unsafe` | 2.0.3 | MIT | https://www.npmjs.com/package/is-unsafe/v/2.0.3 |
-| `is-windows` | 1.0.2 | MIT | https://www.npmjs.com/package/is-windows/v/1.0.2 |
 | `isarray` | 1.0.0 | MIT | https://www.npmjs.com/package/isarray/v/1.0.0 |
 | `isexe` | 2.0.0 | ISC | https://www.npmjs.com/package/isexe/v/2.0.0 |
 | `isomorphic-ws` | 5.0.0 | MIT | https://www.npmjs.com/package/isomorphic-ws/v/5.0.0 |
 | `isstream` | 0.1.2 | MIT | https://www.npmjs.com/package/isstream/v/0.1.2 |
-| `jose` | 4.15.9 | MIT | https://www.npmjs.com/package/jose/v/4.15.9 |
+| `jose` | 6.3.1 | MIT | https://www.npmjs.com/package/jose/v/6.3.1 |
 | `js-sha256` | 0.9.0 | MIT | https://www.npmjs.com/package/js-sha256/v/0.9.0 |
-| `js-yaml` | 4.3.2 | MIT | https://www.npmjs.com/package/js-yaml/v/4.3.2 |
+| `js-yaml` | 4.3.3 | MIT | https://www.npmjs.com/package/js-yaml/v/4.3.3 |
 | `jsbn` | 0.1.1 | MIT | https://www.npmjs.com/package/jsbn/v/0.1.1 |
 | `jsep` | 1.4.0 | MIT | https://www.npmjs.com/package/jsep/v/1.4.0 |
 | `json-schema` | 0.4.0 | (AFL-2.1 OR BSD-3-Clause) | https://www.npmjs.com/package/json-schema/v/0.4.0 |
@@ -222,38 +205,31 @@ Dependencies
 | `logform` | 2.7.0 | MIT | https://www.npmjs.com/package/logform/v/2.7.0 |
 | `long` | 5.3.2 | Apache-2.0 | https://www.npmjs.com/package/long/v/5.3.2 |
 | `loupe` | 2.3.7 | MIT | https://www.npmjs.com/package/loupe/v/2.3.7 |
-| `lru-cache` | 11.6.0 | ISC | https://www.npmjs.com/package/lru-cache/v/6.0.0 |
 | `lru.min` | 1.1.5 | MIT | https://www.npmjs.com/package/lru.min/v/1.1.5 |
 | `make-error` | 1.3.6 | ISC | https://www.npmjs.com/package/make-error/v/1.3.6 |
 | `math-intrinsics` | 1.1.0 | MIT | https://www.npmjs.com/package/math-intrinsics/v/1.1.0 |
 | `md5` | 2.3.0 | BSD-3-Clause | https://www.npmjs.com/package/md5/v/2.3.0 |
-| `micromatch` | 4.0.8 | MIT | https://www.npmjs.com/package/micromatch/v/4.0.8 |
 | `mime-db` | 1.52.0 | MIT | https://www.npmjs.com/package/mime-db/v/1.52.0 |
 | `mime-types` | 2.1.35 | MIT | https://www.npmjs.com/package/mime-types/v/2.1.35 |
-| `minipass` | 7.1.3 | BlueOak-1.0.0 | https://www.npmjs.com/package/minipass/v/7.1.3 |
+| `minimatch` | 11.0.13 | BlueOak-1.0.0 | https://www.npmjs.com/package/minimatch/v/11.0.13 |
 | `mri` | 1.2.0 | MIT | https://www.npmjs.com/package/mri/v/1.2.0 |
 | `ms` | 2.1.3 | MIT | https://www.npmjs.com/package/ms/v/2.1.3 |
 | `mysql2` | 3.27.0 | MIT | https://www.npmjs.com/package/mysql2/v/3.27.0 |
 | `node-addon-api` | 7.1.1 | MIT | https://www.npmjs.com/package/node-addon-api/v/7.1.1 |
 | `node-fetch` | 2.7.0 | MIT | https://www.npmjs.com/package/node-fetch/v/2.7.0 |
-| `node-forge` | 1.4.4 | (BSD-3-Clause OR GPL-2.0) | https://www.npmjs.com/package/node-forge/v/1.4.4 |
+| `node-forge` | 1.4.5 | (BSD-3-Clause OR GPL-2.0) | https://www.npmjs.com/package/node-forge/v/1.4.5 |
 | `node-pty` | 1.1.0 | MIT | https://www.npmjs.com/package/node-pty/v/1.1.0 |
 | `nodemailer` | 10.1.7 | MIT-0 | https://www.npmjs.com/package/nodemailer/v/10.1.7 |
 | `normalize-path` | 3.0.0 | MIT | https://www.npmjs.com/package/normalize-path/v/3.0.0 |
 | `oauth4webapi` | 3.8.5 | MIT | https://www.npmjs.com/package/oauth4webapi/v/3.8.5 |
-| `object-hash` | 2.2.0 | MIT | https://www.npmjs.com/package/object-hash/v/2.2.0 |
 | `object-inspect` | 1.14.0 | MIT | https://www.npmjs.com/package/object-inspect/v/1.14.0 |
-| `oidc-token-hash` | 5.2.0 | MIT | https://www.npmjs.com/package/oidc-token-hash/v/5.2.0 |
 | `once` | 1.4.0 | ISC | https://www.npmjs.com/package/once/v/1.4.0 |
 | `one-time` | 1.0.0 | MIT | https://www.npmjs.com/package/one-time/v/1.0.0 |
-| `openid-client` | 5.7.1 | MIT | https://www.npmjs.com/package/openid-client/v/5.7.1 |
 | `parse-jtl` | 1.1.0 | ISC | https://www.npmjs.com/package/parse-jtl/v/1.1.0 |
 | `parse-ms` | 2.1.0 | MIT | https://www.npmjs.com/package/parse-ms/v/2.1.0 |
-| `parse-passwd` | 1.0.0 | MIT | https://www.npmjs.com/package/parse-passwd/v/1.0.0 |
 | `path-expression-matcher` | 1.6.2 | MIT | https://www.npmjs.com/package/path-expression-matcher/v/1.6.2 |
 | `path-key` | 3.1.1 | MIT | https://www.npmjs.com/package/path-key/v/3.1.1 |
-| `path-scurry` | 3.0.3 | BlueOak-1.0.0 | https://www.npmjs.com/package/path-scurry/v/3.0.3 |
-| `lru-cache` | 11.6.0 | BlueOak-1.0.0 | https://www.npmjs.com/package/lru-cache/v/11.6.0 |
+| `path-scurry` | 4.1.2 | BlueOak-1.0.0 | https://www.npmjs.com/package/path-scurry/v/4.1.2 |
 | `pathval` | 1.1.1 | MIT | https://www.npmjs.com/package/pathval/v/1.1.1 |
 | `performance-now` | 2.1.0 | MIT | https://www.npmjs.com/package/performance-now/v/2.1.0 |
 | `performance-results-parser` | 0.0.10 | ISC | https://www.npmjs.com/package/performance-results-parser/v/0.0.10 |
@@ -268,7 +244,6 @@ Dependencies
 | `phin` | 3.7.1 | MIT | https://www.npmjs.com/package/phin/v/3.7.1 |
 | `phin-retry` | 1.0.3 | MIT | https://www.npmjs.com/package/phin-retry/v/1.0.3 |
 | `phinx` | 1.1.0 | ISC | https://www.npmjs.com/package/phinx/v/1.1.0 |
-| `picomatch` | 2.3.2 | MIT | https://www.npmjs.com/package/picomatch/v/2.3.2 |
 | `playwright` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/playwright/v/1.61.1 |
 | `playwright-core` | 1.61.1 | Apache-2.0 | https://www.npmjs.com/package/playwright-core/v/1.61.1 |
 | `fsevents` | 2.3.2 | MIT | https://www.npmjs.com/package/fsevents/v/2.3.2 |
@@ -282,15 +257,13 @@ Dependencies
 | `proxy-from-env` | 1.1.0 | MIT | https://www.npmjs.com/package/proxy-from-env/v/1.1.0 |
 | `pump` | 3.0.4 | MIT | https://www.npmjs.com/package/pump/v/3.0.4 |
 | `punycode.js` | 2.3.1 | MIT | https://www.npmjs.com/package/punycode.js/v/2.3.1 |
-| `qs` | 6.16.1 | BSD-3-Clause | https://www.npmjs.com/package/qs/v/6.16.1 |
+| `qs` | 6.17.2 | BSD-3-Clause | https://www.npmjs.com/package/qs/v/6.17.2 |
 | `query-string` | 6.14.1 | MIT | https://www.npmjs.com/package/query-string/v/6.14.1 |
 | `fast-decode-uri-component` | 1.0.1 | MIT | https://www.npmjs.com/package/fast-decode-uri-component/v/1.0.1 |
-| `readable-stream` | 3.6.2 | MIT | https://www.npmjs.com/package/readable-stream/v/4.7.0 |
+| `readable-stream` | 3.6.2 | MIT | https://www.npmjs.com/package/readable-stream/v/4.8.0 |
 | `buffer` | 6.0.3 | MIT | https://www.npmjs.com/package/buffer/v/6.0.3 |
-| `readdir-glob` | 1.1.3 | Apache-2.0 | https://www.npmjs.com/package/readdir-glob/v/1.1.3 |
-| `minimatch` | 5.1.9 | ISC | https://www.npmjs.com/package/minimatch/v/5.1.9 |
+| `readdir-glob` | 3.0.0 | Apache-2.0 | https://www.npmjs.com/package/readdir-glob/v/3.0.0 |
 | `@cypress/request` | 4.0.1 | Apache-2.0 | https://www.npmjs.com/package/@cypress/request/v/4.0.1 |
-| `resolve-dir` | 1.0.1 | MIT | https://www.npmjs.com/package/resolve-dir/v/1.0.1 |
 | `retry` | 0.13.1 | MIT | https://www.npmjs.com/package/retry/v/0.13.1 |
 | `rfc4648` | 1.5.4 | MIT | https://www.npmjs.com/package/rfc4648/v/1.5.4 |
 | `rosters` | 0.0.1 | ISC | https://www.npmjs.com/package/rosters/v/0.0.1 |
@@ -307,7 +280,7 @@ Dependencies
 | `side-channel-weakmap` | 1.0.2 | MIT | https://www.npmjs.com/package/side-channel-weakmap/v/1.0.2 |
 | `smart-buffer` | 4.2.0 | MIT | https://www.npmjs.com/package/smart-buffer/v/4.2.0 |
 | `smtp-server` | 3.20.2 | MIT-0 | https://www.npmjs.com/package/smtp-server/v/3.20.2 |
-| `socks` | 2.8.7 | MIT | https://www.npmjs.com/package/socks/v/2.8.7 |
+| `socks` | 2.8.11 | MIT | https://www.npmjs.com/package/socks/v/2.8.11 |
 | `socks-proxy-agent` | 8.0.5 | MIT | https://www.npmjs.com/package/socks-proxy-agent/v/8.0.5 |
 | `split-on-first` | 1.1.0 | MIT | https://www.npmjs.com/package/split-on-first/v/1.1.0 |
 | `split2` | 4.2.0 | ISC | https://www.npmjs.com/package/split2/v/4.2.0 |
@@ -319,7 +292,6 @@ Dependencies
 | `strict-uri-encode` | 2.0.0 | MIT | https://www.npmjs.com/package/strict-uri-encode/v/2.0.0 |
 | `string_decoder` | 1.3.0 | MIT | https://www.npmjs.com/package/string_decoder/v/1.3.0 |
 | `strnum` | 2.5.1 | MIT | https://www.npmjs.com/package/strnum/v/2.5.1 |
-| `tar` | 8.1.9 | BlueOak-1.0.0 | https://www.npmjs.com/package/tar/v/8.1.9 |
 | `tar-fs` | 3.1.2 | MIT | https://www.npmjs.com/package/tar-fs/v/3.1.2 |
 | `tar-stream` | 3.1.8 | MIT | https://www.npmjs.com/package/tar-stream/v/3.1.8 |
 | `teex` | 1.0.1 | MIT | https://www.npmjs.com/package/teex/v/1.0.1 |
@@ -330,7 +302,6 @@ Dependencies
 | `text-hex` | 1.0.0 | MIT | https://www.npmjs.com/package/text-hex/v/1.0.0 |
 | `tldts` | 6.1.86 | MIT | https://www.npmjs.com/package/tldts/v/6.1.86 |
 | `tldts-core` | 6.1.86 | MIT | https://www.npmjs.com/package/tldts-core/v/6.1.86 |
-| `to-regex-range` | 5.0.1 | MIT | https://www.npmjs.com/package/to-regex-range/v/5.0.1 |
 | `totalist` | 3.0.1 | MIT | https://www.npmjs.com/package/totalist/v/3.0.1 |
 | `tough-cookie` | 5.1.2 | BSD-3-Clause | https://www.npmjs.com/package/tough-cookie/v/5.1.2 |
 | `tr46` | 0.0.3 | MIT | https://www.npmjs.com/package/tr46/v/0.0.3 |
@@ -341,7 +312,7 @@ Dependencies
 | `tweetnacl` | 0.14.5 | Unlicense | https://www.npmjs.com/package/tweetnacl/v/0.14.5 |
 | `type-detect` | 4.1.0 | MIT | https://www.npmjs.com/package/type-detect/v/4.1.0 |
 | `typescript` | 4.9.5 | Apache-2.0 | https://www.npmjs.com/package/typescript/v/4.9.5 |
-| `undici-types` | 7.19.2 | MIT | https://www.npmjs.com/package/undici-types/v/7.19.2 |
+| `undici-types` | 6.21.0 | MIT | https://www.npmjs.com/package/undici-types/v/6.21.0 |
 | `url-join` | 4.0.1 | MIT | https://www.npmjs.com/package/url-join/v/4.0.1 |
 | `url-template` | 2.0.8 | BSD | https://www.npmjs.com/package/url-template/v/2.0.8 |
 | `util-deprecate` | 1.0.2 | MIT | https://www.npmjs.com/package/util-deprecate/v/1.0.2 |
@@ -359,9 +330,8 @@ Dependencies
 | `ws` | 8.23.3 | MIT | https://www.npmjs.com/package/ws/v/8.23.3 |
 | `xml-naming` | 0.3.0 | MIT | https://www.npmjs.com/package/xml-naming/v/0.3.0 |
 | `xtend` | 4.0.2 | MIT | https://www.npmjs.com/package/xtend/v/4.0.2 |
-| `yallist` | 4.0.0 | ISC | https://www.npmjs.com/package/yallist/v/4.0.0 |
 | `yn` | 3.1.1 | MIT | https://www.npmjs.com/package/yn/v/3.1.1 |
-| `zip-stream` | 6.0.1 | MIT | https://www.npmjs.com/package/zip-stream/v/6.0.1 |
+| `zip-stream` | 7.0.5 | MIT | https://www.npmjs.com/package/zip-stream/v/7.0.5 |
 
 ================================================================================
 Declared license, no license file distributed upstream
@@ -380,7 +350,6 @@ none to reproduce.
   - charenc
   - crypt
   - crypto
-  - findup-sync
   - ipv6-normalize
   - isarray
   - keycloak-js
@@ -488,11 +457,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
 Applies to:
   - @isaacs/nonrecursive-glob-match
-  - lru-cache
-  - lru-cache
-  - minipass
   - path-scurry
-  - tar
 --------------------------------------------------------------------------------
 
 # Blue Oak Model License
@@ -1106,7 +1071,6 @@ Applies to:
   - @types/chai
   - @types/js-yaml
   - @types/node
-  - @types/node
   - @types/node-fetch
   - @types/pg
   - @types/stream-buffers
@@ -1281,34 +1245,6 @@ Applies to:
 --------------------------------------------------------------------------------
 
 Copyright (c) 2012-2014 Chris Talkington, contributors.
-
-Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation
-files (the "Software"), to deal in the Software without
-restriction, including without limitation the rights to use,
-copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - archiver-utils
---------------------------------------------------------------------------------
-
-Copyright (c) 2015 Chris Talkington.
 
 Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation
@@ -2263,36 +2199,6 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - braces
-  - fill-range
-  - is-number
-  - micromatch
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2014-present, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - buffer
   - buffer
 --------------------------------------------------------------------------------
@@ -3045,33 +2951,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - detect-file
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2016-2017, Brian Woodward.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - diff
 --------------------------------------------------------------------------------
 
@@ -3304,33 +3183,6 @@ NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - expand-tilde
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015-2016, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -3578,6 +3430,8 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
 Applies to:
   - form-data
+  - form-data
+  - form-data
 --------------------------------------------------------------------------------
 
 Copyright (c) 2012 Felix Geisendörfer (felix@debuggable.com) and contributors
@@ -3735,34 +3589,6 @@ IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - git-branch
-  - normalize-path
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2014-2018, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - glob
 --------------------------------------------------------------------------------
 
@@ -3832,34 +3658,6 @@ software or this license, under any kind of legal claim.***
 
 --------------------------------------------------------------------------------
 Applies to:
-  - global-modules
-  - global-prefix
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015-2017, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - globrex
 --------------------------------------------------------------------------------
 
@@ -3911,27 +3709,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - graceful-fs
---------------------------------------------------------------------------------
-
-The ISC License
-
-Copyright (c) 2011-2022 Isaac Z. Schlueter, Ben Noordhuis, and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -3995,34 +3772,6 @@ Applies to:
 MIT License
 
 Copyright (c) Jordan Harband and contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - homedir-polyfill
-  - parse-passwd
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2016 Brian Woodward
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -4268,60 +4017,6 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - is-extglob
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2014-2016, Jon Schlinkert
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - is-glob
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2014-2016, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - is-property
 --------------------------------------------------------------------------------
 
@@ -4351,6 +4046,8 @@ THE SOFTWARE.
 --------------------------------------------------------------------------------
 Applies to:
   - is-stream
+  - is-stream
+  - is-stream
 --------------------------------------------------------------------------------
 
 MIT License
@@ -4365,30 +4062,28 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 --------------------------------------------------------------------------------
 Applies to:
-  - is-windows
+  - isexe
+  - json-stringify-safe
+  - once
+  - which
+  - wrappy
 --------------------------------------------------------------------------------
 
-The MIT License (MIT)
+The ISC License
 
-Copyright (c) 2015-2018, Jon Schlinkert.
+Copyright (c) Isaac Z. Schlueter and Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -4436,7 +4131,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 --------------------------------------------------------------------------------
 Applies to:
-  - jose
   - jose
 --------------------------------------------------------------------------------
 
@@ -5276,24 +4970,63 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
 Applies to:
   - minimatch
-  - minimatch
 --------------------------------------------------------------------------------
 
-The ISC License
+# Blue Oak Model License
 
-Copyright (c) 2011-2023 Isaac Z. Schlueter and Contributors
+Version 1.0.0
 
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
+## Purpose
 
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+This license gives everyone as much permission to work with
+this software as possible, while protecting contributors
+from liability.
+
+## Acceptance
+
+In order to receive this license, you must agree to its
+rules. The rules of this license are both obligations
+under that agreement and conditions to your license.
+You must not do anything with this software that triggers
+a rule that you cannot or will not follow.
+
+## Copyright
+
+Each contributor licenses you to do everything with this
+software that would otherwise infringe that contributor's
+copyright in it.
+
+## Notices
+
+You must ensure that everyone who gets a copy of
+any part of this software from you, with or without
+changes, also gets the text of this license or a link to
+<https://blueoakcouncil.org/license/1.0.0>.
+
+## Excuse
+
+If anyone notifies you in writing that you have not
+complied with [Notices](#notices), you can keep your
+license by taking all practical steps to comply within 30
+days after the notice. If you do not do so, your license
+ends immediately.
+
+## Patent
+
+Each contributor licenses you to do everything with this
+software that would otherwise infringe any patent claims
+they can license or become able to license.
+
+## Reliability
+
+No contributor can revoke this license.
+
+## No Liability
+
+**_As far as the law allows, this software comes as is,
+without any warranty or condition, and no contributor
+will be liable to anyone for any damages related to this
+software or this license, under any kind of legal claim._**
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -5852,12 +5585,12 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - oauth4webapi
+  - normalize-path
 --------------------------------------------------------------------------------
 
 The MIT License (MIT)
 
-Copyright (c) 2022 Filip Skokan
+Copyright (c) 2014-2018, Jon Schlinkert.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -5866,25 +5599,25 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - object-hash
+  - oauth4webapi
 --------------------------------------------------------------------------------
 
 The MIT License (MIT)
 
-Copyright (c) 2014 object-hash contributors
+Copyright (c) 2022 Filip Skokan
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -5933,33 +5666,6 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - oidc-token-hash
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Filip Skokan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - one-time
 --------------------------------------------------------------------------------
 
@@ -5987,7 +5693,6 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
-  - openid-client
   - openid-client
 --------------------------------------------------------------------------------
 
@@ -6278,33 +5983,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - picomatch
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2017-present, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -6728,33 +6406,6 @@ Applies to:
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-
---------------------------------------------------------------------------------
-Applies to:
-  - resolve-dir
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015-2016, Jon Schlinkert
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
@@ -7305,33 +6956,6 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTH
 
 --------------------------------------------------------------------------------
 Applies to:
-  - to-regex-range
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015-present, Jon Schlinkert.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
   - tough-cookie
 --------------------------------------------------------------------------------
 
@@ -7495,7 +7119,6 @@ END OF TERMS AND CONDITIONS
 
 --------------------------------------------------------------------------------
 Applies to:
-  - undici-types
   - undici-types
 --------------------------------------------------------------------------------
 
@@ -7720,34 +7343,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
---------------------------------------------------------------------------------
-Applies to:
-  - ini
-  - isexe
-  - json-stringify-safe
-  - once
-  - which
-  - which
-  - wrappy
-  - yallist
---------------------------------------------------------------------------------
-
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
 Applies to:
