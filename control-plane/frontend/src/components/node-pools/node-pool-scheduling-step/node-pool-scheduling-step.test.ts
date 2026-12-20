@@ -218,6 +218,36 @@ describe("temporarily restricted scheduling modes", () => {
     }
   });
 
+  it.each([false, true])("only warns about a restricted mode while edits are pending (ranks=%s)", async (ranks) => {
+    const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
+    const warning = "Select Guaranteed quota to save scheduling changes.";
+    const footer = wrapper.get(".scheduling-footer");
+    const checkFooter = (dirty: boolean) => {
+      expect(footer.text().includes(warning)).toBe(dirty);
+      for (const action of ["close", "continue"]) {
+        expect(footer.get('[aid="scheduling-save-' + action + '"]').attributes("disabled")).toBeDefined();
+      }
+    };
+    try {
+      await wrapper.setProps({ canSavePool: true, resources: { gpus: 16 } });
+      checkFooter(false);
+      await wrapper.get('[aid="simulate-demand"]').trigger("click");
+      checkFooter(false);
+      await wrapper.get('[aid="advanced-settings"]').trigger("click");
+      const settings = wrapper.getComponent(Settings);
+      for (const maxAllocation of [true, false, true]) {
+        settings.vm.$emit("patch", { maxAllocation });
+        await flushPromises();
+        checkFooter(maxAllocation);
+      }
+      wrapper.getComponent(Table).vm.$emit("discard");
+      await flushPromises();
+      checkFooter(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
     try {
