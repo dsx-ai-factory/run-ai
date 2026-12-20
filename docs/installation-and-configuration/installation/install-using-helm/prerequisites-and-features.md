@@ -656,7 +656,7 @@ Snapshot restores inference replicas from a checkpoint to start them faster. NVI
 
 1.  Review the Snapshot [prerequisites](https://github.com/ai-dynamo/snapshot/blob/main/docs/get-started/prerequisites.md). The Snapshot node agent runs as a privileged DaemonSet, so the namespace you install it in must allow privileged pods.
 2.  Choose the snapshot store: the snapshot volume, a `ReadWriteMany` volume (the default), or an S3-compatible bucket. See [Configure Storage](https://github.com/ai-dynamo/snapshot/blob/main/docs/operate/configure-storage.md).
-3.  Install the Snapshot chart. Replace `<version>` with a release from the [Snapshot releases page](https://github.com/ai-dynamo/snapshot/releases):
+3.  Install the Snapshot chart. Replace `<version>` with Snapshot version 0.3.0 or later from the [Snapshot releases page](https://github.com/ai-dynamo/snapshot/releases), for example `0.3.2`:
 
     ```bash
     helm install snapshot oci://ghcr.io/ai-dynamo/snapshot/snapshot \

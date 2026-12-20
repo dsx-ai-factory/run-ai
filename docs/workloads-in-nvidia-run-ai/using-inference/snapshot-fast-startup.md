@@ -49,15 +49,35 @@ NVIDIA Run:ai uses Snapshot only for workloads that meet all of the following re
 * **One pod template** - The workload has a single pod template, such as a Deployment, a StatefulSet, or an inference workload. Workloads with several pod templates cannot use Snapshot, for example a distributed inference workload (LeaderWorkerSet, with a leader template and a worker template) or a Grove PodCliqueSet with several cliques.
 * **One container requests GPUs** - Exactly one container in the pod requests GPUs (`nvidia.com/gpu`). Snapshot checkpoints and restores that container. Workloads that request GPU fractions cannot use Snapshot.
 * **Pod labels** - NVIDIA Run:ai can add labels to the workload's pods. NVIDIA Run:ai uses a label to find the pods to restore.
+* **A snapshot profile** - The workload names a [snapshot profile](#snapshot-profiles) that matches how its inference engine signals that it is ready to be checkpointed.
 * **No custom seccomp profile or startup probe** - When Snapshot restores a replica, it sets two things on the GPU container: a seccomp profile that blocks io_uring, which a checkpoint cannot include, and a startup probe that holds the replica until the restore completes. A GPU container that sets its own seccomp profile or startup probe cannot be restored. Most inference workloads set neither.
 
 If a workload does not meet these requirements, its replicas start normally, without a snapshot, and NVIDIA Run:ai reports a warning on the workload.
 
+## Snapshot Profiles
+
+Snapshot calls a workload that can be checkpointed and restored a **snapshot-ready workload**. A workload must reach a state that is safe to checkpoint, signal when it reaches that state, and resume correctly after it is restored. Snapshot defines this in its [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/workload-contract.md).
+
+Inference engines signal this in different ways. A **snapshot profile** tells NVIDIA Run:ai which way your workload uses. The profile is required. If a workload opts in without a profile, or names an unknown one, its replicas start normally, without a snapshot, and NVIDIA Run:ai reports a warning that lists the profiles.
+
+| Profile | Use it for | How the workload signals | Snapshot version |
+|---|---|---|---|
+| `vllm` | vLLM 0.34.0 or later | vLLM's checkpoint routes. NVIDIA Run:ai starts the capture pod with the `--checkpoint-prepare-on-startup` argument. Your workload does not need a wrapper | 0.3.0 or later |
+| `triton` | Triton Inference Server | The Triton readiness route, `/v2/health/ready`. Triton has nothing to resume after a restore. Your workload does not need a wrapper | 0.3.0 or later |
+| `files` | vLLM before 0.34.0, SGLang, TensorRT-LLM, or your own engine that follows the Snapshot Workload Contract | Snapshot's sentinel files, which a wrapper program around the engine writes and waits for | Any |
+| `custom` | An engine with its own HTTP routes or file paths. See [Advanced: Custom Profile](#advanced-custom-profile) | The signals that you name in annotations | 0.3.0 or later |
+
 ## Prepare the Workload
 
-Snapshot calls a workload that can be checkpointed and restored a **snapshot-ready workload**. Not every inference workload is snapshot ready. A workload must cooperate with the checkpoint and restore process: it must reach a state that is safe to checkpoint, signal when it reaches that state, and resume correctly after it is restored. Snapshot defines this in its [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/workload-contract.md).
+### Profiles vllm and triton
 
-Snapshot provides a guide for each supported inference framework. Each guide includes an entrypoint program, `app.py`, that implements these steps for the framework:
+These profiles need no changes to the container command. For `vllm`, keep `--enable-sleep-mode` in the command, because the checkpoint routes need it.
+
+NVIDIA Run:ai calls the engine's HTTP routes on the container's port. If the GPU container declares exactly one port, NVIDIA Run:ai uses it. Otherwise, add the `run.ai/snapshot-signal-port` annotation with a port number or the name of one of the container's ports.
+
+### Profile files
+
+Snapshot provides a guide for each supported inference framework. Each guide includes an entrypoint program, `app.py`, that implements the Workload Contract for the framework:
 
 * [vLLM](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/vllm.md)
 * [SGLang](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/guides/sglang.md)
@@ -71,25 +91,26 @@ To prepare the workload, create the `app.py` ConfigMap in your project's namespa
 
 Submit the inference workload with the following settings, for example by using a [custom inference server](custom-inference.md) or [YAML](../submit-via-yaml.md):
 
-1. Add a [ConfigMap data source](../workload-assets/datasources.md) that uses the `app.py` ConfigMap, with the container path `/snapshot-app`. You can select an existing data source or create one from the form.
-2. Change the entrypoint: set the command and arguments to run `app.py`, as shown in the manifests of the guide for your framework. For example, for vLLM, set the command to `python3 /snapshot-app/app.py` and the argument to `{"model": "<model>"}`.
-3. Under **annotations(s)**, add the following annotation to opt the workload in:
+1. For the `files` profile only, add a [ConfigMap data source](../workload-assets/datasources.md) that uses the `app.py` ConfigMap, with the container path `/snapshot-app`. You can select an existing data source or create one from the form. Then change the entrypoint: set the command and arguments to run `app.py`, as shown in the manifests of the guide for your framework. For example, for vLLM, set the command to `python3 /snapshot-app/app.py` and the argument to `{"model": "<model>"}`.
+2. Under **annotations(s)**, add the following annotations to opt the workload in and choose its profile:
 
     | Annotation | Value | Description |
     |---|---|---|
     | `run.ai/snapshot` | `"true"` | Enables Snapshot for the workload |
+    | `run.ai/snapshot-profile` | `vllm`, `triton`, `files`, or `custom` | Required. The [snapshot profile](#snapshot-profiles) of the workload |
 
-4. Optionally, to change how long NVIDIA Run:ai waits for a capture to complete, add the following annotation:
+3. Optionally, add the following annotations:
 
     | Annotation | Description |
     |---|---|
+    | `run.ai/snapshot-signal-port` | Profiles `vllm` and `triton`. The port of the engine's HTTP routes, as a number or the name of a container port. Default: the only port that the GPU container declares |
     | `run.ai/snapshot-capture-timeout-seconds` | Maximum time, in seconds, to wait for the capture to complete. Default: 1 hour |
 
 <Note>
 
 **Note**
 
-When you submit using YAML, mount the ConfigMap as a volume at `/snapshot-app` in the pod template, as shown in the manifests of the Snapshot guide for your framework, and add the annotations under `metadata.annotations` of the workload.
+When you submit using YAML, add the annotations under `metadata.annotations` of the workload. For the `files` profile, also mount the ConfigMap as a volume at `/snapshot-app` in the pod template, as shown in the manifests of the Snapshot guide for your framework.
 
 </Note>
 
@@ -100,7 +121,7 @@ The following examples serve Qwen3-0.6B on one GPU with vLLM, SGLang, and Tensor
 * `app.py` serves right away when the pod has no Snapshot control directory, as replicas that start before a snapshot exists do in NVIDIA Run:ai.
 * The Deployment does not set the Snapshot control volume, the readiness check on `ready-for-snapshot`, or the seccomp profile. Snapshot adds them to the capture pod and to restored replicas.
 * The readiness probe checks the API port.
-* The `run.ai/snapshot` annotation opts the workload in.
+* The `run.ai/snapshot` annotation opts the workload in, and `run.ai/snapshot-profile: files` selects the profile for a workload that signals through files.
 
 For what `app.py` must do, see the [Workload Contract](https://github.com/ai-dynamo/snapshot/blob/v0.3.2/docs/reference/workload-contract.md).
 
@@ -352,6 +373,7 @@ metadata:
   name: vllm-qwen3-0-6b
   annotations:
     run.ai/snapshot: "true"
+    run.ai/snapshot-profile: files
 spec:
   replicas: 1
   selector:
@@ -687,6 +709,7 @@ metadata:
   name: sglang-qwen3-0-6b
   annotations:
     run.ai/snapshot: "true"
+    run.ai/snapshot-profile: files
 spec:
   replicas: 1
   selector:
@@ -1002,6 +1025,7 @@ metadata:
   name: tensorrt-llm-qwen3-0-6b
   annotations:
     run.ai/snapshot: "true"
+    run.ai/snapshot-profile: files
 spec:
   replicas: 1
   selector:
@@ -1116,6 +1140,30 @@ If the capture of a snapshot that the workload uses fails, the workload status b
 
 ## Limitations
 
-* Snapshot works only with workloads that are snapshot ready, as described in [Prepare the Workload](#prepare-the-workload). It does not work with every inference workload in NVIDIA Run:ai.
-* Frameworks that signal over HTTP instead of writing files, such as Triton Inference Server, are not supported yet.
+* Snapshot works only with workloads that are snapshot ready, as described in [Snapshot Profiles](#snapshot-profiles). It does not work with every inference workload in NVIDIA Run:ai.
+* There is no profile for SGLang's checkpoint routes or for TensorRT-LLM's native checkpoint routes yet. Use the `files` profile with the wrapper from the Snapshot guide.
 * Replicas that use more than one GPU are not supported yet.
+
+## Advanced: Custom Profile
+
+Use the `custom` profile for an engine that signals over HTTP or through files at paths of its own. Add the following annotations:
+
+| Annotation | Description |
+|---|---|
+| `run.ai/snapshot-ready` | Required. How Snapshot learns that the engine is safe to checkpoint. Use `file:<path>` for a file the workload writes, or `http:<port><path>` for a route that returns success when the engine is ready. The port is a number or the name of a container port |
+| `run.ai/snapshot-resume` | How Snapshot tells a restored engine to resume. Use the same forms as `run.ai/snapshot-ready`. Leave it out when the engine has nothing to do after a restore. For a file, name a path that Snapshot creates and the workload waits for, not one of the files that Snapshot writes itself |
+| `run.ai/snapshot-capture-args` | Arguments, separated by spaces, that only the capture pod starts with, for example the flag that prepares the engine for a checkpoint. Replicas never get them |
+
+Snapshot sends no headers and no body with HTTP calls, so the engine's routes must not require authentication.
+
+For example, an engine that serves its checkpoint routes on port 8000 and prepares with its own flag:
+
+```yaml
+metadata:
+  annotations:
+    run.ai/snapshot: "true"
+    run.ai/snapshot-profile: custom
+    run.ai/snapshot-capture-args: "--my-prepare-flag"
+    run.ai/snapshot-ready: http:8000/checkpoint/status
+    run.ai/snapshot-resume: http:8000/checkpoint/restore
+```
