@@ -15,6 +15,7 @@
             :cluster-form-model="clusterFormModel"
             :versions="sortedVersions"
             :is-higher-cluster-version="isHigherClusterVersion"
+            :install-variant="installVariant"
             @update-form-model="onUpdateCreationFormModel"
           ></cluster-creation-step>
         </runai-form-wrapper>
@@ -29,7 +30,8 @@
           :created-cluster="createdCluster"
           :versions-map="operatorVersionsMap"
           :is-higher-cluster-version="isHigherClusterVersion"
-          :preloaded-instructions="installationInstructions"
+          :install-variant="installVariant"
+          :preloaded-info="installationInfo"
         ></cluster-installation-step>
       </div>
     </div>
@@ -56,7 +58,12 @@
 </template>
 
 <script lang="ts">
-import { clusterNewInstallerThreshold, EClusterLocations, type IClusterInstalltionModel } from "@/models/cluster.model";
+import {
+  clusterNewInstallerThreshold,
+  type EClusterInstallVariant,
+  EClusterLocations,
+  type IClusterInstalltionModel,
+} from "@/models/cluster.model";
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useClusterStore } from "@/stores/cluster.store";
@@ -73,12 +80,23 @@ import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { clusterUtil } from "@/utils/cluster.util";
+import {
+  getDefaultInstallationType,
+  getInstallVariant,
+  getSavedInstallationType,
+  resolveInstallationClusterUrl,
+  saveInstallationType,
+} from "@/utils/cluster-install.util";
 // models
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { defineComponent } from "vue";
 import { getVersionWithoutPatch } from "@/utils/version.util/version.util";
-import type { ClustersMinimalData } from "@/swagger-models/cluster-service-client";
+import type {
+  ClusterInstallationInfoResponse,
+  ClusterInstallationTypeEnum,
+  ClustersMinimalData,
+} from "@/swagger-models/cluster-service-client";
 import DOCS from "@/constants/docs";
 
 export default defineComponent({
@@ -104,7 +122,7 @@ export default defineComponent({
         },
       } as IClusterInstalltionModel,
       operatorVersionsMap: null as Record<string, string> | null,
-      installationInstructions: undefined as string | undefined,
+      installationInfo: undefined as ClusterInstallationInfoResponse | undefined,
     };
   },
   async created() {
@@ -142,6 +160,13 @@ export default defineComponent({
       if (!this.clusterFormModel.version) return false;
       return isNewerVersion(this.clusterFormModel.version, clusterNewInstallerThreshold);
     },
+    installVariant(): EClusterInstallVariant {
+      return getInstallVariant(
+        this.clusterFormModel.version,
+        this.clusterFormModel.installationType,
+        this.isMultiTenant,
+      );
+    },
   },
   methods: {
     onUpdateCreationFormModel(newModel: IClusterInstalltionModel): void {
@@ -176,13 +201,22 @@ export default defineComponent({
       this.clusterFormModel.prerequisites.clusterUrl = selectedCluster.domain || "";
       this.clusterFormModel.prerequisites.location =
         selectedCluster.domain === window.location.hostname ? EClusterLocations.CONTROL_PLANE : EClusterLocations.REMOTE;
+      this.setDefaultInstallationType(getSavedInstallationType(selectedCluster.uuid));
       this.isClusterEditMode = true;
+    },
+    setDefaultInstallationType(saved?: ClusterInstallationTypeEnum): void {
+      this.clusterFormModel.installationType = getDefaultInstallationType(
+        this.clusterFormModel.version,
+        this.isMultiTenant,
+        saved,
+      );
     },
     setClusterDataCreateMode(): void {
       this.clusterFormModel.version = this.sortedVersions[0];
       this.clusterFormModel.prerequisites.location = this.isMultiTenant
         ? EClusterLocations.REMOTE
         : EClusterLocations.CONTROL_PLANE;
+      this.setDefaultInstallationType();
     },
     async setOperatorVersionMap(): Promise<void> {
       try {
@@ -244,19 +278,43 @@ export default defineComponent({
       await this.createCluster();
     },
     async loadInstallationInstructions(): Promise<void> {
-      this.installationInstructions = undefined;
+      this.installationInfo = undefined;
       const version = this.clusterFormModel.version;
-      if (!this.createdCluster?.uuid || !this.operatorVersionsMap || !version) return;
+      const installationType = this.clusterFormModel.installationType;
+      const clusterUrl = this.getInstallationClusterUrl();
+      const clusterUuid = this.createdCluster?.uuid;
+      if (!clusterUuid || !this.operatorVersionsMap || !version) return;
       try {
         const response = await clusterService.getClusterInstallationInfo(
-          this.createdCluster.uuid,
+          clusterUuid,
           String(this.operatorVersionsMap[version]),
-          this.clusterFormModel.prerequisites.clusterUrl,
+          clusterUrl,
+          installationType,
         );
-        this.installationInstructions = response?.data.installationStr;
+        // The request inputs changed while it was in flight: drop the stale response so the
+        // installation step loads instructions for the current ones.
+        if (
+          this.clusterFormModel.installationType !== installationType ||
+          this.clusterFormModel.version !== version ||
+          this.getInstallationClusterUrl() !== clusterUrl ||
+          this.createdCluster?.uuid !== clusterUuid
+        ) {
+          return;
+        }
+        this.installationInfo = response?.data;
+        if (installationType && this.installationInfo?.installationStr) {
+          saveInstallationType(clusterUuid, installationType);
+        }
       } catch (error: unknown) {
         console.error("Failed to preload installation instructions:", error);
       }
+    },
+    getInstallationClusterUrl(): string | undefined {
+      return resolveInstallationClusterUrl(
+        this.clusterFormModel.installationType,
+        this.clusterFormModel.prerequisites.clusterUrl,
+        this.createdCluster?.domain,
+      );
     },
     goBack(): void {
       this.currentStep = 1;

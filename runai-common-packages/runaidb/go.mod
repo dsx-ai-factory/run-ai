@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
-	github.com/aws/smithy-go v1.31.0
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
+	github.com/aws/smithy-go v1.31.2
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
 	github.com/golang-migrate/migrate/v4 v4.20.1
@@ -35,7 +35,7 @@ require (
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/hashicorp/go-version v1.9.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

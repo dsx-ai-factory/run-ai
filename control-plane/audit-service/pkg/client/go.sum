@@ -4,8 +4,8 @@ github.com/ThreeDotsLabs/watermill v1.5.3 h1:GoTR7fW1ZT+itzUv/w3VB6Um1B7oTBrOWjJ
 github.com/ThreeDotsLabs/watermill v1.5.3/go.mod h1:i9/968UriGphWfEbfMuYSD1qFbYRjb0mE0r+rV0FPp4=
 github.com/ThreeDotsLabs/watermill-redisstream v1.4.5 h1:SCETqsAYo/CRBb7H3+zWCcSqhMpDrQA4I6dCqC7UPR4=
 github.com/ThreeDotsLabs/watermill-redisstream v1.4.5/go.mod h1:Da3wqG1OcvHPODjuJcxSCY1O7D4loIZQpVbZ5u94xRo=
-github.com/aws/smithy-go v1.31.0 h1:3UFIb1khhlIxojO6NfH6E8OpPISTXNKYv2aYAGxOW6A=
-github.com/aws/smithy-go v1.31.0/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
+github.com/aws/smithy-go v1.31.2 h1:jJrhCt04FIToGIgaGlXMXSyT1i0UZ5jYTrQ561hCm9Y=
+github.com/aws/smithy-go v1.31.2/go.mod h1:ETKfyR6YQKD5kMM7NCLBFaL1TuQ+X9hLTHdy8IM7JTg=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
@@ -19,8 +19,8 @@ github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XL
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7 h1:5ViTZfo4aY1p+oDOJeGPfhAXB5tSWskqLeososy5/7s=
 github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7/go.mod h1:K7FOQBAZZL1NX5UqXAAyjqhbl10GIe9OHLpkRvp0Oz8=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 h1:uqBBzF3UEUM3C0k4Vl8SdxCWphgVJCZUEkHdHLe+R+Y=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7/go.mod h1:WgHQhYkDbOJK47WNU0iAMKptnKaEgu37NyVpuycn16I=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25 h1:4Rt50e8sbAC10BqhCteaNWPJXKva2J9Q0B+gHMq6TCc=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25/go.mod h1:n17J0UoaoeM2quhnCiJGKZODc3kh2AmILajxFNzNAoM=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 h1:n96YFKKHV2wuYyG2yyOWsU2CQZ85zn2Q3OH1eVskF/8=

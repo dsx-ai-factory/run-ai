@@ -382,7 +382,7 @@ const TemplateWorkspaceHybrid = defineComponent({
         backoffLimit: Number.isInteger(this.templateModel.spec?.backoffLimit)
           ? this.templateModel.spec?.backoffLimit
           : null,
-        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds || null,
+        terminationGracePeriodSeconds: this.templateModel.spec?.terminationGracePeriodSeconds ?? null,
         priorityClass: this.templateModel.spec?.priorityClass || null,
         preemptibility: this.templateModel.spec?.preemptibility || null,
       };

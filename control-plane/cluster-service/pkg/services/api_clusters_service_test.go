@@ -834,6 +834,20 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			})
 		})
 
+		Describe("GetClusterInstallInfoByUuid with an invalid installationType", func() {
+			It("should be rejected before any cluster lookup", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "3.1.0", "", "docker")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(400))
+			})
+
+			It("should reject installationType installer below version 3.0", func() {
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, "00000000-0000-0000-0000-000000000000", "2.26.0", "", "installer")
+				Expect(err).ShouldNot(HaveOccurred())
+				Expect(resp.Code).To(Equal(400))
+			})
+		})
+
 		Describe("GetClusterInstallInfoByUuid", Ordered, func() {
 			BeforeEach(func() {
 				clusterName := clusterNameGenerator.Generate(testSuite)
@@ -846,7 +860,7 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
@@ -867,7 +881,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 			It("should return correct installation information with null cluster url and no hostFullName in context", func() {
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "2.17.2", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "2.17.2", "", "")
 
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
@@ -890,7 +904,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("Any_Secret", nil)
 				fullUrl := "tenant.mock-q7z3k.example.com"
 				curCtx := context.WithValue(ctx, utils.FullHostKey, fullUrl)
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, ">0.0.0-0", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, ">0.0.0-0", "", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 				expectedInstallationStr := `helm repo add runai  --force-update
@@ -911,7 +925,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 				mocks.idmClient.On("MintInstallerBootstrapToken", mock.Anything, mock.Anything, mock.Anything).Return("", errors.New("error"))
 
 				// Act
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "test-version", "")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(ctx, clusters[0].Uuid, "test-version", "", "")
 
 				// Assert
 				Expect(err).ShouldNot(HaveOccurred())
@@ -932,7 +946,7 @@ helm upgrade -i runai-cluster runai/runai-cluster -n runai \
 					System:  &myTrue,
 				})
 
-				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai")
+				resp, err := clustersApiService.GetClusterInstallInfoByUuid(curCtx, clusters[0].Uuid, "2.16.3", "https://test-url.runai", "")
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 
