@@ -12,6 +12,7 @@ import (
 
 	"helm.sh/helm/v4/pkg/action"
 	"helm.sh/helm/v4/pkg/cli"
+	_ "k8s.io/client-go/plugin/pkg/client/auth" // Register kubeconfig auth providers like the Helm CLI.
 )
 
 func run() error {

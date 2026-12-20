@@ -133,11 +133,12 @@ ARG X_NET_VERSION
 ARG HELM_VERSION=4.3.3
 ARG OTEL_VERSION=1.47.0
 WORKDIR /src
-COPY kit-common/helm-values.go main.go
+COPY kit-common/helm-values.go kit-common/helm-values_test.go ./
 RUN go mod init kit-helm-values \
     && go get helm.sh/helm/v4@v${HELM_VERSION} go.opentelemetry.io/otel/trace@v${OTEL_VERSION} \
         golang.org/x/text@v${X_TEXT_VERSION} golang.org/x/net@v${X_NET_VERSION} \
     && go mod tidy
+RUN CGO_ENABLED=0 go test -trimpath .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
       go build -trimpath -ldflags="-s -w" -o /out/kit-helm-values . \
     && go version -m /out/kit-helm-values > /tmp/buildinfo \
