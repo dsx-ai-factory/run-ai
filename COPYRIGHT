@@ -13338,7 +13338,7 @@ Copyright Gengo, Inc - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
   github.com/grpc-ecosystem/grpc-gateway/v2 v2.32.0
-  github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
+  github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0
 
 Copyright (c) 2015, Gengo, Inc.
 All rights reserved.
@@ -23746,7 +23746,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261216194454-6736155abab1
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261217194559-144a35b9ee01
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -24650,7 +24650,7 @@ Components:
   cloud.google.com/go/monitoring v1.30.0
   cloud.google.com/go/monitoring v1.33.0
   cloud.google.com/go/storage v1.68.0
-  cloud.google.com/go/storage v1.71.1
+  cloud.google.com/go/storage v1.72.0
   dompurify 3.5.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.37.0
   github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.61.0
@@ -24665,6 +24665,7 @@ Components:
   github.com/aws/aws-sdk-go v1.55.8
   github.com/coreos/go-semver/semver v0.3.1
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.3
+  github.com/envoyproxy/protoc-gen-validate/validate v1.3.4
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
   github.com/go-openapi/analysis v1.0.4
@@ -25508,8 +25509,7 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.31.0
-  github.com/aws/smithy-go/ptr v1.31.1
+  github.com/aws/smithy-go/ptr v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -29212,10 +29212,9 @@ Components:
   golang.org/x/exp v0.0.0-20250103183323-7d7fa50e5329
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f
+  golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261214193729-c46b427933ef
-  golang.org/x/exp/slices v0.0.0-20261216152054-b7a3c825e62f
+  golang.org/x/exp/slices v0.0.0-20261217223541-e6460879a3b2
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.55.0
@@ -33543,8 +33542,7 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.31.0
-  github.com/aws/smithy-go v1.31.1
+  github.com/aws/smithy-go v1.31.2
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.

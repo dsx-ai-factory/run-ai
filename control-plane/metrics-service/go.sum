@@ -26,8 +26,8 @@ github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/antithesishq/antithesis-sdk-go v0.9.0 h1:JQpWOgYSYBb9HqgPtaXBswHxZFmOnXRsPFDI0yeCJWM=
 github.com/antithesishq/antithesis-sdk-go v0.9.0/go.mod h1:FQyySiasQQM8735Ddel3MRojmy4dA1IqCeyJ5jmPMbI=
-github.com/aws/smithy-go v1.31.1 h1:sIUY+NOfaIulsVVDgcyhYYfKyh1UqjziNICiLL/k07I=
-github.com/aws/smithy-go v1.31.1/go.mod h1:ETKfyR6YQKD5kMM7NCLBFaL1TuQ+X9hLTHdy8IM7JTg=
+github.com/aws/smithy-go v1.31.2 h1:jJrhCt04FIToGIgaGlXMXSyT1i0UZ5jYTrQ561hCm9Y=
+github.com/aws/smithy-go v1.31.2/go.mod h1:ETKfyR6YQKD5kMM7NCLBFaL1TuQ+X9hLTHdy8IM7JTg=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
@@ -82,8 +82,8 @@ github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15 h1:
 github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15/go.mod h1:jexHFdTYwuAZG5uc1QOSMh82QEJAcexuFW/6ucGnz9U=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16 h1:wA2aITlw26GczAMQW6fVMW63XtjzWB3TqUhHxTGmIBY=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16/go.mod h1:pcuy4AAtHyn2p/MTTHL0ffaNWeEIRiinFIgt8OsqynM=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 h1:uqBBzF3UEUM3C0k4Vl8SdxCWphgVJCZUEkHdHLe+R+Y=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7/go.mod h1:WgHQhYkDbOJK47WNU0iAMKptnKaEgu37NyVpuycn16I=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11 h1:ksyk9DQxdfazlghTKOW5VrcWaRh5VR9PLt18bErkw5I=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11/go.mod h1:fKMkcO9/eWcg3f1yPG5TMUQYA0h8eiGdzUxG9rpbylo=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.15 h1:IjmkPEyB67qcoszNbcy0u1IB4wC09b9pJFYgsGP1edc=
@@ -94,8 +94,8 @@ github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 h1:n96YFK
 github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15/go.mod h1:bGylDWcZDRPessOYmWtvtfueqiAkuE2dXOff8aPthnc=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17 h1:KB7H42Zu+6L7LXONHXvBSyWshCqu3mNLfC+zsg4GF7k=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17/go.mod h1:4+VWoA2Qo2vt7R0m7+3Uhpv6VqZf+BxzvNOQcWNeiNo=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27 h1:7MOLq7DPvwIjIX3PrwYFP87f4O/jUxdGhy3PrVrGh0Q=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27/go.mod h1:tcz2iH++rMGMYof/ZY15IwgYSYtjw7ka3mWGrWWhuEU=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28 h1:WQ3kRm6aXZuONptpaWlruErEAhdSQAEJ1no8nlgByIo=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28/go.mod h1:pYS6OHWTuXz/N/xI+qzNnsm7zfpWlMM9FtNLb0Z0Hoc=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18 h1:+n/pc0riJeIF5k6vwMWnaJh/ueHkElltcR0B+BZzcMg=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18/go.mod h1:oYA3y3QmcjFFnO4xC3TiP9/TjMXZwCAkPldMfO+TIws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15 h1:dRyOo6WnrYhmYNUYJMBa6ZWpXmrB6yQGnASUwO5gAlk=
@@ -172,8 +172,8 @@ github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b/go.mod h1:yUo1AMMpsPI
 github.com/google/uuid v1.2.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 h1:vzlTzzi4tHLa/JQdIE5LeXw6SEX5EVVhq/VPqKHnKOk=
-github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0/go.mod h1:FHXQZnW5pA0txiMr3jApv9uNJzZ+7mYZd+u+PPenCFU=
+github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 h1:b8c0IGRXg1OlB+DBCEoo6W+p7oR8Xyd5MYG7lOorvJ8=
+github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0/go.mod h1:Ewqy2FH/amX3DE4TdoyjXS1+iwP1cxehz2GSDwOkYwE=
 github.com/hashicorp/go-version v1.9.0 h1:CeOIz6k+LoN3qX9Z0tyQrPtiB1DFYRPfCIBtaXPSCnA=
 github.com/hashicorp/go-version v1.9.0/go.mod h1:fltr4n8CU8Ke44wwGCBoEymUuxUHl09ZGVZPK5anwXA=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
@@ -423,8 +423,8 @@ golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACk
 golang.org/x/crypto v0.0.0-20210921155107-089bfa567519/go.mod h1:GvvjBRRGRdwPK5ydBHafDWAxML/pGHZbMvKqRZ5+Abc=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
-golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f h1:W1l8t+UAbZeRk1IneM1rdnoaOxjQyluKn0N4esjr668=
-golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f/go.mod h1:yQNWZSf4gBbOR5JnOhNe004XISHw2NlzKE9YD4krasM=
+golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2 h1:GXOdt/zVdtsh7vJb9Gh5rNY5pJpQ35XWP22UahUGQYM=
+golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2/go.mod h1:yQNWZSf4gBbOR5JnOhNe004XISHw2NlzKE9YD4krasM=
 golang.org/x/mod v0.6.0-dev.0.20220419223038-86c51ed26bb4/go.mod h1:jJ57K6gSWd91VN4djpZkiMVwK6gcyfeH4XE8wZrZaV4=
 golang.org/x/mod v0.44.0 h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ=
 golang.org/x/mod v0.44.0/go.mod h1:xvLutBHi5/CniiRvjdOQFmiqkA+6W75eqB/YrRpUnVo=
