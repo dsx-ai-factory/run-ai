@@ -113,6 +113,7 @@ import { UI_EMPTY_DIR_KIND, UI_VOLUME_KIND } from "@/models/data-source.model";
 import type { THybridSelectedTemplates } from "@/models/workload-hybrid.model";
 import { isBoolean } from "../common.util/common.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
+import { computeAssetDescription } from "@/utils/compute-resource.util/compute-resource-description";
 import { EAccessOptions } from "@/components/environment/connection-access/connection-access-modal/connection-access-modal.model";
 import {
   MIN_CLUSTER_VERSION_FOR_COMPLETIONS_AND_PARALLELISM,
@@ -136,6 +137,7 @@ export const workloadHybridUtil = {
   setTrainingUIDefaults,
   setDistributedUIDefaults,
   getRelevantComputeFields,
+  getEffectiveGpuType,
   getRelevantStorageFields,
   getRelevantEnvironmentFields,
   getInferenceRelevantEnvironmentFields,
@@ -196,7 +198,7 @@ function computeListToDrawerItems(computes: ComputeAsset[]): IDrawerListItem[] {
     name: compute.meta.name,
     id: compute.meta.id,
     kind: compute.meta.kind,
-    description: compute.meta.description || "",
+    description: computeAssetDescription(compute.spec) || compute.meta.description || "",
     icons: [{ name: "default", icon: "ph-bold ph-hard-drives" }],
     policy: compute.compliance,
     createdAt: compute.meta.createdAt,
@@ -457,6 +459,8 @@ function _computeResourceRawToDetails(compute: ComputeAsset): TItemDetail[] {
 
   _hasValue(compute.meta.description) &&
     itemDetails.push({ title: "Description", content: [compute.meta.description || ""] });
+
+  if (compute.spec.gpuType) itemDetails.push({ title: "GPU type", content: [compute.spec.gpuType] });
 
   _hasValue(compute.spec.gpuDevicesRequest) &&
     itemDetails.push({
@@ -836,6 +840,8 @@ function getHybridBaseWorkloadModel(unifiedWorkload: UnifiedWorkload): IUISuperW
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -884,6 +890,8 @@ function getHybridTrainingModel(unifiedWorkload: UnifiedWorkload): IUISuperWorkl
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -930,6 +938,8 @@ function getHybridDistributedModel(
       workingDir: unifiedWorkload.spec?.worker?.workingDir,
       createHomeDir: unifiedWorkload.spec?.worker?.createHomeDir,
       nodeType: unifiedWorkload.spec?.worker?.nodeType,
+      gpuType: unifiedWorkload.spec?.worker?.gpuType,
+      accelerator: unifiedWorkload.spec?.worker?.accelerator,
       nodePools: unifiedWorkload.spec?.worker?.nodePools,
       podAffinity: unifiedWorkload.spec?.worker?.podAffinity,
       tty: unifiedWorkload.spec?.worker?.tty,
@@ -991,6 +1001,8 @@ function getMasterModelForUI(
     workingDir: unifiedMaster?.workingDir,
     createHomeDir: unifiedMaster?.createHomeDir,
     nodeType: unifiedMaster?.nodeType,
+    gpuType: unifiedMaster?.gpuType,
+    accelerator: unifiedMaster?.accelerator,
     nodePools: unifiedMaster?.nodePools,
     tty: unifiedMaster?.tty,
     stdin: unifiedMaster?.stdin,
@@ -1031,6 +1043,8 @@ function getHybridDistributedMasterModel(unified: UnifiedWorkload): IUISuperWork
       workingDir: unified.spec?.master?.workingDir,
       createHomeDir: unified.spec?.master?.createHomeDir,
       nodeType: unified.spec?.master?.nodeType,
+      gpuType: unified.spec?.master?.gpuType,
+      accelerator: unified.spec?.master?.accelerator,
       nodePools: unified.spec?.master?.nodePools,
       tty: unified.spec?.master?.tty,
       stdin: unified.spec?.master?.stdin,
@@ -1344,6 +1358,8 @@ function _getBaseFlatWorkloadSpecData(workloadSpec: IUISuperWorkloadSpec): Super
     createHomeDir: workloadSpec.createHomeDir || undefined,
     probes: Object.keys(workloadSpec.probes || {}).length ? workloadSpec.probes : undefined,
     nodeType: workloadSpec.nodeType || undefined,
+    gpuType: workloadSpec.gpuType || undefined,
+    accelerator: workloadSpec.accelerator || undefined,
     nodePools: workloadSpec.nodePools?.length ? workloadSpec.nodePools : undefined,
     podAffinity: workloadSpec.podAffinity || undefined,
     tty: isBoolean(workloadSpec.tty) ? workloadSpec.tty : undefined,
@@ -1440,7 +1456,8 @@ function convertPortToUiConnection(port: Port): IUIConnection {
 function convertExposedUrlToUiConnection(url: ExposedUrl): IUIConnection {
   return {
     id: makeId(),
-    name: url.name || url.toolName || "",
+    name: url.toolName || url.name || "",
+    ...(url.name ? { itemName: url.name } : {}),
     toolType: url.toolType as ToolType,
     connectionType: InternalConnectionType.ExternalUrl,
     isCustomUrl: !!url.url,
@@ -1700,10 +1717,21 @@ function getUIDefaultsByClusterVersion(clusterVersion: string, uiModelSpec: IUIS
   };
 }
 
-function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["compute"] {
-  return {
-    ...model.spec.compute,
-  };
+function getRelevantComputeFields(model: IUISuperWorkloadCreationRequest, role?: "leader" | "worker"): ComputeAssetSpec {
+  const spec = role === "leader" ? model.spec.leader : role === "worker" ? model.spec.worker : model.spec;
+  return { ...spec?.compute, gpuType: spec?.gpuType };
+}
+
+// Resolve placement for display or an independent copy. Only the override belongs in a linked template request.
+function getEffectiveGpuType(override?: string | null, linkedType?: string | null): string | undefined {
+  const gpuType = override ?? linkedType;
+  return gpuType && gpuType !== "any" ? gpuType : undefined;
+}
+
+// A compute asset stores gpuType alongside its resources. Workloads store it at the replica level.
+function workloadComputeFields(preset: ComputeAssetSpec) {
+  const { gpuType, ...compute } = preset;
+  return { compute, gpuType, recommendedGpuCapacityBytes: undefined };
 }
 
 function getRelevantStorageFields(model: IUISuperWorkloadCreationRequest): IUISuperWorkloadSpec["storage"] {
@@ -1774,34 +1802,40 @@ function getDistributedInferenceLeaderClearedEnvironmentFields(
 
 function combineWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
     spec: {
       ...initialWorkloadModel.spec,
-      compute: computeFields,
+      ...workloadComputeFields(computeFields),
     },
   };
 }
 
 function combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, leader: { ...initialWorkloadModel.spec.leader, compute: computeFields } },
+    spec: {
+      ...initialWorkloadModel.spec,
+      leader: { ...initialWorkloadModel.spec.leader, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 
 function combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
   initialWorkloadModel: IUISuperWorkloadCreationRequest,
-  computeFields: IUISuperWorkloadSpec["compute"],
+  computeFields: ComputeAssetSpec,
 ): IUISuperWorkloadCreationRequest {
   return {
     ...initialWorkloadModel,
-    spec: { ...initialWorkloadModel.spec, worker: { ...initialWorkloadModel.spec.worker, compute: computeFields } },
+    spec: {
+      ...initialWorkloadModel.spec,
+      worker: { ...initialWorkloadModel.spec.worker, ...workloadComputeFields(computeFields) },
+    },
   };
 }
 
@@ -2055,15 +2089,11 @@ function prepareDistributedFlatRequest(model: IUISuperWorkloadCreationRequest): 
 
     // note: we need to remove sshAuthMountPath from the masterSpec since it's not supported in the API
     request.masterSpec = {
-      ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+      ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
       ..._connectionsToFlatRequest(model.masterSpec.connections),
       restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null | undefined) || undefined,
       nodeType: model.masterSpec.nodeType || undefined,
       storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-      compute: _stripMpiMasterGpuFields(
-        getComputeFieldFromUI(model.masterSpec.compute || {}),
-        model.spec.distributedFramework,
-      ),
       security,
     };
   }
@@ -2132,6 +2162,7 @@ function _connectionsToFlatRequest(connections?: Array<IUIConnection>): IURLAndP
         urlsAndPorts.relatedUrls && urlsAndPorts.relatedUrls.push(relatedUrl);
       } else {
         const exposedUrl: ExposedUrl = {
+          ...(connection.itemName ? { name: connection.itemName } : {}),
           toolName: connection.name,
           toolType: connection.toolType,
           url: connection.externalUrl,
@@ -2175,8 +2206,8 @@ function getWorkloadHybridTemplatesSetup(): THybridSelectedTemplates {
     [WorkloadCreationDrawerEntities.Compute]: {
       name: "",
       id: "",
-      defaultData: null as IUISuperWorkloadSpec["compute"] | null,
-      clearedState: null as IUISuperWorkloadSpec["compute"] | null,
+      defaultData: null,
+      clearedState: null,
       renderKey: 1001,
       sectionKey: 2000,
     },
@@ -2209,6 +2240,8 @@ function getHybridWorkspaceTemplateModel(template: WorkspaceTemplate): IUISuperW
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2252,6 +2285,8 @@ function getHybridTrainingTemplateModel(template: TrainingTemplate): IUISuperWor
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2302,6 +2337,8 @@ function getHybridDistributedTemplateModel(
       workingDir: template.spec?.workingDir,
       createHomeDir: template.spec?.createHomeDir,
       nodeType: template.spec?.nodeType,
+      gpuType: template.spec?.gpuType,
+      accelerator: template.spec?.accelerator,
       nodePools: template.spec?.nodePools,
       podAffinity: template.spec?.podAffinity,
       tty: template.spec?.tty,
@@ -2477,14 +2514,10 @@ function prepareDistributedTemplateFlatRequestToUpdate(
 
     const masterRaw = {
       spec: {
-        ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+        ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
         image: model.masterSpec.image || undefined,
         ..._connectionsToFlatRequest(model.masterSpec.connections),
         storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-        compute: _stripMpiMasterGpuFields(
-          getComputeFieldFromUI(model.masterSpec.compute || {}),
-          model.spec.distributedFramework,
-        ),
         security,
         restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null) || undefined,
       },
@@ -2539,14 +2572,10 @@ function prepareDistributedTemplateFlatRequest(
     // note: we need to remove sshAuthMountPath from the masterSpec since it's not supported in the API
     const masterRaw = {
       spec: {
-        ..._omitIrrelevantMasterSpecFields(model.masterSpec),
+        ...getDistributedMasterFields(model.masterSpec, model.spec.distributedFramework),
         ..._connectionsToFlatRequest(model.masterSpec.connections),
         image: model.masterSpec.image || undefined,
         storage: getStorageFieldFromUI(model.masterSpec.storage || {}),
-        compute: _stripMpiMasterGpuFields(
-          getComputeFieldFromUI(model.masterSpec.compute || {}),
-          model.spec.distributedFramework,
-        ),
         security,
         restartPolicy: (model.masterSpec.restartPolicy as RestartPolicy | null) || undefined,
       } as MasterSpec,
@@ -2661,20 +2690,16 @@ const MPI_MASTER_FORBIDDEN_GPU_FIELDS: (keyof WorkspaceSpecSpecAllOfCompute)[] =
   "gpuPortionLimit",
   "gpuMemoryRequest",
   "gpuMemoryLimit",
+  "gpuComputeMode",
 ];
 
-function _stripMpiMasterGpuFields(
-  compute: WorkspaceSpecSpecAllOfCompute,
-  distributedFramework: DistributedFramework | null | undefined,
-): WorkspaceSpecSpecAllOfCompute {
-  if (distributedFramework !== DistributedFramework.Mpi) return compute;
-  return omit(compute, MPI_MASTER_FORBIDDEN_GPU_FIELDS);
-}
-
-function _omitIrrelevantMasterSpecFields(masterSpec: IUISuperWorkloadSpec): IUISuperWorkloadSpec {
+function getDistributedMasterFields(
+  masterSpec: IUISuperWorkloadSpec,
+  distributedFramework?: DistributedFramework | null,
+): IUISuperWorkloadSpec {
   // these fields should only be set on the worker spec as they apply to both worker and master
   // connections are the exception as they are not used by the UI only and are not supported by the API
-  return omit(masterSpec, [
+  const fields = omit(masterSpec, [
     "cleanPodPolicy",
     "sshAuthMountPath",
     "mpiLauncherCreationPolicy",
@@ -2686,6 +2711,11 @@ function _omitIrrelevantMasterSpecFields(masterSpec: IUISuperWorkloadSpec): IUIS
     "segmentSize",
     "connections",
   ]);
+  const compute = getComputeFieldFromUI(masterSpec.compute || {});
+  if (distributedFramework === DistributedFramework.Mpi) {
+    return { ...omit(fields, ["gpuType", "accelerator"]), compute: omit(compute, MPI_MASTER_FORBIDDEN_GPU_FIELDS) };
+  }
+  return { ...fields, compute };
 }
 
 const envAssetFieldsKeys: (keyof SupersetSpec)[] = [

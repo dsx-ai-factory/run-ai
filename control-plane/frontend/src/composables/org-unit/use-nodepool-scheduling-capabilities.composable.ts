@@ -55,7 +55,7 @@ export function useNodepoolSchedulingCapabilities() {
     try {
       loading.value = true;
       const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterId)];
-      const nodepools = await clusterService.getNodepoolsMinimal(filterBy);
+      const nodepools = await clusterService.getAllNodepoolsMinimal(filterBy);
 
       capabilitiesByClusterId[clusterId] = {
         cpuQuota: nodepools.some((nodepool) => nodepool.schedulingCapabilities?.cpuQuota === true),
@@ -82,3 +82,8 @@ export function useNodepoolSchedulingCapabilities() {
     loadCapabilities,
   };
 }
+
+export const hasCpuQuotaInClusters = (
+  capabilitiesByClusterId: Record<string, INodepoolSchedulingCapabilities>,
+  clusterIds: string[],
+): boolean => clusterIds.some((clusterId) => capabilitiesByClusterId[clusterId]?.cpuQuota === true);

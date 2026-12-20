@@ -1,0 +1,13 @@
+groups:
+- name: hardware-in-the-loop-simulation-with-the-robot-arm-alone
+  tasks:
+  - image: busybox:1.37
+    command: "true"
+- name: hardware-in-the-loop-simulation-with-the-robot-arm
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: "true"
+  - name: sim
+    image: busybox:1.37
+    command: "true"

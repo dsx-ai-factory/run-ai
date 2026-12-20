@@ -34,6 +34,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-train
+          template: runai-podgroup-train
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-train
+          template: runai-service-train
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-train
+          - runai-service-train
           name: train
           template: group-train
         - arguments: {}
@@ -47,9 +59,13 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
         - prepare
         command:
-        - echo
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -61,13 +77,122 @@ Workflow:
           requests:
             cpu: 100m
             memory: 100Mi
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-train
       outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: compute
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: compute
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: compute
+            name: compute-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: compute
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 2
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-train
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: compute
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: compute
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: compute
+            name: compute-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: compute
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: train
+              workflows.argoproj.io/workflow: compute
+          status:
+            loadBalancer: {}
     - dag:
         tasks:
         - arguments: {}
@@ -82,14 +207,20 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
         - train.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.compute-train
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources:
@@ -108,42 +239,124 @@ Workflow:
         volumeMounts:
         - mountPath: /dev/shm
           name: dshm
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: compute-train
         labels:
           run.ai/workflow-group: train
           run.ai/workflow-task: train
       name: task-1-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"train","subdomain":"compute-train"}'
       volumes:
       - emptyDir:
           medium: Memory
         name: dshm
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
         - monitor
         command:
-        - echo
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.compute-train
         image: busybox:1.37
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: compute-train
         labels:
           run.ai/workflow-group: train
           run.ai/workflow-task: monitor
       name: task-1-monitor
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"monitor","subdomain":"compute-train"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
         - evaluate.py
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -167,17 +380,48 @@ Workflow:
         volumeMounts:
         - mountPath: /dev/shm
           name: dshm
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir:
           medium: Memory
         name: dshm
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

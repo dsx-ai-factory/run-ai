@@ -76,6 +76,13 @@ type TriggerTopOwner interface {
 	GetObject(ctx context.Context, name, namespace string) (client.Object, error)
 }
 
+type DeletedOwnedObjectHandler interface {
+	// HandleDeletedOwnedObject - some types need the last state of an owned object that was deleted. for example - the
+	// scheduler marks a workflow's pod that it evicts and then deletes it, and the pod may be gone before any reconcile
+	// of the workflow sees the mark. an error retries the delete event, which keeps the object's last state.
+	HandleDeletedOwnedObject(ctx context.Context, topOwner client.Object, deletedObject client.Object) error
+}
+
 type OwnerReferencesHandler interface {
 	// GetOwnerReferences - some types require multiple owner references, not just the single external resource from which
 	// the external workload is created.
@@ -118,8 +125,9 @@ func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{}
 
 	externalWorkloadHandler.InitMetricsExporter()
 
-	log.Info().Msgf("External Workload Integrator has started watching 3-rd party workload objects")
+	log.Info().Msg("Waiting for EWI caches to sync")
 	cachedClient.WaitForCachesToSync(ctx, stopCh)
+	log.Info().Msg("EWI caches synced, starting workers")
 
 	go executeTasks(ctx, externalWorkloadHandler)
 	go networkUpdater.ExecuteTasks(ctx)

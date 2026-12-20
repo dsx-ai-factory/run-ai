@@ -576,6 +576,25 @@ describe("org-unit-util", () => {
     });
   });
 
+  describe("convertMemoryValue", () => {
+    it.each([
+      { value: 1, from: Units.Gb, to: Units.Mb, want: 1000 },
+      { value: 2048, from: Units.Mb, to: Units.Gb, want: 2.048 },
+      { value: 1, from: Units.Mib, to: Units.Mb, want: 1.049 },
+      { value: 1024, from: Units.Mib, to: Units.Mb, want: 1073.742 },
+      { value: 1000, from: Units.Mb, to: Units.Mib, want: 953.674 },
+      { value: 1, from: Units.Gb, to: Units.Mib, want: 953.674 },
+      { value: 2048, from: Units.Mib, to: Units.Gb, want: 2.147484 },
+      { value: 512, from: Units.Mb, to: Units.Mb, want: 512 },
+    ])("converts $value $from to $want $to with the server's factors", ({ value, from, to, want }) => {
+      expect(orgUnitUtil.convertMemoryValue(value, from, to)).toBe(want);
+    });
+
+    it.each([null, undefined])("leaves %s unconverted", (value) => {
+      expect(orgUnitUtil.convertMemoryValue(value, Units.Gb, Units.Mb)).toBeNull();
+    });
+  });
+
   describe("alignCpuAndMemoryLimitsByGpu", () => {
     it("should set CPU and Memory limits to null when GPU is unlimited (null)", () => {
       const resources: Resources[] = [

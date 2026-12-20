@@ -14,6 +14,12 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	PodsColumnId         = "id"
+	PodsColumnTenantId   = "tenant_id"
+	PodsColumnWorkloadId = "workload_id"
+)
+
 type Pod struct {
 	ID                         uuid.UUID `gorm:"type:uuid;primaryKey"`
 	CreatedAt                  time.Time
@@ -70,7 +76,7 @@ func (p Pod) SortAndFilterFieldsToColumn() queryapi.APIFieldsMapping {
 	return queryapi.APIFieldsMapping{
 		"name":            queryapi.NewFieldMapping("pods.name"),
 		"clusterId":       queryapi.NewFieldMapping("pods.cluster_id"),
-		"workloadId":      queryapi.NewFieldMapping("pods.workload_id"),
+		"workloadId":      queryapi.NewFieldMapping(p.TableName() + "." + PodsColumnWorkloadId),
 		"revisionId":      queryapi.NewFieldMapping("pods.revision_id"),
 		"nodeName":        queryapi.NewFieldMapping("node_name"),
 		"currentNodepool": queryapi.NewFieldMapping("current_nodepool"),

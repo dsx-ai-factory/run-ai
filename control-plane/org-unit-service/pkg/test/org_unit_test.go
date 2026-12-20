@@ -1263,6 +1263,37 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				Expect(depRes.Code).To(Equal(http.StatusBadRequest))
 				Expect(fmt.Sprint(depRes.Body)).To(ContainSubstring("quota is not enabled"))
 			})
+
+			It("rejects negative GPU quota on a node pool with quota off", func() {
+				for _, deserved := range []float64{-1, -0.5} {
+					depReq := getDepartmentCreateRequest(createDepartmentName(), clusterId3)
+					resources := CreateNodePoolApiResourcesNoQuota(fmt.Sprint(defaultNodePoolId), "default")
+					resources.Gpu.Deserved = ptr.To(deserved)
+					depReq.Resources = []api.ResourcesNullable{resources}
+					depRes, err := quotaOffDepartments.CreateDepartment(ctx, depReq)
+					Expect(err).To(BeNil())
+					Expect(depRes.Code).To(Equal(http.StatusBadRequest), "deserved %v", deserved)
+					Expect(fmt.Sprint(depRes.Body)).To(ContainSubstring("GPU deserved should be 0 or omitted"))
+				}
+			})
+
+			It("rejects CPU and memory limits on a node pool with quota on and CPU quota off", func() {
+				for _, setLimit := range []func(*api.ResourcesNullable){
+					func(r *api.ResourcesNullable) { r.Cpu = &api.ResourcesCpu{Limit: ptr.To(float64(2000))} },
+					func(r *api.ResourcesNullable) {
+						r.Memory = &api.ResourcesMemory{Limit: ptr.To(float64(2048)), Units: api.UNITS_MIB}
+					},
+				} {
+					depReq := getDepartmentCreateRequest(createDepartmentName(), clusterId3)
+					resources := CreateNodePoolApiResources(false, fmt.Sprint(defaultNodePoolId), "default")
+					setLimit(&resources)
+					depReq.Resources = []api.ResourcesNullable{resources}
+					depRes, err := limitsOnDepartments.CreateDepartment(ctx, depReq)
+					Expect(err).To(BeNil())
+					Expect(depRes.Code).To(Equal(http.StatusBadRequest), fmt.Sprint(depRes.Body))
+					Expect(fmt.Sprint(depRes.Body)).To(ContainSubstring("CPU quota is not enabled"))
+				}
+			})
 		})
 
 		Context("test quota/ranks capabilities", func() {

@@ -32,18 +32,19 @@
             disable-closing
             body-no-padding
           >
-            <template #header
-              ><span>Scheduling mode</span
-              ><span v-if="departmentsReadOnly" class="view-only"
-                ><q-icon name="ph-fill ph-eye" /> View only</span
-              ></template
-            >
             <div class="scheduling-overview">
               <div class="capacity-label text-b-subtitle1">Total node pool capacity</div>
               <div class="capacity" aid="pool-gpu-capacity">
                 <template v-if="resources?.gpus != null && resources.nodes !== 0">
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
+                <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
+                <span
+                  v-else-if="resources?.nodes || (!resources && pool.status?.nodes?.length)"
+                  class="capacity-number"
+                  aria-label="GPU capacity unavailable"
+                  >—</span
+                >
                 <span v-else class="capacity-number">Empty</span>
               </div>
               <div class="mode-selector">
@@ -115,6 +116,7 @@
             <div class="department-scheduling-body">
               <div class="scheduling-content">
                 <node-pool-department-table
+                  node-pool-wizard
                   :pool-id="pool.id"
                   :department-pages="departmentPages"
                   :rows="rows"
@@ -127,10 +129,12 @@
                   :readonly="saving || discarding || departmentsReadOnly"
                   :can-view="canViewDepartments"
                   :settings-open="showSettings"
+                  :settings-readonly="customWeightsReadOnly"
                   :totals-complete="totalsComplete"
                   :raw-weights-available="pool.schedulingCapabilities?.adjustableWeights === true"
                   :can-edit-department="canEditDepartment"
                   :loading="!!loading"
+                  :loading-rows="5"
                   :has-error="!!loadError"
                   :search-term="searchTerm"
                   :rank-filter="rankFilter"
@@ -142,7 +146,7 @@
                   @automatic-weights="draft.automaticWeights = $event"
                   @advanced-settings="showSettings = !showSettings"
                   @close-settings="showSettings = false"
-                  @new-department="showNewDepartment = true"
+                  @new-org-unit="showNewDepartment = true"
                 >
                   <template #settings
                     ><node-pool-scheduling-settings
@@ -171,24 +175,28 @@
         </runai-expansion-wrapper>
       </fieldset>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardStepChanges"
+    />
     <template #content-footer>
       <div class="scheduling-footer">
         <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
-        <p
-          v-else-if="
-            saver.resetPending &&
-            !departmentsReadOnly &&
-            previewPool.schedulingCapabilities?.quota &&
-            previewPool.schedulingCapabilities.adjustableWeights &&
-            !saving
-          "
-          role="status"
-        >
-          Save to finish initializing weights for departments and projects.
-        </p>
-        <div class="row justify-end q-gutter-md">
+        <div class="row justify-end">
           <runai-btn
-            v-if="!departmentsReadOnly"
+            v-if="departmentsReadOnly"
+            aid="scheduling-close"
+            label="Close"
+            flat
+            color="primary"
+            :disable="navigationDisabled"
+            @click="emit('close')"
+          />
+          <runai-btn
+            v-else
             aid="scheduling-save-close"
             label="Save & close"
             flat
@@ -224,15 +232,19 @@
 </template>
 
 <script setup lang="ts">
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
+import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
 import {
-  NODE_POOL_IMMUTABLE_TOOLTIP,
-  getNodePoolWizardSteps,
-  ENodePoolSchedulingMode as ESchedulingMode,
-} from "@/models/node-pool.model";
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 import { buildSchedulingSave } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
 import {
   switchingToCustomWeights,
@@ -241,15 +253,16 @@ import {
 import { isEqual } from "@/utils/common.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { useNodePoolErrorNotification } from "@/composables/node-pool/use-node-pool-error-notification.composable";
-import { schedulingDurationToFields } from "@/utils/node-pool-scheduling.util/scheduling-duration.util";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
 import NotificationAlertBar from "@/components/common/notification-alert-bar/notification-alert-bar.vue";
 import { ENotificationBarVariant } from "@/components/common/notification-alert-bar/notification-alert-bar.model";
-import { NodePoolDepartmentTable } from "@/components/node-pools/node-pool-department-table";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { NodePoolNewDepartmentDialog } from "@/components/node-pools/node-pool-new-department-dialog";
 import { useNodePoolSchedulingDraft } from "@/composables/node-pool/use-node-pool-scheduling-draft.composable";
 import {
   createSchedulingDraft,
+  ESchedulingValidationMessage,
   toSchedulingCapabilities,
   weightFromGuaranteedQuota,
   isDepartmentLimitBelowQuota,
@@ -267,7 +280,7 @@ import RunaiSectionTitle from "@/components/common/runai-section-title/runai-sec
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { RunaiSegmentedButton } from "@/components/common/runai-segmented-button";
 import NodePoolWizardSummary from "../node-pool-wizard-summary/node-pool-wizard-summary.vue";
-import { isSupportedSchedulingMode, getSchedulingMode, type INodePoolSummaryResources } from "@/models/node-pool.model";
+import { type INodePoolSummaryResources } from "@/models/node-pool.model";
 import type { Nodepool, SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-service-client";
 
 const props = withDefaults(
@@ -306,6 +319,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{
   "leave-approved": [];
+  close: [];
   saved: [pool: Nodepool, destination?: "close" | "continue"];
   "pool-saved": [Nodepool];
   "open-topology": [];
@@ -328,12 +342,24 @@ const modeExplanations: Record<string, string> = {
   [ESchedulingMode.Guaranteed]:
     "Each department has a guaranteed GPU quota. Any unused quota is redistributed by rank and weight.",
 };
-const steps = getNodePoolWizardSteps("scheduling");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
 const topologySupport = useNodePoolTopologySupport(() => props.pool.clusterId);
 const departmentsReadOnly = computed(() => !props.canViewDepartments || !props.canEditDepartments);
+provide(VIEW_ONLY_SECTIONS_KEY, departmentsReadOnly);
+const customWeightsReadOnly = computed(
+  () =>
+    departmentsReadOnly.value ||
+    !props.canSavePool ||
+    (!props.canResetResources &&
+      switchingToCustomWeights(props.pool.schedulingCapabilities, { quota: true, adjustableWeights: true })),
+);
 function onStepClick({ name }: { name: string }) {
-  if (!navigationDisabled.value && name === "identity") emit("open-identity");
-  if (name === "topology") openTopology();
+  if (navigationDisabled.value || (name !== "identity" && name !== "topology")) return;
+  void requestStep(() => {
+    emit("leave-approved");
+    if (name === "identity") emit("open-identity");
+    else emit("open-topology");
+  });
 }
 function openTopology() {
   if (!navigationDisabled.value) emit("open-topology");
@@ -387,26 +413,9 @@ const modeIcons: Record<string, string> = {
   [ESchedulingMode.Ranked]: "ph ph-ranking",
   [ESchedulingMode.Guaranteed]: "ph ph-shield-check",
 };
-const savedDraft = computed(() => {
-  const savedMode = getSchedulingMode(props.pool.schedulingCapabilities);
-  const mode = isSupportedSchedulingMode(savedMode) ? savedMode : undefined;
-  return createSchedulingDraft({
-    mode,
-    automaticWeights:
-      mode === ESchedulingMode.Guaranteed ? props.pool.schedulingCapabilities?.adjustableWeights === false : true,
-    cpuQuota: props.pool.schedulingCapabilities?.cpuQuota === true,
-    maxAllocation: props.pool.schedulingCapabilities?.limits === true,
-    timeFairshare: props.pool.schedulingConfiguration?.timeBasedFairShare?.enabled === true,
-    historicalWeight: props.pool.schedulingConfiguration?.timeBasedFairShare?.historicalUsageWeight ?? 1,
-    historicalWindow: schedulingDurationToFields(
-      props.pool.schedulingConfiguration?.timeBasedFairShare?.windowDuration ?? "7d",
-      false,
-    ),
-    minimumRuntime: schedulingDurationToFields(props.pool.schedulingConfiguration?.minGuaranteedRuntime),
-    capabilities: props.pool.schedulingCapabilities,
-    departments: {},
-  });
-});
+const savedDraft = computed(() =>
+  savedSchedulingDraft(props.pool.schedulingCapabilities, props.pool.schedulingConfiguration),
+);
 const { draft, requestMode } = useNodePoolSchedulingDraft(savedDraft.value);
 watch(
   () => draft.value.automaticWeights,
@@ -538,10 +547,7 @@ const validationError = computed(() => {
     const capabilities = toSchedulingCapabilities(draft.value);
     if (!props.canResetResources) {
       const saved = props.pool.schedulingCapabilities;
-      if (
-        switchingToCustomWeights(saved, capabilities) ||
-        (saver.resetPending && capabilities.quota && capabilities.adjustableWeights)
-      )
+      if (switchingToCustomWeights(saved, capabilities))
         return "Switching weights to Custom requires update permission for all departments and projects in this cluster.";
       if ((saved?.cpuQuota && !capabilities.cpuQuota) || (saved?.limits && !capabilities.limits))
         return "Turning off CPU quota or Max GPU allocation requires update permission for all departments and projects in this cluster.";
@@ -555,7 +561,7 @@ const validationError = computed(() => {
       const quota = edit.quota ?? original?.deserved;
       const limit = edit.limit === undefined ? original?.limit : edit.limit;
       if (capabilities.quota && capabilities.limits && isDepartmentLimitBelowQuota(limit, quota))
-        return "Maximum allocation must be at least guaranteed GPUs.";
+        return ESchedulingValidationMessage.LimitBelowQuota;
     }
     return "";
   } catch (error) {
@@ -587,7 +593,43 @@ const saveDisabled = computed(
     editedRowsPending.value ||
     !!validationError.value,
 );
+const {
+  dialogOpen,
+  requestStep,
+  saveChanges,
+  discardChanges: discardStepChanges,
+  cancelChanges,
+} = useNodePoolStepGuard("scheduling", {
+  isDirty: () => hasChanges.value,
+  validate: () => !hasChanges.value || !validationError.value,
+  save: async () => {
+    if (saveDisabled.value) {
+      await notifySaveBlocked();
+      return false;
+    }
+    return !!(await persist());
+  },
+  discard: discardChanges,
+});
+const saveBlockedReason = computed(() => {
+  if (validationError.value) return validationError.value;
+  if (!props.canSavePool) return "You do not have permission to update this node pool.";
+  if (departmentsReadOnly.value) return "You do not have permission to update the departments in this node pool.";
+  if (editedRowsPending.value)
+    return "Some edited departments are still loading. Wait for them to load, then save again.";
+  return "Scheduling settings are still loading or saving. Wait for them to finish, then save again.";
+});
+async function notifySaveBlocked() {
+  // Clearing first lets the same reason notify again after the user dismissed it.
+  saveError.value = "";
+  await nextTick();
+  saveError.value = saveBlockedReason.value;
+}
 async function save(destination: "close" | "continue" = "close") {
+  const pool = await persist();
+  if (pool) emit("saved", pool, destination);
+}
+async function persist(): Promise<Nodepool | undefined> {
   if (saveDisabled.value) return;
   saving.value = true;
   emit("saving", true);
@@ -608,20 +650,19 @@ async function save(destination: "close" | "continue" = "close") {
       }
     }
     const pool = await saver.save(draft.value);
+    emit("pool-saved", pool);
     saving.value = false;
     emit("saving", false);
-    emit("saved", pool, destination);
+    markNodePoolStepComplete(pool.id, "scheduling");
+    return pool;
   } catch {
     if (saver.savedPool) {
       needsSavedRefresh.value = true;
       emit("pool-saved", saver.savedPool);
     }
-    saveError.value =
-      saver.poolSettingsSaved && saver.resetPending
-        ? ErrorAlert.failedUpdateMessage("department and project weights")
-        : saver.poolSettingsSaved
-          ? "Pool settings were saved, but some department changes remain unsaved."
-          : ErrorAlert.failedUpdateMessage("scheduling settings");
+    saveError.value = saver.poolSettingsSaved
+      ? "Pool settings were saved, but some department changes remain unsaved."
+      : ErrorAlert.failedUpdateMessage("scheduling settings");
   } finally {
     saving.value = false;
     emit("saving", false);
@@ -801,6 +842,24 @@ async function save(destination: "close" | "continue" = "close") {
 }
 .scheduling-footer > .row {
   margin-left: auto;
+  gap: 16px;
+}
+.scheduling-footer :deep(.runai-btn) {
+  min-height: 38px;
+  padding: 0 10px;
+  line-height: 20px;
+}
+.scheduling-footer :deep([aid="scheduling-close"]) {
+  min-width: 63px;
+}
+.scheduling-footer :deep([aid="scheduling-continue"]) {
+  min-width: 89px;
+}
+.scheduling-footer :deep([aid="scheduling-save-close"]) {
+  min-width: 113px;
+}
+.scheduling-footer :deep([aid="scheduling-save-continue"]) {
+  min-width: 139px;
 }
 .scheduling-content {
   display: block;
@@ -847,13 +906,12 @@ async function save(destination: "close" | "continue" = "close") {
   animation: none;
   background-color: var(--b-bg-secondary-default);
 }
-.view-only {
-  margin-left: 10px;
-  border: 1px solid var(--border-default);
-  color: var(--b-text-sub);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 2px;
+.scheduling-mode-section :deep(.runai-view-only-badge) {
+  padding: 2px 15px;
+  cursor: default;
+}
+.scheduling-mode-section :deep(.runai-expansion-header:has(.runai-view-only-badge:hover) > .q-focus-helper) {
+  opacity: 0;
 }
 .mode-cards :deep(.runai-segment--disabled) {
   background: var(--bg-primary-hover);

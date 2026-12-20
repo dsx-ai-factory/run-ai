@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // namePattern is the pattern of group and task names. They become the names of Argo's DAG tasks, which can't begin
@@ -44,7 +45,7 @@ const (
 	argoMetadataPrefix = "workflows.argoproj.io/"
 )
 
-func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Error {
+func validateWorkflowSpec(workflowName string, spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Error {
 	if len(spec.Groups) == 0 {
 		return badRequest("groups: at least one group must be provided")
 	}
@@ -86,6 +87,12 @@ func validateWorkflowSpec(spec *workloadsApi.WorkflowSpecSpec) *workloadsApi.Err
 			return badRequest(fmt.Sprintf("group '%s' is defined more than once", name))
 		}
 		groupNames.Add(name)
+		// A Service's name is a DNS label.
+		if len(group.Tasks) > 1 && len(groupObjectName(workflowName, group)) > validation.DNS1035LabelMaxLength {
+			return badRequest(fmt.Sprintf("group '%s': the workflow's name and the group's name, joined by '-', must be at most "+
+				"%d characters long, since they name the PodGroup and the Service of a group of several tasks",
+				name, validation.DNS1035LabelMaxLength))
+		}
 
 		dagTaskName := mainDAGTaskName(group)
 		if mainDAGTaskNames.Has(dagTaskName) {
@@ -155,8 +162,14 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, prof
 		taskNames.Add(name)
 	}
 
-	if leader := convutils.Deref(group.Leader.Get(), ""); leader != "" && !taskNames.Has(leader) {
-		return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, leader))
+	if leader := group.Leader.Get(); leader != nil {
+		if !taskNames.Has(*leader) {
+			return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
+		}
+		return badRequest(location + ": leader is not supported yet")
+	}
+	if group.SynchronizedStart.Get() != nil {
+		return badRequest(location + ": synchronizedStart is not supported yet")
 	}
 	return validateNoArgoTags(location, group, "tasks")
 }
@@ -193,8 +206,53 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
 	}
+	// A group of several tasks will restart as a whole, which isn't supported yet, so its tasks can't retry.
+	if retry := task.GetRetry(); len(group.Tasks) > 1 && (retry.GetLimit() > 0 || len(retry.OnExitCodes) > 0) {
+		return badRequest(location + ": retry is not supported yet in a group of several tasks")
+	}
+	if err := validateExitCodes(location, task); err != nil {
+		return err
+	}
 
 	return validateNoArgoTags(location, task)
+}
+
+// validateExitCodes verifies the ranges of the task's exit codes. Each exit code maps to a single action, so the codes
+// that end the task as succeeded and those that retry it can't overlap, and 0, which always succeeds, can't retry it.
+func validateExitCodes(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
+	retry := task.GetRetry()
+	if err := validateExitCodeRanges(location+": successExitCodes", task.SuccessExitCodes); err != nil {
+		return err
+	}
+	if err := validateExitCodeRanges(location+": retry.onExitCodes", retry.OnExitCodes); err != nil {
+		return err
+	}
+	for _, onExitCode := range retry.OnExitCodes {
+		if onExitCode.GetFrom() == 0 {
+			return badRequest(location + ": retry.onExitCodes can't include 0, which always ends the task as succeeded")
+		}
+		for _, successExitCode := range task.SuccessExitCodes {
+			if onExitCode.GetFrom() <= successExitCode.GetTo() && successExitCode.GetFrom() <= onExitCode.GetTo() {
+				return badRequest(fmt.Sprintf("%s: the exit codes %d-%d of retry.onExitCodes and %d-%d of successExitCodes overlap",
+					location, onExitCode.GetFrom(), onExitCode.GetTo(), successExitCode.GetFrom(), successExitCode.GetTo()))
+			}
+		}
+	}
+	return nil
+}
+
+func validateExitCodeRanges(location string, ranges []workloadsApi.TaskExitCodeRange) *workloadsApi.Error {
+	for index := range ranges {
+		exitCodes := &ranges[index]
+		if exitCodes.From.Get() == nil || exitCodes.To.Get() == nil {
+			return badRequest(fmt.Sprintf("%s[%d]: values for 'from' and 'to' must be provided", location, index))
+		}
+		if exitCodes.GetFrom() > exitCodes.GetTo() {
+			return badRequest(fmt.Sprintf("%s[%d]: 'from' %d can't be greater than 'to' %d", location, index,
+				exitCodes.GetFrom(), exitCodes.GetTo()))
+		}
+	}
+	return nil
 }
 
 // validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
@@ -397,6 +455,10 @@ func validateName(location, name string) *workloadsApi.Error {
 	if !namePattern.MatchString(name) {
 		return badRequest(location + ": the name must begin with a lowercase letter, end with a lowercase letter or a digit, " +
 			"contain only lowercase letters, digits and '-', and be at most 63 characters long")
+	}
+	if strings.HasPrefix(name, runaiTaskPrefix) {
+		return badRequest(fmt.Sprintf("%s: the name can't begin with '%s', which is reserved for the tasks that Run:ai adds "+
+			"to the workflow", location, runaiTaskPrefix))
 	}
 	return nil
 }

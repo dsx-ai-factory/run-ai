@@ -281,7 +281,7 @@ func (s *Spec) ExternalControlPlaneProblems() []FieldError {
 	}
 	if c.ControlPlaneCredentials != nil {
 		if c.UID != "" || c.BootstrapToken != "" || c.ClientSecret != "" {
-			problems = append(problems, FieldError{"cluster.controlPlaneCredentials", "cluster.controlPlaneCredentials cannot be combined with cluster.uid, cluster.bootstrapTokenPath or cluster.clientSecretPath: either pre-register the cluster and supply its identity, or let the installer register it"})
+			problems = append(problems, FieldError{"cluster.controlPlaneCredentials", "cluster.controlPlaneCredentials cannot be combined with cluster.uid, cluster.bootstrapToken, cluster.bootstrapTokenPath or cluster.clientSecretPath: either pre-register the cluster and supply its identity, or let the installer register it"})
 		}
 		problems = append(problems, c.ControlPlaneCredentials.problems()...)
 		return problems
@@ -290,7 +290,7 @@ func (s *Spec) ExternalControlPlaneProblems() []FieldError {
 		problems = append(problems, FieldError{"cluster.uid", "cluster.uid is required (or set cluster.controlPlaneCredentials to let the installer register the cluster)"})
 	}
 	if (c.BootstrapToken == "") == (c.ClientSecret == "") {
-		problems = append(problems, FieldError{"cluster.bootstrapTokenPath", "exactly one of cluster.bootstrapTokenPath or cluster.clientSecretPath is required (or set cluster.controlPlaneCredentials to let the installer register the cluster)"})
+		problems = append(problems, FieldError{"cluster.bootstrapTokenPath", "exactly one of cluster.bootstrapToken, cluster.bootstrapTokenPath or cluster.clientSecretPath is required (or set cluster.controlPlaneCredentials to let the installer register the cluster)"})
 	}
 	return problems
 }

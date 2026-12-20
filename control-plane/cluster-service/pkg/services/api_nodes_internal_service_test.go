@@ -11,71 +11,57 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 	"github.com/lib/pq"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
 )
 
-var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
+var _ = Describe("NodeService GetNodeInternal tests", func() {
+	internalSelectFields := []string{"name", "cluster_uuid", "network_topology_label_values"}
+
 	var (
 		nodeService           *services.NodeService
+		nodeDao               *dao_mocks.NodeDao
 		ctxInternal           context.Context
-		testInternalCluster   *models.Cluster
 		testInternalClusterId string
-		testNode              *models.Node
 	)
 
-	BeforeAll(func() {
+	BeforeEach(func() {
 		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
-		nodeService = services.NewNodeService(tenantSettingsClient, nil)
+		nodeDao = dao_mocks.NewNodeDao(GinkgoT())
+		clusterDao := dao_mocks.NewClusterDao(GinkgoT())
+		nodeNumaDao := dao_mocks.NewNodeNumaDao(GinkgoT())
+		nodeService = services.NewNodeService(tenantSettingsClient, nil, clusterDao, nodeDao, nodeNumaDao)
 
-		// Create a simple context with tenant ID
 		ctxInternal = context.WithValue(context.Background(), runaictx.CfTenantId, "1")
+		testInternalClusterId = uuid.NewString()
+	})
 
-		// Create test cluster
-		var err *api.Error
-		testInternalCluster, err = dao.CreateCluster(ctxInternal, &models.Cluster{
-			Name:     "test-cluster-internal",
-			TenantId: 1,
-			Domain:   "mock-q7z3k.example.com",
-			Version:  "v2.24",
-		})
-		Expect(err).To(BeNil())
-		testInternalClusterId = testInternalCluster.ID.String()
-
-		// Create test node with topology labels
-		networkTopologyLabelValues := pq.StringArray{"zone/rack-1", "rack/shelf-2", "shelf/node-3"}
-		testNode = &models.Node{
-			Name:                       "test-node-1",
+	expectGetNodeInternal := func(nodeName string, labels *pq.StringArray) {
+		node := &models.Node{
+			Name:                       nodeName,
 			ClusterUuid:                testInternalClusterId,
 			TenantId:                   1,
 			Status:                     "Ready",
 			NodePool:                   "default",
 			GpuType:                    "A100",
 			GpuCount:                   8,
-			NetworkTopologyLabelValues: &networkTopologyLabelValues,
+			NetworkTopologyLabelValues: labels,
 		}
-
-		_, err = dao.UpsertNode(ctxInternal, testNode)
-		Expect(err).To(BeNil())
-	})
-
-	AfterAll(func() {
-		// Clean up
-		if testNode != nil {
-			dao.DeleteNode(ctxInternal, testNode.TenantId, testInternalClusterId, testNode.Name)
-		}
-		if testInternalCluster != nil {
-			dao.DeleteCluster(ctxInternal, testInternalClusterId, testInternalCluster.TenantId)
-		}
-	})
+		nodeDao.On("GetNodeInternal", mock.Anything, int32(1), testInternalClusterId, nodeName, internalSelectFields).Return(node, nil).Once()
+	}
 
 	Context("GetNodeInternal", func() {
 		It("should successfully retrieve node with topology labels", func() {
+			networkTopologyLabelValues := pq.StringArray{"zone/rack-1", "rack/shelf-2", "shelf/node-3"}
+			expectGetNodeInternal("test-node-1", &networkTopologyLabelValues)
+
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-1")
 
 			Expect(err).To(BeNil())
@@ -91,21 +77,7 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 		})
 
 		It("should successfully retrieve node without topology labels", func() {
-			// Create node without topology labels
-			nodeWithoutLabels := &models.Node{
-				Name:                       "test-node-2",
-				ClusterUuid:                testInternalClusterId,
-				TenantId:                   1,
-				Status:                     "Ready",
-				NodePool:                   "default",
-				GpuType:                    "A100",
-				GpuCount:                   4,
-				NetworkTopologyLabelValues: nil,
-			}
-
-			_, daoErr := dao.UpsertNode(ctxInternal, nodeWithoutLabels)
-			Expect(daoErr).To(BeNil())
-			defer dao.DeleteNode(ctxInternal, nodeWithoutLabels.TenantId, testInternalClusterId, nodeWithoutLabels.Name)
+			expectGetNodeInternal("test-node-2", nil)
 
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-2")
 
@@ -120,6 +92,9 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 		})
 
 		It("should return error for non-existent node", func() {
+			notFound := api.NewError(http.StatusNotFound, "Failed to get node", nil)
+			nodeDao.On("GetNodeInternal", mock.Anything, int32(1), testInternalClusterId, "non-existent-node", internalSelectFields).Return(nil, notFound).Once()
+
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "non-existent-node")
 
 			Expect(err).To(BeNil())
@@ -130,34 +105,9 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 			Expect(apiError.Message).To(ContainSubstring("Failed to get node"))
 		})
 
-		It("should return error for non-existent cluster", func() {
-			response, err := nodeService.GetNodeInternal(ctxInternal, "non-existent-cluster-uuid", "test-node-1")
-
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusNotFound))
-
-			apiError, ok := response.Body.(api.Error)
-			Expect(ok).To(BeTrue(), "Response body should be of type Error")
-			Expect(apiError.Message).To(ContainSubstring("Failed to get node"))
-		})
-
 		It("should retrieve node with empty topology labels array", func() {
-			// Create node with empty topology labels array
 			emptyNetworkTopologyLabelValues := pq.StringArray{}
-			nodeWithEmptyLabels := &models.Node{
-				Name:                       "test-node-3",
-				ClusterUuid:                testInternalClusterId,
-				TenantId:                   1,
-				Status:                     "NotReady",
-				NodePool:                   "gpu-pool",
-				GpuType:                    "V100",
-				GpuCount:                   2,
-				NetworkTopologyLabelValues: &emptyNetworkTopologyLabelValues,
-			}
-
-			_, daoErr := dao.UpsertNode(ctxInternal, nodeWithEmptyLabels)
-			Expect(daoErr).To(BeNil())
-			defer dao.DeleteNode(ctxInternal, nodeWithEmptyLabels.TenantId, testInternalClusterId, nodeWithEmptyLabels.Name)
+			expectGetNodeInternal("test-node-3", &emptyNetworkTopologyLabelValues)
 
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-3")
 
@@ -173,6 +123,9 @@ var _ = Describe("NodeService GetNodeInternal tests", Ordered, func() {
 		})
 
 		It("should only return internal fields (name, cluster_uuid, network_topology_label_values)", func() {
+			networkTopologyLabelValues := pq.StringArray{"zone/rack-1", "rack/shelf-2", "shelf/node-3"}
+			expectGetNodeInternal("test-node-1", &networkTopologyLabelValues)
+
 			response, err := nodeService.GetNodeInternal(ctxInternal, testInternalClusterId, "test-node-1")
 
 			Expect(err).To(BeNil())

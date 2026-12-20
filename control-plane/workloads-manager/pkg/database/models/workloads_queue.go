@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/google/uuid"
 )
+
+const PublicWorkloadsAPIPath = "/api/v2/workloads"
 
 const (
 	WorkloadsQueueTableName               = "workloads_queue"
@@ -425,6 +428,9 @@ type WorkloadConfiguration struct {
 	UserCredentials             *UserCredentialsConfiguration                `json:"userCredentials,omitempty"`
 	Pvcs                        []api.WorkloadV2UpdateConfigurationPvc       `json:"pvcs,omitempty"`
 	PvcsConfig                  *api.WorkloadV2UpdateConfigurationPvcsConfig `json:"pvcsConfig,omitempty"`
+	// LoadAwareRouting is the routing selection resolved at creation. Updates are
+	// compared with it, not with the weights a fixed profile resolves to today.
+	LoadAwareRouting *api.LoadAwareRouting `json:"loadAwareRouting,omitempty"`
 }
 
 // NetworkingOwnershipContract describes the versioned server-side binding
@@ -474,6 +480,10 @@ type WorkloadsQueueRecord struct {
 
 	InputRequestPath string `gorm:"not null"`
 	InputRequestBody dbmodels.JsonBMap
+}
+
+func (q *WorkloadsQueueRecord) IsPublicYAMLSubmission() bool {
+	return !q.TranslatedFromV1 && strings.TrimSuffix(q.InputRequestPath, "/") == PublicWorkloadsAPIPath
 }
 
 func (*WorkloadsQueueRecord) TableName() string {
@@ -528,26 +538,30 @@ func (q *WorkloadsQueueRecord) ToWorkloadV2() api.WorkloadV2 {
 		result.Metadata.Preemptibility = convutils.Ref(api.Preemptibility(*q.Preemptibility))
 	}
 
-	if q.Configuration != nil {
-		result.Metadata.Configuration = api.WorkloadV2Configuration{}
-		if q.Configuration.Mnnvl != nil {
-			result.Metadata.Configuration.Mnnvl = &q.Configuration.Mnnvl.Mode
-		}
-		if q.Configuration.Networking != nil {
-			result.Metadata.Configuration.Networking = q.Configuration.Networking.ToPublicAPI(q.Name)
-		}
-		if len(q.Configuration.Pvcs) > 0 {
-			result.Metadata.Configuration.Pvcs = &q.Configuration.Pvcs
-		}
-		if q.Configuration.PvcsConfig != nil {
-			result.Metadata.Configuration.PvcsConfig = q.Configuration.PvcsConfig
-		}
-	}
+	result.Metadata.Configuration = q.Configuration.ToPublicAPI(q.Name)
 
 	if q.DeletedAt.Valid {
 		result.Metadata.DeletedAt = &q.DeletedAt.Time
 	}
 
+	return result
+}
+
+func (c *WorkloadConfiguration) ToPublicAPI(workloadName string) api.WorkloadV2Configuration {
+	var result api.WorkloadV2Configuration
+	if c == nil {
+		return result
+	}
+	if c.Mnnvl != nil {
+		result.Mnnvl = &c.Mnnvl.Mode
+	}
+	if c.Networking != nil {
+		result.Networking = c.Networking.ToPublicAPI(workloadName)
+	}
+	if len(c.Pvcs) > 0 {
+		result.Pvcs = &c.Pvcs
+	}
+	result.PvcsConfig = c.PvcsConfig
 	return result
 }
 

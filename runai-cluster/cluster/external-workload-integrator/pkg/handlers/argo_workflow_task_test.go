@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
@@ -31,7 +32,7 @@ var _ = Describe("setWorkflowTaskFields", func() {
 
 			setWorkflowTaskFields(pod, externalWorkload)
 
-			Expect(externalWorkload.Spec.Type).To(Equal(workflowTaskType))
+			Expect(externalWorkload.Spec.Type).To(Equal(v1alpha1.WorkflowTaskType))
 			Expect(externalWorkload.Spec.OriginalWorkloadName).To(Equal(nodeName))
 			Expect(externalWorkload.Spec.AdditionalFields).NotTo(BeNil())
 			Expect(*externalWorkload.Spec.AdditionalFields).To(MatchJSON(`{"workflowTask": ` + expectedTask + `}`))
@@ -68,4 +69,70 @@ var _ = Describe("setWorkflowTaskFields", func() {
 
 		Expect(externalWorkload.Annotations).To(HaveKeyWithValue(commonconstants.SubmittedByAnnotation, "user@example.com"))
 	})
+})
+
+var _ = Describe("PodTopOwnerHandler.GetOwnerReferences", func() {
+	workflowOwner := metav1.OwnerReference{
+		APIVersion:         "argoproj.io/v1alpha1",
+		Kind:               "Workflow",
+		Name:               "wf",
+		UID:                "wf-uid",
+		Controller:         ptr.To(true),
+		BlockOwnerDeletion: ptr.To(true),
+	}
+
+	It("makes the workflow the owner of a task's attempt, so that the attempt stays listed after its pod is deleted", func() {
+		pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+			Labels:          map[string]string{constants.WorkflowLabelKey: "wf"},
+			OwnerReferences: []metav1.OwnerReference{workflowOwner},
+		}}
+
+		Expect((&PodTopOwnerHandler{}).GetOwnerReferences(pod)).To(Equal([]metav1.OwnerReference{{
+			APIVersion: "argoproj.io/v1alpha1",
+			Kind:       "Workflow",
+			Name:       "wf",
+			UID:        "wf-uid",
+		}}))
+	})
+
+	It("leaves the owner of a pod outside a workflow to the default", func() {
+		pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{OwnerReferences: []metav1.OwnerReference{workflowOwner}}}
+
+		Expect((&PodTopOwnerHandler{}).GetOwnerReferences(pod)).To(BeNil())
+	})
+})
+
+var _ = Describe("setWorkflowTaskStatus", func() {
+	const preemptedMessage = "Pod team-a/wf-train was preempted by higher priority workload team-a/serve"
+	evicted := corev1.PodCondition{
+		Type:    corev1.DisruptionTarget,
+		Status:  corev1.ConditionTrue,
+		Reason:  corev1.PodReasonPreemptionByScheduler,
+		Message: preemptedMessage,
+	}
+
+	DescribeTable("sets the status of a task's attempt from its pod",
+		func(podPhase corev1.PodPhase, evictedPod bool, deleted bool,
+			expectedPhase v1alpha1.ExternalWorkloadPhase, expectedMessage string) {
+			pod := &corev1.Pod{Status: corev1.PodStatus{Phase: podPhase}}
+			if evictedPod {
+				pod.Status.Conditions = []corev1.PodCondition{evicted}
+			}
+			observedStatus := &v1alpha1.ExternalWorkloadObservedStatus{}
+
+			setPodObservedStatus(&pod.Status, observedStatus)
+			setWorkflowTaskStatus(pod, deleted, observedStatus)
+
+			Expect(observedStatus.Phase).To(Equal(expectedPhase))
+			Expect(observedStatus.Message).To(Equal(expectedMessage))
+		},
+		Entry("an evicted pod that is still stopping has the scheduler's message",
+			corev1.PodRunning, true, false, v1alpha1.ExWRunningPhase, preemptedMessage),
+		Entry("a deleted evicted pod is Failed, with the scheduler's message",
+			corev1.PodRunning, true, true, v1alpha1.ExWFailedPhase, preemptedMessage),
+		Entry("a pod deleted while it ran is Failed",
+			corev1.PodRunning, false, true, v1alpha1.ExWFailedPhase, msgTaskPodDeleted),
+		Entry("a deleted pod that completed stays Completed",
+			corev1.PodSucceeded, false, true, v1alpha1.ExWCompletedPhase, ""),
+	)
 })

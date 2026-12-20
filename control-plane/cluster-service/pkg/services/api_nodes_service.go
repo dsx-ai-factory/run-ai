@@ -115,9 +115,14 @@ type NodeService struct {
 	workloadsClient                 workloads_clients.WorkloadsClient
 	metricsService                  QueryMetricsService
 	clusterCapabilityCheckerFactory clients.ClusterCapabilityCheckerFactory
+	clusterDao                      ClusterDao
+	nodeDao                         NodeDao
+	nodeNumaDao                     NodeNumaDao
 }
 
-func NewNodeService(tenantSettingsClient backend_clients.TenantSettingsClient, workloadsClient workloads_clients.WorkloadsClient) *NodeService {
+func NewNodeService(tenantSettingsClient backend_clients.TenantSettingsClient, workloadsClient workloads_clients.WorkloadsClient,
+	clusterDao ClusterDao, nodeDao NodeDao, nodeNumaDao NodeNumaDao,
+) *NodeService {
 	err := cache.RegisterStore[metrics.AdvancedGpuMetricsSettingCacheValue](options.Ttl(10 * time.Minute))
 	if err != nil {
 		logging.Warnf("Failed to register advanced GPU metrics settings cache store: %v", err)
@@ -129,7 +134,10 @@ func NewNodeService(tenantSettingsClient backend_clients.TenantSettingsClient, w
 		tenantSettingsClient:            tenantSettingsClient,
 		workloadsClient:                 workloadsClient,
 		metricsService:                  NewDefaultMetricsService(),
-		clusterCapabilityCheckerFactory: clients.LocalClusterCapabilityCheckerFactory,
+		clusterCapabilityCheckerFactory: clients.NewLocalClusterCapabilityCheckerFactory(clusterDao),
+		clusterDao:                      clusterDao,
+		nodeDao:                         nodeDao,
+		nodeNumaDao:                     nodeNumaDao,
 	}
 }
 
@@ -160,7 +168,7 @@ func (s *NodeService) DeleteNode(ctx context.Context, clusterUuid, nodeName stri
 		return NewErrorResponse(err), nil
 	}
 
-	err = dao.DeleteNode(ctx, tenantId, clusterUuid, nodeName)
+	err = s.nodeDao.DeleteNode(ctx, tenantId, clusterUuid, nodeName)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -192,7 +200,7 @@ func (s *NodeService) GetTenantNodes(ctx context.Context, filterBy []string, sor
 		return NewErrorResponse(apiErr), nil
 	}
 
-	nodes, err := dao.GetNodes(ctx, tenantId, permittedScopes, filters, sortColumn, sortOrder, offset, limit, search)
+	nodes, err := s.nodeDao.GetNodes(ctx, tenantId, permittedScopes, filters, sortColumn, sortOrder, offset, limit, search)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -221,7 +229,7 @@ func (s *NodeService) GetNodeLabelKeys(ctx context.Context, clusterUuid string, 
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	options, dbErr := dao.GetNodeLabelKeys(ctx, tenantId, clusterUuid, search, *permittedScopes, offset, limit)
+	options, dbErr := s.nodeDao.GetNodeLabelKeys(ctx, tenantId, clusterUuid, search, *permittedScopes, offset, limit)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -248,7 +256,7 @@ func (s *NodeService) GetNodeLabelValues(ctx context.Context, clusterUuid, key s
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	options, dbErr := dao.GetNodeLabelValues(ctx, tenantId, clusterUuid, key, search, *permittedScopes, offset, limit)
+	options, dbErr := s.nodeDao.GetNodeLabelValues(ctx, tenantId, clusterUuid, key, search, *permittedScopes, offset, limit)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -266,12 +274,12 @@ func (s *NodeService) GetNode(ctx context.Context, nodeId string) (api.ImplRespo
 		return NewErrorResponse(insufficientPermissionsError), nil
 	}
 
-	node, dbErr := dao.GetNodeById(ctx, tenantId, nodeId, *permittedScopes)
+	node, dbErr := s.nodeDao.GetNodeById(ctx, tenantId, nodeId, *permittedScopes)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
 
-	numaNodes, numaErr := dao.GetNumaNodes(ctx, node.TenantId, node.ID)
+	numaNodes, numaErr := s.nodeNumaDao.GetNumaNodes(ctx, node.TenantId, node.ID)
 	if numaErr != nil {
 		return NewErrorResponse(numaErr), nil
 	}
@@ -293,7 +301,7 @@ func (s *NodeService) CountTenantNodes(ctx context.Context, filterBy []string, s
 		return NewErrorResponse(apiErr), nil
 	}
 
-	count, dbErr := dao.CountNodes(ctx, tenantId, permittedScopes, filters, search)
+	count, dbErr := s.nodeDao.CountNodes(ctx, tenantId, permittedScopes, filters, search)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Count tenant nodes request failed. error: %v", dbErr)
 		return NewErrorResponse(dbErr), nil
@@ -324,7 +332,7 @@ func (s *NodeService) CountNodes(ctx context.Context, clusterUuid string, filter
 		return NewErrorResponse(apiErr), nil
 	}
 
-	count, dbErr := dao.CountNodesByClusterUuid(ctx, tenantId, clusterUuid, *permittedScopes, filters, search)
+	count, dbErr := s.nodeDao.CountNodesByClusterUuid(ctx, tenantId, clusterUuid, *permittedScopes, filters, search)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Count nodes request failed. error: %v", dbErr)
 		return NewErrorResponse(dbErr), nil
@@ -359,14 +367,14 @@ func (s *NodeService) SyncNodes(ctx context.Context, clusterUuid string, nodesSy
 		nodes = append(nodes, *node)
 	}
 
-	upsertResults, err := dao.UpsertNodes(ctx, &nodes, clusterUuid)
+	upsertResults, err := s.nodeDao.UpsertNodes(ctx, &nodes, clusterUuid)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
 
 	s.updatePodsForChangedNodes(ctx, clusterUuid, upsertResults)
 
-	err = dao.DeleteUnreferencedNodes(ctx, &nodes, tenantId, clusterUuid, nodesSyncRequest.From, nodesSyncRequest.To)
+	err = s.nodeDao.DeleteUnreferencedNodes(ctx, &nodes, tenantId, clusterUuid, nodesSyncRequest.From, nodesSyncRequest.To)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -412,7 +420,7 @@ func (s *NodeService) SyncNumaNodes(
 		)), nil
 	}
 
-	_, failedNodes, syncErr := dao.SyncNumaNodes(
+	_, failedNodes, syncErr := s.nodeNumaDao.SyncNumaNodes(
 		ctx,
 		NumaNodesSyncRequestToSnapshots(request),
 		tenantId,
@@ -477,7 +485,7 @@ func (s *NodeService) UpsertNode(ctx context.Context, clusterUuid, nodeName stri
 
 	node := dao.NodeInfoToNodeDao(tenantId, clusterUuid, nodeName, nodeInfo)
 
-	upsertNodeResult, err := dao.UpsertNode(ctx, node)
+	upsertNodeResult, err := s.nodeDao.UpsertNode(ctx, node)
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
@@ -509,7 +517,7 @@ func (s *NodeService) GetNodeMetrics(ctx context.Context, nodeId string, metricT
 		return NewErrorResponse(insufficientPermissionsError), nil
 	}
 
-	node, dbErr := dao.GetNodeById(ctx, tenantId, nodeId, *permittedScopes)
+	node, dbErr := s.nodeDao.GetNodeById(ctx, tenantId, nodeId, *permittedScopes)
 	if dbErr != nil {
 		return NewErrorResponse(dbErr), nil
 	}
@@ -666,7 +674,7 @@ func (s *NodeService) isDbTelemetrySupportedForClusters(ctx context.Context, clu
 	if err != nil {
 		return false, err
 	}
-	clusterVersions, err := dao.GetClusterVersions(ctx, tenantId, clusters)
+	clusterVersions, err := s.clusterDao.GetClusterVersions(ctx, tenantId, clusters)
 	if err != nil {
 		return false, err
 	}
@@ -734,13 +742,13 @@ func (s *NodeService) getNodeTelemetryFromDbInner(ctx context.Context, telemetry
 	timestamp := time.Now()
 	switch telemetryType {
 	case api.NODETELEMETRYTYPE_READY_GPU_NODES:
-		telemetryGroups, dbErr = dao.GetGpuNodesCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, true)
+		telemetryGroups, dbErr = s.nodeDao.GetGpuNodesCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, true)
 	case api.NODETELEMETRYTYPE_READY_GPUS:
-		telemetryGroups, dbErr = dao.GetGpuCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, true)
+		telemetryGroups, dbErr = s.nodeDao.GetGpuCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, true)
 	case api.NODETELEMETRYTYPE_TOTAL_GPU_NODES:
-		telemetryGroups, dbErr = dao.GetGpuNodesCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, false)
+		telemetryGroups, dbErr = s.nodeDao.GetGpuNodesCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, false)
 	case api.NODETELEMETRYTYPE_TOTAL_GPUS:
-		telemetryGroups, dbErr = dao.GetGpuCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, false)
+		telemetryGroups, dbErr = s.nodeDao.GetGpuCount(ctx, tenantId, tenantIds, clusterId, nodepoolName, permittedScopes, modelGroupBy, false)
 	default:
 		// shouldn't get here - validated before
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Unknown node telemetry metric type %v.", telemetryType)

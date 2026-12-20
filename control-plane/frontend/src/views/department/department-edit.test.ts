@@ -6,12 +6,15 @@
 import { describe, vi, it, expect, afterEach, beforeEach } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
+import { reactive } from "vue";
+import { departmentRoutes } from "@/router/department.routes/department.routes";
+import { Action } from "@/swagger-models/authorization-client";
 import DepartmentEdit from "@/views/department/department-edit.vue";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
 import type { Department, Resources } from "@/swagger-models/org-unit-service-client";
-import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import { NodeTelemetryType, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { createTestingPinia } from "@pinia/testing";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useSettingStore } from "@/stores/setting.store";
@@ -19,6 +22,8 @@ import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { useAppStore } from "@/stores/app.store";
+import { useAuthStore } from "@/stores/auth.store";
+import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
 
 // ============================================================================
 // Mock Data
@@ -36,6 +41,31 @@ import {
 // Mock Setup
 // ============================================================================
 
+const orgUnitFormsV3Gate = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/constants/org-unit.constants", () => ({
+  get ENABLE_ORG_UNIT_FORMS_V3() {
+    return orgUnitFormsV3Gate.enabled;
+  },
+}));
+vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", async () => {
+  const { inject } = await import("vue");
+  const { VIEW_ONLY_SECTIONS_KEY } = await import("@/components/common/runai-view-only-badge");
+  return {
+    DepartmentEditFormV3: {
+      name: "DepartmentEditFormV3",
+      props: [
+        "department",
+        "isNewDepartment",
+        "isDepartmentSubmitting",
+        "nodePoolsMinimal",
+        "readOnly",
+        "nodePoolTotals",
+      ],
+      setup: () => ({ viewOnlySections: inject(VIEW_ONLY_SECTIONS_KEY, null) }),
+      template: "<div />",
+    },
+  };
+});
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/infra/router.service/router.service");
@@ -45,20 +75,37 @@ vi.mock("@/services/control-plane/rbac/access-rule.service/access-rule.service",
   },
 }));
 
+const editAccess = vi.hoisted(() => ({
+  canEdit: true,
+  canEditDepartment: vi.fn(),
+  options: {} as { onRetried?: () => void },
+}));
+vi.mock("@/composables/org-unit/use-department-edit-access.composable", () => ({
+  useDepartmentEditAccess: (options: { onRetried?: () => void } = {}) => {
+    editAccess.options = options;
+    return {
+      loadEditAccess: vi.fn().mockResolvedValue(true),
+      canEditDepartment: editAccess.canEditDepartment,
+    };
+  },
+}));
+
 const mockRouter = {
   push: vi.fn(),
   back: vi.fn(),
+  replace: vi.fn(),
 };
 
-const createMockRoute = (overrides = {}) => ({
-  name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW,
-  params: { id: "" },
-  query: { clusterId: "test-cluster-id" },
-  meta: {
-    backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
-  },
-  ...overrides,
-});
+const createMockRoute = (overrides = {}) =>
+  reactive({
+    name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW as string,
+    params: { id: "" } as Record<string, string>,
+    query: { clusterId: "test-cluster-id" } as Record<string, string>,
+    meta: {
+      backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
+    },
+    ...overrides,
+  });
 
 let mockRoute = createMockRoute();
 
@@ -109,7 +156,7 @@ describe("DepartmentEdit", () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.createDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.updateDepartment).mockResolvedValue(mockDepartment as Department);
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+    vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
       mockCpuEnabledNodePool,
       mockCpuDisabledNodePool,
     ] as NodepoolMinimal[]);
@@ -124,12 +171,39 @@ describe("DepartmentEdit", () => {
       ],
     });
     vi.mocked(requestToLeave).mockResolvedValue(true);
+    editAccess.canEdit = true;
+    editAccess.canEditDepartment.mockImplementation(() => editAccess.canEdit);
   });
 
   afterEach(() => {
+    orgUnitFormsV3Gate.enabled = false;
     if (wrapper) {
       wrapper.unmount();
     }
+  });
+
+  describe("Node pool flow gate", () => {
+    it("opens today's form when the gate is off", async () => {
+      await mountComponent();
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).exists()).toBe(false);
+    });
+
+    it("opens the new form with the same props when the gate is on", async () => {
+      const editRoute = { name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } };
+      await mountComponent(editRoute);
+      const todaysFormProps = wrapper.findComponent({ name: "DepartmentEditFormV2" }).props();
+      wrapper.unmount();
+
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent(editRoute);
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+      expect(form.exists()).toBe(true);
+      expect(form.props()).toEqual(todaysFormProps);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
+    });
   });
 
   // ==========================================================================
@@ -171,6 +245,151 @@ describe("DepartmentEdit", () => {
     });
   });
 
+  describe("Edit access", () => {
+    const editRoute = {
+      name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      params: { id: DEPARTMENT_ID },
+      query: { clusterId: CLUSTER_ID },
+    };
+
+    it("stays on the edit route when the department is in the user's edit scope", async () => {
+      await mountComponent(editRoute);
+
+      expect(editAccess.canEditDepartment).toHaveBeenCalledWith({
+        id: DEPARTMENT_ID,
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    });
+
+    it("opens the view route when the department is out of the user's edit scope", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW,
+        params: editRoute.params,
+        query: editRoute.query,
+      });
+    });
+
+    const viewOnlySections = () =>
+      (wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm as unknown as { viewOnlySections: boolean })
+        .viewOnlySections;
+
+    it("marks the view form view-only when the user can't edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(true);
+    });
+
+    it("doesn't show the view-only badge in the V2 form", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
+      expect(wrapper.findComponent(RunaiViewOnlyBadge).exists()).toBe(false);
+    });
+
+    it("doesn't mark the view form view-only for a user who can edit the department", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(viewOnlySections()).toBe(false);
+    });
+
+    it("reloads and rechecks access when the URL moves to another department", async () => {
+      await mountComponent(editRoute);
+      editAccess.canEdit = false;
+
+      mockRoute.params.id = "other-department";
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).toHaveBeenLastCalledWith("other-department");
+      expect(editAccess.canEditDepartment).toHaveBeenLastCalledWith({
+        id: "other-department",
+        clusterId: mockDepartment.clusterId,
+      });
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("reloads the department when browser Back returns from New to its edit route", async () => {
+      orgUnitFormsV3Gate.enabled = true;
+      await mountComponent({ ...editRoute, params: { id: DEPARTMENT_ID } });
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW;
+      mockRoute.params.id = "";
+      mockRoute.query = { clusterId: CLUSTER_ID, startTour: "true", t: "1700000000000" };
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").name).toBe("");
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = DEPARTMENT_ID;
+      mockRoute.query = { clusterId: CLUSTER_ID };
+      await flushPromises();
+
+      expect(vi.mocked(orgUnitService.getDepartment).mock.calls).toEqual([[DEPARTMENT_ID], [DEPARTMENT_ID]]);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").name).toBe(mockDepartment.name);
+    });
+
+    it("rechecks access when the route switches from view to edit", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW }),
+      );
+    });
+
+    it("returns to edit once a retried access check allows it", async () => {
+      editAccess.canEdit = false;
+      await mountComponent(editRoute);
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      editAccess.canEdit = true;
+      editAccess.options.onRetried?.();
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT }),
+      );
+    });
+
+    it("stops the page loading after switching between view and edit", async () => {
+      await mountComponent(editRoute);
+      const appStore = useAppStore();
+      vi.mocked(appStore.setPageLoading).mockClear();
+
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW;
+      await flushPromises();
+
+      expect(appStore.setPageLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it("lets readers open the edit route, so the view can send them to review", () => {
+      const editRouteRecord = departmentRoutes.children?.find(
+        (route) => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+      );
+
+      expect(editRouteRecord?.meta?.minPermittedActions).toEqual([Action.Read]);
+    });
+
+    it("doesn't check edit access on the view route", async () => {
+      editAccess.canEdit = false;
+      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
+
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    });
+  });
+
   // ==========================================================================
   // Node Pools Loading Tests
   // ==========================================================================
@@ -179,7 +398,14 @@ describe("DepartmentEdit", () => {
     it("loads node pools metadata on mount for new department", async () => {
       await mountComponent();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
+    });
+
+    it("loads every node pool of the cluster, not only the first page", async () => {
+      await mountComponent();
+
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID}`]);
+      expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
     });
 
     it("passes all node pools metadata to form", async () => {
@@ -193,17 +419,16 @@ describe("DepartmentEdit", () => {
       expect(nodePoolsMinimal[1].name).toBe("gpu-only");
     });
 
-    it("handles node pools loading error gracefully", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
-      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    it("says the node pools couldn't load and shows the error page instead of empty steps", async () => {
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolsMinimal = form.props("nodePoolsMinimal") as NodepoolMinimal[];
-
-      expect(nodePoolsMinimal).toEqual([]);
-      errorSpy.mockRestore();
+      expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+      expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
+      logSpy.mockRestore();
     });
 
     it("loads node pools for existing department using department clusterId", async () => {
@@ -212,14 +437,18 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
-    it("loads node pool telemetry for CPU and memory on mount", async () => {
+    it("loads GPU, CPU core and CPU memory totals on mount, whatever the CPU quota setting", async () => {
       await mountComponent();
 
-      // Should be called twice - once for CPU cores and once for memory bytes
-      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(1);
+      const types = vi.mocked(clusterService.getNodeTelemetry).mock.calls.map(([type]) => type);
+      expect(types).toEqual([
+        NodeTelemetryType.TotalGpus,
+        NodeTelemetryType.TotalCpuCores,
+        NodeTelemetryType.TotalCpuMemoryBytes,
+      ]);
     });
 
     it("handles node pool telemetry loading error gracefully", async () => {
@@ -253,7 +482,7 @@ describe("DepartmentEdit", () => {
       form.vm.$emit("update-scope", { clusterId: newClusterId });
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("reloads node pool telemetry when scope changes", async () => {
@@ -267,8 +496,7 @@ describe("DepartmentEdit", () => {
       form.vm.$emit("update-scope", { clusterId: newClusterId });
       await flushPromises();
 
-      // Should reload telemetry for both CPU and memory
-      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(1);
+      expect(clusterService.getNodeTelemetry).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -289,6 +517,7 @@ describe("DepartmentEdit", () => {
 
     it("navigates back when leave is allowed", async () => {
       vi.mocked(requestToLeave).mockResolvedValue(true);
+      window.history.replaceState({ back: "/departments" }, "");
 
       await mountComponent();
 
@@ -297,6 +526,19 @@ describe("DepartmentEdit", () => {
       await flushPromises();
 
       expect(mockRouter.back).toHaveBeenCalled();
+      window.history.replaceState(null, "");
+    });
+
+    it("opens the departments page when there's no page to go back to", async () => {
+      vi.mocked(requestToLeave).mockResolvedValue(true);
+      window.history.replaceState(null, "");
+
+      await mountComponent();
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-cancel");
+      await flushPromises();
+
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledWith({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX });
     });
 
     it("does not navigate when leave is denied", async () => {
@@ -353,6 +595,67 @@ describe("DepartmentEdit", () => {
       });
     });
 
+    it("runs the form's follow-up for a created department before navigating away", async () => {
+      await mountComponent();
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const steps: string[] = [];
+      vi.mocked(mockRouter.push).mockImplementationOnce(() => {
+        steps.push("navigate");
+        return Promise.resolve();
+      });
+      const onSaved = vi.fn(async (saved: Department) => {
+        steps.push(`created ${saved.id}`);
+      });
+
+      form.vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Close,
+        onSaved,
+      });
+      await flushPromises();
+
+      expect(steps).toEqual([`created ${DEPARTMENT_ID}`, "navigate"]);
+    });
+
+    it("stays open after creating with Close when the form's follow-up fails", async () => {
+      await mountComponent();
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const onComplete = vi.fn();
+
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Close,
+        onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("reports the department as created even when the form's follow-up fails", async () => {
+      await mountComponent();
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onComplete = vi.fn();
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      form.vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Continue,
+        onSaved: vi.fn().mockRejectedValue(new Error("follow-up failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(onComplete).toHaveBeenCalled();
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      consoleError.mockRestore();
+    });
+
     it("does not navigate after create with Continue action", async () => {
       await mountComponent();
 
@@ -385,6 +688,26 @@ describe("DepartmentEdit", () => {
 
       expect(notifyMock).toHaveBeenCalled();
       expect(mockRouter.push).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("tells the form when the save fails", async () => {
+      vi.mocked(orgUnitService.createDepartment).mockRejectedValue(new Error("Create failed"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      await mountComponent();
+
+      const onError = vi.fn();
+      const onComplete = vi.fn();
+      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+        department: { name: "New Department", clusterId: CLUSTER_ID },
+        action: ESaveOrgUnitAction.Continue,
+        onComplete,
+        onError,
+      });
+      await flushPromises();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onComplete).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
 
@@ -433,6 +756,69 @@ describe("DepartmentEdit", () => {
       expect(orgUnitService.updateDepartment).toHaveBeenCalled();
       expect(notifyMock).toHaveBeenCalled();
       expect(onCompleteMock).toHaveBeenCalled();
+    });
+
+    it("runs the form's follow-up after an update too, before navigating", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const steps: string[] = [];
+      vi.mocked(mockRouter.push).mockImplementationOnce(() => {
+        steps.push("navigate");
+        return Promise.resolve();
+      });
+      const onSaved = vi.fn(async () => {
+        steps.push("saved");
+      });
+      form.vm.$emit("on-save", { department: mockDepartment, action: ESaveOrgUnitAction.Close, onSaved });
+      await flushPromises();
+
+      expect(orgUnitService.updateDepartment).toHaveBeenCalled();
+      expect(steps).toEqual(["saved", "navigate"]);
+    });
+
+    it("stays open when the form's follow-up fails after a Close save", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onComplete = vi.fn();
+      form.vm.$emit("on-save", {
+        department: mockDepartment,
+        action: ESaveOrgUnitAction.Close,
+        onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
+        onComplete,
+      });
+      await flushPromises();
+
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it("doesn't run the follow-up when the save fails", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      vi.mocked(orgUnitService.updateDepartment).mockRejectedValueOnce(new Error("failed"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const onSaved = vi.fn();
+      const onError = vi.fn();
+      form.vm.$emit("on-save", { department: mockDepartment, action: ESaveOrgUnitAction.Save, onSaved, onError });
+      await flushPromises();
+
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
 
     it("navigates after update with Close action", async () => {
@@ -556,62 +942,55 @@ describe("DepartmentEdit", () => {
       expect(form.props("nodePoolTotals")).toBeDefined();
     });
 
+    const mockTelemetry = (byType: Map<NodeTelemetryType, [string, string][] | Error>) =>
+      vi.mocked(clusterService.getNodeTelemetry).mockImplementation(async (type) => {
+        const values = byType.get(type);
+        if (values instanceof Error) throw values;
+        return {
+          timestamp: "",
+          type: "",
+          values: (values ?? []).map(([nodePool, value]) => ({ groups: [{ key: "Nodepool", value: nodePool }], value })),
+        };
+      });
+
     it("passes nodePoolTotals with correct structure to form", async () => {
-      vi.mocked(clusterService.getNodeTelemetry).mockResolvedValueOnce({
-        timestamp: "",
-        type: "",
-        values: [
-          { groups: [{ key: "Nodepool", value: "default" }], value: "20" },
-          { groups: [{ key: "Nodepool", value: "gpu-pool" }], value: "8" },
-        ],
-      });
-      vi.mocked(clusterService.getNodeTelemetry).mockResolvedValueOnce({
-        timestamp: "",
-        type: "",
-        values: [
-          { groups: [{ key: "Nodepool", value: "default" }], value: "10737418240" },
-          { groups: [{ key: "Nodepool", value: "gpu-pool" }], value: "8589934592" },
-        ],
-      });
+      mockTelemetry(
+        new Map([
+          [
+            NodeTelemetryType.TotalGpus,
+            [
+              ["default", "20"],
+              ["gpu-pool", "8"],
+            ],
+          ],
+          [NodeTelemetryType.TotalCpuCores, [["default", "64"]]],
+          [NodeTelemetryType.TotalCpuMemoryBytes, [["default", "10737418240"]]],
+        ]),
+      );
 
       await mountComponent();
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolTotals = form.props("nodePoolTotals");
-
-      expect(nodePoolTotals).toEqual({
-        default: {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 20,
-        },
-        "gpu-pool": {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 8,
-        },
+      expect(form.props("nodePoolTotals")).toEqual({
+        default: { cpuCores: 64, memoryBytes: 10737418240, totalGpus: 20 },
+        "gpu-pool": { cpuCores: 0, memoryBytes: 0, totalGpus: 8 },
       });
     });
 
-    it("passes empty nodePoolTotals when telemetry request fails", async () => {
-      vi.mocked(clusterService.getNodeTelemetry).mockRejectedValue(new Error("Network error"));
+    it("keeps the GPU totals when the CPU telemetry fails", async () => {
+      mockTelemetry(
+        new Map<NodeTelemetryType, [string, string][] | Error>([
+          [NodeTelemetryType.TotalGpus, [["default", "20"]]],
+          [NodeTelemetryType.TotalCpuCores, new Error("Network error")],
+          [NodeTelemetryType.TotalCpuMemoryBytes, new Error("Network error")],
+        ]),
+      );
 
       await mountComponent();
 
       const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      const nodePoolTotals = form.props("nodePoolTotals");
-
-      expect(nodePoolTotals).toEqual({
-        default: {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 10737418240,
-        },
-        "gpu-pool": {
-          cpuCores: 0,
-          memoryBytes: 0,
-          totalGpus: 8589934592,
-        },
+      expect(form.props("nodePoolTotals")).toEqual({
+        default: { cpuCores: 0, memoryBytes: 0, totalGpus: 20 },
       });
     });
   });
@@ -629,6 +1008,16 @@ describe("DepartmentEdit", () => {
 
       const appStore = useAppStore(wrapper.vm.$pinia);
       expect(appStore.setPageTitleOverride).toHaveBeenCalledWith(`Edit department: ${mockDepartment.name}`);
+    });
+
+    it("titles the view route as a review", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW,
+        params: { id: DEPARTMENT_ID },
+      });
+
+      const appStore = useAppStore(wrapper.vm.$pinia);
+      expect(appStore.setPageTitleOverride).toHaveBeenLastCalledWith(`Review department: ${mockDepartment.name}`);
     });
 
     it("does not set pageTitleOverride for new department route", async () => {
@@ -654,6 +1043,171 @@ describe("DepartmentEdit", () => {
   // ==========================================================================
   // Over-Quota Priority Feature Toggle Tests
   // ==========================================================================
+
+  describe("V3 form and node pool capabilities", () => {
+    beforeEach(() => {
+      orgUnitFormsV3Gate.enabled = true;
+    });
+
+    it("keeps the saved weights whatever the tenant over-quota setting", async () => {
+      await mountComponent({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: DEPARTMENT_ID },
+      });
+      vi.spyOn(useSettingStore(wrapper.vm.$pinia), "isOverQuotaPriorityEnabled", "get").mockReturnValue(false);
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: {
+          ...mockDepartment,
+          resources: [{ nodePool: { name: "default", id: "pool-1" }, gpu: { deserved: 2, overQuotaWeight: 7 } }],
+        },
+        action: ESaveOrgUnitAction.Save,
+      });
+      await flushPromises();
+
+      const [, request] = vi.mocked(orgUnitService.updateDepartment).mock.calls[0];
+      expect(request.resources?.[0].gpu?.overQuotaWeight).toBe(7);
+    });
+
+    it("gives a new department CPU and memory only in node pools with CPU quota", async () => {
+      await mountComponent();
+      expect(useSettingStore(wrapper.vm.$pinia).isCPUResourcesQuotaEnabled).toBe(false);
+
+      const [cpuPool, gpuOnlyPool] = wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department")
+        .resources as Resources[];
+      expect(cpuPool.nodePool?.id).toBe(mockCpuEnabledNodePool.id);
+      expect(cpuPool.cpu).toMatchObject({ deserved: null });
+      expect(cpuPool.memory).toMatchObject({ deserved: null });
+      expect(gpuOnlyPool.cpu).toBeNull();
+      expect(gpuOnlyPool.memory).toBeNull();
+    });
+
+    it("creates a department with the weight equal to the quota in pools without adjustable weights", async () => {
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
+        mockCpuEnabledNodePool,
+        {
+          ...mockCpuDisabledNodePool,
+          schedulingCapabilities: { ...mockCpuDisabledNodePool.schedulingCapabilities, adjustableWeights: false },
+        },
+      ] as NodepoolMinimal[]);
+      await mountComponent();
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form.vm.$emit("on-save", {
+        department: { ...form.props("department"), name: "new-department" },
+        action: ESaveOrgUnitAction.Close,
+      });
+      await flushPromises();
+
+      const [request] = vi.mocked(orgUnitService.createDepartment).mock.calls[0];
+      const [adjustable, fixed] = request.resources ?? [];
+      expect(adjustable.gpu).toMatchObject({ deserved: 0, overQuotaWeight: 2 });
+      expect(fixed.gpu).toMatchObject({ deserved: 0, overQuotaWeight: 0 });
+    });
+
+    it("moves to the new department's edit route after Create & Continue, keeping the step", async () => {
+      await mountComponent({ query: { clusterId: "test-cluster-id", stepName: "scope-name" } });
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Continue,
+      });
+      await flushPromises();
+
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+        params: { id: mockDepartment.id },
+        query: { clusterId: "test-cluster-id", stepName: "scope-name" },
+      });
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(useAppStore(wrapper.vm.$pinia).setPageTitleOverride).toHaveBeenLastCalledWith(
+        `Edit department: ${mockDepartment.name}`,
+      );
+    });
+
+    it("keeps the created department when reloading the user's org units fails, so a retry updates it", async () => {
+      await mountComponent();
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(useAuthStore(wrapper.vm.$pinia).loadUserOrgUnits).mockRejectedValueOnce(new Error("503"));
+      const onSaved = vi.fn();
+      const onError = vi.fn();
+      const form = () => wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form().vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Save,
+        onSaved,
+        onError,
+      });
+      await flushPromises();
+
+      expect(onSaved).toHaveBeenCalledWith(mockDepartment);
+      expect(onError).not.toHaveBeenCalled();
+      expect(mockRouter.replace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
+          params: { id: mockDepartment.id },
+        }),
+      );
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = mockDepartment.id as string;
+      await flushPromises();
+
+      form().vm.$emit("on-save", { department: form().props("department"), action: ESaveOrgUnitAction.Save });
+      await flushPromises();
+
+      expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
+      expect(orgUnitService.updateDepartment).toHaveBeenCalledWith(mockDepartment.id, expect.anything());
+      consoleError.mockRestore();
+    });
+
+    it("keeps the created department without loading it again once Create & Continue moves to its edit route", async () => {
+      await mountComponent();
+
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
+        department: { ...mockDepartment, id: undefined },
+        action: ESaveOrgUnitAction.Continue,
+      });
+      await flushPromises();
+      mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT;
+      mockRoute.params.id = mockDepartment.id as string;
+      await flushPromises();
+
+      expect(orgUnitService.getDepartment).not.toHaveBeenCalled();
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department").id).toBe(mockDepartment.id);
+    });
+
+    it("keeps the latest cluster's node pools when an earlier cluster answers last", async () => {
+      await mountComponent();
+      let answerFirst: (pools: NodepoolMinimal[]) => void = () => undefined;
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce([mockCpuDisabledNodePool] as NodepoolMinimal[]);
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
+
+      form.vm.$emit("update-scope", { clusterId: "cluster-a" });
+      form.vm.$emit("update-scope", { clusterId: "cluster-b" });
+      await flushPromises();
+      answerFirst([mockCpuEnabledNodePool] as NodepoolMinimal[]);
+      await flushPromises();
+
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("nodePoolsMinimal")).toEqual([
+        mockCpuDisabledNodePool,
+      ]);
+    });
+
+    it("shows the error page when another department opened in the page can't load", async () => {
+      await mountComponent({ name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } });
+      vi.mocked(orgUnitService.getDepartment).mockRejectedValue(new Error("Not found"));
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      mockRoute.params.id = "deleted-department";
+      await flushPromises();
+
+      expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
+      errorSpy.mockRestore();
+    });
+  });
 
   describe("Over-Quota Priority Feature Toggle", () => {
     it("calls updateOverQuotaWeightToDeserved when feature is disabled", async () => {

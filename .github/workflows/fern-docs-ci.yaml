@@ -35,6 +35,8 @@ on:
     paths:
       - 'docs/**'
       - 'fern/products/**'
+      - 'fern/apis/**'
+      - 'control-plane/infra/openapi/build/_build/**'
       - 'local-dev.md'
       - 'CONTRIBUTING.md'
   workflow_dispatch: {}

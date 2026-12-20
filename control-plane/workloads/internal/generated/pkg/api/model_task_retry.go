@@ -24,7 +24,7 @@ var dummyTaskRetry = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// TaskRetry - When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group's result restarts the whole group.
+// TaskRetry - When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
 type TaskRetry struct {
 
 	// The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
