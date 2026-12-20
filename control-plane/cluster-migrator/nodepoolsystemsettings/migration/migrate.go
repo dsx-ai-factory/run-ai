@@ -22,11 +22,11 @@ import (
 
 const (
 	serviceMigrationsTimeout  = 10 * time.Minute
-	serviceMigrationsPollRate = time.Second
+	serviceMigrationsPollRate = 5 * time.Second
 )
 
 func Migrate(conf *migrator_config.ConfigData) bool {
-	if err := waitForClusterServiceMigrations(context.Background(), serviceMigrationsTimeout, serviceMigrationsPollRate, ""); err != nil {
+	if err := waitForClusterServiceMigrations(context.Background(), serviceMigrationsTimeout, serviceMigrationsPollRate, false); err != nil {
 		logging.Errorf("Cluster-service migrations are not ready: %v", err)
 		return true
 	}
@@ -115,8 +115,9 @@ func migrateSystemSettingsNodepools(db *gorm.DB, tenant int32) error {
 	return database.ApplySettings(db, tenant, values)
 }
 
-// Wait for the settings table and the schema upgrade that enrolls legacy tenants.
-func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration, pollInterval time.Duration, orgSchema string) error {
+// The settings copy reads both the scheduling flags and the settings table,
+// which are created by separate cluster-service schema migrations.
+func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration, pollInterval time.Duration, scheduling bool) error {
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 	timeoutTimer := time.NewTimer(timeout)
@@ -127,31 +128,25 @@ func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration,
 		case <-ctx.Done():
 			return fmt.Errorf("context canceled while waiting for cluster-service schema: %w", ctx.Err())
 		case <-timeoutTimer.C:
-			return fmt.Errorf("timeout waiting for cluster-service schema, settings table and scheduling enrollment (org-unit schema %q)", orgSchema)
+			return fmt.Errorf("timeout waiting for cluster-service schema (need settings and columns %v, %v and %v on table %v)",
+				clusterServiceModels.AdjustableWeightsColumn,
+				clusterServiceModels.CpuQuotaColumn,
+				clusterServiceModels.QuotaColumn,
+				clusterServiceModels.NodepoolTable,
+			)
 		case <-ticker.C:
 			db := runaidb.DB().WithContext(ctx).Actual()
-			var enrolled bool
-			if err := db.Raw("SELECT version >= 3020001 AND NOT dirty FROM schema_migrations").Scan(&enrolled).Error; err != nil || !enrolled {
-				continue
-			}
-			// A ready endpoint can still be served by a previous replica. Wait
-			// for the triggers that protect writes from both service versions.
-			if orgSchema != "" {
-				var ready bool
-				err := db.Raw(`SELECT count(*) = 3 FROM pg_catalog.pg_trigger t
-					JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
-					JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-					WHERE n.nspname = ? AND t.tgname = 'scheduling_write'
-					AND t.tgenabled IN ('O','A') AND c.relname IN ('project','department','resources')`, orgSchema).Scan(&ready).Error
-				if err != nil || !ready {
-					continue
-				}
-			}
+			// Columns added by migration 02240001_nodepool_scheduling_capabilities.up.sql
 			hasAdjustable := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.AdjustableWeightsColumn)
 			hasCpuQuota := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.CpuQuotaColumn)
 			hasQuota := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.QuotaColumn)
-			hasLimits := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.LimitsColumn)
-			if hasAdjustable && hasCpuQuota && hasQuota && hasLimits && db.Migrator().HasTable("settings") {
+			if scheduling {
+				var enrolled bool
+				if err := db.Raw("SELECT version >= 3020001 AND NOT dirty FROM schema_migrations").Scan(&enrolled).Error; err != nil || !enrolled {
+					continue
+				}
+			}
+			if hasAdjustable && hasCpuQuota && hasQuota && db.Migrator().HasTable("settings") {
 				return nil
 			}
 		}

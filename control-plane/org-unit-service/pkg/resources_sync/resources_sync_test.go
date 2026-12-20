@@ -257,7 +257,7 @@ var _ = Describe("test", Ordered, func() {
 					}
 				}
 
-				err = dao.DeleteResources(ctx, resourcesDelete)
+				err = dao.DeleteResources(ctx, "1", resourcesDelete)
 				Expect(err).To(BeNil())
 
 				projectId, err = strconv.ParseInt(project1Cluster1.Id, 10, 64)
@@ -301,7 +301,7 @@ var _ = Describe("test", Ordered, func() {
 					}
 				}
 
-				err = dao.DeleteResources(ctx, resourcesDelete)
+				err = dao.DeleteResources(ctx, "1", resourcesDelete)
 				Expect(err).To(BeNil())
 
 				departmentId, err = strconv.ParseInt(defaultDepartmentCluster1.Id, 10, 64)
@@ -404,7 +404,7 @@ var _ = Describe("test", Ordered, func() {
 				resourcesAdd = append(resourcesAdd, services.GetProjectResourcesToAdd(project.OrgUnitData, dummyNodePoolId, dummyNodePoolName))
 				resourcesAdd = append(resourcesAdd, services.GetProjectResourcesToAdd(project.OrgUnitData, dummy2NodePoolId, dummy2NodePoolName))
 
-				err = dao.AddResources(ctx, resourcesAdd)
+				err = dao.AddResources(ctx, "1", resourcesAdd)
 				Expect(err).To(BeNil())
 
 				projectId, err = strconv.ParseInt(project1Cluster1.Id, 10, 64)
@@ -433,7 +433,7 @@ var _ = Describe("test", Ordered, func() {
 				resourcesAdd = append(resourcesAdd, services.GetDepartmentResourcesToAdd(department.OrgUnitData, false, dummyNodePoolId, dummyNodePoolName, nil))
 				resourcesAdd = append(resourcesAdd, services.GetDepartmentResourcesToAdd(department.OrgUnitData, false, dummy2NodePoolId, dummy2NodePoolName, nil))
 
-				err = dao.AddResources(ctx, resourcesAdd)
+				err = dao.AddResources(ctx, "1", resourcesAdd)
 				Expect(err).To(BeNil())
 
 				departmentId, err = strconv.ParseInt(defaultDepartmentCluster1.Id, 10, 64)
@@ -505,7 +505,7 @@ var _ = Describe("test", Ordered, func() {
 					resourcesSoftDelete = append(resourcesSoftDelete, resources)
 				}
 
-				err = dao.DeleteResources(ctx, resourcesSoftDelete)
+				err = dao.DeleteResources(ctx, "1", resourcesSoftDelete)
 				Expect(err).To(BeNil())
 
 				resourcesHardDelete := []string{}
@@ -541,7 +541,7 @@ var _ = Describe("test", Ordered, func() {
 					resourcesSoftDelete = append(resourcesSoftDelete, resources)
 				}
 
-				err = dao.DeleteResources(ctx, resourcesSoftDelete)
+				err = dao.DeleteResources(ctx, "1", resourcesSoftDelete)
 				Expect(err).To(BeNil())
 
 				resourcesHardDelete = []string{}

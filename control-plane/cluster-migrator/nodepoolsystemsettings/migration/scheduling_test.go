@@ -521,30 +521,38 @@ var _ = Describe("Scheduling migration", func() {
 	)
 })
 
-var _ = It("drains in-flight writes and rejects older pool and settings writers during Summary", func() {
-	db := runaidb.DB().Actual()
-	writer := db.Begin()
+var _ = It("drains pending writes and rejects a legacy edit saved after completion", func() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	db := runaidb.DB().Actual().WithContext(ctx)
+	sqlDB, err := db.DB()
+	Expect(err).NotTo(HaveOccurred())
+	tenant := int32(91)
+	DeferCleanup(func() {
+		Expect(runaidb.DB().Actual().Where("version = ? AND tenant_id = ?", schedulingVersion, tenant).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
+	})
+	Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, models.BEFORE)).To(Succeed())
+	legacy, err := scheduling.CheckWrite(ctx, sqlDB, "91")
+	Expect(err).NotTo(HaveOccurred())
+	writer, err := sqlDB.BeginTx(ctx, nil)
+	Expect(err).NotTo(HaveOccurred())
 	defer writer.Rollback()
-	const update = "UPDATE nodepools SET allow_quota = allow_quota WHERE id = 1"
-	Expect(writer.Exec(update).Error).To(Succeed())
-	migrator := db.Begin()
-	defer migrator.Rollback()
-	tryLock := func() bool {
-		var locked bool
-		Expect(migrator.Raw("SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext('1'))", scheduling.WriteLock).Scan(&locked).Error).To(Succeed())
-		return locked
+	Expect(scheduling.LockLegacyWrite(legacy, writer, tenant)).To(Succeed())
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SET LOCAL lock_timeout='100ms'").Error; err != nil {
+			return err
+		}
+		return database.SetMigrationStatus(tx, schedulingVersion, &tenant, models.STARTED)
+	})
+	Expect(err).To(MatchError(ContainSubstring("lock timeout")))
+	Expect(writer.Commit()).To(Succeed())
+	for _, status := range []models.MigrationStatus{models.STARTED, models.COMPLETED} {
+		Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, status)).To(Succeed())
+		late, err := sqlDB.BeginTx(ctx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(scheduling.LockLegacyWrite(legacy, late, tenant)).To(MatchError(scheduling.ErrMigrating))
+		Expect(late.Rollback()).To(Succeed())
 	}
-	Expect(tryLock()).To(BeFalse())
-	Expect(writer.Rollback().Error).To(Succeed())
-	Expect(tryLock()).To(BeTrue())
-	Expect(db.Exec(update).Error).To(MatchError(ContainSubstring("P4271")))
-	const insert = "INSERT INTO settings(id,tenant_id,key,updated_by_customer) VALUES (gen_random_uuid(),'1',?,false)"
-	Expect(db.Exec(insert, "projectManualOverQuota").Error).To(MatchError(ContainSubstring("P4271")))
-	other := db.Begin()
-	defer other.Rollback()
-	Expect(other.Exec(insert, "unrelated").Error).To(Succeed())
-	Expect(migrator.Rollback().Error).To(Succeed())
-	Expect(db.Exec(update).Error).To(Succeed())
 })
 
 var _ = It("recovers a visible STARTED marker after the owning database session dies", func() {

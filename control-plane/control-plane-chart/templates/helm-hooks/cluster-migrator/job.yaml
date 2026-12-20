@@ -3,9 +3,12 @@
 {{- end }}
 
 {{- define "control-plane.clusterMigrator.job" -}}
+{{- $top := first . -}}
 spec:
   template:
     spec:
+      serviceAccountName: {{ include "common.fullname" $top }}-{{ $top.Values.clusterMigrator.name }}
+      automountServiceAccountToken: true
       containers:
       - {{- include "common.container" . | nindent 12 }}
       restartPolicy: OnFailure

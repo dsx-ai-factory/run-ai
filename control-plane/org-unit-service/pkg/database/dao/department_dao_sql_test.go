@@ -498,6 +498,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectQuery(`INSERT INTO department (created_at,updated_at,deleted_at,created_by,updated_by,deleted_by,tenant_id,cluster_id,name,description,parent_id,org_unit_data_id,status_last_updated_time,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`).ReturnsError(errors.New("insert failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -511,6 +512,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectQuery(`INSERT INTO department (created_at,updated_at,deleted_at,created_by,updated_by,deleted_by,tenant_id,cluster_id,name,description,parent_id,org_unit_data_id,status_last_updated_time,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET updated_at=?,deleted_at=excluded.deleted_at,created_by=excluded.created_by,updated_by=excluded.updated_by,deleted_by=excluded.deleted_by,tenant_id=excluded.tenant_id,cluster_id=excluded.cluster_id,name=excluded.name,description=excluded.description,parent_id=excluded.parent_id,org_unit_data_id=excluded.org_unit_data_id,status_last_updated_time=excluded.status_last_updated_time RETURNING id`).ReturnsError(errors.New("insert failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -526,6 +528,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker.ExpectQuery(sqlSelectDepartmentByID, testDepartmentID, testTenantID, 1).
 				Returns(departmentRows(expected))
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectTransaction().Rollback()
 
 			name, err := DeleteDepartment(context.Background(), testDepartmentID, testTenantID, nil, defaultDepartmentName)
@@ -538,6 +541,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker.ExpectQuery(sqlSelectDepartmentByID, testDepartmentID, testTenantID, 1).
 				Returns(departmentRows(expected))
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE org_unit_data_id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE id = ? AND org_unit_data.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id = ? AND overtime_data.deleted_at IS NULL`).Returns(0)
@@ -561,6 +565,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE org_unit_data_id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE id = ? AND org_unit_data.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id = ? AND overtime_data.deleted_at IS NULL`).Returns(0)
@@ -574,6 +579,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := departmentWithProjectChild()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			expectDeleteDepartmentOnly(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE id IN (?) AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE id IN (?) AND org_unit_data.deleted_at IS NULL`).Returns(1)
@@ -587,6 +593,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := departmentWithProjectChild()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			expectDeleteDepartmentOnly(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE id IN (?) AND resources.deleted_at IS NULL`).
 				ReturnsError(errors.New("resources delete failed"))
@@ -599,6 +606,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := departmentWithProjectChild()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			expectDeleteDepartmentOnly(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE id IN (?) AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE id IN (?) AND org_unit_data.deleted_at IS NULL`).
@@ -612,6 +620,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := departmentWithProjectChild()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			expectDeleteDepartmentOnly(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE id IN (?) AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE id IN (?) AND org_unit_data.deleted_at IS NULL`).Returns(1)
@@ -662,6 +671,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker.ExpectQuery(sqlSelectDepartmentsByCluster, testTenantID, testClusterID()).
 				Returns([]models.DepartmentView{})
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectTransaction().Rollback()
 
 			err := DeleteClusterDepartments(context.Background(), testTenantID, testClusterID())
@@ -681,6 +691,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker.ExpectQuery(sqlSelectDepartmentsByCluster, testTenantID, testClusterID()).
 				Returns([]models.DepartmentView{expected})
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE resources.id = ? AND resources.id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id in (?) AND overtime_data.deleted_at IS NULL`).Returns(0)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE org_unit_data.id = ? AND org_unit_data.id = ? AND org_unit_data.deleted_at IS NULL`).Returns(1)
@@ -702,6 +713,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			expectDeleteClusterDepartmentsLookup(mocker, deleteClusterDepartmentsView())
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE resources.id = ? AND resources.id = ? AND resources.deleted_at IS NULL`).
 				ReturnsError(errors.New("resources delete failed"))
 			mocker.ExpectTransaction().Rollback()
@@ -713,6 +725,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			expectDeleteClusterDepartmentsLookup(mocker, deleteClusterDepartmentsView())
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE resources.id = ? AND resources.id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id in (?) AND overtime_data.deleted_at IS NULL`).
 				ReturnsError(errors.New("overtime delete failed"))
@@ -725,6 +738,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			expectDeleteClusterDepartmentsLookup(mocker, deleteClusterDepartmentsView())
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE resources.id = ? AND resources.id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id in (?) AND overtime_data.deleted_at IS NULL`).Returns(0)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE org_unit_data.id = ? AND org_unit_data.id = ? AND org_unit_data.deleted_at IS NULL`).
@@ -738,6 +752,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			expectDeleteClusterDepartmentsLookup(mocker, deleteClusterDepartmentsView())
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE resources SET deleted_at=? WHERE resources.id = ? AND resources.id = ? AND resources.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id in (?) AND overtime_data.deleted_at IS NULL`).Returns(0)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE org_unit_data.id = ? AND org_unit_data.id = ? AND org_unit_data.deleted_at IS NULL`).Returns(1)
@@ -754,6 +769,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`DELETE FROM org_unit_train_node_type WHERE org_unit_train_node_type.org_unit_data_id = ?`, testOrgUnitDataID()).
 				ReturnsError(errors.New("clear failed"))
 			mocker.ExpectTransaction().Rollback()
@@ -769,6 +785,7 @@ var _ = Describe("Department DAO SQL", func() {
 			dept := testDepartment()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlDeleteWorkspaceNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlUpdateDepartment).Returns(1)
@@ -783,6 +800,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlDeleteWorkspaceNodeTypesByOrgUnit, testOrgUnitDataID()).
 				ReturnsError(errors.New("clear workspace failed"))
@@ -796,6 +814,7 @@ var _ = Describe("Department DAO SQL", func() {
 			mocker := setupSQLMock()
 			dept := testDepartment()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlDeleteWorkspaceNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlUpdateDepartment).ReturnsError(errors.New("update failed"))
@@ -810,6 +829,7 @@ var _ = Describe("Department DAO SQL", func() {
 			dept := testDepartment()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlDeleteWorkspaceNodeTypesByOrgUnit, testOrgUnitDataID()).Returns(0)
 			mocker.ExpectExec(sqlUpdateDepartment).Returns(1)

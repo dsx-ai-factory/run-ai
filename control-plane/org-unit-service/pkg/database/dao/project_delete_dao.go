@@ -33,6 +33,9 @@ func DeleteProjectInDb(ctx context.Context, project *models.Project, subjectId *
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, project.TenantId); err != nil {
+		return "", -1, err
+	}
 
 	err := DeleteProjectInDbInTx(ctx, tx, project)
 	if err != nil {
@@ -69,9 +72,15 @@ func DeleteProjectInDbInTx(ctx context.Context, tx orm.DB, project *models.Proje
 }
 
 func DeleteProjectsInDb(ctx context.Context, projects []*models.Project) (deletedProjects []*models.Project, err error) {
+	if len(projects) == 0 {
+		return nil, nil
+	}
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, projects[0].TenantId); err != nil {
+		return nil, err
+	}
 	const savingPoint = "sp"
 	tx.SavePoint(savingPoint)
 

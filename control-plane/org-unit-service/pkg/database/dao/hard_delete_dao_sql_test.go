@@ -110,6 +110,7 @@ var _ = Describe("Hard delete DAO SQL", func() {
 			project.OrgUnitData.ID = testOrgUnitDataID()
 			project.OrgUnitData.Resources = []models.Resources{testResources()}
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`DELETE FROM project WHERE project.id = ?`, testProjectID).Returns(1)
 			mocker.ExpectExec(`DELETE FROM resources WHERE resources.id = ?`, testResourcesID()).Returns(1)
 			mocker.ExpectExec(`DELETE FROM org_unit_data WHERE id = ?`, testOrgUnitDataID()).Returns(1)
@@ -131,6 +132,7 @@ var _ = Describe("Hard delete DAO SQL", func() {
 			department.OrgUnitData.ID = testOrgUnitDataID()
 			department.OrgUnitData.Resources = []models.Resources{testResources()}
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`DELETE FROM resources WHERE resources.id = ?`, testResourcesID()).Returns(1)
 			mocker.ExpectExec(`DELETE FROM department WHERE department.id = ?`, testDepartmentID).Returns(1)
 			mocker.ExpectExec(`DELETE FROM org_unit_data WHERE org_unit_data.id = ?`, testOrgUnitDataID()).Returns(1)

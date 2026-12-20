@@ -377,6 +377,9 @@ func PatchDepartmentNodePoolResources(ctx context.Context,
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	// Update the concrete resources row for the specific node pool.
 	if _, err := tx.Table(models.Resources{}.TableName()).Where("id = ?", resourcesId).Where("node_pool_id = ?", nodePoolId).Updates(updates); err != nil {

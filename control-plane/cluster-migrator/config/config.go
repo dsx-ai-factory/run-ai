@@ -11,7 +11,10 @@ import (
 )
 
 type ConfigData struct {
-	OrgUnitSchema       string   `mapstructure:"org_unit_db_schema"`
+	Namespace           string   `mapstructure:"pod_namespace"`
+	Release             string   `mapstructure:"release_name"`
+	ClusterWriter       string   `mapstructure:"cluster_writer"`
+	OrgUnitWriter       string   `mapstructure:"org_unit_writer"`
 	OrgUnitServiceURL   string   `mapstructure:"org_unit_service_url"`
 	SchemaSource        string   `mapstructure:"db_schema_source_backend"`
 	SchemaTarget        string   `mapstructure:"db_schema_target"`
@@ -22,7 +25,6 @@ type ConfigData struct {
 }
 
 func (c *ConfigData) SetDefaults() {
-	c.OrgUnitSchema = "org_unit_service"
 	c.SchemaSource = "backend"
 	c.SchemaTarget = "cluster_service"
 	c.MigrationVersion = "v1"

@@ -41,6 +41,9 @@ func CreateProject(ctx context.Context, project *models.Project) (*models.Projec
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, project.TenantId); err != nil {
+		return nil, err
+	}
 	if _, err := tx.Omit(orgUnitNodeTypeOmitFields()...).Create(project); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed project creation: %v", err)
 		return nil, err
@@ -57,9 +60,15 @@ func CreateProject(ctx context.Context, project *models.Project) (*models.Projec
 }
 
 func CreateProjects(ctx context.Context, projects []*models.Project) error {
+	if len(projects) == 0 {
+		return nil
+	}
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, projects[0].TenantId); err != nil {
+		return err
+	}
 
 	if _, err := tx.Omit(orgUnitNodeTypeOmitFields()...).
 		Clauses(clause.OnConflict{UpdateAll: true}).
@@ -158,6 +167,9 @@ func DeleteClusterProjects(ctx context.Context, tenantId string, clusterId uuid.
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	resourcesIds := []uuid.UUID{}
 	orgUnitsIds := []uuid.UUID{}
@@ -497,6 +509,9 @@ func UpdateProject(ctx context.Context, project *models.Project, clearTrainNodeT
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, project.TenantId); err != nil {
+		return nil, err
+	}
 
 	err := UpdateProjectTx(ctx, tx, project, clearTrainNodeTypes, clearWorkspaceNodeTypes)
 	if err != nil {

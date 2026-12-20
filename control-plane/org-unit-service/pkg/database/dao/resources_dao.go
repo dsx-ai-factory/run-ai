@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -77,10 +78,29 @@ func getDisableCpuQuotaResourcesQuery(projects bool) string {
 	return getUpdateResourcesQuery(disableCpuQuotaQuerySet, disableCpuQuotaQueryCondition, projects)
 }
 
-func DeleteResources(ctx context.Context, resources []models.Resources) error {
+// LockSchedulingWrite shares the existing write transaction with the migrator.
+// A pending migration waits for this transaction. Once it owns the exclusive
+// lock, writers fail fast and Summary remains readable.
+func LockSchedulingWrite(tx orm.DB, tenantID string) error {
+	var acquired bool
+	if _, err := tx.Raw(schedulingLockSQL, scheduling.WriteLock, tenantID).Scan(&acquired); err != nil {
+		return err
+	}
+	if !acquired {
+		return scheduling.ErrMigrating
+	}
+	return nil
+}
+
+const schedulingLockSQL = "SELECT pg_try_advisory_xact_lock_shared(hashtext(?), hashtext(?)) AS acquired"
+
+func DeleteResources(ctx context.Context, tenantId string, resources []models.Resources) error {
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 	if _, err := tx.Delete(resources); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to delete resources: %v", err)
 		return err
@@ -95,10 +115,13 @@ func DeleteResources(ctx context.Context, resources []models.Resources) error {
 	return nil
 }
 
-func AddResources(ctx context.Context, resources []*models.Resources) error {
+func AddResources(ctx context.Context, tenantId string, resources []*models.Resources) error {
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	if _, err := tx.Create(resources); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to create resources: %v", err)
@@ -118,6 +141,9 @@ func DisableCpuQuota(ctx context.Context, tenantId string, clusters []openapi.Cl
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	for _, cluster := range clusters {
 		if _, err := tx.Exec(getDisableCpuQuotaResourcesQuery(true), tenantId, cluster.Uuid); err != nil {
@@ -274,9 +300,12 @@ func getResetResourcesResourcesQuery(projects bool, action ResetResourcesAction,
 }
 
 func ResetResources(ctx context.Context, tenantId, clusterId, departmentId string, nodepoolIds []string, action api.ResourcesResetAction, projects bool) error {
-	tx := runaidb.DB().WithContext(ctx)
-
-	err := resetResourcesInternal(ctx, tx, tenantId, clusterId, departmentId, nodepoolIds, ResetResourcesAction(action), projects)
+	err := runaidb.DB().WithContext(ctx).Transaction(func(tx orm.DB) error {
+		if err := LockSchedulingWrite(tx, tenantId); err != nil {
+			return err
+		}
+		return resetResourcesInternal(ctx, tx, tenantId, clusterId, departmentId, nodepoolIds, ResetResourcesAction(action), projects)
+	})
 	if err != nil {
 		return err
 	}
@@ -323,6 +352,9 @@ func NodepoolResetResources(ctx context.Context, tenantId, clusterId, nodepoolId
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	// preform reset for both projects and departments
 	for _, forProjects := range []bool{true, false} {

@@ -18,28 +18,32 @@ import (
 )
 
 var _ = Describe("Cluster-service migration readiness", Ordered, func() {
+	It("requires scheduling enrollment for v2 only", func() {
+		db := runaidb.DB().Actual()
+		Expect(db.Exec("ALTER TABLE schema_migrations RENAME TO absent_schema_migrations").Error).To(Succeed())
+		defer func() {
+			Expect(db.Exec("ALTER TABLE absent_schema_migrations RENAME TO schema_migrations").Error).To(Succeed())
+		}()
+		Expect(waitForClusterServiceMigrations(context.Background(), time.Second, 10*time.Millisecond, false)).To(Succeed())
+		Expect(waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, true)).To(MatchError(ContainSubstring("timeout waiting")))
+	})
 	AfterEach(func() {
 		// Ensure columns exist after each test
 		Expect(addSchedulingColumns()).To(Succeed())
-	})
-
-	It("does not start v2 while the previous org-unit schema is still serving traffic", func() {
-		err := waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, "missing_org_schema")
-		Expect(err).To(MatchError(ContainSubstring("missing_org_schema")))
 	})
 
 	It("waits for settings before the first v1 copy", func() {
 		db := runaidb.DB().Actual()
 		Expect(db.Exec("ALTER TABLE settings RENAME TO absent_settings").Error).To(Succeed())
 		defer func() { Expect(db.Exec("ALTER TABLE absent_settings RENAME TO settings").Error).To(Succeed()) }()
-		err := waitForClusterServiceMigrations(context.Background(), 200*time.Millisecond, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(context.Background(), 200*time.Millisecond, 10*time.Millisecond, false)
 		Expect(err).To(MatchError(ContainSubstring("timeout waiting for cluster-service schema")))
 	})
 
 	It("returns immediately when required columns exist", func() {
 		Expect(addSchedulingColumns()).To(Succeed())
 
-		err := waitForClusterServiceMigrations(context.Background(), 2*time.Second, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(context.Background(), 2*time.Second, 10*time.Millisecond, false)
 		Expect(err).To(BeNil())
 	})
 
@@ -52,14 +56,14 @@ var _ = Describe("Cluster-service migration readiness", Ordered, func() {
 			_ = addSchedulingColumns()
 		}()
 
-		err := waitForClusterServiceMigrations(context.Background(), 2*time.Second, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(context.Background(), 2*time.Second, 10*time.Millisecond, false)
 		Expect(err).To(BeNil())
 	})
 
 	It("times out when columns do not exist", func() {
 		Expect(dropSchedulingColumns()).To(Succeed())
 
-		err := waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, false)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("timeout waiting for cluster-service schema"))
 	})
@@ -67,7 +71,7 @@ var _ = Describe("Cluster-service migration readiness", Ordered, func() {
 	It("times out when some columns do not exist", func() {
 		Expect(dropPartialSchedulingColumns()).To(Succeed())
 
-		err := waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(context.Background(), 150*time.Millisecond, 10*time.Millisecond, false)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("timeout waiting for cluster-service schema"))
 	})
@@ -81,7 +85,7 @@ var _ = Describe("Cluster-service migration readiness", Ordered, func() {
 			cancel()
 		}()
 
-		err := waitForClusterServiceMigrations(ctx, 2*time.Second, 10*time.Millisecond, "")
+		err := waitForClusterServiceMigrations(ctx, 2*time.Second, 10*time.Millisecond, false)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("context canceled while waiting for cluster-service schema"))
 	})

@@ -35,6 +35,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	apiClusters "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/settings"
 	setting_pkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 )
@@ -70,8 +71,8 @@ var verbosityMap = map[string]models.Verbosity{
 }
 
 func HandleError(err error, status int, message string) api.ImplResponse {
-	if schedulingMigrationInProgress(err) {
-		return HandleApiError(*api.NewError(http.StatusServiceUnavailable, schedulingRetryMessage, nil))
+	if errors.Is(err, scheduling.ErrMigrating) {
+		return HandleApiError(*api.NewError(http.StatusServiceUnavailable, scheduling.ErrMigrating.Error(), nil))
 	}
 	newError := api.NewError(status, message, err)
 	return HandleApiError(*newError)
@@ -88,18 +89,9 @@ func HandleDbError(ctx context.Context, err error, message string) api.ImplRespo
 	return HandleDbErrorWithDetails(ctx, err, message, "")
 }
 
-const schedulingRetryMessage = "Node pool scheduling migration in progress, retry later"
-
-// P4271 is raised only by the scheduling write triggers. Ordinary database
-// contention must not be reported as a migration.
-func schedulingMigrationInProgress(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "P4271"
-}
-
 func HandleDbErrorWithDetails(ctx context.Context, err error, message string, details string) api.ImplResponse {
-	if schedulingMigrationInProgress(err) {
-		return HandleError(nil, http.StatusServiceUnavailable, schedulingRetryMessage)
+	if errors.Is(err, scheduling.ErrMigrating) {
+		return HandleError(nil, http.StatusServiceUnavailable, scheduling.ErrMigrating.Error())
 	}
 	dbErr := api.NewError(http.StatusInternalServerError, message, err)
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("DB failed: %s, %v", message, err)

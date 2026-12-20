@@ -32,7 +32,7 @@ type summaryClient interface {
 
 // MigrateScheduling runs on control-plane upgrades. The schema upgrade enrolls only tenants with existing pools.
 func MigrateScheduling(ctx context.Context, conf *config.ConfigData, client summaryClient) error {
-	if err := waitForClusterServiceMigrations(ctx, serviceMigrationsTimeout, serviceMigrationsPollRate, conf.OrgUnitSchema); err != nil {
+	if err := waitForClusterServiceMigrations(ctx, serviceMigrationsTimeout, serviceMigrationsPollRate, true); err != nil {
 		return err
 	}
 	db := runaidb.DB().Actual().WithContext(ctx)
@@ -111,9 +111,8 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}()
 
-	// The services have independent schema permissions. Wait for in-flight
-	// pool and org-unit transactions on a second key, leaving the worker lock
-	// non-blocking and Summary reads available throughout.
+	// Updating the marker drains legacy pool writes. Org-unit uses a separate
+	// schema, so drain its transactions by tenant before reading Summary.
 	waitCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	lockErr := db.WithContext(waitCtx).Exec("SELECT pg_advisory_lock(hashtext(?), hashtext(?))", scheduling.WriteLock, fmt.Sprint(tenant)).Error
 	cancel()

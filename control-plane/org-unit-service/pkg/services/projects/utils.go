@@ -350,6 +350,9 @@ func commitProjectPatchesForDepartmentAtomic(
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
 
+	if err := dao.LockSchedulingWrite(tx, stagedGroup[0].dbProject.TenantId); err != nil {
+		return nil, api.NewError(http.StatusServiceUnavailable, "Unable to update project resources", err)
+	}
 	// Apply updates within the transaction
 	for _, staged := range stagedGroup {
 		if subjectId != nil {

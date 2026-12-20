@@ -451,6 +451,7 @@ var _ = Describe("Project DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectQuery(`INSERT INTO project (created_at,updated_at,deleted_at,created_by,updated_by,deleted_by,tenant_id,cluster_id,name,description,requested_namespace,enforce_runai_scheduler,parent_id,parent_name,deletion_request,deletion_type,force_delete,org_unit_data_id,status_last_updated_time,phase,phase_message,status_namespace,conditions,quota_status_id,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`).ReturnsError(errors.New("insert failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -464,6 +465,7 @@ var _ = Describe("Project DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectQuery(`INSERT INTO project (created_at,updated_at,deleted_at,created_by,updated_by,deleted_by,tenant_id,cluster_id,name,description,requested_namespace,enforce_runai_scheduler,parent_id,parent_name,deletion_request,deletion_type,force_delete,org_unit_data_id,status_last_updated_time,phase,phase_message,status_namespace,conditions,quota_status_id,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET updated_at=?,deleted_at=excluded.deleted_at,created_by=excluded.created_by,updated_by=excluded.updated_by,deleted_by=excluded.deleted_by,tenant_id=excluded.tenant_id,cluster_id=excluded.cluster_id,name=excluded.name,description=excluded.description,requested_namespace=excluded.requested_namespace,enforce_runai_scheduler=excluded.enforce_runai_scheduler,parent_id=excluded.parent_id,parent_name=excluded.parent_name,deletion_request=excluded.deletion_request,deletion_type=excluded.deletion_type,force_delete=excluded.force_delete,org_unit_data_id=excluded.org_unit_data_id,status_last_updated_time=excluded.status_last_updated_time,phase=excluded.phase,phase_message=excluded.phase_message,status_namespace=excluded.status_namespace,conditions=excluded.conditions,quota_status_id=excluded.quota_status_id RETURNING id`).ReturnsError(errors.New("insert failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -486,6 +488,7 @@ var _ = Describe("Project DAO SQL", func() {
 			mocker.ExpectQuery(sqlSelectProjectsViewByCluster, testTenantID, testClusterID().String()).
 				Returns(projectViewRows(expected))
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE overtime_data SET deleted_at=? WHERE org_unit_data_id in (?) AND overtime_data.deleted_at IS NULL`).Returns(0)
 			mocker.ExpectExec(`UPDATE org_unit_data SET deleted_at=? WHERE org_unit_data.id = ? AND org_unit_data.deleted_at IS NULL`).Returns(1)
 			mocker.ExpectExec(`UPDATE project SET deleted_at=? WHERE project.id = ? AND project.deleted_at IS NULL`).Returns(1)
@@ -519,6 +522,7 @@ var _ = Describe("Project DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE project SET created_at=?,updated_at=?,created_by=?,updated_by=?,tenant_id=?,cluster_id=?,name=?,description=?,requested_namespace=?,enforce_runai_scheduler=?,parent_id=?,parent_name=?,org_unit_data_id=?,phase=?,phase_message=? WHERE (project.id = ? AND project.tenant_id = ? AND project.name = ?) AND project.deleted_at IS NULL AND id = ?`).ReturnsError(errors.New("update failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -530,6 +534,7 @@ var _ = Describe("Project DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`UPDATE project SET created_at=?,updated_at=?,created_by=?,updated_by=?,tenant_id=?,cluster_id=?,name=?,description=?,requested_namespace=?,enforce_runai_scheduler=?,parent_id=?,parent_name=?,org_unit_data_id=?,phase=?,phase_message=? WHERE (project.id = ? AND project.tenant_id = ? AND project.name = ?) AND project.deleted_at IS NULL AND id = ?`).Returns(1)
 			mocker.ExpectTransaction().Commit()
 

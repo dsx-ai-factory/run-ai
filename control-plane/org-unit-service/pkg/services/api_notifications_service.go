@@ -208,10 +208,10 @@ func handleNonDefaultNodePool(ctx context.Context, nodePool api.NodePool, tenant
 		if err != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("NotificationsApiService: Failed to delete nodepool %s from default lists. err: %s", nodePool.Name, err.Error())
 		}
-		return errors.Join(err, removeDeletedNodePoolResources(ctx, nodePool, departments, projects))
+		return errors.Join(err, removeDeletedNodePoolResources(ctx, *tenantId, nodePool, departments, projects))
 	}
 	if nodePool.Operation == CreatedOperation {
-		return addCreatedNodePoolResources(ctx, nodePool, departments, projects, unlimitedDeserved, capabilities)
+		return addCreatedNodePoolResources(ctx, *tenantId, nodePool, departments, projects, unlimitedDeserved, capabilities)
 	}
 	return nil
 }
@@ -260,7 +260,7 @@ func removeNodepoolFromList(list *pq.StringArray, name string) *pq.StringArray {
 	return list
 }
 
-func removeDeletedNodePoolResources(ctx context.Context, nodePool api.NodePool, departments *[]models.Department, projects []*models.Project) error {
+func removeDeletedNodePoolResources(ctx context.Context, tenantId string, nodePool api.NodePool, departments *[]models.Department, projects []*models.Project) error {
 	nodePoolId := getNodepoolId(nodePool)
 	resourcesToDelete := []models.Resources{}
 	for _, department := range *departments {
@@ -279,7 +279,7 @@ func removeDeletedNodePoolResources(ctx context.Context, nodePool api.NodePool, 
 			resourcesToDelete = append(resourcesToDelete, toDelete)
 		}
 	}
-	return dao.DeleteResources(ctx, resourcesToDelete)
+	return dao.DeleteResources(ctx, tenantId, resourcesToDelete)
 }
 
 func validateNodePoolCreation(orgUnitData models.OrgUnitData, nodePoolId string) error {
@@ -291,7 +291,10 @@ func validateNodePoolCreation(orgUnitData models.OrgUnitData, nodePoolId string)
 	return nil
 }
 
-func addCreatedNodePoolResources(ctx context.Context, nodePool api.NodePool, departments *[]models.Department, projects []*models.Project, unlimitedDeserved bool, capabilities *apiClusters.SchedulingCapabilities) error {
+func addCreatedNodePoolResources(
+	ctx context.Context, tenantId string, nodePool api.NodePool, departments *[]models.Department,
+	projects []*models.Project, unlimitedDeserved bool, capabilities *apiClusters.SchedulingCapabilities,
+) error {
 	nodePoolId := getNodepoolId(nodePool)
 	resourcesToAdd := []*models.Resources{}
 	for _, department := range *departments {
@@ -311,7 +314,7 @@ func addCreatedNodePoolResources(ctx context.Context, nodePool api.NodePool, dep
 			resourcesToAdd = append(resourcesToAdd, GetProjectResourcesToAdd(project.OrgUnitData, nodePoolId, nodePool.Name))
 		}
 	}
-	return dao.AddResources(ctx, resourcesToAdd)
+	return dao.AddResources(ctx, tenantId, resourcesToAdd)
 }
 
 func getResourcesToDelete(orgUnitData models.OrgUnitData, nodePoolId string) (models.Resources, error) {

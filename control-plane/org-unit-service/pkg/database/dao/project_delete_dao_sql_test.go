@@ -62,6 +62,7 @@ var _ = Describe("Project delete DAO SQL", func() {
 			project := testProject()
 			subject := "user@run.ai"
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlSoftDeleteResourcesByOrgUnit, dbtesting.AnyTime(), testOrgUnitDataID()).Returns(1)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypes).Returns(0)
 			mocker.ExpectExec(sqlDeleteWorkspaceNodeTypes).Returns(0)
@@ -80,6 +81,7 @@ var _ = Describe("Project delete DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(sqlSoftDeleteResourcesByOrgUnit).ReturnsError(errors.New("delete failed"))
 			mocker.ExpectTransaction().Rollback()
 
@@ -94,6 +96,7 @@ var _ = Describe("Project delete DAO SQL", func() {
 			mocker := setupSQLMock()
 			project := testProject()
 			mocker.ExpectTransaction().Begin()
+			expectSchedulingWrite(mocker)
 			mocker.ExpectExec(`SAVEPOINT sp`).Returns(0)
 			mocker.ExpectExec(sqlSoftDeleteResourcesByOrgUnit, dbtesting.AnyTime(), testOrgUnitDataID()).Returns(1)
 			mocker.ExpectExec(sqlDeleteTrainNodeTypes).Returns(0)

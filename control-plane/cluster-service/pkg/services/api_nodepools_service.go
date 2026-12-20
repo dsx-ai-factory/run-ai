@@ -210,8 +210,7 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	nodepool, dbErr := s.nodepoolDao.CreateNodepool(ctx, nodepoolModel)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Create nodepool %s request failed. error: %v", nodepoolModel.Name, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepool.Name, nodepool.ClusterId), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepool.Name, nodepool.ClusterId)), nil
 	}
 
 	notifyErr := s.orgUnitClient.NodePoolCreated(ctx, cluster.ID.String(), fmt.Sprintf("%d", nodepool.ID), nodepool.Name)
@@ -261,8 +260,7 @@ func (s *NodePoolsApiService) DeleteNodepool(ctx context.Context, nodepoolId str
 	}
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Delete nodepool %s with id %s request failed. error: %v", nodepool.Name, nodepoolId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to set nodepool %s phase to %s", nodepoolId, api.NODEPOOLPHASE_DELETING), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to set nodepool %s phase to %s", nodepoolId, api.NODEPOOLPHASE_DELETING)), nil
 	}
 
 	notifyErr := s.orgUnitClient.NodePoolDeleted(ctx, nodepool.ClusterId.String(), nodepoolId, nodepool.Name)
@@ -526,8 +524,7 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 	nodepool, dbErr := s.nodepoolDao.UpdateNodepool(ctx, *patched)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Patch nodepool %s with id %s request failed. error: %v", nodepoolModel.Name, nodepoolId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to update nodepool %s in cluster %s%s", nodepoolModel.Name, nodepoolModel.ClusterId, describeCompletedResets(completedResets)), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to update nodepool %s in cluster %s%s", nodepoolModel.Name, nodepoolModel.ClusterId, describeCompletedResets(completedResets))), nil
 	}
 
 	audit.AuditFromCtx(ctx).WithEntityName(nodepool.Name).WithEntityType(NodepoolAuditEntityType).WithEntityId(strconv.Itoa(int(nodepool.ID)))
@@ -557,8 +554,7 @@ func (s *NodePoolsApiService) SyncNodepoolsStatus(ctx context.Context, clusterId
 	synced, failed, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, request.DeleteMissing)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to sync nodepools in cluster %s. error: %v", clusterId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to sync nodepools in cluster %s", clusterId), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to sync nodepools in cluster %s", clusterId)), nil
 	}
 
 	if len(failed) != 0 {
@@ -655,8 +651,7 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 	nodepool, dbErr := s.nodepoolDao.UpdateNodepool(ctx, *updated)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Update nodepool %s with id %s request failed. error: %v", nodepoolModel.Name, nodepoolId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to update nodepool %s in cluster %s%s", nodepoolModel.Name, nodepoolModel.ClusterId, describeCompletedResets(completedResets)), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to update nodepool %s in cluster %s%s", nodepoolModel.Name, nodepoolModel.ClusterId, describeCompletedResets(completedResets))), nil
 	}
 
 	audit.AuditFromCtx(ctx).WithEntityName(nodepool.Name).WithEntityType(NodepoolAuditEntityType).WithEntityId(strconv.Itoa(int(nodepool.ID)))
@@ -748,8 +743,7 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	nodepoolModel, dbErr := s.nodepoolDao.CreateNodepool(ctx, nodepoolModel)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Create nodepool %s request failed. error: %v", nodepoolModel.Name, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepoolModel.Name, nodepoolModel.ClusterId), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepoolModel.Name, nodepoolModel.ClusterId)), nil
 	}
 
 	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprintf("%d", nodepoolModel.ID))
@@ -776,8 +770,7 @@ func (s *NodePoolsApiService) deleteClusterNodepools(ctx context.Context, cluste
 	dbErr := s.nodepoolDao.DeleteClusterNodepools(ctx, tenantId, subjectId, clusterNotification.Id)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("delete cluster %s nodepools request failed. error: %v", clusterNotification.Id, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to delete cluster %s nodepools", clusterNotification.Id), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to delete cluster %s nodepools", clusterNotification.Id)), nil
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("delete cluster %s nodepools request completed successfuly", clusterNotification.Id)
@@ -1294,8 +1287,7 @@ func (s *NodePoolsApiService) LegacyUpdateNodepoolStatus(ctx context.Context, cl
 	_, failed, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, false)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Legacy update nodepool status for cluster %s failed. error: %v", clusterId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to update nodepool status in cluster %s", clusterId), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to update nodepool status in cluster %s", clusterId)), nil
 	}
 
 	if len(failed) > 0 {
@@ -1341,8 +1333,7 @@ func (s *NodePoolsApiService) LegacySyncNodepools(ctx context.Context, clusterId
 	_, _, dbErr := s.nodepoolDao.SyncNodepools(ctx, nodepoolsForSync, tenantId, clusterId, true)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Legacy sync nodepools for cluster %s failed. error: %v", clusterId, dbErr)
-		return NewErrorResponse(api.NewError(http.StatusInternalServerError,
-			fmt.Sprintf("Failed to sync nodepools in cluster %s", clusterId), dbErr)), nil
+		return nodepoolWriteError(dbErr, fmt.Sprintf("Failed to sync nodepools in cluster %s", clusterId)), nil
 	}
 
 	return api.Response(http.StatusOK, nil), nil
@@ -1415,6 +1406,14 @@ func nodepoolDaoToLegacyApi(nodepool models.Nodepool) api.LegacyNodePool {
 		UpdatedBy:     nodepool.UpdatedBy,
 		IsDefault:     nodepool.IsDefault,
 	}
+}
+
+// A legacy request may reach the write transaction after migration starts.
+func nodepoolWriteError(err error, message string) api.ImplResponse {
+	if errors.Is(err, scheduling.ErrMigrating) {
+		return NewErrorResponse(api.NewError(http.StatusServiceUnavailable, scheduling.ErrMigrating.Error(), nil))
+	}
+	return NewErrorResponse(api.NewError(http.StatusInternalServerError, message, err))
 }
 
 func guardSchedulingWrite(ctx context.Context, tenant string) (context.Context, *api.Error) {

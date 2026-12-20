@@ -42,6 +42,9 @@ func CreateDepartment(ctx context.Context, department *models.Department) (*mode
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, department.TenantId); err != nil {
+		return nil, err
+	}
 
 	if _, err := tx.Omit(orgUnitNodeTypeOmitFields()...).Create(department); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed create department: %v", err)
@@ -59,9 +62,15 @@ func CreateDepartment(ctx context.Context, department *models.Department) (*mode
 }
 
 func CreateDepartments(ctx context.Context, departments []*models.Department) error {
+	if len(departments) == 0 {
+		return nil
+	}
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, departments[0].TenantId); err != nil {
+		return err
+	}
 
 	if _, err := tx.Omit(orgUnitNodeTypeOmitFields()...).
 		Clauses(clause.OnConflict{UpdateAll: true}).
@@ -104,6 +113,9 @@ func UpdateDepartmentWithChildren(ctx context.Context, department *models.Depart
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, department.TenantId); err != nil {
+		return nil, err
+	}
 
 	err := tx.Actual().Model(&models.OrgUnitData{BaseModel: dbmodels.BaseModel{ID: department.OrgUnitDataID}}).Association(TrainNodeType).Clear()
 	if err != nil {
@@ -574,6 +586,9 @@ func DeleteDepartment(ctx context.Context, departmentId int64, tenantId string, 
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return "", err
+	}
 	if department.Name == defaultDepartmentName {
 		return "", errors.New("cannot delete default department")
 	}
@@ -601,6 +616,9 @@ func DeleteDepartmentWithChildren(ctx context.Context, department *models.Depart
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, department.TenantId); err != nil {
+		return err
+	}
 	if deletedBy != nil {
 		department.DeletedBy = *deletedBy
 	}
@@ -692,6 +710,9 @@ func DeleteClusterDepartments(ctx context.Context, tenantId string, clusterId uu
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	resources := []models.Resources{}
 	orgUnits := []models.OrgUnitData{}

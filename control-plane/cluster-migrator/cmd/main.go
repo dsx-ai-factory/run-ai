@@ -7,9 +7,13 @@ package main
 
 import (
 	"context"
+	"os/signal"
+	"syscall"
+	"time"
 
 	migrator_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/database"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/internal/rollout"
 	nodepoolsystemsettings_migration "github.com/dsx-ai-factory/run-ai/control-plane/cluster-migrator/nodepoolsystemsettings/migration"
 	orgclient "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
@@ -44,8 +48,16 @@ func main() {
 	if conf.OrgUnitServiceURL == "" {
 		logging.Fatalf("ORG_UNIT_SERVICE_URL is required for scheduling migration")
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	err := rollout.WaitForWriters(waitCtx, conf)
+	cancel()
+	if err != nil {
+		logging.Fatalf("Waiting for scheduling writers: %v", err)
+	}
 	client := orgclient.NewOrgUnitClient(conf.OrgUnitServiceURL)
-	if err := nodepoolsystemsettings_migration.MigrateScheduling(context.Background(), conf, client); err != nil {
+	if err := nodepoolsystemsettings_migration.MigrateScheduling(ctx, conf, client); err != nil {
 		logging.Fatalf("Node pool scheduling migration failed: %v", err)
 	}
 	logging.Infof("Cluster migrator job completed.")

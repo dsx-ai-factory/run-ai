@@ -288,7 +288,7 @@ func handleDeletedResources(ctx context.Context, db orm.DB, tenantId string, clu
 	if len(resourcesToDelete) == 0 {
 		return nil
 	}
-	return dao.DeleteResources(ctx, resourcesToDelete)
+	return dao.DeleteResources(ctx, tenantId, resourcesToDelete)
 }
 
 func handleMissingResources(ctx context.Context, db orm.DB, tenantId string, clusterId uuid.UUID, nodePoolsIds []string, nodePoolsNames []string,
@@ -316,7 +316,7 @@ func handleMissingResources(ctx context.Context, db orm.DB, tenantId string, clu
 	if len(resourcesToAdd) == 0 {
 		return nil
 	}
-	return dao.AddResources(ctx, resourcesToAdd)
+	return dao.AddResources(ctx, tenantId, resourcesToAdd)
 }
 
 func handleNoResources(ctx context.Context, db orm.DB, tenantId string, clusterId uuid.UUID, nodePoolsIds []string, nodePoolsNames []string,
@@ -344,7 +344,7 @@ func handleNoResources(ctx context.Context, db orm.DB, tenantId string, clusterI
 	if len(resourcesToAdd) == 0 {
 		return nil
 	}
-	return dao.AddResources(ctx, resourcesToAdd)
+	return dao.AddResources(ctx, tenantId, resourcesToAdd)
 }
 
 func getProjectResourcesToAdd(ctx context.Context, orgUnitData models.OrgUnitData, nodePoolsIds []string, nodePoolsNames []string, projectId int64) []*models.Resources {

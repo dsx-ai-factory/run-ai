@@ -6,6 +6,9 @@
 {{- $top := first . }}
 spec:
   template:
+    metadata:
+      labels:
+        run.ai/scheduling-writer: "v2"
     spec:
       initContainers:
         {{- include "awaitingPostgresReadinessContainer" . | nindent 8 }}

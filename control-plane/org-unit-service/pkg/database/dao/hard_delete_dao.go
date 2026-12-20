@@ -154,6 +154,9 @@ func HardDeleteTenantProjects(ctx context.Context, tenantId string, projects []*
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	var resourcesIds []uuid.UUID
 	var orgUnitsIds []uuid.UUID
@@ -205,6 +208,9 @@ func HardDeleteTenantDepartments(ctx context.Context, tenantId string, departmen
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := LockSchedulingWrite(tx, tenantId); err != nil {
+		return err
+	}
 
 	var resourcesIds []uuid.UUID
 	var orgUnitsIds []uuid.UUID

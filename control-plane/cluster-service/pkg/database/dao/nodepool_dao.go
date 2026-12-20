@@ -48,8 +48,24 @@ func GetNodepoolMinimalFields() []string {
 	return nodepoolMinimalFields
 }
 
+// Only pending tenants need a transaction around the status check and write.
+func writePool(ctx context.Context, tenant int32, apply func(orm.DB) (int64, error)) error {
+	db := runaidb.DB().WithContext(ctx)
+	if !scheduling.Legacy(ctx) {
+		_, err := apply(db)
+		return err
+	}
+	return db.Transaction(func(tx orm.DB) error {
+		if err := scheduling.LockLegacyWrite(ctx, tx.Actual().Statement.ConnPool, tenant); err != nil {
+			return err
+		}
+		_, err := apply(tx)
+		return err
+	})
+}
+
 func (d *NodepoolDao) CreateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
-	if _, err := runaidb.DB().WithContext(ctx).Create(&nodepool); err != nil {
+	if err := writePool(ctx, nodepool.TenantId, func(tx orm.DB) (int64, error) { return tx.Create(&nodepool) }); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to create nodepool <%s> in cluster <%s>, error: %v",
 			nodepool.Name, nodepool.ClusterId, err)
 		return models.Nodepool{}, err
@@ -87,9 +103,11 @@ func (d *NodepoolDao) CreateNodepools(ctx context.Context, nodepools []models.No
 }
 
 func (d *NodepoolDao) UpdateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
-	_, err := runaidb.DB().WithContext(ctx).
-		Where("tenant_id = ? AND id = ?", nodepool.TenantId, nodepool.ID).
-		Save(&nodepool)
+	err := writePool(ctx, nodepool.TenantId, func(tx orm.DB) (int64, error) {
+		return tx.
+			Where("tenant_id = ? AND id = ?", nodepool.TenantId, nodepool.ID).
+			Save(&nodepool)
+	})
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to update nodepool <%s> in cluster <%s>, error: %v",
 			nodepool.Name, nodepool.ClusterId, err)
@@ -108,6 +126,9 @@ func (d *NodepoolDao) SyncNodepools(ctx context.Context, nodepools []models.Node
 	tx := runaidb.DB().WithContext(ctx).Begin()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
+	if err := scheduling.LockLegacyWrite(ctx, tx.Actual().Statement.ConnPool, tenantId); err != nil {
+		return nil, nil, err
+	}
 	tx.SavePoint(savingPoint)
 
 	// allow to actually delete (update phase to DELETED) if and only if the nodepool is already in DELETING phase.
@@ -357,11 +378,13 @@ func (d *NodepoolDao) DeleteNodepool(ctx context.Context, tenantId int32, subjec
 		},
 	}
 
-	_, err := runaidb.DB().WithContext(ctx).
-		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("id = ?", nodepoolId).
-		UpdateColumns(updateMap)
+	err := writePool(ctx, tenantId, func(tx orm.DB) (int64, error) {
+		return tx.
+			Table(models.NodepoolTable).
+			Where("tenant_id = ?", tenantId).
+			Where("id = ?", nodepoolId).
+			UpdateColumns(updateMap)
+	})
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to delete nodepool <%s>, error: %v",
 			nodepoolId, err)
@@ -388,11 +411,13 @@ func (d *NodepoolDao) SetNodepoolPhase(ctx context.Context, tenantId int32, subj
 		}
 	}
 
-	_, err := runaidb.DB().WithContext(ctx).
-		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("id = ?", nodepoolId).
-		UpdateColumns(updateMap)
+	err := writePool(ctx, tenantId, func(tx orm.DB) (int64, error) {
+		return tx.
+			Table(models.NodepoolTable).
+			Where("tenant_id = ?", tenantId).
+			Where("id = ?", nodepoolId).
+			UpdateColumns(updateMap)
+	})
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to set nodepool <%s> phase to %s. err: %v", nodepoolId, phase, err)
 		return err
@@ -412,12 +437,14 @@ func (d *NodepoolDao) DeleteClusterNodepools(ctx context.Context, tenantId int32
 		},
 	}
 
-	_, err := runaidb.DB().WithContext(ctx).
-		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("cluster_id = ?", clusterId).
-		Where("deleted_at IS NULL").
-		UpdateColumns(updateMap)
+	err := writePool(ctx, tenantId, func(tx orm.DB) (int64, error) {
+		return tx.
+			Table(models.NodepoolTable).
+			Where("tenant_id = ?", tenantId).
+			Where("cluster_id = ?", clusterId).
+			Where("deleted_at IS NULL").
+			UpdateColumns(updateMap)
+	})
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to delete cluster <%s> nodepools , error: %v",
 			clusterId, err)
@@ -451,11 +478,13 @@ func (d *NodepoolDao) UpdateSystemSettingsOnTenantNodepools(ctx context.Context,
 		}
 	}
 
-	_, err := runaidb.DB().WithContext(ctx).
-		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("deleted_at IS NULL").
-		UpdateColumns(updateMap)
+	err := writePool(ctx, tenantId, func(tx orm.DB) (int64, error) {
+		return tx.
+			Table(models.NodepoolTable).
+			Where("tenant_id = ?", tenantId).
+			Where("deleted_at IS NULL").
+			UpdateColumns(updateMap)
+	})
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to update system settings <%v> on tenant <%d> nodepools, error: %v",
 			settingsToSet, tenantId, err)

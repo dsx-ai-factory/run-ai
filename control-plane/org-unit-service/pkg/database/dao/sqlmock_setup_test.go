@@ -6,6 +6,7 @@
 package dao
 
 import (
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
@@ -97,6 +98,10 @@ func projectViewRows(ps ...models.ProjectView) []projectRow {
 func TestDAOSQL(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Org unit DAO SQL Tests")
+}
+
+func expectSchedulingWrite(mocker dbtesting.Mocker) {
+	mocker.ExpectQuery(schedulingLockSQL, scheduling.WriteLock, testTenantID).Returns([]struct{ Acquired bool }{{true}})
 }
 
 func setupSQLMock() dbtesting.Mocker {
