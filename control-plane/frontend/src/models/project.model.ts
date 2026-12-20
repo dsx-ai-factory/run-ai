@@ -208,12 +208,6 @@ export interface INodePoolsResourcesRow extends Resources {
   allocatedMemory?: number;
   overQuotaWeightLabel?: string;
 }
-export interface IResourceQuota {
-  deserved?: number | null;
-  maxAllowed?: number | null;
-  overQuotaWeight?: number | null;
-}
-
 export interface IProjectSectionModel {
   scope: Scope;
   projectId: number | null;

@@ -164,8 +164,38 @@ describe("node-pools-modal component", () => {
       const weightColumn = wrapper.vm.columns.find((column) => column.name === "over-quota-weight");
       expect(weightColumn?.label).toBe("Over quota weight");
       const labelOf = (id: string) => wrapper.vm.nodePools.find((row) => row.nodePool?.id === id)?.overQuotaWeightLabel;
-      expect(labelOf("100000")).toBe("Medium");
+      expect(labelOf("100000")).toBe("2");
       expect(labelOf("100001")).toBe("Enabled");
+    });
+
+    test("keeps a node pool's weight when the capabilities arrive after the dialog opens", async () => {
+      wrapper.unmount();
+      let resolvePools: (pools: NodepoolMinimal[]) => void = () => undefined;
+      vi.spyOn(clusterService, "getAllNodepoolsMinimal").mockReturnValue(
+        new Promise((resolve) => (resolvePools = resolve)),
+      );
+      const resources = [
+        { nodePool: { id: "100000", name: "default" }, gpu: { deserved: 150, limit: -1, overQuotaWeight: 3 } },
+      ];
+      createComponent({ modalOptions: { ...modalOptions, resources, clusterId: "cluster-1" } });
+      await flushPromises();
+      expect(wrapper.vm.nodePools[0].overQuotaWeightLabel).toBe("Enabled");
+
+      resolvePools([pool("100000", false, true)]);
+      await flushPromises();
+      expect(wrapper.vm.nodePools[0].overQuotaWeightLabel).toBe("3");
+      expect(resources[0].gpu.overQuotaWeight).toBe(3);
+    });
+
+    test.each([4, 7, 20])("shows weight %i as a number for a node pool with adjustable weights", async (weight) => {
+      wrapper.unmount();
+      vi.spyOn(clusterService, "getAllNodepoolsMinimal").mockResolvedValue([pool("100000", false, true)]);
+      const resources = [
+        { nodePool: { id: "100000", name: "default" }, gpu: { deserved: 150, limit: -1, overQuotaWeight: weight } },
+      ];
+      createComponent({ modalOptions: { ...modalOptions, resources, clusterId: "cluster-1" } });
+      await flushPromises();
+      expect(wrapper.vm.nodePools[0].overQuotaWeightLabel).toBe(String(weight));
     });
 
     test("labels the column Over quota when no node pool has adjustable weights", async () => {

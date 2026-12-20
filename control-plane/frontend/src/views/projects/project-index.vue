@@ -324,7 +324,6 @@ const ProjectsIndex = defineComponent({
     const showCpuColumns = computed<boolean>(() =>
       hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value),
     );
-    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
 
     const columns = computed<ITableColumn[]>(() => {
       return projectIndexColumns.filter((col: ITableColumn) => {
@@ -465,11 +464,6 @@ const ProjectsIndex = defineComponent({
       getProject,
       getProjectsWithAdditionalData,
     );
-    watch(
-      () => filterBy.value.clusterUuid,
-      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
-      { immediate: true },
-    );
     if (route.query[ProjectFilterSortFields.Name]) {
       setProjectNameFilter();
     }
@@ -477,6 +471,15 @@ const ProjectsIndex = defineComponent({
       setDepartmentNameFilter();
     }
     initTableFilter();
+
+    // Watching starts once the stored filter is restored, so capabilities aren't requested for clusters the
+    // table won't show.
+    watch(
+      () => filterBy.value.clusterUuid,
+      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
+      { immediate: true },
+    );
+    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
 
     initCustomColumnsHeader();
 

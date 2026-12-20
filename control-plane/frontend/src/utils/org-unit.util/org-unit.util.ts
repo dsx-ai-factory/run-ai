@@ -82,7 +82,7 @@ export const orgUnitUtil = {
   getDepartmentUpdateRequest,
   updateLimitOrOverQuota,
   enrichResourcesWithCpuAndMemory,
-  initResourcesOverQuotaWeight,
+  isGpuOverQuotaAllowedByLimit,
   updateSchedulingRules,
   initSchedulingRules,
   updateOverQuotaWeightToDeserved,
@@ -376,34 +376,6 @@ function updateOverQuotaWeightByLimit(resources: Resources[]): Resources[] {
   });
 }
 
-function initOverQuotaWeightByLimitOqEnabled(resources: Resources[]): Resources[] {
-  return resources.map((resource: Resources) => {
-    const updatedResource = { ...resource };
-    if (updatedResource.gpu.limit === updatedResource.gpu.deserved) {
-      updatedResource.gpu.overQuotaWeight = EOverQuotaPriority.None;
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.overQuotaWeight = EOverQuotaPriority.None;
-        updatedResource.memory.overQuotaWeight = EOverQuotaPriority.None;
-      }
-    } else if (
-      updatedResource.gpu?.limit &&
-      updatedResource.gpu?.limit > updatedResource.gpu.deserved &&
-      ![EOverQuotaPriority.High, EOverQuotaPriority.Medium, EOverQuotaPriority.Low, EOverQuotaPriority.Lowest].includes(
-        updatedResource.gpu?.overQuotaWeight as EOverQuotaPriority,
-      )
-    ) {
-      // over quota is enabled
-      updatedResource.gpu.overQuotaWeight = EOverQuotaPriority.Medium;
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.overQuotaWeight = EOverQuotaPriority.None;
-        updatedResource.memory.overQuotaWeight = EOverQuotaPriority.None;
-      }
-    }
-
-    return updatedResource;
-  });
-}
-
 /**
  * Updates the limit or deserved values of resources based on the over quota status.
  *
@@ -480,32 +452,14 @@ function updateLimitOrOverQuota(resources: Resources[], isOverQuotaPriorityEnabl
   });
 }
 
-function initOverQuotaWeightByLimit(resources: Resources[]): Resources[] {
-  return resources.map((nodePool: Resources) => {
-    const updatedNodePool = { ...nodePool };
-    const isOverQuotaEnabled =
-      nodePool.gpu.limit === undefined ||
-      nodePool.gpu.limit === RESOURCE_MAX_ALLOWED_INFINITE_VALUE ||
-      nodePool.gpu.limit === RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC ||
-      nodePool.gpu.limit > nodePool.gpu.deserved;
-
-    if (isOverQuotaEnabled) {
-      updatedNodePool.gpu.overQuotaWeight = OVER_QUOTA_ENABLED_VALUE;
-    } else {
-      updatedNodePool.gpu.overQuotaWeight = OVER_QUOTA_DISABLED_VALUE;
-    }
-
-    return updatedNodePool;
-  });
-}
-
-// init the over overQuotaWeight based on limit
-function initResourcesOverQuotaWeight(resources: Resources[], isOverQuotaPriorityEnabled: boolean): Resources[] {
-  if (isOverQuotaPriorityEnabled) {
-    return initOverQuotaWeightByLimitOqEnabled(resources);
-  } else {
-    return initOverQuotaWeightByLimit(resources);
-  }
+function isGpuOverQuotaAllowedByLimit(resource: Resources): boolean {
+  const { limit, deserved } = resource.gpu;
+  return (
+    limit === undefined ||
+    limit === RESOURCE_MAX_ALLOWED_INFINITE_VALUE ||
+    limit === RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC ||
+    limit > deserved
+  );
 }
 
 /***** SchedulingRules *****/

@@ -62,9 +62,9 @@ import {
 import RunaiTable from "@/components/common/runai-table/runai-table.vue";
 import type { ITableColumn } from "@/models/table.model";
 import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no-data";
-import { EQuotaEntity } from "@/models/resource.model";
+import { EOverQuotaLabel, EQuotaEntity } from "@/models/resource.model";
+import { adjustableSchedulerWeight } from "@/models/node-pool-scheduling.model";
 import type { QuotaStatusResource, Resources } from "@/swagger-models/org-unit-service-client";
-import { resourceUtil } from "@/utils/resource.util";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
@@ -94,11 +94,6 @@ export default defineComponent({
   },
 
   computed: {
-    resources(): Resources[] {
-      return this.modalOptions.resources.map(
-        (resource) => orgUnitUtil.initResourcesOverQuotaWeight([resource], this.hasAdjustableWeights(resource))[0],
-      );
-    },
     hasCpuQuota(): boolean {
       return this.modalOptions.resources.some(
         (resource) => this.capabilitiesByNodePoolId[resource.nodePool?.id ?? ""]?.cpuQuota === true,
@@ -149,7 +144,7 @@ export default defineComponent({
       );
 
       return (
-        this.resources.map((resource: Resources) => {
+        this.modalOptions.resources.map((resource: Resources) => {
           const findQuotaStatus = (key: keyof QuotaStatusResource) => {
             const nodePoolName = resource?.nodePool?.name;
             if (!nodePoolName) return 0;
@@ -170,10 +165,7 @@ export default defineComponent({
             );
           }
 
-          nodePoolRow.overQuotaWeightLabel = resourceUtil.getNodePoolResourceOverQuotaWeightDisplayedValue(
-            resource.gpu,
-            this.hasAdjustableWeights(resource),
-          );
+          nodePoolRow.overQuotaWeightLabel = this.overQuotaWeightLabel(resource);
 
           return nodePoolRow;
         }) || []
@@ -186,6 +178,12 @@ export default defineComponent({
   methods: {
     hasAdjustableWeights(resource: Resources): boolean {
       return this.capabilitiesByNodePoolId[resource.nodePool?.id ?? ""]?.adjustableWeights === true;
+    },
+    overQuotaWeightLabel(resource: Resources): string {
+      if (this.hasAdjustableWeights(resource)) {
+        return String(adjustableSchedulerWeight(resource.gpu?.overQuotaWeight));
+      }
+      return orgUnitUtil.isGpuOverQuotaAllowedByLimit(resource) ? EOverQuotaLabel.Enabled : EOverQuotaLabel.Disabled;
     },
     async loadNodePoolCapabilities(clusterId?: string): Promise<void> {
       this.capabilitiesByNodePoolId = {};

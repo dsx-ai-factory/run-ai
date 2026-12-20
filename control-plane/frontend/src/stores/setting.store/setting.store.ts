@@ -388,7 +388,6 @@ export const useSettingStore = defineStore("Setting", {
         this.loadDatavolumesServiceSettings(),
         this.loadClusterServiceSettings(),
         this.loadOrgUnitServiceSettings(),
-        this.loadNodePoolServiceSettings(),
       ]);
       this.settings = settings;
       this.yamlSubmissionSetting = yamlSubmissionSetting;

@@ -59,7 +59,6 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     // UI state
     isActive: false,
     isOverviewTourActive: false,
-    isProjectTourActive: false,
     showPopover: false,
     showCompletionModal: false,
     showExitConfirmModal: false,
@@ -155,7 +154,6 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
 
       // Reset tour-specific flags
       this.isOverviewTourActive = false;
-      this.isProjectTourActive = false;
 
       // Reset department tour flags
       this.isDepartmentTourActive = false;

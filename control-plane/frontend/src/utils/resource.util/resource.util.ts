@@ -3,13 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { IResourceQuota } from "@/models/project.model";
 import {
   CPU_VALUE_FACTOR,
   DEFAULT_NODE_POOL_NAME,
   EMemoryUnit,
-  EOverQuotaLabel,
-  EOverQuotaPriorityLabel,
   EResourceState,
   EResourceType,
   k8sUnitMultiplier,
@@ -25,9 +22,6 @@ export const resourceUtil = {
   fromMbToMib,
   sortNodePoolNames,
   fromBytesToMiB,
-  getNodePoolResourceOverQuotaWeightDisplayedValue,
-  getOverQuotaPriorityKeyByValue,
-  getOverQuotaKeyByValue,
   parseK8sResourceSizeToBytes,
   convertBytesToK8sResourceSizeUnit,
 };
@@ -99,17 +93,6 @@ function sortNodePoolNames(nodePoolNames: string[]): string[] {
   return [DEFAULT_NODE_POOL_NAME, ...sortedWithoutDefault];
 }
 
-function getNodePoolResourceOverQuotaWeightDisplayedValue(
-  resourceQuota: IResourceQuota,
-  isOverQuotaPriorityEnabled: boolean,
-): string {
-  if (isOverQuotaPriorityEnabled) {
-    return resourceUtil.getOverQuotaPriorityKeyByValue(resourceQuota?.overQuotaWeight);
-  } else {
-    return resourceUtil.getOverQuotaKeyByValue(resourceQuota?.overQuotaWeight);
-  }
-}
-
 function parseK8sResourceSizeToBytes(size: string): number {
   const regex = /^([+-]?[0-9.]+)([eEinumkKMGTP]*i?)?$/;
   const match = size.match(regex);
@@ -126,34 +109,6 @@ function parseK8sResourceSizeToBytes(size: string): number {
   }
 
   return value * k8sUnitMultiplier[unit];
-}
-
-function getOverQuotaPriorityKeyByValue(value: number | null | undefined): string {
-  switch (value) {
-    case -1:
-      return EOverQuotaPriorityLabel.None;
-    case 0:
-      return EOverQuotaPriorityLabel.Lowest;
-    case 1:
-      return EOverQuotaPriorityLabel.Low;
-    case 2:
-      return EOverQuotaPriorityLabel.Medium;
-    case 3:
-      return EOverQuotaPriorityLabel.High;
-    default:
-      return EOverQuotaPriorityLabel.Medium;
-  }
-}
-
-function getOverQuotaKeyByValue(value: number | null | undefined): string {
-  switch (value) {
-    case 0:
-      return EOverQuotaLabel.Disabled;
-    case 2:
-      return EOverQuotaLabel.Enabled;
-    default:
-      return EOverQuotaLabel.Enabled;
-  }
 }
 
 function convertBytesToK8sResourceSizeUnit(sizeInBytes: number, targetUnit: string): number {

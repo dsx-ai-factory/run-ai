@@ -283,7 +283,6 @@ export default defineComponent({
     const showCpuColumns = computed<boolean>(() =>
       hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value),
     );
-    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
 
     const checkIfOnlyDefaultNodePool = async (): Promise<void> => {
       //we want to check if there is only default node pool only if we not all clusters selected.
@@ -418,15 +417,19 @@ export default defineComponent({
       getDepartment,
       getDepartmentsWithAdditionalData,
     );
+    if (route.query[DepartmentFilterSortFields.Name]) {
+      setDepartmentNameFilter();
+    }
+    initTableFilter();
+
+    // Watching starts once the stored filter is restored, so capabilities aren't requested for clusters the
+    // table won't show.
     watch(
       () => filterBy.value.clusterUuid,
       (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
       { immediate: true },
     );
-    if (route.query[DepartmentFilterSortFields.Name]) {
-      setDepartmentNameFilter();
-    }
-    initTableFilter();
+    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
 
     initCustomColumnsHeader();
     checkIfOnlyDefaultNodePool();

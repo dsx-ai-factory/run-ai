@@ -75,10 +75,14 @@ export default defineComponent({
       appStore: useAppStore(),
       permissionStore: usePermissionStore(),
       clusterStore: useClusterStore(),
+      nodePoolSettingsLoaded: false,
     };
   },
-  created() {
+  async created() {
     this.appStore.setPageLoading(false);
+    if (!this.canViewGeneralSettings) return;
+    await this.settingStore.loadNodePoolServiceSettings();
+    this.nodePoolSettingsLoaded = true;
   },
   computed: {
     analyticsSectionSettings(): IAnalyticsSectionSettings {
@@ -89,8 +93,8 @@ export default defineComponent({
     resourceSettings(): IResourceSectionSettings {
       return {
         projectsOverDepartmentQuota: this.getSettingValue(SettingKeys.LimitQuotaOverSubscription),
-        cpuOverQuota: this.getSettingValue(SettingKeys.CPUResourcesQuota),
-        overQuotaPriority: this.getSettingValue(SettingKeys.ProjectManualOverQuota),
+        cpuOverQuota: this.getNodePoolSettingValue(SettingKeys.CPUResourcesQuota),
+        overQuotaPriority: this.getNodePoolSettingValue(SettingKeys.ProjectManualOverQuota),
         gpuOptimization: this.getSettingValue(SettingKeys.GpuOverProvisioning),
       };
     },
@@ -162,6 +166,10 @@ export default defineComponent({
       }
 
       return setting;
+    },
+    // Only this page reads the node pool settings, so they load here and their toggles show once loaded.
+    getNodePoolSettingValue(key: string): Setting | undefined {
+      return this.nodePoolSettingsLoaded ? this.getSettingValue(key) : undefined;
     },
   },
 });
