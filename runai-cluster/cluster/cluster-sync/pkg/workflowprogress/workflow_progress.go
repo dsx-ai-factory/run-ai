@@ -111,6 +111,7 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 		nodeIdByName: make(map[string]string, len(nodes)),
 		templates:    make(map[string]*workflow.Template, len(wf.Spec.Templates)),
 		podUIDs:      make(map[string]types.UID, len(pods)),
+		podsEndedAt:  make(map[string]metav1.Time, len(pods)),
 		evictions:    workflowEvictions(wf),
 	}
 	for id, node := range nodes {
@@ -122,6 +123,9 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 	for i := range pods {
 		if id := pods[i].Annotations[constants.ArgoNodeIdAnnotationKey]; id != "" {
 			b.podUIDs[id] = pods[i].UID
+			if endedAt := podEndedAt(&pods[i]); !endedAt.IsZero() {
+				b.podsEndedAt[id] = endedAt
+			}
 		}
 	}
 
@@ -221,6 +225,8 @@ type progressBuilder struct {
 	templates    map[string]*workflow.Template
 	// podUIDs are the UIDs of the tasks' pods, by the IDs of their nodes.
 	podUIDs map[string]types.UID
+	// podsEndedAt are the times that the tasks' pods ended, by the IDs of their nodes.
+	podsEndedAt map[string]metav1.Time
 	// evictions are the scheduler's messages of the pods that it evicted, by the IDs of their nodes.
 	evictions map[string]string
 	entries   []ProgressEntry
@@ -343,9 +349,11 @@ func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
 // leader whose command completed as the scheduler evicted it.
 func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
+	template := b.templates[node.TemplateName]
+	leaderFollower := template != nil && ptr.Deref(template.Daemon, false)
 	entry.Status = progressStatus(node.Phase)
 	entry.Message = nodeMessage(node)
-	if template := b.templates[node.TemplateName]; template != nil && ptr.Deref(template.Daemon, false) {
+	if leaderFollower {
 		setLeaderFollowerStatus(&entry, node)
 	}
 	if eviction, evicted := b.evictions[nodeId]; evicted && (node.Phase == workflow.NodeFailed || node.Phase == workflow.NodeError) {
@@ -353,7 +361,40 @@ func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)
+	if leaderFollower {
+		entry.FinishedAt = b.leaderFollowerFinishedAt(nodeId, node)
+	}
 	b.entries = append(b.entries, entry)
+}
+
+// leaderFollowerFinishedAt returns when a task of a group with a leader, other than the leader, ended. Argo records the
+// time that such a task got ready as its end, so the end comes from the task's pod. Once the pod is gone, a task that
+// Argo stopped ends with its group's attempt, which ends when the leader ends.
+func (b *progressBuilder) leaderFollowerFinishedAt(nodeId string, node workflow.NodeStatus) *metav1.Time {
+	if node.Phase != workflow.NodeSucceeded && node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError {
+		return nil
+	}
+	if endedAt, ended := b.podsEndedAt[nodeId]; ended {
+		return &endedAt
+	}
+	if node.Phase == workflow.NodeSucceeded {
+		return timeOrNil(b.nodes[node.BoundaryID].FinishedAt)
+	}
+	return timeOrNil(node.FinishedAt)
+}
+
+// podEndedAt returns the time that the pod's last container ended, once the pod ended.
+func podEndedAt(pod *corev1.Pod) metav1.Time {
+	var endedAt metav1.Time
+	if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
+		return endedAt
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if terminated := status.State.Terminated; terminated != nil && terminated.FinishedAt.After(endedAt.Time) {
+			endedAt = terminated.FinishedAt
+		}
+	}
+	return endedAt
 }
 
 // setLeaderFollowerStatus sets the status of a task of a group with a leader other than the leader, which Argo runs as a

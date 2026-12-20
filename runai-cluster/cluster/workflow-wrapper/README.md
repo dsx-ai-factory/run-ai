@@ -43,7 +43,8 @@ exit code is 128 plus the signal number when a signal killed the application.
 
 With `--retries <n>`, the wrapper retries the task itself, rather than Argo.
 On a `RESCHEDULE` exit code, it runs the application again in the same
-container, up to `<n>` times, and logs each run to standard error. Once it runs
+container, up to `<n>` times, and logs each run to standard error, in the
+format of Argo's lines in the container's log, marked with `runai=true`. Once it runs
 out of retries, the action is `FAIL`. A stop signal never runs the application
 again; it is still a `RESCHEDULE`, but the wrapper exits with 0 and writes
 `dont-reschedule` for every action, since Argo doesn't retry the task.
@@ -154,7 +155,7 @@ file. Its command-line interface is:
 
 | Invocation | Behavior |
 | --- | --- |
-| No arguments | Print hello with the platform and Go version, then exit with code 0. |
+| No arguments | Log hello with the platform and Go version, then exit with code 0. |
 | `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] [--retries <n>] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. `--retries` runs the command again on a `RESCHEDULE` exit code, up to `<n>` times (see [Overview](#overview)). Lookup or start errors are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
 | `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 

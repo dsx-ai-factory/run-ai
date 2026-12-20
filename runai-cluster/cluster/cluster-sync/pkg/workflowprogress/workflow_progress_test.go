@@ -352,15 +352,20 @@ var _ = Describe("Compute of rescheduled and preempted attempts", func() {
 	})
 })
 
-// The table's workflow is progressWorkflow whose train group has worker as its leader, so that master is a daemon.
+// leaderWorkflow is progressWorkflow whose train group has worker as its leader, so that master is a daemon.
+func leaderWorkflow() *workflow.Workflow {
+	wf := progressWorkflow()
+	for i := range wf.Spec.Templates {
+		if wf.Spec.Templates[i].Name == "task-1-master" {
+			wf.Spec.Templates[i].Daemon = ptr.To(true)
+		}
+	}
+	return wf
+}
+
 var _ = DescribeTable("Compute of a task of a group with a leader other than the leader, which Argo runs as a daemon",
 	func(phase workflow.NodePhase, message string, outputs *workflow.Outputs, evicted bool, expected ProgressEntry) {
-		wf := progressWorkflow()
-		for i := range wf.Spec.Templates {
-			if wf.Spec.Templates[i].Name == "task-1-master" {
-				wf.Spec.Templates[i].Daemon = ptr.To(true)
-			}
-		}
+		wf := leaderWorkflow()
 		master := wf.Status.Nodes["wf-train-0-master"]
 		master.Phase, master.Message, master.Outputs = phase, message, outputs
 		wf.Status.Nodes["wf-train-0-master"] = master
@@ -399,4 +404,45 @@ var _ = DescribeTable("Compute of a task of a group with a leader other than the
 		workflow.NodeFailed, "", reported("0", "0:COMPLETE"), true,
 		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(0)), Action: exitActionComplete}),
 	Entry("runs while Argo runs it", workflow.NodeRunning, "", nil, false, ProgressEntry{Status: progressRunning}),
+)
+
+func afterStart(duration time.Duration) *metav1.Time {
+	return ptr.To(metav1.NewTime(workflowStart.Add(duration)))
+}
+
+// In the table, Argo records the time that master got ready, 5 seconds after it started, as its end, and its group's
+// attempt ends after a minute.
+var _ = DescribeTable("the end of a task of a group with a leader other than the leader",
+	func(phase workflow.NodePhase, podPhase corev1.PodPhase, podEndedAfter time.Duration, expected *metav1.Time) {
+		wf := leaderWorkflow()
+		master := wf.Status.Nodes["wf-train-0-master"]
+		master.Phase, master.FinishedAt = phase, *afterStart(5 * time.Second)
+		wf.Status.Nodes["wf-train-0-master"] = master
+		var pods []corev1.Pod
+		if podPhase != "" {
+			pod := nodePod("pod-master", "wf-train-0-master")
+			pod.Status.Phase = podPhase
+			pod.Status.ContainerStatuses = []corev1.ContainerStatus{
+				{Name: "main", State: corev1.ContainerState{
+					Terminated: &corev1.ContainerStateTerminated{FinishedAt: *afterStart(podEndedAfter - time.Second)},
+				}},
+				{Name: "wait", State: corev1.ContainerState{
+					Terminated: &corev1.ContainerStateTerminated{FinishedAt: *afterStart(podEndedAfter)},
+				}},
+			}
+			pods = []corev1.Pod{pod}
+		}
+
+		entries, err := Compute(wf, pods)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(entriesByPath(entries)["train(1).master"].FinishedAt).To(Equal(expected))
+	},
+	Entry("comes from its pod's last container, when it ended on its own",
+		workflow.NodeFailed, corev1.PodFailed, 40*time.Second, afterStart(40*time.Second)),
+	Entry("comes from its pod's last container, when Argo stopped it once the leader ended",
+		workflow.NodeSucceeded, corev1.PodSucceeded, 65*time.Second, afterStart(65*time.Second)),
+	Entry("is its group's attempt's end, when Argo stopped it and its pod is gone",
+		workflow.NodeSucceeded, corev1.PodPhase(""), time.Duration(0), afterStart(time.Minute)),
+	Entry("is unknown while it runs", workflow.NodeRunning, corev1.PodPhase(""), time.Duration(0), (*metav1.Time)(nil)),
 )

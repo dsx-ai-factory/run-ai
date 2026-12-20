@@ -71,12 +71,12 @@ func TestRun(t *testing.T) {
 		code int
 		text string
 	}{
-		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
+		{name: "hello without command", text: `level=INFO msg="Hello from Run:ai workflow wrapper!" runai=true platform=`},
 		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
 		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
 		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
 		{name: "command from PATH", args: []string{"sh", "-c", "echo application-from-path"}, text: "application-from-path"},
-		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
+		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: `level=ERROR msg="the wrapper failed" runai=true error="find application command`},
 		{name: "missing command after separator", args: []string{"--"}, code: 1, text: "application command is required"},
 		{name: "missing command after options", args: []string{"--complete", "1"}, code: 1, text: "application command is required"},
 		{name: "option without a value", args: []string{"--exit-markers-dir"}, code: 1, text: "requires a value"},
@@ -84,7 +84,7 @@ func TestRun(t *testing.T) {
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "negative retries", args: []string{"--retries", "-1", "--", "true"}, code: 1, text: "invalid number of retries"},
 		{name: "retries that aren't a number", args: []string{"--retries", "two", "--", "true"}, code: 1, text: "invalid number of retries"},
-		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
+		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: `msg="Installed the wrapper" runai=true`},
 		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
@@ -156,8 +156,8 @@ func TestRetriesInPlace(t *testing.T) {
 		runs         int
 		text         string
 	}{
-		{name: "runs the command again until it succeeds", retries: "2", succeedOnRun: 3, exitCode: 5, result: "0:COMPLETE", runs: 3, text: "exited with code 5, so it runs again (retry 2 of 2)"},
-		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3, text: "exited with code 5, and ran out of retries"},
+		{name: "runs the command again until it succeeds", retries: "2", succeedOnRun: 3, exitCode: 5, result: "0:COMPLETE", runs: 3, text: `level=INFO msg="running the command again" runai=true exitCode=5 retry=2 retries=2`},
+		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3, text: `level=WARN msg="the command ran out of retries" runai=true exitCode=5 retries=2`},
 		{name: "fails the task without retries", retries: "0", exitCode: 5, code: 5, result: "5:FAIL", runs: 1},
 		{name: "doesn't run the command again on a failure", retries: "2", exitCode: 4, code: 4, result: "4:FAIL", runs: 1},
 	} {

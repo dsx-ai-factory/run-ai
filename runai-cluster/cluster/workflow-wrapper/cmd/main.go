@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -29,6 +30,10 @@ const (
 	exitCodeFile       = "exit-code"
 	dontRescheduleFile = "dont-reschedule"
 )
+
+// logger writes the wrapper's own lines to standard error, in the format of Argo's lines in the container's log, and
+// marks them with runai=true, as Argo marks its own lines with argo=true.
+var logger = slog.New(slog.NewTextHandler(os.Stderr, nil)).With("runai", true)
 
 // stopSignals stop a container: SIGTERM, or the image's own stop signal, which some images set to SIGINT, SIGHUP or
 // SIGQUIT.
@@ -58,7 +63,7 @@ type exitCodeRange struct {
 func main() {
 	code, err := run(os.Args[1:])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		logger.Error("the wrapper failed", "error", err)
 		os.Exit(1)
 	}
 	os.Exit(code)
@@ -75,7 +80,7 @@ func run(args []string) (int, error) {
 	}
 
 	if len(args) == 0 {
-		fmt.Printf("Hello from Run:ai workflow wrapper! platform=%s/%s go=%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+		logger.Info("Hello from Run:ai workflow wrapper!", "platform", runtime.GOOS+"/"+runtime.GOARCH, "go", runtime.Version())
 		return 0, nil
 	}
 	opts, command, err := parseArgs(args)
@@ -121,12 +126,11 @@ func (o *options) runWithRetries(command []string, signals chan os.Signal) (int,
 		}
 		if retry > o.retries {
 			if o.retries > 0 {
-				fmt.Fprintf(os.Stderr, "Run:ai workflow wrapper: the command exited with code %d, and ran out of retries\n", code)
+				logger.Warn("the command ran out of retries", "exitCode", code, "retries", o.retries)
 			}
 			return code, actionFail, nil
 		}
-		fmt.Fprintf(os.Stderr, "Run:ai workflow wrapper: the command exited with code %d, so it runs again (retry %d of %d)\n",
-			code, retry, o.retries)
+		logger.Info("running the command again", "exitCode", code, "retry", retry, "retries", o.retries)
 	}
 }
 
@@ -321,6 +325,6 @@ func install(destination string) error {
 	if err := os.Chmod(destination, 0755); err != nil { // #nosec G302,G703 -- Tasks must be able to read and execute the shared wrapper regardless of the installer's umask or existing file mode.
 		return fmt.Errorf("set wrapper permissions at %s: %w", destination, err)
 	}
-	fmt.Printf("Installed %s (%s/%s)\n", destination, runtime.GOOS, runtime.GOARCH)
+	logger.Info("Installed the wrapper", "destination", destination, "platform", runtime.GOOS+"/"+runtime.GOARCH)
 	return nil
 }
