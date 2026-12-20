@@ -397,6 +397,82 @@ describe("cluster-new.vue", () => {
     });
   });
 
+  describe("cancel on the installation step", () => {
+    const newCluster = { uuid: "new-id", name: "some-name" } as DisplayedCluster;
+
+    async function mountOnInstallationStep() {
+      mountComponent();
+      await clusterNewCmp.setData({ currentStep: 2, createdCluster: newCluster });
+    }
+
+    function mockClusterFromServer(cluster: Partial<DisplayedCluster>) {
+      vi.mocked(clusterService.getClusterByUuid).mockResolvedValue({ ...newCluster, ...cluster } as DisplayedCluster);
+    }
+
+    test("offers cancel after creating a cluster, but not in edit mode", async () => {
+      await mountOnInstallationStep();
+      expect(clusterNewCmp.find("[aid=cancel-btn]").exists()).toBe(true);
+
+      await clusterNewCmp.setData({ isClusterEditMode: true });
+      expect(clusterNewCmp.find("[aid=cancel-btn]").exists()).toBe(false);
+    });
+
+    test.each([
+      { name: "is waiting to connect", cluster: { status: { state: ClusterState.WaitingToConnect } } },
+      { name: "has no status yet", cluster: {} },
+    ])("deletes a cluster that $name and lands on the clusters list without the added message", async ({ cluster }) => {
+      mockClusterFromServer(cluster);
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterStore.deleteCluster).toHaveBeenCalledWith("new-id");
+      expect(clusterNewCmp.vm.$router).toContainEqual({ name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX });
+      expect(clusterNewCmp.vm.$q.notify).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { name: "is connected", cluster: { status: { state: ClusterState.Connected } } },
+      {
+        name: "has connected before",
+        cluster: { status: { state: ClusterState.Disconnected }, lastLiveness: "2026-12-16T10:00:00Z" },
+      },
+    ])("does not delete a cluster that $name, shows an error and stays on the step", async ({ cluster }) => {
+      mockClusterFromServer(cluster);
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterStore.deleteCluster).not.toHaveBeenCalled();
+      expect(clusterNewCmp.vm.$q.notify).toHaveBeenCalledOnce();
+      expect(clusterNewCmp.vm.currentStep).toBe(2);
+      expect(clusterNewCmp.vm.$router).toHaveLength(0);
+    });
+
+    test("shows the error and stays on the step when the delete fails, and Done still works", async () => {
+      mockClusterFromServer({ status: { state: ClusterState.WaitingToConnect } });
+      vi.mocked(clusterStore.deleteCluster).mockRejectedValue(new Error("boom"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterNewCmp.vm.$q.notify).toHaveBeenCalledOnce();
+      expect(clusterNewCmp.vm.currentStep).toBe(2);
+      expect(clusterNewCmp.vm.cancelling).toBe(false);
+      expect(clusterNewCmp.vm.$router).toHaveLength(0);
+
+      await clusterNewCmp.find("[aid=leave-btn]").trigger("click");
+      expect(clusterNewCmp.vm.$router).toContainEqual({
+        name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX,
+        query: { createdEntityId: "new-id" },
+      });
+    });
+  });
+
   test("sets version to latest (2.23) when cluster version (2.24.x) is not in operatorVersionsMap", async () => {
     const clusterWithNewerVersion: DisplayedCluster = {
       ...clusters[0],
