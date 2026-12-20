@@ -180,10 +180,17 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		return ToSubmissionError(templateErr)
 	}
 
+	sentRoutingSettings := sentLoadAwareRoutingSettings(params.Spec)
+
 	// Mutate the workload (apply template + assets + policy defaults)
 	mutatedSpec, mutateErr := MutateWorkload(params.Spec, effectivePolicy.DefaultsV2, masterSameAsWorker, templateSpec, assetsSpec)
 	if mutateErr != nil {
 		return mutateErr
+	}
+	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
+		if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
+			return routingErr
+		}
 	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
@@ -257,6 +264,12 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	scErr := workloadutils.ValidateAndHandelServingConfigurationFields(ctx, responseSpec, params.Response.ClusterId)
 	if scErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, scErr.Error())
+	}
+
+	if workloadType == string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE) {
+		if routingErr := resolveDinfLoadAwareRouting(responseSpec); routingErr != nil {
+			return routingErr
+		}
 	}
 
 	assetsMapping, credentialsProcessErr := processCredentials(ctx, params.Response.ClusterId, specSecretReferences(responseSpec, responseMasterSpec)...)
@@ -788,7 +801,7 @@ func setTokenUIDGIDForSecurity(ctx context.Context, security workloadsApi.Worksp
 
 	// Handle supplemental groups
 	suppGroupsFromContext := runaictx.GetString(ctx, runaictx.CfSupplementalGroups)
-	if suppGroupsFromContext != nil && len(*suppGroupsFromContext) > 0 {
+	if suppGroupsFromContext != nil && *suppGroupsFromContext != "" && *suppGroupsFromContext != "[]" {
 		groups := strings.Split(*suppGroupsFromContext, ",")
 		validGroups := make([]string, 0, len(groups))
 		for _, group := range groups {

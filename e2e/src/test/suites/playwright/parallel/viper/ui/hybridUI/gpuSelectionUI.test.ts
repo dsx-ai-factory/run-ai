@@ -167,7 +167,7 @@ for (const viewport of gpuParityViewports) {
                 async ({ page, openTraining }) => {
                     await openTraining();
                     await expect(page.getByRole('spinbutton', { name: 'GPU devices' })).toHaveValue('0');
-                    await expect(page.getByText('Any', { exact: true })).toBeVisible();
+                    await expect(page.locator('[aid=gpu-model-select]')).toContainText('Any');
                     await expect(page.locator('[aid=gpu-sharing-mode]')).toBeHidden();
                     const spec = await previewSpec(page);
                     expect(spec.gpuType).toBeUndefined();
@@ -829,6 +829,7 @@ for (const viewport of gpuParityViewports) {
                     await mockPoolInventory(page, pools, names);
                     await openTraining(true);
                     await selectGpuModel(page, 'A100');
+                    await setDevices(page, 1);
                     const rows = page
                         .getByRole('table', { name: 'Node pool scheduling priority' })
                         .locator('tbody tr td:nth-child(2)');
@@ -874,7 +875,7 @@ for (const viewport of gpuParityViewports) {
             );
 
             test(
-                'quick drops keep the pool names in the released priority slots in both directions',
+                'quick drops keep the pool names in the released priority slots and allow the first Create click',
                 figma('trainingWorker', 'poolBehavior'),
                 async ({ page, openTraining }) => {
                     const names = ['east', 'west', 'north', 'south'];
@@ -887,10 +888,18 @@ for (const viewport of gpuParityViewports) {
                     await openTraining();
                     await selectGpuModel(page, 'A100');
                     await setDevices(page, 1);
+                    await page.getByRole('textbox', { name: 'Image URL' }).fill('registry.k8s.io/pause:3.10');
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
                     const rows = table.locator('tbody tr');
                     await expect(rows.locator('.pool-name')).toHaveText(names);
                     await table.scrollIntoViewIfNeeded();
+                    const tableClicks = await table.evaluateHandle((element) => {
+                        const clicks: string[] = [];
+                        element.addEventListener('click', (event) => {
+                            clicks.push((event.target as Element).tagName);
+                        });
+                        return clicks;
+                    });
 
                     for (const [from, to, expected] of [
                         [0, 3, ['west', 'north', 'south', 'east']],
@@ -908,7 +917,6 @@ for (const viewport of gpuParityViewports) {
                         await page.mouse.move(x, y);
                         await page.mouse.down();
                         await page.mouse.move(x, y + Math.sign(to - from) * 8, { steps: 4 });
-                        await page.mouse.move(x, target.y + target.height / 2, { steps: 3 });
                         const preview = page.locator('body > .pool-drag-preview');
                         await expect(preview).toBeVisible();
                         const landing = await table
@@ -930,6 +938,7 @@ for (const viewport of gpuParityViewports) {
                                     );
                                 })
                             }));
+                        await page.mouse.move(x, target.y + target.height / 2);
                         await page.mouse.up();
                         const positions = await landing.evaluate((sample) => sample.frames);
                         await landing.dispose();
@@ -939,7 +948,14 @@ for (const viewport of gpuParityViewports) {
                         await expect(preview).toHaveCount(0);
                         await expect(rows.locator('.pool-name')).toHaveText([...expected]);
                     }
-                    expect((await previewSpec(page)).nodePools).toEqual(['south', 'west', 'north', 'east']);
+                    expect(await tableClicks.jsonValue()).toEqual([]);
+                    await tableClicks.dispose();
+                    const request = await captureBlockedWorkloadSubmission(
+                        page,
+                        '/api/v1/workloads/trainings',
+                        page.getByRole('button', { name: /^Create training$/i })
+                    );
+                    expect(request.postDataJSON().spec.nodePools).toEqual(['south', 'west', 'north', 'east']);
                 }
             );
 
@@ -1194,9 +1210,12 @@ for (const viewport of gpuParityViewports) {
                         } else await route.fallback();
                     });
                     await openTraining(true);
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeVisible();
-                    await page.getByRole('button', { name: 'Retry' }).click();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeHidden();
+                    const inventoryError = page.getByText(/^GPU types couldn't be loaded\./);
+                    await expect(inventoryError).toBeVisible();
+                    const retry = page.locator('[aid=retry-gpu-types]');
+                    await expect(retry).toHaveAccessibleName('Retry');
+                    await retry.click();
+                    await expect(inventoryError).toBeHidden();
                     await selectGpuModel(page, model);
                     await expect(
                         page

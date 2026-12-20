@@ -35,14 +35,30 @@ func ParseCommandLine(origin string) ([]string, error) {
 	for i := 0; i < command.RuneCount(); i++ {
 		c := command.At(i)
 
-		if c == '\\' {
-			escapeNext = true
+		if escapeNext {
+			escapeNext = false
+			if c == '\n' {
+				continue
+			}
+			current += string(c)
+			if state == StateStart {
+				state = StateArg
+			}
 			continue
 		}
 
-		if escapeNext {
-			current += string(c)
-			escapeNext = false
+		if c == '\\' {
+			// Single quotes preserve every backslash. In double quotes, only
+			// shell-special characters can be escaped.
+			if state == StateQuotes && quote == "'" {
+				current += string(c)
+				continue
+			}
+			if state == StateQuotes && (i+1 == command.RuneCount() || !isDoubleQuoteEscape(command.At(i+1))) {
+				current += string(c)
+				continue
+			}
+			escapeNext = true
 			continue
 		}
 
@@ -93,4 +109,8 @@ func ParseCommandLine(origin string) ([]string, error) {
 	}
 
 	return args, nil
+}
+
+func isDoubleQuoteEscape(c rune) bool {
+	return c == '$' || c == '`' || c == '"' || c == '\\' || c == '\n'
 }

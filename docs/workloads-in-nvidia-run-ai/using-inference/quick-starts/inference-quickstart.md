@@ -80,7 +80,7 @@ The container images used in this example are publicly available and do not requ
 12. Under **Compute resources**, click the **load** icon. A side pane appears, displaying a list of available compute resources. Select the **’half-gpu’** compute resource for your workload.
     * If ‘half-gpu’ is not displayed, follow the below steps to create a one-time compute resource configuration:
       * Set **GPU devices** per pod - 1
-      * Enable **GPU fractioning** to set the GPU memory per device
+      * Enable **GPU fractioning** to set the GPU memory fractions per device
         * Select **% (of device) -** Fraction of a GPU device’s memory
         * Set the memory **Request** - 50 (the workload will allocate 50% of the GPU memory)
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
@@ -145,7 +145,7 @@ curl -L 'https://<COMPANY-URL>/api/v1/workloads/inferences' \
             "gpuRequestType": "portion",
             "cpuMemoryRequest": "100M",
             "gpuDevicesRequest": 1,
-            "gpuPortionRequest": 0.5
+            "gpuMemoryPortionRequest": 0.5
         }
     }
 }'      

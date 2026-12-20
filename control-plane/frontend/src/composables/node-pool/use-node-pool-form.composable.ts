@@ -12,7 +12,7 @@ import { NodepoolSortFilterFields, type Nodepool } from "@/swagger-models/cluste
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 
 const DISCOVERY_INTERVAL_MS = 2000;
-const DISCOVERY_TIMEOUT_MS = 60000;
+const DISCOVERY_TIMEOUT_MS = 30000;
 
 function hasDiscoveredNodes(pool: Nodepool) {
   if (pool.phase === "Creating" || pool.phase === "Updating") return false;
@@ -89,7 +89,8 @@ export function useNodePoolForm(clusterId: string) {
 
     return new Promise((resolve) => {
       let retry: ReturnType<typeof setTimeout>;
-      const deadline = setTimeout(() => finish(), DISCOVERY_TIMEOUT_MS);
+      // Creation already succeeded. Continue with the saved pool if discovery cannot confirm its nodes.
+      const deadline = setTimeout(() => finish(pool), DISCOVERY_TIMEOUT_MS);
       function finish(result?: Nodepool) {
         clearTimeout(deadline);
         clearTimeout(retry);
@@ -103,11 +104,11 @@ export function useNodePoolForm(clusterId: string) {
           const latest = await clusterService.getNodepool(pool.id);
           if (cancelDiscovery !== cancel) return;
           if (latest.phase === "Deleted" || latest.phase === "Deleting" || latest.phase === "MissingPrerequisites")
-            return finish();
+            return finish(pool);
           if (hasDiscoveredNodes(latest)) return finish(latest);
         } catch (error) {
           if (cancelDiscovery !== cancel) return;
-          if (error instanceof ForbiddenError || error instanceof UnauthorizedError) return finish();
+          if (error instanceof ForbiddenError || error instanceof UnauthorizedError) return finish(pool);
         }
         retry = setTimeout(check, DISCOVERY_INTERVAL_MS);
       }
@@ -119,7 +120,6 @@ export function useNodePoolForm(clusterId: string) {
     submitting.value = true;
     submitError.value = "";
     try {
-      // Retrying discovery must never submit the creation request again.
       if (!created.value) await submitPool();
       if (disposed || !created.value) return;
       if (!waitForDiscovery) return created.value;

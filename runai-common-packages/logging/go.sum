@@ -1,5 +1,5 @@
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 h1:uqBBzF3UEUM3C0k4Vl8SdxCWphgVJCZUEkHdHLe+R+Y=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7/go.mod h1:WgHQhYkDbOJK47WNU0iAMKptnKaEgu37NyVpuycn16I=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17 h1:KB7H42Zu+6L7LXONHXvBSyWshCqu3mNLfC+zsg4GF7k=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17/go.mod h1:4+VWoA2Qo2vt7R0m7+3Uhpv6VqZf+BxzvNOQcWNeiNo=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=

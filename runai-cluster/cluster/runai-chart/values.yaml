@@ -231,6 +231,14 @@ kai-resource-management:
       resourceReservation:
         namespace: runai-reservation
         serviceAccount: runai-reservation
+      # Installs the gpu-fractioning subchart (NvFractions GPU sharing). Set this to
+      # false when the NVIDIA GPU Operator runs in GPUCluster install mode
+      # (nvidia.com GPUCluster, DRA-only): that mode supports whole GPUs only, so
+      # GPU fractions cannot work and the subchart is not needed. The chart does not
+      # detect the mode, so the default stays true. The operator already sets
+      # kai-config's gpuSharingMode to Disabled on such clusters. Switching an existing
+      # cluster to false removes the subchart's operator but leaves its DaemonSets,
+      # CRD and GpuFractioningConfig behind.
       nvFractions:
         set: true
     operator:

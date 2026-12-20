@@ -59,10 +59,15 @@ export default defineComponent({
       type: Boolean as PropType<boolean>,
       default: false,
     },
+    isLoading: {
+      type: Boolean as PropType<boolean>,
+      default: false,
+    },
   },
   data() {
     return {
       selectedScope: { id: "", type: ScopeType.Cluster } as IOrgTreeNodeId,
+      isRevertingScope: false,
       clusterStore: useClusterStore(),
       settingStore: useSettingStore(),
       authStore: useAuthStore(),
@@ -122,9 +127,23 @@ export default defineComponent({
   watch: {
     selectedScope: {
       handler(): void {
+        if (this.isRevertingScope) {
+          this.isRevertingScope = false;
+          return;
+        }
         if (!this.isNewProject) return;
         this.updateSelectedScope();
       },
+    },
+    // A chosen department that failed to load leaves the project under the previous one, so the selection goes
+    // back to it; otherwise the project would be created under a department other than the one shown.
+    isLoading(isLoading: boolean): void {
+      if (isLoading || !this.isNewProject || !this.departmentId) return;
+      if (this.selectedScope.type !== ScopeType.Department || this.selectedScope.id === this.departmentId) return;
+      const previous = orgTreeService.getOrgTreeNodeId(this.orgUnitList, this.departmentId, ScopeType.Department);
+      if (previous === null) return;
+      this.isRevertingScope = true;
+      this.selectedScope = previous;
     },
   },
 });
