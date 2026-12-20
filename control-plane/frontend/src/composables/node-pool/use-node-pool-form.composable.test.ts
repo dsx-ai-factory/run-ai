@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { useNodePoolForm } from "./use-node-pool-form.composable";
 import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
     getNodepools: vi.fn(),
@@ -201,18 +202,18 @@ describe("node pool creation", () => {
     expect(state.poolLookupFailed.value).toBe(true);
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
   });
-  it("sends description and explicit Guaranteed quota capabilities when creating a pool", async () => {
+  it("sends the description and Proportional capabilities by default", async () => {
     const state = setup();
     state.draft.clusterId = "cluster";
     await flushPromises();
     Object.assign(state.draft, { name: "pool", description: "My pool", labelKey: "type", labelValue: "gpu" });
     vi.mocked(clusterService.createNodepool).mockResolvedValue({
       id: "123",
-      schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES,
+      schedulingCapabilities: PROPORTIONAL_CAPABILITIES,
     } as never);
     await state.create();
     expect(clusterService.createNodepool).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "My pool", schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES }),
+      expect.objectContaining({ description: "My pool", schedulingCapabilities: PROPORTIONAL_CAPABILITIES }),
     );
     expect(state.draft.description).toBe("My pool");
     expect(state.created.value?.id).toBe("123");
@@ -223,12 +224,16 @@ describe("node pool creation", () => {
     const state = setup();
     state.draft.clusterId = "cluster";
     await flushPromises();
+    state.draft.schedulingCapabilities = { ...GUARANTEED_QUOTA_CAPABILITIES };
     vi.mocked(clusterService.createNodepool).mockResolvedValue({
       id: "123",
       schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES,
     } as never);
     expect((await state.create())?.id).toBe("123");
     expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(clusterService.createNodepool).toHaveBeenCalledWith(
+      expect.objectContaining({ schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES }),
+    );
   });
   it("blocks concurrent submissions and retains input after a failed POST", async () => {
     const state = setup();
