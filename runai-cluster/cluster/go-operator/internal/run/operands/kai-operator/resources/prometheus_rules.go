@@ -23,6 +23,19 @@ import (
 
 const prometheusRuleName = "runai-accounting"
 
+// resourcesPerNodepoolExpr sums node capacity per nodepool and resource. DRA nodes
+// never advertise nvidia.com/gpu, so kube-state-metrics has no capacity series for
+// them. Their GPU count is taken from runai_gpu_count_per_node instead, under the
+// same resource label. Nodes that do have the capacity series are excluded from the
+// fallback so hybrid nodes are not counted twice. The fallback must stay inside the
+// outer sum: a nodepool mixing both kinds of nodes would otherwise yield two series
+// with identical labels, and "or" would drop the fallback one.
+const resourcesPerNodepoolExpr = `sum by (nodepool, resource) (` +
+	`kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))` +
+	` or ` +
+	`label_replace((runai_gpu_count_per_node > 0) unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")` +
+	`)`
+
 func PrometheusRuleForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 	runaiConfig *runv1.RunaiConfig) (client.Object, error) {
 	rule := &monitoringv1.PrometheusRule{}
@@ -54,7 +67,7 @@ func desiredPrometheusRule(runaiConfig *runv1.RunaiConfig) *monitoringv1.Prometh
 		Name: "default",
 		Rules: []monitoringv1.Rule{{
 			Record: "resources_per_nodepool",
-			Expr:   intstr.FromString("sum(kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))) by (nodepool, resource)"),
+			Expr:   intstr.FromString(resourcesPerNodepoolExpr),
 		}},
 	}}
 	return rule
