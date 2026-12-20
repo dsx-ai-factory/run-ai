@@ -118,7 +118,10 @@ export default defineComponent({
     async loadFromExistingCompute(fromCopyId: string, keepScope = false): Promise<void> {
       try {
         const computeResource: ComputeAsset = await this.computeResourceStore.loadById(fromCopyId);
-        const UIComputeResource: IUIComputeResourceCreation = this.prepareComputeResourceForUI(computeResource);
+        const UIComputeResource: IUIComputeResourceCreation = this.prepareComputeResourceForUI(
+          computeResource,
+          keepScope,
+        );
         this.computeResource = UIComputeResource;
 
         // Our presets have some weird data that doesn't make sense in the UI, so we clean it up here
@@ -224,22 +227,19 @@ export default defineComponent({
       };
       return convertedModel;
     },
-    prepareComputeResourceForUI(computeResource: ComputeAsset): IUIComputeResourceCreation {
+    prepareComputeResourceForUI(computeResource: ComputeAsset, keepScope: boolean): IUIComputeResourceCreation {
       const { gpuDevicesRequest, gpuRequestType } = computeResource.spec;
       const { meta } = computeResource;
-      const isAllowedScope: boolean = orgTreeService.isAllowedScope(
-        meta,
-        this.allowedCreateScopes,
-        this.authStore.orgUnitList,
-      );
+      const canKeepScope =
+        keepScope || orgTreeService.isAllowedScope(meta, this.allowedCreateScopes, this.authStore.orgUnitList);
       return {
         meta: {
           name: meta.name,
           description: meta.description,
-          scope: isAllowedScope ? meta.scope : null,
-          projectId: isAllowedScope ? meta.projectId : null,
-          departmentId: isAllowedScope ? meta.departmentId : null,
-          clusterId: isAllowedScope ? meta.clusterId : null,
+          scope: canKeepScope ? meta.scope : null,
+          projectId: canKeepScope ? meta.projectId : null,
+          departmentId: canKeepScope ? meta.departmentId : null,
+          clusterId: canKeepScope ? meta.clusterId : null,
         },
         spec: {
           ...computeResource.spec,

@@ -56,6 +56,7 @@ const props = defineProps<{
   spec: IUISuperWorkloadSpec;
   master?: IUISuperWorkloadSpec;
   project?: Project;
+  quotaPools?: ReturnType<typeof provideSubmissionQuotaPools>;
   clusterId?: string;
   projectId?: string;
   asset?: boolean;
@@ -117,13 +118,15 @@ provide(
   computed(() => !props.templateMode),
 );
 const input = computed(() => computeSummaryInput(props.spec, props.master));
-const { pools, loading, error } = provideSubmissionQuotaPools({
-  getProject: () => (props.templateMode ? undefined : props.project),
-  getClusterId: () => (props.templateMode ? undefined : props.clusterId),
-  getProjectId: () => (props.templateMode ? undefined : props.projectId),
-  getNames: () => input.value.nodePools,
-  isAsset: () => props.asset,
-});
+const { pools, loading, error } =
+  props.quotaPools ??
+  provideSubmissionQuotaPools({
+    getProject: () => (props.templateMode ? undefined : props.project),
+    getClusterId: () => (props.templateMode ? undefined : props.clusterId),
+    getProjectId: () => (props.templateMode ? undefined : props.projectId),
+    getNames: () => input.value.nodePools,
+    isAsset: () => props.asset,
+  });
 const panel = computed(() => ({
   estimate: estimateCompute(input.value, pools.value),
   asset: props.asset,

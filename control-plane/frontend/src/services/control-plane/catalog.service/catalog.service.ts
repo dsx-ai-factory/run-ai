@@ -9,6 +9,8 @@ import type {
   HelmRepo,
   HuggingFaceModelItem,
   ImagesListResponse,
+  RecommendationRequest,
+  RecommendationResponse,
   RegistryIntegration,
   RegistryIntegrationCreationRequest,
   RegistryIntegrationUpdateRequest,
@@ -23,6 +25,7 @@ export const catalogService = {
   getImages,
   getImageTags,
   searchHuggingFaceCatalog,
+  recommendInferenceResources,
   getHelmRepos,
   browseHelmRepoCharts,
 };
@@ -76,5 +79,13 @@ async function getHelmRepos(): Promise<Array<HelmRepo>> {
 
 async function browseHelmRepoCharts(helmRepoId: string, assetId?: string): Promise<HelmChartListResponse> {
   const response = await catalogServiceApi.helmReposApi.browseHelmRepoCharts(helmRepoId, assetId);
+  return response.data;
+}
+
+async function recommendInferenceResources(
+  request: RecommendationRequest,
+  signal: AbortSignal,
+): Promise<RecommendationResponse> {
+  const response = await catalogServiceApi.rightSizingApi.recommendInferenceResources(request, { signal });
   return response.data;
 }

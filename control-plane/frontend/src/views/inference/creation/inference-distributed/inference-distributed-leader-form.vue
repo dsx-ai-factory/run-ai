@@ -498,7 +498,7 @@ export default defineComponent({
       const environmentClearedState = workloadHybridUtil.getDistributedInferenceLeaderClearedEnvironmentFields(base);
       const templates = this.hybridContext.selectedTemplates.value;
       templates[WorkloadCreationDrawerEntities.Environment].clearedState = environmentClearedState;
-      templates[WorkloadCreationDrawerEntities.Compute].clearedState = workloadHybridUtil.getRelevantComputeFields(
+      templates[WorkloadCreationDrawerEntities.Compute].clearedState ??= workloadHybridUtil.getRelevantComputeFields(
         base,
         "leader",
       );

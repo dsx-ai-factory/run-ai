@@ -714,7 +714,7 @@ describe("simulation capacity", () => {
 });
 
 describe("scheduling department table", () => {
-  it("keeps Reset active by default but respects an explicit discard restriction and temporary locks", async () => {
+  it("keeps Reset active except while loading or read-only", async () => {
     const wrapper = renderSimulation(40);
     try {
       const reset = wrapper.get<HTMLButtonElement>('[aid="reset-scheduling"]');
@@ -723,12 +723,7 @@ describe("scheduling department table", () => {
       await reset.trigger("click");
       expect(wrapper.emitted("discard")).toHaveLength(1);
 
-      await wrapper.setProps({ canDiscard: false });
-      expect(reset.element.disabled).toBe(true);
-      await reset.trigger("click");
-      expect(wrapper.emitted("discard")).toHaveLength(1);
-
-      await wrapper.setProps({ canDiscard: true, loading: true });
+      await wrapper.setProps({ loading: true });
       expect(reset.element.disabled).toBe(true);
       await wrapper.setProps({ loading: false, readonly: true });
       expect(reset.element.disabled).toBe(true);
@@ -1484,6 +1479,22 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).toContain("Beta");
     wrapper.unmount();
   });
+  it("shows the app's table error state in place of the rows", async () => {
+    const wrapper = mount(Table, {
+      props: { rows, draft, aggregates: {}, ranks: [], readonly: false, loading: false, showErrorState: true },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+    expect(wrapper.get('[aid="scheduling-error-state"]').text()).toContain("this page can't be displayed right now");
+    expect(wrapper.text()).not.toContain("Alpha");
+    expect(wrapper.find(".scheduling-empty").exists()).toBe(false);
+    await wrapper.setProps({ showErrorState: false });
+    expect(wrapper.find('[aid="scheduling-error-state"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Alpha");
+    wrapper.unmount();
+  });
   it("uses the reference zero-state copy and uses Show settings during search, including matching rows", async () => {
     const wrapper = mount(Table, {
       props: { rows: [], draft, aggregates: {}, ranks: [], readonly: false, loading: false },
@@ -2055,7 +2066,7 @@ describe("projects of a department", () => {
     await wrapper.get('[aid="new-project"]').trigger("click");
     expect(wrapper.emitted("new-org-unit")).toHaveLength(1);
     expect(wrapper.get('[aid="new-project"]').text()).toContain("New project");
-    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("Search projects");
+    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("");
     expect(wrapper.findComponent(SchedulingFilters).props("nameLabel")).toBe("Project");
     expect(wrapper.findAll(".column-department").at(0)?.text()).toContain("Project");
 

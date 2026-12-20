@@ -20,7 +20,7 @@ import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/o
 import { orgTreeServiceMock } from "@/services/control-plane/rbac/org-tree.service/org-tree.service.mock";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
-import type { Project } from "@/swagger-models/org-unit-service-client";
+import type { Department, Project } from "@/swagger-models/org-unit-service-client";
 import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import type { RunaiSelect } from "@/components/common/runai-select";
@@ -126,6 +126,36 @@ describe("compute-resource-create-form.vue", () => {
     await computeCreateFormCmp.vm.$nextTick();
     expect(computeCreateFormCmp.vm.computeModel.meta.projectId).toBe(newScope.projectId);
     expect(computeCreateFormCmp.vm.computeModel.meta.scope).toBe(newScope.scope);
+  });
+
+  test("narrows tenant GPU types to the department and then the project grants", async () => {
+    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      { id: "pool", name: "project", clusterId, gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+      { id: "shared", name: "shared", clusterId, gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+      { id: "other", name: "other", clusterId, gpuTypes: [{ type: "L4", totalDevices: 1 }] },
+      { id: "remote", name: "remote", clusterId: "second", gpuTypes: [{ type: "T4", totalDevices: 1 }] },
+    ]);
+    vi.spyOn(orgUnitService, "getDepartment").mockResolvedValue({
+      id: "1",
+      clusterId,
+      resources: [{ nodePool: { id: "pool" } }, { nodePool: { id: "shared" } }],
+    } as Department);
+    await computeCreateFormCmp.setData({
+      computeModel: { meta: { name: "scoped-compute", scope: Scope.Tenant }, spec: validComputeModel.spec },
+    });
+    await flushPromises();
+    const select = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    const options = () => select.props("options").map((option) => (typeof option === "object" ? option.value : option));
+    expect(options()).toEqual(["any", "A100", "H100", "L4", "T4"]);
+    computeCreateFormCmp.vm.updateScope({ scope: Scope.Department, departmentId: "1" });
+    await flushPromises();
+    expect(options()).toEqual(["any", "A100", "H100"]);
+    await computeCreateFormCmp.setData({
+      computeModel: { meta: { scope: Scope.Project, projectId: 25, departmentId: "1" } },
+    });
+    await flushPromises();
+    expect(options()).toEqual(["any", "A100"]);
   });
 
   test.each([
@@ -282,6 +312,109 @@ describe("compute-resource-create-form.vue", () => {
     expect(submitted?.spec.gpuType).toBe(expected);
     expect(submitted?.spec.cpuCoreRequest).toBe(2);
   });
+
+  test.each([
+    { mode: "create", saved: undefined, selection: "Tesla-V100" },
+    { mode: "edit", saved: "NVIDIA-A100-SXM4-40GB", selection: "any" },
+  ])("submits the GPU type selected on $mode", async ({ mode, saved, selection }) => {
+    const clusterId = "cluster-1";
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      {
+        id: "pool-1",
+        name: "default",
+        clusterId,
+        gpuTypes: [{ type: "Tesla-V100", gpuMemoryBytes: 16_000_000_000, totalDevices: 1 }],
+      },
+    ]);
+    vi.spyOn(computeCreateFormCmp.vm, "validate").mockResolvedValue(true);
+    await computeCreateFormCmp.setProps({ isEditMode: mode === "edit" });
+    await computeCreateFormCmp.setData({
+      computeModel: {
+        meta: { name: "gpu-compute", scope: Scope.Cluster, clusterId },
+        spec: { gpuDevicesRequest: 1, gpuType: saved },
+      },
+    });
+    await flushPromises();
+
+    const resources = computeCreateFormCmp.get(".compute-resource-section-layout .left-panel .runai-section");
+    expect(computeCreateFormCmp.findAll(".gpu-model-select")).toHaveLength(1);
+    expect(resources.text()).toMatch(/Set the resources.*GPU type.*GPU devices/s);
+    expect(computeCreateFormCmp.get(".gpu-model-select").text()).toContain(saved ?? "Any");
+    const picker = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(picker.props("modelValue")).toBe(saved ?? "any");
+    expect(picker.props("options")).toContainEqual({ label: "Any", value: "any" });
+    expect(picker.props("options")).toContainEqual({ label: "Tesla-V100", value: "Tesla-V100", disable: false });
+    if (saved) expect(picker.props("options")).toContainEqual({ label: saved, value: saved, disable: true });
+
+    await picker.vm.$emit("update:model-value", selection);
+    await computeCreateFormCmp.vm.save();
+    const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+    expect(submitted?.spec).toMatchObject({
+      gpuType: selection === "any" ? undefined : selection,
+      gpuDevicesRequest: 1,
+    });
+  });
+
+  test.each([
+    { destinationType: "L4", failed: false, expected: undefined },
+    { destinationType: "H100", failed: false, expected: "H100" },
+    { destinationType: "L4", failed: true, expected: "H100" },
+  ])(
+    "clears a selected GPU type only on confirmed incompatibility ($destinationType, inventory failed: $failed)",
+    async ({ destinationType, failed, expected }) => {
+      const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+      const inventory = [
+        { clusterId, id: "a", name: "a", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+        { clusterId, id: "b", name: "b", gpuTypes: [{ type: destinationType, totalDevices: 1 }] },
+      ];
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue(inventory);
+      mockIsExist.mockResolvedValue(false);
+      await computeCreateFormCmp.setData({
+        computeModel: {
+          meta: { name: "gpu-compute", scope: Scope.Cluster, clusterId },
+          spec: { gpuDevicesRequest: 0, cpuCoreRequest: 1, cpuMemoryRequest: "80M" },
+        },
+      });
+      await flushPromises();
+      const picker = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
+      picker.vm.$emit("update:model-value", "H100");
+      await flushPromises();
+      expect(computeCreateFormCmp.vm.computeModel.spec.gpuType).toBe("H100");
+      expect(computeCreateFormCmp.text()).toContain("Enter a value above 0");
+      await computeCreateFormCmp.vm.save();
+      expect(computeCreateFormCmp.emitted("submit")).toBeUndefined();
+      let finish!: () => void;
+      vi.mocked(orgUnitService.getProject).mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        if (failed) throw new Error("Inventory unavailable");
+        return { id: "25", clusterId, resources: [{ nodePool: { id: "b" } }] } as Project;
+      });
+      const scope = computeCreateFormCmp.findComponent<DefineComponent>("[aid='runai-scope-section']");
+      scope.vm.$emit("changed-scope", { scope: Scope.Project, projectId: 25 });
+      await flushPromises();
+      await computeCreateFormCmp.vm.save();
+      expect(computeCreateFormCmp.emitted("submit")).toBeUndefined();
+      finish();
+      await flushPromises();
+      const option = failed ? "H100" : destinationType;
+      expect(picker.props("options")).toEqual([
+        { label: "Any", value: "any" },
+        { label: option, value: option, disable: failed },
+      ]);
+      if (failed) expect(computeCreateFormCmp.find("[aid=retry-gpu-types]").exists()).toBe(true);
+      if (expected) {
+        await computeCreateFormCmp.get('input[aid="gpu-devices-input"]').setValue("1");
+        await flushPromises();
+      }
+      expect(computeCreateFormCmp.text()).not.toContain("Enter a value above 0");
+      await computeCreateFormCmp.vm.save();
+      const submitted = computeCreateFormCmp.emitted<[IUIComputeResourceCreation]>("submit")?.[0][0];
+      expect(submitted?.meta.projectId).toBe(25);
+      expect(submitted?.spec).toMatchObject({ gpuType: expected, gpuDevicesRequest: expected ? 1 : 0 });
+    },
+  );
 
   test("isExists is called when submitting the form", async () => {
     mockIsExist.mockResolvedValue(false);

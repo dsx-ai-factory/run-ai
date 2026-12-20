@@ -27,7 +27,10 @@ async function loadClusterPools(clusterId: string, current: () => boolean): Prom
   return pools.filter((pool) => pool.clusterId === clusterId);
 }
 
-function useScopedData<T>(source: () => string | undefined, load: (id: string, current: () => boolean) => Promise<T>) {
+export function useScopedData<T>(
+  source: () => string | undefined,
+  load: (id: string, current: () => boolean) => Promise<T>,
+) {
   const result = shallowRef<{ id: string; value: T }>();
   const loading = ref(false);
   const error = ref(false);

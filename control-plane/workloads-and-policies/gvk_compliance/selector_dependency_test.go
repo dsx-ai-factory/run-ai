@@ -6,6 +6,7 @@
 package gvk_compliance
 
 import (
+	"context"
 	policyApi "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -130,7 +131,7 @@ var _ = Describe("selector_dependency", func() {
 			specSelectors := map[string]policyApi.BreakdownSpecSelector{
 				"sel1": *newSpecSelectorWithDependency(".", "parent", "child"),
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			Expect(deps).To(BeEmpty())
 		})
 
@@ -146,7 +147,7 @@ var _ = Describe("selector_dependency", func() {
 			specSelectors := map[string]policyApi.BreakdownSpecSelector{
 				"templateMeta": *newSpecSelectorWithDependency(".spec.template.metadata", "", "spec.template.metadata"),
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			Expect(deps).To(HaveLen(1))
 			Expect(deps[0].Name).To(Equal("templateMeta"))
 			Expect(deps[0].ElementPath).To(Equal([]string{"spec", "template", "metadata"}))
@@ -164,7 +165,7 @@ var _ = Describe("selector_dependency", func() {
 			specSelectors := map[string]policyApi.BreakdownSpecSelector{
 				"nested": *newSpecSelectorWithDependency(".spec.nested", "", "spec.nested"),
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			Expect(deps).To(HaveLen(1))
 		})
 
@@ -180,7 +181,7 @@ var _ = Describe("selector_dependency", func() {
 			specSelectors := map[string]policyApi.BreakdownSpecSelector{
 				"root": {Query: ptrString(".")},
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			Expect(deps).To(BeEmpty())
 		})
 
@@ -209,7 +210,7 @@ var _ = Describe("selector_dependency", func() {
 				),
 				"containerByName": {Query: ptrString(`.spec.containers[] | select(.name == $ARGS.named.containerName)`)},
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			// Should collect TWO dependencies - one for each param variation
 			Expect(deps).To(HaveLen(2))
 			// Verify both param sets are captured
@@ -247,7 +248,7 @@ var _ = Describe("selector_dependency", func() {
 				),
 				"containerByName": {Query: ptrString(`.spec.containers[] | select(.name == $ARGS.named.containerName)`)},
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			// Should collect only ONE dependency - same selector with same params
 			Expect(deps).To(HaveLen(1))
 		})
@@ -270,7 +271,7 @@ var _ = Describe("selector_dependency", func() {
 				),
 				"serviceByName": {Query: ptrString(`.spec.services[] | select(.name == $ARGS.named.serviceName)`)},
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			Expect(deps).To(HaveLen(1))
 			Expect(deps[0].SelectorParams).To(HaveKeyWithValue("serviceName", "api-server"))
 		})
@@ -303,7 +304,7 @@ var _ = Describe("selector_dependency", func() {
 					"spec.level1",
 				),
 			}
-			deps := CollectDependencies(rules, specSelectors)
+			deps := CollectDependencies(context.Background(), rules, specSelectors)
 			// Should collect all 3: rootSelector, midSelector, leafSelector
 			Expect(deps).To(HaveLen(3))
 
