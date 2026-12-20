@@ -144,7 +144,10 @@ export class ClusterProbe {
         if (this.helmReleases) {
             return this.helmReleases;
         }
-        const result = this.run('helm', ['list', '-A', '-o', 'json']);
+        const result =
+            process.env.RUNAI_KIT_HELM_VALUES === 'true'
+                ? this.run('/usr/local/bin/kit-helm-values', ['--list'])
+                : this.run('helm', ['list', '-A', '-o', 'json']);
         const parsed = result.code === 0 ? parseJson(result.stdout) : undefined;
         this.helmReleases = Array.isArray(parsed) ? parsed : [];
         return this.helmReleases;
