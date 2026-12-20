@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28
 	github.com/google/uuid v1.6.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -14,11 +14,11 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0 // indirect
 	github.com/DATA-DOG/go-sqlmock v1.5.2 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/aws/smithy-go v1.31.1 // indirect
+	github.com/aws/smithy-go v1.31.2 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
@@ -33,7 +33,7 @@ require (
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/golang-migrate/migrate/v4 v4.20.1 // indirect
-	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/hashicorp/go-version v1.9.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

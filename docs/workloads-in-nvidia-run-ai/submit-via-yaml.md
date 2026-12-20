@@ -62,6 +62,25 @@ GPU fractions can be assigned to only one container in the pod. By default, GPU 
 
 To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
 
+To use a `ResourceClaimTemplate` that is managed by NVIDIA Run:ai:
+
+1. Create the template at the scope of the project, or at a higher scope. For details, see [Resource Claim Templates](workload-assets/resource-claim-templates.md).
+2. In the pod spec of the workload, set `resourceClaimTemplateName` to the name of the template, and list the claim under `resources.claims` of each container that uses it.
+
+```yaml
+spec:
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: single-gpu
+  containers:
+    - name: main
+      resources:
+        claims:
+          - name: gpu
+```
+
+The template must exist in the namespace of the project that the workload is submitted to. A template that is created at the project scope or above is created in that namespace.
+
 ## Setting Stale Gang Eviction Timeout
 
 For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
@@ -117,6 +136,46 @@ The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), 
     For more information, see [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
 9. Click **CREATE WORKLOAD**
 
+## Rolling Updates
+
+After you submit a workload via YAML, you may need to change its configuration without deleting and resubmitting it. Rolling updates allow you to submit changes to an existing workload, so it keeps its identity and history.
+
+To update a workload, select the workload and click **UPDATE**.
+
+### Supported Updates
+
+You can update various aspects of the workload specification, for example:
+
+* **Container image** - Deploy a new version.
+* **Configuration parameters** - Modify command arguments and environment variables.
+* **Compute resources** - Adjust resources to optimize performance.
+* **Replica count** - Adapt to changing workload demands.
+* **Framework-specific fields** - Change any other field in the manifest that the workload type allows to change.
+
+Keep `apiVersion`, `kind`, `metadata.name`, and `metadata.namespace` unchanged. A request that changes the name or namespace is rejected.
+
+### Update Process
+
+1. Go to Workload manager → Workloads.
+2. Select the workload and click **UPDATE**. The YAML editor opens with the latest requested manifest. **Cluster**, **Project**, and **General** are read-only.
+3. Edit the YAML, or click **UPLOAD YAML FILE** to replace it.
+4. Click **UPDATE WORKLOAD**. When the request is accepted, you return to the Workloads table.
+
+When a workload is updated:
+
+* The updated manifest is applied to the workload's resource in the cluster. The resource is not deleted and recreated.
+* How running pods are affected, for example whether they are replaced, depends on the workload type and its controller. Changes that Kubernetes treats as immutable, such as the selector of a Deployment, are rejected.
+* Only one update can be pending at a time. **UPDATE** is disabled while a previous update is pending. If another update becomes pending after you open the editor, the request is rejected and your edits stay in the editor, so you can submit them again.
+* If an update fails, the editor opens with the latest requested manifest, so you can correct the change and submit it again.
+
+<Note>
+
+**Note**
+
+NVIDIA Run:ai submits the updated manifest to the framework running the workload. Whether the framework accepts the change and how it applies it depend on the framework’s capabilities and behavior.
+
+</Note>
+
 ## Managing and Monitoring
 
 After the workload is created, it is added to the [Workloads](workloads.md) table, where it can be managed and monitored.
@@ -153,6 +212,8 @@ spec:
 
 For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
 
+To restrict who can call a workload endpoint, see [Exposing a Workload Endpoint with Authorization](../tutorials/inference-tutorials/workload-endpoint-authorization.md).
+
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 
 **Using an endpoint:**
@@ -173,7 +234,7 @@ To view the available actions, see the [CLI v2 reference](../reference/cli/runai
 
 ## Using API
 
-To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference.
+To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference. To update a workload, use the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API.
 
 ## Troubleshooting
 

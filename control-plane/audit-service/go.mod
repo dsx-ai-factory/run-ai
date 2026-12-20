@@ -4,18 +4,18 @@ go 1.27.5
 
 require (
 	github.com/Rican7/retry v0.3.1
-	github.com/aws/smithy-go v1.31.1
+	github.com/aws/smithy-go v1.31.2
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.19
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.1.1
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events v1.0.8
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.7
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
@@ -60,7 +60,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/golang-migrate/migrate/v4 v4.20.1 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
-	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
+	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/hashicorp/go-version v1.9.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
@@ -117,7 +117,7 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
-	golang.org/x/exp v0.0.0-20261216152054-b7a3c825e62f // indirect
+	golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

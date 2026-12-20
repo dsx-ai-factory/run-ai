@@ -418,7 +418,12 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_dcgm_gpu_utilization",
-				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_GPU_UTIL or ceil(DCGM_FI_PROF_GR_ENGINE_ACTIVE{GPU_I_ID!=""}*100)`)),
+				// dcgm-exporter 4.9.0 renames the DCGM fields that DCGM 4.7 deprecates, and some
+				// new names carry a different unit. Each rule reads the old name or the new one,
+				// converted to the old unit, so the recorded series keep their name and unit with
+				// any exporter version, including clusters mid-upgrade.
+				Expr: intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_GPU_UTIL or DCGM_FI_DEV_GPU_UTIL_RATIO*100 or ` +
+					`ceil(DCGM_FI_PROF_GR_ENGINE_ACTIVE{GPU_I_ID!=""}*100) or ceil(DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO{GPU_I_ID!=""}*100)`)),
 			},
 			{
 				Record: "runai_amd_gpu_utilization",
@@ -525,7 +530,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================ Used GPU Memory Mebibytes ==============================
 			{
 				Record: "runai_dcgm_gpu_used_mebibytes",
-				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_FB_USED`)),
+				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_FB_USED or DCGM_FI_DEV_FB_USED_BYTES/(1024*1024)`)),
 			},
 			{
 				Record: "runai_amd_gpu_memory_used_mebibytes",
@@ -588,7 +593,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================ Total GPU Memory Mebibytes =============================
 			{
 				Record: "runai_dcgm_gpu_total_mebibytes",
-				Expr:   intstr.FromString(dcgmMetricsRule(`DCGM_FI_DEV_FB_USED+DCGM_FI_DEV_FB_FREE`)),
+				Expr:   intstr.FromString(dcgmMetricsRule(`(DCGM_FI_DEV_FB_USED+DCGM_FI_DEV_FB_FREE) or (DCGM_FI_DEV_FB_USED_BYTES+DCGM_FI_DEV_FB_FREE_BYTES)/(1024*1024)`)),
 			},
 			{
 				Record: "runai_amd_gpu_memory_total_mebibytes",
@@ -1050,7 +1055,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			// ============================== NVLink Bandwidth Metrics ==============================
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL")),
+				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL or DCGM_FI_DEV_NVLINK_THROUGHPUT_BYTES_PER_SECOND/(1024*1000)")),
 			},
 			{
 				Record: "runai_dcgm_nvlink_bandwidth_total_bytes_per_whole_pod_per_gpu",
@@ -1194,10 +1199,10 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 				Record: "runai_project_info",
 				Expr:   intstr.FromString(`sum without(endpoint, instance, job,namespace, pod, queue_name, service, deserved_cpu, deserved_gpu, deserved_memory, nodepool)(runai_queue_info{project!=""})`),
 			},
-			// NIM metrics
+			// Prefer legacy NIM metrics per pod when both backend naming schemes are exposed.
 			{
 				Record: "runai_nim_num_requests_running_per_pod",
-				Expr:   intstr.FromString(`(label_replace(label_replace(sum(num_requests_running) by (pod, namespace), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
+				Expr:   intstr.FromString(`(label_replace(label_replace((sum(num_requests_running) by (pod, namespace) or sum(vllm:num_requests_running) by (pod, namespace)), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
 			},
 			{
 				Record: "runai_nim_num_requests_running_per_workload",
@@ -1205,7 +1210,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_num_requests_waiting_per_pod",
-				Expr:   intstr.FromString(`(label_replace(label_replace(sum(num_requests_waiting) by (pod, namespace), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
+				Expr:   intstr.FromString(`(label_replace(label_replace((sum(num_requests_waiting) by (pod, namespace) or sum(vllm:num_requests_waiting) by (pod, namespace)), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
 			},
 			{
 				Record: "runai_nim_num_requests_waiting_per_workload",
@@ -1221,7 +1226,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_request_success_total_per_pod",
-				Expr:   intstr.FromString(`(label_replace(label_replace(sum(request_success_total) by (pod, namespace), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
+				Expr:   intstr.FromString(`(label_replace(label_replace((sum(request_success_total) by (pod, namespace) or sum(vllm:request_success_total{finished_reason=~"stop|length"}) by (pod, namespace)), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
 			},
 			{
 				Record: "runai_nim_request_success_total_per_workload",
@@ -1229,7 +1234,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_request_failure_total_per_pod",
-				Expr:   intstr.FromString(`(label_replace(label_replace(sum(request_failure_total) by (pod, namespace), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
+				Expr:   intstr.FromString(`(label_replace(label_replace((sum(request_failure_total) by (pod, namespace) or sum(vllm:request_success_total{finished_reason!~"stop|length"}) by (pod, namespace)), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
 			},
 			{
 				Record: "runai_nim_request_failure_total_per_workload",
@@ -1237,7 +1242,7 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_gpu_cache_usage_perc_per_pod",
-				Expr:   intstr.FromString(`(label_replace(label_replace(avg(gpu_cache_usage_perc) by (pod, namespace), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
+				Expr:   intstr.FromString(`(label_replace(label_replace((avg(gpu_cache_usage_perc) by (pod, namespace) or avg(vllm:kv_cache_usage_perc) by (pod, namespace)), "pod_name" , "$1", "pod", "(.*)"), "pod_namespace" , "$1", "namespace", "(.*)")) * on(pod_name, pod_namespace) group_right() runai_pod_info_enriched_nodepool_unique`),
 			},
 			{
 				Record: "runai_nim_gpu_cache_usage_perc_per_workload",
@@ -1245,27 +1250,27 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 			},
 			{
 				Record: "runai_nim_time_to_first_token_seconds_bucket_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(time_to_first_token_seconds_bucket) by (pod, namespace, le),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(time_to_first_token_seconds_bucket) by (pod, namespace, le) or on(pod, namespace) sum(vllm:time_to_first_token_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_time_to_first_token_seconds_sum_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(time_to_first_token_seconds_sum) by (pod, namespace),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(time_to_first_token_seconds_sum) by (pod, namespace) or sum(vllm:time_to_first_token_seconds_sum) by (pod, namespace)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_time_to_first_token_seconds_count_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(time_to_first_token_seconds_count) by (pod, namespace),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(time_to_first_token_seconds_count) by (pod, namespace) or sum(vllm:time_to_first_token_seconds_count) by (pod, namespace)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_e2e_request_latency_seconds_bucket_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(e2e_request_latency_seconds_bucket) by (pod, namespace, le),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(e2e_request_latency_seconds_bucket) by (pod, namespace, le) or on(pod, namespace) sum(vllm:e2e_request_latency_seconds_bucket) by (pod, namespace, le)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_e2e_request_latency_seconds_sum_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(e2e_request_latency_seconds_sum) by (pod, namespace),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(e2e_request_latency_seconds_sum) by (pod, namespace) or sum(vllm:e2e_request_latency_seconds_sum) by (pod, namespace)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 			{
 				Record: "runai_nim_e2e_request_latency_seconds_count_per_pod",
-				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace(sum(e2e_request_latency_seconds_count) by (pod, namespace),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
+				Expr:   intstr.FromString(fmt.Sprintf(`(label_replace(label_replace((sum(e2e_request_latency_seconds_count) by (pod, namespace) or sum(vllm:e2e_request_latency_seconds_count) by (pod, namespace)),"pod_name","$1","pod","(.*)"),"pod_namespace","$1","namespace","(.*)")) * on(pod_name, pod_namespace) group_left(%s) runai_pod_info_enriched_nodepool_unique`, podLabelsWithoutPodKeys)),
 			},
 		},
 	}
@@ -1895,7 +1900,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 		Rules: []monitoringv1.Rule{
 			{
 				Record: "runai_dcgm_gr_engine_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_GR_ENGINE_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_GR_ENGINE_ACTIVE or DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_gr_engine_active_per_whole_pod_per_gpu",
@@ -1924,7 +1929,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_dram_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_DRAM_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_DRAM_ACTIVE or DCGM_FI_PROF_DRAM_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_dram_active_per_whole_pod_per_gpu",
@@ -1953,7 +1958,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_sm_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_SM_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_SM_ACTIVE or DCGM_FI_PROF_SM_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_sm_active_per_whole_pod_per_gpu",
@@ -1982,7 +1987,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_sm_occupancy",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_SM_OCCUPANCY*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_SM_OCCUPANCY or DCGM_FI_PROF_SM_OCCUPANCY_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_sm_occupancy_per_whole_pod_per_gpu",
@@ -2011,7 +2016,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_pipe_tensor_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_PIPE_TENSOR_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_PIPE_TENSOR_ACTIVE or DCGM_FI_PROF_TENSOR_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_pipe_tensor_active_per_whole_pod_per_gpu",
@@ -2040,7 +2045,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_pipe_fp64_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_PIPE_FP64_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_PIPE_FP64_ACTIVE or DCGM_FI_PROF_FP64_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_pipe_fp64_active_per_whole_pod_per_gpu",
@@ -2069,7 +2074,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_pipe_fp32_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_PIPE_FP32_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_PIPE_FP32_ACTIVE or DCGM_FI_PROF_FP32_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_pipe_fp32_active_per_whole_pod_per_gpu",
@@ -2098,7 +2103,7 @@ func AdvancedRuleGroup() monitoringv1.RuleGroup {
 
 			{
 				Record: "runai_dcgm_pipe_fp16_active",
-				Expr:   intstr.FromString(dcgmMetricsRule("DCGM_FI_PROF_PIPE_FP16_ACTIVE*100")),
+				Expr:   intstr.FromString(dcgmMetricsRule("(DCGM_FI_PROF_PIPE_FP16_ACTIVE or DCGM_FI_PROF_FP16_UTIL_RATIO)*100")),
 			},
 			{
 				Record: "runai_gpu_pipe_fp16_active_per_whole_pod_per_gpu",

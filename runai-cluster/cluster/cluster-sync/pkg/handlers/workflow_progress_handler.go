@@ -408,7 +408,7 @@ func toWorkflowProgressEntry(entry workflowprogress.ProgressEntry) openapi.Workf
 		Type:      openapi.WorkflowProgressEntryType(entry.Type),
 		Name:      entry.Name,
 		DependsOn: entry.DependsOn,
-		Status:    entry.Status,
+		Status:    openapi.WorkflowProgressEntryStatus(entry.Status),
 	}
 	if entry.ParentPath != "" {
 		apiEntry.SetParentPath(entry.ParentPath)

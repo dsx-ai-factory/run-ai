@@ -19,6 +19,8 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -60,18 +62,26 @@ const (
 	progressCompleted = "Completed"
 	progressFailed    = "Failed"
 	progressOmitted   = "Omitted"
+	// progressPreempted replaces Failed for an entry whose pod the scheduler evicted.
+	progressPreempted = "Preempted"
 )
 
 // An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper reports it,
 // and for a task without the wrapper's report it is derived from Argo's phases.
 const (
-	exitActionComplete = "COMPLETE"
-	exitActionFail     = "FAIL"
+	exitActionComplete   = "COMPLETE"
+	exitActionFail       = "FAIL"
+	exitActionReschedule = "RESCHEDULE"
 )
 
 // exitCodeParameter is the task's output in which the wrapper reports the exit code of the task's command and its
 // action, such as "6:RESCHEDULE".
 const exitCodeParameter = "runai-exit-code"
+
+// msgRescheduled replaces Argo's message of an attempt that the wrapper rescheduled, which is the failure of Argo's
+// wait container on the missing dont-reschedule. The wrapper reschedules a command that a stop signal ended as well,
+// so the exit code is all that tells why.
+const msgRescheduled = "Rescheduled: the command exited with code %d."
 
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
@@ -94,6 +104,7 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 		nodeIdByName: make(map[string]string, len(nodes)),
 		templates:    make(map[string]*workflow.Template, len(wf.Spec.Templates)),
 		podUIDs:      make(map[string]types.UID, len(pods)),
+		evictions:    workflowEvictions(wf),
 	}
 	for id, node := range nodes {
 		b.nodeIdByName[node.Name] = id
@@ -161,17 +172,34 @@ func workflowNodes(wf *workflow.Workflow) (workflow.Nodes, error) {
 	return nodes, nil
 }
 
+// workflowEvictions returns the scheduler's messages of the Workflow's pods that the scheduler evicted, by their Argo
+// node IDs, as the integrator records them. An annotation that isn't a JSON object, which only a manual edit can make,
+// is logged and taken as empty, so that it won't hide the rest of the progress.
+func workflowEvictions(wf *workflow.Workflow) map[string]string {
+	evictions := map[string]string{}
+	recorded := wf.Annotations[commonconstants.WorkflowEvictionsAnnotation]
+	if recorded == "" {
+		return evictions
+	}
+	if err := json.Unmarshal([]byte(recorded), &evictions); err != nil {
+		zap.S().Warnf("Ignoring the evictions of Workflow <%s/%s>, which aren't a JSON object: %s",
+			wf.Namespace, wf.Name, err.Error())
+		return map[string]string{}
+	}
+	return evictions
+}
+
 // progressPath is the path of a progress entry, which is unique in the workflow. A group's path is its name, such as
-// "train", an attempt's path adds the attempt's index to its group's path, such as "train(1)", and a task's path adds
-// the task's name to its attempt's path, such as "train(1).worker".
+// "train", an attempt's path adds the attempt's number, starting at 1, to its group's path, such as "train(1)", and a
+// task's path adds the task's name to its attempt's path, such as "train(1).worker".
 type progressPath string
 
 func groupPath(group string) progressPath {
 	return progressPath(group)
 }
 
-func (p progressPath) attempt(index int32) progressPath {
-	return progressPath(fmt.Sprintf("%s(%d)", p, index))
+func (p progressPath) attempt(attempt int32) progressPath {
+	return progressPath(fmt.Sprintf("%s(%d)", p, attempt))
 }
 
 func (p progressPath) task(task string) progressPath {
@@ -186,7 +214,9 @@ type progressBuilder struct {
 	templates    map[string]*workflow.Template
 	// podUIDs are the UIDs of the tasks' pods, by the IDs of their nodes.
 	podUIDs map[string]types.UID
-	entries []ProgressEntry
+	// evictions are the scheduler's messages of the pods that it evicted, by the IDs of their nodes.
+	evictions map[string]string
+	entries   []ProgressEntry
 }
 
 // templateGroup returns the group of a main DAG task's template. The template of a task has the group's label, and
@@ -213,7 +243,7 @@ func (b *progressBuilder) templateGroup(name string) string {
 // attempts, while a group without one runs once, and its node is also its single attempt.
 func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId, template string) {
 	groupNode := b.nodes[groupNodeId]
-	b.add(groupNode, ProgressEntry{
+	b.add(groupNodeId, ProgressEntry{
 		Path:      string(groupPath(group)),
 		Type:      EntryGroup,
 		Name:      group,
@@ -224,27 +254,28 @@ func (b *progressBuilder) addGroup(group string, dependsOn []string, groupNodeId
 	case workflow.NodeTypeSkipped:
 		// Argo won't run the group, so it has no attempts.
 	case workflow.NodeTypeRetry:
+		// Argo's index of an attempt starts at 0, while its number starts at 1.
 		for _, attemptNodeId := range groupNode.Children {
 			if index, found := attemptIndex(b.nodes[attemptNodeId].Name); found {
-				b.addAttempt(group, index, attemptNodeId, template)
+				b.addAttempt(group, index+1, attemptNodeId, template)
 			}
 		}
 	default:
-		b.addAttempt(group, 0, groupNodeId, template)
+		b.addAttempt(group, 1, groupNodeId, template)
 	}
 }
 
 // addAttempt adds an attempt and its tasks. The attempt of a group of a single task is the task's pod, while the
 // attempt of a group of several tasks is a DAG, whose tasks have it as their boundary.
-func (b *progressBuilder) addAttempt(group string, index int32, attemptNodeId, template string) {
+func (b *progressBuilder) addAttempt(group string, attempt int32, attemptNodeId, template string) {
 	attemptNode := b.nodes[attemptNodeId]
-	path := groupPath(group).attempt(index)
-	b.add(attemptNode, ProgressEntry{
+	path := groupPath(group).attempt(attempt)
+	b.add(attemptNodeId, ProgressEntry{
 		Path:       string(path),
 		Type:       EntryAttempt,
 		Name:       group,
 		ParentPath: string(groupPath(group)),
-		Attempt:    index + 1,
+		Attempt:    attempt,
 	})
 
 	if attemptNode.Type == workflow.NodeTypePod {
@@ -268,8 +299,8 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		return
 	}
 	taskNode := b.nodes[taskNodeId]
-	exitCode, action := taskExit(taskNode)
-	b.add(taskNode, ProgressEntry{
+	exitCode, action, _ := taskExit(taskNode)
+	entry := ProgressEntry{
 		Path:       string(attemptPath.task(task)),
 		Type:       EntryTask,
 		Name:       task,
@@ -278,13 +309,14 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		NodeName:   taskNode.HostNodeName,
 		ExitCode:   exitCode,
 		Action:     action,
-	})
+	}
+	b.add(taskNodeId, entry)
 }
 
-// taskExit returns the exit code of the task's command and its action, as the wrapper reports them. A task without the
-// wrapper's report, such as one whose wrapper was killed, gets its container's exit code and an action derived from
-// Argo's phase.
-func taskExit(node workflow.NodeStatus) (*int32, string) {
+// taskExit returns the exit code of the task's command and its action, as the wrapper reports them, and whether it
+// reported them. A task without the wrapper's report, such as one whose wrapper was killed, gets its container's exit
+// code and an action derived from Argo's phase.
+func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
 	if node.Outputs != nil {
 		for _, parameter := range node.Outputs.Parameters {
 			if parameter.Name != exitCodeParameter {
@@ -292,20 +324,36 @@ func taskExit(node workflow.NodeStatus) (*int32, string) {
 			}
 			code, action, found := strings.Cut(parameter.Value, ":")
 			if parsed, err := strconv.ParseInt(code, 10, 32); found && err == nil && action != "" {
-				return ptr.To(int32(parsed)), action
+				return ptr.To(int32(parsed)), action, true
 			}
 		}
 	}
-	return exitCode(node), taskExitAction(node.Phase)
+	return exitCode(node), taskExitAction(node.Phase), false
 }
 
-// add adds an entry with the status, the message and the times of its node.
-func (b *progressBuilder) add(node workflow.NodeStatus, entry ProgressEntry) {
+// add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
+// Preempted, with the scheduler's message, once Argo ends its node.
+func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
+	node := b.nodes[nodeId]
 	entry.Status = progressStatus(node.Phase)
-	entry.Message = strings.TrimPrefix(node.Message, argoMainContainerPrefix)
+	entry.Message = nodeMessage(node)
+	if eviction, evicted := b.evictions[nodeId]; evicted && entry.Status == progressFailed {
+		entry.Status, entry.Message = progressPreempted, eviction
+	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)
 	b.entries = append(b.entries, entry)
+}
+
+// nodeMessage is the message of a node's entries. Every entry of a task's pod gets the message of its rescheduling, since
+// the attempt and the group of a single task are the pod's node too.
+func nodeMessage(node workflow.NodeStatus) string {
+	if node.Type == workflow.NodeTypePod {
+		if exitCode, action, reported := taskExit(node); reported && action == exitActionReschedule {
+			return fmt.Sprintf(msgRescheduled, *exitCode)
+		}
+	}
+	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
 }
 
 func progressStatus(phase workflow.NodePhase) string {
@@ -324,12 +372,16 @@ func progressStatus(phase workflow.NodePhase) string {
 	}
 }
 
+// taskExitAction derives the action of a task without the wrapper's report from what Argo does with its attempt: Argo
+// retries an attempt that ended as Error, such as one whose pod was deleted, and not one that ended as Failed.
 func taskExitAction(phase workflow.NodePhase) string {
 	switch phase {
 	case workflow.NodeSucceeded:
 		return exitActionComplete
-	case workflow.NodeFailed, workflow.NodeError:
+	case workflow.NodeFailed:
 		return exitActionFail
+	case workflow.NodeError:
+		return exitActionReschedule
 	default:
 		return ""
 	}

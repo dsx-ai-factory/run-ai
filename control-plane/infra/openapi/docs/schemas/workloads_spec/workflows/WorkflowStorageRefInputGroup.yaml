@@ -1,0 +1,8 @@
+description: The group of the task whose output the task reads. It must be a group that the task's group depends on,
+  directly or through other groups. (mandatory)
+type: string
+minLength: 1
+maxLength: 63
+example: prepare
+nullable: true
+pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"

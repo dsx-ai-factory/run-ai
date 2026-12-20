@@ -314,7 +314,7 @@ import (
 )
 
 func main() {
-	workflowProgressSyncRequest := []openapiclient.WorkflowProgressSyncRequest{*openapiclient.NewWorkflowProgressSyncRequest("WorkloadId_example", []openapiclient.WorkflowProgressEntry{*openapiclient.NewWorkflowProgressEntry("train(1).worker", openapiclient.WorkflowProgressEntryType("group"), "worker", "Running")})} // []WorkflowProgressSyncRequest | The whole progress of each workflow.
+	workflowProgressSyncRequest := []openapiclient.WorkflowProgressSyncRequest{*openapiclient.NewWorkflowProgressSyncRequest("WorkloadId_example", []openapiclient.WorkflowProgressEntry{*openapiclient.NewWorkflowProgressEntry("train(1).worker", openapiclient.WorkflowProgressEntryType("group"), "worker", openapiclient.WorkflowProgressEntryStatus("NotStarted"))})} // []WorkflowProgressSyncRequest | The whole progress of each workflow.
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -379,7 +379,7 @@ import (
 
 func main() {
 	workloadId := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | The  Universally Unique Identifier (UUID) of the workload.
-	workflowProgressUpdateRequest := *openapiclient.NewWorkflowProgressUpdateRequest([]openapiclient.WorkflowProgressEntry{*openapiclient.NewWorkflowProgressEntry("train(1).worker", openapiclient.WorkflowProgressEntryType("group"), "worker", "Running")}) // WorkflowProgressUpdateRequest | The entries of the workflow's progress that changed.
+	workflowProgressUpdateRequest := *openapiclient.NewWorkflowProgressUpdateRequest([]openapiclient.WorkflowProgressEntry{*openapiclient.NewWorkflowProgressEntry("train(1).worker", openapiclient.WorkflowProgressEntryType("group"), "worker", openapiclient.WorkflowProgressEntryStatus("NotStarted"))}) // WorkflowProgressUpdateRequest | The entries of the workflow's progress that changed.
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)

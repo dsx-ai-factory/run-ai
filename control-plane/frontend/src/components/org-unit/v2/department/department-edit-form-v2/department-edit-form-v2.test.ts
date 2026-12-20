@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { enableAutoUnmount, mount, flushPromises, type VueWrapper } from "@vue/test-utils";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { Quasar } from "quasar";
 import { nextTick } from "vue";
@@ -92,6 +92,8 @@ const setMockRouteStepName = (stepName?: string) => {
 // ============================================================================
 // Test Suite
 // ============================================================================
+
+enableAutoUnmount(afterEach);
 
 describe("DepartmentEditFormV2", () => {
   let mockRouter: ReturnType<typeof createMockRouter>;
