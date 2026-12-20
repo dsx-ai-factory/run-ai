@@ -33,6 +33,8 @@ export interface IOrgUnitSchedulingEditsOptions {
   readOnly: () => boolean;
   canEdit: (id: string) => boolean;
   refresh: () => Promise<void>;
+  // The rows as saved now, read right before a save completes its patches from them.
+  loadLatestRows?: (ids: string[]) => Promise<SchedulingRow[]>;
   batchPatch: (
     request: BatchPatchNodePoolResourcesRequest,
   ) => Promise<{ failed?: FailedNodePoolResourcesPatchRequest[] }>;
@@ -83,6 +85,15 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   // These editors can't change the pool's settings, and the server rejects a field whose saved capability is off.
   function savedCapabilities(pool: Nodepool) {
     return pool.schedulingCapabilities ?? toSchedulingCapabilities(draft.value);
+  }
+
+  function buildPatches(pool: Nodepool, latestRows: SchedulingRow[] = []): NodePoolResourcesPatchRequest[] {
+    return buildDepartmentSchedulingPatches(
+      pool,
+      draft.value,
+      savedCapabilities(pool),
+      options.entity === EOrgUnitSchedulingEntity.Project ? [...latestRows, ...options.rows.value] : undefined,
+    );
   }
 
   const validationError = computed(() => {
@@ -140,7 +151,8 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
-      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
+      const latestRows = await options.loadLatestRows?.(Object.keys(draft.value.departments));
+      const patchRequests = buildPatches(pool, latestRows);
       if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {

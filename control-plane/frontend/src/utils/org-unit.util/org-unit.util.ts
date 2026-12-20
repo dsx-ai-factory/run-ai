@@ -40,6 +40,7 @@ import {
   RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC,
 } from "@/models/resource.model";
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { IProgressColOptions, IStatusColOptions } from "@/models/table.model";
 import {
   buildNotReadyTooltip,
@@ -88,6 +89,7 @@ export const orgUnitUtil = {
   updateSchedulingRules,
   initSchedulingRules,
   updateOverQuotaWeightToDeserved,
+  resetWeightsWhereNotAdjustable,
   alignCpuAndMemoryLimitsByGpu,
   ensureLimitsNotBelowDeserved,
   getAverageGpuAllocationDataByTimeframe,
@@ -567,6 +569,19 @@ function initSchedulingRules(projectSR: SchedulingRules, parentSR: SchedulingRul
     }
   }
   return updatedSR;
+}
+
+// The server rejects a weight other than the quota in a pool whose weights aren't adjustable.
+function resetWeightsWhereNotAdjustable(
+  resources: Resources[],
+  nodePools: Pick<NodepoolMinimal, "id" | "schedulingCapabilities">[],
+): Resources[] {
+  const fixedWeightPoolIds = new Set(
+    nodePools.filter((np) => np.schedulingCapabilities?.adjustableWeights !== true).map((np) => np.id),
+  );
+  return resources.map((resource) =>
+    fixedWeightPoolIds.has(resource.nodePool?.id ?? "") ? updateOverQuotaWeightToDeserved([resource])[0] : resource,
+  );
 }
 
 function updateOverQuotaWeightToDeserved(resources: Resources[]): Resources[] {

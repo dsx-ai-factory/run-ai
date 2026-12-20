@@ -21,6 +21,7 @@
         color="primary"
         :label="secondaryLabel"
         :loading="submittingAction === 'close'"
+        :disable="disabled"
         aid="wizard-secondary-btn"
         @click="handleSecondaryClick"
       />
@@ -29,6 +30,7 @@
         color="primary"
         :label="primaryLabel"
         :loading="submittingAction === 'continue'"
+        :disable="disabled"
         aid="wizard-primary-btn"
         @click="handlePrimaryClick"
       />
@@ -51,6 +53,7 @@ export interface Props {
   readOnly?: boolean;
   continueInReadOnly?: boolean;
   omitEntityWhenSaving?: boolean;
+  disabled?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -58,6 +61,7 @@ const props = withDefaults(defineProps<Props>(), {
   readOnly: false,
   continueInReadOnly: false,
   omitEntityWhenSaving: false,
+  disabled: false,
 });
 
 // --- Emits ---
