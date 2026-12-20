@@ -6,7 +6,7 @@ Typically, the grouped nodes share a common feature or property, such as GPU typ
 
 In the NVIDIA Run:ai Platform a user with the System administrator role can create, view, edit, and delete node pools. Creating a new node pool creates a new instance of the NVIDIA Run:ai [Scheduler](../../runai-scheduler/scheduling/how-the-scheduler-works.md). Workloads submitted to a node pool are scheduled using the node pool’s designated scheduler instance.
 
-Once created, the new node pool is automatically assigned to all [projects](../../aiinitiatives/organization/projects.md) and [departments](../../aiinitiatives/organization/departments.md) with a quota of zero GPU resources, unlimited CPU resources, and over quota enabled (medium weight if over quota weight is enabled). This allows any project and department to use any node pool when over quota is enabled, even if the administrator has not assigned a quota for a specific node pool within that project or department.
+Once created, the new node pool is automatically assigned to all [projects](../../aiinitiatives/organization/projects.md) and [departments](../../aiinitiatives/organization/departments.md), so any project can submit workloads to it. The resources that each project and department receives depend on the scheduling mode of the node pool. For more information, see [Scheduling Modes](../scheduling-modes.md).
 
 When submitting a new [workload](../../../workloads-in-nvidia-run-ai/workloads.md), users can add a prioritized list of node pools. The node pool selector picks one node pool at a time (according to the prioritized list) and the designated node pool scheduler instance handles the submission request and tries to match the requested resources within that node pool. If the scheduler cannot find resources to satisfy the submitted workload, the node pool selector moves the request to the next node pool in the prioritized list, if no node pool satisfies the request, the node pool selector starts from the first node pool again until one of the node pools satisfies the request.
 
@@ -128,6 +128,7 @@ To create a new node pool:
     When you select **CREATE NODE POOL & CLOSE**, the node pool is created without further settings. The following defaults are applied:
 
     * The scheduling mode is **Proportional**. Departments have no guaranteed quota and no rank, so the Scheduler divides the node pool's GPUs between departments according to their weights. For more information, see [Scheduling Modes](../scheduling-modes.md).
+    * The node pool is assigned to all projects and departments with a quota of zero GPU resources, no limit on the maximum GPU allocation, unlimited CPU resources, and a weight of 2.
     * MNNVL is set to **Auto-detect**.
     * GPU node placement, GPU device placement, and CPU node placement use **Bin-pack**.
     * NUMA-aware scheduling is off.

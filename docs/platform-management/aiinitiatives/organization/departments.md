@@ -242,6 +242,8 @@ Turn on **Simulate workload demand** in the **Result** column to preview how the
 * **Unmet GPU demand** - The part of the simulated demand that the department would not receive.
 * **Simulated real-time GPU demand** - The demand that the simulation uses for the department. By default, it is half of the GPUs of the node pool. To change it, drag the demand. The toggle is turned off when the node pool has no GPUs.
 
+The simulation does not use the real-time demand of your running workloads. It does not reflect the GPUs that other departments are using now, or the GPUs that departments with a higher rank currently ask for. Instead, each department asks for the simulated demand, which is half of the GPUs of the node pool by default, or the value that you drag.
+
 ### CPU Allocation
 
 Assign CPU resources (cores and memory) to the department and define the maximum CPU usage per node pool. This step is displayed only for node pools in **Guaranteed quota** mode that have **CPU quota** turned on in their **ADVANCED SETTINGS**.
