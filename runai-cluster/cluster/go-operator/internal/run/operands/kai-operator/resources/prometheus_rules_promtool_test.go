@@ -97,10 +97,18 @@ func capacitySeries(node, resource, value string) promtoolInput {
 	}
 }
 
-func gpuCountSeries(node, value string) promtoolInput {
+// dcgmGpuSeries is one NVIDIA GPU as DCGM exporter reports it.
+func dcgmGpuSeries(node, uuid string) promtoolInput {
 	return promtoolInput{
-		Series: `runai_gpu_count_per_node{node="` + node + `", nodepool="np", modelName="A100", ready="true", schedulable="true"}`,
-		Values: value + "x3",
+		Series: `runai_dcgm_gpu_total_mebibytes{node="` + node + `", nodepool="np", UUID="` + uuid + `"}`,
+		Values: "40000x3",
+	}
+}
+
+func amdGpuSeries(node, uuid string) promtoolInput {
+	return promtoolInput{
+		Series: `runai_amd_gpu_memory_total_mebibytes{node="` + node + `", nodepool="np", UUID="` + uuid + `"}`,
+		Values: "65536x3",
 	}
 }
 
@@ -118,7 +126,8 @@ func TestResourcesPerNodepoolDRANodeFallsBackToGpuCount(t *testing.T) {
 		Inputs: []promtoolInput{
 			nodepoolSeries("dra"),
 			capacitySeries("dra", "cpu", "8"),
-			gpuCountSeries("dra", "2"),
+			dcgmGpuSeries("dra", "GPU-a"),
+			dcgmGpuSeries("dra", "GPU-b"),
 		},
 		Tests: []promtoolExprTest{gpuInPool(promtoolSample{Value: 2})},
 	})
@@ -130,7 +139,10 @@ func TestResourcesPerNodepoolDevicePluginNodeIsNotDoubleCounted(t *testing.T) {
 		Inputs: []promtoolInput{
 			nodepoolSeries("hybrid"),
 			capacitySeries("hybrid", "nvidia_com_gpu", "4"),
-			gpuCountSeries("hybrid", "4"),
+			dcgmGpuSeries("hybrid", "GPU-a"),
+			dcgmGpuSeries("hybrid", "GPU-b"),
+			dcgmGpuSeries("hybrid", "GPU-c"),
+			dcgmGpuSeries("hybrid", "GPU-d"),
 		},
 		Tests: []promtoolExprTest{gpuInPool(promtoolSample{Value: 4})},
 	})
@@ -145,10 +157,14 @@ func TestResourcesPerNodepoolMixedPoolSumsBothKinds(t *testing.T) {
 			nodepoolSeries("hybrid"),
 			capacitySeries("hybrid", "cpu", "8"),
 			capacitySeries("hybrid", "nvidia_com_gpu", "4"),
-			gpuCountSeries("hybrid", "4"),
+			dcgmGpuSeries("hybrid", "GPU-a"),
+			dcgmGpuSeries("hybrid", "GPU-b"),
+			dcgmGpuSeries("hybrid", "GPU-c"),
+			dcgmGpuSeries("hybrid", "GPU-d"),
 			nodepoolSeries("dra"),
 			capacitySeries("dra", "cpu", "8"),
-			gpuCountSeries("dra", "2"),
+			dcgmGpuSeries("dra", "GPU-e"),
+			dcgmGpuSeries("dra", "GPU-f"),
 		},
 		Tests: []promtoolExprTest{
 			gpuInPool(promtoolSample{Value: 6}),
@@ -167,7 +183,21 @@ func TestResourcesPerNodepoolCPUOnlyNodeHasNoGpuSeries(t *testing.T) {
 		Inputs: []promtoolInput{
 			nodepoolSeries("cpu"),
 			capacitySeries("cpu", "cpu", "8"),
-			gpuCountSeries("cpu", "0"),
+		},
+		Tests: []promtoolExprTest{gpuInPool()},
+	})
+}
+
+// AMD nodes advertise amd.com/gpu, so they never have the nvidia_com_gpu capacity
+// series; the fallback must not relabel their GPUs as NVIDIA.
+func TestResourcesPerNodepoolAMDNodeHasNoNvidiaSeries(t *testing.T) {
+	runPromtoolRulesTest(t, promtoolCase{
+		Interval: "1m",
+		Inputs: []promtoolInput{
+			nodepoolSeries("amd"),
+			capacitySeries("amd", "amd_com_gpu", "2"),
+			amdGpuSeries("amd", "GPU-x"),
+			amdGpuSeries("amd", "GPU-y"),
 		},
 		Tests: []promtoolExprTest{gpuInPool()},
 	})

@@ -25,9 +25,10 @@ const prometheusRuleName = "runai-accounting"
 
 const capacityPerNodepoolExpr = `kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))`
 
-// DRA nodes don't advertise nvidia.com/gpu, so they have no capacity series; take their
-// GPU count from runai_gpu_count_per_node, skipping nodes that do have it (hybrid nodes).
-const draGpuCountFallbackExpr = `label_replace((runai_gpu_count_per_node > 0) unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")`
+// DRA nodes don't advertise nvidia.com/gpu, so they have no capacity series; count their
+// GPUs from NVIDIA-only DCGM telemetry (runai_gpu_count_per_node also counts AMD), skipping
+// nodes that do have the series (hybrid nodes).
+const draGpuCountFallbackExpr = `label_replace(count by (node, nodepool) (group by (node, nodepool, UUID) (runai_dcgm_gpu_total_mebibytes)) unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")`
 
 // The fallback must stay inside the outer sum: in a pool mixing both kinds of node, "or"
 // would otherwise drop the fallback series because its labels match the capacity series.
