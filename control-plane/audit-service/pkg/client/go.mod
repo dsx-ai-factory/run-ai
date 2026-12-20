@@ -7,10 +7,10 @@ require (
 	github.com/aws/smithy-go v1.31.2
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39
 	github.com/google/uuid v1.6.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -21,16 +21,16 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.16 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
@@ -44,7 +44,7 @@ require (
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/oklog/ulid v1.3.1 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
-	github.com/pierrec/lz4/v4 v4.1.35 // indirect
+	github.com/pierrec/lz4/v4 v4.2.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/prometheus/client_golang v1.25.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
