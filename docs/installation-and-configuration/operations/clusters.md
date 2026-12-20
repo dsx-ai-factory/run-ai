@@ -80,9 +80,9 @@ The cluster is displayed in the table with the status **Waiting to connect**. On
 
 ## Long-Lived Installation Credentials
 
-By default, the installation command generated for a cluster contains a bootstrap token that expires 2 hours after it is generated. For non-interactive installations that cannot use a short-lived token, use a long-lived credential instead: a dedicated service account with the predefined **Cluster installer** role.
+By default, the installation command generated for a cluster contains a bootstrap token that expires 2 hours after it is generated. When the installation runs without a person in the loop, for example from an automation pipeline, use a long-lived credential instead: a dedicated service account with the predefined **Cluster installer** role.
 
-The **Cluster installer** role is a system role that you assign at cluster scope. It grants one permission, **Cluster configuration (read)**, and has no Kubernetes permissions. A service account with this role can read the control plane configuration of the cluster it is assigned to. It cannot read any other cluster, and it cannot list clusters, users, projects, or any other entity.
+The **Cluster installer** role is a system role that you assign at cluster scope. It grants one permission, **Cluster configuration (read)**, and does not grant any permissions inside the Kubernetes cluster. The user or pipeline that runs the Helm command still needs the `cluster-admin` role, as described in [Install the Cluster](../installation/install-using-helm/helm-install.md). A service account with this role can read the control plane configuration of the cluster it is assigned to. It cannot read any other cluster, and it cannot list clusters, users, projects, or any other entity.
 
 ### Prerequisites
 
@@ -170,7 +170,7 @@ Both flows produce a client ID and a client secret. Store the client secret in a
 1. Create the Secret:
 
    ```bash
-   kubectl create namespace runai
+   kubectl create namespace runai --dry-run=client -o yaml | kubectl apply -f -
    kubectl create secret generic runai-cluster-installer -n runai \
      --from-literal=client-secret=<CLIENT_SECRET>
    ```
@@ -187,7 +187,7 @@ Both flows produce a client ID and a client secret. Store the client secret in a
    ```
 
    * `controlPlane.clientID` - The client ID of the service account. Always set it. The chart default is the internal installer client
-   * `controlPlane.existingSecret` - The name of the Secret that holds the client secret. When set, `controlPlane.clientSecret` and `controlPlane.bootstrapToken` are ignored
+   * `controlPlane.existingSecret` - The name of the Secret that holds the client secret. When set, `controlPlane.clientSecret` is ignored.
    * `controlPlane.secretKeys.clientSecret` - The key inside that Secret. The default is `client-secret`
 
 <Note>
