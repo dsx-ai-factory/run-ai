@@ -224,12 +224,16 @@ describe("node pool creation", () => {
     const state = setup();
     state.draft.clusterId = "cluster";
     await flushPromises();
+    state.draft.schedulingCapabilities = { ...GUARANTEED_QUOTA_CAPABILITIES };
     vi.mocked(clusterService.createNodepool).mockResolvedValue({
       id: "123",
       schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES,
     } as never);
     expect((await state.create())?.id).toBe("123");
     expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(clusterService.createNodepool).toHaveBeenCalledWith(
+      expect.objectContaining({ schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES }),
+    );
   });
   it("blocks concurrent submissions and retains input after a failed POST", async () => {
     const state = setup();
