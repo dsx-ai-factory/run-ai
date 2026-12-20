@@ -184,7 +184,7 @@
     />
     <template #content-footer>
       <div class="scheduling-footer">
-        <p v-if="footerError" class="text-negative" role="alert">{{ footerError }}</p>
+        <p v-if="validationError" class="text-negative" role="alert">{{ validationError }}</p>
         <div class="row justify-end">
           <runai-btn
             v-if="departmentsReadOnly"
@@ -542,7 +542,6 @@ const modeRestricted = computed(
     (draft.value.mode === ESchedulingMode.Proportional || draft.value.mode === ESchedulingMode.Ranked),
 );
 const validationError = computed(() => {
-  if (modeRestricted.value) return "Select Guaranteed quota to save scheduling changes.";
   try {
     buildSchedulingSave(props.pool, draft.value);
     const capabilities = toSchedulingCapabilities(draft.value);
@@ -569,7 +568,7 @@ const validationError = computed(() => {
     return error instanceof Error ? error.message : ErrorAlert.failedToValidateMessage("scheduling settings");
   }
 });
-const footerError = computed(() => (modeRestricted.value && !hasChanges.value ? "" : validationError.value));
+const canSaveDraft = computed(() => !modeRestricted.value && !validationError.value);
 watch(
   draft,
   () => {
@@ -593,7 +592,7 @@ const saveDisabled = computed(
     props.loading ||
     departmentsReadOnly.value ||
     editedRowsPending.value ||
-    !!validationError.value,
+    !canSaveDraft.value,
 );
 const {
   dialogOpen,
@@ -603,7 +602,7 @@ const {
   cancelChanges,
 } = useNodePoolStepGuard("scheduling", {
   isDirty: () => hasChanges.value,
-  validate: () => !hasChanges.value || !validationError.value,
+  validate: () => !hasChanges.value || canSaveDraft.value,
   save: async () => {
     if (saveDisabled.value) {
       await notifySaveBlocked();
