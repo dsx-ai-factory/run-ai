@@ -74,6 +74,7 @@ test.describe(
 
         test.beforeAll(async () => {
             clusterNodePoolsApi.accessToken = flowRootState.users.system_administrator.accessToken;
+            networkTopologiesApi.accessToken = flowRootState.users.system_administrator.accessToken;
             await operations.reduceSchedulerResources('50m', '64Mi', '250m', '128Mi');
         });
 
@@ -323,10 +324,6 @@ test.describe(
                 supportedFrom(SupportedVersions.V2_23)(() => {
                     let nodePoolWithTopologyCreated: { nodePoolName: string; nodePoolId: string };
                     let createdTopologyId: string;
-                    // Set access tokens
-                    networkTopologiesApi.accessToken = flowRootState.users.system_administrator.accessToken;
-                    clusterNodePoolsApi.accessToken = flowRootState.users.system_administrator.accessToken;
-
                     // Generate unique names
                     const topologyName = `test-topology-crd-${nodePoolUtils.generateKeyValueLabels().key}`;
                     const nodePoolLabelKeyValue = nodePoolUtils.generateKeyValueLabels();
@@ -408,10 +405,6 @@ test.describe(
 
             test.describe('Should validate network topology with nodes and detect topology mismatches when labels are missing', () => {
                 supportedFrom(SupportedVersions.V2_23)(() => {
-                    // Set access tokens
-                    networkTopologiesApi.accessToken = flowRootState.users.system_administrator.accessToken;
-                    clusterNodePoolsApi.accessToken = flowRootState.users.system_administrator.accessToken;
-
                     // Generate unique names
                     const topologyName = `test-topology-nodes-${nodePoolUtils.generateKeyValueLabels().key}`;
                     const nodePoolLabelKeyValue = nodePoolUtils.generateKeyValueLabels();

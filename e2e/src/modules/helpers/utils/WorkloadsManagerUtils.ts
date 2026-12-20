@@ -125,7 +125,7 @@ export class WorkloadsManagerUtils {
         // The typed serializer would strip the malformed/unknown fields under test, so override the
         // serialized body with the raw payload via a one-shot interceptor on the generated create call.
         const sendRawBody: Interceptor = (options) => {
-            (options as { data?: unknown }).data = { metadata, manifest };
+            options.body = { metadata, manifest };
         };
         api.addInterceptor(sendRawBody);
         try {
