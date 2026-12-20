@@ -647,10 +647,9 @@ test.describe(`Inferences Policy based on custom UI, tags: ${tags.tool.ui} ${tag
                     //     hybridComputeSection.nodeAffinityInput,
                     //     policyDefaults.nodeType
                     // );
-                    await elementValidationUtils.expectElementValueToContain(
-                        `.node-pools-resource-section [aid="node-pool-${policyRequest.policy.defaults.nodePools[0]}-list-item"]`,
-                        policyRequest.policy.defaults.nodePools[0]
-                    );
+                    await expect(
+                        hybridForm.locator(hybridForm.nodePoolSection.nodePoolItem(nodePoolName))
+                    ).toContainText(nodePoolName);
 
                     await inferenceFlatUIUtil.fillEnvironmentData({
                         image: 'ubuntu',
