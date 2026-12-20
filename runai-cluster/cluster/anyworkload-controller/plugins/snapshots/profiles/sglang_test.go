@@ -282,6 +282,7 @@ spec:
         - |
           import http.server
           import os
+          import socket
           import sys
           import urllib.error
           import urllib.request
@@ -305,8 +306,18 @@ spec:
                   self.end_headers()
                   self.wfile.write(body)
 
-          http.server.HTTPServer(("", int(sys.argv[2])), Resume).serve_forever()
-        - http://127.0.0.1:8000/checkpoint/restore
+          class ResumeServer(http.server.HTTPServer):
+              def server_bind(self):
+                  if self.address_family == socket.AF_INET6:
+                      self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                  super().server_bind()
+
+          # Accept both families when supported, retaining IPv4 on kernels without IPv6.
+          if socket.has_dualstack_ipv6():
+              ResumeServer.address_family = socket.AF_INET6
+
+          ResumeServer(("", int(sys.argv[2])), Resume).serve_forever()
+        - http://localhost:8000/checkpoint/restore
         - "8001"
       env:
         - name: SGLANG_ADMIN_API_KEY
@@ -487,16 +498,32 @@ spec:
 			Expect(resume.ImagePullPolicy).To(Equal(engine.ImagePullPolicy))
 			Expect(resume.Command[:2]).To(Equal([]string{"python3", "-c"}))
 			// What it calls, and where Snapshot calls it.
-			Expect(resume.Command[3:]).To(Equal([]string{"http://127.0.0.1:8000/checkpoint/restore", "8001"}))
+			Expect(resume.Command[3:]).To(Equal([]string{"http://localhost:8000/checkpoint/restore", "8001"}))
 			Expect(resume.Env).To(Equal([]corev1.EnvVar{adminKey, {Name: "NVIDIA_VISIBLE_DEVICES", Value: "void"}}))
 			Expect(resume.Ports).To(Equal([]corev1.ContainerPort{{ContainerPort: 8001}}))
 			Expect(resume.Resources.Limits).To(HaveKey(corev1.ResourceMemory))
 			Expect(resume.Resources.Limits).NotTo(HaveKey(corev1.ResourceName("nvidia.com/gpu")))
 		})
 
+		DescribeTable("is refused when a container already has the resume name, and left as it is",
+			func(init bool) {
+				container := corev1.Container{Name: "snapshot-resume", Image: "busybox"}
+				if init {
+					pod.Spec.InitContainers = []corev1.Container{container}
+				} else {
+					pod.Spec.Containers = append(pod.Spec.Containers, container)
+				}
+				before := pod.DeepCopy()
+
+				Expect(Sglang{}.EnrichRestore(pod, "main", recorded)).To(MatchError(ContainSubstring("snapshot-resume")))
+				Expect(pod).To(Equal(before))
+			},
+			Entry("a regular container", false),
+			Entry("an init container", true),
+		)
+
 		DescribeTable("is refused when the container can't be added, and left as it is",
-			func(target, secret, port string, others ...corev1.Container) {
-				pod.Spec.Containers = append(pod.Spec.Containers, others...)
+			func(target, secret, port string) {
 				before := pod.DeepCopy()
 
 				err := Sglang{}.EnrichRestore(pod, target, map[string]string{AdminKeySecretAnnotation: secret, SignalPortAnnotation: port})
@@ -504,7 +531,6 @@ spec:
 				Expect(err).To(HaveOccurred())
 				Expect(pod).To(Equal(before))
 			},
-			Entry("a container already has its name", "main", "sglang-admin", "8000", corev1.Container{Name: "snapshot-resume"}),
 			Entry("no Secret was recorded", "main", "", "8000"),
 			Entry("the recorded port is not a number", "main", "sglang-admin", "api"),
 			Entry("no port was recorded", "main", "sglang-admin", ""),

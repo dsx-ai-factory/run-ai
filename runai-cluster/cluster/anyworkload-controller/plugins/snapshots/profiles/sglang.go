@@ -7,6 +7,8 @@ package profiles
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"slices"
 	"strconv"
 
@@ -43,6 +45,7 @@ const (
 // restore route, sent with the admin key. Snapshot retries what isn't a 2xx.
 const resumeScript = `import http.server
 import os
+import socket
 import sys
 import urllib.error
 import urllib.request
@@ -66,7 +69,17 @@ class Resume(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-http.server.HTTPServer(("", int(sys.argv[2])), Resume).serve_forever()
+class ResumeServer(http.server.HTTPServer):
+    def server_bind(self):
+        if self.address_family == socket.AF_INET6:
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+# Accept both families when supported, retaining IPv4 on kernels without IPv6.
+if socket.has_dualstack_ipv6():
+    ResumeServer.address_family = socket.AF_INET6
+
+ResumeServer(("", int(sys.argv[2])), Resume).serve_forever()
 `
 
 // Sglang is SGLang's own checkpoint routes and prepare flag. Its routes ask
@@ -148,9 +161,10 @@ func (Sglang) EnrichRestore(pod *corev1.Pod, target string, recorded map[string]
 		return fmt.Errorf("the pod has no container %s", target)
 	}
 	// The API server would refuse the pod, and with it the replica.
-	if slices.ContainsFunc(pod.Spec.Containers, func(container corev1.Container) bool {
+	hasResumeName := func(container corev1.Container) bool {
 		return container.Name == resumeContainerName
-	}) {
+	}
+	if slices.ContainsFunc(pod.Spec.Containers, hasResumeName) || slices.ContainsFunc(pod.Spec.InitContainers, hasResumeName) {
 		return fmt.Errorf("the pod has a container named %s of its own", resumeContainerName)
 	}
 	pod.Spec.Containers = append(pod.Spec.Containers, resumeContainer(&pod.Spec.Containers[engine], secret, enginePort))
@@ -159,6 +173,12 @@ func (Sglang) EnrichRestore(pod *corev1.Pod, target string, recorded map[string]
 
 // resumeContainer is what Snapshot calls to resume a restored engine.
 func resumeContainer(engine *corev1.Container, secret string, enginePort uint64) corev1.Container {
+	// localhost resolves both loopback families; the engine may listen on either.
+	engineURL := url.URL{
+		Scheme: "http",
+		Host:   net.JoinHostPort("localhost", strconv.FormatUint(enginePort, 10)),
+		Path:   checkpointRestorePath,
+	}
 	resources := corev1.ResourceList{
 		corev1.ResourceCPU:    resource.MustParse("100m"),
 		corev1.ResourceMemory: resource.MustParse("64Mi"),
@@ -170,7 +190,7 @@ func resumeContainer(engine *corev1.Container, secret string, enginePort uint64)
 		ImagePullPolicy: engine.ImagePullPolicy,
 		Command: []string{
 			"python3", "-c", resumeScript,
-			fmt.Sprintf("http://127.0.0.1:%d%s", enginePort, checkpointRestorePath), strconv.Itoa(resumePort),
+			engineURL.String(), strconv.Itoa(resumePort),
 		},
 		Env: []corev1.EnvVar{
 			adminKey(secret),

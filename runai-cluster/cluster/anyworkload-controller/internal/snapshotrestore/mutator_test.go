@@ -8,6 +8,7 @@ package snapshotrestore
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -376,19 +377,35 @@ func TestReplicaRestoredFromAnSglangSnapshotGetsTheResumeContainer(t *testing.T)
 // A resume container that cannot be added would leave a restored engine
 // paused for good, so the replica cold-starts instead.
 func TestReplicaWhoseResumeContainerCannotBeAddedColdStarts(t *testing.T) {
-	pod := optedInPod("replica-0")
-	pod.Spec.Containers = append(pod.Spec.Containers, corev1.Container{Name: "snapshot-resume", Image: "busybox"})
+	for _, tc := range []struct {
+		name string
+		init bool
+	}{
+		{name: "regular container"},
+		{name: "init container", init: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pod := optedInPod("replica-0")
+			container := corev1.Container{Name: "snapshot-resume", Image: "busybox"}
+			if tc.init {
+				pod.Spec.InitContainers = []corev1.Container{container}
+			} else {
+				pod.Spec.Containers = append(pod.Spec.Containers, container)
+			}
 
-	admitted := admittedPod(t, sglangMutator(t, pod), pod)
+			admitted := admittedPod(t, sglangMutator(t, pod), pod)
 
-	if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; ok {
-		t.Error("restored a replica that nothing would resume")
-	}
-	if len(admitted.Spec.Containers) != 2 {
-		t.Errorf("%d containers, want the pod's own two", len(admitted.Spec.Containers))
-	}
-	if admitted.Labels[constants.SnapshotKeyLabel] == "" {
-		t.Error("the key label was not stamped")
+			if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; ok {
+				t.Error("restored a replica that nothing would resume")
+			}
+			if !reflect.DeepEqual(admitted.Spec.Containers, pod.Spec.Containers) ||
+				!reflect.DeepEqual(admitted.Spec.InitContainers, pod.Spec.InitContainers) {
+				t.Error("cold-start fallback changed the pod's containers")
+			}
+			if admitted.Labels[constants.SnapshotKeyLabel] == "" {
+				t.Error("the key label was not stamped")
+			}
+		})
 	}
 }
 
