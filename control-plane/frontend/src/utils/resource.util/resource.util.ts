@@ -14,7 +14,6 @@ import {
   EResourceType,
   k8sUnitMultiplier,
 } from "@/models/resource.model";
-import { type Resources, type ResourcesNullable } from "@/swagger-models/org-unit-service-client";
 
 const MIB_TO_MB_FACTOR = 1.048576;
 const MIB_TO_GB_FACTOR = 953.67431640625;
@@ -25,7 +24,6 @@ export const resourceUtil = {
   convertMemoryValue,
   fromMbToMib,
   sortNodePoolNames,
-  sortResourcesByNodePoolOrder,
   fromBytesToMiB,
   getNodePoolResourceOverQuotaWeightDisplayedValue,
   getOverQuotaPriorityKeyByValue,
@@ -88,25 +86,6 @@ function convertMemoryValue(value: number): { value: number; selectedUnit: EMemo
       selectedUnit: EMemoryUnit.MB,
     };
   }
-}
-
-/**
- * Sort resources by node pool priority order.
- * Items matching priorityOrder come first (in that order), then the rest.
- */
-function sortResourcesByNodePoolOrder<T extends Resources | ResourcesNullable>(
-  resources: T[],
-  priorityOrder: string[],
-): T[] {
-  return [...resources].sort((a, b) => {
-    const indexA = priorityOrder.indexOf(a.nodePool?.name ?? "");
-    const indexB = priorityOrder.indexOf(b.nodePool?.name ?? "");
-
-    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-    if (indexA !== -1) return -1;
-    if (indexB !== -1) return 1;
-    return 0;
-  });
 }
 
 /**

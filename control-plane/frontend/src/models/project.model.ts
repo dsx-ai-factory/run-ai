@@ -222,6 +222,7 @@ export interface IProjectSectionModel {
 export interface INodePoolModalOptions {
   header: string;
   entityType: EQuotaEntity;
+  clusterId?: string;
   nodePoolQuotaStatuses: QuotaStatusNodePool[];
   resources: Resources[];
   defaultNodePools?: string[];

@@ -145,14 +145,8 @@ export const useSettingStore = defineStore("Setting", {
     settingList(): Array<Setting> {
       return Array.from(this.settings.values());
     },
-    isCPUResourcesQuotaEnabled(): boolean {
-      return this.cpuResourcesQuota?.value || false;
-    },
     isLimitQuotaOverSubscriptionEnabled(): boolean {
       return this.limitQuotaOverSubscription?.value || false;
-    },
-    isOverQuotaPriorityEnabled(): boolean {
-      return this.projectManualOverQuota?.value || false;
     },
     isAdvancedGpuMetricsEnabled(): boolean {
       return this.enableAdvancedGpuMetrics?.value || false;

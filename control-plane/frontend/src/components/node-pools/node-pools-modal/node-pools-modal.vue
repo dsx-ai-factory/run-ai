@@ -12,7 +12,7 @@
       <runai-table
         :rows="nodePools"
         :columns="columns"
-        :loading="modalOptions.loading || false"
+        :loading="modalOptions.loading || loadingNodePools"
         :filter-by="tableFilter"
         :get-row-key="getRowKey"
         @update-filters="updateFilter"
@@ -49,6 +49,7 @@ import { RunaiListModalSearch } from "@/components/common";
 
 // services
 import { filterService } from "@/services/filter.service/filter.service";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 
 // models
 import type { IFilterBy } from "@/models/filter.model";
@@ -60,13 +61,16 @@ import {
 } from "@/table-models/node-pool.table-model";
 import RunaiTable from "@/components/common/runai-table/runai-table.vue";
 import type { ITableColumn } from "@/models/table.model";
-import { useSettingStore } from "@/stores/setting.store";
 import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no-data";
 import { EQuotaEntity } from "@/models/resource.model";
 import type { QuotaStatusResource, Resources } from "@/swagger-models/org-unit-service-client";
 import { resourceUtil } from "@/utils/resource.util";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { orgUnitUtil } from "@/utils/org-unit.util";
+import { filterUtil } from "@/utils/filter.util/filter.util";
+import { alertUtil } from "@/utils/alert.util";
+import { ErrorAlert } from "@/utils/error-alert.util";
+import { NodepoolSortFilterFields, type SchedulingCapabilities } from "@/swagger-models/cluster-service-client";
 
 export default defineComponent({
   components: { RunaiTableNoData, RunaiTable, RunaiBaseDialog, RunaiListModalSearch },
@@ -81,15 +85,27 @@ export default defineComponent({
     return {
       modelValue: true as boolean,
       tableFilter: {} as IFilterBy,
-      settingStore: useSettingStore(),
+      capabilitiesByNodePoolId: {} as Record<string, SchedulingCapabilities | undefined>,
+      loadingNodePools: false,
     };
   },
   created() {
     this.loadFilters();
   },
+
   computed: {
     resources(): Resources[] {
-      return orgUnitUtil.initResourcesOverQuotaWeight(this.modalOptions.resources, this.isOverQuotaPriorityEnabled);
+      return this.modalOptions.resources.map(
+        (resource) => orgUnitUtil.initResourcesOverQuotaWeight([resource], this.hasAdjustableWeights(resource))[0],
+      );
+    },
+    hasCpuQuota(): boolean {
+      return this.modalOptions.resources.some(
+        (resource) => this.capabilitiesByNodePoolId[resource.nodePool?.id ?? ""]?.cpuQuota === true,
+      );
+    },
+    hasAnyAdjustableWeights(): boolean {
+      return this.modalOptions.resources.some((resource) => this.hasAdjustableWeights(resource));
     },
     isProjectEntity(): boolean {
       return this.modalOptions.entityType === EQuotaEntity.project;
@@ -98,7 +114,7 @@ export default defineComponent({
       return orgUnitNodePoolsModalTableColumns
         .filter((col: ITableColumn) => {
           if (orgUnitNodePoolsModalDependentColumns.cpu.has(col.name)) {
-            return this.settingStore.isCPUResourcesQuotaEnabled;
+            return this.hasCpuQuota;
           }
           if (orgUnitNodePoolsModalDependentColumns.priorityOrder.has(col.name)) {
             return this.nodePools.length > 1;
@@ -115,14 +131,11 @@ export default defineComponent({
           if (col.name === allOrgUnitNodePoolsModalColumnsMap.overQuotaWeight.name) {
             return {
               ...col,
-              label: this.isOverQuotaPriorityEnabled ? "Over quota weight" : "Over quota",
+              label: this.hasAnyAdjustableWeights ? "Over quota weight" : "Over quota",
             };
           }
           return col;
         });
-    },
-    isOverQuotaPriorityEnabled(): boolean {
-      return this.settingStore.isOverQuotaPriorityEnabled;
     },
     nodePools(): INodePoolsResourcesRow[] {
       const allocateByNodePoolNameMap = this.modalOptions.nodePoolQuotaStatuses.reduce(
@@ -159,7 +172,7 @@ export default defineComponent({
 
           nodePoolRow.overQuotaWeightLabel = resourceUtil.getNodePoolResourceOverQuotaWeightDisplayedValue(
             resource.gpu,
-            this.isOverQuotaPriorityEnabled,
+            this.hasAdjustableWeights(resource),
           );
 
           return nodePoolRow;
@@ -171,6 +184,28 @@ export default defineComponent({
     },
   },
   methods: {
+    hasAdjustableWeights(resource: Resources): boolean {
+      return this.capabilitiesByNodePoolId[resource.nodePool?.id ?? ""]?.adjustableWeights === true;
+    },
+    async loadNodePoolCapabilities(clusterId?: string): Promise<void> {
+      this.capabilitiesByNodePoolId = {};
+      if (!clusterId) return;
+      this.loadingNodePools = true;
+      try {
+        const nodePools = await clusterService.getAllNodepoolsMinimal([
+          filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterId),
+        ]);
+        if (clusterId !== this.modalOptions.clusterId) return;
+        this.capabilitiesByNodePoolId = Object.fromEntries(
+          nodePools.map((nodePool) => [nodePool.id, nodePool.schedulingCapabilities]),
+        );
+      } catch (err) {
+        console.error(err);
+        this.$q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+      } finally {
+        if (clusterId === this.modalOptions.clusterId) this.loadingNodePools = false;
+      }
+    },
     loadFilters(): void {
       const defaultFilters: IFilterBy = filterService.getDefaultFilters(
         allOrgUnitNodePoolsModalColumnsMap.priorityOrder.name,
@@ -184,6 +219,14 @@ export default defineComponent({
     },
     getRowKey(row: INodePoolsResourcesRow): string {
       return row.nodePool?.id || "";
+    },
+  },
+  watch: {
+    "modalOptions.clusterId": {
+      handler(clusterId?: string): void {
+        this.loadNodePoolCapabilities(clusterId);
+      },
+      immediate: true,
     },
   },
 });

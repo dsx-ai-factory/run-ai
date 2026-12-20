@@ -5,7 +5,6 @@
 
 import { describe, it, expect } from "vitest";
 import { orgUnitUtil } from "@/utils/org-unit.util/org-unit.util";
-import { EGpuResourceState } from "@/models/org-unit-forms.model";
 import {
   defaultResources,
   resourcesOverQuotaWeight0,
@@ -17,7 +16,6 @@ import {
   Units,
   type ProjectStatus,
   type Resources,
-  type ResourcesNullableGpu,
   type SchedulingRules,
 } from "@/swagger-models/org-unit-service-client";
 import {
@@ -445,134 +443,6 @@ describe("org-unit-util", () => {
       } as IProjectTable;
       const result = orgUnitUtil.getStatusColOptions(project);
       expect(result.tooltipText).toBe("");
-    });
-  });
-
-  describe("getNodePoolGpuState", () => {
-    it("should return NoGPUResourcesAreSet when gpu is null", () => {
-      expect(orgUnitUtil.getNodePoolGpuState(null)).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should return NoGPUResourcesAreSet when gpu is undefined", () => {
-      expect(orgUnitUtil.getNodePoolGpuState(undefined)).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should return NoGPUResourcesAreSet when limit is 0", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 0, limit: 0 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should return NoGPUResourcesAreSet when deserved > 0 but limit is 0", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 5, limit: 0 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should return OpportunisticOnly when deserved is 0 and limit is unlimited (null)", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 0, limit: null };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.OpportunisticOnly);
-    });
-
-    it("should return OpportunisticOnly when deserved is 0 and limit is unlimited (-1)", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 0, limit: -1 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.OpportunisticOnly);
-    });
-
-    it("should return OpportunisticOnly when deserved is 0 and limit is positive", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 0, limit: 10 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.OpportunisticOnly);
-    });
-
-    it("should return DedicatedGPUs when deserved equals limit", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 5, limit: 5 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved > 0 and limit is unlimited (null)", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 5, limit: null };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved > 0 and limit is unlimited (-1)", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 5, limit: -1 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved > 0 and limit > deserved", () => {
-      const gpu: ResourcesNullableGpu = { deserved: 5, limit: 10 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should handle undefined deserved as 0", () => {
-      const gpu: ResourcesNullableGpu = { limit: 10 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.OpportunisticOnly);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved is unlimited (-1) and limit is unlimited (-1)", () => {
-      const gpu: ResourcesNullableGpu = { deserved: -1, limit: -1 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved is unlimited (-1) and limit is null", () => {
-      const gpu: ResourcesNullableGpu = { deserved: -1, limit: null };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when deserved is unlimited (-1) and limit is positive", () => {
-      const gpu: ResourcesNullableGpu = { deserved: -1, limit: 10 };
-      expect(orgUnitUtil.getNodePoolGpuState(gpu)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-  });
-
-  describe("aggregateGpuStates", () => {
-    it("should return NoGPUResourcesAreSet for empty array", () => {
-      expect(orgUnitUtil.aggregateGpuStates([])).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should return the single state when array has one element", () => {
-      expect(orgUnitUtil.aggregateGpuStates([EGpuResourceState.DedicatedGPUs])).toBe(EGpuResourceState.DedicatedGPUs);
-    });
-
-    it("should return the highest priority state (DedicatedAndOpportunistic > Dedicated)", () => {
-      const states = [EGpuResourceState.DedicatedGPUs, EGpuResourceState.DedicatedAndOpportunisticGPUs];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when mix of Opportunistic and Dedicated", () => {
-      const states = [EGpuResourceState.OpportunisticOnly, EGpuResourceState.DedicatedGPUs];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return DedicatedAndOpportunisticGPUs when mix includes NoGPUResourcesAreSet", () => {
-      const states = [
-        EGpuResourceState.NoGPUResourcesAreSet,
-        EGpuResourceState.OpportunisticOnly,
-        EGpuResourceState.DedicatedGPUs,
-      ];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
-    });
-
-    it("should return OpportunisticOnly when all are OpportunisticOnly", () => {
-      const states = [EGpuResourceState.OpportunisticOnly, EGpuResourceState.OpportunisticOnly];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.OpportunisticOnly);
-    });
-
-    it("should return DedicatedGPUs when all are DedicatedGPUs", () => {
-      const states = [EGpuResourceState.DedicatedGPUs, EGpuResourceState.DedicatedGPUs];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.DedicatedGPUs);
-    });
-
-    it("should return NoGPUResourcesAreSet when all are NoGPUResourcesAreSet", () => {
-      const states = [EGpuResourceState.NoGPUResourcesAreSet, EGpuResourceState.NoGPUResourcesAreSet];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.NoGPUResourcesAreSet);
-    });
-
-    it("should prefer DedicatedAndOpportunisticGPUs over edge case logic", () => {
-      const states = [
-        EGpuResourceState.DedicatedAndOpportunisticGPUs,
-        EGpuResourceState.OpportunisticOnly,
-        EGpuResourceState.DedicatedGPUs,
-      ];
-      expect(orgUnitUtil.aggregateGpuStates(states)).toBe(EGpuResourceState.DedicatedAndOpportunisticGPUs);
     });
   });
 

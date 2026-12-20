@@ -6,8 +6,6 @@
 import type {
   RankingMetricType,
   RankingOrderType,
-  ResourcesNullableGpu,
-  ResourcesPerNodePoolNullable,
   BatchPatchNodePoolResourcesRequest,
   NodePoolResourcesPatchRequest,
 } from "@/swagger-models/org-unit-service-client";
@@ -70,7 +68,6 @@ import { toPercent } from "@/utils/format.util";
 import { CLUSTER_COLUMN_FILTER_NAME, type IPaginationFilter, type IFilterBy } from "@/models/filter.model";
 import { filterService } from "@/services/filter.service/filter.service";
 import type { IDepartmentTableFilterBy } from "@/models/department.model";
-import { EGpuResourceState } from "@/models/org-unit-forms.model";
 
 export const orgUnitUtil = {
   getEmptyProjectModel,
@@ -103,12 +100,8 @@ export const orgUnitUtil = {
   isResourceOverQuotaEnabled,
   isOverQuotaValueValid,
   mapStringToPriorityLabel,
-  getNodePoolGpuState,
-  aggregateGpuStates,
-  buildNodePoolBatchPatchRequest,
   buildNodePoolRankBatchPatchRequest,
   buildNodePoolWeightBatchPatchRequest,
-  buildNodePoolOrgUnitChangesBatchPatchRequest,
 };
 
 function getEmptyProjectModel(config: IEmptyProjectModelConfig): ProjectCreationRequest {
@@ -690,52 +683,6 @@ function ensureLimitsNotBelowDeserved(resources: Resources[]): Resources[] {
 }
 
 /**
- * Build BatchPatchNodePoolResourcesRequest for peer project updates.
- * If over quota priority is disabled, overQuotaWeight is omitted.
- * If original limit was unlimited, keep it; otherwise sync limit to new quota.
- */
-/**
- * Build batch patch request for quota changes
- * Used in GPU quota step to update peer org unit quotas (projects/departments)
- */
-function buildNodePoolBatchPatchRequest(
-  peerChanges: Array<{
-    orgUnitId: string;
-    nodePoolId: string;
-    nodePoolName: string;
-    gpuQuota: number | null;
-    originalLimit: number | null;
-    originalOverQuotaWeight: number | null;
-  }>,
-  isOverQuotaPriorityEnabled: boolean,
-): BatchPatchNodePoolResourcesRequest {
-  const patchRequests: NodePoolResourcesPatchRequest[] = peerChanges.map((change) => {
-    const isUnlimited =
-      change.originalLimit === null || change.originalLimit === -1 || change.originalLimit === undefined;
-
-    const overQuotaWeight = isOverQuotaPriorityEnabled ? change.originalOverQuotaWeight : undefined;
-
-    const resources: ResourcesPerNodePoolNullable = {
-      gpu: {
-        deserved: change.gpuQuota,
-        limit: isUnlimited ? change.originalLimit : change.gpuQuota,
-        overQuotaWeight,
-      } as ResourcesNullableGpu,
-    };
-
-    return {
-      orgUnitId: change.orgUnitId,
-      nodePoolId: change.nodePoolId,
-      resources,
-    };
-  });
-
-  return {
-    patchRequests,
-  };
-}
-
-/**
  * Build batch patch request for rank changes
  * Used in GPU over quota step to update peer org unit ranks (projects/departments)
  */
@@ -781,47 +728,6 @@ function buildNodePoolWeightBatchPatchRequest(
         },
       },
     };
-  });
-
-  return {
-    patchRequests,
-  };
-}
-
-/**
- * Build batch patch request for peer org unit changes (combined rank and/or weight)
- */
-function buildNodePoolOrgUnitChangesBatchPatchRequest(
-  changes: Array<{
-    orgUnitId: string;
-    nodePoolId: string;
-    newRank?: string;
-    originalRank?: string;
-    newWeight?: number;
-    originalWeight?: number | null;
-  }>,
-): BatchPatchNodePoolResourcesRequest {
-  const patchRequests: NodePoolResourcesPatchRequest[] = changes.map((change) => {
-    const request: NodePoolResourcesPatchRequest = {
-      orgUnitId: change.orgUnitId,
-      nodePoolId: change.nodePoolId,
-    };
-
-    // Add rank if it changed
-    if (change.newRank) {
-      request.rank = change.newRank;
-    }
-
-    // Add weight if it changed
-    if (change.newWeight !== undefined) {
-      request.resources = {
-        gpu: {
-          overQuotaWeight: change.newWeight,
-        },
-      };
-    }
-
-    return request;
   });
 
   return {
@@ -1110,77 +1016,4 @@ function convertFromMb(value: number, unit: Units): number | null {
     default:
       return null;
   }
-}
-
-/**
- * Determines the GPU state for a single nodepool based on deserved and limit values.
- * - limit === 0 -> NoGPUResourcesAreSet
- * - deserved === 0 && (limit > 0 OR limit is unlimited) -> OpportunisticOnly
- * - deserved > 0 && limit === deserved -> DedicatedGPUs
- * - deserved > 0 && (limit > deserved OR limit is unlimited) -> DedicatedAndOpportunisticGPUs
- *
- * Note: limit === -1, null, or undefined indicates unlimited
- * Note: deserved === -1 indicates unlimited dedicated resources
- */
-function getNodePoolGpuState(gpu: ResourcesNullableGpu | null | undefined): EGpuResourceState {
-  if (!gpu) {
-    return EGpuResourceState.NoGPUResourcesAreSet;
-  }
-
-  const deserved = gpu.deserved ?? 0;
-  const limit = gpu.limit;
-
-  // Check if limit is unlimited (null, undefined, or -1)
-  const isLimitUnlimited = limit === null || limit === undefined || limit === -1;
-
-  // Check if deserved is unlimited (-1)
-  const isDeservedUnlimited = deserved === -1;
-
-  // limit === 0 means no GPU resources
-  if (limit === 0) {
-    return EGpuResourceState.NoGPUResourcesAreSet;
-  }
-
-  // deserved > 0 or unlimited, with opportunistic capability (limit > deserved or limit is unlimited)
-  if ((deserved > 0 || isDeservedUnlimited) && (isLimitUnlimited || limit > deserved)) {
-    return EGpuResourceState.DedicatedAndOpportunisticGPUs;
-  }
-
-  // deserved > 0 with limit === deserved (dedicated only, no opportunistic)
-  if (deserved > 0 && limit === deserved) {
-    return EGpuResourceState.DedicatedGPUs;
-  }
-
-  // deserved === 0 with some limit available (opportunistic only)
-  if (deserved === 0 && (isLimitUnlimited || limit > 0)) {
-    return EGpuResourceState.OpportunisticOnly;
-  }
-
-  return EGpuResourceState.NoGPUResourcesAreSet;
-}
-
-/**
- * Aggregates GPU states from multiple nodepools.
- * Uses priority order: DedicatedAndOpportunistic > Dedicated > Opportunistic > None
- * Returns the highest priority state found across all nodepools.
- *
- * Edge case: if there are no nodepools in DedicatedAndOpportunisticGPUs state,
- * but there is at least one nodepool in OpportunisticOnly state AND at least one in DedicatedGPUs state,
- * returns DedicatedAndOpportunisticGPUs (because the aggregate has both dedicated and opportunistic resources).
- */
-function aggregateGpuStates(states: EGpuResourceState[]): EGpuResourceState {
-  if (states.length === 0) {
-    return EGpuResourceState.NoGPUResourcesAreSet;
-  }
-
-  // Edge case: mixed Opportunistic + Dedicated across nodepools = DedicatedAndOpportunistic aggregate
-  if (
-    states.every((state) => state !== EGpuResourceState.DedicatedAndOpportunisticGPUs) &&
-    states.some((state) => state === EGpuResourceState.OpportunisticOnly) &&
-    states.some((state) => state === EGpuResourceState.DedicatedGPUs)
-  ) {
-    return EGpuResourceState.DedicatedAndOpportunisticGPUs;
-  }
-
-  return Math.max(...states) as EGpuResourceState;
 }
