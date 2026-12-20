@@ -33,11 +33,11 @@ A replica restores when its pod is created after the snapshot of its workload ve
 
 | When | The new replica |
 |---|---|
-| The autoscaler adds replicas, for example because concurrency rises above the target | Restores |
+| The autoscaler adds replicas | Restores. For example, concurrency rises above the target |
 | The workload scales up from zero | Restores. NVIDIA Run:ai keeps the newest snapshot while no replica runs |
-| A replica is replaced, for example after its pod is deleted, evicted, or preempted | Restores |
-| The workload starts, or replicas start while the capture is still running | Starts normally |
-| An update rolls out a new version, for example a new container image. For an inference workload, a change to its replica settings also rolls out a new version | Starts normally until the new version is captured |
+| A replica is replaced | Restores. For example, its pod is deleted, evicted, or preempted |
+| The workload starts, or replicas start during the capture | Starts normally |
+| An update rolls out a new version | Starts normally until the new version is captured. For example, a new container image. For an inference workload, a change to its replica settings also rolls out a new version |
 | The capture failed | Starts normally. NVIDIA Run:ai does not capture again until an update rolls out a new version |
 
 A restored replica runs only on nodes where Snapshot runs. If the workload's own node placement excludes those nodes, the replica starts normally.
