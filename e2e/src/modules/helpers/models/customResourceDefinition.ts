@@ -39,6 +39,14 @@ export interface CustomResourceDefinition {
     getPhasePath?(): string;
 }
 
+const gpuFractioningConfigCrd: CustomResourceDefinition = {
+    group: 'gpu-fractioning.kai.scheduler',
+    version: 'v1alpha1',
+    plural: 'gpufractioningconfigs',
+    kind: 'GpuFractioningConfig',
+    scope: Scope.CLUSTER
+};
+
 const kaiConfigCrd: CustomResourceDefinition = {
     group: 'kai.scheduler',
     version: 'v1',
@@ -395,6 +403,7 @@ const nodeResourceTopologyCrd: CustomResourceDefinition = {
 
 export const crds = {
     runaiConfigCrd: runaiConfigCrd,
+    gpuFractioningConfigCrd,
     kaiConfigCrd: kaiConfigCrd,
     departmentCrd: departmentCrd,
     queueCrd: queueCrd,

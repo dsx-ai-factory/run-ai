@@ -4,7 +4,7 @@
  */
 
 import { BaseWorkload } from '../models/baseWorkload';
-import { crds, logger, workloadsUtilsV2, workloadUtils } from '../index';
+import { crds, logger, waitUtils, workloadsUtilsV2, workloadUtils } from '../index';
 import { ExternalWorkloadCrd } from '../models/externalWorkload';
 import { get } from 'lodash-es';
 import { expect } from 'chai';
@@ -42,21 +42,25 @@ export class ExternalWorkloadUtils {
         expectedPreemptibility: WorkloadTypePreemptibility
     ): Promise<void> {
         const expectedExternalWorkloadName = `ew-dynamographdeployment-${dgdName}`;
-        const externalWorkloadCrd = await kubeCli.getCrd<ExternalWorkloadCrd>(
-            crds.externalWorkloadCrd,
-            expectedExternalWorkloadName,
-            namespace
-        );
-
-        if (!externalWorkloadCrd) {
-            throw new Error(`ExternalWorkload CRD ${expectedExternalWorkloadName} not found`);
-        }
-
+        // Dynamo can report success before the integrator publishes the ExternalWorkload phase.
         const phasePath = crds.externalWorkloadCrd.getPhasePath();
-        const phase = get(externalWorkloadCrd, phasePath);
-        logger.info(`ExternalWorkload CRD ${expectedExternalWorkloadName} found with phase: ${phase}`);
-
-        expect(phase).to.equal('Running', 'ExternalWorkload should be in Running phase');
+        let externalWorkloadCrd: ExternalWorkloadCrd;
+        await waitUtils.waitForCondition(
+            async () => {
+                externalWorkloadCrd = await kubeCli.getCrd<ExternalWorkloadCrd>(
+                    crds.externalWorkloadCrd,
+                    expectedExternalWorkloadName,
+                    namespace
+                );
+                const phase = get(externalWorkloadCrd, phasePath);
+                logger.info(`ExternalWorkload ${expectedExternalWorkloadName} phase: ${phase}`);
+                return phase === 'Running';
+            },
+            `ExternalWorkload ${expectedExternalWorkloadName} to be Running`,
+            true,
+            60,
+            2
+        );
         expect(externalWorkloadCrd.spec.preemptibility).to.equal(
             expectedPreemptibility,
             `Preemptibility should be ${expectedPreemptibility}`
