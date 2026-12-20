@@ -6,8 +6,11 @@
 package testing
 
 import (
+	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
+	"net/http/httptest"
 	"time"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -2402,3 +2405,39 @@ func getDepartmentNames(departments []api.DepartmentForList) []string {
 	}
 	return names
 }
+
+var _ = Describe("Departments telemetry API", func() {
+	getTelemetry := func(query string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/org-unit/departments/telemetry?"+query, nil).
+			WithContext(SetContext(TestTenant, TestUser))
+		recorder := httptest.NewRecorder()
+		api.NewDepartmentsAPIController(departments.NewDepartmentApiService(nil, nil)).GetDepartmentsTelemetry(recorder, request)
+		return recorder
+	}
+
+	DescribeTable("answers a valid request with 501 not implemented",
+		func(query string) {
+			response := getTelemetry(query)
+			Expect(response.Code).To(Equal(http.StatusNotImplemented), response.Body.String())
+			mediaType, _, err := mime.ParseMediaType(response.Result().Header.Get("Content-Type"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(mediaType).To(Equal("application/json"))
+			var body map[string]any
+			Expect(json.Unmarshal(response.Body.Bytes(), &body)).To(Succeed())
+			Expect(body).To(Equal(map[string]any{
+				"code":    float64(http.StatusNotImplemented),
+				"message": "Department telemetry is not currently supported.",
+			}))
+		},
+		Entry("when the user asks for one telemetry type", "telemetryType=GPU_QUOTA"),
+		Entry("when the user sets every filter",
+			"telemetryType=GPU_ALLOCATION&clusterId="+uuid.NewString()+"&nodepoolName=default&departmentId=1&groupBy=CLUSTER_ID"),
+		Entry("when the user sends an empty groupBy", "telemetryType=GPU_QUOTA&groupBy="),
+		Entry("when the user asks for non-preemptible memory allocation", "telemetryType=MEMORY_ALLOCATION_NON_PREEMPTIBLE"),
+	)
+
+	It("rejects a request without a telemetry type with 400", func() {
+		response := getTelemetry("clusterId=" + uuid.NewString())
+		Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
+	})
+})

@@ -2724,6 +2724,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Forbidden
+        "501":
+          content:
+            application/json:
+              example:
+                code: 501
+                message: Not implemented
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
         "503":
           content:
             application/json:
@@ -2740,7 +2749,8 @@ paths:
         resource-type: department
         action: read
       x-service: org-unit-service
-      x-test-coverage: not-applicable
+      x-test-coverage:
+      - control-plane/org-unit-service/pkg/test/department_api_test.go
   /api/v1/org-unit/departments/count:
     get:
       description: count departments
@@ -7616,6 +7626,15 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
       description: The specified resource already exists
+    "501NotImplemented":
+      content:
+        application/json:
+          example:
+            code: 501
+            message: Not implemented
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: unexpected error
     "400BadSubmissionRequest":
       content:
         application/json:
@@ -7653,15 +7672,6 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
       description: Unsupported media type
-    "501NotImplemented":
-      content:
-        application/json:
-          example:
-            code: 501
-            message: Not implemented
-          schema:
-            $ref: '#/components/schemas/Error'
-      description: unexpected error
   schemas:
     ProjectId:
       description: The id of the project.

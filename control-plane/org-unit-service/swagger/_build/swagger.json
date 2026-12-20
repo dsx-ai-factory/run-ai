@@ -1820,7 +1820,9 @@
           "action": "read"
         },
         "x-service": "org-unit-service",
-        "x-test-coverage": "not-applicable",
+        "x-test-coverage": [
+          "control-plane/org-unit-service/pkg/test/department_api_test.go"
+        ],
         "tags": [
           "Departments"
         ],
@@ -1860,6 +1862,9 @@
           },
           "403": {
             "$ref": "#/components/responses/403Forbidden"
+          },
+          "501": {
+            "$ref": "#/components/responses/501NotImplemented"
           },
           "503": {
             "$ref": "#/components/responses/503ServiceUnavailable"
@@ -10606,6 +10611,20 @@
           }
         }
       },
+      "501NotImplemented": {
+        "description": "unexpected error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": 501,
+              "message": "Not implemented"
+            }
+          }
+        }
+      },
       "400BadSubmissionRequest": {
         "description": "Bad submission request.",
         "content": {
@@ -10660,20 +10679,6 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
-            }
-          }
-        }
-      },
-      "501NotImplemented": {
-        "description": "unexpected error",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "code": 501,
-              "message": "Not implemented"
             }
           }
         }
