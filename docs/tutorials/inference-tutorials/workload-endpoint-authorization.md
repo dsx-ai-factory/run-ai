@@ -77,7 +77,7 @@ Use the following table to choose the access level:
 
 Check these rules before you submit:
 
-* `externalAccess` is required when a Service has `authorization`. The proxy protects the published route, so a route must exist.
+* An endpoint can create or reference only one Service.
 * A `ref` Service must have `authorization`. A `spec` Service can omit it, and the endpoint is then open.
 * `authorizationType` is required when a Service has `authorization`.
 * Only the list that `authorizationType` selects can have values. `authenticatedUsers` requires both lists to be empty.
@@ -85,19 +85,19 @@ Check these rules before you submit:
 * For `httpRoute`, `parentRefs` must name a Gateway that exists in your cluster.
 * Networking is set when you submit the workload. A workload update keeps the existing networking configuration.
 
-The cluster enforces these rules when it validates the workload networking configuration.
+The API rejects a request with more than one Service per endpoint. The cluster validates the authorization rules when it creates the workload. If the cluster rejects them, the submit request still succeeds. The workload then reports `syncInfo.status` as `Failed`, with the validation error in `syncInfo.message`.
 
 </Warning>
 
 ### How the Authorization Works
 
-When a Service has `authorization`, NVIDIA Run:ai creates an authentication proxy between the route and your Service:
+When a Service has `authorization`, NVIDIA Run:ai creates an authentication proxy in front of your Service. When the endpoint publishes a route, the proxy sits between the route and your Service:
 
-1. A request without a valid session or token is redirected to the NVIDIA Run:ai login page.
+1. A request without a valid session or token is redirected to the NVIDIA Run:ai login page. When `forceJsonResponse` is `true`, the proxy returns a JSON error instead of a redirect.
 2. A request with a signed-in session, or with a valid NVIDIA Run:ai access token in the `Authorization: Bearer` header, is checked against the policy.
 3. The policy lets the request through when it matches: any signed-in user, a listed user, or a member of a listed group.
 
-Without `authorization`, the route sends traffic straight to your Service and no proxy is created.
+Without `authorization`, no proxy is created, and a published route sends traffic straight to your Service.
 
 ## Step 3: Submitting a Workload with a Protected Endpoint
 
@@ -269,8 +269,8 @@ The following table shows how each type of caller reaches the endpoint:
 | --- | --- | --- |
 | Browser | Open `https://my-app.<YOUR-DOMAIN>/` and sign in to NVIDIA Run:ai. | Users that match the policy see the application. Other users are refused. |
 | Script or API client | `curl -H "Authorization: Bearer <TOKEN>" https://my-app.<YOUR-DOMAIN>/` | The request succeeds when the token's user matches the policy. |
-| No token | `curl -i https://my-app.<YOUR-DOMAIN>/` | The request is redirected to the NVIDIA Run:ai login page. |
+| No token | `curl -i https://my-app.<YOUR-DOMAIN>/` | The request is redirected to the NVIDIA Run:ai login page. With `forceJsonResponse` set to `true`, the proxy returns a JSON error instead. |
 
 ## Cleaning Up
 
-To remove the endpoint, delete the workload with the [Workloads v2](api:main-api:POST/api/v2/workloads) API.
+To remove the endpoint, delete the workload with the [Delete a Workload](api:main-api:DELETE/api/v2/workloads/{WorkloadV2Id}) API. Use the workload ID that the submit request in [Step 3](workload-endpoint-authorization.md#step-3-submitting-a-workload-with-a-protected-endpoint) returns in `metadata.id`.
