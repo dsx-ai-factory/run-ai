@@ -116,20 +116,16 @@ func migrateSchedulingTenant(ctx context.Context, db *gorm.DB, client summaryCli
 		}
 	}()
 
-	// Read v1 status first so a concurrent settings copy cannot leave us
-	// using the NOT NULL defaults from before it committed.
-	ready, err := database.MigrationCompleted(db, settingsVersion, &tenant)
-	if err != nil {
-		return err
+	// Activation must drain writes before resolving v1. Never
+	// replay a legacy settings copy against a newly configured pool.
+	if err = ensureSettings(ctx, db, settingsVersion, tenant); err != nil {
+		return fmt.Errorf("nodepool settings migration %s: %w", settingsVersion, err)
 	}
 	var pools []schedulingPool
 	if err = eligiblePools(db, tenant).
 		Select("id", cluster.QuotaColumn, cluster.CpuQuotaColumn, cluster.AdjustableWeightsColumn).
 		Order("id").Find(&pools).Error; err != nil {
 		return fmt.Errorf("list pools: %w", err)
-	}
-	if !ready && len(pools) > 0 {
-		return fmt.Errorf("nodepool settings migration %s is incomplete", settingsVersion)
 	}
 	ctx = context.WithValue(ctx, runaictx.CfTenantId, fmt.Sprint(tenant))
 	for i := range pools {
@@ -202,6 +198,8 @@ func reconcileFailure(db *gorm.DB, tenant int32, cause error) error {
 }
 
 func deriveScheduling(ctx context.Context, client summaryClient, pool *schedulingPool) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	summary, err := client.NodePoolSchedulingSummary(ctx, fmt.Sprint(pool.ID))
 	if err != nil {
 		return fmt.Errorf("scheduling summary: %w", err)

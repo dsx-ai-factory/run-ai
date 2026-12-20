@@ -175,6 +175,58 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = false, allow_adjustable_weights = true WHERE tenant_id IN (1, 2)").Error).To(Succeed())
 	})
 
+	It("limits the duration of Summary requests", func() {
+		Expect(run(summaryFunc(func(c context.Context, id string) (*api.NodePoolSchedulingSummary, error) {
+			deadline, ok := c.Deadline()
+			Expect(ok).To(BeTrue())
+			Expect(time.Until(deadline)).To(BeNumerically("<=", 30*time.Second))
+			return emptySummary(), nil
+		}))).To(Succeed())
+	})
+
+	It("leaves flags unchanged if no legacy setting exists", func() {
+		values, err := database.GetTenantSettingsMap(9999)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(values).To(BeEmpty())
+		Expect(database.ApplySettings(db, 1, values)).To(Succeed())
+		var count int64
+		Expect(db.Table("nodepools").Where("tenant_id=1 AND allow_adjustable_weights").Count(&count).Error).To(Succeed())
+		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
+	})
+
+	It("preserves current per-pool settings when only the old backend has stale keys", func() {
+		tenant := int32(1)
+		Expect(db.Exec(`INSERT INTO settings(id, tenant_id, key, updated_by_customer) VALUES
+            (gen_random_uuid(), '1', 'projectManualOverQuota', true),
+            (gen_random_uuid(), '1', 'cpuResourcesQuota', true)`).Error).To(Succeed())
+		Expect(ensureSettings(ctx, db, "v1-no-history", tenant)).To(Succeed())
+		Expect(database.MigrationCompleted(db, "v1-no-history", &tenant)).To(BeTrue())
+		var count int64
+		Expect(db.Table("nodepools").Where("tenant_id = 1 AND NOT allow_cpu_quota AND allow_adjustable_weights").Count(&count).Error).To(Succeed())
+		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
+	})
+
+	It("preserves the current CPU flag and applies explicit false for the remaining legacy key", func() {
+		Expect(db.Exec(`INSERT INTO settings(id, tenant_id, key, updated_by_customer)
+			VALUES (gen_random_uuid(), '1', 'cpuResourcesQuota', true)`).Error).To(Succeed())
+		Expect(migrateSystemSettingsNodepools(db, 1)).To(Succeed())
+		var count int64
+		Expect(db.Table("nodepools").Where("tenant_id = 1 AND NOT allow_cpu_quota AND NOT allow_adjustable_weights").Count(&count).Error).To(Succeed())
+		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
+	})
+
+	It("copies real legacy settings once when there is no v1 history", func() {
+		tenant := int32(1)
+		Expect(ensureSettings(ctx, db, "v1-first-copy", tenant)).To(Succeed())
+		var count int64
+		Expect(db.Table("nodepools").Where("tenant_id = 1 AND allow_cpu_quota AND NOT allow_adjustable_weights").Count(&count).Error).To(Succeed())
+		Expect(count).To(Equal(int64(database.TestNodepoolsCountPerTenant)))
+		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota=false WHERE tenant_id=1").Error).To(Succeed())
+		Expect(ensureSettings(ctx, db, "v1-first-copy", tenant)).To(Succeed())
+		Expect(db.Table("nodepools").Where("tenant_id=1 AND allow_cpu_quota").Count(&count).Error).To(Succeed())
+		Expect(count).To(BeZero())
+	})
+
 	It("reports cancellation without changing a completed tenant", func() {
 		tenant := int32(1)
 		Expect(database.SetMigrationStatus(db, schedulingVersion, &tenant, models.COMPLETED)).To(Succeed())
@@ -209,14 +261,11 @@ var _ = Describe("Scheduling migration", func() {
 		Expect(run(nil)).To(Succeed())
 	})
 
-	It("requires tenant settings completion before deriving flags, even with a global marker", func() {
+	It("accepts global v1 completion for tenants without individual history", func() {
 		tenant := int32(1)
 		Expect(database.SetMigrationStatus(db, conf.MigrationVersion, nil, models.COMPLETED)).To(Succeed())
 		Expect(db.Where("version = ? AND tenant_id = ?", conf.MigrationVersion, tenant).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
-		Expect(run(nil)).To(MatchError(ContainSubstring("settings migration v1 is incomplete")))
-		expectTenantFailed(1)
 		Expect(db.Exec("UPDATE nodepools SET allow_cpu_quota = ? WHERE tenant_id = ?", true, tenant).Error).To(Succeed())
-		Expect(database.SetMigrationStatus(db, conf.MigrationVersion, &tenant, models.COMPLETED)).To(Succeed())
 		client = func(_ context.Context, _ string) (*api.NodePoolSchedulingSummary, error) {
 			summary := emptySummary()
 			*summary.HasQuota = true
