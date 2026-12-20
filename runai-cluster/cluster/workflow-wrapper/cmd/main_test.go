@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,18 +156,28 @@ func TestRetriesInPlace(t *testing.T) {
 		result       string
 		runs         int
 		text         string
+		// message is the container's termination message, which Argo adds to the task's message.
+		message string
 	}{
 		{name: "runs the command again until it succeeds", retries: "2", succeedOnRun: 3, exitCode: 5, result: "0:COMPLETE", runs: 3, text: `level=INFO msg="running the command again" runai=true exitCode=5 retry=2 retries=2`},
-		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3, text: `level=WARN msg="the command ran out of retries" runai=true exitCode=5 retries=2`},
+		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3,
+			text: `level=WARN msg="the command ran out of retries" runai=true exitCode=5 retries=2`, message: "after 2 retries"},
+		{name: "fails the task once it runs out of its single retry", retries: "1", exitCode: 5, code: 5, result: "5:FAIL", runs: 2, message: "after 1 retry"},
 		{name: "fails the task without retries", retries: "0", exitCode: 5, code: 5, result: "5:FAIL", runs: 1},
 		{name: "doesn't run the command again on a failure", retries: "2", exitCode: 4, code: 4, result: "4:FAIL", runs: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			directory := t.TempDir()
 			runsFile := filepath.Join(t.TempDir(), "runs")
+			terminationLog := filepath.Join(t.TempDir(), "termination-log")
+			if err := os.WriteFile(terminationLog, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
 			script := fmt.Sprintf(`echo run >> "$1"; [ "$(wc -l < "$1")" -eq %d ] && exit 0; exit %d`, tc.succeedOnRun, tc.exitCode)
-			output, err := wrapperCommand("--exit-markers-dir", directory, "--reschedule", "5", "--retries", tc.retries,
-				"--", "/bin/sh", "-c", script, "sh", runsFile).CombinedOutput()
+			command := wrapperCommand("--exit-markers-dir", directory, "--reschedule", "5", "--retries", tc.retries,
+				"--", "/bin/sh", "-c", script, "sh", runsFile)
+			command.Env = append(command.Env, "RUNAI_WRAPPER_TEST_TERMINATION_LOG="+terminationLog)
+			output, err := command.CombinedOutput()
 			if code := exitCode(t, err); code != tc.code || !strings.Contains(string(output), tc.text) {
 				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
 			}
@@ -174,6 +185,45 @@ func TestRetriesInPlace(t *testing.T) {
 			runs, err := os.ReadFile(runsFile)
 			if err != nil || strings.Count(string(runs), "run\n") != tc.runs {
 				t.Fatalf("runs=%q, err=%v, want %d runs", runs, err, tc.runs)
+			}
+			if message, err := os.ReadFile(terminationLog); err != nil || string(message) != tc.message {
+				t.Fatalf("termination message=%q, err=%v, want %q", message, err, tc.message)
+			}
+		})
+	}
+}
+
+func TestAddTerminationMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// existing is the termination message that the command wrote.
+		existing string
+		missing  bool
+		want     string
+	}{
+		{name: "writes the message", want: "after 3 retries"},
+		{name: "adds the message after the command's own", existing: "disk full", want: "disk full; after 3 retries"},
+		{name: "skips a process without a termination message", missing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "termination-log")
+			if !tc.missing {
+				if err := os.WriteFile(path, []byte(tc.existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := addTerminationMessage(path, "after 3 retries"); err != nil {
+				t.Fatal(err)
+			}
+			message, err := os.ReadFile(path)
+			if tc.missing {
+				if !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("termination message=%q, err=%v, want no file", message, err)
+				}
+				return
+			}
+			if err != nil || string(message) != tc.want {
+				t.Fatalf("termination message=%q, err=%v, want %q", message, err, tc.want)
 			}
 		})
 	}
@@ -268,6 +318,7 @@ func TestWrapperProcess(t *testing.T) {
 	if os.Getenv("RUNAI_WRAPPER_TEST_PROCESS") != "1" {
 		t.Skip("runs main in a child process to check output and exit status")
 	}
+	terminationLogPath = os.Getenv("RUNAI_WRAPPER_TEST_TERMINATION_LOG")
 	for index, argument := range os.Args {
 		if argument == "--" {
 			os.Args = append(os.Args[:1], os.Args[index+1:]...)

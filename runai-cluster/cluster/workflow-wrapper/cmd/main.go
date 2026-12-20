@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -30,6 +31,10 @@ const (
 	exitCodeFile       = "exit-code"
 	dontRescheduleFile = "dont-reschedule"
 )
+
+// terminationLogPath is the container's termination message, which Argo adds to the message of a task that failed. The
+// tests change it, so that they don't write the termination message of the container that they run in.
+var terminationLogPath = "/dev/termination-log"
 
 // logger writes the wrapper's own lines to standard error, in the format of Argo's lines in the container's log, and
 // marks them with runai=true, as Argo marks its own lines with argo=true.
@@ -127,11 +132,46 @@ func (o *options) runWithRetries(command []string, signals chan os.Signal) (int,
 		if retry > o.retries {
 			if o.retries > 0 {
 				logger.Warn("the command ran out of retries", "exitCode", code, "retries", o.retries)
+				if err := addTerminationMessage(terminationLogPath, retriesMessage(o.retries)); err != nil {
+					logger.Warn("the retries are missing from the task's message", "error", err)
+				}
 			}
 			return code, actionFail, nil
 		}
 		logger.Info("running the command again", "exitCode", code, "retry", retry, "retries", o.retries)
 	}
+}
+
+// retriesMessage tells, in the task's message, that the command failed also on each of its retries.
+func retriesMessage(retries int) string {
+	if retries == 1 {
+		return "after 1 retry"
+	}
+	return fmt.Sprintf("after %d retries", retries)
+}
+
+// addTerminationMessage adds the message to the container's termination message, after the one that the command wrote,
+// if any. Argo adds the termination message to the task's message, as in "Error (exit code 5): after 3 retries". A
+// container without a termination message, or a process outside of a container, has no file to add to.
+func addTerminationMessage(path, message string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0) // #nosec G304 -- The path is the container's termination message.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open termination message %s: %w", path, err)
+	}
+	info, err := file.Stat()
+	if err == nil {
+		if info.Size() > 0 {
+			message = "; " + message
+		}
+		_, err = file.WriteString(message)
+	}
+	if err = errors.Join(err, file.Close()); err != nil {
+		return fmt.Errorf("add to termination message %s: %w", path, err)
+	}
+	return nil
 }
 
 // parseArgs returns the wrapper's options and the command that follows them, after an optional --.

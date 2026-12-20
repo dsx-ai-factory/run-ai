@@ -45,7 +45,9 @@ With `--retries <n>`, the wrapper retries the task itself, rather than Argo.
 On a `RESCHEDULE` exit code, it runs the application again in the same
 container, up to `<n>` times, and logs each run to standard error, in the
 format of Argo's lines in the container's log, marked with `runai=true`. Once it runs
-out of retries, the action is `FAIL`. A stop signal never runs the application
+out of retries, the action is `FAIL`, and the wrapper adds the number of retries
+to the container's termination message, which Argo adds to the task's message,
+as in `Error (exit code 5): after 3 retries`. A stop signal never runs the application
 again; it is still a `RESCHEDULE`, but the wrapper exits with 0 and writes
 `dont-reschedule` for every action, since Argo doesn't retry the task.
 It implements no synchronization barrier or S3 logic.
