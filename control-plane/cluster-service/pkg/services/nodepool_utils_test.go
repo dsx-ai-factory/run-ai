@@ -33,10 +33,7 @@ var _ = Describe("setSchedulingCapabilitiesOnCreateUpdate", func() {
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: enabled})).To(Succeed())
 	}
 
-	BeforeEach(func() {
-		previous := isEditableNodepoolCapabilitiesOn()
-		DeferCleanup(func() { setGate(previous) })
-	})
+	AfterEach(func() { setGate(false) })
 
 	It("applies the requested capabilities to a new nodepool while the gate is on", func() {
 		setGate(true)

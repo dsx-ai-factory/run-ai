@@ -49,9 +49,11 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 
 	BeforeAll(func() {
 		clusterId = uuid.New().String()
-		previous := runai_config.Get[*cluster_config.EditableNodepoolCapabilities]()
-		DeferCleanup(func() { Expect(runai_config.Set(previous)).To(Succeed()) })
 		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
+	})
+
+	AfterAll(func() {
+		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
 	})
 
 	useTenantSettings := func(cpuQuota, adjustableWeights bool) {
