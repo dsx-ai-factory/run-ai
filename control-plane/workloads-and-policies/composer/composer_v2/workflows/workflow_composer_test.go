@@ -450,6 +450,12 @@ var _ = Describe("workflow composer", func() {
 			"input-from-task-without-outputs",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
 		),
+		Entry("an input from a task other than the leader of a group, whose output is uploaded only after the group ends, "+
+			"while the input of the leader's output is valid",
+			"input-from-non-leader",
+			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[1]: reading the output of task 'monitor' is not supported yet, "+
+				"since it isn't the leader of group 'hil'",
+		),
 		Entry("a range of exit codes without its last code",
 			"exit-code-range-without-to",
 			"group 'prepare', task 'prepare': successExitCodes[0]: values for 'from' and 'to' must be provided",

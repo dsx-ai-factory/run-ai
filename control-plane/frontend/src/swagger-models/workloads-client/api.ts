@@ -20058,7 +20058,7 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again. Only these tasks can have a retry.
+ * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again.
  * @export
  * @interface TaskRetry
  */

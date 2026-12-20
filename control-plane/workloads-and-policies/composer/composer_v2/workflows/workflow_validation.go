@@ -432,6 +432,12 @@ func validateStorageInput(location, storage string, input *workloadsApi.Workflow
 		}
 		for refIndex := range task.StorageRef {
 			if task.StorageRef[refIndex].GetName() == storage && task.StorageRef[refIndex].Output.Get() != nil {
+				// Argo ends a group with a leader once the leader ends, and only then stops the group's other tasks and
+				// uploads their outputs, so the groups that depend on it could start before these outputs exist.
+				if followsLeader(inputGroup, task) {
+					return badRequest(fmt.Sprintf("%s: reading the output of task '%s' is not supported yet, since it isn't the leader "+
+						"of group '%s'", location, inputTask, inputGroupName))
+				}
 				return nil
 			}
 		}

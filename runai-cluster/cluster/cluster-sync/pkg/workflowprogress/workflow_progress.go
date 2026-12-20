@@ -358,8 +358,10 @@ func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 // setLeaderFollowerStatus sets the status of a task of a group with a leader other than the leader, which Argo runs as a
 // daemon. Argo ends a daemon as Succeeded only when it stops it, once the leader ended, and as Failed or Error when it
 // ends on its own, even when its command succeeded, or when its pod is deleted. Its status then comes from the action
-// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container.
+// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container. Without
+// the wrapper's report, Argo's message tells why the task ended.
 func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
+	_, _, reported := taskExit(node)
 	switch {
 	case node.Phase == workflow.NodeSucceeded:
 		// The command didn't end on its own, and Argo records no exit code of a daemon that it stopped.
@@ -367,7 +369,7 @@ func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
 	case node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError:
 	case entry.Action == exitActionComplete:
 		entry.Status, entry.Message = progressCompleted, ""
-	case entry.Action == exitActionReschedule:
+	case entry.Action == exitActionReschedule && reported:
 		entry.Message = msgPodDeleted
 	}
 }

@@ -192,6 +192,9 @@ func retryAttempts(nodes workflow.Nodes) (retried, last datastructs.Set[string])
 	return retried, last
 }
 
+// daemonTemplates returns the names of the templates that Argo runs as daemons: the templates of the tasks of a group
+// with a leader, other than the leader. Such a task runs until the leader ends, and then Argo stops it.
+// For example, if a group has tasks [a, b, c, d] and b is the leader, than [a, c, d] are the daemonTemplates
 func daemonTemplates(wf *workflow.Workflow) datastructs.Set[string] {
 	daemons := datastructs.NewSet[string]()
 	for i := range wf.Spec.Templates {
