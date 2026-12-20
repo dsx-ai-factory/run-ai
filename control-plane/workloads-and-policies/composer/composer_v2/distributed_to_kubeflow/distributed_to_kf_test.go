@@ -1196,6 +1196,30 @@ func composePyTorchAnnotationTestWorkload(workerSpec *workloadsApi.DistributedSp
 	return target, distComposer.Compose(context.Background(), workload, target)()
 }
 
+var _ = DescribeTable("PyTorch GPU requests on master and worker templates",
+	func(specJSON, requestKey, requestValue string) {
+		var workerSpec workloadsApi.DistributedSpecSpec
+		Expect(json.Unmarshal([]byte(specJSON), &workerSpec)).To(Succeed())
+
+		target, err := composePyTorchAnnotationTestWorkload(&workerSpec)
+		Expect(err).To(BeNil())
+
+		for role, annotations := range map[string]map[string]string{
+			"master": target.MasterSpec.Template.Annotations,
+			"worker": target.WorkerSpec.Template.Annotations,
+		} {
+			Expect(annotations).To(HaveKeyWithValue(requestKey, requestValue), role)
+			Expect(annotations).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, "2"), role)
+		}
+	},
+	Entry("memory per device",
+		`{"compute":{"gpuDevicesRequest":2,"gpuRequestType":"memory","gpuMemoryRequest":"9G"}}`,
+		composer.GpuMemoryAnnotation, "9000"),
+	Entry("portion per device",
+		`{"compute":{"gpuDevicesRequest":2,"gpuRequestType":"portion","gpuMemoryPortionRequest":0.7153}}`,
+		composer.GpuFractionAnnotation, "0.7153"),
+)
+
 var _ = Describe("distributed composer template variable expansion", func() {
 	It("expands RUNAI placeholders in command and args", func() {
 		framework := workloadsApi.DISTRIBUTEDFRAMEWORK_PY_TORCH

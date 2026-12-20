@@ -386,6 +386,25 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 			},
 		}),
 
+		Entry("NIM requests memory on two GPU devices", composerCase{
+			specFile: "nim_gpu_memory_two_devices",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.Annotations
+				Expect(ann).To(HaveKeyWithValue("nvidia.com/container.my-llm.gpu-memory.request", "9G"))
+				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, "2"))
+				Expect(ann).NotTo(HaveKey(composer.GpuFractionAnnotation))
+			},
+		}),
+
+		Entry("NIM requests a portion of two GPU devices", composerCase{
+			specFile: "nim_gpu_portion_two_devices",
+			assert: func(target *KnativeServiceTarget) {
+				ann := target.Service.Spec.Template.Annotations
+				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionAnnotation, "0.7153"))
+				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, "2"))
+			},
+		}),
+
 		// GPU memory limit paths: >= 3.0.0 emits the CUDA annotation
 		// nvidia.com/container.<workload-name>.gpu-memory.limit on the pod
 		// template; < 3.0.0 falls back to the legacy RUNAI_GPU_MEMORY_LIMIT
