@@ -290,6 +290,10 @@ const (
 	// MinVersionOfWorkflows is the first cluster release that can run workflows submitted through the workflows API.
 	MinVersionOfWorkflows
 
+	// MinVersionInferenceLatencyPercentiles is the first cluster release that records and exports
+	// runai_inference_latency_bucket_per_pod, from which inference latency percentiles are computed.
+	MinVersionInferenceLatencyPercentiles
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -377,6 +381,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
 	MinVersionWorkloadUpdateResults:                     "3.1.0",
 	MinVersionOfWorkflows:                               "3.1.0",
+	MinVersionInferenceLatencyPercentiles:               "3.2.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.

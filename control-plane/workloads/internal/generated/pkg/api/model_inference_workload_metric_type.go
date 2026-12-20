@@ -24,25 +24,28 @@ var dummyInferenceWorkloadMetricType = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// InferenceWorkloadMetricType : Specify which data to request.
+// InferenceWorkloadMetricType : Specify which data to request.  - `THROUGHPUT` - Requests per second. - `LATENCY` - Average request latency in milliseconds. - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.
 type InferenceWorkloadMetricType string
 
 // List of InferenceWorkloadMetricType
 const (
-	INFERENCEWORKLOADMETRICTYPE_THROUGHPUT InferenceWorkloadMetricType = "THROUGHPUT"
-	INFERENCEWORKLOADMETRICTYPE_LATENCY    InferenceWorkloadMetricType = "LATENCY"
+	INFERENCEWORKLOADMETRICTYPE_THROUGHPUT          InferenceWorkloadMetricType = "THROUGHPUT"
+	INFERENCEWORKLOADMETRICTYPE_LATENCY             InferenceWorkloadMetricType = "LATENCY"
+	INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES InferenceWorkloadMetricType = "LATENCY_PERCENTILES"
 )
 
 // AllowedInferenceWorkloadMetricTypeEnumValues is all the allowed values of InferenceWorkloadMetricType enum
 var AllowedInferenceWorkloadMetricTypeEnumValues = []InferenceWorkloadMetricType{
 	"THROUGHPUT",
 	"LATENCY",
+	"LATENCY_PERCENTILES",
 }
 
 // validInferenceWorkloadMetricTypeEnumValue provides a map of InferenceWorkloadMetricTypes for fast verification of use input
 var validInferenceWorkloadMetricTypeEnumValues = map[InferenceWorkloadMetricType]struct{}{
-	"THROUGHPUT": {},
-	"LATENCY":    {},
+	"THROUGHPUT":          {},
+	"LATENCY":             {},
+	"LATENCY_PERCENTILES": {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

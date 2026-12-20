@@ -358,3 +358,24 @@ var _ = Describe("histogram bucket ordering", func() {
 		Expect(csv[2][1:]).To(Equal([]string{"0", "1", "", "6"}))
 	})
 })
+
+var _ = Describe("inference latency percentiles", func() {
+	It("queries the metrics-service percentile keys for workloads and pods", func() {
+		Expect(runaimetrics.RunaiInferenceLatencyBucketPercentilePerWorkloadMetric{}.GetName()).
+			To(Equal("runai_inference_latency_bucket_percentile_per_workload"))
+		Expect(runaimetrics.RunaiInferenceLatencyBucketPercentilePerPodMetric{}.GetName()).
+			To(Equal("runai_inference_latency_bucket_percentile_per_pod"))
+	})
+
+	It("is parsed as a percentile histogram for both the workload and the pod enum", func() {
+		Expect(getHistogramMetricKind(string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES))).To(Equal(histogramMetricPercentiles))
+		Expect(getHistogramMetricKind(string(api.INFERENCEPODMETRICTYPE_LATENCY_PERCENTILES))).To(Equal(histogramMetricPercentiles))
+		Expect(getHistogramMetricKind(string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY))).To(Equal(histogramMetricNone))
+	})
+
+	It("gates only the percentiles on the cluster version", func() {
+		Expect(supportedInferenceMetricsVersion).To(Equal(map[string]int{
+			"LATENCY_PERCENTILES": checker.MinVersionInferenceLatencyPercentiles,
+		}))
+	})
+})

@@ -10179,14 +10179,15 @@ export interface InferenceFieldsRules {
     'servingConfiguration'?: ServingConfigurationRules | null;
 }
 /**
- * Specifies what data to request.
+ * Specifies what data to request.  - `THROUGHPUT` - Requests per second. - `LATENCY` - Average request latency in milliseconds. - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later. 
  * @export
  * @enum {string}
  */
 
 export const InferencePodMetricType = {
     Throughput: 'THROUGHPUT',
-    Latency: 'LATENCY'
+    Latency: 'LATENCY',
+    LatencyPercentiles: 'LATENCY_PERCENTILES'
 } as const;
 
 export type InferencePodMetricType = typeof InferencePodMetricType[keyof typeof InferencePodMetricType];
@@ -11564,14 +11565,15 @@ export interface InferenceUpdateSpecSpecAllOf {
     'workingDir'?: string | null;
 }
 /**
- * Specify which data to request.
+ * Specify which data to request.  - `THROUGHPUT` - Requests per second. - `LATENCY` - Average request latency in milliseconds. - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later. 
  * @export
  * @enum {string}
  */
 
 export const InferenceWorkloadMetricType = {
     Throughput: 'THROUGHPUT',
-    Latency: 'LATENCY'
+    Latency: 'LATENCY',
+    LatencyPercentiles: 'LATENCY_PERCENTILES'
 } as const;
 
 export type InferenceWorkloadMetricType = typeof InferenceWorkloadMetricType[keyof typeof InferenceWorkloadMetricType];
@@ -32415,7 +32417,7 @@ export const InferencesApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getInferenceWorkloadMetrics(workloadId: string, metricType: Array<InferenceWorkloadMetricType>, start: string, end: string, numberOfSamples?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MetricsResponse>> {
+        async getInferenceWorkloadMetrics(workloadId: string, metricType: Array<InferenceWorkloadMetricType>, start: string, end: string, numberOfSamples?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MetricsCompositeResponse>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getInferenceWorkloadMetrics(workloadId, metricType, start, end, numberOfSamples, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
@@ -32431,7 +32433,7 @@ export const InferencesApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getInferenceWorkloadPodMetrics(workloadId: string, podId: string, metricType: Array<InferencePodMetricType>, start: string, end: string, numberOfSamples?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MetricsResponse>> {
+        async getInferenceWorkloadPodMetrics(workloadId: string, podId: string, metricType: Array<InferencePodMetricType>, start: string, end: string, numberOfSamples?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MetricsCompositeResponse>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getInferenceWorkloadPodMetrics(workloadId, podId, metricType, start, end, numberOfSamples, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
@@ -32548,7 +32550,7 @@ export const InferencesApiFactory = function (configuration?: Configuration, bas
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getInferenceWorkloadMetrics(workloadId: string, metricType: Array<InferenceWorkloadMetricType>, start: string, end: string, numberOfSamples?: number, options?: any): AxiosPromise<MetricsResponse> {
+        getInferenceWorkloadMetrics(workloadId: string, metricType: Array<InferenceWorkloadMetricType>, start: string, end: string, numberOfSamples?: number, options?: any): AxiosPromise<MetricsCompositeResponse> {
             return localVarFp.getInferenceWorkloadMetrics(workloadId, metricType, start, end, numberOfSamples, options).then((request) => request(axios, basePath));
         },
         /**
@@ -32563,7 +32565,7 @@ export const InferencesApiFactory = function (configuration?: Configuration, bas
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getInferenceWorkloadPodMetrics(workloadId: string, podId: string, metricType: Array<InferencePodMetricType>, start: string, end: string, numberOfSamples?: number, options?: any): AxiosPromise<MetricsResponse> {
+        getInferenceWorkloadPodMetrics(workloadId: string, podId: string, metricType: Array<InferencePodMetricType>, start: string, end: string, numberOfSamples?: number, options?: any): AxiosPromise<MetricsCompositeResponse> {
             return localVarFp.getInferenceWorkloadPodMetrics(workloadId, podId, metricType, start, end, numberOfSamples, options).then((request) => request(axios, basePath));
         },
         /**

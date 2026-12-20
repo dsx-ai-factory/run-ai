@@ -97,8 +97,8 @@ type InferencesAPI interface {
 	GetInferenceWorkloadMetrics(ctx context.Context, workloadId string) ApiGetInferenceWorkloadMetricsRequest
 
 	// GetInferenceWorkloadMetricsExecute executes the request
-	//  @return MetricsResponse
-	GetInferenceWorkloadMetricsExecute(r ApiGetInferenceWorkloadMetricsRequest) (*MetricsResponse, *http.Response, error)
+	//  @return MetricsCompositeResponse
+	GetInferenceWorkloadMetricsExecute(r ApiGetInferenceWorkloadMetricsRequest) (*MetricsCompositeResponse, *http.Response, error)
 
 	/*
 		GetInferenceWorkloadPodMetrics Get inference pod's metrics data.
@@ -113,8 +113,8 @@ type InferencesAPI interface {
 	GetInferenceWorkloadPodMetrics(ctx context.Context, workloadId string, podId string) ApiGetInferenceWorkloadPodMetricsRequest
 
 	// GetInferenceWorkloadPodMetricsExecute executes the request
-	//  @return MetricsResponse
-	GetInferenceWorkloadPodMetricsExecute(r ApiGetInferenceWorkloadPodMetricsRequest) (*MetricsResponse, *http.Response, error)
+	//  @return MetricsCompositeResponse
+	GetInferenceWorkloadPodMetricsExecute(r ApiGetInferenceWorkloadPodMetricsRequest) (*MetricsCompositeResponse, *http.Response, error)
 
 	/*
 		GetNimCatalog Search NGC Catalog Resources
@@ -817,7 +817,7 @@ func (r ApiGetInferenceWorkloadMetricsRequest) NumberOfSamples(numberOfSamples i
 	return r
 }
 
-func (r ApiGetInferenceWorkloadMetricsRequest) Execute() (*MetricsResponse, *http.Response, error) {
+func (r ApiGetInferenceWorkloadMetricsRequest) Execute() (*MetricsCompositeResponse, *http.Response, error) {
 	return r.ApiService.GetInferenceWorkloadMetricsExecute(r)
 }
 
@@ -839,14 +839,14 @@ func (a *InferencesAPIService) GetInferenceWorkloadMetrics(ctx context.Context, 
 }
 
 // Execute executes the request
-//  @return MetricsResponse
+//  @return MetricsCompositeResponse
 ///////// RUNAI (remove isResponseFile filter on pointer)//////////
-func (a *InferencesAPIService) GetInferenceWorkloadMetricsExecute(r ApiGetInferenceWorkloadMetricsRequest) (*MetricsResponse, *http.Response, error) {
+func (a *InferencesAPIService) GetInferenceWorkloadMetricsExecute(r ApiGetInferenceWorkloadMetricsRequest) (*MetricsCompositeResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
 		localVarPostBody    interface{}
 		formFiles           []formFile
-		localVarReturnValue *MetricsResponse
+		localVarReturnValue *MetricsCompositeResponse
 	)
 	///////////////////////////
 
@@ -1040,7 +1040,7 @@ func (r ApiGetInferenceWorkloadPodMetricsRequest) NumberOfSamples(numberOfSample
 	return r
 }
 
-func (r ApiGetInferenceWorkloadPodMetricsRequest) Execute() (*MetricsResponse, *http.Response, error) {
+func (r ApiGetInferenceWorkloadPodMetricsRequest) Execute() (*MetricsCompositeResponse, *http.Response, error) {
 	return r.ApiService.GetInferenceWorkloadPodMetricsExecute(r)
 }
 
@@ -1064,14 +1064,14 @@ func (a *InferencesAPIService) GetInferenceWorkloadPodMetrics(ctx context.Contex
 }
 
 // Execute executes the request
-//  @return MetricsResponse
+//  @return MetricsCompositeResponse
 ///////// RUNAI (remove isResponseFile filter on pointer)//////////
-func (a *InferencesAPIService) GetInferenceWorkloadPodMetricsExecute(r ApiGetInferenceWorkloadPodMetricsRequest) (*MetricsResponse, *http.Response, error) {
+func (a *InferencesAPIService) GetInferenceWorkloadPodMetricsExecute(r ApiGetInferenceWorkloadPodMetricsRequest) (*MetricsCompositeResponse, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodGet
 		localVarPostBody    interface{}
 		formFiles           []formFile
-		localVarReturnValue *MetricsResponse
+		localVarReturnValue *MetricsCompositeResponse
 	)
 	///////////////////////////
 

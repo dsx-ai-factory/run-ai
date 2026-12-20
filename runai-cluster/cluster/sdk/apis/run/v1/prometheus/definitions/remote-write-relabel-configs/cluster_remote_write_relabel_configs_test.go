@@ -50,3 +50,20 @@ func TestPreemptedPodsRemoteWriteAllowlist(t *testing.T) {
 		t.Errorf("generated relabel regex does not match %q", "runai_total_preemption_attempts;runai")
 	}
 }
+
+func TestInferenceLatencyBucketRemoteWriteAllowlist(t *testing.T) {
+	configs := &ClusterRemoteWriteRelabelConfigs{}
+	re := regexp.MustCompile("^(?:" + configs.getRelabelConfigRegex() + ")$")
+	for _, test := range []struct {
+		metricNamespace string
+		wantMatch       bool
+	}{
+		{metricNamespace: "runai_inference_latency_bucket_per_pod;runai-project", wantMatch: true},
+		{metricNamespace: "kn_serving_invocation_duration_seconds_bucket;runai-project", wantMatch: false},
+		{metricNamespace: "runai_kn_serving_invocation_duration_seconds_bucket;runai-project", wantMatch: false},
+	} {
+		if got := re.MatchString(test.metricNamespace); got != test.wantMatch {
+			t.Errorf("generated relabel regex match for %q = %t, want %t", test.metricNamespace, got, test.wantMatch)
+		}
+	}
+}

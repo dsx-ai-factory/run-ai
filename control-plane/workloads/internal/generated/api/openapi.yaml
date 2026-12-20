@@ -6676,14 +6676,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
             text/csv: {}
           description: Executed successfully.
         "207":
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
           description: Partial success.
         "400":
           content:
@@ -6824,14 +6824,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
             text/csv: {}
           description: Executed successfully.
         "207":
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
           description: Partial success.
         "400":
           content:
@@ -25857,14 +25857,6 @@ components:
       - NVLINK_BANDWIDTH_TOTAL_PER_GPU
       type: string
     MeasurementResponse:
-      example:
-        values:
-        - value: "85"
-          timestamp: 2000-01-23T04:56:07.000+00:00
-        - value: "85"
-          timestamp: 2000-01-23T04:56:07.000+00:00
-        type: ALLOCATED_GPU
-        labels: "{'gpu': '3'}"
       properties:
         type:
           description: specifies what data returned
@@ -54853,41 +54845,28 @@ components:
             key: key
           gpuType: NVIDIA-H100-80GB-HBM3
     InferenceWorkloadMetricType:
-      description: Specify which data to request.
+      description: |
+        Specify which data to request.
+
+        - `THROUGHPUT` - Requests per second.
+        - `LATENCY` - Average request latency in milliseconds.
+        - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.
       enum:
       - THROUGHPUT
       - LATENCY
+      - LATENCY_PERCENTILES
       type: string
-    MetricsResponse:
-      example:
-        measurements:
-        - values:
-          - value: "85"
-            timestamp: 2000-01-23T04:56:07.000+00:00
-          - value: "85"
-            timestamp: 2000-01-23T04:56:07.000+00:00
-          type: ALLOCATED_GPU
-          labels: "{'gpu': '3'}"
-        - values:
-          - value: "85"
-            timestamp: 2000-01-23T04:56:07.000+00:00
-          - value: "85"
-            timestamp: 2000-01-23T04:56:07.000+00:00
-          type: ALLOCATED_GPU
-          labels: "{'gpu': '3'}"
-      properties:
-        measurements:
-          items:
-            $ref: '#/components/schemas/MeasurementResponse'
-          type: array
-      required:
-      - measurements
-      type: object
     InferencePodMetricType:
-      description: Specifies what data to request.
+      description: |
+        Specifies what data to request.
+
+        - `THROUGHPUT` - Requests per second.
+        - `LATENCY` - Average request latency in milliseconds.
+        - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.
       enum:
       - THROUGHPUT
       - LATENCY
+      - LATENCY_PERCENTILES
       type: string
     Revision:
       example:
@@ -148933,6 +148912,15 @@ components:
       items:
         $ref: '#/components/schemas/BasePriority'
       type: array
+    MetricsResponse:
+      properties:
+        measurements:
+          items:
+            $ref: '#/components/schemas/MeasurementResponse'
+          type: array
+      required:
+      - measurements
+      type: object
     EnablePoliciesSetting:
       properties:
         enabled:
@@ -152829,9 +152817,6 @@ components:
       - value
       type: object
     MeasurementResponse_values_inner:
-      example:
-        value: "85"
-        timestamp: 2000-01-23T04:56:07.000+00:00
       properties:
         value:
           example: "85"

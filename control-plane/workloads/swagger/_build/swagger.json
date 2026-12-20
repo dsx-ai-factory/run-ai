@@ -4323,7 +4323,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MetricsResponse"
+                  "$ref": "#/components/schemas/MetricsCompositeResponse"
                 }
               },
               "text/csv": {}
@@ -4334,7 +4334,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MetricsResponse"
+                  "$ref": "#/components/schemas/MetricsCompositeResponse"
                 }
               }
             }
@@ -4403,7 +4403,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MetricsResponse"
+                  "$ref": "#/components/schemas/MetricsCompositeResponse"
                 }
               },
               "text/csv": {}
@@ -4414,7 +4414,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MetricsResponse"
+                  "$ref": "#/components/schemas/MetricsCompositeResponse"
                 }
               }
             }
@@ -19492,32 +19492,20 @@
       },
       "InferenceWorkloadMetricType": {
         "type": "string",
-        "description": "Specify which data to request.",
+        "description": "Specify which data to request.\n\n- `THROUGHPUT` - Requests per second.\n- `LATENCY` - Average request latency in milliseconds.\n- `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.\n",
         "enum": [
           "THROUGHPUT",
-          "LATENCY"
+          "LATENCY",
+          "LATENCY_PERCENTILES"
         ]
-      },
-      "MetricsResponse": {
-        "type": "object",
-        "required": [
-          "measurements"
-        ],
-        "properties": {
-          "measurements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MeasurementResponse"
-            }
-          }
-        }
       },
       "InferencePodMetricType": {
         "type": "string",
-        "description": "Specifies what data to request.",
+        "description": "Specifies what data to request.\n\n- `THROUGHPUT` - Requests per second.\n- `LATENCY` - Average request latency in milliseconds.\n- `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.\n",
         "enum": [
           "THROUGHPUT",
-          "LATENCY"
+          "LATENCY",
+          "LATENCY_PERCENTILES"
         ]
       },
       "Revision": {
@@ -27734,6 +27722,20 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/BasePriority"
+        }
+      },
+      "MetricsResponse": {
+        "type": "object",
+        "required": [
+          "measurements"
+        ],
+        "properties": {
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasurementResponse"
+            }
+          }
         }
       },
       "EnablePoliciesSetting": {

@@ -19755,14 +19755,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
             text/csv: {}
         '207':
           description: Partial success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '401':
@@ -19804,14 +19804,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
             text/csv: {}
         '207':
           description: Partial success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MetricsResponse'
+                $ref: '#/components/schemas/MetricsCompositeResponse'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '401':
@@ -54903,16 +54903,38 @@ components:
         - $ref: '#/components/schemas/InferenceUpdateSpec'
     InferenceWorkloadMetricType:
       type: string
-      description: Specify which data to request.
+      description: >
+        Specify which data to request.
+
+
+        - `THROUGHPUT` - Requests per second.
+
+        - `LATENCY` - Average request latency in milliseconds.
+
+        - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency
+        in milliseconds over a 5-minute window, returned in `histogram`.
+        Requires cluster version 3.2 or later.
       enum:
         - THROUGHPUT
         - LATENCY
+        - LATENCY_PERCENTILES
     InferencePodMetricType:
       type: string
-      description: Specifies what data to request.
+      description: >
+        Specifies what data to request.
+
+
+        - `THROUGHPUT` - Requests per second.
+
+        - `LATENCY` - Average request latency in milliseconds.
+
+        - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency
+        in milliseconds over a 5-minute window, returned in `histogram`.
+        Requires cluster version 3.2 or later.
       enum:
         - THROUGHPUT
         - LATENCY
+        - LATENCY_PERCENTILES
     Revision:
       type: object
       required:

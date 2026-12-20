@@ -1333,6 +1333,17 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 				Record: "runai_inference_latency_per_pod",
 				Expr:   intstr.FromString(`(label_replace(sum without(http_response_status_code) (rate(runai_kn_serving_invocation_duration_seconds_sum[2m])) / (sum without(http_response_status_code) (rate(runai_kn_serving_invocation_duration_seconds_count[2m])) > 0) * 1000, "pod_namespace", "$1", "namespace_name", "(.*)") or on(namespace_name, pod_name) label_replace(rate(revision_app_request_latencies_sum[2m]) / (rate(revision_app_request_latencies_count[2m]) > 0), "pod_namespace", "$1", "namespace_name", "(.*)")) * on(pod_namespace, pod_name) group_left(department, namespace, node, nodepool, pod_uuid, workload_id, workload_name, workload_type) runai_pod_info_enriched_nodepool_unique`),
 			},
+			{
+				// One cumulative histogram per pod with le in milliseconds, like runai_inference_latency_per_pod;
+				// the control plane computes percentiles from it. Status codes are summed away to keep one
+				// series per bucket. Knative 1.19+ buckets are in seconds and their le is rewritten to
+				// milliseconds; revision_app_request_latencies_bucket (milliseconds) remains the fallback.
+				Record: "runai_inference_latency_bucket_per_pod",
+				Expr: intstr.FromString(fmt.Sprintf(`(%s or on(pod_namespace, pod_name) %s) * on(pod_namespace, pod_name) group_left(department, namespace, node, nodepool, pod_uuid, workload_id, workload_name, workload_type) runai_pod_info_enriched_nodepool_unique`,
+					secondsToMillisecondsLe(`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(kn_serving_invocation_duration_seconds_bucket * on(instance) group_left(k8s_namespace_name, k8s_pod_name) target_info, "pod_namespace", "$1", "k8s_namespace_name", "(.*)"), "pod_name", "$1", "k8s_pod_name", "(.*)"))`),
+					`sum by (pod_namespace, pod_name, le) (label_replace(revision_app_request_latencies_bucket, "pod_namespace", "$1", "namespace_name", "(.*)"))`,
+				)),
+			},
 		},
 	}
 
@@ -1888,6 +1899,25 @@ func vllmJoinPodInfo(expr string, podInfoMetric string) string {
 		podLabelsWithoutPodKeys,
 		podInfoMetric,
 	)
+}
+
+// secondsToMillisecondsLe rewrites the le label of a histogram in seconds to milliseconds.
+// PromQL cannot multiply a label value, so the decimal point is moved three places:
+// "10" -> "10000", "2.5" -> "2500", "0.05" -> "50", "0.005" -> "5", "0.0005" -> "0.5".
+// Each value matches at most one of the first four rewrites; the last one drops leading zeros.
+// "+Inf" matches none of them.
+func secondsToMillisecondsLe(expr string) string {
+	for _, rewrite := range []struct{ replacement, regex string }{
+		{"${1}000", "([0-9]+)"},
+		{"${1}${2}00", "([0-9]+)[.]([0-9])"},
+		{"${1}${2}0", "([0-9]+)[.]([0-9]{2})"},
+		{"${1}${2}", "([0-9]+)[.]([0-9]{3})"},
+		{"${1}${2}.${3}", "([0-9]+)[.]([0-9]{3})([0-9]+)"},
+		{"${1}", "0+([0-9].*)"},
+	} {
+		expr = fmt.Sprintf(`label_replace(%s, "le", "%s", "le", "%s")`, expr, rewrite.replacement, rewrite.regex)
+	}
+	return expr
 }
 
 func getOomKillerMetric(metricName string, labels string) string {

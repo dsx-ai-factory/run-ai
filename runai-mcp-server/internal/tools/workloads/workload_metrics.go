@@ -278,7 +278,7 @@ func fetchInferenceWorkloadMetrics(ctx context.Context, client *runaiclient.Clie
 	if resp == nil {
 		return metricFetchResult{err: fmt.Errorf("get inference workload metrics %q returned an empty response: %w", workloadID, runaimcp.ErrUpstream)}
 	}
-	return mapMeasurementFetchResult(resp, httpResp)
+	return mapMetricFetchResult(resp, httpResp)
 }
 
 func isOptionalMetricsValidationFailure(resp *http.Response) bool {
@@ -293,13 +293,6 @@ func mapMetricFetchResult(resp *workloads.MetricsCompositeResponse, httpResp *ht
 		return metricFetchResult{err: fmt.Errorf("empty metrics response: %w", runaimcp.ErrUpstream)}
 	}
 	return mapMetricResponseParts(resp.Measurements, resp.Histogram, httpResp)
-}
-
-func mapMeasurementFetchResult(resp *workloads.MetricsResponse, httpResp *http.Response) metricFetchResult {
-	if resp == nil {
-		return metricFetchResult{err: fmt.Errorf("empty metrics response: %w", runaimcp.ErrUpstream)}
-	}
-	return mapMetricResponseParts(resp.Measurements, nil, httpResp)
 }
 
 func mapMetricResponseParts(src []workloads.MeasurementResponse, histograms []workloads.HistogramSeries, httpResp *http.Response) metricFetchResult {

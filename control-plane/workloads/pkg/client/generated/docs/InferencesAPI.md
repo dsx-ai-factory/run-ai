@@ -293,7 +293,7 @@ Name | Type | Description  | Notes
 
 ## GetInferenceWorkloadMetrics
 
-> MetricsResponse GetInferenceWorkloadMetrics(ctx, workloadId).MetricType(metricType).Start(start).End(end).NumberOfSamples(numberOfSamples).Execute()
+> MetricsCompositeResponse GetInferenceWorkloadMetrics(ctx, workloadId).MetricType(metricType).Start(start).End(end).NumberOfSamples(numberOfSamples).Execute()
 
 Get inference metrics data.
 
@@ -326,7 +326,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error when calling `InferencesAPI.GetInferenceWorkloadMetrics``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `GetInferenceWorkloadMetrics`: MetricsResponse
+	// response from `GetInferenceWorkloadMetrics`: MetricsCompositeResponse
 	fmt.Fprintf(os.Stdout, "Response from `InferencesAPI.GetInferenceWorkloadMetrics`: %v\n", resp)
 }
 ```
@@ -354,7 +354,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**MetricsResponse**](MetricsResponse.md)
+[**MetricsCompositeResponse**](MetricsCompositeResponse.md)
 
 ### Authorization
 
@@ -372,7 +372,7 @@ Name | Type | Description  | Notes
 
 ## GetInferenceWorkloadPodMetrics
 
-> MetricsResponse GetInferenceWorkloadPodMetrics(ctx, workloadId, podId).MetricType(metricType).Start(start).End(end).NumberOfSamples(numberOfSamples).Execute()
+> MetricsCompositeResponse GetInferenceWorkloadPodMetrics(ctx, workloadId, podId).MetricType(metricType).Start(start).End(end).NumberOfSamples(numberOfSamples).Execute()
 
 Get inference pod's metrics data.
 
@@ -406,7 +406,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error when calling `InferencesAPI.GetInferenceWorkloadPodMetrics``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
 	}
-	// response from `GetInferenceWorkloadPodMetrics`: MetricsResponse
+	// response from `GetInferenceWorkloadPodMetrics`: MetricsCompositeResponse
 	fmt.Fprintf(os.Stdout, "Response from `InferencesAPI.GetInferenceWorkloadPodMetrics`: %v\n", resp)
 }
 ```
@@ -436,7 +436,7 @@ Name | Type | Description  | Notes
 
 ### Return type
 
-[**MetricsResponse**](MetricsResponse.md)
+[**MetricsCompositeResponse**](MetricsCompositeResponse.md)
 
 ### Authorization
 
