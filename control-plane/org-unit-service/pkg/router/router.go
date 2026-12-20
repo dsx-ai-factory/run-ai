@@ -6,12 +6,8 @@
 package router
 
 import (
-	"net/http"
-	"strings"
-
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	cluster_service_client "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/services/departments"
@@ -80,40 +76,10 @@ func CreateRouter(
 		router.Use(runaimetrics.HttpMiddleware)
 		router.Use(logginghttp.HttpMiddleware)
 		router.Use(middlewares.PreserveJwtToken)
-		router.Use(GuardSchedulingWrites)
 		api.AddRoutes(router, DepartmentApiController, ProjectApiController, NodeTypeApiController,
 			OrgUnitApiController, notificationsApiController, ReportsApiController,
 			DepartmentV1ApiController, ProjectV1ApiController, SettingsApiController)
 	})
 
 	return router
-}
-
-// GuardSchedulingWrites lets Summary and simulation requests proceed during a migration.
-func GuardSchedulingWrites(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-		default:
-			next.ServeHTTP(w, r)
-			return
-		}
-		path := r.URL.Path
-		if (r.Method == http.MethodPost && strings.HasSuffix(path, "/fair-share-simulation")) || strings.HasPrefix(path, "/api/v1/org-unit/reports") || path == "/api/v1/org-unit/node-type" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		tenant, err := services.ParseTenantId(r.Context())
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		ctx, release, err := scheduling.Default.Begin(r.Context(), *tenant)
-		if err != nil {
-			http.Error(w, "Node pool scheduling temporarily unavailable, retry later", http.StatusServiceUnavailable)
-			return
-		}
-		defer release()
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
 }

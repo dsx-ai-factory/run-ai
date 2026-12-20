@@ -11,6 +11,7 @@ import (
 )
 
 type ConfigData struct {
+	OrgUnitSchema       string   `mapstructure:"org_unit_db_schema"`
 	OrgUnitServiceURL   string   `mapstructure:"org_unit_service_url"`
 	SchemaSource        string   `mapstructure:"db_schema_source_backend"`
 	SchemaTarget        string   `mapstructure:"db_schema_target"`
@@ -21,6 +22,7 @@ type ConfigData struct {
 }
 
 func (c *ConfigData) SetDefaults() {
+	c.OrgUnitSchema = "org_unit_service"
 	c.SchemaSource = "backend"
 	c.SchemaTarget = "cluster_service"
 	c.MigrationVersion = "v1"

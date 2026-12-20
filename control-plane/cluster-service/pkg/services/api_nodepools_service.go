@@ -142,11 +142,10 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	_, err = ValidatePermittedScope(ctx, tenantId, fields.ClusterId)
 	if err != nil {
@@ -237,11 +236,10 @@ func (s *NodePoolsApiService) DeleteNodepool(ctx context.Context, nodepoolId str
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepool, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -486,11 +484,10 @@ func (s *NodePoolsApiService) PatchNodepool(ctx context.Context, nodepoolId stri
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -550,11 +547,10 @@ func (s *NodePoolsApiService) SyncNodepoolsStatus(ctx context.Context, clusterId
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepoolsForSync := parseNodepoolsForSync(request)
 
@@ -615,11 +611,10 @@ func (s *NodePoolsApiService) UpdateNodepool(ctx context.Context, nodepoolId str
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepoolModel, dbErr := s.nodepoolDao.GetNodepoolById(ctx, tenantId, nodepoolId)
 	if dbErr != nil {
@@ -719,11 +714,10 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepoolModel := models.Nodepool{
 		Common: models.Common{
@@ -774,11 +768,10 @@ func (s *NodePoolsApiService) deleteClusterNodepools(ctx context.Context, cluste
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	dbErr := s.nodepoolDao.DeleteClusterNodepools(ctx, tenantId, subjectId, clusterNotification.Id)
 	if dbErr != nil {
@@ -1276,11 +1269,10 @@ func (s *NodePoolsApiService) LegacyUpdateNodepoolStatus(ctx context.Context, cl
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	phase := api.NodepoolPhase(req.Status)
 	var phaseMsg *string
@@ -1322,11 +1314,10 @@ func (s *NodePoolsApiService) LegacySyncNodepools(ctx context.Context, clusterId
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	nodepoolsForSync := make([]models.Nodepool, 0, len(reqs))
 	for _, req := range reqs {
@@ -1426,11 +1417,14 @@ func nodepoolDaoToLegacyApi(nodepool models.Nodepool) api.LegacyNodePool {
 	}
 }
 
-func guardSchedulingWrite(ctx context.Context, tenant string) (context.Context, func(), *api.Error) {
-	ctx, release, err := scheduling.Default.Begin(ctx, tenant)
+func guardSchedulingWrite(ctx context.Context, tenant string) (context.Context, *api.Error) {
+	ctx, err := dao.CheckSchedulingWrite(ctx, tenant)
+	if errors.Is(err, scheduling.ErrMigrating) {
+		return ctx, api.NewError(http.StatusServiceUnavailable, err.Error(), nil)
+	}
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Scheduling write guard for tenant %s: %v", tenant, err)
-		return ctx, release, api.NewError(http.StatusServiceUnavailable, "Node pool scheduling temporarily unavailable, retry later", nil)
+		return ctx, api.NewError(http.StatusInternalServerError, "Failed to read node pool scheduling status", nil)
 	}
-	return ctx, release, nil
+	return ctx, nil
 }

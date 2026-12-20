@@ -411,22 +411,18 @@ var _ = Describe("Scheduling migration", func() {
 	})
 
 	It("excludes writes from the org unit service while Summary is read and releases the lock on failure", func() {
-		sqlDB, err := runaidb.DB().Actual().DB()
-		Expect(err).NotTo(HaveOccurred())
-		guard := scheduling.NewOrgUnitGuard(sqlDB)
+		tryWrite := func(tenant string) bool {
+			var acquired bool
+			Expect(runaidb.DB().Actual().Raw("SELECT pg_try_advisory_xact_lock_shared(hashtext(?), hashtext(?))", scheduling.WriteLock, tenant).Scan(&acquired).Error).To(Succeed())
+			return acquired
+		}
 		client = func(context.Context, string) (*api.NodePoolSchedulingSummary, error) {
-			_, release, err := guard.Begin(ctx, "1")
-			defer release()
-			Expect(err).To(MatchError(scheduling.ErrMigrating))
-			_, other, err := guard.Begin(ctx, "2")
-			Expect(err).NotTo(HaveOccurred())
-			other()
+			Expect(tryWrite("1")).To(BeFalse())
+			Expect(tryWrite("2")).To(BeTrue())
 			return nil, errors.New("summary unavailable")
 		}
 		Expect(run(client)).To(MatchError(ContainSubstring("summary unavailable")))
-		_, release, err := guard.Begin(ctx, "1")
-		Expect(err).NotTo(HaveOccurred())
-		release()
+		Expect(tryWrite("1")).To(BeTrue())
 	})
 
 	It("rejects another session for the same tenant until the owner finishes", func() {
@@ -525,6 +521,32 @@ var _ = Describe("Scheduling migration", func() {
 	)
 })
 
+var _ = It("drains in-flight writes and rejects older pool and settings writers during Summary", func() {
+	db := runaidb.DB().Actual()
+	writer := db.Begin()
+	defer writer.Rollback()
+	const update = "UPDATE nodepools SET allow_quota = allow_quota WHERE id = 1"
+	Expect(writer.Exec(update).Error).To(Succeed())
+	migrator := db.Begin()
+	defer migrator.Rollback()
+	tryLock := func() bool {
+		var locked bool
+		Expect(migrator.Raw("SELECT pg_try_advisory_xact_lock(hashtext(?), hashtext('1'))", scheduling.WriteLock).Scan(&locked).Error).To(Succeed())
+		return locked
+	}
+	Expect(tryLock()).To(BeFalse())
+	Expect(writer.Rollback().Error).To(Succeed())
+	Expect(tryLock()).To(BeTrue())
+	Expect(db.Exec(update).Error).To(MatchError(ContainSubstring("P4271")))
+	const insert = "INSERT INTO settings(id,tenant_id,key,updated_by_customer) VALUES (gen_random_uuid(),'1',?,false)"
+	Expect(db.Exec(insert, "projectManualOverQuota").Error).To(MatchError(ContainSubstring("P4271")))
+	other := db.Begin()
+	defer other.Rollback()
+	Expect(other.Exec(insert, "unrelated").Error).To(Succeed())
+	Expect(migrator.Rollback().Error).To(Succeed())
+	Expect(db.Exec(update).Error).To(Succeed())
+})
+
 var _ = It("recovers a visible STARTED marker after the owning database session dies", func() {
 	ctx := context.Background()
 	db := runaidb.DB().Actual()
@@ -561,13 +583,12 @@ var _ = It("recovers a visible STARTED marker after the owning database session 
 	Expect(database.MigrationCompleted(retry, schedulingVersion, &tenant)).To(BeTrue())
 })
 
-var _ = It("drains legacy writes, rejects new writes during Started and isolates other tenants", func() {
+var _ = It("uses legacy defaults until activation and rejects writes only for the migrating tenant", func() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	db := runaidb.DB().Actual().WithContext(ctx)
 	sqlDB, err := db.DB()
 	Expect(err).NotTo(HaveOccurred())
-	guard := scheduling.NewClusterGuard(sqlDB, "cluster_service")
 	tenant := int32(91)
 	DeferCleanup(func() {
 		Expect(runaidb.DB().Actual().Where("version = ? AND tenant_id = ?", schedulingVersion, tenant).Delete(&models.NodepoolSystemSettingsMigrationControl{}).Error).To(Succeed())
@@ -577,31 +598,18 @@ var _ = It("drains legacy writes, rejects new writes during Started and isolates
 	}
 	for _, state := range []models.MigrationStatus{models.BEFORE, models.FAILED} {
 		set(state)
-		legacy, release, err := guard.Begin(ctx, "91")
+		legacy, err := scheduling.CheckWrite(ctx, sqlDB, "91")
 		Expect(err).NotTo(HaveOccurred())
-		defer release()
 		Expect(scheduling.Legacy(legacy)).To(BeTrue())
-		// A concurrent migrator cannot publish Started until this writer exits.
-		err = db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Exec("SET LOCAL lock_timeout = '100ms'").Error; err != nil {
-				return err
-			}
-			return database.SetMigrationStatus(tx, schedulingVersion, &tenant, models.STARTED)
-		})
-		Expect(err).To(MatchError(ContainSubstring("lock timeout")))
-		release()
 		set(models.STARTED)
-		_, _, err = guard.Begin(ctx, "91")
+		_, err = scheduling.CheckWrite(ctx, sqlDB, "91")
 		Expect(err).To(MatchError(scheduling.ErrMigrating))
-		other, done, err := guard.Begin(ctx, "92")
+		other, err := scheduling.CheckWrite(ctx, sqlDB, "92")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(scheduling.Legacy(other)).To(BeFalse())
-		done()
-		Expect(database.MigrationCompleted(db, schedulingVersion, &tenant)).To(BeFalse())
 	}
 	set(models.COMPLETED)
-	active, release, err := guard.Begin(ctx, "91")
+	active, err := scheduling.CheckWrite(ctx, sqlDB, "91")
 	Expect(err).NotTo(HaveOccurred())
-	defer release()
 	Expect(scheduling.Legacy(active)).To(BeFalse())
 })

@@ -13,6 +13,7 @@ import (
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	querydbenrich "github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi/dbenrich"
@@ -476,4 +477,16 @@ func (d *NodepoolDao) SetPoolWeights(ctx context.Context, tenantID, poolID int32
 		return fmt.Errorf("quota-enabled node pool %d no longer available", poolID)
 	}
 	return nil
+}
+
+func CheckSchedulingWrite(ctx context.Context, tenant string) (context.Context, error) {
+	db := runaidb.DB()
+	if db == nil {
+		return ctx, nil
+	}
+	conn, err := db.Actual().DB()
+	if err != nil {
+		return ctx, fmt.Errorf("get cluster database: %w", err)
+	}
+	return scheduling.CheckWrite(ctx, conn, tenant)
 }

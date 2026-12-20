@@ -320,11 +320,10 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 		return NewErrorResponse(api.NewError(http.StatusBadRequest, err.Error(), nil)), nil
 	}
 
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	cluster := s.clusterApiToDao(ClusterCreationRequest)
 	cluster.TenantId = tenantId
@@ -366,11 +365,10 @@ func (s *ClustersApiService) DeleteCluster(ctx context.Context, clusterId string
 	if err != nil {
 		return NewErrorResponse(err), nil
 	}
-	ctx, release, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
+	ctx, guardErr := guardSchedulingWrite(ctx, fmt.Sprint(tenantId))
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	existingCluster, err := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {

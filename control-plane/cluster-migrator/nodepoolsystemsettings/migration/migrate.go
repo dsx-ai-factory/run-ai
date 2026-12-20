@@ -26,7 +26,7 @@ const (
 )
 
 func Migrate(conf *migrator_config.ConfigData) bool {
-	if err := waitForClusterServiceMigrations(context.Background(), serviceMigrationsTimeout, serviceMigrationsPollRate); err != nil {
+	if err := waitForClusterServiceMigrations(context.Background(), serviceMigrationsTimeout, serviceMigrationsPollRate, ""); err != nil {
 		logging.Errorf("Cluster-service migrations are not ready: %v", err)
 		return true
 	}
@@ -116,7 +116,7 @@ func migrateSystemSettingsNodepools(db *gorm.DB, tenant int32) error {
 }
 
 // Wait for the settings table and the schema upgrade that enrolls legacy tenants.
-func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration, pollInterval time.Duration) error {
+func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration, pollInterval time.Duration, orgSchema string) error {
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 	timeoutTimer := time.NewTimer(timeout)
@@ -127,12 +127,25 @@ func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration,
 		case <-ctx.Done():
 			return fmt.Errorf("context canceled while waiting for cluster-service schema: %w", ctx.Err())
 		case <-timeoutTimer.C:
-			return fmt.Errorf("timeout waiting for cluster-service schema, settings table and scheduling enrollment")
+			return fmt.Errorf("timeout waiting for cluster-service schema, settings table and scheduling enrollment (org-unit schema %q)", orgSchema)
 		case <-ticker.C:
 			db := runaidb.DB().WithContext(ctx).Actual()
 			var enrolled bool
 			if err := db.Raw("SELECT version >= 3020001 AND NOT dirty FROM schema_migrations").Scan(&enrolled).Error; err != nil || !enrolled {
 				continue
+			}
+			// A ready endpoint can still be served by a previous replica. Wait
+			// for the triggers that protect writes from both service versions.
+			if orgSchema != "" {
+				var ready bool
+				err := db.Raw(`SELECT count(*) = 3 FROM pg_catalog.pg_trigger t
+					JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+					JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+					WHERE n.nspname = ? AND t.tgname = 'scheduling_write'
+					AND t.tgenabled IN ('O','A') AND c.relname IN ('project','department','resources')`, orgSchema).Scan(&ready).Error
+				if err != nil || !ready {
+					continue
+				}
 			}
 			hasAdjustable := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.AdjustableWeightsColumn)
 			hasCpuQuota := db.Migrator().HasColumn(&clusterServiceModels.Nodepool{}, clusterServiceModels.CpuQuotaColumn)

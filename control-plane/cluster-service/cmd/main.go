@@ -19,7 +19,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control/authn"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/business/cluster-infra/access-control/authz"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/scheduling"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	clients_cache "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/cache"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
@@ -67,17 +66,11 @@ func init() {
 	if err := runaidb.Init(nil); err != nil {
 		logging.Fatalf("Failed to initialize database: %v", err)
 	}
-	sqlDB, err := runaidb.DB().Actual().DB()
-	if err != nil {
-		logging.Fatalf("Failed to initialize scheduling guard: %v", err)
-	}
-	scheduling.Default = scheduling.NewClusterGuard(sqlDB, os.Getenv("DB_SCHEMA"))
-
 	authorization_client.Init(nil)
 	if runai_config.Get[*config.Service]().UseMocks {
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	}
-	err = cache.Init(nil)
+	err := cache.Init(nil)
 	if err != nil {
 		logging.Errorf("Failed to initialize cache: %v", err)
 	}

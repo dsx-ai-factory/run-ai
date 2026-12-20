@@ -163,11 +163,10 @@ func (s *SettingsService) UpdateNodePoolSettingByKey(ctx context.Context, key ap
 		return NewErrorResponse(apiErr), nil
 	}
 
-	ctx, release, guardErr := guardSchedulingWrite(ctx, resolvedTenantId)
+	ctx, guardErr := guardSchedulingWrite(ctx, resolvedTenantId)
 	if guardErr != nil {
 		return NewErrorResponse(guardErr), nil
 	}
-	defer release()
 
 	// Persist the tenant default last. On retry, already switched pools are
 	// skipped so custom weights edited after a successful reset survive.
