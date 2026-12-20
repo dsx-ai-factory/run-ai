@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	resourcev1 "k8s.io/api/resource/v1"
 	"os"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/clients"
@@ -163,6 +164,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	err = controllers.NewDeviceClassExtendedResourceReconciler(localClusterManager.GetClient()).
+		SetupWithManager(localClusterManager)
+	if err != nil {
+		setupLog.Error(err, "unable to create deviceclass extended resource controller")
+		os.Exit(1)
+	}
+
 	select {}
 }
 
@@ -227,8 +235,9 @@ func cacheOptions() cache.Options {
 		// For namespaced resources that we have no knowledge about the namespace they reside in,
 		// We specify that we want to cache them in all namespaces (still an informer per-namespace will be created).
 		ByObject: map[client.Object]cache.ByObject{
-			&v1.Namespace{}:    {},
-			&runaiv1.Cluster{}: {},
+			&v1.Namespace{}:           {},
+			&resourcev1.DeviceClass{}: {},
+			&runaiv1.Cluster{}:        {},
 			&v1.Service{}: {
 				Namespaces: map[string]cache.Config{
 					cache.AllNamespaces: {},
