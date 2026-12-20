@@ -41,8 +41,12 @@ func listCharts(cfg *action.Configuration) error {
 			return fmt.Errorf("read chart: %w", err)
 		}
 		meta := ch.MetadataAsMap()
-		version, _ := meta["version"].(string)
-		appVersion, _ := meta["appVersion"].(string)
+		// MetadataAsMap uses Go field names, including for the optional AppVersion.
+		version, _ := meta["Version"].(string)
+		if version == "" {
+			return fmt.Errorf("missing version for chart %q", ch.Name())
+		}
+		appVersion, _ := meta["AppVersion"].(string)
 		versions = append(versions, chartVersion{Chart: ch.Name() + "-" + version, AppVersion: appVersion})
 	}
 	return json.NewEncoder(os.Stdout).Encode(versions)
