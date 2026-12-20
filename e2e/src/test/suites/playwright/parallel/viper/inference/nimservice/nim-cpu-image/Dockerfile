@@ -8,7 +8,8 @@ WORKDIR /app
 COPY requirements.txt .
 
 # Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 setuptools==84.2.1 \
+    && python -m pip install --no-cache-dir -r requirements.txt
 
 # Copy the proto file and generate gRPC code at build time
 COPY nim_service.proto .
