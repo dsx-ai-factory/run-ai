@@ -64,6 +64,13 @@ function notificationText() {
 }
 
 describe("temporarily restricted scheduling modes", () => {
+  beforeEach(() => {
+    const flag = vi.spyOn(nodePoolFlags, "ENABLE_NON_QUOTA_SCHEDULING_MODES", "get").mockReturnValue(false);
+    return () => flag.mockRestore();
+  });
+  it("defaults new pools to Guaranteed quota when other modes are disabled", () => {
+    expect(createNodePoolDraft("cluster").schedulingCapabilities?.quota).toBe(true);
+  });
   it("limits the loading placeholders to the department rows and respects view access", async () => {
     const wrapper = render();
     try {
@@ -270,10 +277,6 @@ describe("temporarily restricted scheduling modes", () => {
   });
 });
 describe("scheduling step with all modes enabled", () => {
-  beforeEach(() => {
-    const flag = vi.spyOn(nodePoolFlags, "ENABLE_NON_QUOTA_SCHEDULING_MODES", "get").mockReturnValue(true);
-    return () => flag.mockRestore();
-  });
   it.each(["canEditDepartments", "canViewDepartments"] as const)(
     "finishes a pending department request when %s is revoked",
     async (permission) => {
