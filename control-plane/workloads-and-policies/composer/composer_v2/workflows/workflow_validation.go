@@ -217,6 +217,11 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 			return badRequest(location + ": retry is not supported yet for the leader of a group of several tasks")
 		}
 	}
+	// Argo stops the leader's other tasks, and ends the group, only once these tasks are ready, so a readiness probe that
+	// never passes would keep the group running after the leader ended.
+	if probes := task.Probes.Get(); probes != nil && probes.Readiness.Get() != nil && followsLeader(group, task) {
+		return badRequest(location + ": probes.readiness is not supported yet for a task other than the leader of the group")
+	}
 	if err := validateExitCodes(location, task); err != nil {
 		return err
 	}

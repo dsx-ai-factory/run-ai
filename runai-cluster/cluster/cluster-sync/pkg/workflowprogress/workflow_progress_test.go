@@ -395,5 +395,8 @@ var _ = DescribeTable("Compute of a task of a group with a leader other than the
 	Entry("is Preempted when the scheduler evicted its pod",
 		workflow.NodeFailed, "", reported("0", "143:RESCHEDULE"), true,
 		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(143)), Action: exitActionReschedule}),
+	Entry("is Preempted when the scheduler evicted its pod as its command completed",
+		workflow.NodeFailed, "", reported("0", "0:COMPLETE"), true,
+		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(0)), Action: exitActionComplete}),
 	Entry("runs while Argo runs it", workflow.NodeRunning, "", nil, false, ProgressEntry{Status: progressRunning}),
 )

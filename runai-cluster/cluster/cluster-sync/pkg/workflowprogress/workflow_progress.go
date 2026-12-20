@@ -339,7 +339,8 @@ func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
 }
 
 // add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
-// Preempted, with the scheduler's message, once Argo ends its node.
+// Preempted, with the scheduler's message, once Argo ends its node as failed, also when it's a task other than the
+// leader whose command completed as the scheduler evicted it.
 func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
 	entry.Status = progressStatus(node.Phase)
@@ -347,7 +348,7 @@ func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	if template := b.templates[node.TemplateName]; template != nil && ptr.Deref(template.Daemon, false) {
 		setLeaderFollowerStatus(&entry, node)
 	}
-	if eviction, evicted := b.evictions[nodeId]; evicted && entry.Status == progressFailed {
+	if eviction, evicted := b.evictions[nodeId]; evicted && (node.Phase == workflow.NodeFailed || node.Phase == workflow.NodeError) {
 		entry.Status, entry.Message = progressPreempted, eviction
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
