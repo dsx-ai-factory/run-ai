@@ -23,18 +23,15 @@ import (
 
 const prometheusRuleName = "runai-accounting"
 
-// resourcesPerNodepoolExpr sums node capacity per nodepool and resource. DRA nodes
-// never advertise nvidia.com/gpu, so kube-state-metrics has no capacity series for
-// them. Their GPU count is taken from runai_gpu_count_per_node instead, under the
-// same resource label. Nodes that do have the capacity series are excluded from the
-// fallback so hybrid nodes are not counted twice. The fallback must stay inside the
-// outer sum: a nodepool mixing both kinds of nodes would otherwise yield two series
-// with identical labels, and "or" would drop the fallback one.
-const resourcesPerNodepoolExpr = `sum by (nodepool, resource) (` +
-	`kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))` +
-	` or ` +
-	`label_replace((runai_gpu_count_per_node > 0) unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")` +
-	`)`
+const capacityPerNodepoolExpr = `kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))`
+
+// DRA nodes don't advertise nvidia.com/gpu, so they have no capacity series; take their
+// GPU count from runai_gpu_count_per_node, skipping nodes that do have it (hybrid nodes).
+const draGpuCountFallbackExpr = `label_replace((runai_gpu_count_per_node > 0) unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")`
+
+// The fallback must stay inside the outer sum: in a pool mixing both kinds of node, "or"
+// would otherwise drop the fallback series because its labels match the capacity series.
+const resourcesPerNodepoolExpr = `sum by (nodepool, resource) (` + capacityPerNodepoolExpr + ` or ` + draGpuCountFallbackExpr + `)`
 
 func PrometheusRuleForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 	runaiConfig *runv1.RunaiConfig) (client.Object, error) {
