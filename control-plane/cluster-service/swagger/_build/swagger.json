@@ -5953,48 +5953,42 @@
       },
       "SchedulingCapabilitiesNullable": {
         "type": "object",
-        "x-internal": true,
+        "description": "On creation quota and ranks default to true, limits to false, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.",
         "properties": {
           "adjustableWeights": {
             "type": "boolean",
             "description": "Whether to allow adjustable weights for the nodepool's resources.",
             "example": true,
-            "default": false,
             "nullable": true
           },
           "ranks": {
             "type": "boolean",
             "description": "Whether to allow ranks for the nodepool's resources.",
             "example": false,
-            "default": true,
             "nullable": true
           },
           "quota": {
             "type": "boolean",
             "description": "Whether to allow GPU quota for the nodepool's resources.",
             "example": false,
-            "default": true,
             "nullable": true
           },
           "cpuQuota": {
             "type": "boolean",
             "description": "Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.",
             "example": false,
-            "default": false,
             "nullable": true
           },
           "limits": {
             "type": "boolean",
             "description": "Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.",
             "example": false,
-            "default": true,
             "nullable": true
           }
         }
       },
       "DefaultNodepoolConfig": {
         "type": "object",
-        "x-internal": true,
         "properties": {
           "schedulingCapabilities": {
             "$ref": "#/components/schemas/SchedulingCapabilitiesNullable"
@@ -6334,7 +6328,6 @@
       },
       "SchedulingCapabilities": {
         "type": "object",
-        "x-internal": true,
         "required": [
           "adjustableWeights",
           "ranks",
@@ -6346,32 +6339,27 @@
           "adjustableWeights": {
             "type": "boolean",
             "description": "Whether to allow adjustable weights for the nodepool's resources.",
-            "example": true,
-            "default": false
+            "example": true
           },
           "ranks": {
             "type": "boolean",
             "description": "Whether to allow ranks for the nodepool's resources.",
-            "example": false,
-            "default": true
+            "example": false
           },
           "quota": {
             "type": "boolean",
             "description": "Whether to allow GPU quota for the nodepool's resources.",
-            "example": false,
-            "default": true
+            "example": false
           },
           "cpuQuota": {
             "type": "boolean",
             "description": "Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.",
-            "example": false,
-            "default": false
+            "example": false
           },
           "limits": {
             "type": "boolean",
             "description": "Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.",
-            "example": false,
-            "default": true
+            "example": false
           }
         }
       },
