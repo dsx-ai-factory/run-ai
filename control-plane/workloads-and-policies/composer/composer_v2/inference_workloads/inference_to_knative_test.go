@@ -387,22 +387,13 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 		}),
 
 		Entry("NIM requests memory on two GPU devices", composerCase{
-			specFile: "nim_gpu_memory_two_devices",
-			assert: func(target *KnativeServiceTarget) {
-				ann := target.Service.Spec.Template.Annotations
-				Expect(ann).To(HaveKeyWithValue("nvidia.com/container.my-llm.gpu-memory.request", "9G"))
-				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, "2"))
-				Expect(ann).NotTo(HaveKey(composer.GpuFractionAnnotation))
-			},
+			specFile:     "nim_gpu_memory_two_devices",
+			expectedFile: "nim_gpu_memory_two_devices",
 		}),
 
 		Entry("NIM requests a portion of two GPU devices", composerCase{
-			specFile: "nim_gpu_portion_two_devices",
-			assert: func(target *KnativeServiceTarget) {
-				ann := target.Service.Spec.Template.Annotations
-				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionAnnotation, "0.7153"))
-				Expect(ann).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, "2"))
-			},
+			specFile:     "nim_gpu_portion_two_devices",
+			expectedFile: "nim_gpu_portion_two_devices",
 		}),
 
 		// GPU memory limit paths: >= 3.0.0 emits the CUDA annotation

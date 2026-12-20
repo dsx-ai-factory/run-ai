@@ -34,30 +34,6 @@ var _ = Describe("GPU mode annotation projection", func() {
 })
 
 var _ = Describe("GPU selection in submitted jobs", func() {
-	DescribeTable("preserves the GPU count for per-device memory requests", func(kind string, devices int32, expectedCount string) {
-		var compute workloadsApi.WorkspaceSpecSpecAllOfCompute
-		compute.SetGpuDevicesRequest(devices)
-		compute.SetGpuRequestType(workloadsApi.GPUREQUESTTYPE_MEMORY)
-		compute.SetGpuMemoryRequest("9G")
-		var spec workloadsApi.SupersetSpec
-		spec.SetImage("ubuntu")
-		spec.SetCompute(compute)
-
-		options := composer.FieldsComposerOptions{GpuMemoryRequestAnnotationsSupported: true}
-		c := NewInterTrainJobComposer(kind, "workload-main", "p1", "runai-p1", "user", nil, options, nil)
-		c.WithClusterStorageConfig(testClusterStorageConfig("https://example.com", false))
-		target := NewMinimalBatchJobTarget()
-		Expect(c.Compose(context.Background(), &spec, target)()).To(BeNil())
-
-		annotations := target.Job.Spec.Template.Annotations
-		Expect(annotations).To(HaveKeyWithValue("nvidia.com/container.workload-main.gpu-memory.request", "9G"))
-		Expect(annotations).To(HaveKeyWithValue(composer.GpuFractionDevicesAnnotation, expectedCount))
-		Expect(annotations).NotTo(HaveKey(composer.GpuFractionAnnotation))
-	},
-		Entry("workspace with two GPUs", composer.Workspace, int32(2), "2"),
-		Entry("training with three GPUs", composer.Training, int32(3), "3"),
-	)
-
 	It("keeps the selected resource and GPU model in the final Pod template", func() {
 		var spec workloadsApi.SupersetSpec
 		Expect(json.Unmarshal([]byte(`{

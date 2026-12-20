@@ -1,0 +1,5 @@
+image: ubuntu
+compute:
+  gpuDevicesRequest: 2
+  gpuRequestType: portion
+  gpuMemoryPortionRequest: 0.7153

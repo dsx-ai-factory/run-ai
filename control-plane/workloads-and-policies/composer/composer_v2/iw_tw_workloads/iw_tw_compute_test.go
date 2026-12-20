@@ -347,10 +347,18 @@ var computeTests = []TableEntry{
 		expectedError: "compute.gpuMemoryRequest must be greater than zero",
 	}),
 
-	Entry("memory with 2 devices request", ComposerTest{
-		workloadType:  string(workloadsApi.WORKLOADTYPE_WORKSPACE),
-		specFname:     "compute_memory_2_devices_req",
-		expectedFname: "compute_memory_2_devices_req",
+	Entry("gpu memory request on two devices (ws)", ComposerTest{
+		workloadType:             string(workloadsApi.WORKLOADTYPE_WORKSPACE),
+		specFname:                "compute_memory_2_devices_req",
+		expectedFname:            "compute_memory_2_devices_req",
+		validateGpuMemoryWithKai: true,
+	}),
+
+	Entry("gpu memory request on three devices (tr)", ComposerTest{
+		workloadType:             string(workloadsApi.WORKLOADTYPE_TRAINING),
+		specFname:                "compute_memory_3_devices_req",
+		expectedFname:            "compute_memory_3_devices_req_tr",
+		validateGpuMemoryWithKai: true,
 	}),
 
 	Entry("portion with 2 devices request", ComposerTest{

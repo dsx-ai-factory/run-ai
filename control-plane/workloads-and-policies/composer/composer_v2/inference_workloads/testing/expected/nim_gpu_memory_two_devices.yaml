@@ -1,0 +1,59 @@
+Config:
+  networking:
+  - services:
+    - spec:
+        labels:
+          run.ai/nim-workload: "true"
+          run.ai/nim-workload-metrics-service: "true"
+          run.ai/workload-metrics-service: "true"
+          workloadKind: InferenceWorkload
+        name: my-llm-metrics
+        ports:
+        - name: metrics
+          port: 8000
+          protocol: TCP
+          targetPort: 8000
+        selector:
+          workloadName: my-llm
+        type: ClusterIP
+Service:
+  apiVersion: serving.knative.dev/v1
+  kind: Service
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: service
+      createdBy: Service
+      project: team-a
+      release: my-llm
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      run.ai/nim-workload: "true"
+      workloadKind: Inference
+      workloadName: my-llm
+    name: my-llm
+    namespace: runai-team-a
+  spec:
+    template:
+      metadata:
+        annotations:
+          gpu-fraction-num-devices: "2"
+          nvidia.com/container.my-llm.gpu-memory.request: 9G
+        labels:
+          app: service
+          createdBy: Service
+          project: team-a
+          release: my-llm
+          run.ai/nim-workload: "true"
+          workloadKind: Inference
+          workloadName: my-llm
+      spec:
+        containers:
+        - image: nvcr.io/nim/bigcode/starcoder2-7b:latest
+          name: my-llm
+          ports:
+          - containerPort: 8000
+          resources: {}
+        schedulerName: runai-scheduler
+  status: {}

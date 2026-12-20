@@ -197,6 +197,21 @@ var computeTests = []TableEntry{
 		expectedFname:   "compute_memory_2_devices_req_jax",
 	}),
 
+	Entry("PyTorch master and worker request memory on two GPUs (legacy annotation)", ComposerTest{
+		framework:              workloadsApi.DISTRIBUTEDFRAMEWORK_PY_TORCH,
+		workerSpecFname:        "gpu_memory_two_devices",
+		masterSpecSameAsWorker: true,
+		expectedFname:          "gpu_memory_two_devices_pytorch_legacy",
+		clusterVersion:         "2.99.99",
+	}),
+
+	Entry("PyTorch master and worker request a portion of two GPUs", ComposerTest{
+		framework:              workloadsApi.DISTRIBUTEDFRAMEWORK_PY_TORCH,
+		workerSpecFname:        "gpu_portion_two_devices",
+		masterSpecSameAsWorker: true,
+		expectedFname:          "gpu_portion_two_devices_pytorch",
+	}),
+
 	Entry("portion with 2 devices request", ComposerTest{
 		framework:       workloadsApi.DISTRIBUTEDFRAMEWORK_MPI,
 		workerSpecFname: "compute_portion_2_devices_req",
