@@ -85,7 +85,17 @@ func run(args []string) (int, error) {
 	}
 
 	if len(args) == 0 {
-		logger.Info("Hello from Run:ai workflow wrapper!", "platform", runtime.GOOS+"/"+runtime.GOARCH, "go", runtime.Version())
+		// The hello is the wrapper's output without a command, rather than a log line, so it goes to standard output,
+		// where the CI integration test looks for the platform, and has no time.
+		withoutTime := func(groups []string, attr slog.Attr) slog.Attr {
+			if attr.Key == slog.TimeKey && len(groups) == 0 {
+				return slog.Attr{}
+			}
+			return attr
+		}
+		hello := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{ReplaceAttr: withoutTime}))
+		hello.Info("Hello from Run:ai workflow wrapper!", "runai", true, "platform", runtime.GOOS+"/"+runtime.GOARCH,
+			"go", runtime.Version())
 		return 0, nil
 	}
 	opts, command, err := parseArgs(args)

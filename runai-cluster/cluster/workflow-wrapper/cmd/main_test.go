@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -72,7 +73,6 @@ func TestRun(t *testing.T) {
 		code int
 		text string
 	}{
-		{name: "hello without command", text: `level=INFO msg="Hello from Run:ai workflow wrapper!" runai=true platform=`},
 		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
 		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
 		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
@@ -95,6 +95,16 @@ func TestRun(t *testing.T) {
 				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
 			}
 		})
+	}
+}
+
+// TestHello checks that the hello goes to standard output, where the CI integration test looks for the platform.
+func TestHello(t *testing.T) {
+	output, err := wrapperCommand().Output()
+	want := fmt.Sprintf(`level=INFO msg="Hello from Run:ai workflow wrapper!" runai=true platform=%s/%s go=`,
+		runtime.GOOS, runtime.GOARCH)
+	if err != nil || !strings.Contains(string(output), want) || strings.Contains(string(output), "time=") {
+		t.Fatalf("output=%q, err=%v, want %q without a time", output, err, want)
 	}
 }
 
