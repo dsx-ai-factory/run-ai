@@ -1,6 +1,5 @@
 groups:
 - name: prepare
-  leader: prepare
   tasks:
   - image: busybox:1.37
     command: ./prepare.sh

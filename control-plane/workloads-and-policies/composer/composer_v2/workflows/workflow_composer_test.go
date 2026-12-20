@@ -131,7 +131,7 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "exit-codes",
 			expectedFname: "exit-codes",
 		}),
-		Entry("a leader, whose group's other tasks are daemons that the wrapper retries, and the leader of a single task", composerTest{
+		Entry("a leader, whose group's other tasks are daemons that the wrapper retries", composerTest{
 			specFname:     "leader",
 			expectedFname: "leader",
 		}),
@@ -232,6 +232,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("a leader that isn't a task of the group",
 			"unknown-leader",
 			"group 'hil': leader 'boss' is not a task of the group",
+		),
+		Entry("a leader of a group of a single task",
+			"leader-of-single-task",
+			"group 'prepare': a group of a single task can't have a leader",
 		),
 		Entry("a synchronized start, which isn't supported yet",
 			"synchronized-start",
