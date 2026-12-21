@@ -118,14 +118,10 @@ import { GpuRequestType } from "@/swagger-models/assets-service-client";
 import { resourceUtil } from "@/utils/resource.util";
 import type { NumberRules } from "@/swagger-models/policy-service-client";
 import { errorMessagesUtils } from "@/common/error-message.constant";
+import { portionToPercentValue } from "@/utils/format.util";
 
 const GPU_PORTION_FACTOR = 100;
 const PortionRequestMax = 99;
-
-// Convert units without turning 50.1% into 50% or 0.29 into 28.999999999999996%.
-function portionToPercent(portion: number): number {
-  return Number((portion * GPU_PORTION_FACTOR).toPrecision(15));
-}
 
 function percentToPortion(percent: string): number {
   return Number((Number(percent) / GPU_PORTION_FACTOR).toPrecision(15));
@@ -248,11 +244,11 @@ export default defineComponent({
     },
     gpuPortionRequest(): number {
       if (!this.modelValue.gpuPortionRequest) return 0;
-      return portionToPercent(this.modelValue.gpuPortionRequest);
+      return portionToPercentValue(this.modelValue.gpuPortionRequest);
     },
     gpuPortionLimit(): number | null {
       if (!this.modelValue.gpuPortionLimit) return null;
-      return portionToPercent(this.modelValue.gpuPortionLimit);
+      return portionToPercentValue(this.modelValue.gpuPortionLimit);
     },
     gpuMemoryRequest(): number | null {
       return memoryInUnit(this.modelValue.gpuMemoryRequest, this.gpuMemoryRequestUnit);
@@ -393,9 +389,9 @@ export default defineComponent({
       const { min, max, step } = portionRules;
       return {
         ...portionRules,
-        min: min == null ? undefined : portionToPercent(min),
-        max: max == null ? undefined : portionToPercent(max),
-        step: step == null ? undefined : portionToPercent(step),
+        min: min == null ? undefined : portionToPercentValue(min),
+        max: max == null ? undefined : portionToPercentValue(max),
+        step: step == null ? undefined : portionToPercentValue(step),
       };
     },
     // Rules
