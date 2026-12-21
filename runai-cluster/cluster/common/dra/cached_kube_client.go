@@ -56,7 +56,7 @@ func convertNoMatchToNotFound(err error, resource string, name string) error {
 }
 
 // The embedded interface is only a fallback for methods this wrapper does not override, so a
-// client built without a kubernetes.Interface (see NewNodeGpuInventoryReader) embeds nil and
+// client built without a kubernetes.Interface (see NewDRAParser(cachedReader, nil)) embeds nil and
 // panics on any uncached call, exactly like the leaf wrappers.
 func (c *cachedKubeClient) ResourceV1() resourcev1client.ResourceV1Interface {
 	wrapper := &cachedResourceV1{cachedReader: c.cachedReader}

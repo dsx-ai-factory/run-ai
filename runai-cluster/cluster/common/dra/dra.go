@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
@@ -35,16 +36,33 @@ const NvidiaGpuResourceName corev1.ResourceName = "nvidia.com/gpu"
 // (v1, v1beta2, v1beta1) the cluster supports and converts all responses to resource/v1 types.
 // The v1 Get calls are served from the cached reader when possible.
 type DRAParser struct {
-	draClient *draclient.Client
+	draClient         *draclient.Client
+	completePoolsWait time.Duration
+	// how often it reads them again meanwhile.
+	completePoolsPollInterval time.Duration
 }
+
+const (
+	defaultCompletePoolsWait         = time.Second
+	defaultCompletePoolsPollInterval = 100 * time.Millisecond
+)
 
 // NewDRAParser creates a DRAParser with a version-aware DRA client.
 // The cachedReader is used to serve v1 ResourceClaim and ResourceClaimTemplate Get calls from cache.
 // The kubeClient is used as fallback for version negotiation (v1beta1, v1beta2).
 func NewDRAParser(cachedReader client.Reader, kubeClient kubernetes.Interface) *DRAParser {
 	return &DRAParser{
-		draClient: draclient.New(newCachedKubeClient(cachedReader, kubeClient)),
+		draClient:                 draclient.New(newCachedKubeClient(cachedReader, kubeClient)),
+		completePoolsWait:         defaultCompletePoolsWait,
+		completePoolsPollInterval: defaultCompletePoolsPollInterval,
 	}
+}
+
+// WithCompletePoolsWait overrides how long GetNodeGpuInventory waits for incomplete ResourceSlice pools.
+// Zero disables the wait, for callers that must not block while scanning many nodes.
+func (p *DRAParser) WithCompletePoolsWait(wait time.Duration) *DRAParser {
+	p.completePoolsWait = wait
+	return p
 }
 
 // ErrClaimDeleted reports that a claim or template of a finished Pod no longer exists.
