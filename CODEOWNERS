@@ -305,7 +305,7 @@ control-plane/infra/openapi/scripts/openapi-scanner @dsx-ai-factory/appsec-guild
 # Pegasus-owned E2E infrastructure.
 /e2e/playwright.config.ts @dsx-ai-factory/e2e
 /e2e/playwright-global-setup.ts @dsx-ai-factory/e2e
-/e2e/certificate_kit/ @dsx-ai-factory/e2e
+/e2e/compatibility_kit/ @dsx-ai-factory/e2e
 /e2e/src/test/suites/playwright/serial/envHealthCheck/ @dsx-ai-factory/e2e
 
 # Per-team Playwright parallel suites.

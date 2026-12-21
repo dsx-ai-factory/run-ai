@@ -14,14 +14,14 @@
 #
 # The suite comes from the build context. This file lives in the repository it
 # packages, so the image carries the e2e/ tree of the checkout it is built
-# from: the tests, certificate_kit/start.sh and kit-common/ all come from one
+# from: the tests, compatibility_kit/start.sh and kit-common/ all come from one
 # commit. The build context must be e2e/ (the directory that holds
 # package.json), and e2e/.dockerignore is what keeps local leftovers --
 # node_modules, reports, logs, env files, saved tokens, kit tarballs -- out of
 # it. The .dockerignore next to this file is not read: Docker only takes the
-# one at the context root. Build with `make build` from certificate_kit/, or
+# one at the context root. Build with `make build` from compatibility_kit/, or
 # from e2e/ with:
-#   docker buildx build -f certificate_kit/Dockerfile .
+#   docker buildx build -f compatibility_kit/Dockerfile .
 # Untracked files that .dockerignore does not name are copied too, so build
 # what you ship from a clean checkout of that commit.
 #
@@ -317,7 +317,7 @@ RUN status=0 && \
 # that is missing would just be "command not found". Fail the build if
 # kit-utils.sh does not define the helpers start.sh uses, or if the mask does
 # not work with this image's sed.
-RUN cp /app/e2e/certificate_kit/start.sh /app/e2e/start.sh && \
+RUN cp /app/e2e/compatibility_kit/start.sh /app/e2e/start.sh && \
     chmod +x /app/e2e/start.sh && \
     bash -c 'source /app/e2e/kit-common/kit-utils.sh && \
       for fn in redact_secrets redact_secrets_in_dir allure_stat; do \

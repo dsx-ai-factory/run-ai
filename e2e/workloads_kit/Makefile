@@ -33,7 +33,7 @@ build:
 		|| (echo "✘ Build failed"; exit 1)
 
 # test, lint and validate are the targets artifact CI calls for a registered
-# artifact. Functional kit tests require a
+# artifact (see artifact-metadata.json). Functional kit tests require a
 # Kubernetes cluster and run through the parent e2e suite, so there is no
 # standalone test command here.
 test:

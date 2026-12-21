@@ -8,7 +8,7 @@
 
 # The image packages the e2e suite from this checkout, so the build context is
 # the parent directory (e2e/): every build below runs from there with
-# -f certificate_kit/Dockerfile, and e2e/.dockerignore filters what is sent.
+# -f compatibility_kit/Dockerfile, and e2e/.dockerignore filters what is sent.
 # The Dockerfile relies on BuildKit (heredocs, BUILDPLATFORM stages).
 export DOCKER_BUILDKIT = 1
 
@@ -28,12 +28,12 @@ help:
 
 build:
 	@echo "» Building Run:AI Compatibility Kit image..."
-	@cd .. && docker build -t runai/runai-compatibility-kit:latest -f certificate_kit/Dockerfile . \
+	@cd .. && docker build -t runai/runai-compatibility-kit:latest -f compatibility_kit/Dockerfile . \
 		&& echo "✔ Image built successfully" \
 		|| (echo "✘ Build failed"; exit 1)
 
 # test, lint and validate are the targets artifact CI calls for a registered
-# artifact. Functional kit tests require a
+# artifact (see artifact-metadata.json). Functional kit tests require a
 # Kubernetes cluster and run through the parent E2E suite, so there is no
 # standalone test command here.
 test:
@@ -64,7 +64,7 @@ build-amd64: setup-buildx
 	@cd .. && docker buildx build \
 		--platform linux/amd64 \
 		-t runai/runai-compatibility-kit-amd64:latest \
-		-f certificate_kit/Dockerfile . \
+		-f compatibility_kit/Dockerfile . \
 		--load
 	@echo "  Saving to tar.gz..."
 	@docker save runai/runai-compatibility-kit-amd64:latest | gzip > runai-compatibility-kit-amd64.tar.gz
@@ -77,7 +77,7 @@ build-arm64: setup-buildx
 	@cd .. && docker buildx build \
 		--platform linux/arm64 \
 		-t runai/runai-compatibility-kit-arm64:latest \
-		-f certificate_kit/Dockerfile . \
+		-f compatibility_kit/Dockerfile . \
 		--load
 	@echo "  Saving to tar.gz..."
 	@docker save runai/runai-compatibility-kit-arm64:latest | gzip > runai-compatibility-kit-arm64.tar.gz
@@ -92,7 +92,7 @@ build-both-tar: setup-buildx
 	@cd .. && docker buildx build \
 		--platform linux/amd64 \
 		-t runai/runai-compatibility-kit-amd64:latest \
-		-f certificate_kit/Dockerfile . \
+		-f compatibility_kit/Dockerfile . \
 		--load
 	@docker save runai/runai-compatibility-kit-amd64:latest | gzip > runai-compatibility-kit-amd64.tar.gz
 	@echo "  ✔ AMD64 saved -> runai-compatibility-kit-amd64.tar.gz ($$(du -h runai-compatibility-kit-amd64.tar.gz | cut -f1))"
@@ -101,7 +101,7 @@ build-both-tar: setup-buildx
 	@cd .. && docker buildx build \
 		--platform linux/arm64 \
 		-t runai/runai-compatibility-kit-arm64:latest \
-		-f certificate_kit/Dockerfile . \
+		-f compatibility_kit/Dockerfile . \
 		--load
 	@docker save runai/runai-compatibility-kit-arm64:latest | gzip > runai-compatibility-kit-arm64.tar.gz
 	@echo "  ✔ ARM64 saved -> runai-compatibility-kit-arm64.tar.gz ($$(du -h runai-compatibility-kit-arm64.tar.gz | cut -f1))"

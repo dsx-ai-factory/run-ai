@@ -3,17 +3,14 @@
 Before a kit runs a single test, it reads the versions of the prerequisites
 deployed on the target cluster and compares them with the versions NVIDIA Run:ai
 documents as supported for the cluster release. Both the workloads kit and the
-certification kit run this gate.
+compatibility kit run this gate.
 
 A mismatch stops the run with an explicit expected-versus-actual line, so a kit
 report never has to be read to discover that the cluster was never supported in
 the first place.
 
-The certification kit runs the same gate over the same matrix. A cluster
-presented for certification is expected to meet Run:ai's published
-prerequisites, so the check is part of what that kit certifies — not a
-precondition for its tests. It applies regardless of which components the
-kit's own tests happen to exercise.
+The compatibility kit checks every prerequisite in the matrix, including
+components that its tests do not exercise.
 
 Scope is deliberately limited to prerequisites NVIDIA Run:ai publishes a
 commitment for. Validating the wider platform stack against a vendor SBOM is

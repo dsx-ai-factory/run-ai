@@ -23,7 +23,7 @@
 # Untracked files that .dockerignore does not name are copied too, so build
 # what you ship from a clean checkout of that commit.
 #
-# certificate_kit/Dockerfile is built the same way; keep the two in step.
+# compatibility_kit/Dockerfile is built the same way; keep the two in step.
 
 # Use the same patched Go toolchain and network stack for both CLI tools.
 ARG GO_VERSION=1.26.12

@@ -93,12 +93,12 @@ Makefile
 # Ignore kit build artifacts
 workloads_kit/*.tar.gz
 workloads_kit/*.zip
-certificate_kit/*.tar.gz
-certificate_kit/*.zip
+compatibility_kit/*.tar.gz
+compatibility_kit/*.zip
 
 # Ignore kit run results (written next to the kit Makefiles by `make run`)
 workloads_kit/results/
-certificate_kit/results/
+compatibility_kit/results/
 
 # Ignore local run state and outputs. The kit images are built from this
 # directory, so any untracked file that is not named here ships in them.
