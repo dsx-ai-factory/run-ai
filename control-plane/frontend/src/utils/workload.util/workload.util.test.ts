@@ -40,7 +40,12 @@ vi.mock("@/services/infra/unleash.service/unleash.service");
 
 describe("workload.util", () => {
   describe("workflow cancellation", () => {
-    const makeWorkload = (type: string, phase: Phase): Workload => ({ ...workspaceWorkload, type, phase });
+    const makeWorkload = (type: string, phase: Phase): Workload => ({
+      ...workspaceWorkload,
+      type,
+      phase,
+      kubernetesRef: { group: type === EExternalWorkloadType.Workflow ? "argoproj.io" : "batch", version: "v1" },
+    });
 
     it.each([SourceApi.WorkloadsV2, undefined])("allows cancel while Creating for source %s", (sourceApi) => {
       const workflow = { ...makeWorkload(EExternalWorkloadType.Workflow, Phase.Creating), sourceApi };
@@ -58,6 +63,23 @@ describe("workload.util", () => {
         expect(workloadUtil.isWorkloadStoppable(makeWorkload(EExternalWorkloadType.Workflow, phase))).toBe(false);
       },
     );
+
+    it.each(["example.com", undefined])("does not classify Workflow from group %s as Argo", (group) => {
+      const workflow = {
+        ...makeWorkload(EExternalWorkloadType.Workflow, Phase.Creating),
+        kubernetesRef: { group, version: "v1" },
+      };
+      expect(workloadUtil.isWorkflow(workflow)).toBe(false);
+      expect(workloadUtil.isWorkloadStoppable(workflow)).toBe(false);
+      expect(workloadUtil.isWorkloadResumable({ ...workflow, phase: Phase.Stopped })).toBe(true);
+    });
+
+    it("does not classify Workflow without a Kubernetes reference as Argo", () => {
+      const workflow = { ...makeWorkload(EExternalWorkloadType.Workflow, Phase.Creating), kubernetesRef: undefined };
+      expect(workloadUtil.isWorkflow(workflow)).toBe(false);
+      expect(workloadUtil.isWorkloadStoppable(workflow)).toBe(false);
+      expect(workloadUtil.isWorkloadResumable({ ...workflow, phase: Phase.Stopped })).toBe(true);
+    });
 
     it("excludes canceled workflows from a mixed bulk resume while preserving resumable workloads", () => {
       const workflow = makeWorkload(EExternalWorkloadType.Workflow, Phase.Stopped);

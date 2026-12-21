@@ -744,7 +744,7 @@ function flattenWorkloadPhaseIssues(issues: string): Field[] {
 }
 
 function isWorkflow(workload: Workload): boolean {
-  return workload.type === EExternalWorkloadType.Workflow;
+  return workload.type === EExternalWorkloadType.Workflow && workload.kubernetesRef?.group === "argoproj.io";
 }
 
 function isWorkloadStoppable(workload: Workload): boolean {

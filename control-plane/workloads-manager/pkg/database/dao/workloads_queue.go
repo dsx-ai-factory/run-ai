@@ -43,12 +43,14 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 	}
 
 	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
+		// A matching configuration count must not allow a transition out of deletion.
 		write := tx.Table(models.WorkloadsQueueTableName).
 			Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
 				models.WorkloadsQueueColumnId,
 				models.WorkloadsQueueColumnUpdateCount,
 				models.WorkloadsQueueColumnTenantId),
-				record.ID, expectedUpdateCount, record.TenantId)
+				record.ID, expectedUpdateCount, record.TenantId).
+			Where("desired_phase <> ? AND deleted_at IS NULL", string(api.DESIREDPHASE_DELETED))
 		if record.IsPublicYAMLSubmission() {
 			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})
 		}

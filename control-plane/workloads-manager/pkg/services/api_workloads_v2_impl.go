@@ -817,6 +817,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, err
 	}
 
+	if isArgoWorkflow(qRecord) && qRecord.DesiredPhase == string(api.DESIREDPHASE_STOPPED) {
+		return nil, api.NewError(http.StatusConflict, "canceled workflows cannot be updated", nil)
+	}
+
 	// Reject updates to v1-cast-to-v2 workloads whose type was immutable in v1.
 	// Suspend goes through a separate endpoint and is unaffected.
 	if immutable, workloadKind := isImmutableV1CastWorkload(qRecord.TranslatedFromV1, qRecord.RawManifest, w.k8sUtil); immutable {
@@ -1819,6 +1823,9 @@ func isArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
 // workloads service (pkg/services_crud/change_desired_phase.go), except that Argo workflows can be
 // canceled before their first task starts.
 func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase workloadsApi.Phase) *api.Error {
+	if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
+		return api.NewError(http.StatusBadRequest, "cannot suspend workload marked for deletion", nil)
+	}
 	if actualPhase != "" {
 		if actualPhase == workloadsApi.PHASE_CREATING && isArgoWorkflow(qRecord) {
 			return nil

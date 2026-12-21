@@ -314,7 +314,7 @@ var _ = Describe("ChangeDesiredStates — V2 proxy routing", func() {
 			Expect(err).To(BeNil())
 			response, apiErr := ChangeDesiredStates(ctx, []string{id}, api.WORKLOADDESIREDPHASE_STOPPED)
 			Expect(apiErr).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(response.Code).To(Equal(http.StatusAccepted))
 			Expect(mgr.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
 			Expect(mgr.lastIds).To(ConsistOf(id))
 		})

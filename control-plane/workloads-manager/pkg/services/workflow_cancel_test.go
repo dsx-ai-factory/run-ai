@@ -52,6 +52,26 @@ func TestWorkflowCancelEligibility(t *testing.T) {
 	}
 }
 
+func TestWorkflowCancelDeletionEligibility(t *testing.T) {
+	for _, phase := range []workloadsApi.Phase{workloadsApi.PHASE_CREATING, workloadsApi.PHASE_PENDING, workloadsApi.PHASE_RUNNING, ""} {
+		for _, softDeleted := range []bool{false, true} {
+			name := string(phase) + "/deletion intent"
+			if softDeleted {
+				name = string(phase) + "/soft deleted"
+			}
+			t.Run(name, func(t *testing.T) {
+				g := NewWithT(t)
+				record := &models.WorkloadsQueueRecord{ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)}
+				if softDeleted {
+					record.DesiredPhase = string(api.DESIREDPHASE_RUNNING)
+					record.DeletedAt.Valid = true
+				}
+				g.Expect(validateSuspendAllowed(record, phase)).To(HaveField("Code", int32(http.StatusBadRequest)))
+			})
+		}
+	}
+}
+
 func TestPatchWorkflowCancel(t *testing.T) {
 	g := NewWithT(t)
 	manifest := dbmodels.JsonBMap{

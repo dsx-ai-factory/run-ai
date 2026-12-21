@@ -19,6 +19,7 @@ vi.mock("@/services/infra/unleash.service/unleash.service");
 const workflow = {
   id: "workflow",
   type: EExternalWorkloadType.Workflow,
+  kubernetesRef: { group: "argoproj.io", version: "v1alpha1" },
   phase: Phase.Creating,
   projectId: "project",
   actionsSupport: { suspend: true, delete: true },
@@ -78,6 +79,15 @@ describe("workflow cancel actions", () => {
     expect(tooltip.props("displayTooltip")).toBe(true);
     expect(tooltip.props("tooltipText")).toBe("Workflows cannot be resumed after cancellation.");
     expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
+  });
+
+  it("keeps another API group's Workflow resumable", () => {
+    const wrapper = renderActions([
+      { ...workflow, phase: Phase.Stopped, kubernetesRef: { group: "example.com", version: "v1" } },
+    ]);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="activate-workload-btn"]').props("disable")).toBe(
+      false,
+    );
   });
 
   it("keeps Run available for a mixed selection containing a resumable job", () => {

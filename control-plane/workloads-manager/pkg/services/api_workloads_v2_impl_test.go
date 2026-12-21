@@ -3824,21 +3824,119 @@ var _ = Describe("SetWorkloadRunState", func() {
 	})
 
 	Context("workflow cancellation", func() {
-		createWorkflow := func() string {
+		createWorkflowWithOrigin := func(native bool) string {
 			def := &kartav1alpha1.ComponentDefinition{Name: "workflow"}
 			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId, def))
 			request := &api.WorkloadV2CreateRequest{
-				Metadata: api.WorkloadV2MetadataCreateParams{Name: "cancel-workflow", ProjectId: randoms.ProjectIdStr},
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "cancel-workflow", ProjectId: randoms.ProjectIdStr,
+					Category: convutils.Ref("default-category"), Priority: convutils.Ref("default-priority")},
 				Manifest: map[string]interface{}{
 					"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
 					"metadata": map[string]interface{}{"name": "cancel-workflow"},
 					"spec":     map[string]interface{}{"entrypoint": "main"},
 				},
 			}
-			id, _ := createWorkloadForTest(router, randoms, request)
+			create := createWorkloadForTest
+			if native {
+				request.Manifest["metadata"].(map[string]interface{})["labels"] = map[string]interface{}{ConvertedFromNativeLabel: "true"}
+				create = createInternalWorkloadForTest
+			}
+			id, _ := create(router, randoms, request)
 			waitForCreationNotification(workloadsMock, id)
 			return id
 		}
+
+		createWorkflow := func() string { return createWorkflowWithOrigin(false) }
+
+		DescribeTable("rejects cancellation of a workflow already marked for deletion",
+			func(native bool, phase workloadsApi.Phase) {
+				id := createWorkflowWithOrigin(native)
+				workloadsMock.SetWorkloadPhase(id, phase)
+				deleteWorkloadForTest(router, randoms, id)
+				before := getWorkloadForTest(router, randoms, id)
+				Expect(before.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))
+				recorder := &capturingWorkloadActionRecorder{}
+				impl.workloadActionRecorder = recorder
+
+				response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+
+				Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
+				Expect(response.Body.String()).To(ContainSubstring("marked for deletion"))
+				Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+				Expect(recorder.recorded()).To(BeEmpty())
+			},
+			Entry("native Creating", true, workloadsApi.PHASE_CREATING),
+			Entry("native Running", true, workloadsApi.PHASE_RUNNING),
+			Entry("YAML Creating", false, workloadsApi.PHASE_CREATING),
+		)
+
+		It("rejects native run-state writes to a deletion record even with a matching update count", func() {
+			id := createWorkflowWithOrigin(true)
+			deleteWorkloadForTest(router, randoms, id)
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			before, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			update := *before
+			update.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
+
+			Expect(dao.DbUpdateWorkloadOptimistic(ctx, &update, before.UpdateCount)).To(HaveField("Code", int32(http.StatusConflict)))
+
+			after, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			Expect(after).To(Equal(before))
+		})
+
+		DescribeTable("rejects YAML updates after workflow cancellation without recording an update",
+			func(phase workloadsApi.Phase) {
+				id := createWorkflow()
+				original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+				runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				workloadsMock.SetWorkloadPhase(id, phase)
+				before := getWorkloadForTest(router, randoms, id)
+				recorder := &capturingWorkloadActionRecorder{}
+				impl.workloadActionRecorder = recorder
+
+				response := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
+
+				Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
+				Expect(response.Body.String()).To(ContainSubstring("canceled workflows cannot be updated"))
+				Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+				Expect(recorder.recorded()).To(BeEmpty())
+			},
+			Entry("Creating", workloadsApi.PHASE_CREATING),
+			Entry("Running", workloadsApi.PHASE_RUNNING),
+			Entry("Stopped", workloadsApi.PHASE_STOPPED),
+		)
+
+		It("preserves cancellation committed while a YAML replacement is archiving", func() {
+			id := createWorkflow()
+			outgoing := getWorkloadForTest(router, randoms, id).Workload
+			original := outgoing.RawManifest
+			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			Expect(dao.DbApplyWorkloadUpdateReport(ctx, randoms.ClusterId, id, &api.WorkloadUpdateReport{
+				UpdateCount: outgoing.Metadata.UpdateCount, State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED,
+				RunnerUid: uuid.NewString(), ObservedGeneration: convutils.Ref(int64(1)),
+			})).To(BeNil())
+			canceled := false
+			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: workloadsMock, save: func(_ context.Context, _ string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
+				if !canceled {
+					canceled = true
+					runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				}
+				return nil
+			}})
+
+			response := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
+
+			Expect(canceled).To(BeTrue(), response.Body.String())
+			Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
+			stored, dbErr := dao.DbGetWorkload(ctx, id, nil)
+			Expect(dbErr).To(BeNil())
+			Expect(stored.DesiredPhase).To(Equal(string(api.DESIREDPHASE_STOPPED)))
+			Expect(stored.RawManifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+			Expect(stored.EffectiveManifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+		})
 
 		DescribeTable("terminates a workflow through the run-state endpoint",
 			func(phase workloadsApi.Phase) {
