@@ -22,7 +22,8 @@ The following workload types are already registered in the platform and ready to
 * **Ray** - RayService, RayCluster, RayJob ([ray.io](http://ray.io))
 * **Tekton** - PipelineRun, TaskRun ([tekton.dev](http://tekton.dev))
 * **Slinky** - [NodeSet](https://github.com/SlinkyProject/slurm-operator#nodesets)
-* **Additional frameworks** - [SeldonDeployment](http://machinelearning.seldon.io), [AMLJob](https://learn.microsoft.com/en-us/cli/azure/ml/job?view=azure-cli-latest\&utm_source=chatgpt.com), [Workflow](http://argoproj.io), [DevWorkspace](http://workspace.devfile.io), [Service](http://serving.knative.dev), [VirtualMachineInstance](http://kubevirt.io/), InferenceService ([KServe](https://kserve.github.io/website/))
+* **Argo Workflows** - [Workflow](https://argo-workflows.readthedocs.io/)
+* **Additional frameworks** - [SeldonDeployment](http://machinelearning.seldon.io), [AMLJob](https://learn.microsoft.com/en-us/cli/azure/ml/job?view=azure-cli-latest\&utm_source=chatgpt.com), [DevWorkspace](http://workspace.devfile.io), [Service](http://serving.knative.dev), [VirtualMachineInstance](http://kubevirt.io/), InferenceService ([KServe](https://kserve.github.io/website/))
 
 <Note>
 
@@ -31,6 +32,14 @@ The following workload types are already registered in the platform and ready to
 NVIDIA Run:ai recognizes a [Slinky](https://github.com/SlinkyProject/slurm-operator) `NodeSet` - the group of Slurm compute node (`slurmd`) pods that the Slinky operator runs on Kubernetes - and manages it as a standard workload. The NodeSet receives the same scheduling, prioritization, preemption, and monitoring as any other supported workload type, and appears in the [Workloads](../workloads.md) table for management.
 
 This support is scoped to the `NodeSet` workload as it runs on Kubernetes. It is not an integration with the Slurm control plane: NVIDIA Run:ai does not submit, schedule, or manage Slurm jobs, partitions, accounts, or the Slurm controller (`slurmctld`).
+
+</Note>
+
+<Note>
+
+**Workflows**
+
+You can submit an Argo Workflows `Workflow` as YAML, like any other supported workload type. NVIDIA Run:ai also provides [workflows](../../workflows/introduction-to-workflows.md), which you submit through the API with groups, tasks, and dependencies. NVIDIA Run:ai translates such a workflow into an Argo Workflows `Workflow`, which runs as this workload type.
 
 </Note>
 

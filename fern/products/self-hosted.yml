@@ -504,6 +504,13 @@ navigation:
     - page: AI Applications
       slug: submit-ai-applications
       path: ../../docs/ai-applications/ai-applications.md
+  - section: Workflows
+    contents:
+    - page: Introduction to Workflows
+      path: ../../docs/workflows/introduction-to-workflows.md
+    - page: Workflows
+      slug: submit-workflows
+      path: ../../docs/workflows/workflows.md
   - section: Tutorials
     contents:
     - section: Training Tutorials
