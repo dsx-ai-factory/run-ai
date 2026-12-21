@@ -40,12 +40,15 @@
             v-if="isScopeSelected"
             :cluster-id="parentClusterId || undefined"
             :project-id="scopeModel.projectId?.toString()"
+            :department-id="scopeModel.departmentId?.toString()"
+            :tenant-scope="isTenantScope"
             :resources-model="resourceSectionModel"
             :recheck-gpu-type="recheckGpuType"
             :large-shm-request="computeModel.spec.largeShmRequest || false"
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :support-gpu-limit="supportGpuLimit"
+            @inventory-loading="gpuTypesLoading = $event"
             @update-resources-model="updateResourceSectionModel"
             @update-shm-request="updateShmRequest"
             @update-extended-resources="updateExtendedResources"
@@ -73,7 +76,7 @@
               color="primary"
               aid="form-create-compute-btn"
               @click="save"
-              :loading="validating || submitting"
+              :loading="validating || submitting || checkingGpuType"
               :label="`${isEditMode ? 'save' : 'create'} compute resource`"
             />
           </div>
@@ -165,12 +168,19 @@ export default defineComponent({
       timeOutId: null as ReturnType<typeof setTimeout> | null,
       validating: false as boolean,
       recheckGpuType: false,
+      gpuTypesLoading: false,
     };
   },
   mounted() {
     this.computeForm = this.$refs.elComputeResourceForm as HTMLFormElement;
   },
   computed: {
+    checkingGpuType(): boolean {
+      return !this.isEditMode && this.gpuTypesLoading && !!this.computeModel.spec.gpuType;
+    },
+    isTenantScope(): boolean {
+      return this.scopeModel.scope === Scope.Tenant;
+    },
     isScopeSelected(): boolean {
       return !!this.scopeModel.scope;
     },
@@ -267,6 +277,7 @@ export default defineComponent({
           this.showHint();
           return;
         }
+        if (this.checkingGpuType) return;
         this.prepareModelForRequest();
         this.$emit("submit", this.computeModel);
       } catch (error) {

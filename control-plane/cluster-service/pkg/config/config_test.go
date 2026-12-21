@@ -8,6 +8,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -101,6 +102,25 @@ func TestInit_CustomEnvVars(t *testing.T) {
 
 	asyncDeleteConfig := runai_config.Get[*config.AsyncClusterDelete]()
 	assert.False(t, asyncDeleteConfig.Enabled)
+}
+
+func TestInit_UseMocksIgnoresRuntimeValue(t *testing.T) {
+	for _, value := range []string{"true", "false"} {
+		t.Run("USE_MOCKS="+value, func(t *testing.T) {
+			t.Setenv("USE_MOCKS", value)
+
+			initConfigForTesting(t, "")
+
+			assert.False(t, runai_config.Get[*config.Service]().UseMocks)
+		})
+	}
+}
+
+func TestService_UseMocksIsBuildFlagField(t *testing.T) {
+	field, ok := reflect.TypeOf(config.Service{}).FieldByName("UseMocks")
+	require.True(t, ok)
+
+	assert.Equal(t, "bflag", field.Tag.Get("config"))
 }
 
 func TestInit_SecretsFromFiles(t *testing.T) {

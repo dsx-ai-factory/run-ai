@@ -104,15 +104,19 @@ func (i *InstallCAChainSecret) Execute(ctx context.Context, runaiData *model.Run
 		return err
 	}
 
-	labels := map[string]string{
-		"app.kubernetes.io/managed-by": "Helm",
+	labels := map[string]string{}
+
+	var annotations map[string]string
+
+	if i.helmReleaseName != "" {
+		labels["app.kubernetes.io/managed-by"] = "Helm"
+		annotations = map[string]string{
+			"meta.helmclient.sh/release-name":      i.helmReleaseName,
+			"meta.helmclient.sh/release-namespace": i.namespace,
+		}
 	}
 	for k, v := range i.labels {
 		labels[k] = v
-	}
-	annotations := map[string]string{
-		"meta.helmclient.sh/release-name":      i.helmReleaseName,
-		"meta.helmclient.sh/release-namespace": i.namespace,
 	}
 	genericSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{

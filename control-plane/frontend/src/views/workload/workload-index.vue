@@ -1416,6 +1416,7 @@ const WorkloadIndex = defineComponent({
       try {
         const project = await orgUnitService.getProject(workload.projectId);
         this.nodePoolsModalOptions.resources = project.resources;
+        this.nodePoolsModalOptions.clusterId = project.clusterId;
         this.nodePoolsModalOptions.nodePoolQuotaStatuses = project?.status?.nodePoolQuotaStatuses || [];
         this.nodePoolsModalOptions.defaultNodePools = project.effective?.defaultNodePools || [];
       } catch (error: unknown) {

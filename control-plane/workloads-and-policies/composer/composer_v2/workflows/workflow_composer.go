@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
@@ -205,10 +206,16 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 
 				groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
 				for taskIndex := range group.Tasks {
-					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
-						Name:     taskName(group, &group.Tasks[taskIndex]),
+					task := &group.Tasks[taskIndex]
+					dagTask := wfv1.DAGTask{
+						Name:     taskName(group, task),
 						Template: tasksTemplates[taskIndex].Name,
-					})
+					}
+					// The group ends with its leader's result, whatever the results of its other tasks.
+					if followsLeader(group, task) {
+						dagTask.ContinueOn = &wfv1.ContinueOn{Failed: true, Error: true}
+					}
+					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, dagTask)
 				}
 				groupTask.Template = groupTemplate.Name
 				groupsTemplates = append(groupsTemplates, groupTemplate)
@@ -277,13 +284,19 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
-			wc.fc.ComposeWorkflowWrapper(wrapperExitCodeOptions(task), template, workflowWrapperToTemplate, nil),
+			wc.fc.ComposeWorkflowWrapper(wrapperExitCodeOptions(group, task), template, workflowWrapperToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
 		// A group of several tasks will restart as a whole, so its tasks can't have a retry, and the validation rejects
-		// one. Only the task of a single-task group retries on its own.
+		// one, except in the leader's other tasks, which the wrapper retries. Only the task of a single-task group
+		// retries on its own.
 		if len(group.Tasks) == 1 {
 			runner.Run(wc.composeTaskRetry(task.Retry.Get(), template, taskRetryToTemplate, nil))
+		}
+		// Argo stops a daemon once the tasks of its DAG that aren't daemons end, which in a group with a leader is the
+		// leader.
+		if followsLeader(group, task) {
+			runner.Run(wc.fc.CopyBoolean(convutils.Ref(true), &template.Daemon, composer.BoolToBool, nil))
 		}
 		if err := runner.Error(); err != nil {
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
@@ -365,16 +378,28 @@ func groupDependencies(group *workloadsApi.WorkflowGroupsInner, mainDAGTaskNames
 }
 
 // wrapperExitCodeOptions are the wrapper's options for the task's exit codes: those that end the task as succeeded, and
-// those that retry it.
-func wrapperExitCodeOptions(task *workloadsApi.WorkflowTask) []string {
+// those that retry it. The wrapper retries the leader's other tasks itself, in their containers, since Argo doesn't
+// retry a daemon, so they also get their number of retries, 0 without a retry.
+func wrapperExitCodeOptions(group *workloadsApi.WorkflowGroupsInner, task *workloadsApi.WorkflowTask) []string {
 	var options []string
+	retry := task.GetRetry()
 	if len(task.SuccessExitCodes) > 0 {
 		options = append(options, "--complete", exitCodeRanges(task.SuccessExitCodes))
 	}
-	if onExitCodes := task.GetRetry().OnExitCodes; len(onExitCodes) > 0 {
-		options = append(options, "--reschedule", exitCodeRanges(onExitCodes))
+	if len(retry.OnExitCodes) > 0 {
+		options = append(options, "--reschedule", exitCodeRanges(retry.OnExitCodes))
+	}
+	if followsLeader(group, task) {
+		options = append(options, "--retries", strconv.Itoa(int(retry.GetLimit())))
 	}
 	return options
+}
+
+// followsLeader is whether the task is one of the other tasks of a group with a leader, which end once the leader ends:
+// Argo's daemons, whose results don't change the group's.
+func followsLeader(group *workloadsApi.WorkflowGroupsInner, task *workloadsApi.WorkflowTask) bool {
+	leader := convutils.Deref(group.Leader.Get(), "")
+	return leader != "" && leader != taskName(group, task)
 }
 
 // exitCodeRanges are the ranges as the wrapper takes them, separated by commas, such as "0-2,5-5".

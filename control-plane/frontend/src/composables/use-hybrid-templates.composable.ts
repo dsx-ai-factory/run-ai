@@ -309,11 +309,14 @@ export function useHybridTemplates(
     );
   };
 
-  const createSectionsClearedStates = (): void => {
+  const createSectionsClearedStates = ({ preserveComputeBaseline = false } = {}): void => {
     const base = deepCopy(hybridWorkloadModel.value);
     selectedTemplates.value[WorkloadCreationDrawerEntities.Environment].clearedState =
       useHybridTemplatesMapper[workloadType].getRelevantEnvironmentFields(base);
-    selectedTemplates.value[WorkloadCreationDrawerEntities.Compute].clearedState = getRelevantComputeFields(base);
+    const compute = selectedTemplates.value[WorkloadCreationDrawerEntities.Compute];
+    if (!preserveComputeBaseline || !compute.clearedState) {
+      compute.clearedState = getRelevantComputeFields(base);
+    }
     selectedTemplates.value[WorkloadCreationDrawerEntities.DataSource].clearedState =
       whUtil.getRelevantStorageFields(base);
   };

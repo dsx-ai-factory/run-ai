@@ -6,7 +6,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, it, expect, vi } from "vitest";
 import HybridComputeResourceSection from "./hybrid-compute-resource-section.vue";
-import { Quasar } from "quasar";
+import { QSelect, Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
 import { DistributedFramework, type Toleration } from "@/swagger-models/assets-service-client";
@@ -77,6 +77,17 @@ describe("hybrid-compute-resource-section.vue", () => {
     wrapper.unmount();
   });
 
+  it("accepts Any when devices are requested and no GPU types are available", async () => {
+    const versionCheck = vi.mocked(useClusterStore().isClusterVersionSufficient).mockReturnValue(true);
+    const wrapper = factory({ workloadSpec: { compute: { gpuDevicesRequest: 2 } } });
+    const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
+    expect(selector.props("options")).toEqual([{ label: "Any", value: "any" }]);
+    expect(selector.props("modelValue")).toBe("any");
+    expect(await selector.getComponent(QSelect).vm.validate()).toBe(true);
+    versionCheck.mockReset();
+    wrapper.unmount();
+  });
+
   it("shows the linked GPU type until the user explicitly overrides it, including Any", async () => {
     const wrapper = factory({ isLinked: true, linkedGpuType: "A100" });
     const selector = wrapper.getComponent<typeof RunaiSelect>(".gpu-model-select");
@@ -121,7 +132,10 @@ describe("hybrid-compute-resource-section.vue", () => {
       ]);
       await selector.vm.$emit("update:model-value", "H100");
       expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ nodePools: ["shared", "mixed"], gpuType: "H100" });
-      await wrapper.setProps({ workloadSpec: { gpuType: "H100", nodePools: ["mixed"] } });
+      await wrapper.setProps({
+        workloadSpec: { gpuType: "H100", nodePools: ["mixed"], recommendedGpuCapacityBytes: 80_000_000_000 },
+      });
+      expect(selector.props("modelValue")).toBe("H100");
       await selector.vm.$emit("update:model-value", "any");
       expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ nodePools: ["shared", "mixed"], gpuType: undefined });
       await wrapper.setProps({ workloadSpec: {}, nodePoolsResources: [{ value: "other" }] });
@@ -246,6 +260,90 @@ describe("hybrid-compute-resource-section.vue", () => {
       await flushPromises();
       expect(visible()).toEqual(["east"]);
       expect(wrapper.emitted("update")).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+      inventory.mockRestore();
+    }
+  });
+
+  it.each([true, false])("recalculates priorities when applying a typed asset (inventory ready: %s)", async (ready) => {
+    const pools = [
+      { id: "1", name: "old", clusterId: "cluster", gpuTypes: [{ type: "A100", totalDevices: 1 }] },
+      { id: "2", name: "new", clusterId: "cluster", gpuTypes: [{ type: "H100", totalDevices: 1 }] },
+    ];
+    let finish!: (result: typeof pools) => void;
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
+      resources: pools.map(({ id }) => ({ nodePool: { id } })),
+    } as Project);
+    const wrapper = factory({
+      clusterId: "cluster",
+      projectId: "project",
+      workloadSpec: { gpuType: "H100", nodePools: ["old"] },
+      renderKey: "1",
+    });
+    try {
+      await flushPromises();
+      if (ready) finish(pools);
+      await flushPromises();
+      expect(wrapper.emitted("update")).toBeUndefined();
+      const assetSpec = { gpuType: "H100", nodePools: ["old"], compute: { gpuDevicesRequest: 0 } };
+      await wrapper.setProps({ renderKey: "2", selectedName: "asset", workloadSpec: assetSpec });
+      if (!ready) {
+        expect(wrapper.emitted("update")).toBeUndefined();
+        finish(pools);
+      }
+      await flushPromises();
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toEqual({ ...assetSpec, nodePools: ["old", "new"] });
+      await wrapper.setProps({ workloadSpec: { ...assetSpec, nodePools: ["old", "new"] } });
+      expect(wrapper.findAll("tbody .pool-name").map((row) => row.text())).toEqual(["new"]);
+      await wrapper.setProps({ renderKey: "3", policy: { rules: { nodePools: { canEdit: false } } } });
+      expect(wrapper.emitted("update")).toHaveLength(1);
+    } finally {
+      wrapper.unmount();
+      inventory.mockRestore();
+      project.mockRestore();
+    }
+  });
+
+  it("keeps only compatible pools available for a capacity-specific recommendation", async () => {
+    const h100 = (gb: number) => ({ type: "H100", gpuMemoryBytes: gb * 1e9, totalDevices: 2 });
+    const pools = [
+      { id: "1", name: "small", clusterId: "cluster", gpuTypes: [h100(40)] },
+      { id: "2", name: "large", clusterId: "cluster", gpuTypes: [h100(80)] },
+      { id: "3", name: "mixed", clusterId: "cluster", gpuTypes: [h100(40), h100(80)] },
+      { id: "4", name: "other", clusterId: "cluster", gpuTypes: [{ ...h100(80), type: "A100" }] },
+      { id: "5", name: "restricted", clusterId: "cluster", gpuTypes: [h100(80)] },
+    ];
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(pools);
+    const wrapper = factory({
+      clusterId: "cluster",
+      nodePoolsResources: pools.slice(0, 4).map(({ name }) => ({ value: name })),
+      workloadSpec: { gpuType: "H100", recommendedGpuCapacityBytes: 80e9, nodePools: ["large"] },
+    });
+    try {
+      await flushPromises();
+      const saved = ["other", "small", "mixed"];
+      expect(wrapper.vm.nodePoolsForGpuType("H100", saved, { defaults: { nodePools: saved } }, 80e9)).toEqual([
+        "mixed",
+        "large",
+      ]);
+      expect(wrapper.vm.nodePoolsForGpuType("H100", saved, undefined, 40e9)).toEqual(["small", "mixed"]);
+      expect(wrapper.vm.nodePoolsForGpuType("H100", saved, undefined, 16e9)).toEqual([]);
+      expect(wrapper.vm.nodePoolsForGpuType("H100", saved, { rules: { nodePools: { canEdit: false } } }, 80e9)).toBe(
+        saved,
+      );
+      const section = wrapper.getComponent(NodePoolsResourceSection);
+      expect(section.getComponent(RunaiDropdown).props("options")).toEqual([{ id: "mixed", name: "mixed" }]);
+      section.vm.$emit("list-changed", ["small", "mixed", "large"]);
+      expect(wrapper.emitted("update")?.at(-1)?.[0]).toMatchObject({ nodePools: ["mixed", "large"] });
     } finally {
       wrapper.unmount();
       inventory.mockRestore();

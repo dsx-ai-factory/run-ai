@@ -15,6 +15,7 @@ import (
 
 	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
@@ -131,9 +132,9 @@ func (Custom) Validate(annotations map[string]string, installedSnapshot string) 
 	return err
 }
 
-// Enrich starts the capture pod's engine with the workload's capture args, and
-// has Snapshot use the workload's own two signals.
-func (Custom) Enrich(sj *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
+// EnrichCapture starts the capture pod's engine with the workload's capture
+// args, and has Snapshot use the workload's own two signals.
+func (Custom) EnrichCapture(sj *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
 	ready, resume, err := customHooks(annotations[ReadyAnnotation], annotations[ResumeAnnotation])
 	if err != nil {
 		return err
@@ -148,5 +149,11 @@ func (Custom) Enrich(sj *snapshotv1alpha1.SnapshotJob, annotations map[string]st
 		}
 	}
 	enrich(sj, strings.Fields(annotations[CaptureArgsAnnotation]), ready, resume)
+	return nil
+}
+
+// EnrichRestore adds nothing: Snapshot sends the workload's resume signal
+// itself.
+func (Custom) EnrichRestore(*corev1.Pod, string, map[string]string) error {
 	return nil
 }

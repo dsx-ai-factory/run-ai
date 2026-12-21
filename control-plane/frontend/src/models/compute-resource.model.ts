@@ -70,6 +70,7 @@ export interface IResourcesSectionModel {
 }
 
 export interface IGpuRequestModel {
+  gpuType?: string | null;
   gpuDevicesRequest: number;
   gpuRequestType?: GpuRequestType | null;
   gpuPortionRequest?: number | null;
