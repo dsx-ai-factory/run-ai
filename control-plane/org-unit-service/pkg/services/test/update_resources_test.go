@@ -43,7 +43,7 @@ var _ = Describe("Update org unit resources", func() {
 
 			newResources, err := services.ApiResourcesToModel(context.Background(), request, false, nodePools, true, map[string]uuid.UUID{})
 			Expect(err).NotTo(HaveOccurred())
-			services.UpdateOrgUnitDataResources(newResources, &orgUnitData)
+			services.UpdateOrgUnitDataResources(newResources, request, &orgUnitData)
 
 			Expect(orgUnitData.Resources[0].MemoryDeserved).To(Equal(ptr.To(requestValue)))
 			Expect(orgUnitData.Resources[0].MemoryUnits).To(Equal(wantUnits))
@@ -69,8 +69,46 @@ var _ = Describe("Update org unit resources", func() {
 
 		newResources, err := services.ApiResourcesToModel(context.Background(), request, false, nodePools, true, map[string]uuid.UUID{})
 		Expect(err).NotTo(HaveOccurred())
-		services.UpdateOrgUnitDataResources(newResources, &orgUnitData)
+		services.UpdateOrgUnitDataResources(newResources, request, &orgUnitData)
 
 		Expect(orgUnitData.Resources[0].MemoryUnits).To(Equal(models.GB))
 	})
+
+	DescribeTable("keeps the limit and unit of a node pool the request leaves out",
+		func(isDepartment bool) {
+			twoPools := map[string]clusteropenapi.NodepoolMinimal{}
+			orgUnitData := models.OrgUnitData{}
+			for _, id := range []string{"a", "b"} {
+				twoPools[id] = clusteropenapi.NodepoolMinimal{
+					Id:                     id,
+					Name:                   "pool-" + id,
+					Phase:                  ptr.To(clusteropenapi.NODEPOOLPHASE_READY),
+					SchedulingCapabilities: &clusteropenapi.SchedulingCapabilities{Quota: true, CpuQuota: true, Ranks: true, Limits: true},
+				}
+				orgUnitData.Resources = append(orgUnitData.Resources, models.Resources{
+					NodePoolId:     id,
+					NodePoolName:   "pool-" + id,
+					GpuDeserved:    ptr.To(0.0),
+					MemoryDeserved: ptr.To(8.0),
+					MemoryLimit:    ptr.To(8.0),
+					MemoryUnits:    models.GB,
+				})
+			}
+			request := []api.ResourcesNullable{{
+				NodePool: &api.ResourcesNodePool{Id: "a", Name: "pool-a"},
+				Gpu:      api.ResourcesNullableGpu{Deserved: ptr.To(0.0)},
+				Memory:   &api.ResourcesMemory{Deserved: ptr.To(2.0), Limit: ptr.To(8.0), Units: api.UNITS_GB},
+			}}
+
+			newResources, err := services.ApiResourcesToModel(context.Background(), request, isDepartment, twoPools, true, map[string]uuid.UUID{})
+			Expect(err).NotTo(HaveOccurred())
+			services.UpdateOrgUnitDataResources(newResources, request, &orgUnitData)
+
+			Expect(orgUnitData.Resources[1].NodePoolId).To(Equal("b"))
+			Expect(orgUnitData.Resources[1].MemoryLimit).To(Equal(ptr.To(8.0)))
+			Expect(orgUnitData.Resources[1].MemoryUnits).To(Equal(models.GB))
+		},
+		Entry("project", false),
+		Entry("department", true),
+	)
 })

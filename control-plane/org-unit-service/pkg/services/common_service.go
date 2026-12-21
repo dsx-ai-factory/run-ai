@@ -104,10 +104,18 @@ func HandleDbErrorWithDetails(ctx context.Context, err error, message string, de
 	}
 }
 
-func UpdateOrgUnitDataResources(newResources []models.Resources, orgUnitData *models.OrgUnitData) {
+// UpdateOrgUnitDataResources takes the request as well, because newResources also holds default entries,
+// with a Mib unit, for node pools the request leaves out.
+func UpdateOrgUnitDataResources(newResources []models.Resources, requested []api.ResourcesNullable, orgUnitData *models.OrgUnitData) {
 	resourcesMap := make(map[string]models.Resources)
 	for _, resource := range newResources {
 		resourcesMap[resource.NodePoolId] = resource
+	}
+	memoryInRequest := make(map[string]bool)
+	for _, resource := range requested {
+		if resource.NodePool != nil && resource.Memory != nil {
+			memoryInRequest[resource.NodePool.Id] = true
+		}
 	}
 
 	resources := orgUnitData.Resources
@@ -122,7 +130,7 @@ func UpdateOrgUnitDataResources(newResources []models.Resources, orgUnitData *mo
 		resources[i].MemoryLimit = newResource.MemoryLimit
 		resources[i].MemoryDeserved = newResource.MemoryDeserved
 		resources[i].MemoryOverQuotaWeight = newResource.MemoryOverQuotaWeight
-		if newResource.MemoryUnits != "" {
+		if memoryInRequest[resource.NodePoolId] {
 			resources[i].MemoryUnits = newResource.MemoryUnits
 		}
 		resources[i].Rank = newResource.Rank

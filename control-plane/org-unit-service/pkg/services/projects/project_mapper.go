@@ -127,7 +127,7 @@ func mapUpdateResourcesRequestToModel(ctx context.Context, requestedResources []
 		project.Phase = ptr.To(UpdatingPhase)
 	}
 
-	services.UpdateOrgUnitDataResources(newResources, &project.OrgUnitData)
+	services.UpdateOrgUnitDataResources(newResources, requestedResources, &project.OrgUnitData)
 	return nil
 }
 
