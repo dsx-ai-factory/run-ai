@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+type: string
+description: Stop terminates a workflow submitted through the workflows API. Resuming a stopped workflow is not supported.
+enum:
+  - stop

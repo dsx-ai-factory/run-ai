@@ -7,9 +7,10 @@ package services_crud
 
 import (
 	"context"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"net/http"
 	"time"
+
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/authorization"
@@ -41,17 +42,26 @@ import (
 // It records the last BatchWorkloads call so tests can assert on it.
 type workloadsMgrMock struct {
 	workloadsMgrClient.ClientInterface
-	createResponse *workloads_mgr_api.WorkloadV2
-	createRequest  *workloads_mgr_api.WorkloadV2CreateRequest
-	batchResponse  *workloads_mgr_api.BatchResponse
-	lastAction     workloads_mgr_api.WorkloadsV2BatchAction
-	lastIds        []string
-	returnErr      *workloads_mgr_api.Error
-	getResponse    *workloads_mgr_api.WorkloadV2GetResponse
-	getErr         *workloads_mgr_api.Error
-	updateResponse *workloads_mgr_api.WorkloadV2
-	updateErr      *workloads_mgr_api.Error
-	updateRequest  *workloads_mgr_api.WorkloadV2UpdateRequest
+	createResponse  *workloads_mgr_api.WorkloadV2
+	createRequest   *workloads_mgr_api.WorkloadV2CreateRequest
+	batchResponse   *workloads_mgr_api.BatchResponse
+	lastAction      workloads_mgr_api.WorkloadsV2BatchAction
+	lastIds         []string
+	returnErr       *workloads_mgr_api.Error
+	runStateIds     []string
+	runStateRequest workloads_mgr_api.WorkloadRunStateRequest
+	runStateErr     *workloads_mgr_api.Error
+	getResponse     *workloads_mgr_api.WorkloadV2GetResponse
+	getErr          *workloads_mgr_api.Error
+	updateResponse  *workloads_mgr_api.WorkloadV2
+	updateErr       *workloads_mgr_api.Error
+	updateRequest   *workloads_mgr_api.WorkloadV2UpdateRequest
+}
+
+func (m *workloadsMgrMock) SetWorkloadRunState(_ context.Context, id string, request workloads_mgr_api.WorkloadRunStateRequest) (*workloads_mgr_api.WorkloadV2, *workloads_mgr_api.Error) {
+	m.runStateIds = append(m.runStateIds, id)
+	m.runStateRequest = request
+	return m.createResponse, m.runStateErr
 }
 
 func (m *workloadsMgrMock) BatchWorkloads(_ context.Context, batch workloads_mgr_api.WorkloadsV2Batch) (*workloads_mgr_api.BatchResponse, *workloads_mgr_api.Error) {

@@ -1104,9 +1104,7 @@ const WorkloadIndex = defineComponent({
       this.setLoading(true);
       this.stopping = true;
       try {
-        const resp = await workloadService.stopMultipleWorkloads(
-          this.selectedStoppableWorkloads.map((workload: Workload) => workload.id),
-        );
+        const resp = await workloadService.stopMultipleWorkloads(this.selectedStoppableWorkloads);
 
         resp.succeeded?.forEach((workloadId: string) => {
           const workload = this.workloadStore.allWorkloadMapById.get(workloadId);

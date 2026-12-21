@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+patch:
+  summary: Set the run state of a workflow.
+  description: Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+  operationId: set_workflow_run_state
+  x-service: workloads
+  x-test-coverage:
+    - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+  x-authorize:
+    resource-type: workflows
+    action: update
+    resource-id: workloadId
+  tags:
+    - Workflows
+  parameters:
+    - $ref: "../../../../infra/openapi/docs/parameters/path/WorkloadId.yaml"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../../../../infra/openapi/docs/schemas/workflows/WorkflowRunStateRequest.yaml"
+  responses:
+    202:
+      $ref: "../../../../infra/openapi/docs/responses/202Accepted.yaml"
+    400:
+      $ref: "../../../../infra/openapi/docs/responses/400BadRequest.yaml"
+    401:
+      $ref: "../../../../infra/openapi/docs/responses/401Unauthorized.yaml"
+    403:
+      $ref: "../../../../infra/openapi/docs/responses/403Forbidden.yaml"
+    404:
+      $ref: "../../../../infra/openapi/docs/responses/404NotFound.yaml"
+    409:
+      $ref: "../../../../infra/openapi/docs/responses/409Conflict.yaml"
+    500:
+      $ref: "../../../../infra/openapi/docs/responses/500InternalServerError.yaml"
+    503:
+      $ref: "../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml"

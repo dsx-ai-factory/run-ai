@@ -20,6 +20,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
+	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
@@ -340,6 +341,20 @@ func getWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, erro
 	sanitizeWorkflowResponse(ctx, &response)
 
 	return api.Response(http.StatusOK, response), nil
+}
+
+func setWorkflowRunState(ctx context.Context, workloadId string, request api.WorkflowRunStateRequest) (api.ImplResponse, error) {
+	if request.Value != api.WORKFLOWRUNSTATE_STOP {
+		return api.Response(http.StatusBadRequest, api.NewValidationError("only stop is supported for workflows")), nil
+	}
+	if _, getErr := getWorkflowSnapshot(ctx, workloadId); getErr != nil {
+		return api.Response(int(getErr.Code), getErr), nil
+	}
+	_, stopErr := workloadsMgrClient.Get().SetWorkloadRunState(ctx, workloadId, workloadMgrApi.WorkloadRunStateRequest{Value: workloadMgrApi.RUNSTATE_SUSPEND})
+	if stopErr != nil {
+		return api.Response(int(stopErr.Code), stopErr), nil
+	}
+	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow stop request accepted."}), nil
 }
 
 func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {

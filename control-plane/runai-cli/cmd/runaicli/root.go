@@ -50,6 +50,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/list"
 	templateCmd "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/template"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/training"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/workflow"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/workload"
 	workloadtypeCmd "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/workloadtype"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/workspace"
@@ -282,6 +283,7 @@ func addCommands() {
 		ID:    consts.GroupWorkloadID,
 		Title: consts.GroupWorkloadTitle,
 	})
+	RootCmd.AddCommand(workflow.NewCommand())
 	RootCmd.AddCommand(workload.Cmd)
 	RootCmd.AddCommand(training.Cmd)
 	RootCmd.AddCommand(workspace.Cmd)

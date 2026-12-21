@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { HttpErrorResponse } from "@/models/http-response.model";
+import { workloadUtil } from "@/utils/workload.util/workload.util";
 import type { EWorkloadActionSortField } from "@/models/workload-action.model";
 import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
@@ -44,6 +46,7 @@ import type {
   WorkloadElementResponse,
 } from "@/swagger-models/workloads-client";
 import {
+  WorkflowRunState,
   SourceApi,
   WorkloadSortFilterFields,
   WorkloadsSettingsKeyEnum as WorkloadsServiceSettingsKeyEnum,
@@ -274,12 +277,45 @@ async function deleteWorkloadManagerV2(workloadId: string): Promise<void> {
   }
 }
 
-async function stopMultipleWorkloads(workloadIds: Array<string>): Promise<BatchResponse> {
-  return (await workloadServiceApi.workloadsBatchApi.batchWorkloads({ ids: workloadIds, action: "suspend" })).data;
+async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchResponse, "id">> {
+  const nativeWorkflows = workloads.filter(workloadUtil.isNativeWorkflow);
+  const regularWorkloads = workloads.filter((workload) => !workloadUtil.isNativeWorkflow(workload));
+  const requests: Promise<Omit<BatchResponse, "id">>[] = nativeWorkflows.map(async (workload) => {
+    try {
+      await stopWorkloadV2(workload);
+      return { succeeded: [workload.id] };
+    } catch (error: unknown) {
+      return {
+        failed: [
+          {
+            id: workload.id,
+            code: error instanceof HttpErrorResponse ? error.statusCode : 500,
+            message: error instanceof Error ? error.message : "Failed to stop workflow",
+          },
+        ],
+      };
+    }
+  });
+  if (regularWorkloads.length) {
+    requests.push(
+      workloadServiceApi.workloadsBatchApi
+        .batchWorkloads({ ids: regularWorkloads.map((workload) => workload.id), action: "suspend" })
+        .then((response) => response.data),
+    );
+  }
+  const responses = await Promise.all(requests);
+  return {
+    succeeded: responses.flatMap((response) => response.succeeded ?? []),
+    failed: responses.flatMap((response) => response.failed ?? []),
+  };
 }
 
 async function stopWorkloadV2(workload: Workload): Promise<void> {
   try {
+    if (workloadUtil.isNativeWorkflow(workload)) {
+      await workloadServiceApi.workflowsApi.setWorkflowRunState(workload.id, { value: WorkflowRunState.Stop });
+      return;
+    }
     if (workload.sourceApi === SourceApi.WorkloadsV2) {
       await workloadsManagerApi.workloadsV2Api.setWorkloadRunState(workload.id, { value: RunState.Suspend });
       return;

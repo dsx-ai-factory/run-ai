@@ -20215,6 +20215,48 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  '/api/v1/workflows/{workloadId}/runState':
+    patch:
+      summary: Set the run state of a workflow.
+      description: >-
+        Stop a workflow submitted through the workflows API, including while it
+        is Creating. Stopping terminates its tasks and preserves workflow
+        history. Resume is not supported.
+      operationId: set_workflow_run_state
+      x-service: workloads
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: update
+        resource-id: workloadId
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   '/api/v1/workflows/{workloadId}':
     delete:
       summary: Delete a workflow.
@@ -55598,6 +55640,20 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowRunState:
+      type: string
+      description: >-
+        Stop terminates a workflow submitted through the workflows API. Resuming
+        a stopped workflow is not supported.
+      enum:
+        - stop
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
     WorkflowProgressResponse:
       type: object
       required:
