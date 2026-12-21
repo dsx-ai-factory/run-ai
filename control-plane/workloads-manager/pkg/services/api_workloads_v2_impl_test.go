@@ -1032,7 +1032,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	Context("inference routing carrier", func() {
 		optedIn := func() api.WorkloadV2Configuration {
 			return api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{
-				LoadAwareRouting: convutils.Ref(true),
+				LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)},
 			}}
 		}
 		queuedRecords := func() []models.WorkloadsQueueRecord {
@@ -1081,7 +1081,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			createInternalWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
 					Name: "not-opted-in", ProjectId: randoms.ProjectIdStr,
-					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: convutils.Ref(false)}},
+					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(false)}}},
 				},
 				Manifest: sampleManifest,
 			})
@@ -1144,7 +1144,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Expect(*endpoints).To(HaveLen(1))
 				raw, err := json.Marshal((*endpoints)[0].ExternalAccess.Inference)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`))
 			})
 
 			It("rejects an opt-in on a cluster without the integration", func() {
@@ -1206,7 +1206,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 
 			Context("update", func() {
-				const optedInBlock = `{"epp":{"profile":"gie-v1.5"}}`
+				const optedInBlock = `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`
 				var id string
 
 				clusterInferenceBlock := func() *api.ExternalAccessInference {
@@ -3371,6 +3371,52 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updateResp.Code).To(Equal(http.StatusForbidden))
 			Expect(updateResp.Body.String()).To(ContainSubstring("cannot update workload from a different API type"))
 		})
+
+		DescribeTable("preemptibility on workload update",
+			func(internal bool, priority string, initial api.Preemptibility, requestedPriority *string, expected api.Preemptibility) {
+				create := createWorkloadForTest
+				update := tryToUpdateWorkloadForTest
+				if internal {
+					create = createInternalWorkloadForTest
+					update = tryToUpdateInternalWorkloadForTest
+				}
+				id, created := create(router, randoms, &api.WorkloadV2CreateRequest{
+					Metadata: api.WorkloadV2MetadataCreateParams{
+						Name:           "my-app",
+						ProjectId:      randoms.ProjectIdStr,
+						Category:       convutils.Ref("train"),
+						Priority:       &priority,
+						Preemptibility: &initial,
+					},
+					Manifest: sampleManifest,
+				})
+				Expect(created.Metadata.Preemptibility).To(Equal(&initial))
+
+				manifest := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+				Expect(unstructured.SetNestedField(manifest, int64(2), "spec", "replicas")).To(Succeed())
+				resp := update(router, randoms, id, &api.WorkloadV2UpdateRequest{
+					Metadata: api.WorkloadV2MetadataUpdateParams{Priority: requestedPriority},
+					Manifest: manifest,
+				})
+				Expect(resp.Code).To(Equal(http.StatusAccepted), resp.Body.String())
+
+				after := getWorkloadForTest(router, randoms, id).Workload
+				Expect(after.RawManifest["spec"]).To(HaveKeyWithValue("replicas", BeNumerically("==", 2)))
+				Expect(after.Metadata.Priority).To(HaveValue(Equal(convutils.Deref(requestedPriority, priority))))
+				Expect(after.Metadata.Preemptibility).To(Equal(&expected))
+				label, found, err := unstructured.NestedString(after.WorkloadManifest, "metadata", "labels", constants.LabelPreemptibilityName)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(found).To(BeTrue())
+				Expect(label).To(Equal(string(expected)))
+			},
+			Entry("YAML preserves non-preemptible", false, "medium", api.PREEMPTIBILITY_NON_PREEMPTIBLE, nil, api.PREEMPTIBILITY_NON_PREEMPTIBLE),
+			Entry("YAML preserves preemptible at high priority", false, "high", api.PREEMPTIBILITY_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML preserves semi-preemptible", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, nil, api.PREEMPTIBILITY_SEMI_PREEMPTIBLE),
+			Entry("YAML preserves the priority default", false, "medium", api.PREEMPTIBILITY_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML recalculates for the same explicit priority", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, convutils.Ref("medium"), api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML recalculates for a new priority", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, convutils.Ref("high"), api.PREEMPTIBILITY_NON_PREEMPTIBLE),
+			Entry("native updates still recalculate", true, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+		)
 
 		It("should recalculate preemptibility when priority changes", func() {
 			toCreate := api.WorkloadV2CreateRequest{

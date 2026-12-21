@@ -5,7 +5,6 @@
 
 import { identityManagerApi } from '../../api';
 import {
-    IdpResources,
     MandatoryClaim,
     Mappers,
     SettingsGetResponse,
@@ -156,11 +155,6 @@ export class IdpUtils {
             uid: uid
         };
         return await identityManagerApi.idpsApi.updateIdpMappers(idpName, mappers);
-    }
-
-    async getIdpResources(accessToken: string, idpName: string): Promise<IdpResources> {
-        identityManagerApi.idpsApi.accessToken = accessToken;
-        return (await identityManagerApi.idpsApi.getIdpResources(idpName)).body;
     }
 
     async createIdpSaml(

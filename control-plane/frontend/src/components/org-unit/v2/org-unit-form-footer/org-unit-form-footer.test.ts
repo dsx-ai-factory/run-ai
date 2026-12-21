@@ -49,6 +49,19 @@ describe("OrgUnitFormFooter", () => {
     expect(labels(props)).toEqual(want);
   });
 
+  it("makes the save buttons unavailable when disabled", async () => {
+    const wrapper = mount(OrgUnitFormFooter, {
+      props: { entityType: "Project", isNewEntity: true, isFirstStep: true, isLastStep: false, disabled: true },
+      global: { plugins: [Quasar] },
+    });
+
+    const buttons = wrapper.findAll(".q-btn");
+    expect(buttons.map((button) => button.attributes("disabled"))).toEqual(["", ""]);
+    await Promise.all(buttons.map((button) => button.trigger("click")));
+    expect(wrapper.emitted()).not.toHaveProperty("submit-and-close");
+    expect(wrapper.emitted()).not.toHaveProperty("submit-and-continue");
+  });
+
   it("emits next from Continue in view mode", async () => {
     const wrapper = mount(OrgUnitFormFooter, {
       props: {

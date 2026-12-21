@@ -271,7 +271,7 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		Expect(kaiConfig.Spec.Global.QueueLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiQueueLabel)))
 	})
 
-	It("always selects the CUDA-native fractions mode", func() {
+	It("selects the CUDA-native fractions mode on a cluster that can do fractions", func() {
 		kaiConfig := buildKAIConfig(defaultRunaiConfig())
 		Expect(kaiConfig.Spec.Global.GpuSharingMode).To(Equal(ptr.To(kaicommon.GpuSharingModeNvFractions)))
 	})
@@ -315,7 +315,7 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 
 		adm := kaiConfig.Spec.Admission
 		Expect(adm.ServiceName).To(Equal(ptr.To("engine-admission")))
-		Expect(adm.GPUSharing).To(Equal(ptr.To(true)))
+		Expect(adm.GPUSharing).To(BeNil())
 		Expect(adm.QueueLabelSelector).To(Equal(ptr.To(true)))
 		Expect(adm.ValidatingWebhookConfigurationName).To(Equal(ptr.To("validating-engine-admission")))
 		Expect(adm.MutatingWebhookConfigurationName).To(Equal(ptr.To("mutating-engine-admission")))
@@ -403,10 +403,10 @@ var _ = Describe("KAIConfigStatus", func() {
 	})
 })
 
+// buildKAIConfig renders kai-config on a ClusterPolicy cluster: the fractioning API is installed and
+// there is no GPUCluster.
 func buildKAIConfig(runaiConfig *runaiv1.RunaiConfig) *kaiv1.Config {
-	Expect(kaiv1.AddToScheme(scheme.Scheme)).To(Succeed())
-	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).Build()
-	resource, err := KAIConfigForRunaiConfig(context.TODO(), k8sClient, runaiConfig)
-	Expect(err).NotTo(HaveOccurred())
-	return resource.(*kaiv1.Config)
+	return buildKAIConfigWith(
+		gpuSharingTestClient(gpuAPIs{gpuClusterAPI: true, fractioningAPI: true, fractioningConfig: true}),
+		runaiConfig)
 }

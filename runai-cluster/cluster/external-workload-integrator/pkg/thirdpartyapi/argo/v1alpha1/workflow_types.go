@@ -55,6 +55,8 @@ type Template struct {
 	Name      string            `json:"name,omitempty"`
 	Metadata  Metadata          `json:"metadata,omitempty"`
 	Container *corev1.Container `json:"container,omitempty"`
+	// Daemon is set on the tasks of a group with a leader other than the leader, which Argo stops once the leader ends.
+	Daemon *bool `json:"daemon,omitempty"`
 }
 
 type Metadata struct {
@@ -75,8 +77,12 @@ type Nodes map[string]NodeStatus
 
 type NodeType string
 
-// NodeTypePod is the type of an attempt that runs in a pod.
-const NodeTypePod NodeType = "Pod"
+const (
+	// NodeTypePod is the type of an attempt that runs in a pod.
+	NodeTypePod NodeType = "Pod"
+	// NodeTypeRetry is the type of a node with a retry strategy, whose children are its attempts.
+	NodeTypeRetry NodeType = "Retry"
+)
 
 type NodePhase string
 
@@ -87,12 +93,28 @@ const (
 )
 
 type NodeStatus struct {
-	Name         string      `json:"name,omitempty"`
-	Type         NodeType    `json:"type,omitempty"`
-	TemplateName string      `json:"templateName,omitempty"`
-	Phase        NodePhase   `json:"phase,omitempty"`
-	Message      string      `json:"message,omitempty"`
-	FinishedAt   metav1.Time `json:"finishedAt,omitempty"`
+	Name         string    `json:"name,omitempty"`
+	Type         NodeType  `json:"type,omitempty"`
+	TemplateName string    `json:"templateName,omitempty"`
+	Phase        NodePhase `json:"phase,omitempty"`
+	// BoundaryID is the ID of the DAG node that the node is a task of.
+	BoundaryID string      `json:"boundaryID,omitempty"`
+	Message    string      `json:"message,omitempty"`
+	FinishedAt metav1.Time `json:"finishedAt,omitempty"`
+	Outputs    *Outputs    `json:"outputs,omitempty"`
+	// Children are the IDs of the nodes that the node started, such as the attempts of a Retry node, in the order that
+	// Argo started them.
+	Children []string `json:"children,omitempty"`
+}
+
+type Outputs struct {
+	// Parameters include the exit code of the task's command and its action, which the wrapper reports.
+	Parameters []Parameter `json:"parameters,omitempty"`
+}
+
+type Parameter struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
 }
 
 type Conditions []Condition

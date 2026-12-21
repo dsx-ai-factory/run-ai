@@ -36,6 +36,8 @@
           <workload-creation-drawer-content
             v-else
             :items="items"
+            :is-open="isOpen"
+            :recommendations-loading="showRecommendationsLoading"
             :entity="entity"
             :displayed-item-id="itemId"
             :loading-error="loadingError"
@@ -47,6 +49,7 @@
             @show-details="openDetailsSection"
             @show-policy="openPolicySection"
             @refresh-data="loadEntities"
+            @recommendations-revealed="$emit('recommendations-revealed')"
             @select="onSelection"
             @multi-select="onMultiSelection"
             @create-new="$emit('create-new', $event)"
@@ -85,10 +88,18 @@ export default defineComponent({
     DrawerItemComplianceSection,
     DrawerItemDetailsSection,
   },
-  emits: ["close", "select", "select-multiple", "create-new"],
+  emits: ["close", "select", "select-multiple", "create-new", "recommendations-revealed"],
   props: {
     isOpen: {
       type: Boolean as PropType<boolean>,
+      default: false,
+    },
+    recommendations: {
+      type: Array as PropType<IDrawerListItem[]>,
+      default: () => [],
+    },
+    recommendationsLoading: {
+      type: Boolean,
       default: false,
     },
     complyTo: {
@@ -152,7 +163,11 @@ export default defineComponent({
       if (!this.entity) {
         return [];
       }
-      return this.loadedItems[this.entity] || [];
+      const items = this.loadedItems[this.entity] || [];
+      return this.entity === WorkloadCreationDrawerEntities.Compute ? [...this.recommendations, ...items] : items;
+    },
+    showRecommendationsLoading(): boolean {
+      return this.entity === WorkloadCreationDrawerEntities.Compute && this.recommendationsLoading;
     },
     drawerWidth(): number {
       return this.showExtendedSection ? drawerFullWidth : drawerInitialWidth;

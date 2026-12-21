@@ -594,6 +594,17 @@ func (o OrgUnitApiService) OrgsNodePoolSummary(ctx context.Context, nodepoolId s
 		return HandleError(err, http.StatusBadRequest, "Failed to parse tenant id"), nil
 	}
 
+	if nodepoolSummaryType == api.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING {
+		scheduling, err := dao.GetNodePoolSchedulingSummary(ctx, *tenantId, nodepoolId)
+		if err != nil {
+			return HandleDbError(ctx, err, "Failed to get node pool scheduling summary"), nil
+		}
+		return api.Response(http.StatusOK, api.OrgsNodePoolSummary200Response{
+			OrgUnitsNodepoolSummary: []api.OrgUnitsNodepoolSummaryInner{},
+			Scheduling:              scheduling,
+		}), nil
+	}
+
 	summary, err := dao.GetOrgUnitsNodepoolSummary(ctx, *tenantId, nodepoolId, nodepoolSummaryType)
 	if err != nil {
 		return HandleDbError(ctx, err, "Failed to get org units nodepool summary"), nil

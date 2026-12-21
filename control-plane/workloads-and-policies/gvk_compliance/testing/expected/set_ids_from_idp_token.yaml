@@ -1,0 +1,57 @@
+policy:
+  effectiveRules:
+  - enforcements:
+    - set:
+        fromIdpToken: uid
+    field: runAsUser
+    sourceOfRule: null
+    specSelector: allContainers
+  - enforcements:
+    - set:
+        fromIdpToken: gid
+    field: runAsGroup
+    sourceOfRule: null
+    specSelector: allContainers
+  - enforcements:
+    - set:
+        fromIdpToken: supplementalGroups
+    field: supplementalGroups
+    sourceOfRule: null
+    specSelector: podSpec
+  - enforcements:
+    - set:
+        fromIdpToken: supplementalGroups
+    field: supplementalGroups
+    sourceOfRule: null
+    specSelector: optionalPodSpec
+  workloadType:
+    group: ""
+    kind: Pod
+    version: v1
+workload:
+  apiVersion: v1
+  kind: Pod
+  spec:
+    containers:
+    - args:
+      - --existing
+      name: main
+      securityContext:
+        readOnlyRootFilesystem: true
+        runAsGroup: 2001
+        runAsUser: 0
+    initContainers:
+    - name: init
+      securityContext:
+        runAsGroup: 2001
+        runAsUser: 0
+    optionalPodSpec:
+      securityContext:
+        supplementalGroups:
+        - 3001
+        - 3002
+    securityContext:
+      fsGroup: 4000
+      supplementalGroups:
+      - 3001
+      - 3002

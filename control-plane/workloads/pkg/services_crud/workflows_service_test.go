@@ -110,7 +110,7 @@ var _ = Describe("workflows service validations", func() {
 		authMock.AllowedProjectsToContext(&ctx)
 
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
-			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionNativeSubmission, nil)))
+			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, nil)))
 		checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
 
 		org_unit.SetMock(org_unit.NewSimpleMock().WithProject(randoms.ProjectIdStr, GetProjectResponse(*randoms)))
@@ -167,13 +167,23 @@ var _ = Describe("workflows service validations", func() {
 			Expect(marshalErr).NotTo(HaveOccurred())
 			Expect(string(manifest)).To(ContainSubstring("registry.example.com/workflow-wrapper:test"))
 			Expect(string(manifest)).To(ContainSubstring(`"command":["/runai/bin/runai-wrapper"]`))
-			Expect(string(manifest)).To(ContainSubstring(`"args":["--","echo"]`))
+			Expect(string(manifest)).To(ContainSubstring(`"args":["--exit-markers-dir","/runai","--","echo"]`))
 		})
 
 		It("rejects a cluster that has not reported a wrapper image before queueing", func() {
 			reportedCluster.Status.Get().Config.Get().SetWorkflowWrapperImage("")
 			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("rejects a cluster older than 3.1 before queueing", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, "3.0.99", nil)))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(managerMock.createRequest).To(BeNil())
 		})
 
@@ -575,7 +585,7 @@ var _ = Describe("workflows service validations", func() {
 					StartedAt: &startedAt,
 				},
 				{
-					Path:       "prepare(0)",
+					Path:       "prepare(1)",
 					Type:       api.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT,
 					Name:       "prepare",
 					ParentPath: convutils.Ref("prepare"),
@@ -584,10 +594,10 @@ var _ = Describe("workflows service validations", func() {
 					StartedAt:  &startedAt,
 				},
 				{
-					Path:       "prepare(0).prepare",
+					Path:       "prepare(1).prepare",
 					Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
 					Name:       "prepare",
-					ParentPath: convutils.Ref("prepare(0)"),
+					ParentPath: convutils.Ref("prepare(1)"),
 					Status:     "Running",
 					StartedAt:  &startedAt,
 					PodId:      convutils.Ref(podId),
@@ -622,13 +632,13 @@ var _ = Describe("workflows service validations", func() {
 
 			entries := getProgress(workloadId, 0, 50).Entries
 			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare.prepare", "train", "train.leader", "train.worker"}))
-			Expect(entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
+			Expect(entries).To(HaveEach(HaveField("Status", api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)))
 			Expect(entries[1]).To(Equal(api.WorkflowProgressEntry{
 				Path:       "prepare.prepare",
 				Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
 				Name:       "prepare",
 				ParentPath: convutils.Ref("prepare"),
-				Status:     workflowProgressNotStarted,
+				Status:     api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED,
 			}))
 			Expect(entries[2].DependsOn).To(HaveValue(Equal([]string{"prepare"})))
 		})
@@ -638,11 +648,11 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
 			Expect(entries[1].Attempt).To(HaveValue(Equal(int32(1))))
 			task := entries[2]
 			Expect(task.Type).To(Equal(api.WORKFLOWPROGRESSENTRYTYPE_TASK))
-			Expect(task.ParentPath).To(HaveValue(Equal("prepare(0)")))
+			Expect(task.ParentPath).To(HaveValue(Equal("prepare(1)")))
 			Expect(task.StartedAt).To(HaveValue(BeTemporally("==", startedAt)))
 			Expect(task.PodId).To(HaveValue(Equal(podId)))
 			Expect(task.NodeName).To(HaveValue(Equal("node-1")))
@@ -659,9 +669,9 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, []api.WorkflowProgressEntry{completed})).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
-			Expect(entries[0].Status).To(Equal("Running"))
-			Expect(entries[2].Status).To(Equal("Completed"))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
+			Expect(entries[0].Status).To(Equal(api.WORKFLOWPROGRESSENTRYSTATUS_RUNNING))
+			Expect(entries[2].Status).To(Equal(api.WORKFLOWPROGRESSENTRYSTATUS_COMPLETED))
 			Expect(entries[2].ExitCode).To(HaveValue(Equal(int32(0))))
 			Expect(entries[2].NodeName).To(BeNil())
 		})
@@ -670,7 +680,7 @@ var _ = Describe("workflows service validations", func() {
 			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
-			Expect(paths(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare"}))
+			Expect(paths(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare"}))
 		})
 
 		It("pages the entries", func() {
@@ -734,7 +744,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
 			Expect(paths(getProgress(first, 0, 50).Entries)).To(Equal([]string{"prepare", "train", "train.leader", "train.worker"}))
-			Expect(paths(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
 		})
 
 		It("syncs the other workflows when one fails", func() {
@@ -767,7 +777,7 @@ var _ = Describe("workflows service validations", func() {
 				{WorkloadId: "not-a-uuid", Entries: preparing()},
 			})
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
-			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
+			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveEach(HaveField("Status", api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)))
 		})
 	})
 })

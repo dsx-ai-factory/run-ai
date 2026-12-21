@@ -1,0 +1,15 @@
+type: string
+enum:
+  - balanced
+  - leastLoaded
+  - cacheAffinity
+  - custom
+description: |
+  How load-aware routing picks a replica for each request. Requires enabled to be true.
+
+  Possible values:
+  - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
+  - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
+  - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
+  - `custom`: Set the weights yourself. For experts with measured traffic.
+nullable: true
