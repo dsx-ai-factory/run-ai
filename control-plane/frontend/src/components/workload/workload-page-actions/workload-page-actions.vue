@@ -30,7 +30,7 @@
       :offset="actionTooltipOffset"
     >
       <runai-action-button
-        :btn-action="stopBtnAction"
+        btn-action="stop"
         aid="stop-workload-btn"
         @click="emitAction(EWorkloadAction.stop)"
         :disable="isStopBtnDisabled"
@@ -189,11 +189,6 @@ export default defineComponent({
     },
     isRunBtnDisabled(): boolean {
       return !this.canRunWorkloads || !this.isClusterConnected;
-    },
-    stopBtnAction(): "cancel" | "stop" {
-      return this.selectedWorkloads.length > 0 && this.selectedWorkloads.every(workloadUtil.isNativeWorkflow)
-        ? "cancel"
-        : "stop";
     },
     isStopBtnDisabled(): boolean {
       return !this.canStopWorkloads || !this.isClusterConnected;

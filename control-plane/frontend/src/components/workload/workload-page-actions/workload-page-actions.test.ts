@@ -67,7 +67,7 @@ describe("workflow cancel actions", () => {
     expect(tooltip.props("tooltipText")).toBe("Workflows cannot be resumed after cancellation.");
     const stop = wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]');
     expect(stop.props("disable")).toBe(false);
-    expect(stop.props("btnAction")).toBe("cancel");
+    expect(stop.props("btnAction")).toBe("stop");
     stop.vm.$emit("click");
     expect(wrapper.emitted("action")).toEqual([["stop"]]);
   });
