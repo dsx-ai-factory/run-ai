@@ -232,6 +232,7 @@ rules:
   - apiGroups:
       - apps.nvidia.com
     resources:
+      - nimcaches
       - nimservices
     verbs:
       - get
