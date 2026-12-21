@@ -20,9 +20,9 @@ import (
 // checks if the TaskRetry type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &TaskRetry{}
 
-// TaskRetry When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
+// TaskRetry When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again.
 type TaskRetry struct {
-	// The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
+	// The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
 	Limit NullableInt32 `json:"limit,omitempty"`
 	// Ranges of exit codes that retry the task.
 	OnExitCodes []TaskExitCodeRange `json:"onExitCodes,omitempty"`

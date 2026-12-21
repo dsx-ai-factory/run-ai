@@ -83,6 +83,13 @@ const exitCodeParameter = "runai-exit-code"
 // so the exit code is all that tells why.
 const msgRescheduled = "Rescheduled: the command exited with code %d."
 
+// The messages of a task of a group with a leader other than the leader, which ended without its command ending on its
+// own.
+const (
+	msgStoppedByLeader = "Stopped when the leader ended."
+	msgPodDeleted      = "The pod was deleted before it ended."
+)
+
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
 const argoMainContainerPrefix = "main: "
@@ -104,6 +111,7 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 		nodeIdByName: make(map[string]string, len(nodes)),
 		templates:    make(map[string]*workflow.Template, len(wf.Spec.Templates)),
 		podUIDs:      make(map[string]types.UID, len(pods)),
+		podsEndedAt:  make(map[string]metav1.Time, len(pods)),
 		evictions:    workflowEvictions(wf),
 	}
 	for id, node := range nodes {
@@ -115,6 +123,9 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 	for i := range pods {
 		if id := pods[i].Annotations[constants.ArgoNodeIdAnnotationKey]; id != "" {
 			b.podUIDs[id] = pods[i].UID
+			if endedAt := podEndedAt(&pods[i]); !endedAt.IsZero() {
+				b.podsEndedAt[id] = endedAt
+			}
 		}
 	}
 
@@ -214,6 +225,8 @@ type progressBuilder struct {
 	templates    map[string]*workflow.Template
 	// podUIDs are the UIDs of the tasks' pods, by the IDs of their nodes.
 	podUIDs map[string]types.UID
+	// podsEndedAt are the times that the tasks' pods ended, by the IDs of their nodes.
+	podsEndedAt map[string]metav1.Time
 	// evictions are the scheduler's messages of the pods that it evicted, by the IDs of their nodes.
 	evictions map[string]string
 	entries   []ProgressEntry
@@ -332,17 +345,75 @@ func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
 }
 
 // add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
-// Preempted, with the scheduler's message, once Argo ends its node.
+// Preempted, with the scheduler's message, once Argo ends its node as failed, also when it's a task other than the
+// leader whose command completed as the scheduler evicted it.
 func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
+	template := b.templates[node.TemplateName]
+	leaderFollower := template != nil && ptr.Deref(template.Daemon, false)
 	entry.Status = progressStatus(node.Phase)
 	entry.Message = nodeMessage(node)
-	if eviction, evicted := b.evictions[nodeId]; evicted && entry.Status == progressFailed {
+	if leaderFollower {
+		setLeaderFollowerStatus(&entry, node)
+	}
+	if eviction, evicted := b.evictions[nodeId]; evicted && (node.Phase == workflow.NodeFailed || node.Phase == workflow.NodeError) {
 		entry.Status, entry.Message = progressPreempted, eviction
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)
+	if leaderFollower {
+		entry.FinishedAt = b.leaderFollowerFinishedAt(nodeId, node)
+	}
 	b.entries = append(b.entries, entry)
+}
+
+// leaderFollowerFinishedAt returns when a task of a group with a leader, other than the leader, ended. Argo records the
+// time that such a task got ready as its end, so the end comes from the task's pod. Once the pod is gone, a task that
+// Argo stopped ends with its group's attempt, which ends when the leader ends.
+func (b *progressBuilder) leaderFollowerFinishedAt(nodeId string, node workflow.NodeStatus) *metav1.Time {
+	if node.Phase != workflow.NodeSucceeded && node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError {
+		return nil
+	}
+	if endedAt, ended := b.podsEndedAt[nodeId]; ended {
+		return &endedAt
+	}
+	if node.Phase == workflow.NodeSucceeded {
+		return timeOrNil(b.nodes[node.BoundaryID].FinishedAt)
+	}
+	return timeOrNil(node.FinishedAt)
+}
+
+// podEndedAt returns the time that the pod's last container ended, once the pod ended.
+func podEndedAt(pod *corev1.Pod) metav1.Time {
+	var endedAt metav1.Time
+	if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
+		return endedAt
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if terminated := status.State.Terminated; terminated != nil && terminated.FinishedAt.After(endedAt.Time) {
+			endedAt = terminated.FinishedAt
+		}
+	}
+	return endedAt
+}
+
+// setLeaderFollowerStatus sets the status of a task of a group with a leader other than the leader, which Argo runs as a
+// daemon. Argo ends a daemon as Succeeded only when it stops it, once the leader ended, and as Failed or Error when it
+// ends on its own, even when its command succeeded, or when its pod is deleted. Its status then comes from the action
+// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container. Without
+// the wrapper's report, Argo's message tells why the task ended.
+func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
+	_, _, reported := taskExit(node)
+	switch {
+	case node.Phase == workflow.NodeSucceeded:
+		// The command didn't end on its own, and Argo records no exit code of a daemon that it stopped.
+		entry.Message, entry.ExitCode, entry.Action = msgStoppedByLeader, nil, ""
+	case node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError:
+	case entry.Action == exitActionComplete:
+		entry.Status, entry.Message = progressCompleted, ""
+	case entry.Action == exitActionReschedule && reported:
+		entry.Message = msgPodDeleted
+	}
 }
 
 // nodeMessage is the message of a node's entries. Every entry of a task's pod gets the message of its rescheduling, since

@@ -18,6 +18,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 )
 
 const argoMessage = "argo message"
@@ -89,6 +90,12 @@ func rescheduled(name, exitCode string, finishedAfter time.Duration) workflow.No
 func inAttempt(status workflow.NodeStatus, attemptId string) workflow.NodeStatus {
 	status.BoundaryID = attemptId
 	return status
+}
+
+// withDaemon adds the template of a task of a group with a leader other than the leader, which Argo runs as a daemon.
+func withDaemon(wf *workflow.Workflow, template string) *workflow.Workflow {
+	wf.Spec.Templates = append(wf.Spec.Templates, workflow.Template{Name: template, Daemon: ptr.To(true)})
+	return wf
 }
 
 func withEvictions(wf *workflow.Workflow, evictions string) *workflow.Workflow {
@@ -185,6 +192,16 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 				"b":   node("wf.b", workflow.NodeTypePod, workflow.NodeFailed, "main: Error (exit code 3)", 3*time.Minute),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "Task b failed: Error (exit code 3)"),
+		Entry("failed after the leader of a group failed -> Failed with the leader, rather than another task of the group "+
+			"that failed first",
+			withDaemon(workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+				"b": node("wf.b", "DAG", workflow.NodeFailed, "child failed", 2*time.Minute),
+				"b-sim": inAttempt(withTemplate(node("wf.b.sim", workflow.NodeTypePod, workflow.NodeFailed,
+					"main: Error (exit code 5)", time.Minute), "task-1-sim"), "b"),
+				"b-robot": inAttempt(withTemplate(node("wf.b.robot", workflow.NodeTypePod, workflow.NodeFailed,
+					"main: Error (exit code 1)", 2*time.Minute), "task-1-robot"), "b"),
+			}), "task-1-sim"), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task b/robot failed: Error (exit code 1)"),
 		Entry("failed with evictions that aren't a JSON object -> Failed as without them",
 			withEvictions(workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
 				"a":   retryNode("wf.a", workflow.NodeFailed, "a-0"),
