@@ -86,7 +86,7 @@ Dependencies
 | `github.com/segmentio/kafka-go` | v0.4.51 | MIT | https://github.com/segmentio/kafka-go/blob/v0.4.51/LICENSE |
 | `github.com/sony/gobreaker` | v1.0.0 | MIT | https://github.com/sony/gobreaker/blob/v1.0.0/LICENSE |
 | `github.com/spf13/afero` | v1.16.1 | Apache-2.0 | https://github.com/spf13/afero/blob/v1.16.1/LICENSE.txt |
-| `github.com/spf13/cast` | v1.10.0 | MIT | https://github.com/spf13/cast/blob/v1.10.0/LICENSE |
+| `github.com/spf13/cast` | v1.11.0 | MIT | https://github.com/spf13/cast/blob/v1.11.0/LICENSE |
 | `github.com/spf13/pflag` | v1.1.0 | BSD-3-Clause | https://github.com/spf13/pflag/blob/v1.1.0/LICENSE |
 | `github.com/spf13/viper` | v1.21.0 | MIT | https://github.com/spf13/viper/blob/v1.21.0/LICENSE |
 | `github.com/stretchr/objx` | v0.5.3 | MIT | https://github.com/stretchr/objx/blob/v0.5.3/LICENSE |
