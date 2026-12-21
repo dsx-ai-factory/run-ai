@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -354,10 +355,27 @@ func setWorkflowRunState(ctx context.Context, workloadId string, request api.Wor
 	if ownershipErr := services_utils.CheckWorkloadOwnershipProtection(ctx, snapshot.ClusterId, snapshot.DepartmentId, snapshot.CreatedBy); ownershipErr != nil {
 		return api.Response(int(ownershipErr.Code), ownershipErr), nil
 	}
-	_, stopErr := workloadsMgrClient.Get().SetWorkloadRunState(ctx, workloadId, workloadMgrApi.WorkloadRunStateRequest{Value: workloadMgrApi.RUNSTATE_SUSPEND})
-	if stopErr != nil {
-		return api.Response(int(stopErr.Code), stopErr), nil
+	result, cancelErr := workloadsMgrClient.Get().BatchWorkloads(ctx, workloadMgrApi.WorkloadsV2Batch{
+		Ids: []string{workloadId}, Action: workloadMgrApi.WORKLOADSV2BATCHACTION_SUSPEND,
+	})
+	if cancelErr != nil {
+		return api.Response(int(cancelErr.Code), cancelErr), nil
 	}
+	if result == nil {
+		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, "missing workflow cancellation result", nil)), nil
+	}
+	if len(result.Failed) > 0 {
+		failure := result.Failed[0]
+		return api.Response(int(failure.Code), api.NewError(int(failure.Code), failure.Message, nil)), nil
+	}
+	if !slices.Contains(result.Succeeded, workloadId) {
+		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, "workflow cancellation was not acknowledged", nil)), nil
+	}
+	recordWorkloadResponseAction(ctx, workloadsApi.SupersetWorkload{
+		WorkloadId: workloadId, ClusterId: snapshot.ClusterId, ProjectId: snapshot.ProjectId,
+		DepartmentId: &snapshot.DepartmentId, Name: snapshot.Name,
+	}, api.WORKLOADACTIONTYPE_SUSPEND, time.Now())
+
 	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow cancellation request accepted."}), nil
 }
 

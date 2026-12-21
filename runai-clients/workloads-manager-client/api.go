@@ -24,8 +24,6 @@ type IWorkloadsManagerExternalClient interface {
 type IWorkloadsManagerClient interface {
 	IWorkloadsManagerExternalClient
 
-	SetWorkloadRunState(ctx context.Context, workloadId string, req openapi.WorkloadRunStateRequest) (*openapi.WorkloadV2, *openapi.Error)
-
 	CreateWorkloadV2(ctx context.Context, req openapi.WorkloadV2CreateRequest) (*openapi.WorkloadV2, *openapi.Error)
 
 	UpdateWorkloadInternal(ctx context.Context, workloadId string, req openapi.WorkloadV2UpdateRequest) (*openapi.WorkloadV2, *openapi.Error)

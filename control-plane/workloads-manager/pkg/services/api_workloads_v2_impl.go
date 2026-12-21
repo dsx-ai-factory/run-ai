@@ -1161,7 +1161,7 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 		}
 
 		for _, id := range batch.Ids {
-			_, runStateErr := w.setWorkloadRunState(ctx, id, api.WorkloadRunStateRequest{Value: runState}, dontRecordAction)
+			_, runStateErr := w.setWorkloadRunState(ctx, id, api.WorkloadRunStateRequest{Value: runState}, dontRecordAction, true)
 			if runStateErr != nil {
 				response.Failed = append(response.Failed, api.BatchResponseFailureItem{
 					Id:      id,
@@ -1865,10 +1865,10 @@ func validateResumeAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase wor
 // SetWorkloadRunState records accepted suspend/resume actions from the public v2 API.
 // ProcessBatch calls setWorkloadRunState with recording disabled because workloads records the original v1 action.
 func (w *WorkloadsV2Impl) SetWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest) (*api.WorkloadV2, *api.Error) {
-	return w.setWorkloadRunState(ctx, workloadId, request, recordAction)
+	return w.setWorkloadRunState(ctx, workloadId, request, recordAction, false)
 }
 
-func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest, recordAction bool) (*api.WorkloadV2, *api.Error) {
+func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest, recordAction bool, allowNativeWorkflow bool) (*api.WorkloadV2, *api.Error) {
 	permittedScopes, _ := authClient.ParsePermittedScopes(ctx)
 
 	subjectId, apiErr := runaictx.ParseSubjectId(ctx)
@@ -1882,6 +1882,11 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	}
 	if isNativeArgoWorkflow(qRecord) && request.Value == api.RUNSTATE_RESUME {
 		return nil, api.NewError(http.StatusBadRequest, "workflows cannot be resumed after cancellation", nil)
+	}
+
+	// Native cancellation must enter through workloads' workflow authorization and ownership checks.
+	if isNativeArgoWorkflow(qRecord) && !allowNativeWorkflow {
+		return nil, api.NewError(http.StatusBadRequest, "native workflows must be canceled through the workflows API", nil)
 	}
 
 	// The stored DesiredPhase only reflects run-state changes made through this API. It does not

@@ -3853,6 +3853,20 @@ var _ = Describe("SetWorkloadRunState", func() {
 		}
 
 		createWorkflow := func() string { return createWorkflowWithOrigin(true) }
+		cancelWorkflow := func(id string) *api.WorkloadV2 {
+			value, err := impl.setWorkloadRunState(setContext(randoms.TenantIdStr, adminUser, nil), id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND}, dontRecordAction, true)
+			Expect(err).To(BeNil())
+			return value
+		}
+
+		It("rejects native cancellation through the public generic run-state route", func() {
+			id := createWorkflow()
+			before := getWorkloadForTest(router, randoms, id)
+			response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body.String()).To(ContainSubstring("through the workflows API"))
+			Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+		})
 
 		DescribeTable("rejects cancellation of a workflow already marked for deletion",
 			func(native bool, phase workloadsApi.Phase) {
@@ -3864,10 +3878,9 @@ var _ = Describe("SetWorkloadRunState", func() {
 				recorder := &capturingWorkloadActionRecorder{}
 				impl.workloadActionRecorder = recorder
 
-				response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
-
-				Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
-				Expect(response.Body.String()).To(ContainSubstring("marked for deletion"))
+				_, cancelErr := impl.setWorkloadRunState(setContext(randoms.TenantIdStr, adminUser, nil), id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND}, dontRecordAction, true)
+				Expect(cancelErr).To(HaveField("Code", int32(http.StatusBadRequest)))
+				Expect(cancelErr.Message).To(ContainSubstring("marked for deletion"))
 				Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
 				Expect(recorder.recorded()).To(BeEmpty())
 			},
@@ -3895,7 +3908,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 			func(phase workloadsApi.Phase) {
 				id := createWorkflow()
 				original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
-				runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				cancelWorkflow(id)
 				workloadsMock.SetWorkloadPhase(id, phase)
 				before := getWorkloadForTest(router, randoms, id)
 				recorder := &capturingWorkloadActionRecorder{}
@@ -3950,7 +3963,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 				ctx := setContext(randoms.TenantIdStr, adminUser, nil)
 				before, dbErr := dao.DbGetWorkload(ctx, id, nil)
 				Expect(dbErr).To(BeNil())
-				result := runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+				result := cancelWorkflow(id)
 				Expect(result.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
 				stored := getWorkloadForTest(router, randoms, id)
 				for _, manifest := range []map[string]interface{}{stored.Workload.RawManifest, stored.Workload.WorkloadManifest} {
@@ -3968,7 +3981,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 
 		It("rejects resume without changing a canceled workflow or recording an action", func() {
 			id := createWorkflow()
-			runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			cancelWorkflow(id)
 			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
 			recorder := &capturingWorkloadActionRecorder{}
 			impl.workloadActionRecorder = recorder

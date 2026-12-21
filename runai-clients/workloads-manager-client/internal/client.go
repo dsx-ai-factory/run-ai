@@ -7,7 +7,6 @@ package internal
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -174,26 +173,4 @@ func (wc *WorkloadsManagerClient) ReportWorkloadV2UpdateResults(ctx context.Cont
 		status = http.StatusBadGateway
 	}
 	return openapi.NewError(int32(status), fmt.Sprintf("sending the workload update results returned HTTP %d", response.StatusCode))
-}
-
-func (wc *WorkloadsManagerClient) SetWorkloadRunState(ctx context.Context, workloadId string, req openapi.WorkloadRunStateRequest) (*openapi.WorkloadV2, *openapi.Error) {
-	response, httpResponse, err := wc.ApiClient.WorkloadsV2API.SetWorkloadRunState(ctx, workloadId).WorkloadRunStateRequest(req).Execute()
-	if httpResponse != nil {
-		defer httpResponse.Body.Close()
-		if err == nil && httpResponse.StatusCode == http.StatusAccepted {
-			return response, nil
-		}
-		var apiErr *openapi.GenericOpenAPIError
-		if errors.As(err, &apiErr) {
-			if model, ok := apiErr.Model().(openapi.Error); ok {
-				return nil, &model
-			}
-		}
-		status := httpResponse.StatusCode
-		if status >= http.StatusOK && status < http.StatusMultipleChoices {
-			status = http.StatusServiceUnavailable
-		}
-		return nil, openapi.NewError(int32(status), fmt.Sprintf("failed to change workload run state: %v", err))
-	}
-	return nil, openapi.NewError(http.StatusServiceUnavailable, fmt.Sprintf("failed to request workload run state change: %v", err))
 }

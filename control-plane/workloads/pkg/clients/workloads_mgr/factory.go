@@ -18,8 +18,6 @@ import (
 
 // ClientInterface lists the workloads-manager services that workloads service needs
 type ClientInterface interface {
-	SetWorkloadRunState(ctx context.Context, workloadId string, req openapi.WorkloadRunStateRequest) (*openapi.WorkloadV2, *openapi.Error)
-
 	BatchWorkloads(ctx context.Context, batch openapi.WorkloadsV2Batch) (*openapi.BatchResponse, *openapi.Error)
 
 	CreateWorkloadV2(ctx context.Context, req openapi.WorkloadV2CreateRequest) (*openapi.WorkloadV2, *openapi.Error)
