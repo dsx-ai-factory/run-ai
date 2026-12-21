@@ -103,6 +103,54 @@ describe("hybrid-compute-resource-section.vue", () => {
     wrapper.unmount();
   });
 
+  it("revalidates the same request when the GPU model, pools or project defaults change", async () => {
+    const versionCheck = vi.mocked(useClusterStore().isClusterVersionSufficient).mockReturnValue(true);
+    const pool = (id: string, type: string, gb: number) => ({
+      id,
+      name: id,
+      clusterId: "cluster",
+      gpuTypes: [{ type, totalDevices: 4, gpuMemoryBytes: gb * 1e9 }],
+    });
+    const pools = [pool("small", "A100", 40), pool("large", "H100", 80), pool("outside", "B200", 180)];
+    const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue(pools);
+    const project = vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
+      resources: pools.map(({ id }) => ({ nodePool: { id } })),
+      effective: { defaultNodePools: ["small"] },
+    } as Project);
+    const compute = { gpuRequestType: "memory", gpuMemoryRequest: "60G", gpuDevicesRequest: 2 } as const;
+    const nodePools = ["small", "large"];
+    const wrapper = factory({
+      clusterId: "cluster",
+      projectId: "project",
+      nodePoolsResources: nodePools.map((value) => ({ value })),
+      supportMultiFractionGpu: true,
+      workloadSpec: { compute },
+    });
+    try {
+      await flushPromises();
+      const request = wrapper.get(".gpu-memory-section .policy-quantity-input");
+      const message = "Enter a value over 0, up to 40";
+      expect(request.text()).toContain(message);
+      await wrapper.setProps({ workloadSpec: { compute, nodePools } });
+      expect(request.text()).not.toContain(message);
+      expect(request.get("input").attributes("max")).toBe("80");
+      await wrapper.setProps({ workloadSpec: { compute, nodePools, gpuType: "A100" } });
+      expect(request.text()).toContain(message);
+      await wrapper.setProps({ workloadSpec: { compute, nodePools: ["large"] } });
+      expect(request.text()).not.toContain(message);
+      await wrapper.setProps({ workloadSpec: { compute, nodePools: ["small"] } });
+      expect(request.text()).toContain(message);
+      expect(request.get<HTMLInputElement>("input").element.value).toBe("60");
+    } finally {
+      wrapper.unmount();
+      versionCheck.mockReset();
+      project.mockRestore();
+      inventory.mockRestore();
+    }
+  });
+
   it("offers each exact model once across the accessible project pools", async () => {
     const inventory = vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
       {

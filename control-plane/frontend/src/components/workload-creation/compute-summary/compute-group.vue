@@ -21,7 +21,7 @@
       <span v-if="group.devices && group.bytes">
         <template v-if="group.exceededCapacity">
           <span class="exceeded">{{ formatMemory(group.bytes) }}</span>
-          / {{ formatMemory({ low: group.exceededCapacity, high: group.exceededCapacity }) }}
+          / {{ capacityLabel }}
         </template>
         <template v-else>
           {{ formatMemory(group.bytes) }}
@@ -51,6 +51,14 @@ import { formatGpu, formatMemory, formatRange, type TGroupEstimate } from "./com
 const props = defineProps<{ group: TGroupEstimate; precision: number }>();
 const roleLabels = { worker: "Workers", leader: "Leader", master: "Master" };
 const percent = computed(() => `${formatRange(props.group.fraction, 100, props.precision)}%`);
+const capacityLabel = computed(() => {
+  const { bytes, exceededCapacity } = props.group;
+  if (!bytes || !exceededCapacity) return;
+  const capacity = { low: exceededCapacity, high: exceededCapacity };
+  const label = formatMemory(capacity);
+  // A device can be just short of a whole MB. Keep the shortfall visible.
+  return label === formatMemory(bytes) ? formatMemory(capacity, 9) : label;
+});
 const showCpu = computed(() => {
   const { devices, role, cpuCores, cpuMemoryBytes, higherCpuLimit } = props.group;
   return !devices || role || cpuCores || cpuMemoryBytes || higherCpuLimit;

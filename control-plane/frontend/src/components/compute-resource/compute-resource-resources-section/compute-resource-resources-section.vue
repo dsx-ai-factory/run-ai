@@ -17,6 +17,7 @@
 
     <compute-resource-section-layout
       :model-value="resourcesModel"
+      :gpu-memory-capacity-bytes="gpuMemoryCapacityBytes"
       :support-multi-fraction-gpu="supportMultiFractionGpu"
       :support-gpu-limit="supportGpuLimit"
       @update:model-value="updateResources"
@@ -57,6 +58,7 @@ import { computed, defineComponent, type PropType, watchEffect } from "vue";
 // Models
 import type { IResourcesSectionModel } from "@/models/compute-resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity";
 import { gpuTypesForPools, loadGpuPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 import type { ExtendedResource } from "@/swagger-models/assets-service-client";
 
@@ -142,11 +144,12 @@ export default defineComponent({
       const ids = new Set(department.data.value?.resources?.map(({ nodePool }) => nodePool?.id));
       return inventory.projectPools.value.filter((pool) => ids.has(pool.id));
     });
-    const gpuTypes = computed(() => {
-      if (props.tenantScope) return gpuTypesForPools(tenantPools.data.value ?? []);
-      if (departmentId.value) return gpuTypesForPools(departmentPools.value);
-      return inventory.gpuTypes.value;
+    const pools = computed(() => {
+      if (props.tenantScope) return tenantPools.data.value ?? [];
+      return departmentId.value ? departmentPools.value : inventory.projectPools.value;
     });
+    const gpuTypes = computed(() => gpuTypesForPools(pools.value));
+    const gpuMemoryCapacityBytes = computed(() => maxDeviceMemoryBytes(pools.value, props.resourcesModel));
     const inventoryComplete = computed(() => {
       if (props.tenantScope) return tenantPools.data.value?.every((pool) => !!pool.gpuTypes);
       if (!inventory.inventoryComplete.value) return false;
@@ -172,7 +175,7 @@ export default defineComponent({
         emit("update-resources-model", { ...props.resourcesModel, gpuType: undefined });
       }
     });
-    return { gpuTypes, inventoryLoading, inventoryFailed, retryInventory };
+    return { gpuTypes, gpuMemoryCapacityBytes, inventoryLoading, inventoryFailed, retryInventory };
   },
   computed: {
     hasFoldingSubSectionErrors(): boolean {

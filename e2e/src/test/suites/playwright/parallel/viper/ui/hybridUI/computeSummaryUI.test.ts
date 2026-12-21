@@ -313,6 +313,45 @@ for (const viewport of gpuParityViewports) {
                 }
             });
 
+            test('Any GPU revalidates memory when the largest device leaves the selected pools', async ({
+                page,
+                openTraining
+            }) => {
+                const small = {
+                    ...pools[0],
+                    gpuTypes: [{ ...pools[0].gpuTypes[0], type: 'A40', gpuMemoryBytes: 40e9 }]
+                };
+                const large = pools[1];
+                await mockPoolInventory(page, [small, large], [small.name, large.name]);
+                await mockGpuMemoryLimit(page, false);
+                await openTraining();
+                await expect(page.locator('[aid=gpu-model-select]')).toContainText('Any');
+                await setDevices(page, 2);
+                await page.locator('[aid=gpu-fraction-toggle]').click();
+                const memory = page.locator('[aid=compute-summary] .memory > :last-child');
+                await page.locator('[aid=gpu-type-select]').click();
+                await page.getByRole('option', { name: 'MB', exact: true }).click();
+                await fillNumber(page, 'gpu-request-input', 20000);
+                await expect(memory).toHaveText('20 GB (25–50%)');
+                const request = page.locator('[aid=gpu-request-input]');
+                const error = page.locator('.q-field--error').filter({ has: request });
+                await fillNumber(page, 'gpu-request-input', 80001);
+                await expect(error).toContainText('Enter a value over 0, up to 80,000');
+                await fillNumber(page, 'gpu-request-input', 80000);
+                await expect(error).toBeHidden();
+                await expect(memory).toHaveText('80 GB (100%)');
+
+                await page.getByRole('button', { name: 'Remove ranked', exact: true }).click();
+                await expect(request).toHaveValue('80000');
+                await expect(error).toContainText('Enter a value over 0, up to 40,000');
+                await page.getByRole('textbox', { name: 'Image URL' }).fill(image);
+                await page.getByRole('button', { name: /^Create training$/i }).click();
+                await expect(request).toBeFocused();
+                await fillNumber(page, 'gpu-request-input', 40000);
+                await expect(error).toBeHidden();
+                await expect(memory).toHaveText('40 GB (100%)');
+            });
+
             test('GPU memory changes update the request independently of limits and sharing mode', async ({
                 page,
                 openTraining
@@ -327,6 +366,8 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=gpu-fraction-toggle]').click();
                 await fillNumber(page, 'gpu-request-input', 25);
                 await fillNumber(page, 'gpu-limit-input', 75);
+                const memory = page.locator('[aid=compute-summary] .memory > :last-child');
+                await expect(memory).toHaveText('20 GB (25%)');
                 await expect(total).toHaveText('0.5');
                 await expect(page.locator('[aid=memory-limit-warning]')).toHaveText(gpuMemoryWarning);
                 await page.getByRole('radio', { name: /SM sharing/ }).click();
@@ -334,12 +375,20 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=gpu-type-select]').click();
                 await page.getByRole('option', { name: 'GB', exact: true }).click();
                 await fillNumber(page, 'gpu-request-input', 40);
+                await expect(memory).toHaveText('40 GB (50%)');
                 await expect(total).toHaveText('1');
                 await fillNumber(page, 'gpu-request-input', 90);
+                const error = page
+                    .locator('.gpu-memory-section')
+                    .getByText('Enter a value over 0, up to 80', {
+                        exact: true
+                    });
+                await expect(error).toBeVisible();
                 await expect(total).toHaveText('—');
                 await expect(page.locator('[aid=node-pool-warning]')).toHaveCount(0);
                 await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);
                 await fillNumber(page, 'gpu-request-input', 20);
+                await expect(error).toBeHidden();
                 await expect(total).toHaveText('0.5');
                 await expect(page.locator('[aid=node-pool-warning]')).toHaveCount(0);
                 await page.locator('[aid=gpu-fraction-toggle]').click();
@@ -616,6 +665,9 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=gpu-type-select]').click();
                 await page.getByRole('option', { name: 'GB', exact: true }).click();
                 await fillNumber(page, 'gpu-request-input', 20);
+                await expect(page.locator('[aid=compute-summary] .memory > :last-child')).toHaveText(
+                    '20 GB (25–50%)'
+                );
                 await expect(page.locator('[aid=compute-summary-total]')).toHaveText('0.5–1');
                 await expect(page.locator('[aid=project-quota]')).toContainText('1 / 0.75');
                 await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);

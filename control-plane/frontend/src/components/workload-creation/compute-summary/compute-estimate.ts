@@ -5,6 +5,7 @@
 
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
+import { matchesGpu } from "@/utils/gpu-inventory.util/gpu-capacity";
 import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
 
 export interface ISubmissionQuotaPool {
@@ -63,8 +64,7 @@ function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGrou
 
     let matches = false;
     for (const gpu of pool.gpuTypes) {
-      if (gpuType && gpu.type !== gpuType) continue;
-      if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) continue;
+      if (!matchesGpu(gpu, gpuType, devices)) continue;
       const bytes = gpu.gpuMemoryBytes;
       if (memory.type === "memory" && bytes && bytes < memory.bytes) {
         largestUndersized = Math.max(largestUndersized, bytes);
@@ -192,6 +192,6 @@ export function formatRange(value: IGpuRange | undefined, factor = 1, precision 
   return low === high ? low : `${low}–${high}`;
 }
 
-export function formatMemory(bytes: IGpuRange): string {
-  return bytes.low >= 1e9 ? `${formatRange(bytes, 1e-9)} GB` : `${formatRange(bytes, 1e-6)} MB`;
+export function formatMemory(bytes: IGpuRange, precision = 3): string {
+  return bytes.low >= 1e9 ? `${formatRange(bytes, 1e-9, precision)} GB` : `${formatRange(bytes, 1e-6, precision)} MB`;
 }

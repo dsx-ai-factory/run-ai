@@ -6,11 +6,11 @@
 import { computed, provide, ref, shallowRef, watch } from "vue";
 import { EIntervalTime } from "@/models/interval.model";
 import { ESchedulingMode, getSchedulingMode } from "@/models/scheduling-mode.model";
-import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import {
   type ISubmissionInventoryScope,
+  projectDefaultPoolNames,
   submissionInventoryKey,
   useSubmissionInventory,
 } from "../use-submission-inventory.composable";
@@ -118,9 +118,8 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
     const current = quota.error.value ? undefined : scope;
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
     const statuses = new Map(current?.status?.nodePoolQuotaStatuses?.map((status) => [status.nodePoolId, status]));
-    const defaults = scope?.effective?.defaultNodePools ?? scope?.defaultNodePools;
-    const fallback = scope ? [DEFAULT_NODE_POOL_NAME] : source.projectId.value ? [] : [...byName.value.keys()];
-    return { current, resources, statuses, defaults: defaults?.length ? defaults : fallback };
+    const defaults = scope ? projectDefaultPoolNames(scope) : source.projectId.value ? [] : [...byName.value.keys()];
+    return { current, resources, statuses, defaults };
   });
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {

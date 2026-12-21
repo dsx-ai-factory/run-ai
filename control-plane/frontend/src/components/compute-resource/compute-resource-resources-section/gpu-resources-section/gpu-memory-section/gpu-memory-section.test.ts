@@ -75,6 +75,43 @@ describe("gpu-memory-section.vue", () => {
     });
   });
 
+  describe("Memory request per device", () => {
+    it.each([
+      { request: "1G", bytes: 40e9, max: 40, step: 0.01 },
+      { request: "1M", bytes: 40e9, max: 40000, step: 1 },
+      { request: "1G", bytes: 83_886_080_000, max: 83.88, step: 0.01 },
+      { request: "1M", bytes: 12_582_912_000, max: 12582, step: 1 },
+      { request: "1G", bytes: undefined, max: 1000, step: 0.01 },
+      { request: "1M", bytes: undefined, max: 1000000, step: 1 },
+    ])("enforces an inclusive maximum of $max for $request", async ({ request, bytes, max, step }) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 2, gpuRequestType: "memory", gpuMemoryRequest: request },
+        gpuMemoryCapacityBytes: bytes,
+      });
+      const input = wrapper.getComponent(QInput);
+      expect(input.get("input").attributes("max")).toBe(String(max));
+      for (const value of [-step, 0, max + step]) {
+        expect(await input.vm.validate(value)).toBe(false);
+        expect(input.text()).toContain(`Enter a value over 0, up to ${max.toLocaleString()}`);
+      }
+      expect(await input.vm.validate(step)).toBe(true);
+      expect(await input.vm.validate(max)).toBe(true);
+    });
+
+    it("preserves stricter policy rules and keeps the limit independent of device capacity", async () => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, gpuRequestType: "memory", gpuMemoryRequest: "10G", gpuMemoryLimit: "80G" },
+        policyRules: { gpuMemoryRequest: { max: "20G" } },
+        supportGpuLimit: true,
+        gpuMemoryCapacityBytes: 40e9,
+      });
+      const [request, limit] = wrapper.findAllComponents(QInput);
+      expect(await request.vm.validate(20)).toBe(true);
+      expect(await request.vm.validate(21)).toBe(false);
+      expect(await limit.vm.validate(80)).toBe(true);
+    });
+  });
+
   describe("GPU memory policy", () => {
     const memory = {
       gpuDevicesRequest: 2,

@@ -182,7 +182,7 @@ export default defineComponent({
       }
     },
     rulesWithPolicy(): ValidationRule[] {
-      const rules = this.rules || [];
+      const rules = [...(this.rules ?? [])];
       this.policyRules?.required && rules.push(this.requiredRule);
       this.max && rules.push(this.maxRule);
       !isNullOrUndefined(this.min) && rules.push(this.minRule);
@@ -195,6 +195,9 @@ export default defineComponent({
     },
   },
   methods: {
+    validate() {
+      (this.$refs[this.customRef] as QInput)?.validate();
+    },
     requiredRule(val: number): boolean | string {
       return !isNullOrUndefined(val) || errorMessages.REQUIRED_FIELD;
     },
@@ -211,11 +214,8 @@ export default defineComponent({
     },
   },
   watch: {
-    unitSize: {
-      handler(): void {
-        (this.$refs[this.customRef] as QInput)?.validate();
-      },
-    },
+    unitSize: { handler: "validate", flush: "post" },
+    maxValue: { handler: "validate", flush: "post" },
   },
 });
 </script>

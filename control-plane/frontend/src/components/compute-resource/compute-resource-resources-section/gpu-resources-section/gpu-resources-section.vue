@@ -18,6 +18,7 @@
 
     <gpu-memory-section
       v-if="isFractioning"
+      :gpu-memory-capacity-bytes="gpuMemoryCapacityBytes"
       class="q-mb-md"
       :model-value="modelValue"
       :policy-defaults="policyDefaults"
@@ -54,6 +55,7 @@ export default defineComponent({
     },
   },
   props: {
+    gpuMemoryCapacityBytes: Number,
     modelValue: {
       type: Object as PropType<IGpuRequestModel>,
       required: true,
