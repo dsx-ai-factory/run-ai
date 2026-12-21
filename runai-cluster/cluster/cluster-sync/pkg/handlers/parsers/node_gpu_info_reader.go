@@ -31,7 +31,11 @@ type nodeGpuInfoReader struct {
 }
 
 func NewNodeGpuInfoReader(cachedReader client.Reader, kubeClient kubernetes.Interface) NodeGpuInfoReader {
-	return &nodeGpuInfoReader{inventoryReader: dra.NewDRAParser(cachedReader, kubeClient)}
+	// Zero wait: node full sync reads every node in sequence, and a node whose pool is still incomplete
+	// is resynced by the ResourceSlice watch once the missing slice arrives.
+	return &nodeGpuInfoReader{
+		inventoryReader: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(0),
+	}
 }
 
 func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {
