@@ -19,10 +19,15 @@ url=$1
 shift
 
 for payload in "$@"; do
+    status=0
     response=$(printf '%s' "$payload" | base64 -d |
-        curl -fsS --connect-timeout 5 --max-time 20 \\
+        curl -sS --fail-with-body --connect-timeout 5 --max-time 20 \\
             -H 'Content-Type: application/json' --data-binary @- "$url" |
-        tr -d '\\r\\n')
+        tr -d '\\r\\n') || status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'REQUEST FAILED with exit code %s: %s\\n' "$status" "$response" >&2
+        exit "$status"
+    fi
     printf 'RESPONSE %s\\n' "$response"
 done
 `;
