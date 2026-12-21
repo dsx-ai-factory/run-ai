@@ -7,7 +7,7 @@
   <div class="row items-center justify-start workload-page-actions">
     <!--Run-->
     <runai-tooltip-wrapper
-      v-if="!isDeletedViewType && showRunButton"
+      v-if="!isDeletedViewType"
       :display-tooltip="isRunBtnDisabled"
       :tooltip-text="runBtnTooltip"
       max-width="300px"
@@ -262,9 +262,6 @@ export default defineComponent({
         EWorkloadType.DistributedInference,
       ].includes(this.workload.type as EWorkloadType);
     },
-    showRunButton(): boolean {
-      return this.selectedWorkloads.some((workload: Workload) => !workloadUtil.isWorkflow(workload));
-    },
     canRunWorkloads(): boolean {
       if (this.isMultipleWorkloadsSelected && !this.isMultipleWorkloadsActionSupported) return false;
       if (!this.canCreateWorkload) return false;
@@ -283,6 +280,10 @@ export default defineComponent({
 
       if (!this.isSelectedWorkloadProjectExists) {
         return `A workload whose project no longer exists cannot be activated.`;
+      }
+
+      if (workloadUtil.isWorkflow(this.workload)) {
+        return "Workflows cannot be resumed after cancellation.";
       }
 
       if (!this.workload.actionsSupport?.suspend) {

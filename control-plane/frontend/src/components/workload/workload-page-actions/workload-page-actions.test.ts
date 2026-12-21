@@ -43,24 +43,40 @@ function renderActions(selectedWorkloads: Workload[]) {
     },
     global: {
       plugins: [pinia],
-      stubs: { RunaiTooltipWrapper: { template: "<div><slot /></div>" } },
+      stubs: {
+        RunaiTooltipWrapper: {
+          name: "RunaiTooltipWrapper",
+          props: ["displayTooltip", "tooltipText"],
+          template: "<div><slot /></div>",
+        },
+      },
     },
   });
 }
 
 describe("workflow cancel actions", () => {
-  it("hides Run and enables Stop while Creating", () => {
+  it("disables Run with an explanation and enables Stop while Creating", () => {
     const wrapper = renderActions([workflow]);
-    expect(wrapper.find('[aid="activate-workload-btn"]').exists()).toBe(false);
+    const run = wrapper.findComponent<typeof RunaiActionButton>('[aid="activate-workload-btn"]');
+    expect(run.exists()).toBe(true);
+    expect(run.props("disable")).toBe(true);
+    const tooltip = wrapper.findComponent({ name: "RunaiTooltipWrapper" });
+    expect(tooltip.props("displayTooltip")).toBe(true);
+    expect(tooltip.props("tooltipText")).toBe("Workflows cannot be resumed after cancellation.");
     const stop = wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]');
     expect(stop.props("disable")).toBe(false);
     stop.vm.$emit("click");
     expect(wrapper.emitted("action")).toEqual([["stop"]]);
   });
 
-  it("hides Run after cancellation", () => {
+  it("keeps Run visible and disabled with an explanation after cancellation", () => {
     const wrapper = renderActions([{ ...workflow, phase: Phase.Stopped }]);
-    expect(wrapper.find('[aid="activate-workload-btn"]').exists()).toBe(false);
+    const run = wrapper.findComponent<typeof RunaiActionButton>('[aid="activate-workload-btn"]');
+    expect(run.exists()).toBe(true);
+    expect(run.props("disable")).toBe(true);
+    const tooltip = wrapper.findComponent({ name: "RunaiTooltipWrapper" });
+    expect(tooltip.props("displayTooltip")).toBe(true);
+    expect(tooltip.props("tooltipText")).toBe("Workflows cannot be resumed after cancellation.");
     expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
   });
 
