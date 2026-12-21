@@ -58,7 +58,7 @@ func TestInferenceLatencyBucketRemoteWriteAllowlist(t *testing.T) {
 		metricNamespace string
 		wantMatch       bool
 	}{
-		{metricNamespace: "runai_inference_latency_bucket_per_pod;runai-project", wantMatch: true},
+		{metricNamespace: "runai_inference_latency_bucket_rate_per_pod;runai-project", wantMatch: true},
 		{metricNamespace: "kn_serving_invocation_duration_seconds_bucket;runai-project", wantMatch: false},
 		{metricNamespace: "runai_kn_serving_invocation_duration_seconds_bucket;runai-project", wantMatch: false},
 	} {

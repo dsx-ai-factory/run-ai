@@ -291,7 +291,7 @@ const (
 	MinVersionOfWorkflows
 
 	// MinVersionInferenceLatencyPercentiles is the first cluster release that records and exports
-	// runai_inference_latency_bucket_per_pod, from which inference latency percentiles are computed.
+	// runai_inference_latency_bucket_rate_per_pod, from which inference latency percentiles are computed.
 	MinVersionInferenceLatencyPercentiles
 
 	// NOTE -> Make sure to add the min version to the map below
