@@ -1262,7 +1262,7 @@ keycloakx:
   fullnameOverride: keycloak
   image:
     repository: quay.io/keycloak/keycloak
-    tag: "26.8.3"
+    tag: "26.8.4"
   imagePullSecrets:
     - name: runai-reg-creds
   command:
