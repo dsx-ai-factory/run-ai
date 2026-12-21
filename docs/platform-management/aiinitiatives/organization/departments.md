@@ -27,11 +27,11 @@ The Departments table consists of the following columns:
 | Avg. GPU allocation         | The average number of GPU devices allocated by workloads submitted within this department, based on the selected time range.                                                                                                                                                                                                                                                                          |
 | Avg. GPU utilization        | The average percentage of GPU utilization across all workloads submitted within this department, based on the selected time range.                                                                                                                                                                                                                                                                    |
 | Avg. GPU memory utilization | The average percentage of GPU memory usage across all workloads submitted within this department, based on the selected time range.                                                                                                                                                                                                                                                                   |
-| Allocated CPUs (Core)       | The total number of CPU cores allocated by workloads submitted within this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                          |
-| Allocated CPU Memory        | The total number of CPUs allocated by successfully scheduled workloads under this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                   |
+| Allocated CPUs (Cores)      | The total number of CPU cores allocated by workloads submitted within this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                          |
+| Allocated CPU memory        | The total number of CPUs allocated by successfully scheduled workloads under this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                   |
 | GPU allocation ratio        | The ratio of Allocated GPUs to GPU quota. This number reflects how well the department’s GPU quota is utilized by its descendant projects. A number higher than 100% means the department is using over quota GPUs. A number lower than 100% means not all projects are utilizing their quotas. A quota becomes allocated once a workload is successfully scheduled.                                  |
-| CPU allocation ratio        | The ratio of Allocated CPUs (cores) to CPU quota (cores). This number reflects how much the department’s ‘CPU quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU cores.                                                                                                                                                             |
-| CPU memory allocation ratio | The ratio of Allocated CPU memory to CPU memory quota. This number reflects how well the department’s ‘CPU memory quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU memory.                                                                                                                                                        |
+| CPU allocation ratio        | The ratio of Allocated CPUs (cores) to CPU quota (cores). This number reflects how much the department’s ‘CPU quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU cores. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) |
+| CPU memory allocation ratio | The ratio of Allocated CPU memory to CPU memory quota. This number reflects how well the department’s ‘CPU memory quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU memory. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) |
 | CPU quota (Cores)           | CPU quota allocated to this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) This number represents the sum of all node pools’ CPU quota allocated to this department. The ‘unlimited’ value means the CPU (cores) quota is not bounded and workloads using this department can use as many CPU (cores) resources as they need (if available).             |
 | CPU memory quota            | CPU memory quota allocated to this department. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) This number represents the sum of all node pools’ CPU memory quota allocated to this department. The ‘unlimited’ value means the CPU memory quota is not bounded and workloads using this department can use as much CPU memory resources as they need (if available). |
 | Creation time               | The timestamp for when the department was created                                                                                                                                                                                                                                                                                                                                                     |
@@ -48,10 +48,10 @@ Click one of the values of Projects(s) column, to view the list of workloads and
 | CPU quota (Cores)     | CPU quota allocated to this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) This number represents the sum of all node pools’ CPU quota allocated to this project. The ‘unlimited’ value means the CPU (cores) quota is not bounded and workloads using this project can use as many CPU (cores) resources as they need (if available).             |
 | CPU memory quota      | CPU memory quota allocated to this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) This number represents the sum of all node pools’ CPU memory quota allocated to this project. The ‘unlimited’ value means the CPU memory quota is not bounded and workloads using this Project can use as much CPU memory resources as they need (if available). |
 | Allocated GPUs        | The total number of GPUs allocated by successfully scheduled workloads under this project                                                                                                                                                                                                                                                                                                             |
-| Allocated CPUs (Core) | The total number of CPU cores allocated by workloads submitted within this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                          |
-| Allocated CPU Memory  | The total number of CPUs allocated by successfully scheduled workloads under this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                   |
+| Allocated CPUs (Cores) | The total number of CPU cores allocated by workloads submitted within this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                          |
+| Allocated CPU memory  | The total number of CPUs allocated by successfully scheduled workloads under this project. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.)                                                                                                                                                                                                                   |
 | GPU allocation ratio  | The ratio of Allocated GPUs to GPU quota. This number reflects how well the project’s GPU quota is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota GPUs.                                                                                                                                                                                    |
-| CPU allocation ratio  | The ratio of Allocated CPUs (cores) to CPU quota (cores). This number reflects how much the project’s ‘CPU quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU cores.                                                                                                                                                             |
+| CPU allocation ratio  | The ratio of Allocated CPUs (cores) to CPU quota (cores). This number reflects how much the project’s ‘CPU quota’ is utilized by its descendent workloads. A number higher than 100% indicates the project is using over quota CPU cores. (This column is available when **CPU quota** is turned on in the **ADVANCED SETTINGS** of a **Guaranteed quota** node pool.) |
 
 ### Node Pools with Quota Associated with the Department
 
@@ -124,7 +124,7 @@ To create a new Department:
 1. Click **+NEW DEPARTMENT**
 2. In the **Cluster & name** step, select the **cluster** under which to create the department.\
    By default, the field contains the current UI context cluster, viewable at the top left side of your screen. You can change the current UI context cluster by clicking the 'Cluster: cluster-name' field and applying another cluster as the UI context. Alternatively, select another cluster from the **Cluster** list in the form.
-3. Enter a **name** for the department. Department names must start with a letter and can only contain lower case latin letters, numbers or a hyphen ('-').
+3. Enter a **name** for the department. The name must start with a lowercase letter and can contain only lowercase Latin letters, numbers, and a hyphen ('-'). The name cannot end with a hyphen.
 4. Enter a **description** for the department (up to 250 characters).
 5. Set the department **administrators**. Department administrators can manage the department and its projects. Adding them here enables an access rule scoped to the department:
    * Click **+ ADMINISTRATOR**.
@@ -140,10 +140,10 @@ To create a new Department:
 
 In the **GPU allocation** step, set how the GPUs of each node pool are divided between departments. The table, and the settings in it, depend on the **scheduling mode** of the node pool. The scheduling mode is set on the node pool. For details about each mode, see [Scheduling Modes](../scheduling-modes.md).
 
-1. Review the **node pools** available to the department. The list includes all node pools configured in the platform and represents the department’s default (suggested) configuration. This configuration determines which node pools and priority order are applied to newly created projects in the department. Administrators can override this configuration per project by selecting different node pools and adjusting their order.
+1. Review the **node pools** available to the department. The list includes the node pools of the department’s cluster and represents the department’s default (suggested) configuration. This configuration determines which node pools and priority order are applied to newly created projects in the department. Administrators can override this configuration per project by selecting different node pools and adjusting their order.
 2. Use the arrows to set the default order by which workloads are scheduled onto the **node pools**. Workloads try the first (top) node pool and then move to the next available one. Workload submitters can override this order.
 
-    <Note><p><strong>Note</strong></p><ul><li>When no node pools are configured, you can assign quota for the whole department, instead of per node pool. After node pools are created, you can assign quota for each node pool separately.</li><li>The order of node pools can be overridden during workload submission by an admin policy or by the user.</li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>You can change the order of node pools only in the <strong>GPU allocation</strong> step.</li><li>The order of node pools can be overridden during workload submission by an admin policy or by the user.</li></ul></Note>
 3. Select a node pool. Above the table, the capacity of the node pool is shown. It depends on the scheduling mode of the node pool:
    * **Proportional** - **Department / Node pool capacity** shows the approximate number of GPUs that the department's weight gives it out of the GPUs of the node pool, for example ~4/16 GPUs. Capacity is allocated by department weight and is not guaranteed. The department can use more when other departments leave capacity unused.
    * **Ranked** - **Total node pool capacity** shows the GPUs of the node pool.
@@ -162,7 +162,7 @@ In a **Proportional** node pool, departments have no guaranteed quota and no ran
 
 While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
-1. Set the **Weight** of the department. The weight determines the department's proportional share of the resources. A department with 0 guaranteed GPUs gets the minimum weight and receives resources only when others leave them unused. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
+1. Set the **Weight** of the department. The weight determines the department's proportional share of the resources. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
    * Click the **Weight** value of the department
    * Enter the new value
    * Click **APPLY**
@@ -170,6 +170,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 3. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 #### Ranked Mode
@@ -193,6 +195,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 4. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 #### Guaranteed Quota Mode
@@ -201,7 +205,7 @@ In a **Guaranteed quota** node pool, each department has a guaranteed GPU quota.
 
 While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
-1. Set the **Guaranteed GPUs** of the department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool's capacity:
+1. Set the **Guaranteed GPUs** of the department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota should not exceed the node pool's capacity:
    * Click the **Guaranteed GPUs** value of the department
    * Enter the new value
    * Click **APPLY**
@@ -210,8 +214,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
 
    **Note**
 
-   * When the total quota of all departments exceeds the node pool's capacity, the form shows a warning above the table. Departments may not receive their full guaranteed quota.
-   * When you enter a quota below the quota already assigned to the projects of the department, the form warns you and shows the minimum quota that you can enter to remain within the limit. When **Limit projects from exceeding department quota** is turned on in **General settings**, you cannot save a quota below that minimum.
+   * You can assign departments a total quota above the node pool's capacity, but the node pool cannot guarantee all of it. Departments may not receive their full guaranteed quota.
+   * You can set a department's quota below the total quota already assigned to its projects. When **Limit projects from exceeding department quota** is turned on in **General settings**, the quota of a department must be equal to or above the total quota of its projects.
 
    </Note>
 2. Rank departments in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank:
@@ -228,6 +232,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 #### Simulating Workload Demand
@@ -248,10 +254,10 @@ The simulation does not use the real-time demand of your running workloads. It d
 
 Assign CPU resources (cores and memory) to the department and define the maximum CPU usage per node pool. This step is displayed only for node pools in **Guaranteed quota** mode that have **CPU quota** turned on in their **ADVANCED SETTINGS**.
 
-1. Set the number of **CPU (Cores)** department can use in the selected node pool. By default, CPU cores are set to **Unlimited**, allowing the department to consume any available CPU resources in the node pool. Enter a **number**.
+1. Set the number of **CPUs (Cores)** department can use in the selected node pool. By default, CPU cores are set to **Unlimited**, allowing the department to consume any available CPU resources in the node pool. Enter a **number**.
 2.  Set the amount of **CPU memory** available to the department in the selected node pool. By default, CPU memory is set to **Unlimited**, allowing the department to consume any available CPU resources in the node pool. Enter a **number** and select a unit (**MB**, **MiB**, or **GB**)
 
-    <Note><p><strong>Note</strong></p><ul><li>When assigning a department CPU quota that exceeds the node pool’s available CPUs, or setting the CPU quota to <strong>Unlimited</strong>, the system may display warnings, but the quota is not enforced. Actual CPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</li><li>When <strong>CPU quota</strong> is turned off in the node pool, the CPU quotas of the department and its projects in that node pool are removed. Running workloads are not affected.</li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>You can assign a department a CPU quota that exceeds the node pool’s available CPUs, or set the CPU quota to <strong>Unlimited</strong>. The quota is not enforced. Actual CPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</li><li>When <strong>CPU quota</strong> is turned off in the node pool, the CPU quotas of the department and its projects in that node pool are removed. Running workloads are not affected.</li></ul></Note>
 3. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
 4. Click **SAVE & CONTINUE**
 
@@ -276,7 +282,7 @@ In a **Proportional** node pool, projects have no guaranteed quota and no rank. 
 
 While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
-1. Set the **Weight** of the project. The weight determines the project's proportional share of the resources. A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when others leave them unused. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
+1. Set the **Weight** of the project. The weight determines the project's proportional share of the resources. The weight is shown as a percentage of the total weight. Enter a whole number from 0 to 20:
    * Click the **Weight** value of the project
    * Enter the new value
    * Click **APPLY**
@@ -284,6 +290,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the project
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 3. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 #### Ranked Mode
@@ -299,7 +307,7 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click **MOVE \<n> PROJECTS** to confirm the change
 
    To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
-2. Set the **Weight within rank** of the project. The weight determines the project's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other projects in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. Enter a whole number from 0 to 20:
+2. Set the **Weight within rank** of the project. The weight determines the project's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. The weight is shown as a percentage of the total weight in the rank. Enter a whole number from 0 to 20:
    * Click the **Weight within rank** value of the project
    * Enter the new value
    * Click **APPLY**
@@ -307,6 +315,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the project
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 4. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 #### Guaranteed Quota Mode
@@ -315,7 +325,7 @@ In a **Guaranteed quota** node pool, each project has a guaranteed GPU quota. Th
 
 While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
-1. Set the **Guaranteed GPUs** of the project. These GPUs are guaranteed to the project and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all projects, quota cannot exceed the department's quota:
+1. Set the **Guaranteed GPUs** of the project. These GPUs are guaranteed to the project and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all projects, quota should not exceed the department's quota:
    * Click the **Guaranteed GPUs** value of the project
    * Enter the new value
    * Click **APPLY**
@@ -324,8 +334,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
 
    **Note**
 
-   * When the total quota of all projects exceeds the department's quota, the form shows a warning above the table. Projects may not receive their full guaranteed quota.
-   * When **Limit projects from exceeding department quota** is turned on in **General settings**, the form shows an error instead of a warning, and you cannot save a total above the department's quota.
+   * You can assign projects a total quota above the department's quota. Projects may not receive their full guaranteed quota.
+   * When **Limit projects from exceeding department quota** is turned on in **General settings**, the total quota of the projects cannot exceed the department's quota.
    * When the department's quota is **Unlimited**, there is no limit on the quota of its projects.
 
    </Note>
@@ -343,6 +353,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click the **Max GPU allocation** value of the project
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 5. Click **SAVE** to save the changes of the selected node pool. When the department has only one node pool, click **SAVE & CONTINUE**.
 
 ### Scheduling Rules

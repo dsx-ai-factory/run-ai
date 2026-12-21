@@ -137,7 +137,7 @@ To create a new node pool:
 
 ### Setting the Scheduling Mode
 
-In the **Scheduling mode** step, select how the Scheduler distributes the node pool's GPUs among departments. Choose **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, you can only switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+In the **Scheduling mode** step, select how the Scheduler distributes the node pool's GPUs among departments. Choose **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
 
 For each mode, the order of its settings is the order in which the Scheduler considers resource allocation in real time. For more details about how the Scheduler divides the GPUs, see [How Resources Are Divided](../scheduling-modes.md#how-resources-are-divided).
 
@@ -195,7 +195,7 @@ This scheduling mode gives each department a guaranteed GPU quota. Each departme
 
 While you set the following, you can turn on **Simulate workload demand** to preview how the GPUs would be divided. For more details, see [Simulating Workload Demand](#simulating-workload-demand).
 
-1. Set the **Guaranteed GPUs** of each department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota cannot exceed the node pool's capacity:
+1. Set the **Guaranteed GPUs** of each department. These GPUs are guaranteed to the department and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. Across all departments, quota should not exceed the node pool's capacity:
    * Click the **Guaranteed GPUs** value of the department
    * Enter the new value
    * Click **APPLY**
@@ -235,6 +235,8 @@ Click **ADVANCED SETTINGS** to set the following. These settings apply to every 
    * Click the **Max GPU allocation** value of the department
    * Enter the maximum number of GPUs
    * Click **APPLY**
+
+   Clearing the value sets the maximum back to **Unlimited**.
 
    Turning the toggle off resets the maximum of all departments in the node pool to unlimited. Click **RESET & DISABLE** to confirm, or **KEEP ENABLED** to keep the limits.
 3. **Time-based fairshare** - When enabled, the Scheduler adjusts fairshare scores based on each project’s weight and historical resource usage. Historical usage data is not persisted by default. When disabled, the Scheduler uses the default fairshare, where scheduling fairness is based on the project’s current weight and resource usage. For more details, see [Time-based fairshare](../../runai-scheduler/scheduling/concepts-and-principles.md#time-based-fairshare). To persist historical usage data across restarts, enable persistent data at the cluster level. For details, see [Advanced cluster configurations](../../../installation-and-configuration/configuration/cluster-config.md#time-based-fairshare).
@@ -346,7 +348,7 @@ When editing a node pool:
 * You can navigate directly to a specific form without completing the full node pool creation flow again.
 * Changes apply only to the selected form; previously configured settings in other forms remain unchanged.
 * In the **Description** form, only the description can be changed. The cluster, name, and label cannot be modified after the node pool is created.
-* After you save the node pool, you can only switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
 
 </Note>
 

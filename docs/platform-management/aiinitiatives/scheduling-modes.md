@@ -125,7 +125,7 @@ The simulation shows the fairshare, which is the Scheduler's target. Actual allo
 
 * Each node pool has its own scheduling mode. A department or project can therefore use different modes in different node pools.
 * After you upgrade to 3.1, each existing node pool is assigned the scheduling mode that matches its configuration. A node pool with any quota becomes **Guaranteed quota**. A node pool with no quota and a non-default rank becomes **Ranked**. A node pool with no quota and custom weights becomes **Proportional**.
-* After you save the node pool, you can only switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
 
 ## Next Steps
 
