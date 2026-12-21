@@ -1338,8 +1338,9 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 				// the control plane computes percentiles from it. Status codes are summed away to keep one
 				// series per bucket. Knative 1.19+ buckets are in seconds and their le is rewritten to
 				// milliseconds; revision_app_request_latencies_bucket (milliseconds) remains the fallback.
+				// Joined with runai_pod_info_enriched, like vllmEnrichedAllPodsExpr, so pods in every node pool are kept.
 				Record: "runai_inference_latency_bucket_per_pod",
-				Expr: intstr.FromString(fmt.Sprintf(`(%s or on(pod_namespace, pod_name) %s) * on(pod_namespace, pod_name) group_left(department, namespace, node, nodepool, pod_uuid, workload_id, workload_name, workload_type) runai_pod_info_enriched_nodepool_unique`,
+				Expr: intstr.FromString(fmt.Sprintf(`(%s or on(pod_namespace, pod_name) %s) * on(pod_namespace, pod_name) group_left(department, namespace, node, nodepool, pod_uuid, workload_id, workload_name, workload_type) runai_pod_info_enriched`,
 					secondsToMillisecondsLe(`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(kn_serving_invocation_duration_seconds_bucket * on(instance) group_left(k8s_namespace_name, k8s_pod_name) target_info, "pod_namespace", "$1", "k8s_namespace_name", "(.*)"), "pod_name", "$1", "k8s_pod_name", "(.*)"))`),
 					`sum by (pod_namespace, pod_name, le) (label_replace(revision_app_request_latencies_bucket, "pod_namespace", "$1", "namespace_name", "(.*)"))`,
 				)),

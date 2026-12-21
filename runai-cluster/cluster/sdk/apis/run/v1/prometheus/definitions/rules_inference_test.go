@@ -156,7 +156,7 @@ var knativeLatencyBoundsMilliseconds = []string{"5", "10", "25", "50", "75", "10
 
 func inferenceLatencyBucketPodInfo() Input {
 	return Input{
-		Series: `runai_pod_info_enriched_nodepool_unique{pod_namespace="runai-project",pod_name="inference-pod",pod_uuid="pod-uuid",workload_id="workload-id"}`,
+		Series: `runai_pod_info_enriched{pod_namespace="runai-project",pod_name="inference-pod",pod_uuid="pod-uuid",workload_id="workload-id"}`,
 		Values: "1x5",
 	}
 }
@@ -342,4 +342,23 @@ func TestInferenceLatencyBucketPercentilesMatchAcrossSources(t *testing.T) {
 		TestCase{Interval: "1m", Inputs: knative, Tests: percentiles()},
 		TestCase{Interval: "1m", Inputs: legacy, Tests: percentiles()},
 	)
+}
+
+func TestInferenceLatencyBucketCountsEveryNodePool(t *testing.T) {
+	newTester(t).Test(TestCase{
+		Interval: "1m",
+		Inputs: []Input{
+			// One workload with replicas in two node pools. runai_pod_info_enriched_nodepool_unique
+			// keeps one node pool per workload, so the bucket rule must join runai_pod_info_enriched.
+			{Series: `revision_app_request_latencies_bucket{namespace_name="project",pod_name="pod-1",response_code="200",le="100"}`, Values: "0 10 20 30"},
+			{Series: `revision_app_request_latencies_bucket{namespace_name="project",pod_name="pod-2",response_code="200",le="100"}`, Values: "0 1 2 3"},
+			{Series: `runai_pod_info_enriched{pod_name="pod-1",pod_namespace="project",pod_uuid="uuid-1",workload_id="workload",nodepool="pool-a"}`, Values: "1x4"},
+			{Series: `runai_pod_info_enriched{pod_name="pod-2",pod_namespace="project",pod_uuid="uuid-2",workload_id="workload",nodepool="pool-b"}`, Values: "1x4"},
+		},
+		Tests: []Test{
+			{Expr: `count(runai_pod_info_enriched_nodepool_unique{workload_id="workload"})`, EvalTime: "3m", Samples: []Sample{{Value: 1}}},
+			{Expr: `count(runai_inference_latency_bucket_per_pod{workload_id="workload"})`, EvalTime: "3m", Samples: []Sample{{Value: 2}}},
+			{Expr: `sum(runai_inference_latency_bucket_per_pod{workload_id="workload",le="100"})`, EvalTime: "3m", Samples: []Sample{{Value: 33}}},
+		},
+	})
 }
