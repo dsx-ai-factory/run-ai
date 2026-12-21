@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
@@ -36,7 +37,15 @@ const NvidiaGpuResourceName corev1.ResourceName = "nvidia.com/gpu"
 // The v1 Get calls are served from the cached reader when possible.
 type DRAParser struct {
 	draClient *draclient.Client
+	completePoolsWait time.Duration
+	// how often it reads them again meanwhile.
+	completePoolsPollInterval time.Duration
 }
+
+const (
+	defaultCompletePoolsWait         = 5 * time.Second
+	defaultCompletePoolsPollInterval = 100 * time.Millisecond
+)
 
 // NewDRAParser creates a DRAParser with a version-aware DRA client.
 // The cachedReader is used to serve v1 ResourceClaim and ResourceClaimTemplate Get calls from cache.
@@ -44,6 +53,8 @@ type DRAParser struct {
 func NewDRAParser(cachedReader client.Reader, kubeClient kubernetes.Interface) *DRAParser {
 	return &DRAParser{
 		draClient: draclient.New(newCachedKubeClient(cachedReader, kubeClient)),
+		completePoolsWait: defaultCompletePoolsWait,
+		completePoolsPollInterval: defaultCompletePoolsPollInterval,
 	}
 }
 

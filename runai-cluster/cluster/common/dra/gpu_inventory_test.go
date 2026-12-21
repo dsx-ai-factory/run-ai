@@ -178,7 +178,7 @@ func TestNodeGpuInventoryReaderNegotiatesTheV1beta1APIVersion(t *testing.T) {
 }
 
 func TestNodeGpuInventoryReaderWithoutDRAIsNotAnError(t *testing.T) {
-	inventories, err := NewNodeGpuInventoryReader(servedOnly("none")).GetNodeGpuInventory(context.Background(), testNode)
+	inventories, err := NewDRAParser(servedOnly("none"), nil).GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err, "a cluster without DRA must not be an error")
 	require.Empty(t, inventories)
@@ -187,7 +187,7 @@ func TestNodeGpuInventoryReaderWithoutDRAIsNotAnError(t *testing.T) {
 func TestNodeGpuInventoryReaderOfANodeWithoutGpusIsEmpty(t *testing.T) {
 	slice := nodeSlice("s", testNode, 1, t4Device("gpu-0"))
 
-	inventories, err := NewNodeGpuInventoryReader(servedOnly("v1", &slice)).GetNodeGpuInventory(context.Background(), testNode2)
+	inventories, err := NewDRAParser(servedOnly("v1", &slice), nil).GetNodeGpuInventory(context.Background(), testNode2)
 
 	require.NoError(t, err)
 	require.Empty(t, inventories)
@@ -441,7 +441,7 @@ func TestNodeGpuInventoriesAModelWhoseDevicesPublishNoMemoryHasNone(t *testing.T
 func TestGetNodeGpuInventoryListsTheModelsInProductOrder(t *testing.T) {
 	slice := nodeSlice("s", testNode, 1,
 		t4Device("gpu-0"), gpuDevice("gpu-1", "gpu", "NVIDIA H100", "80Gi"), a100Device("gpu-2"))
-	reader := NewNodeGpuInventoryReader(servedOnly("v1", &slice))
+	reader := NewDRAParser(servedOnly("v1", &slice), nil)
 
 	for run := 0; run < 20; run++ {
 		inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
@@ -455,7 +455,7 @@ func TestGetNodeGpuInventoryListsTheModelsInProductOrder(t *testing.T) {
 }
 
 func TestGetNodeGpuInventoryOfANodeWithoutGpusIsAnEmptyListWithNoError(t *testing.T) {
-	reader := NewNodeGpuInventoryReader(servedOnly("v1"))
+	reader := NewDRAParser(servedOnly("v1"), nil)
 
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
@@ -588,7 +588,7 @@ func servedOnly(version string, objects ...client.Object) client.Reader {
 // readerThatLatesSlices returns a reader over `slices` whose cache has not received the slices named
 // in `late` during its first `lateReads` reads, the way the cache fills as the driver writes a pool.
 // It reads again almost at once, and gives up after `wait`.
-func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bool, slices ...*resourcev1.ResourceSlice) (*NodeGpuInventoryReader, *int) {
+func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bool, slices ...*resourcev1.ResourceSlice) (*DRAParser, *int) {
 	reads := 0
 	objects := make([]client.Object, 0, len(slices))
 	for _, slice := range slices {
@@ -619,7 +619,7 @@ func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bo
 			},
 		}).Build()
 
-	reader := NewNodeGpuInventoryReader(cache)
+	reader := NewDRAParser(cache, nil)
 	reader.completePoolsWait = wait
 	reader.completePoolsPollInterval = time.Millisecond
 	return reader, &reads
@@ -745,20 +745,20 @@ func v1beta1T4Slice() *resourcev1beta1.ResourceSlice {
 
 func wantOneT4ThroughReader(t *testing.T, reader client.Reader) {
 	t.Helper()
-	inventories, err := NewNodeGpuInventoryReader(reader).GetNodeGpuInventory(context.Background(), testNode)
+	inventories, err := NewDRAParser(reader, nil).GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
 	require.Equal(t, []NodeGpuInventory{t4Inventory(1)}, inventories)
 }
 
-func failingListReader(cause error) *NodeGpuInventoryReader {
+func failingListReader(cause error) *DRAParser {
 	failing := fake.NewClientBuilder().WithScheme(testScheme()).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
 				return cause
 			},
 		}).Build()
-	return NewNodeGpuInventoryReader(failing)
+	return NewDRAParser(failing, nil)
 }
 
 // poolSlice is a slice of a pool of the node "n", for the tests of incompletePools.

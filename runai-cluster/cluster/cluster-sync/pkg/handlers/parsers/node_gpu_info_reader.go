@@ -14,6 +14,7 @@ import (
 
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -26,11 +27,11 @@ type NodeGpuInfoReader interface {
 }
 
 type nodeGpuInfoReader struct {
-	inventoryReader *dra.NodeGpuInventoryReader
+	inventoryReader *dra.DRAParser
 }
 
-func NewNodeGpuInfoReader(cachedReader client.Reader) NodeGpuInfoReader {
-	return &nodeGpuInfoReader{inventoryReader: dra.NewNodeGpuInventoryReader(cachedReader)}
+func NewNodeGpuInfoReader(cachedReader client.Reader, kubeClient kubernetes.Interface) NodeGpuInfoReader {
+	return &nodeGpuInfoReader{inventoryReader: dra.NewDRAParser(cachedReader, kubeClient)}
 }
 
 func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {

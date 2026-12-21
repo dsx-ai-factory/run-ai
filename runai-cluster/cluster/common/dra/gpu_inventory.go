@@ -19,9 +19,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	draclient "k8s.io/dynamic-resource-allocation/client"
 	"k8s.io/utils/ptr"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -49,35 +47,10 @@ type NodeGpuInventory struct {
 	MemoryBytes *int64
 }
 
-// NodeGpuInventoryReader derives per-node GPU inventory from ResourceSlices. It exists for nodes
-// that run the NVIDIA GPU Operator in GPUCluster (DRA-only) mode, where GPU Feature Discovery is
-// not deployed and so the GPU node labels are absent.
-type NodeGpuInventoryReader struct {
-	draClient *draclient.Client
-
-	// bounds how long listSlices waits for the rest of a pool's slices, and
-	completePoolsWait time.Duration
-	// how often it reads them again meanwhile.
-	completePoolsPollInterval time.Duration
-}
-
-const (
-	defaultCompletePoolsWait         = 5 * time.Second
-	defaultCompletePoolsPollInterval = 100 * time.Millisecond
-)
-
-// NewNodeGpuInventoryReader serves slices from the cache, never from the API server, and negotiates
-// the API version (v1, v1beta2, v1beta1) the same way as for claims.
-func NewNodeGpuInventoryReader(cachedReader client.Reader) *NodeGpuInventoryReader {
-	return &NodeGpuInventoryReader{
-		draClient: draclient.New(newCachedKubeClient(cachedReader, nil)),
-	}
-}
-
 // GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
 // name order, so the same node gives the same list every time. It is empty when the node has no
 // full GPU or DRA is not served.
-func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
+func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
 	resourceSlices, err := r.listResourceSlices(ctx, nodeName)
 	if err != nil {
 		return nil, err
@@ -93,7 +66,7 @@ func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeNa
 	return inventories, nil
 }
 
-func (r *NodeGpuInventoryReader) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
+func (r *DRAParser) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
 	deadline := time.After(r.completePoolsWait)
 	for {
 		resourceSlices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})

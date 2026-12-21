@@ -168,6 +168,7 @@ var _ = Describe("NUMA node sync", func() {
 			nodeHandler := handlers.NewNodeHandler(
 				backendclient.NewBackendClient(server.URL(), nil),
 				fakeClient,
+				nil,
 			)
 			nodeHandler.SetNumaNodeHandler(numaNodeHandler)
 
@@ -203,6 +204,7 @@ var _ = Describe("NUMA node sync", func() {
 			nodeHandler := handlers.NewNodeHandler(
 				backendclient.NewBackendClient(server.URL(), nil),
 				fakeClient,
+				nil,
 			)
 			nodeHandler.SetNumaNodeHandler(numaNodeHandler)
 
@@ -230,6 +232,7 @@ var _ = Describe("NUMA node sync", func() {
 			nodeHandler := handlers.NewNodeHandler(
 				backendclient.NewBackendClient(server.URL(), nil),
 				fakeClient,
+				nil,
 			)
 
 			nodeHandler.SyncNumaNodesForNodepool("numa-pool")
