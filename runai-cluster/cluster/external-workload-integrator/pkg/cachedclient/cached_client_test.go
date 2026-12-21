@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	dynamov1alpha1 "github.com/ai-dynamo/dynamo/deploy/operator/api/v1alpha1"
+	dynamov1beta1 "github.com/ai-dynamo/dynamo/deploy/operator/api/v1beta1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/rs/zerolog"
@@ -224,6 +226,33 @@ var _ = Describe("ExternalWorkloadsCachedClient", func() {
 			snap := ewc.GetObjectInformers()
 			Expect(snap).To(HaveKey(gvk))
 		})
+	})
+
+	It("watches the same Dynamo cache the handler reads, including after a version change", func(ctx SpecContext) {
+		Expect(dynamov1alpha1.AddToScheme(scheme)).To(Succeed())
+		Expect(dynamov1beta1.AddToScheme(scheme)).To(Succeed())
+		alpha := dynamov1alpha1.GroupVersion.WithKind("DynamoGraphDeployment")
+		beta := dynamov1beta1.GroupVersion.WithKind("DynamoGraphDeployment")
+		ewc.cachedClient = newCacheWithUnsyncedInformers(scheme, alpha, beta)
+		ewc.SetInformers(ctx, []schema.GroupVersionKind{alpha, beta}, nil)
+
+		// A typed event can arrive before the unstructured cache has the latest Ready condition.
+		raw := &unstructured.Unstructured{}
+		raw.SetGroupVersionKind(beta)
+		reader, err := ewc.cachedClient.GetInformer(ctx, raw)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ewc.GetObjectInformers()[beta]).To(BeIdenticalTo(reader))
+
+		Expect(ewc.RemoveInformer(ctx, beta)).To(Succeed())
+		alphaReader, err := ewc.cachedClient.GetInformer(ctx, &dynamov1alpha1.DynamoGraphDeployment{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ewc.GetObjectInformers()[alpha]).To(BeIdenticalTo(alphaReader))
+
+		ewc.SetInformers(ctx, []schema.GroupVersionKind{beta}, nil)
+		recreated, err := ewc.cachedClient.GetInformer(ctx, raw)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(recreated).NotTo(BeIdenticalTo(reader))
+		Expect(ewc.GetObjectInformers()[beta]).To(BeIdenticalTo(recreated))
 	})
 
 	It("reports unsynced startup informers for workload, reference, and indexed resources", func(ctx SpecContext) {
