@@ -44,6 +44,7 @@ type WorkflowList struct {
 }
 
 type WorkflowSpec struct {
+	Suspend              *bool      `json:"suspend,omitempty"`
 	Entrypoint           string     `json:"entrypoint,omitempty"`
 	PodPriorityClassName string     `json:"podPriorityClassName,omitempty"`
 	Templates            []Template `json:"templates,omitempty"`

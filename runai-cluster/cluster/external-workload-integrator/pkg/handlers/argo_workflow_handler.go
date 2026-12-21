@@ -79,6 +79,10 @@ func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.O
 	//TODO: add more parsing. also commit change to ewi so integration tests CI runs.
 
 	externalWorkload.Status.ObservedStatus.Phase = translateWorkflowStatus(argoWorkflow.Status.Phase)
+	if argoWorkflow.Labels[monorepocommonconstants.ConvertedFromNativeLabel] != "true" && argoWorkflow.Spec.Suspend != nil && *argoWorkflow.Spec.Suspend &&
+		argoWorkflow.Status.Phase != workflow.WorkflowSucceeded && argoWorkflow.Status.Phase != workflow.WorkflowFailed && argoWorkflow.Status.Phase != workflow.WorkflowError {
+		externalWorkload.Status.ObservedStatus.Phase = v1alpha1.ExWStoppedPhase
+	}
 	externalWorkload.Status.ObservedStatus.K8sStatus = string(argoWorkflow.Status.Phase)
 	externalWorkload.Status.ObservedStatus.Message = argoWorkflow.Status.Message
 	if externalWorkload.Spec.ImageName == "" && len(argoWorkflow.Spec.Templates) > 0 && argoWorkflow.Spec.Templates[0].Container != nil {
