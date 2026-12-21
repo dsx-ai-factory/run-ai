@@ -110,8 +110,10 @@ func maxBound(v float32) float64 {
 // decimalElement converts a numeric string or json.Number to float64 at
 // decimal precision. validation.ToFloat reads them through the quantity's
 // AsApproximateFloat64, which can be off in the last bit ("0.3" becomes
-// 0.30000000000000004), so a value equal to a bound would fail. Strings that
-// are neither a number nor a quantity are left for validation.ToFloat to reject.
+// 0.30000000000000004), so a value equal to a bound would fail. The string must
+// still parse as a quantity first, as in validation.ToFloat: strconv.ParseFloat
+// alone also takes Go syntax such as "1_0" and "0x1p0". Strings that are not a
+// quantity are left for validation.ToFloat to reject.
 func decimalElement(element any) any {
 	var s string
 	switch e := element.(type) {
@@ -122,15 +124,12 @@ func decimalElement(element any) any {
 	default:
 		return element
 	}
-	if f, err := strconv.ParseFloat(s, 64); err == nil {
-		if math.IsNaN(f) || math.IsInf(f, 0) {
-			return element
-		}
-		return f
-	}
 	q, err := resource.ParseQuantity(s)
 	if err != nil {
 		return element
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil && !math.IsInf(f, 0) {
+		return f
 	}
 	return q.AsFloat64Slow()
 }
