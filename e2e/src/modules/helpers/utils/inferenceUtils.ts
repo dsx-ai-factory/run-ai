@@ -11,6 +11,7 @@ import { config } from '../config/config';
 import { logger } from '../logger/logger';
 import { ObjectGenerator } from '../ObjectGenerator';
 import { WaitUtils } from './WaitUtils';
+import { UtilsError } from '../error';
 import { TrainingWorkload } from '../models/trainingWorkload';
 import { PodStatus } from '../models/pods';
 import { Operations } from '../Operations';
@@ -27,6 +28,11 @@ import {
     parseChatCompletionResponses,
     SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT
 } from './chatCompletionClient';
+
+// Time for the client Job to start its pod, for example to pull the image.
+const CLIENT_JOB_STARTUP_SECONDS = 60;
+// Most a request of the sequential chat completions script can take: 5s to connect plus 20s in all.
+const CLIENT_REQUEST_SECONDS = 25;
 
 export class InferenceUtils {
     private workloadsCrudUtils: WorkloadsCrudApiUtils;
@@ -261,11 +267,15 @@ export class InferenceUtils {
         const chatUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/v1/chat/completions`;
         const payloads = buildChatCompletionPayloads(model, prompts, maxTokens);
         logger.info(`sending ${prompts.length} sequential chat completion requests to ${chatUrl}`);
-        // Each request may take up to 20s, see the script.
-        const logs = await this.runClientJob(
+        // The script lets curl wait 5s to connect and 20s in all per request, so a request takes at most 25s.
+        // The Job also needs time to start its pod, for example to pull the image. The Job deadline is above the
+        // limits of curl, so a vLLM that hangs fails inside the script with a clear error before the deadline.
+        // The prompts decide the time, so the limit grows with their number instead of being fixed.
+        const timeoutSeconds = CLIENT_JOB_STARTUP_SECONDS + CLIENT_REQUEST_SECONDS * prompts.length;
+        const logs = await this.runClientJobAndWaitForCompletion(
             namespace,
             ['/bin/bash', '-c', SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT, 'client', chatUrl, ...payloads],
-            60 + 25 * prompts.length
+            timeoutSeconds
         );
         return parseChatCompletionResponses(logs, prompts.length);
     }
@@ -304,11 +314,11 @@ export class InferenceUtils {
     }
 
     /**
-     * Runs the command in a one-off client Job and returns the Job's logs. The Job has a deadline, the Job is
-     * read once per poll, and the logs are collected whether the Job succeeded, failed or timed out, so that the
-     * error says what the client saw.
+     * Runs the command in a one-off client Job, waits for the Job to finish and returns the Job's logs.
+     * The Job has a deadline, so a stuck client fails the Job instead of running on. A Job that failed or did not
+     * finish is reported with its logs. Errors from Kubernetes (permissions, reading the logs) are not hidden.
      */
-    private async runClientJob(
+    private async runClientJobAndWaitForCompletion(
         namespace: string,
         command: string[],
         timeoutSeconds: number
@@ -317,12 +327,34 @@ export class InferenceUtils {
         logger.info(`creating client job ${jobName} in namespace ${namespace}`);
         await this.createClientJob(namespace, jobName, command, timeoutSeconds);
 
+        const outcome = await this.waitForClientJob(jobName, namespace, timeoutSeconds);
+
+        let logs: string;
+        try {
+            logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        } catch (error) {
+            throw new Error(`reading the logs of client job ${jobName} failed: ${error}`);
+        }
+        if (outcome !== 'completed') {
+            throw new Error(`client job ${jobName} ${outcome}:\n${logs}`);
+        }
+        return logs;
+    }
+
+    /**
+     * Polls the Job until it has the Complete or Failed condition. The Job deadline ends the Job first, so the
+     * extra 30s only cover the status showing up. A read error that retrying cannot fix, such as missing
+     * permissions, is thrown at once.
+     */
+    private async waitForClientJob(
+        jobName: string,
+        namespace: string,
+        timeoutSeconds: number
+    ): Promise<'completed' | 'failed' | 'did not finish'> {
         const hasCondition = (job: V1Job, type: string): boolean =>
             (job.status?.conditions ?? []).some((c) => c.type === type && c.status === 'True');
         let outcome: 'completed' | 'failed' | undefined;
-        let waitError: unknown;
         try {
-            // The Job deadline ends the Job first, so the extra time here only covers the status to appear.
             await this.waitUtils.waitForCondition(
                 async () => {
                     try {
@@ -333,7 +365,13 @@ export class InferenceUtils {
                               ? 'failed'
                               : undefined;
                     } catch (error) {
-                        logger.debug(`could not read client job ${jobName}: ${error}`);
+                        const status = error?.code ?? error?.statusCode;
+                        const retryable =
+                            status === undefined || status === 408 || status === 429 || status >= 500;
+                        if (!retryable) {
+                            throw error;
+                        }
+                        logger.debug(`could not read client job ${jobName}, retrying: ${error}`);
                     }
                     return outcome !== undefined;
                 },
@@ -342,22 +380,12 @@ export class InferenceUtils {
                 timeoutSeconds + 30
             );
         } catch (error) {
-            waitError = error;
+            if (error instanceof UtilsError) {
+                return 'did not finish';
+            }
+            throw error;
         }
-        // After a deadline timeout Kubernetes can already have removed the pod, so reading its logs can fail.
-        let logs: string;
-        try {
-            logs = await kubeCli.getLogs(jobName, namespace, 2000);
-        } catch (error) {
-            logs = `(logs of client job ${jobName} are not available: ${error})`;
-        }
-        if (waitError !== undefined) {
-            throw new Error(`client job ${jobName} did not finish: ${waitError}\n${logs}`);
-        }
-        if (outcome === 'failed') {
-            throw new Error(`client job ${jobName} failed: ${logs}`);
-        }
-        return logs;
+        return outcome;
     }
 
     /**
