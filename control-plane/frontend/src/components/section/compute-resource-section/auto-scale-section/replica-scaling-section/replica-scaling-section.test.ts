@@ -107,6 +107,7 @@ describe("replica-scaling-section.vue", () => {
     it("isMinReplicasAllowedZero returns error message if value is 0 and auto scale disabled", () => {
       const wrapper = getMountedComponent({ ...baseProps, isAutoScaleEnabled: false });
       expect(wrapper.vm.isMinReplicasAllowedZero(0)).toContain(errorMessages.MIN_REPLICAS_ALLOWED_ZERO);
+      expect(wrapper.vm.isMinReplicasAllowedZero(0)).toContain("1 or above");
     });
   });
 
