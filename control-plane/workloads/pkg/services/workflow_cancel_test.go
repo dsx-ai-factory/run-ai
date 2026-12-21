@@ -6,6 +6,9 @@
 package services
 
 import (
+	"strconv"
+	"time"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
@@ -18,8 +21,7 @@ import (
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"strconv"
-	"time"
+	"gorm.io/gorm"
 )
 
 var _ = Describe("native workflow cancellation capabilities", func() {
@@ -43,6 +45,27 @@ var _ = Describe("native workflow cancellation capabilities", func() {
 		isNative, err := dao_crud.DbIsNativeWorkflow(ctx, &w)
 		Expect(err).To(BeNil())
 		Expect(isNative).To(Equal(native))
+		page := []models.WorkloadView{w}
+		for i := 0; i < 99; i++ {
+			item := w
+			item.ID = uuid.New()
+			page = append(page, item)
+		}
+		queries := 0
+		db := runaidb.DB().Actual()
+		Expect(db.Callback().Query().Before("gorm:query").Register("native_origin_query_count", func(tx *gorm.DB) {
+			if tx.Statement.Table == models_crud.WorkloadV2SnapshotsTableName {
+				queries++
+			}
+		})).To(Succeed())
+		DeferCleanup(func() { Expect(db.Callback().Query().Remove("native_origin_query_count")).To(Succeed()) })
+		ids, originErr := dao_crud.DbNativeWorkflowIDs(ctx, tenantID, page)
+		Expect(originErr).To(BeNil())
+		Expect(ids[w.ID]).To(Equal(native))
+		for _, item := range page {
+			workloadModelToApi(ctx, item, &checker.ClusterConfiguration{}, ids[item.ID])
+		}
+		Expect(queries).To(Equal(1), "100 workflows should use one provenance query")
 		response := WorkloadModelToApi(ctx, w, &checker.ClusterConfiguration{})
 		Expect(response.AdditionalFields).To(HaveKeyWithValue("nativeWorkflow", native))
 		Expect(w.AdditionalFields).To(HaveKeyWithValue("nativeWorkflow", true))

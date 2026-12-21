@@ -3873,7 +3873,6 @@ var _ = Describe("SetWorkloadRunState", func() {
 			},
 			Entry("native Creating", true, workloadsApi.PHASE_CREATING),
 			Entry("native Running", true, workloadsApi.PHASE_RUNNING),
-			Entry("YAML Creating", false, workloadsApi.PHASE_CREATING),
 		)
 
 		It("rejects native run-state writes to a deletion record even with a matching update count", func() {

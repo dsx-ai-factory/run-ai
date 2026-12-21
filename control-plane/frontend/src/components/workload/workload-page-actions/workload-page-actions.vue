@@ -313,7 +313,11 @@ export default defineComponent({
         return EWorkloadErrorMessage.StopActionNotAuthorized;
       }
 
-      if (this.isInferenceWorkload || this.isDistributedInferenceWorkload) {
+      if (
+        this.isInferenceWorkload ||
+        this.isDistributedInferenceWorkload ||
+        (this.isSubmittedByWorkloadV2 && !workloadUtil.isNativeWorkflow(this.workload))
+      ) {
         return EWorkloadErrorMessage.ActionNotSupported;
       }
 
@@ -341,7 +345,6 @@ export default defineComponent({
     },
     canStopWorkloads(): boolean {
       if (this.isMultipleWorkloadsSelected && !this.isMultipleWorkloadsActionSupported) return false;
-      if (!this.canCreateWorkload) return false;
       if (this.loading) return false;
 
       // If some of the selected workloads are stoppable then we enable the stop button
@@ -537,6 +540,9 @@ export default defineComponent({
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
           workloadUtil.isWorkloadStoppable(workload) &&
+          (workloadUtil.isNativeWorkflow(workload)
+            ? this.permissionStore.hasPermission(ResourceType.Workflows, Action.Update)
+            : this.canCreateWorkload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );

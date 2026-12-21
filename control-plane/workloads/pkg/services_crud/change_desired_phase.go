@@ -50,9 +50,12 @@ var unstoppablePhases = map[api.Phase]bool{
 }
 
 type WorkloadBatchProcessor struct {
-	permittedScopes *authorization_api.PermittedScopes
-	desiredPhase    api.WorkloadDesiredPhase
-	tenantId        uint
+	permittedScopes        *authorization_api.PermittedScopes
+	desiredPhase           api.WorkloadDesiredPhase
+	tenantId               uint
+	workflowPermissionOnce sync.Once
+	workflowScopes         *authorization_api.PermittedScopes
+	workflowPermissionErr  *api.Error
 }
 
 func newWorkloadBatchProcessor(permittedScopes *authorization_api.PermittedScopes, desiredPhase api.WorkloadDesiredPhase, tenantId uint) *WorkloadBatchProcessor {
@@ -209,11 +212,30 @@ func (wbp *WorkloadBatchProcessor) processSingleWorkload(ctx context.Context, wo
 	if wbp.desiredPhase != api.WORKLOADDESIREDPHASE_DELETED {
 		// Applies to legacy workloads as well: a legacy InferenceWorkload has no suspend path on the
 		// cluster, so recording a stopped desired phase for it would only leave it in Stopping.
-		if !workload.SupportSuspend {
-			native, originErr := dao_crud.DbIsNativeWorkflow(ctx, workload)
-			if originErr != nil {
-				return isGeneric, originErr
+		native, originErr := dao_crud.DbIsNativeWorkflow(ctx, workload)
+		if originErr != nil {
+			return isGeneric, originErr
+		}
+		if native {
+			wbp.workflowPermissionOnce.Do(func() {
+				scopes, err := authorization_client.NewAuthorizationClient().CalculatePermittedScopes(ctx, authorization_api.GetPermittedScopesRequest{
+					ResourceType: authorization_api.RESOURCETYPE_WORKFLOWS,
+					Action:       *authorization_api.NewNullableString((*string)(convutils.Ref(authorization_api.ACTION_UPDATE))),
+				})
+				if err != nil || scopes == nil {
+					wbp.workflowPermissionErr = api.NewError(http.StatusServiceUnavailable, "failed to determine workflow update permissions", err)
+					return
+				}
+				wbp.workflowScopes = &scopes.Update
+			})
+			if wbp.workflowPermissionErr != nil {
+				return isGeneric, wbp.workflowPermissionErr
 			}
+			if !isPermittedForWorkload(workload, wbp.workflowScopes) {
+				return isGeneric, api.NewError(http.StatusForbidden, "workflow update permission is required", nil)
+			}
+		}
+		if !workload.SupportSuspend {
 			if !services_utils.CanCancelWorkflow(ctx, workload, native) {
 				return isGeneric, api.NewValidationError("suspend/resume is not supported for this workload type")
 			}
@@ -316,7 +338,7 @@ func (wbp *WorkloadBatchProcessor) validateDistributedFramework(ctx context.Cont
 }
 
 // collectMissingWorkloadsFailures returns a list of failures for workloads that were not found in the DB
-func (WorkloadBatchProcessor) collectMissingWorkloadsFailures(workloadIds []string, workloads []*models.WorkloadView) []openapi.BatchResponseFailureItem {
+func (*WorkloadBatchProcessor) collectMissingWorkloadsFailures(workloadIds []string, workloads []*models.WorkloadView) []openapi.BatchResponseFailureItem {
 	workloadsIdSet := datastructs.NewSet[string]()
 	for _, workload := range workloads {
 		workloadsIdSet.Add(workload.ID.String())
@@ -332,7 +354,7 @@ func (WorkloadBatchProcessor) collectMissingWorkloadsFailures(workloadIds []stri
 	return result
 }
 
-func (WorkloadBatchProcessor) getWorkloadsWithFailures(ctx context.Context, workloadIds []string) ([]*models.WorkloadView, []openapi.BatchResponseFailureItem) {
+func (*WorkloadBatchProcessor) getWorkloadsWithFailures(ctx context.Context, workloadIds []string) ([]*models.WorkloadView, []openapi.BatchResponseFailureItem) {
 	workloads, getErr := services_integration.GetWorkloadsDetails(ctx, workloadIds, convutils.Ref(true))
 	if getErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("failed to get batch of workloads")

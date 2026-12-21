@@ -14,6 +14,9 @@ import (
 	"strings"
 	"time"
 
+	authClient "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
+	authApi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/go-chi/chi/v5"
 
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -415,6 +418,29 @@ var _ = Describe("workflows service validations", func() {
 			router.ServeHTTP(response, request)
 			return response
 		}
+
+		DescribeTable("enforces ownership protection before cancellation", func(protection, owner bool, want int) {
+			id := submitWorkflow(createWorkflowRequest("wf-ownership", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			if !owner {
+				_, err := runaidb.DB().Table("workloads_v2_snapshots").Where("id = ?", id).Update("created_by", "other-user")
+				Expect(err).NotTo(HaveOccurred())
+			}
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, convutils.Ref(protection))))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+			authClient.SetMockAuthorizationClient(&workflowPermissionMock{scopes: authApi.PermittedScopes{Projects: []string{randoms.ProjectIdStr}}})
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(want), response.Body.String())
+			if want == http.StatusForbidden {
+				Expect(managerMock.runStateIds).To(BeEmpty())
+			} else {
+				Expect(managerMock.runStateIds).To(ConsistOf(id))
+			}
+		},
+			Entry("owner may cancel a protected workflow", true, true, http.StatusAccepted),
+			Entry("another project user cannot cancel a protected workflow", true, false, http.StatusForbidden),
+			Entry("disabled ownership protection permits cancellation", false, false, http.StatusAccepted),
+		)
 
 		It("accepts stop through the workflow endpoint and delegates cancellation once", func() {
 			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))

@@ -681,6 +681,9 @@ const WorkloadIndex = defineComponent({
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
           workloadUtil.isWorkloadStoppable(workload) &&
+          (workloadUtil.isNativeWorkflow(workload)
+            ? this.permissionStore.hasPermission(ResourceType.Workflows, Action.Update)
+            : this.canCreateWorkload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );

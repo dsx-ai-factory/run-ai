@@ -102,6 +102,21 @@ describe("workload.service", () => {
       expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["yaml-id"], action: "suspend" });
     });
 
+    it("retains successful native cancellations when the regular batch rejects", async () => {
+      vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState").mockResolvedValue({} as never);
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue(new Error("batch unavailable"));
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+      const regular = { ...workloadV2, id: "regular-id" };
+      const result = await workloadService.stopMultipleWorkloads([native, regular]);
+      expect(result.succeeded).toEqual(["workload-id"]);
+      expect(result.failed).toEqual([{ id: "regular-id", code: 500, message: "batch unavailable" }]);
+    });
+
     it("keeps per-workflow failures when stopping several native workflows", async () => {
       vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState")
         .mockResolvedValueOnce({} as never)

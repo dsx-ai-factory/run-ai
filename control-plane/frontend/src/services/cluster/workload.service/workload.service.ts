@@ -300,7 +300,14 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
     requests.push(
       workloadServiceApi.workloadsBatchApi
         .batchWorkloads({ ids: regularWorkloads.map((workload) => workload.id), action: "suspend" })
-        .then((response) => response.data),
+        .then((response) => response.data)
+        .catch((error: unknown) => ({
+          failed: regularWorkloads.map((workload) => ({
+            id: workload.id,
+            code: error instanceof HttpErrorResponse ? error.statusCode : 500,
+            message: error instanceof Error ? error.message : "Failed to stop workload",
+          })),
+        })),
     );
   }
   const responses = await Promise.all(requests);

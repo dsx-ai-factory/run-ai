@@ -12,6 +12,7 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
+	"github.com/google/uuid"
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
@@ -187,16 +188,32 @@ func DeleteWorkloadV2SnapshotsOfTenantId(ctx context.Context, tenantId string) e
 
 // DbIsNativeWorkflow distinguishes dedicated API submissions from YAML and manifest snapshots.
 func DbIsNativeWorkflow(ctx context.Context, workload *models.WorkloadView) (bool, *api.Error) {
-	if workload.SourceApi == nil || *workload.SourceApi != api.SOURCEAPI_WORKLOADS_V2 ||
-		workload.Type != "Workflow" || workload.K8sObjectGroup == nil || *workload.K8sObjectGroup != "argoproj.io" {
-		return false, nil
+	ids, err := DbNativeWorkflowIDs(ctx, workload.TenantID, []models.WorkloadView{*workload})
+	return ids[workload.ID], err
+}
+
+// DbNativeWorkflowIDs resolves native provenance for a workload page in one tenant-scoped query.
+func DbNativeWorkflowIDs(ctx context.Context, tenantID uint, workloads []models.WorkloadView) (map[uuid.UUID]bool, *api.Error) {
+	result := make(map[uuid.UUID]bool)
+	var candidates []uuid.UUID
+	for _, workload := range workloads {
+		if workload.TenantID == tenantID && workload.SourceApi != nil && *workload.SourceApi == api.SOURCEAPI_WORKLOADS_V2 &&
+			workload.Type == "Workflow" && workload.K8sObjectGroup != nil && *workload.K8sObjectGroup == "argoproj.io" {
+			candidates = append(candidates, workload.ID)
+		}
 	}
-	var native bool
-	err := runaidb.DB().WithContext(ctx).Raw(`SELECT EXISTS (
-		SELECT 1 FROM workloads_v2_snapshots WHERE tenant_id = ? AND id = ? AND snapshot_kind = ?
-	)`, workload.TenantID, workload.ID, models_crud.SnapshotKindWorkflowSpec).Row().Scan(&native)
+	if len(candidates) == 0 {
+		return result, nil
+	}
+	var ids []uuid.UUID
+	err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where("tenant_id = ? AND id IN ? AND snapshot_kind = ?", tenantID, candidates, models_crud.SnapshotKindWorkflowSpec).
+		Pluck("id", &ids)
 	if err != nil {
-		return false, api.NewError(http.StatusServiceUnavailable, "failed to determine workflow submission origin", err)
+		return nil, api.NewError(http.StatusServiceUnavailable, "failed to determine workflow submission origin", err)
 	}
-	return native, nil
+	for _, id := range ids {
+		result[id] = true
+	}
+	return result, nil
 }

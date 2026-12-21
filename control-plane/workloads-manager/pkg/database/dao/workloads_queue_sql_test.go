@@ -8,6 +8,7 @@ package dao
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
@@ -19,7 +20,7 @@ import (
 )
 
 const (
-	sqlUpdateWorkloadOptimistic = `UPDATE workloads_queue SET desired_phase=?,effective_manifest=?,raw_manifest=?,updated_at=?,updated_by=? WHERE (id = ? AND update_count = ? AND tenant_id = ?) AND (desired_phase <> ? AND deleted_at IS NULL)`
+	sqlUpdateWorkloadOptimistic = `UPDATE workloads_queue SET desired_phase=?,effective_manifest=?,raw_manifest=?,updated_at=?,updated_by=? WHERE id = ? AND update_count = ? AND tenant_id = ?`
 	sqlMarkWorkloadDeleted      = `UPDATE workloads_queue SET updated_at=?,updated_by=?,desired_phase=? WHERE (id = ? AND tenant_id = ?) AND id = ? RETURNING *`
 	sqlSaveWorkload             = `UPDATE workloads_queue SET created_at=?,created_by=?,updated_at=?,updated_by=?,deleted_at=?,deleted_by=?,tenant_id=?,cluster_id=?,department_id=?,department_name=?,project_id=?,project_name=?,name=?,category=?,priority_class=?,preemptibility=?,configuration=?,resource_group=?,resource_version=?,resource_kind=?,desired_phase=?,translated_from_v1=?,raw_manifest=?,effective_manifest=?,update_count=?,input_request_path=?,input_request_body=? WHERE workloads_queue.deleted_at IS NULL AND id = ?`
 	sqlInsertWorkload           = `INSERT INTO workloads_queue (id,created_at,created_by,updated_at,updated_by,deleted_at,deleted_by,tenant_id,cluster_id,department_id,department_name,project_id,project_name,name,category,priority_class,preemptibility,configuration,resource_group,resource_version,resource_kind,desired_phase,translated_from_v1,raw_manifest,effective_manifest,update_count,input_request_path,input_request_body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
@@ -37,13 +38,29 @@ const (
 )
 
 func expectOptimisticUpdate(mocker dbtesting.Mocker, record *models.WorkloadsQueueRecord) dbtesting.ExecExpectation {
-	return mocker.ExpectExec(sqlUpdateWorkloadOptimistic,
-		record.DesiredPhase, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyTime(), record.UpdatedBy,
-		record.ID, record.UpdateCount, record.TenantId, "Deleted",
-	)
+	query := sqlUpdateWorkloadOptimistic
+	args := []interface{}{record.DesiredPhase, dbtesting.AnyArg(), dbtesting.AnyArg(), dbtesting.AnyTime(), record.UpdatedBy, record.ID, record.UpdateCount, record.TenantId}
+	if record.TranslatedFromV1 && record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow" {
+		query = strings.Replace(query, "WHERE id = ? AND update_count = ? AND tenant_id = ?", "WHERE (id = ? AND update_count = ? AND tenant_id = ?) AND (desired_phase <> ? AND deleted_at IS NULL)", 1)
+		args = append(args, "Deleted")
+	}
+	return mocker.ExpectExec(query, args...)
+
 }
 
 var _ = Describe("DbUpdateWorkloadOptimistic", func() {
+	It("guards native cancellation writes against deletion without changing generic writes", func() {
+		mocker := setupSQLMock(GinkgoT())
+		record := testQueueRecord()
+		record.TranslatedFromV1 = true
+		record.ResourceGroup = "argoproj.io"
+		record.ResourceKind = "Workflow"
+		mocker.ExpectTransaction().Begin()
+		expectOptimisticUpdate(mocker, record).Returns(0)
+		mocker.ExpectTransaction().Commit()
+		Expect(DbUpdateWorkloadOptimistic(ctxWithTenant(), record, record.UpdateCount)).To(HaveField("Code", int32(http.StatusConflict)))
+	})
+
 	It("updates when the update count matches", func() {
 		mocker := setupSQLMock(GinkgoT())
 		record := testQueueRecord()

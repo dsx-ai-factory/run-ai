@@ -6,9 +6,10 @@
 package services
 
 import (
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
 	"net/http"
 	"testing"
+
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
@@ -61,7 +62,7 @@ func TestWorkflowCancelDeletionEligibility(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				g := NewWithT(t)
-				record := &models.WorkloadsQueueRecord{ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)}
+				record := &models.WorkloadsQueueRecord{TranslatedFromV1: true, ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)}
 				if softDeleted {
 					record.DesiredPhase = string(api.DESIREDPHASE_RUNNING)
 					record.DeletedAt.Valid = true
@@ -119,4 +120,10 @@ func TestPatchWorkflowCancelRejectsInvalidManifest(t *testing.T) {
 			g.Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 		})
 	}
+}
+
+func TestGenericSuspendDeletionEligibilityUnchanged(t *testing.T) {
+	g := NewWithT(t)
+	record := &models.WorkloadsQueueRecord{ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)}
+	g.Expect(validateSuspendAllowed(record, workloadsApi.PHASE_RUNNING)).To(BeNil())
 }

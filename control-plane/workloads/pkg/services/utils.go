@@ -235,6 +235,10 @@ func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 	if originErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to determine workflow origin for %s: %s", workload.ID, originErr.Message)
 	}
+	return workloadModelToApi(ctx, workload, clusterConfig, nativeWorkflow)
+}
+
+func workloadModelToApi(ctx context.Context, workload models.WorkloadView, clusterConfig *checker.ClusterConfiguration, nativeWorkflow bool) api.Workload {
 	actionsSupport := api.ActionsSupport{
 		Delete:  workload.SupportDelete,
 		Suspend: workload.SupportSuspend,

@@ -347,8 +347,12 @@ func setWorkflowRunState(ctx context.Context, workloadId string, request api.Wor
 	if request.Value != api.WORKFLOWRUNSTATE_CANCEL {
 		return api.Response(http.StatusBadRequest, api.NewValidationError("only cancel is supported for workflows")), nil
 	}
-	if _, getErr := getWorkflowSnapshot(ctx, workloadId); getErr != nil {
+	snapshot, getErr := getWorkflowSnapshot(ctx, workloadId)
+	if getErr != nil {
 		return api.Response(int(getErr.Code), getErr), nil
+	}
+	if ownershipErr := services_utils.CheckWorkloadOwnershipProtection(ctx, snapshot.ClusterId, snapshot.DepartmentId, snapshot.CreatedBy); ownershipErr != nil {
+		return api.Response(int(ownershipErr.Code), ownershipErr), nil
 	}
 	_, stopErr := workloadsMgrClient.Get().SetWorkloadRunState(ctx, workloadId, workloadMgrApi.WorkloadRunStateRequest{Value: workloadMgrApi.RUNSTATE_SUSPEND})
 	if stopErr != nil {

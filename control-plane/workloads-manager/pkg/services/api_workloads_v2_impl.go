@@ -1823,7 +1823,7 @@ func isNativeArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
 // workloads service (pkg/services_crud/change_desired_phase.go), except that native Argo workflows can be
 // canceled before their first task starts.
 func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase workloadsApi.Phase) *api.Error {
-	if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
+	if isNativeArgoWorkflow(qRecord) && (qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid) {
 		return api.NewError(http.StatusBadRequest, "cannot suspend workload marked for deletion", nil)
 	}
 	if actualPhase != "" {

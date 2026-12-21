@@ -447,6 +447,10 @@ func (s *WorkloadsService) GetWorkloads(ctx context.Context, deleted bool, offse
 		return NewErrorResponse(dbErr), nil
 	}
 
+	nativeIDs, originErr := dao_crud.DbNativeWorkflowIDs(ctx, tenantId, *workloads)
+	if originErr != nil {
+		return NewErrorResponse(originErr), nil
+	}
 	clusterConfigs := map[string]*checker.ClusterConfiguration{}
 	apiWorkloads := make([]api.Workload, 0, len(*workloads))
 	for _, workload := range *workloads {
@@ -456,7 +460,7 @@ func (s *WorkloadsService) GetWorkloads(ctx context.Context, deleted bool, offse
 			clusterConfig = getClusterConfiguration(ctx, clusterId)
 			clusterConfigs[clusterId] = clusterConfig
 		}
-		apiWorkloads = append(apiWorkloads, WorkloadModelToApi(ctx, workload, clusterConfig))
+		apiWorkloads = append(apiWorkloads, workloadModelToApi(ctx, workload, clusterConfig, nativeIDs[workload.ID]))
 	}
 
 	recordsCount := int32(len(apiWorkloads))

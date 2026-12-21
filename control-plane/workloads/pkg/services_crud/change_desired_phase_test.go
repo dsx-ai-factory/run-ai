@@ -7,8 +7,12 @@ package services_crud
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
+
+	authClient "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 
@@ -316,7 +320,49 @@ var _ = Describe("ChangeDesiredStates — V2 proxy routing", func() {
 	})
 
 	Context("suspend request (STOPPED desired phase)", func() {
+		DescribeTable("requires workflow update permission even when generic update is permitted", func(supportSuspend, allowed, unavailable bool) {
+			mock := &workflowPermissionMock{}
+			if allowed {
+				mock.scopes.Projects = []string{randoms.ProjectIdStr}
+			}
+			if unavailable {
+				mock.err = errors.New("authorization unavailable")
+			}
+			authClient.SetMockAuthorizationClient(mock)
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, supportSuspend)
+			_, err := runaidb.DB().Table("workloads").Where("id = ?", id).Updates(map[string]interface{}{"type": "Workflow", "k8s_object_group": "argoproj.io"})
+			Expect(err).NotTo(HaveOccurred())
+			_, err = runaidb.DB().Exec(`INSERT INTO workloads_v2_snapshots (id, tenant_id, cluster_id, project_id, workload_type, name, created_at, updated_at, created_by, updated_by, spec, snapshot_kind) VALUES (?, ?, ?, ?, 'Workflow', 'native-workflow', now(), now(), 'user', 'user', '{}'::jsonb, 'workflow_spec')`, id, randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr)
+			Expect(err).NotTo(HaveOccurred())
+			response, apiErr := ChangeDesiredStates(ctx, []string{id}, api.WORKLOADDESIREDPHASE_STOPPED)
+			Expect(apiErr).To(BeNil())
+			if unavailable {
+				Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			} else if !allowed {
+				Expect(response.Code).To(Equal(http.StatusForbidden))
+			} else {
+				Expect(response.Code).To(Equal(http.StatusAccepted))
+			}
+			if !allowed || unavailable {
+				Expect(mgr.lastIds).To(BeEmpty())
+			} else {
+				Expect(mgr.lastIds).To(ConsistOf(id))
+			}
+			Expect(mock.requests).To(HaveLen(1))
+			Expect(mock.requests[0].ResourceType).To(Equal(authorization_api.RESOURCETYPE_WORKFLOWS))
+			Expect(*mock.requests[0].Action.Get()).To(Equal("update"))
+		},
+			Entry("rejects without workflow permission and without Karta support", false, false, false),
+			Entry("rejects without workflow permission despite Karta support", true, false, false),
+			Entry("accepts workflow update permission", true, true, false),
+			Entry("fails closed when workflow authorization fails", true, false, true),
+		)
+
 		It("cancels an existing Creating workflow whose stored suspend capability is false", func() {
+			authClient.SetMockAuthorizationClient(&workflowPermissionMock{scopes: authorization_api.PermittedScopes{Projects: []string{randoms.ProjectIdStr}}})
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+
 			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
 			_, err := runaidb.DB().Table("workloads").Where("id = ?", id).Updates(map[string]interface{}{
 				"type": "Workflow", "k8s_object_group": "argoproj.io", "phase": api.PHASE_CREATING,
@@ -455,3 +501,18 @@ var _ = Describe("ChangeDesiredStates — V2 proxy routing", func() {
 		})
 	})
 })
+
+type workflowPermissionMock struct {
+	auth.SimpleMockAuthService
+	scopes   authorization_api.PermittedScopes
+	err      error
+	requests []authorization_api.GetPermittedScopesRequest
+}
+
+func (m *workflowPermissionMock) CalculatePermittedScopes(_ context.Context, req authorization_api.GetPermittedScopesRequest) (*authorization_api.PermittedScopesActions, error) {
+	m.requests = append(m.requests, req)
+	if m.err != nil {
+		return nil, m.err
+	}
+	return &authorization_api.PermittedScopesActions{Update: m.scopes}, nil
+}

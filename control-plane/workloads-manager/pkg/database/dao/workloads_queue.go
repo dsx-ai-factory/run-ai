@@ -49,8 +49,10 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 				models.WorkloadsQueueColumnId,
 				models.WorkloadsQueueColumnUpdateCount,
 				models.WorkloadsQueueColumnTenantId),
-				record.ID, expectedUpdateCount, record.TenantId).
-			Where("desired_phase <> ? AND deleted_at IS NULL", string(api.DESIREDPHASE_DELETED))
+				record.ID, expectedUpdateCount, record.TenantId)
+		if record.TranslatedFromV1 && record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow" {
+			write = write.Where("desired_phase <> ? AND deleted_at IS NULL", string(api.DESIREDPHASE_DELETED))
+		}
 		if record.IsPublicYAMLSubmission() {
 			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})
 		}

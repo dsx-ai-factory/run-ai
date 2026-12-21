@@ -6,13 +6,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { shallowMount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
+import { usePermissionStore } from "@/stores/permissions.store";
 import { useAuthStore } from "@/stores/auth.store";
 import type { OrgUnit } from "@/swagger-models/org-unit-service-client";
 import type { RunaiActionButton } from "@/components/common/runai-page-actions/runai-action-button";
 import WorkloadPageActions from "./workload-page-actions.vue";
-import { EExternalWorkloadType, EWorkloadType } from "@/models/workload.model";
-import { Phase, type Workload } from "@/swagger-models/workloads-client";
-import { ResourceType } from "@/swagger-models/authorization-client";
+import { EExternalWorkloadType, EWorkloadType, EWorkloadErrorMessage } from "@/models/workload.model";
+import { Phase, SourceApi, type Workload } from "@/swagger-models/workloads-client";
+import { ResourceType, Action } from "@/swagger-models/authorization-client";
 
 vi.mock("@/services/infra/unleash.service/unleash.service");
 
@@ -26,8 +27,12 @@ const workflow = {
   actionsSupport: { suspend: true, delete: true },
 } as Workload;
 
-function renderActions(selectedWorkloads: Workload[]) {
+function renderActions(
+  selectedWorkloads: Workload[],
+  permissions: (resource: ResourceType | ResourceType[], action: Action) => boolean = () => true,
+) {
   const pinia = createTestingPinia({ createSpy: vi.fn });
+  vi.mocked(usePermissionStore(pinia).hasPermission).mockImplementation(permissions);
   useAuthStore(pinia).orgUnits = [{ type: ResourceType.Project, id: "project" } as OrgUnit];
   return shallowMount(WorkloadPageActions, {
     props: {
@@ -40,7 +45,6 @@ function renderActions(selectedWorkloads: Workload[]) {
     },
     computed: {
       ...WorkloadPageActions.computed,
-      canCreateWorkload: () => true,
       isMultipleWorkloadsActionSupported: () => true,
     },
     global: {
@@ -57,6 +61,39 @@ function renderActions(selectedWorkloads: Workload[]) {
 }
 
 describe("workflow cancel actions", () => {
+  it("allows workflow editors to cancel without Workloads.Create", () => {
+    const wrapper = renderActions(
+      [workflow],
+      (resource, action) => resource === ResourceType.Workflows && action === Action.Update,
+    );
+    expect(wrapper.vm.canCreateWorkload).toBe(false);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(false);
+  });
+
+  it("does not allow workload create permission to cancel native workflows", () => {
+    const wrapper = renderActions(
+      [workflow],
+      (resource, action) => resource === ResourceType.Workloads && action === Action.Create,
+    );
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
+  });
+
+  it("filters mixed Stop selections by the permission required for each workload", () => {
+    const job = { ...workflow, id: "job", type: "Job", phase: Phase.Running };
+    const wrapper = renderActions(
+      [workflow, job],
+      (resource, action) => resource === ResourceType.Workflows && action === Action.Update,
+    );
+    expect(wrapper.vm.selectedStoppableWorkloads.map((w: Workload) => w.id)).toEqual([workflow.id]);
+  });
+
+  it("preserves the generic V2 disabled Stop tooltip", () => {
+    const wrapper = renderActions([{ ...workflow, type: "Job", phase: Phase.Failed, sourceApi: SourceApi.WorkloadsV2 }]);
+    expect(wrapper.vm.stopBtnTooltip).toBe(EWorkloadErrorMessage.ActionNotSupported);
+    const native = renderActions([{ ...workflow, phase: Phase.Failed, sourceApi: SourceApi.WorkloadsV2 }]);
+    expect(native.vm.stopBtnTooltip).not.toBe(EWorkloadErrorMessage.ActionNotSupported);
+  });
+
   it("disables Run with an explanation and enables Stop while Creating", () => {
     const wrapper = renderActions([workflow]);
     const run = wrapper.findComponent<typeof RunaiActionButton>('[aid="activate-workload-btn"]');
