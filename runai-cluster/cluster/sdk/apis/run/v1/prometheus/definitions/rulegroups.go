@@ -1337,16 +1337,15 @@ func DefaultRuleGroups(ruleGroupsConfig *RuleGroupsConfig) []monitoringv1.RuleGr
 				// Per-pod request rate per latency bucket, with le in milliseconds like runai_inference_latency_per_pod;
 				// the control plane computes percentiles from it. Each raw status series is rated before the
 				// statuses are summed, so a reset of one status counter does not disturb the others.
-				// Only the bounds that the Knative 1.19+ histogram (seconds, le rewritten to milliseconds) and the
-				// legacy revision_app_request_latencies_bucket (milliseconds) share are kept, so pods using
-				// either source have the same buckets and can be summed into one workload histogram.
+				// Knative 1.19+ buckets are in seconds and their le is rewritten to milliseconds;
+				// revision_app_request_latencies_bucket (milliseconds) remains the fallback, with "5.0" written as "5"
+				// so equal bounds match across sources. The two sources have different bounds; the control plane
+				// sums only the bounds that every pod of a workload reports.
 				// Joined with runai_pod_info_enriched, like vllmEnrichedAllPodsExpr, so pods in every node pool are kept.
 				Record: "runai_inference_latency_bucket_rate_per_pod",
 				Expr: intstr.FromString(fmt.Sprintf(`(%s or on(pod_namespace, pod_name) %s) * on(pod_namespace, pod_name) group_left(department, namespace, node, nodepool, pod_uuid, workload_id, workload_name, workload_type) runai_pod_info_enriched`,
-					secondsToMillisecondsLe(fmt.Sprintf(`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(rate(kn_serving_invocation_duration_seconds_bucket{le=~"%s"}[2m]) * on(instance) group_left(k8s_namespace_name, k8s_pod_name) target_info, "pod_namespace", "$1", "k8s_namespace_name", "(.*)"), "pod_name", "$1", "k8s_pod_name", "(.*)"))`,
-						leMatcher(inferenceLatencyCommonBoundsSeconds))),
-					fmt.Sprintf(`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(rate(revision_app_request_latencies_bucket{le=~"%s"}[2m]), "pod_namespace", "$1", "namespace_name", "(.*)"), "le", "$1", "le", "([0-9]+)[.]0"))`,
-						leMatcher(inferenceLatencyCommonBoundsMilliseconds)),
+					secondsToMillisecondsLe(`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(rate(kn_serving_invocation_duration_seconds_bucket[2m]) * on(instance) group_left(k8s_namespace_name, k8s_pod_name) target_info, "pod_namespace", "$1", "k8s_namespace_name", "(.*)"), "pod_name", "$1", "k8s_pod_name", "(.*)"))`),
+					`sum by (pod_namespace, pod_name, le) (label_replace(label_replace(rate(revision_app_request_latencies_bucket[2m]), "pod_namespace", "$1", "namespace_name", "(.*)"), "le", "$1", "le", "([0-9]+)[.]0"))`,
 				)),
 			},
 		},
@@ -1904,28 +1903,6 @@ func vllmJoinPodInfo(expr string, podInfoMetric string) string {
 		podLabelsWithoutPodKeys,
 		podInfoMetric,
 	)
-}
-
-// Latency bucket bounds shared by both Knative request histograms, plus +Inf:
-// Knative 1.19+ kn_serving_invocation_duration_seconds_bucket uses 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25,
-// 0.5, 0.75, 1, 2.5, 5, 7.5 and 10 seconds; older revision_app_request_latencies_bucket uses 5, 10, 20, 40, 60,
-// 80, 100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000, 2000, 5000, 10000, 20000, 50000
-// and 100000 milliseconds.
-var inferenceLatencyCommonBoundsSeconds = []string{"0.005", "0.01", "0.1", "0.25", "0.5", "1", "5", "10"}
-var inferenceLatencyCommonBoundsMilliseconds = []string{"5", "10", "100", "250", "500", "1000", "5000", "10000"}
-
-// leMatcher returns a regex for an le matcher that selects the given bounds and +Inf.
-// Whole numbers may also be written with ".0", as Prometheus 3 normalizes them ("1" -> "1.0").
-func leMatcher(bounds []string) string {
-	patterns := []string{`[+]Inf`}
-	for _, bound := range bounds {
-		if strings.Contains(bound, ".") {
-			patterns = append(patterns, strings.ReplaceAll(bound, ".", "[.]"))
-		} else {
-			patterns = append(patterns, bound+"([.]0)?")
-		}
-	}
-	return strings.Join(patterns, "|")
 }
 
 // secondsToMillisecondsLe rewrites the le label of a histogram in seconds to milliseconds.

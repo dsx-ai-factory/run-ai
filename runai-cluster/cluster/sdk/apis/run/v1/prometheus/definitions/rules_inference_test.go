@@ -10,6 +10,8 @@ package definitions
 
 import (
 	"fmt"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -153,10 +155,76 @@ func inferenceMetricsWithMultipleHTTPStatusCodesTestCase(tests ...Test) TestCase
 
 // Bucket bounds of the two Knative request histograms.
 var knativeLatencyBoundsSeconds = []string{"0.005", "0.01", "0.025", "0.05", "0.075", "0.1", "0.25", "0.5", "0.75", "1", "2.5", "5", "7.5", "10", "+Inf"}
+var knativeLatencyBoundsMilliseconds = []string{"5", "10", "25", "50", "75", "100", "250", "500", "750", "1000", "2500", "5000", "7500", "10000", "+Inf"}
 var legacyLatencyBoundsMilliseconds = []string{"5", "10", "20", "40", "60", "80", "100", "150", "200", "250", "300", "350", "400", "450", "500", "600", "700", "800", "900", "1000", "2000", "5000", "10000", "20000", "50000", "100000", "+Inf"}
 
-// The bounds both histograms share, in milliseconds; the only ones the rule keeps.
+// The bounds both histograms share, in milliseconds.
 var commonLatencyBoundsMilliseconds = []string{"5", "10", "100", "250", "500", "1000", "5000", "10000", "+Inf"}
+
+// metricsServiceConfigMap is the control-plane chart file that holds the percentile queries.
+const metricsServiceConfigMap = "../../../../../../../../control-plane/control-plane-chart/templates/metrics-service/configmap.yaml"
+
+// controlPlaneQuery reads the 3.2.0 query of a metrics-service key, so the tests evaluate the exact
+// text the control plane runs, with {FILTERS} replaced by filters. It also checks that the key's
+// cross_version_query is the same query.
+func controlPlaneQuery(t *testing.T, key, filters string) string {
+	t.Helper()
+	content, err := os.ReadFile(metricsServiceConfigMap)
+	if err != nil {
+		t.Fatalf("reading %s: %v", metricsServiceConfigMap, err)
+	}
+	lines := strings.Split(string(content), "\n")
+	var crossVersion, query string
+	for i, line := range lines {
+		if strings.TrimSpace(line) != key+":" {
+			continue
+		}
+		for _, next := range lines[i+1:] {
+			trimmed := strings.TrimSpace(next)
+			if v, ok := strings.CutPrefix(trimmed, "cross_version_query: "); ok {
+				crossVersion = v
+			}
+			if v, ok := strings.CutPrefix(trimmed, "3.2.0: "); ok {
+				query = v
+				break
+			}
+		}
+		break
+	}
+	if query == "" {
+		t.Fatalf("no 3.2.0 query for %s in %s", key, metricsServiceConfigMap)
+	}
+	if crossVersion != query {
+		t.Fatalf("%s: cross_version_query differs from the 3.2.0 query", key)
+	}
+	return strings.ReplaceAll(query, "{FILTERS}", "{"+filters+"}")
+}
+
+// workloadLatencyPercentiles evaluates the control plane's per-workload p50, p95 and p99 query.
+func workloadLatencyPercentiles(t *testing.T, workloadID string, p50, p95, p99 float64) Test {
+	query := controlPlaneQuery(t, "runai_inference_latency_bucket_percentile_per_workload", fmt.Sprintf(`workload_id="%s"`, workloadID))
+	var samples []Sample
+	for _, q := range []struct {
+		label string
+		want  float64
+	}{{"50", p50}, {"95", p95}, {"99", p99}} {
+		samples = append(samples, Sample{Labels: fmt.Sprintf(`{quantile_label="%s",workload_id="%s"}`, q.label, workloadID), Value: q.want})
+	}
+	return Test{Expr: fmt.Sprintf(`round(%s, 0.001)`, query), EvalTime: "5m", Samples: samples}
+}
+
+// podLatencyPercentiles evaluates the control plane's per-pod p50, p95 and p99 query.
+func podLatencyPercentiles(t *testing.T, podUUID string, p50, p95, p99 float64) Test {
+	query := controlPlaneQuery(t, "runai_inference_latency_bucket_percentile_per_pod", fmt.Sprintf(`pod_uuid="%s"`, podUUID))
+	var samples []Sample
+	for _, q := range []struct {
+		label string
+		want  float64
+	}{{"50", p50}, {"95", p95}, {"99", p99}} {
+		samples = append(samples, Sample{Labels: fmt.Sprintf(`{pod_uuid="%s",quantile_label="%s"}`, podUUID, q.label), Value: q.want})
+	}
+	return Test{Expr: fmt.Sprintf(`round(%s, 0.001)`, query), EvalTime: "5m", Samples: samples}
+}
 
 func inferenceLatencyBucketPodInfo() Input {
 	return Input{
@@ -170,23 +238,6 @@ func knativeTargetInfo() Input {
 		Series: `target_info{instance="pod-instance",k8s_namespace_name="runai-project",k8s_pod_name="inference-pod",kn_revision_name="inference-revision"}`,
 		Values: "1x6",
 	}
-}
-
-// workloadLatencyPercentiles runs the control plane's per-workload query (configmap key
-// runai_inference_latency_bucket_percentile_per_workload) for p50, p95 and p99.
-func workloadLatencyPercentiles(workloadID string, p50, p95, p99 float64) []Test {
-	var tests []Test
-	for _, q := range []struct {
-		quantile string
-		want     float64
-	}{{"0.50", p50}, {"0.95", p95}, {"0.99", p99}} {
-		tests = append(tests, Test{
-			Expr:     fmt.Sprintf(`round(histogram_quantile(%s, sum by (le, workload_id) (sum_over_time(runai_inference_latency_bucket_rate_per_pod{workload_id="%s"}[5m]))), 0.001)`, q.quantile, workloadID),
-			EvalTime: "5m",
-			Samples:  []Sample{{Labels: fmt.Sprintf(`{workload_id="%s"}`, workloadID), Value: q.want}},
-		})
-	}
-	return tests
 }
 
 func TestInferenceLatencyBucketConvertsKnativeSecondsToMilliseconds(t *testing.T) {
@@ -204,7 +255,7 @@ func TestInferenceLatencyBucketConvertsKnativeSecondsToMilliseconds(t *testing.T
 		)
 	}
 	var tests []Test
-	for _, le := range commonLatencyBoundsMilliseconds {
+	for _, le := range knativeLatencyBoundsMilliseconds {
 		// Status codes are rated and summed into one series per bucket, with le in milliseconds:
 		// 1 rps (200) + 0.5 rps (500) = 1.5 rps.
 		tests = append(tests, Test{
@@ -216,41 +267,38 @@ func TestInferenceLatencyBucketConvertsKnativeSecondsToMilliseconds(t *testing.T
 			}},
 		})
 	}
-	tests = append(tests,
-		Test{
-			Expr:     `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid"})`,
-			EvalTime: "3m",
-			Samples:  []Sample{{Value: float64(len(commonLatencyBoundsMilliseconds))}},
-		},
-		// Bounds that only the Knative 1.19+ histogram has are dropped.
-		Test{
-			Expr:     `runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid",le=~"25|50|75|750|2500|7500"}`,
-			EvalTime: "3m",
-		},
-	)
+	tests = append(tests, Test{
+		Expr:     `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid"})`,
+		EvalTime: "3m",
+		Samples:  []Sample{{Value: float64(len(knativeLatencyBoundsSeconds))}},
+	})
 
 	newTester(t).Test(TestCase{Interval: "1m", Inputs: inputs, Tests: tests})
 }
 
-func TestInferenceLatencyBucketMatchesWholeSecondBoundsWrittenWithDecimal(t *testing.T) {
+func TestInferenceLatencyBucketRewritesUncommonSecondBounds(t *testing.T) {
 	inputs := []Input{knativeTargetInfo(), inferenceLatencyBucketPodInfo()}
-	// Prometheus 3 writes whole-number bounds as "1.0"; those are kept, uncommon bounds are not.
-	for _, le := range []string{"1.0", "10.0", "+Inf", "0.0005", "2.5", "12.25"} {
+	var tests []Test
+	for _, bound := range []struct{ seconds, milliseconds string }{
+		// Prometheus 3 writes whole-number bounds as "1.0".
+		{seconds: "1.0", milliseconds: "1000"},
+		{seconds: "10.0", milliseconds: "10000"},
+		{seconds: "0.0005", milliseconds: "0.5"},
+		{seconds: "12.25", milliseconds: "12250"},
+		{seconds: "0", milliseconds: "0"},
+	} {
 		inputs = append(inputs, Input{
-			Series: fmt.Sprintf(`kn_serving_invocation_duration_seconds_bucket{instance="pod-instance",http_response_status_code="200",le="%s"}`, le),
+			Series: fmt.Sprintf(`kn_serving_invocation_duration_seconds_bucket{instance="pod-instance",http_response_status_code="200",le="%s"}`, bound.seconds),
 			Values: "0+60x5",
+		})
+		tests = append(tests, Test{
+			Expr:     fmt.Sprintf(`count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid",le="%s"})`, bound.milliseconds),
+			EvalTime: "3m",
+			Samples:  []Sample{{Value: 1}},
 		})
 	}
 
-	newTester(t).Test(TestCase{
-		Interval: "1m",
-		Inputs:   inputs,
-		Tests: []Test{
-			{Expr: `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid",le="1000"})`, EvalTime: "3m", Samples: []Sample{{Value: 1}}},
-			{Expr: `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid",le="10000"})`, EvalTime: "3m", Samples: []Sample{{Value: 1}}},
-			{Expr: `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid"})`, EvalTime: "3m", Samples: []Sample{{Value: 3}}},
-		},
-	})
+	newTester(t).Test(TestCase{Interval: "1m", Inputs: inputs, Tests: tests})
 }
 
 func TestInferenceLatencyBucketFallsBackToLegacyKnativeSeries(t *testing.T) {
@@ -288,10 +336,9 @@ func TestInferenceLatencyBucketFallsBackToLegacyKnativeSeries(t *testing.T) {
 				Samples:  []Sample{{Value: 1}},
 			},
 			{
-				// 150 and 100000 are legacy-only bounds and are dropped.
 				Expr:     `count(runai_inference_latency_bucket_rate_per_pod{pod_uuid="pod-uuid"})`,
 				EvalTime: "3m",
-				Samples:  []Sample{{Value: 4}},
+				Samples:  []Sample{{Value: 6}},
 			},
 		},
 	})
@@ -339,7 +386,7 @@ func TestInferenceLatencyBucketPrefersKnativeSecondsOverLegacySeries(t *testing.
 }
 
 // Both sources describe the same requests here (half at most 100 ms, all at most 250 ms), so the
-// control plane's query must give the same percentiles in milliseconds.
+// control plane's queries must give the same percentiles in milliseconds.
 func TestInferenceLatencyBucketPercentilesMatchAcrossSources(t *testing.T) {
 	knative := []Input{knativeTargetInfo(), inferenceLatencyBucketPodInfo()}
 	legacy := []Input{inferenceLatencyBucketPodInfo()}
@@ -357,78 +404,75 @@ func TestInferenceLatencyBucketPercentilesMatchAcrossSources(t *testing.T) {
 			Values: bucket.values,
 		})
 	}
+	tests := []Test{
+		workloadLatencyPercentiles(t, "workload-id", 100, 235, 247),
+		podLatencyPercentiles(t, "pod-uuid", 100, 235, 247),
+	}
 
 	newTester(t).Test(
-		TestCase{Interval: "1m", Inputs: knative, Tests: workloadLatencyPercentiles("workload-id", 100, 235, 247)},
-		TestCase{Interval: "1m", Inputs: legacy, Tests: workloadLatencyPercentiles("workload-id", 100, 235, 247)},
+		TestCase{Interval: "1m", Inputs: knative, Tests: tests},
+		TestCase{Interval: "1m", Inputs: legacy, Tests: tests},
 	)
 }
 
 // latencyPod describes the inputs of one pod in workload "workload" that serves 60 requests a
-// minute, each taking 1.1 s, reported by the Knative 1.19+ histogram or the legacy one.
+// minute, each taking 1.1 s, reported by the Knative 1.19+ histogram or the legacy one. Counters
+// start above zero, so rate() extrapolates every window alike.
 func latencyPod(name string, knative bool) []Input {
 	inputs := []Input{{
 		Series: fmt.Sprintf(`runai_pod_info_enriched{pod_namespace="project",pod_name="%s",pod_uuid="uuid-%s",workload_id="workload"}`, name, name),
 		Values: "1x6",
 	}}
+	bounds, slow := legacyLatencyBoundsMilliseconds, map[string]bool{"2000": true, "5000": true, "10000": true, "20000": true, "50000": true, "100000": true, "+Inf": true}
+	series := `revision_app_request_latencies_bucket{namespace_name="project",pod_name="%s",response_code="200",le="%s"}`
 	if knative {
 		inputs = append(inputs, Input{
 			Series: fmt.Sprintf(`target_info{instance="%s-instance",k8s_namespace_name="project",k8s_pod_name="%s"}`, name, name),
 			Values: "1x6",
 		})
-		for _, le := range knativeLatencyBoundsSeconds {
-			values := "0x5"
-			if le == "+Inf" || le == "2.5" || le == "5" || le == "7.5" || le == "10" {
-				values = "0+60x5"
-			}
-			inputs = append(inputs, Input{
-				Series: fmt.Sprintf(`kn_serving_invocation_duration_seconds_bucket{instance="%s-instance",http_response_status_code="200",le="%s"}`, name, le),
-				Values: values,
-			})
-		}
-		return inputs
+		bounds, slow = knativeLatencyBoundsSeconds, map[string]bool{"2.5": true, "5": true, "7.5": true, "10": true, "+Inf": true}
+		series = `kn_serving_invocation_duration_seconds_bucket{instance="%s-instance",http_response_status_code="200",le="%s"}`
 	}
-	for _, le := range legacyLatencyBoundsMilliseconds {
+	for _, le := range bounds {
 		values := "0x5"
-		if le == "+Inf" || le == "2000" || le == "5000" || le == "10000" || le == "20000" || le == "50000" || le == "100000" {
-			values = "0+60x5"
+		if slow[le] {
+			values = "600+60x5"
 		}
-		inputs = append(inputs, Input{
-			Series: fmt.Sprintf(`revision_app_request_latencies_bucket{namespace_name="project",pod_name="%s",response_code="200",le="%s"}`, name, le),
-			Values: values,
-		})
+		inputs = append(inputs, Input{Series: fmt.Sprintf(series, name, le), Values: values})
 	}
 	return inputs
 }
 
 func TestInferenceLatencyBucketPercentilesWithMixedKnativeSources(t *testing.T) {
-	// Every request takes 1.1 s and falls in the shared (1000, 5000] ms bucket, so p50 = 3000,
-	// p95 = 4800 and p99 = 4960 whichever histogram each pod reports.
-	percentiles := workloadLatencyPercentiles("workload", 3000, 4800, 4960)
+	// Every request takes 1.1 s. With one source, the workload keeps that source's full grid:
+	// Knative interpolates in (1000, 2500] ms and legacy in (1000, 2000] ms.
+	knativeWorkload := workloadLatencyPercentiles(t, "workload", 1750, 2425, 2485)
+	legacyWorkload := workloadLatencyPercentiles(t, "workload", 1500, 1950, 1990)
 
-	// During a Knative upgrade one workload can have pods reporting either histogram. The summed
-	// workload histogram must still be cumulative: 0 up to 1000 ms and 120 rps from 5000 ms on.
-	mixed := append([]Test{}, percentiles...)
+	// During a Knative upgrade one workload can have pods on either source. Only the bounds both
+	// pods report are summed, so the 1.1 s requests fall in (1000, 5000] ms. Each pod keeps its grid.
+	mixed := []Test{
+		workloadLatencyPercentiles(t, "workload", 3000, 4800, 4960),
+		podLatencyPercentiles(t, "uuid-pod-1", 1750, 2425, 2485),
+		podLatencyPercentiles(t, "uuid-pod-2", 1500, 1950, 1990),
+	}
+	// The summed workload histogram (the configmap's histogram_quantile argument) has exactly the shared
+	// bounds and is cumulative: 0 up to 1000 ms, then 2 pods x 1 rps x 5 samples = 10.
+	query := controlPlaneQuery(t, "runai_inference_latency_bucket_percentile_per_workload", `workload_id="workload"`)
+	histogram := strings.TrimPrefix(strings.SplitN(query, `), "quantile_label", "50"`, 2)[0], "label_replace(histogram_quantile(0.50, ")
+	var samples []Sample
 	for _, le := range commonLatencyBoundsMilliseconds {
-		want := 2.0
+		want := 10.0
 		if le == "5" || le == "10" || le == "100" || le == "250" || le == "500" || le == "1000" {
 			want = 0
 		}
-		mixed = append(mixed, Test{
-			Expr:     fmt.Sprintf(`sum by (le) (runai_inference_latency_bucket_rate_per_pod{workload_id="workload",le="%s"})`, le),
-			EvalTime: "3m",
-			Samples:  []Sample{{Labels: fmt.Sprintf(`{le="%s"}`, le), Value: want}},
-		})
+		samples = append(samples, Sample{Labels: fmt.Sprintf(`{le="%s",workload_id="workload"}`, le), Value: want})
 	}
-	mixed = append(mixed, Test{
-		Expr:     `count(count by (le) (runai_inference_latency_bucket_rate_per_pod{workload_id="workload"}))`,
-		EvalTime: "3m",
-		Samples:  []Sample{{Value: float64(len(commonLatencyBoundsMilliseconds))}},
-	})
+	mixed = append(mixed, Test{Expr: histogram, EvalTime: "5m", Samples: samples})
 
 	newTester(t).Test(
-		TestCase{Interval: "1m", Inputs: append(latencyPod("pod-1", true), latencyPod("pod-2", true)...), Tests: percentiles},
-		TestCase{Interval: "1m", Inputs: append(latencyPod("pod-1", false), latencyPod("pod-2", false)...), Tests: percentiles},
+		TestCase{Interval: "1m", Inputs: append(latencyPod("pod-1", true), latencyPod("pod-2", true)...), Tests: []Test{knativeWorkload}},
+		TestCase{Interval: "1m", Inputs: append(latencyPod("pod-1", false), latencyPod("pod-2", false)...), Tests: []Test{legacyWorkload}},
 		TestCase{Interval: "1m", Inputs: append(latencyPod("pod-1", true), latencyPod("pod-2", false)...), Tests: mixed},
 	)
 }
@@ -436,7 +480,7 @@ func TestInferenceLatencyBucketPercentilesWithMixedKnativeSources(t *testing.T) 
 func TestInferenceLatencyBucketHandlesStatusCounterResetBeforeAggregation(t *testing.T) {
 	// Each minute: 60 OK requests within 100 ms and 30 failed requests within (100, 250] ms, so
 	// p50 = 75, p95 = 227.5 and p99 = 245.5.
-	percentiles := workloadLatencyPercentiles("workload-id", 75, 227.5, 245.5)
+	percentiles := []Test{workloadLatencyPercentiles(t, "workload-id", 75, 227.5, 245.5)}
 	// Every counter starts above zero, so rate() extrapolates all of them alike.
 	inputs := func(failedValues string) []Input {
 		return []Input{
