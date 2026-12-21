@@ -7589,6 +7589,7 @@ Components:
   github.com/ClickHouse/clickhouse-go/v2 v2.49.0
   github.com/ClickHouse/clickhouse-go/v2 v2.50.0
   github.com/ClickHouse/clickhouse-go/v2 v2.52.0
+  github.com/ClickHouse/clickhouse-go/v2 v2.53.0
 
 Copyright 2016-2023 ClickHouse, Inc.
 
@@ -12133,7 +12134,7 @@ THE SOFTWARE.
 Copyright Johannes Kaufmann - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/JohannesKaufmann/dom v0.3.1
+  github.com/JohannesKaufmann/dom v0.3.2
 
 MIT License
 
@@ -12161,7 +12162,7 @@ SOFTWARE.
 Copyright Johannes Kaufmann - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
+  github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.3
 
 MIT License
 
@@ -12218,7 +12219,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Copyright Jonathan Picques - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/gocarina/gocsv v0.0.0-20261212214654-b282c2f0144e
+  github.com/gocarina/gocsv v0.0.0-20261219210347-8a613ccddcce
 
 The MIT License (MIT)
 
@@ -18292,7 +18293,7 @@ Components:
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.4
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
-  github.com/go-openapi/analysis v1.0.4
+  github.com/go-openapi/analysis v1.0.5
   github.com/go-openapi/errors v0.22.9
   github.com/go-openapi/jsonpointer v0.22.1
   github.com/go-openapi/jsonreference v0.21.2
@@ -18301,7 +18302,7 @@ Components:
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
   github.com/go-openapi/jsonreference v1.0.4
-  github.com/go-openapi/loads v0.26.1
+  github.com/go-openapi/loads v0.27.0
   github.com/go-openapi/runtime v0.34.1
   github.com/go-openapi/runtime/server-middleware v0.34.1
   github.com/go-openapi/spec v1.0.4
@@ -18309,64 +18310,52 @@ Components:
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
-  github.com/go-openapi/swag v0.30.1
   github.com/go-openapi/swag v0.31.0
   github.com/go-openapi/swag/cmdutils v0.25.1
   github.com/go-openapi/swag/cmdutils v0.27.1
   github.com/go-openapi/swag/cmdutils v0.29.2
-  github.com/go-openapi/swag/cmdutils v0.30.1
   github.com/go-openapi/swag/cmdutils v0.31.0
   github.com/go-openapi/swag/conv v0.25.1
   github.com/go-openapi/swag/conv v0.27.1
   github.com/go-openapi/swag/conv v0.29.2
-  github.com/go-openapi/swag/conv v0.30.1
   github.com/go-openapi/swag/conv v0.31.0
   github.com/go-openapi/swag/fileutils v0.25.1
   github.com/go-openapi/swag/fileutils v0.27.1
   github.com/go-openapi/swag/fileutils v0.29.2
-  github.com/go-openapi/swag/fileutils v0.30.1
   github.com/go-openapi/swag/fileutils v0.31.0
   github.com/go-openapi/swag/jsonname v0.25.1
   github.com/go-openapi/swag/jsonutils v0.25.1
   github.com/go-openapi/swag/jsonutils v0.27.1
   github.com/go-openapi/swag/jsonutils v0.29.2
-  github.com/go-openapi/swag/jsonutils v0.30.1
   github.com/go-openapi/swag/jsonutils v0.31.0
   github.com/go-openapi/swag/loading v0.25.1
   github.com/go-openapi/swag/loading v0.27.1
   github.com/go-openapi/swag/loading v0.29.2
-  github.com/go-openapi/swag/loading v0.30.1
   github.com/go-openapi/swag/loading v0.31.0
   github.com/go-openapi/swag/mangling v0.25.1
   github.com/go-openapi/swag/mangling v0.27.1
   github.com/go-openapi/swag/mangling v0.29.2
-  github.com/go-openapi/swag/mangling v0.30.1
   github.com/go-openapi/swag/mangling v0.31.0
   github.com/go-openapi/swag/netutils v0.25.1
   github.com/go-openapi/swag/netutils v0.27.1
   github.com/go-openapi/swag/netutils v0.29.2
-  github.com/go-openapi/swag/netutils v0.30.1
   github.com/go-openapi/swag/netutils v0.31.0
   github.com/go-openapi/swag/pools v0.27.1
   github.com/go-openapi/swag/pools v0.29.2
-  github.com/go-openapi/swag/pools v0.30.1
   github.com/go-openapi/swag/pools v0.31.0
   github.com/go-openapi/swag/stringutils v0.25.1
   github.com/go-openapi/swag/stringutils v0.27.1
   github.com/go-openapi/swag/stringutils v0.29.2
-  github.com/go-openapi/swag/stringutils v0.30.1
   github.com/go-openapi/swag/stringutils v0.31.0
   github.com/go-openapi/swag/typeutils v0.25.1
   github.com/go-openapi/swag/typeutils v0.27.1
   github.com/go-openapi/swag/typeutils v0.29.2
-  github.com/go-openapi/swag/typeutils v0.30.1
   github.com/go-openapi/swag/typeutils v0.31.0
   github.com/go-openapi/swag/yamlutils v0.25.1
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
-  github.com/go-openapi/swag/yamlutils v0.30.1
   github.com/go-openapi/swag/yamlutils v0.31.0
-  github.com/go-openapi/validate v1.0.6
+  github.com/go-openapi/validate v1.0.7
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
@@ -20733,7 +20722,6 @@ Components:
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
-  github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/go-yaml v0.0.8
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
@@ -22986,6 +22974,7 @@ Components:
   golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2
+  golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp/slices v0.0.0-20261217223541-e6460879a3b2
   golang.org/x/exp/slices v0.0.0-20261218190411-d2ce13eaf1d9
@@ -26767,7 +26756,6 @@ This product includes software developed at CoreOS, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/go-yaml
 Components:
-  github.com/go-openapi/go-yaml v0.0.7
   github.com/go-openapi/go-yaml v0.0.8
 
 Copyright 2026 go-swagger maintainers
