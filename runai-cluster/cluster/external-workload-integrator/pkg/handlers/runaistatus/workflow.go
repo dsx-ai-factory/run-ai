@@ -6,8 +6,10 @@
 package runaistatus
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
@@ -17,7 +19,11 @@ import (
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	statuscontract "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/status/contract"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 )
 
 // ComputeWorkflowStatus derives the Run:ai (phase, phaseMessage) of a Run:ai workflow from its Workflow, its pods and
@@ -89,7 +95,13 @@ func workflowRunningStatus(wf *workflow.Workflow, pods []corev1.Pod) (v1alpha1.E
 
 const (
 	msgWorkflowTaskFailed = "Task %s failed: %s"
-	msgGroupObjectExists  = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
+	// msgWorkflowTaskOutOfRetries is the message of a task whose last attempt ended as Error, which Argo retries.
+	msgWorkflowTaskOutOfRetries = "Task %s ran out of retries: %s"
+	// msgCommandExited replaces Argo's message of an attempt that the wrapper rescheduled, which is the failure of
+	// Argo's wait container on the missing dont-reschedule. The wrapper reschedules a command that a stop signal ended
+	// as well, so the exit code is all that tells why.
+	msgCommandExited     = "the command exited with code %d."
+	msgGroupObjectExists = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
 		"in the project, since the PodGroup and the Service of a group of several tasks are named " +
 		"<workflow>-<group>. Rename the group or the workflow."
 	msgGroupObjectFailed = "Group %s can't start: creating its %s failed: %s"
@@ -98,6 +110,10 @@ const (
 	argoMainContainerPrefix = "main: "
 	// kubectlAlreadyExists is in kubectl's error when the object that a resource task creates exists.
 	kubectlAlreadyExists = "(AlreadyExists)"
+	// exitCodeParameter is the task's output in which the wrapper reports the exit code of the task's command and its
+	// action, such as "6:RESCHEDULE".
+	exitCodeParameter    = "runai-exit-code"
+	exitActionReschedule = "RESCHEDULE"
 )
 
 var (
@@ -117,27 +133,37 @@ var groupObjectTasks = []struct{ prefix, kind string }{
 }
 
 // workflowFailureMessage returns the message of the attempt that failed first, rather than Argo's status.message,
-// which is the message of the Workflow's main DAG and not of the task that failed. It names the task in place of the
-// task's container, which the user never named. When there is no such attempt, for example when Argo compressed the
-// nodes, it returns Argo's message.
+// which is the message of the Workflow's main DAG and not of the task that failed. An attempt that Argo retried doesn't
+// count, since the workflow didn't fail because of it, and neither does an attempt of a task of a group with a leader
+// other than the leader, which Argo runs as a daemon whose result doesn't change its group's. It names the task in
+// place of the task's container, which the user never named. When there is no such attempt, for example when Argo
+// compressed the nodes, it returns Argo's message.
 func workflowFailureMessage(wf *workflow.Workflow) string {
 	// Argo calls each part of the Workflow's run a node: a node of type Pod is an attempt of a task, while the other
-	// nodes are the DAGs and the retries that hold the attempts.
+	// nodes are the DAGs and the retries that hold the attempts. The attempt of a group of several tasks is a DAG,
+	// which is the boundary of the nodes of its tasks.
+	retried, lastAttempts := retryAttempts(wf.Status.Nodes)
+	daemons := daemonTemplates(wf)
+	firstId := ""
 	var first *workflow.NodeStatus
-	for _, node := range wf.Status.Nodes {
-		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) {
+	for id, node := range wf.Status.Nodes {
+		if node.Type != workflow.NodeTypePod || (node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError) ||
+			retried.Has(id) || retried.Has(node.BoundaryID) || daemons.Has(node.TemplateName) {
 			continue
 		}
 		if first == nil || node.FinishedAt.Before(&first.FinishedAt) ||
 			(node.FinishedAt.Equal(&first.FinishedAt) && node.Name < first.Name) {
-			first = &node
+			firstId, first = id, &node
 		}
 	}
-
-	if first == nil || first.Message == "" {
+	if first == nil {
 		return wf.Status.Message
 	}
-	message := strings.TrimPrefix(first.Message, argoMainContainerPrefix)
+
+	message := attemptFailureMessage(wf, firstId, *first)
+	if message == "" {
+		return wf.Status.Message
+	}
 	task := workflowTaskPath(wf.Name, first.Name)
 	if task == "" {
 		return message
@@ -145,7 +171,87 @@ func workflowFailureMessage(wf *workflow.Workflow) string {
 	if groupMessage, found := groupObjectFailureMessage(wf.Name, first.TemplateName, message); found {
 		return groupMessage
 	}
+	if first.Phase == workflow.NodeError && (lastAttempts.Has(firstId) || lastAttempts.Has(first.BoundaryID)) {
+		return fmt.Sprintf(msgWorkflowTaskOutOfRetries, task, message)
+	}
 	return fmt.Sprintf(msgWorkflowTaskFailed, task, message)
+}
+
+// retryAttempts returns the attempts of the Workflow's Retry nodes, split into those that Argo retried and the last
+// ones. Argo starts an attempt only after the previous one ended, so each attempt of a Retry node but its last was
+// retried.
+func retryAttempts(nodes workflow.Nodes) (retried, last datastructs.Set[string]) {
+	retried, last = datastructs.NewSet[string](), datastructs.NewSet[string]()
+	for _, node := range nodes {
+		if node.Type != workflow.NodeTypeRetry || len(node.Children) == 0 {
+			continue
+		}
+		retried.Add(node.Children[:len(node.Children)-1]...)
+		last.Add(node.Children[len(node.Children)-1])
+	}
+	return retried, last
+}
+
+// daemonTemplates returns the names of the templates that Argo runs as daemons: the templates of the tasks of a group
+// with a leader, other than the leader. Such a task runs until the leader ends, and then Argo stops it.
+// For example, if a group has tasks [a, b, c, d] and b is the leader, than [a, c, d] are the daemonTemplates
+func daemonTemplates(wf *workflow.Workflow) datastructs.Set[string] {
+	daemons := datastructs.NewSet[string]()
+	for i := range wf.Spec.Templates {
+		if ptr.Deref(wf.Spec.Templates[i].Daemon, false) {
+			daemons.Add(wf.Spec.Templates[i].Name)
+		}
+	}
+	return daemons
+}
+
+// attemptFailureMessage returns why an attempt failed: the scheduler's message when the scheduler evicted the
+// attempt's pod, the exit code of the attempt's command when the wrapper rescheduled it, or else Argo's message.
+func attemptFailureMessage(wf *workflow.Workflow, id string, node workflow.NodeStatus) string {
+	if eviction, evicted := WorkflowEvictions(wf)[id]; evicted {
+		return eviction
+	}
+	if code, rescheduled := rescheduledExitCode(node); rescheduled {
+		return fmt.Sprintf(msgCommandExited, code)
+	}
+	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
+}
+
+// WorkflowEvictions returns the scheduler's messages of the Workflow's pods that the scheduler evicted, by their Argo
+// node IDs. An annotation that isn't a JSON object, which only a manual edit can make, is logged and taken as empty.
+func WorkflowEvictions(wf metav1.Object) map[string]string {
+	evictions := map[string]string{}
+	recorded := wf.GetAnnotations()[commonconstants.WorkflowEvictionsAnnotation]
+	if recorded == "" {
+		return evictions
+	}
+	if err := json.Unmarshal([]byte(recorded), &evictions); err != nil {
+		log.Warn().Msgf("runaistatus: ignoring the evictions of workflow <%s/%s>, which aren't a JSON object: %s",
+			wf.GetNamespace(), wf.GetName(), err.Error())
+		return map[string]string{}
+	}
+	// JSON's null unmarshals as a nil map, which the caller can't add to
+	if evictions == nil {
+		return map[string]string{}
+	}
+	return evictions
+}
+
+// rescheduledExitCode returns the exit code of the attempt's command when the wrapper reported its action as
+// RESCHEDULE.
+func rescheduledExitCode(node workflow.NodeStatus) (int64, bool) {
+	if node.Outputs == nil {
+		return 0, false
+	}
+	for _, parameter := range node.Outputs.Parameters {
+		if parameter.Name != exitCodeParameter {
+			continue
+		}
+		code, action, _ := strings.Cut(parameter.Value, ":")
+		parsed, err := strconv.ParseInt(code, 10, 32)
+		return parsed, err == nil && action == exitActionReschedule
+	}
+	return 0, false
 }
 
 // groupObjectFailureMessage explains the failure of a resource task that creates a group's PodGroup or Service in terms

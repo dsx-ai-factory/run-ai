@@ -20058,13 +20058,13 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
+ * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again.
  * @export
  * @interface TaskRetry
  */
 export interface TaskRetry {
     /**
-     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
      * @type {number}
      * @memberof TaskRetry
      */
@@ -23989,7 +23989,7 @@ export interface WorkflowProgressEntry {
     'action'?: string | null;
 }
 /**
- * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - reserved for a task that was preempted. A preempted task is currently reported as Failed. 
+ * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - the scheduler evicted the entry\'s pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn\'t mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed. 
  * @export
  * @enum {string}
  */

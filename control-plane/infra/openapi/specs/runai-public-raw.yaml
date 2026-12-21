@@ -3207,6 +3207,10 @@ paths:
                 properties:
                   orgUnitsNodepoolSummary:
                     $ref: '#/components/schemas/OrgUnitsNodepoolSummary'
+                  scheduling:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/NodePoolSchedulingSummary'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '503':
@@ -30907,10 +30911,22 @@ components:
             - DELETED
     OrgUnitsNodepoolSummaryType:
       type: string
+      description: >
+        HAS_QUOTA and HAS_LIMIT list matching projects and departments across
+        GPU, CPU and memory.
+
+        NON_DEFAULT_RANK lists units with a stored non-default rank.
+
+        SCHEDULING returns aggregate scheduling flags for migration and an empty
+        unit list.
+
+        Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU
+        and memory values.
       enum:
         - HAS_QUOTA
         - NON_DEFAULT_RANK
         - HAS_LIMIT
+        - SCHEDULING
     OrgUnitsNodepoolSummary:
       type: array
       description: >-
@@ -30929,6 +30945,36 @@ components:
             enum:
               - department
               - project
+    NodePoolSchedulingSummary:
+      type: object
+      description: >-
+        Scheduling signals across all active projects and departments in the
+        node pool.
+      properties:
+        hasQuota:
+          type: boolean
+          x-go-pointer: true
+          description: >-
+            A resource matches HAS_QUOTA, including CPU or memory quota or
+            limits.
+        hasGpuQuota:
+          type: boolean
+          x-go-pointer: true
+          description: >-
+            A GPU quota is nonzero, including unlimited quota. Use when CPU
+            quota is disabled.
+        hasLimit:
+          type: boolean
+          x-go-pointer: true
+          description: 'A resource matches HAS_LIMIT across GPU, CPU and memory.'
+        hasGpuLimit:
+          type: boolean
+          x-go-pointer: true
+          description: 'A GPU limit is set, including zero. Use when CPU quota is disabled.'
+        hasNonDefaultRank:
+          type: boolean
+          x-go-pointer: true
+          description: A rank recognized by the scheduler differs from the default rank.
     NodepoolResourcesResetAction:
       type: string
       description: The action to apply
@@ -53411,8 +53457,10 @@ components:
         for its pods to start. Running - the entry is running. Completed - the
         entry ended successfully. Failed - the entry ended with a failure.
         Omitted - the group won't run, since a group that it depends on failed.
-        Preempted - reserved for a task that was preempted. A preempted task is
-        currently reported as Failed.
+        Preempted - the scheduler evicted the entry's pod, for example to run a
+        workload of a higher priority, and the message says why. On a cluster
+        whose scheduler doesn't mark the pods that it evicts (its
+        update-pod-eviction-condition argument), such an entry is Failed.
       enum:
         - NotStarted
         - Pending
@@ -55214,9 +55262,10 @@ components:
     TaskRetryLimit:
       description: >-
         The maximum number of retries. The task is retried when it ends with one
-        of `onExitCodes`, when it's preempted, and after an infrastructure error
-        such as a lost node. 0 means that the task isn't retried, and fails on
-        its first failure or preemption.
+        of `onExitCodes`. The task of a group with a single task is also retried
+        when it's preempted, and after an infrastructure error such as a lost
+        node. 0 means that the task isn't retried, and fails on its first
+        failure or preemption.
       type: integer
       format: int32
       minimum: 0
@@ -55249,9 +55298,10 @@ components:
       type: object
     TaskRetry:
       description: >-
-        When and how many times the task is retried. Each retry runs the task
-        again as a new attempt. Only the task of a group with a single task can
-        have a retry.
+        When and how many times the task is retried. The task of a group with a
+        single task is retried as a new attempt, in a new pod. In a group with a
+        leader, each task other than the leader is retried in its own container,
+        which runs the task's command again.
       properties:
         limit:
           $ref: '#/components/schemas/TaskRetryLimit'

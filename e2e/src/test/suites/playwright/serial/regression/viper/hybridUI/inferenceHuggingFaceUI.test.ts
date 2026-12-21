@@ -26,7 +26,7 @@ import { isKnativeInstalled } from '../../../../../../../modules/helpers/utils/I
 import { WorkloadPage } from '../../../../../../../modules/ui/runaiV2/pages/WorkloadPage';
 import { expect } from 'chai';
 import { WorkloadType } from '../../../../../../../modules/helpers/utils/WorkloadsUtilsV2';
-import { test, TestInfo } from '@playwright/test';
+import { expect as playwrightExpect, test, TestInfo } from '@playwright/test';
 import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 import {
     EVolumeAccessMode,
@@ -374,41 +374,30 @@ test.describe(
                             huggingFaceModelNameWithToken
                         );
 
-                        const {
-                            credentials,
-                            hfToken: hfTokenInput,
-                            plaintextTokenWarning,
-                            provideToken,
-                            selectCredential
-                        } = hybridForm.hybridHuggingFaceModelSection;
+                        const page = browserEngine.currentPage;
+                        const { credentials, hfToken: hfTokenInput, plaintextTokenWarning } =
+                            hybridForm.hybridHuggingFaceModelSection;
+                        const tokenInput = page.locator(hfTokenInput);
+                        const warning = page.locator(plaintextTokenWarning);
 
-                        await browserEngine.currentPage
-                            .locator(`.q-radio[aria-checked="true"] ${selectCredential}`)
-                            .waitFor({ state: 'visible' });
-                        await browserEngine.currentPage
-                            .locator(credentials.sourceSelect)
-                            .waitFor({ state: 'visible' });
-                        expect(await browserEngine.currentPage.locator(credentials.sourceSelect).isVisible()).to
-                            .be.true;
-                        expect(await browserEngine.currentPage.locator(hfTokenInput).isVisible()).to.be.false;
-                        expect(await browserEngine.currentPage.locator(plaintextTokenWarning).isVisible()).to.be
-                            .false;
+                        await playwrightExpect(
+                            page.getByRole('radio', { name: 'Select credential', exact: true })
+                        ).toBeChecked();
+                        await playwrightExpect(page.locator(credentials.sourceSelect)).toBeVisible();
+                        await playwrightExpect(tokenInput).toBeHidden();
+                        await playwrightExpect(warning).toBeHidden();
 
                         await hybridForm.selectHuggingFaceTokenManually();
 
-                        await browserEngine.currentPage
-                            .locator(`.q-radio[aria-checked="true"] ${provideToken}`)
-                            .waitFor({ state: 'visible' });
-                        await browserEngine.currentPage.locator(hfTokenInput).waitFor({ state: 'visible' });
-                        expect(await browserEngine.currentPage.locator(hfTokenInput).isVisible()).to.be.true;
-
-                        const warning = browserEngine.currentPage.locator(plaintextTokenWarning);
-                        await warning.waitFor({ state: 'visible' });
-                        expect(await warning.isVisible()).to.be.true;
-                        expect(await warning.innerText()).to.contain(
+                        await playwrightExpect(
+                            page.getByRole('radio', { name: 'Provide a token', exact: true })
+                        ).toBeChecked();
+                        await playwrightExpect(tokenInput).toBeVisible();
+                        await playwrightExpect(warning).toBeVisible();
+                        await playwrightExpect(warning).toContainText(
                             'The token will be visible in the workload spec and via the API.'
                         );
-                        expect(await warning.innerText()).to.contain(
+                        await playwrightExpect(warning).toContainText(
                             'For secured storage insert the Hugging Face token as a new credential.'
                         );
                     } finally {

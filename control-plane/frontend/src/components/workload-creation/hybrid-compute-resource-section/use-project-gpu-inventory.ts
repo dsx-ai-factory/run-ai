@@ -4,14 +4,26 @@
  */
 
 import { computed, inject } from "vue";
+import type { StringOption } from "@/swagger-models/policy-service-client";
+import type { UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
+import { gpuTypesForPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
+
+export function allowedGpuPoolNames(
+  policyOptions: StringOption[] | null | undefined,
+  poolResources: StringOption[] | undefined,
+) {
+  // Template forms without policy can pass an empty resource list.
+  if (policyOptions == null && !poolResources?.length) return undefined;
+  return (policyOptions ?? poolResources ?? []).map((pool) => pool.value);
+}
 
 export function useProjectGpuInventory(
   cluster: () => string | undefined,
   project: () => string | undefined,
   allowedNames?: () => string[] | undefined,
+  shared = inject(submissionInventoryKey, null),
 ) {
-  const shared = inject(submissionInventoryKey, null);
   const matches = computed(
     () => shared && shared.clusterId.value === cluster() && shared.projectId.value === (project() || undefined),
   );
@@ -38,9 +50,7 @@ export function useProjectGpuInventory(
     const allowed = new Set(allowedNames?.());
     return inventory.value.filter((pool) => allowed.has(pool.name));
   });
-  const gpuTypes = computed(() =>
-    [...new Set(projectPools.value.flatMap((pool) => pool.gpuTypes?.map((gpu) => gpu.type) || []))].sort(),
-  );
+  const gpuTypes = computed(() => gpuTypesForPools(projectPools.value));
   const addablePoolNames = computed(() => {
     const allowed = allowedNames?.() ?? [];
     if (!project()) return allowed;
@@ -51,8 +61,38 @@ export function useProjectGpuInventory(
     const members = new Set([...projectResourceNames, ...(inventory.value ?? []).map((pool) => pool.name)]);
     return unrestrictedProject.value ? [...members] : allowed.filter((name) => members.has(name));
   });
+  function nodePoolsForGpuType(
+    gpuType: string | undefined,
+    current: string[] | null | undefined,
+    policy?: UnifiedPolicyInfoPerReplicaType | null,
+    capacityBytes?: number,
+  ) {
+    const allowed = addablePoolNames.value;
+    if (!allowed || !inventory.value || policy?.rules?.nodePools?.canEdit === false) return current;
+    const allowedSet = new Set(allowed);
+    const initialOrder =
+      unrestrictedProject.value && current?.length ? current : (policy?.defaults?.nodePools ?? allowed);
+    const priorities = new Set(initialOrder.filter((name) => allowedSet.has(name)));
+    if (gpuType) {
+      const matching = new Set(
+        projectPools.value
+          .filter((pool) =>
+            pool.gpuTypes?.some(
+              (gpu) => gpu.type === gpuType && (capacityBytes === undefined || gpu.gpuMemoryBytes === capacityBytes),
+            ),
+          )
+          .map((pool) => pool.name),
+      );
+      for (const name of allowed) {
+        if (matching.has(name)) priorities.add(name);
+      }
+      // A capacity-specific recommendation must also exclude incompatible saved priorities.
+      if (capacityBytes !== undefined) return [...priorities].filter((name) => matching.has(name));
+    }
+    return [...priorities];
+  }
   return {
-    unrestrictedProject,
+    nodePoolsForGpuType,
     projectPools,
     addablePoolNames,
     gpuTypes,

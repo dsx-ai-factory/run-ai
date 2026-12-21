@@ -54,6 +54,7 @@ const mockInferenceModel = {
 vi.mock("@/composables/use-hybrid-templates.composable", () => ({
   useHybridTemplates: () => ({
     isDrawerOpen: ref(false),
+    applyingSelection: ref(false),
     hybridWorkloadModel: ref({ ...mockInferenceModel, spec: { ...mockInferenceModel.spec } }),
     selectedTemplates: ref({}),
     drawerDataEntity: ref(null),

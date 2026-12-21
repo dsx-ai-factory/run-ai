@@ -284,7 +284,7 @@ export default defineComponent({
       this.hybridContext.handleCreatedAssets(kind?.toString(), createdEntityId?.toString());
     }
 
-    this.hybridContext.createSectionsClearedStates();
+    this.hybridContext.createSectionsClearedStates({ preserveComputeBaseline: true });
   },
   mounted() {
     if (this.triggerValidationOnStartUp) {

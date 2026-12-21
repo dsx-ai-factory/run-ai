@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/cert-manager/cert-manager v1.20.3

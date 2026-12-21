@@ -38,7 +38,7 @@ var _ = Describe("Custom", func() {
 	enrich := func(ready, resume, captureArgs string) error {
 		annotations := signals(ready, resume)
 		annotations[CaptureArgsAnnotation] = captureArgs
-		return Custom{}.Enrich(job, annotations)
+		return Custom{}.EnrichCapture(job, annotations)
 	}
 
 	port8000, port9000, named := intstr.FromInt32(8000), intstr.FromInt32(9000), intstr.FromString("http")

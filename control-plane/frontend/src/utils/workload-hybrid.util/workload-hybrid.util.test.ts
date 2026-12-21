@@ -63,6 +63,22 @@ describe("workload-hybrid.util", () => {
     },
   };
 
+  it("drops a recommendation's capacity when applying a compute asset with the same GPU type", () => {
+    const model = {
+      name: "inference",
+      projectId: "project",
+      clusterId: "cluster",
+      spec: { gpuType: "H100", recommendedGpuCapacityBytes: 80_000_000_000 },
+    };
+    const { spec } = workloadHybridUtil.combineWorkloadModelWithComputeDetails(model, {
+      gpuType: "H100",
+      gpuDevicesRequest: 2,
+    });
+    expect(spec.gpuType).toBe("H100");
+    expect(spec.recommendedGpuCapacityBytes).toBeUndefined();
+    expect(spec.compute).toEqual({ gpuDevicesRequest: 2 });
+  });
+
   describe("getBaseEnvironmentFields", () => {
     it("should return the correct base environment fields from spec and remove non based fields", () => {
       const expectedFields: IUIEnvironmentFields = {

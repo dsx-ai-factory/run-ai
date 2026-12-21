@@ -339,42 +339,29 @@ describe("Step 1 form", () => {
     }
   });
 
-  it.each(["footer", "header", "timeout", "retry"])("completes creation exactly once on %s exit", async (exit) => {
+  it.each(["footer", "header"])("completes creation exactly once on %s exit", async (exit) => {
     const wrapper = renderForm("cluster");
-    const dismiss = vi.fn();
-    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockReturnValue(dismiss);
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
     const pool = { id: "new", phase: "Creating", name: "training" } as Nodepool;
     let finish!: (value: Nodepool) => void;
     const read = vi.mocked(clusterService.getNodepool);
-    const retryShown = exit === "timeout" || exit === "retry";
     vi.mocked(clusterService.createNodepool).mockResolvedValueOnce(pool);
-    if (retryShown) read.mockResolvedValueOnce({ ...pool, phase: "MissingPrerequisites" });
-    if (exit !== "timeout")
-      read.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve;
-          }),
-      );
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     try {
       await fillCreateForm(wrapper);
       const next = wrapper.get('[aid="create-node-pool-continue"]');
       const close = wrapper.get('[aid="create-node-pool-close"]');
       await next.trigger("click");
       await flushPromises();
-      if (retryShown) {
-        expect(next.text()).toBe("Retry");
-        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
-        if (exit === "retry") {
-          await next.trigger("click");
-          await flushPromises();
-          expect(dismiss).toHaveBeenCalledTimes(1);
-        }
-      }
       expect(close.text()).toBe("Close");
       expect(close.attributes("disabled")).toBeUndefined();
       expect(wrapper.emitted("busy-change")?.at(-1)).toEqual([false]);
-      if (exit !== "timeout") expect(next.find(".q-spinner").exists()).toBe(true);
+      expect(next.find(".q-spinner").exists()).toBe(true);
       if (exit === "header") {
         await expect(requestToLeave()).resolves.toBe(true);
         expect(wrapper.emitted("leave-approved")).toHaveLength(1);
@@ -384,12 +371,11 @@ describe("Step 1 form", () => {
         await close.trigger("click");
         expect(wrapper.emitted("created")).toEqual([[pool, expect.anything(), "close"]]);
       }
-      if (exit !== "timeout") finish({ ...pool, phase: "Empty" });
+      finish({ ...pool, phase: "Empty" });
       await flushPromises();
       expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
       expect(wrapper.emitted("created") ?? []).toHaveLength(exit === "header" ? 0 : 1);
-      expect(dismiss).toHaveBeenCalledTimes(retryShown ? 1 : 0);
-      expect(notify).toHaveBeenCalledTimes(retryShown ? 2 : 1);
+      expect(notify).toHaveBeenCalledTimes(1);
       expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Node pool training created" }));
     } finally {
       read.mockReset();
@@ -398,7 +384,7 @@ describe("Step 1 form", () => {
     }
   });
 
-  it.each(["continue", "close", "retry"])(
+  it.each(["continue", "close", "discovery failure"])(
     "keeps the label and spinner on the clicked %s action and prevents duplicate submission",
     async (target) => {
       const wrapper = renderForm("cluster");
@@ -436,17 +422,11 @@ describe("Step 1 form", () => {
           expect(button.find(".q-spinner").exists()).toBe(true);
           expect(notify).not.toHaveBeenCalled();
           await button.trigger("click");
-          if (target === "retry") {
-            discover({ ...pool, phase: "MissingPrerequisites" });
-            await flushPromises();
-            expect(wrapper.emitted("created")).toBeUndefined();
-            expect(button.text()).toBe("Retry");
-            expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
-            notify.mockClear();
-            vi.mocked(clusterService.getNodepool).mockResolvedValueOnce({ ...pool, phase: "Empty" });
-            await button.trigger("click");
-          } else discover({ ...pool, phase: "Empty" });
+          discover({ ...pool, phase: target === "discovery failure" ? "MissingPrerequisites" : "Empty" });
           await flushPromises();
+          expect(button.text()).not.toContain("Retry");
+          expect(wrapper.emitted("created")?.[0]?.[2]).toBe("continue");
+          expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "Node pool training created" }));
         } else expect(clusterService.getNodepool).not.toHaveBeenCalled();
         expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
         expect(wrapper.emitted("created")).toHaveLength(1);

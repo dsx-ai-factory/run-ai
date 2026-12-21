@@ -1,0 +1,21 @@
+suite: Test cluster-sync NIM permissions
+
+templates:
+  - templates/clusterroles/cluster-sync.yaml
+
+tests:
+  - it: should let cluster-sync resolve NIMCache and NIMService pod owners
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - apps.nvidia.com
+            resources:
+              - nimcaches
+              - nimservices
+            verbs:
+              - get
+              - list
+              - watch
+        documentIndex: 0

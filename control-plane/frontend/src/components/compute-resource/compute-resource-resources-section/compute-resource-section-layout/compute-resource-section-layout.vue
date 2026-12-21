@@ -156,6 +156,7 @@ export default defineComponent({
     },
     gpuResourcesModel(): IGpuRequestModel {
       return {
+        gpuType: this.modelValue.gpuType,
         gpuDevicesRequest: this.modelValue.gpuDevicesRequest,
         gpuRequestType: this.modelValue.gpuRequestType,
         gpuMemoryRequest: this.modelValue.gpuMemoryRequest,

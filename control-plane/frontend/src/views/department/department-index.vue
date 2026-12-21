@@ -106,7 +106,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, ref } from "vue";
+import { computed, defineComponent, ref, watch } from "vue";
 
 // cmps
 import { RunaiPageActions } from "@/components/common/runai-page-actions";
@@ -117,7 +117,6 @@ import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no
 import { AccessRuleTableModal } from "@/components/rbac/access-rule/access-rule-table-modal";
 
 // stores
-import { useSettingStore } from "@/stores/setting.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { useAppStore } from "@/stores/app.store";
 // models
@@ -180,13 +179,13 @@ import { filterService } from "@/services/filter.service/filter.service";
 import type { ISelectOption } from "@/models/global.model";
 import {
   filterDepartmentFormV3Steps,
-  filterOrgUnitSteps,
   stepsToSelectOptions,
   type IStepFilterContext,
 } from "@/utils/wizard-steps.util/wizard-steps.util";
-import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
-import { DEPARTMENT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
-import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import {
+  hasCpuQuotaInClusters,
+  useNodepoolSchedulingCapabilities,
+} from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const DEFAULT_WORKLOADS_MODAL_OPTIONS: IWorkloadListModalOptions = {
@@ -257,7 +256,6 @@ export default defineComponent({
     const clusterStore = useClusterStore();
     const appStore = useAppStore();
     const permissionStore = usePermissionStore();
-    const settingStore = useSettingStore();
     const nodePoolStore = useNodePoolStore();
     const route = useRoute();
     const isOnlyDefaultNodePool = ref(false);
@@ -269,6 +267,22 @@ export default defineComponent({
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
     const { loadingEditAccess, loadEditAccess, canEditDepartment } = useDepartmentEditAccess();
+
+    // The table's cluster filter, set once the filters exist; empty means all clusters. The store's selected
+    // cluster keeps the last single cluster picked, so it can't tell which clusters the table shows.
+    const filteredClusterId = ref<string>();
+    const shownClusterIds = computed<string[]>(() => {
+      if (!clusterStore.isMultiCluster || filteredClusterId.value === undefined) {
+        return clusterStore.selectedClusterId ? [clusterStore.selectedClusterId] : [];
+      }
+      return filteredClusterId.value
+        ? [filteredClusterId.value]
+        : clusterStore.clusterList.map((cluster) => cluster.uuid);
+    });
+    // CPU quota is a node pool setting, so the CPU columns follow the shown clusters' pools.
+    const showCpuColumns = computed<boolean>(() =>
+      hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value),
+    );
 
     const checkIfOnlyDefaultNodePool = async (): Promise<void> => {
       //we want to check if there is only default node pool only if we not all clusters selected.
@@ -366,7 +380,7 @@ export default defineComponent({
     const columns = computed<ITableColumn[]>(() => {
       return departmentIndexColumns.filter((col) => {
         if (departmentDependentColumns.cpu.includes(col.name)) {
-          return settingStore.isCPUResourcesQuotaEnabled;
+          return showCpuColumns.value;
         }
         if (departmentDependentColumns.accessRules.includes(col.name)) {
           return permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
@@ -408,6 +422,15 @@ export default defineComponent({
     }
     initTableFilter();
 
+    // Watching starts once the stored filter is restored, so capabilities aren't requested for clusters the
+    // table won't show.
+    watch(
+      () => filterBy.value.clusterUuid,
+      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
+      { immediate: true },
+    );
+    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
+
     initCustomColumnsHeader();
     checkIfOnlyDefaultNodePool();
     countDepartments();
@@ -435,7 +458,6 @@ export default defineComponent({
       updateCellContent,
       removeRow,
       clusterStore,
-      settingStore,
       clusterId,
       checkIfOnlyDefaultNodePool,
       countDepartments,
@@ -523,11 +545,7 @@ export default defineComponent({
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedDepartment.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
       };
-      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
-        ? filterDepartmentFormV3Steps(context)
-        : filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, context);
-
-      return stepsToSelectOptions(filteredSteps);
+      return stepsToSelectOptions(filterDepartmentFormV3Steps(context));
     },
     availableReviewSteps(): ISelectOption[] {
       if (!this.selectedDepartment?.clusterId) return [];
@@ -536,11 +554,7 @@ export default defineComponent({
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedDepartment.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
       };
-      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
-        ? filterDepartmentFormV3Steps(context)
-        : filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, context);
-
-      return stepsToSelectOptions(filteredSteps);
+      return stepsToSelectOptions(filterDepartmentFormV3Steps(context));
     },
   },
   methods: {
@@ -617,6 +631,7 @@ export default defineComponent({
         const fullDepartment = await orgUnitService.getDepartment(department.id);
         this.nodePoolsModalOptions.header = `Node Pools Associated with department ${fullDepartment.name}`;
         this.nodePoolsModalOptions.resources = fullDepartment.resources;
+        this.nodePoolsModalOptions.clusterId = fullDepartment.clusterId;
         this.nodePoolsModalOptions.nodePoolQuotaStatuses = fullDepartment.status?.nodePoolQuotaStatuses || [];
         this.nodePoolsModalOptions.defaultNodePools = fullDepartment.defaultNodePools || [];
       } catch (error) {

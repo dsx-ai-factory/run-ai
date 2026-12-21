@@ -19,6 +19,9 @@
     @reset="$emit('reset')"
     @toggle-linked="$emit('toggle-linked')"
   >
+    <template #load-action>
+      <slot name="load-action" />
+    </template>
     <template #subheader>
       <span>{{ computeSummary }}</span>
     </template>
@@ -87,8 +90,8 @@
           :node-pools-list-origin="ENodePoolsListOrigin.Project"
           :apply-policy-defaults="false"
           :selected-node-pools="defaultNodePools"
-          :all-node-pools="addablePoolNames"
-          :inventory="projectPools"
+          :all-node-pools="capacityPoolNames ?? addablePoolNames"
+          :inventory="schedulingInventory"
           :inventory-ready="inventoryReady"
           :gpu-type="hideGpuResources ? undefined : effectiveGpuType"
           :policy="nodePoolsPolicy"
@@ -209,7 +212,7 @@ import { defineComponent, type PropType } from "vue";
 // Components
 import GpuSharingMode from "./gpu-sharing-mode.vue";
 import GpuModelSelect from "@/components/compute-resource/compute-resource-resources-section/gpu-resources-section/gpu-model-select.vue";
-import { useProjectGpuInventory } from "./use-project-gpu-inventory";
+import { allowedGpuPoolNames, useProjectGpuInventory } from "./use-project-gpu-inventory";
 import { HybridSectionWrapper } from "../hybrid-section-wrapper";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";
 import { LargeShmToggle } from "@/components/compute-resource/large-shm-toggle";
@@ -308,6 +311,7 @@ export default defineComponent({
       default: false,
     },
     projectId: String,
+    gpuInventory: Object as PropType<ReturnType<typeof useProjectGpuInventory>>,
     clusterId: {
       type: String as PropType<string>,
       required: false,
@@ -375,15 +379,13 @@ export default defineComponent({
     };
   },
   setup(props) {
-    return useProjectGpuInventory(
-      () => props.clusterId,
-      () => props.projectId,
-      () => {
-        // Template forms without policy can pass an empty resource list.
-        const options = props.policy?.rules?.nodePools?.options;
-        if (options == null && !props.nodePoolsResources.length) return undefined;
-        return (options ?? props.nodePoolsResources).map((pool) => pool.value);
-      },
+    return (
+      props.gpuInventory ??
+      useProjectGpuInventory(
+        () => props.clusterId,
+        () => props.projectId,
+        () => allowedGpuPoolNames(props.policy?.rules?.nodePools?.options, props.nodePoolsResources),
+      )
     );
   },
   computed: {
@@ -408,6 +410,22 @@ export default defineComponent({
     nodeAffinities(): string[] {
       return this.policy?.rules?.nodeType?.options?.map((nt) => nt.value) || [];
     },
+    capacityPoolNames() {
+      const { gpuType, recommendedGpuCapacityBytes } = this.workloadSpec;
+      if (
+        !gpuType ||
+        !recommendedGpuCapacityBytes ||
+        !this.inventoryReady ||
+        this.policy?.rules?.nodePools?.canEdit === false
+      )
+        return undefined;
+      return this.nodePoolsForGpuType(gpuType, this.addablePoolNames, this.policy, recommendedGpuCapacityBytes);
+    },
+    schedulingInventory() {
+      if (!this.capacityPoolNames) return this.projectPools;
+      const names = new Set(this.capacityPoolNames);
+      return this.projectPools.filter((pool) => names.has(pool.name));
+    },
     nodePoolsPolicy(): IComputeSectionNodePoolsPolicy | null {
       return {
         rules: this.policy?.rules?.nodePools || undefined,
@@ -420,6 +438,7 @@ export default defineComponent({
     },
     resourcesModel(): IResourcesSectionModel {
       return {
+        gpuType: this.effectiveGpuType,
         gpuDevicesRequest: this.workloadSpec.compute?.gpuDevicesRequest || 0,
         gpuRequestType: this.workloadSpec.compute?.gpuRequestType,
         gpuPortionRequest: this.workloadSpec.compute?.gpuPortionRequest,
@@ -486,37 +505,19 @@ export default defineComponent({
     },
   },
   methods: {
+    gpuTypePriorities(gpuType?: string) {
+      const current = this.workloadSpec.nodePools;
+      if (this.sectionDisabled || this.hideSpecificSections?.nodes || this.disableFields?.nodePools) return current;
+      return this.nodePoolsForGpuType(gpuType, current, this.policy);
+    },
     updateGpuType(gpuType: string | undefined) {
       // An omitted model inherits the linked asset's type. Explicit Any must override it.
-      const spec = { ...this.workloadSpec, gpuType: gpuType ?? (this.isLinked ? "any" : undefined) };
-      const allowed = this.addablePoolNames;
-      if (
-        allowed &&
-        this.inventoryReady &&
-        !this.sectionDisabled &&
-        !this.hideSpecificSections?.nodes &&
-        !this.disableFields?.nodePools &&
-        this.nodePoolsPolicy?.rules?.canEdit !== false
-      ) {
-        const allowedNames = new Set(allowed);
-        const initialOrder =
-          this.unrestrictedProject && spec.nodePools?.length
-            ? spec.nodePools
-            : (this.nodePoolsPolicy?.defaults ?? allowed);
-        const priorities = new Set(initialOrder.filter((name) => allowedNames.has(name)));
-        if (gpuType) {
-          const matching = new Set(
-            this.projectPools
-              .filter((pool) => pool.gpuTypes?.some((gpu) => gpu.type === gpuType))
-              .map((pool) => pool.name),
-          );
-          for (const name of allowed) {
-            if (matching.has(name)) priorities.add(name);
-          }
-        }
-        spec.nodePools = [...priorities];
-      }
-      this.$emit("update", spec);
+      this.$emit("update", {
+        ...this.workloadSpec,
+        gpuType: gpuType ?? (this.isLinked ? "any" : undefined),
+        recommendedGpuCapacityBytes: undefined,
+        nodePools: this.gpuTypePriorities(gpuType),
+      });
     },
     updateGpuMode(gpuComputeMode: GpuComputeMode) {
       this.$emit("update", { ...this.workloadSpec, compute: { ...this.workloadSpec.compute, gpuComputeMode } });
@@ -575,11 +576,37 @@ export default defineComponent({
       this.$emit("update", { ...this.workloadSpec, nodeType });
     },
     updateNodePools(nodePools: Array<string>): void {
-      this.$emit("update", { ...this.workloadSpec, nodePools });
+      // Reset can restore defaults that predate a capacity-specific recommendation.
+      const names = this.capacityPoolNames && new Set(this.capacityPoolNames);
+      this.$emit("update", {
+        ...this.workloadSpec,
+        nodePools: names ? nodePools.filter((name) => names.has(name)) : nodePools,
+      });
     },
     onAutoScaleChanged(autoScaleData: IAutoScaleData): void {
       const autoscaling: AutoScaling = inferenceWorkloadUtil.convertAutoScaleUIToFlat(autoScaleData);
       this.$emit("update", { ...this.workloadSpec, autoscaling });
+    },
+  },
+  watch: {
+    // Applying or resetting a compute asset increments renderKey. Reopening a saved workload does not.
+    renderKey(_, __, onCleanup: (cleanup: () => void) => void) {
+      const { gpuType, nodePools } = this.workloadSpec;
+      if (!gpuType || gpuType === "any" || this.hideGpuResources) return;
+      const { projectId, clusterId } = this;
+      const apply = () => {
+        if (
+          this.projectId !== projectId ||
+          this.clusterId !== clusterId ||
+          this.workloadSpec.gpuType !== gpuType ||
+          this.workloadSpec.nodePools !== nodePools
+        )
+          return;
+        const priorities = this.gpuTypePriorities(gpuType);
+        if (priorities && priorities !== nodePools) this.updateNodePools(priorities);
+      };
+      if (this.inventoryReady) apply();
+      else onCleanup(this.$watch("inventoryReady", apply, { once: true }));
     },
   },
 });

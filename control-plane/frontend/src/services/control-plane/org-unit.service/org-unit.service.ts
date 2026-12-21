@@ -91,6 +91,7 @@ export const orgUnitService = {
   getNodeTypes,
   createNodeType,
   batchPatchProjectNodePoolResources,
+  nodePoolResourcesWritesSettled,
   sumDepartmentNodePoolResources,
   getProjectNodePoolResources,
   sumProjectNodePoolResources,
@@ -643,13 +644,26 @@ function batchRowFailures<T extends { failed?: FailedNodePoolResourcesPatchReque
   return Array.isArray(response.failed) && response.failed.length ? response : undefined;
 }
 
+// A step can be left while its save is in flight, and the next save must not reach the server first: the older
+// request would land last and overwrite it. Each write waits for the ones sent before it.
+let earlierNodePoolResourcesWrites: Promise<unknown> = Promise.resolve();
+function afterEarlierNodePoolResourcesWrites<T>(write: () => Promise<T>): Promise<T> {
+  const result = earlierNodePoolResourcesWrites.then(write);
+  earlierNodePoolResourcesWrites = result.catch(() => undefined);
+  return result;
+}
+
+function nodePoolResourcesWritesSettled(): Promise<void> {
+  return earlierNodePoolResourcesWrites.then(() => undefined);
+}
+
 async function batchPatchDepartmentNodePoolResources(
   batchPatchDepartmentResourcesRequest: BatchPatchNodePoolResourcesRequest,
   options: IBatchPatchOptions = {},
 ) {
   try {
-    const response = await orgUnitServiceApi.departmentsApi.batchPatchDepartmentNodePoolResources(
-      batchPatchDepartmentResourcesRequest,
+    const response = await afterEarlierNodePoolResourcesWrites(() =>
+      orgUnitServiceApi.departmentsApi.batchPatchDepartmentNodePoolResources(batchPatchDepartmentResourcesRequest),
     );
     return response.data;
   } catch (err: unknown) {
@@ -666,8 +680,8 @@ async function batchPatchProjectNodePoolResources(
   options: IBatchPatchOptions = {},
 ) {
   try {
-    const response = await orgUnitServiceApi.projectsApi.batchPatchProjectNodePoolResources(
-      batchPatchProjectResourcesRequest,
+    const response = await afterEarlierNodePoolResourcesWrites(() =>
+      orgUnitServiceApi.projectsApi.batchPatchProjectNodePoolResources(batchPatchProjectResourcesRequest),
     );
     return response.data;
   } catch (err: unknown) {
