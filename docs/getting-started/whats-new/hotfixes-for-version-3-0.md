@@ -11,6 +11,23 @@ The versions listed on this page are the versions published in [NGC](https://cat
 </Note>
 
 <table><thead><tr><th width="113">Version</th><th width="130">Date (MM/DD/YYYY)</th><th width="100">Issue #</th><th>Description</th></tr></thead><tbody>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where an upgraded cluster kept a stale <code>RunaiConfig</code> owner reference on the <code>runai</code> Prometheus.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where a termination grace period of zero was not preserved when copying workloads, editing distributed workloads, or using workload templates.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where the air-gap image lock listed <code>wait-ubi-minimal</code> only under the cluster, so the control plane readiness init containers pulled it from <code>registry.access.redhat.com</code> instead of the mirror.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>#7856</td><td>Fixed an issue where <code>installer airgap load</code> did not point the four gpu-fractioning images at the target registry, so air-gapped clusters still pulled them from <code>ghcr.io</code>.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where pod creation was blocked after an upgrade because the admission Service name changed while the old TLS certificate was reused.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where NIM recording rules returned no data for workloads that expose <code>vllm:</code>-prefixed metrics.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed an issue where the custom CA Secret was not created in the <code>openshift-monitoring</code> namespace when installing on OpenShift.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GHSA-j6qf-3m9c-vwj3.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed a security vulnerability related to GHSA-2hw4-c9m4-f2fj.</td></tr>
+<tr><td>3.0.32</td><td>12/20/2026</td><td>N/A</td><td>Fixed security vulnerabilities related to CVE-2026-144292 and CVE-2026-140391.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed an issue where large, NaN, or infinite values in report CSV exports were written as incorrect numbers.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed an issue where a workload spanning several node pools was reported under an arbitrary node pool, so its GPU allocation could read 0.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed an issue where a Deployment-based workload showed the Running status before the Deployment was available.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed a security vulnerability related to CVE-2026-106104.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed security vulnerabilities related to CVE-2026-116587 and GHSA-mgcc-cww5-fp2q.</td></tr>
+<tr><td>3.0.30</td><td>12/14/2026</td><td>N/A</td><td>Fixed a security vulnerability related to CVE-2026-63209.</td></tr>
+<tr><td>3.0.29</td><td>12/13/2026</td><td>N/A</td><td>Fixed an issue where the Prometheus monitored-namespaces list was rebuilt in a different order on every reconcile, so the Prometheus resource was rewritten on every pass.</td></tr>
 <tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed an issue where standard inference workloads ignored the large shared memory request and did not get a memory-backed <code>/dev/shm</code> mount.</td></tr>
 <tr><td>3.0.28</td><td>12/08/2026</td><td>N/A</td><td>Fixed an issue where GPUs assigned to fractional workloads appeared as free on the Nodes page.</td></tr>
 <tr><td>3.0.28</td><td>12/08/2026</td><td>#6237</td><td>Fixed an issue where inference workloads showed a generic readiness timeout in their status instead of the container failure reason reported by the latest Knative revision.</td></tr>
