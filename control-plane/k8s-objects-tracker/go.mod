@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/control-plane/k8s-objects-tracker
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.19
+	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.20
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.0.3
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v1.0.1
 	github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client v0.0.0
@@ -11,29 +11,29 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.10
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/old-auth-token-middleware v1.0.1
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/patching v1.0.17
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.15
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.14
-	github.com/dsx-ai-factory/run-ai/runai-application-packages/validation v1.0.10
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/patching v1.0.18
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi v1.0.16
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.15
+	github.com/dsx-ai-factory/run-ai/runai-application-packages/validation v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities v0.0.0
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.17
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.11
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.25
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.28
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.18
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.29
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp v1.1.19
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.16
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/jinzhu/copier v0.4.0
-	github.com/onsi/ginkgo/v2 v2.38.0
-	github.com/onsi/gomega v1.46.0
-	golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2
+	github.com/onsi/ginkgo/v2 v2.39.1
+	github.com/onsi/gomega v1.47.1
+	golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9
 	gorm.io/gorm v1.31.2
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 )
@@ -43,7 +43,7 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20261013165250-51075c6ea6bc // indirect
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
-	github.com/ClickHouse/clickhouse-go/v2 v2.52.0 // indirect
+	github.com/ClickHouse/clickhouse-go/v2 v2.53.0 // indirect
 	github.com/DATA-DOG/go-sqlmock v1.5.2 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
@@ -74,7 +74,7 @@ require (
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-faster/city v1.0.1 // indirect
 	github.com/go-faster/errors v0.8.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
@@ -85,7 +85,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/golang-migrate/migrate/v4 v4.20.1 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
@@ -127,7 +127,7 @@ require (
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/paulmach/orb v0.14.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
-	github.com/pierrec/lz4/v4 v4.1.35 // indirect
+	github.com/pierrec/lz4/v4 v4.2.0 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
 	github.com/prometheus/client_golang v1.25.0 // indirect
@@ -144,7 +144,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/sony/gobreaker v1.0.0 // indirect
 	github.com/spf13/afero v1.16.1 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/cast v1.11.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/spf13/viper v1.21.0 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
