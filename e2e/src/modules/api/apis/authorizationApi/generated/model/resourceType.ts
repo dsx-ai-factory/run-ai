@@ -61,5 +61,6 @@ export enum ResourceType {
     WorkloadIntegrationMetrics = <any> 'workload-integration-metrics',
     NodepoolsMinimal = <any> 'nodepools-minimal',
     ClustersMinimal = <any> 'clusters-minimal',
-    UsersMinimal = <any> 'users-minimal'
+    UsersMinimal = <any> 'users-minimal',
+    Workflows = <any> 'workflows'
 }

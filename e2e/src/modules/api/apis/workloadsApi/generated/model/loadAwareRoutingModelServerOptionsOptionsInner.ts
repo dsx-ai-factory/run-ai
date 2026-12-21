@@ -11,13 +11,14 @@
  */
 
 import { RequestFile } from './models';
-import { GetEnableSettingsValue } from './getEnableSettingsValue';
+import { LoadAwareRoutingModelServer } from './loadAwareRoutingModelServer';
 
-export class GetEnableHybridSubmission {
-    'value'?: GetEnableSettingsValue;
-    'displayName'?: string;
-    'description'?: string;
-    'stage'?: string;
+export class LoadAwareRoutingModelServerOptionsOptionsInner {
+    'value': LoadAwareRoutingModelServer | null;
+    /**
+    * Textual description of the value
+    */
+    'displayed'?: string | null;
 
     static discriminator: string | undefined = undefined;
 
@@ -25,26 +26,16 @@ export class GetEnableHybridSubmission {
         {
             "name": "value",
             "baseName": "value",
-            "type": "GetEnableSettingsValue"
+            "type": "LoadAwareRoutingModelServer"
         },
         {
-            "name": "displayName",
-            "baseName": "displayName",
-            "type": "string"
-        },
-        {
-            "name": "description",
-            "baseName": "description",
-            "type": "string"
-        },
-        {
-            "name": "stage",
-            "baseName": "stage",
+            "name": "displayed",
+            "baseName": "displayed",
             "type": "string"
         }    ];
 
     static getAttributeTypeMap() {
-        return GetEnableHybridSubmission.attributeTypeMap;
+        return LoadAwareRoutingModelServerOptionsOptionsInner.attributeTypeMap;
     }
 }
 

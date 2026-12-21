@@ -25,12 +25,14 @@ import { SupersetRulesAllOfCompute } from './supersetRulesAllOfCompute';
 import { TolerationsRules } from './tolerationsRules';
 
 export class DistributedInferenceLeaderWorkerRulesV2 {
+    'accelerator'?: ArbitraryRules | null;
     'annotations'?: InstancesRules | null;
     'args'?: StringRules | null;
     'command'?: StringRules | null;
     'compute'?: SupersetRulesAllOfCompute | null;
     'createHomeDir'?: BooleanRules | null;
     'environmentVariables'?: InstancesRules | null;
+    'gpuType'?: StringRules | null;
     'image'?: StringRules | null;
     'imagePullPolicy'?: ImagePullPolicyRules | null;
     'imagePullSecrets'?: ImagePullSecretsRules | null;
@@ -47,6 +49,11 @@ export class DistributedInferenceLeaderWorkerRulesV2 {
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "ArbitraryRules"
+        },
         {
             "name": "annotations",
             "baseName": "annotations",
@@ -76,6 +83,11 @@ export class DistributedInferenceLeaderWorkerRulesV2 {
             "name": "environmentVariables",
             "baseName": "environmentVariables",
             "type": "InstancesRules"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "StringRules"
         },
         {
             "name": "image",

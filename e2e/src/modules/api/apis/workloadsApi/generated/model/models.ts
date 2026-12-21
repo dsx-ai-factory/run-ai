@@ -23,6 +23,7 @@ export * from './aIApplicationSyncResponse';
 export * from './aIApplicationVerbosity';
 export * from './aIApplicationsForSync';
 export * from './aIApplicationsSortFilterFields';
+export * from './acceleratorSelection';
 export * from './action';
 export * from './actionsSupport';
 export * from './activationReplicasField';
@@ -193,7 +194,6 @@ export * from './emptyDirInstance';
 export * from './emptyDirRules';
 export * from './emptyDirsDefaults';
 export * from './emptyDirsRules';
-export * from './enableHybridSubmissionSetting';
 export * from './enablePoliciesSetting';
 export * from './endpoint';
 export * from './endpointSync';
@@ -222,7 +222,6 @@ export * from './extendedResourcesRules';
 export * from './fieldsToClear';
 export * from './getApplicationSubmission';
 export * from './getAvailablePrioritiesAndCategories200Response';
-export * from './getEnableHybridSubmission';
 export * from './getEnablePolicies';
 export * from './getEnableSettingsValue';
 export * from './getGpuOverProvisioning';
@@ -329,6 +328,19 @@ export * from './listApplications200Response';
 export * from './listCategories200Response';
 export * from './listPods200Response';
 export * from './listWorkloadTypes200Response';
+export * from './loadAwareRouting';
+export * from './loadAwareRoutingModelServer';
+export * from './loadAwareRoutingModelServerOptions';
+export * from './loadAwareRoutingModelServerOptionsOptionsInner';
+export * from './loadAwareRoutingModelServerRules';
+export * from './loadAwareRoutingProfile';
+export * from './loadAwareRoutingProfileOptions';
+export * from './loadAwareRoutingProfileOptionsOptionsInner';
+export * from './loadAwareRoutingProfileRules';
+export * from './loadAwareRoutingRules';
+export * from './loadAwareRoutingWeights';
+export * from './manifestSnapshotRequest';
+export * from './manifestSnapshotResponse';
 export * from './masterSpec';
 export * from './masterSpecSecurity';
 export * from './masterSpecStorage';
@@ -488,6 +500,7 @@ export * from './stringRulesCommon';
 export * from './stringRulesOptions';
 export * from './submissionError';
 export * from './submissionErrorV2';
+export * from './submissionWarning';
 export * from './submitWithAssetIds';
 export * from './submitWithTemplateId';
 export * from './supersetDefaults';
@@ -515,7 +528,10 @@ export * from './syncPodsBackwards200Response';
 export * from './syncPriority';
 export * from './syncPriorityAllOf';
 export * from './syncRevisions207Response';
+export * from './synchronizedStart';
 export * from './systemInfo';
+export * from './taskExitCodeRange';
+export * from './taskRetry';
 export * from './telemetryResponse';
 export * from './telemetryResponseValuesInner';
 export * from './telemetryResponseValuesInnerGroupsInner';
@@ -580,6 +596,33 @@ export * from './updateSpec';
 export * from './updateSpecSpec';
 export * from './updateSpecSpecAllOf';
 export * from './updateWorkloadsSettingByKeyRequest';
+export * from './workflow';
+export * from './workflowComputeProfile';
+export * from './workflowCreationRequest';
+export * from './workflowFields';
+export * from './workflowGroupFields';
+export * from './workflowGroupsInner';
+export * from './workflowGroupsInnerAllOf';
+export * from './workflowPlacementProfile';
+export * from './workflowProgressEntry';
+export * from './workflowProgressEntryStatus';
+export * from './workflowProgressEntryType';
+export * from './workflowProgressResponse';
+export * from './workflowProgressSyncRequest';
+export * from './workflowProgressSyncResponse';
+export * from './workflowProgressUpdateRequest';
+export * from './workflowS3Common';
+export * from './workflowS3Instance';
+export * from './workflowS3StorageRef';
+export * from './workflowS3StorageRefOutput';
+export * from './workflowSpec';
+export * from './workflowSpecSpec';
+export * from './workflowSpecSpecAllOf';
+export * from './workflowStorageProfile';
+export * from './workflowStorageRefInput';
+export * from './workflowStorageType';
+export * from './workflowTask';
+export * from './workflowTaskStorage';
 export * from './workload';
 export * from './workloadActionRecord';
 export * from './workloadActionRecordInput';
@@ -624,6 +667,7 @@ export * from './workloadSortFilterFields';
 export * from './workloadSubmissionV2EnabledSetting';
 export * from './workloadSyncFields';
 export * from './workloadSyncFieldsTopology';
+export * from './workloadSyncFieldsUpdateResult';
 export * from './workloadTelemetryType';
 export * from './workloadTopology';
 export * from './workloadTopologyActualPlacement';
@@ -646,6 +690,8 @@ export * from './workloadTypeStatusFields';
 export * from './workloadTypeUpdateFields';
 export * from './workloadTypeUpdateFieldsAllOf';
 export * from './workloadTypesForSync';
+export * from './workloadUpdateReport';
+export * from './workloadUpdateReportState';
 export * from './workloadsExtendedResource';
 export * from './workloadsSettingsGetResponse';
 export * from './workloadsSettingsKeyEnum';
@@ -707,6 +753,7 @@ import { AIApplicationSyncResponse } from './aIApplicationSyncResponse';
 import { AIApplicationVerbosity } from './aIApplicationVerbosity';
 import { AIApplicationsForSync } from './aIApplicationsForSync';
 import { AIApplicationsSortFilterFields } from './aIApplicationsSortFilterFields';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { Action } from './action';
 import { ActionsSupport } from './actionsSupport';
 import { ActivationReplicasField } from './activationReplicasField';
@@ -877,7 +924,6 @@ import { EmptyDirInstance } from './emptyDirInstance';
 import { EmptyDirRules } from './emptyDirRules';
 import { EmptyDirsDefaults } from './emptyDirsDefaults';
 import { EmptyDirsRules } from './emptyDirsRules';
-import { EnableHybridSubmissionSetting } from './enableHybridSubmissionSetting';
 import { EnablePoliciesSetting } from './enablePoliciesSetting';
 import { Endpoint } from './endpoint';
 import { EndpointSync } from './endpointSync';
@@ -906,7 +952,6 @@ import { ExtendedResourcesRules } from './extendedResourcesRules';
 import { FieldsToClear } from './fieldsToClear';
 import { GetApplicationSubmission } from './getApplicationSubmission';
 import { GetAvailablePrioritiesAndCategories200Response } from './getAvailablePrioritiesAndCategories200Response';
-import { GetEnableHybridSubmission } from './getEnableHybridSubmission';
 import { GetEnablePolicies } from './getEnablePolicies';
 import { GetEnableSettingsValue } from './getEnableSettingsValue';
 import { GetGpuOverProvisioning } from './getGpuOverProvisioning';
@@ -1013,6 +1058,19 @@ import { ListApplications200Response } from './listApplications200Response';
 import { ListCategories200Response } from './listCategories200Response';
 import { ListPods200Response } from './listPods200Response';
 import { ListWorkloadTypes200Response } from './listWorkloadTypes200Response';
+import { LoadAwareRouting } from './loadAwareRouting';
+import { LoadAwareRoutingModelServer } from './loadAwareRoutingModelServer';
+import { LoadAwareRoutingModelServerOptions } from './loadAwareRoutingModelServerOptions';
+import { LoadAwareRoutingModelServerOptionsOptionsInner } from './loadAwareRoutingModelServerOptionsOptionsInner';
+import { LoadAwareRoutingModelServerRules } from './loadAwareRoutingModelServerRules';
+import { LoadAwareRoutingProfile } from './loadAwareRoutingProfile';
+import { LoadAwareRoutingProfileOptions } from './loadAwareRoutingProfileOptions';
+import { LoadAwareRoutingProfileOptionsOptionsInner } from './loadAwareRoutingProfileOptionsOptionsInner';
+import { LoadAwareRoutingProfileRules } from './loadAwareRoutingProfileRules';
+import { LoadAwareRoutingRules } from './loadAwareRoutingRules';
+import { LoadAwareRoutingWeights } from './loadAwareRoutingWeights';
+import { ManifestSnapshotRequest } from './manifestSnapshotRequest';
+import { ManifestSnapshotResponse } from './manifestSnapshotResponse';
 import { MasterSpec } from './masterSpec';
 import { MasterSpecSecurity } from './masterSpecSecurity';
 import { MasterSpecStorage } from './masterSpecStorage';
@@ -1172,6 +1230,7 @@ import { StringRulesCommon } from './stringRulesCommon';
 import { StringRulesOptions } from './stringRulesOptions';
 import { SubmissionError } from './submissionError';
 import { SubmissionErrorV2 } from './submissionErrorV2';
+import { SubmissionWarning } from './submissionWarning';
 import { SubmitWithAssetIds } from './submitWithAssetIds';
 import { SubmitWithTemplateId } from './submitWithTemplateId';
 import { SupersetDefaults } from './supersetDefaults';
@@ -1199,7 +1258,10 @@ import { SyncPodsBackwards200Response } from './syncPodsBackwards200Response';
 import { SyncPriority } from './syncPriority';
 import { SyncPriorityAllOf } from './syncPriorityAllOf';
 import { SyncRevisions207Response } from './syncRevisions207Response';
+import { SynchronizedStart } from './synchronizedStart';
 import { SystemInfo } from './systemInfo';
+import { TaskExitCodeRange } from './taskExitCodeRange';
+import { TaskRetry } from './taskRetry';
 import { TelemetryResponse } from './telemetryResponse';
 import { TelemetryResponseValuesInner } from './telemetryResponseValuesInner';
 import { TelemetryResponseValuesInnerGroupsInner } from './telemetryResponseValuesInnerGroupsInner';
@@ -1264,6 +1326,33 @@ import { UpdateSpec } from './updateSpec';
 import { UpdateSpecSpec } from './updateSpecSpec';
 import { UpdateSpecSpecAllOf } from './updateSpecSpecAllOf';
 import { UpdateWorkloadsSettingByKeyRequest } from './updateWorkloadsSettingByKeyRequest';
+import { Workflow } from './workflow';
+import { WorkflowComputeProfile } from './workflowComputeProfile';
+import { WorkflowCreationRequest } from './workflowCreationRequest';
+import { WorkflowFields } from './workflowFields';
+import { WorkflowGroupFields } from './workflowGroupFields';
+import { WorkflowGroupsInner } from './workflowGroupsInner';
+import { WorkflowGroupsInnerAllOf } from './workflowGroupsInnerAllOf';
+import { WorkflowPlacementProfile } from './workflowPlacementProfile';
+import { WorkflowProgressEntry } from './workflowProgressEntry';
+import { WorkflowProgressEntryStatus } from './workflowProgressEntryStatus';
+import { WorkflowProgressEntryType } from './workflowProgressEntryType';
+import { WorkflowProgressResponse } from './workflowProgressResponse';
+import { WorkflowProgressSyncRequest } from './workflowProgressSyncRequest';
+import { WorkflowProgressSyncResponse } from './workflowProgressSyncResponse';
+import { WorkflowProgressUpdateRequest } from './workflowProgressUpdateRequest';
+import { WorkflowS3Common } from './workflowS3Common';
+import { WorkflowS3Instance } from './workflowS3Instance';
+import { WorkflowS3StorageRef } from './workflowS3StorageRef';
+import { WorkflowS3StorageRefOutput } from './workflowS3StorageRefOutput';
+import { WorkflowSpec } from './workflowSpec';
+import { WorkflowSpecSpec } from './workflowSpecSpec';
+import { WorkflowSpecSpecAllOf } from './workflowSpecSpecAllOf';
+import { WorkflowStorageProfile } from './workflowStorageProfile';
+import { WorkflowStorageRefInput } from './workflowStorageRefInput';
+import { WorkflowStorageType } from './workflowStorageType';
+import { WorkflowTask } from './workflowTask';
+import { WorkflowTaskStorage } from './workflowTaskStorage';
 import { Workload } from './workload';
 import { WorkloadActionRecord } from './workloadActionRecord';
 import { WorkloadActionRecordInput } from './workloadActionRecordInput';
@@ -1308,6 +1397,7 @@ import { WorkloadSortFilterFields } from './workloadSortFilterFields';
 import { WorkloadSubmissionV2EnabledSetting } from './workloadSubmissionV2EnabledSetting';
 import { WorkloadSyncFields } from './workloadSyncFields';
 import { WorkloadSyncFieldsTopology } from './workloadSyncFieldsTopology';
+import { WorkloadSyncFieldsUpdateResult } from './workloadSyncFieldsUpdateResult';
 import { WorkloadTelemetryType } from './workloadTelemetryType';
 import { WorkloadTopology } from './workloadTopology';
 import { WorkloadTopologyActualPlacement } from './workloadTopologyActualPlacement';
@@ -1330,6 +1420,8 @@ import { WorkloadTypeStatusFields } from './workloadTypeStatusFields';
 import { WorkloadTypeUpdateFields } from './workloadTypeUpdateFields';
 import { WorkloadTypeUpdateFieldsAllOf } from './workloadTypeUpdateFieldsAllOf';
 import { WorkloadTypesForSync } from './workloadTypesForSync';
+import { WorkloadUpdateReport } from './workloadUpdateReport';
+import { WorkloadUpdateReportState } from './workloadUpdateReportState';
 import { WorkloadsExtendedResource } from './workloadsExtendedResource';
 import { WorkloadsSettingsGetResponse } from './workloadsSettingsGetResponse';
 import { WorkloadsSettingsKeyEnum } from './workloadsSettingsKeyEnum';
@@ -1393,6 +1485,8 @@ let enumsMap: {[index: string]: any} = {
         "InferencePodMetricType": InferencePodMetricType,
         "InferenceWorkloadMetricType": InferenceWorkloadMetricType,
         "InternalEnrichOrgUnitRankingRequest.OrgUnitTypeEnum": InternalEnrichOrgUnitRankingRequest.OrgUnitTypeEnum,
+        "LoadAwareRoutingModelServer": LoadAwareRoutingModelServer,
+        "LoadAwareRoutingProfile": LoadAwareRoutingProfile,
         "MatchExpressionOperator": MatchExpressionOperator,
         "MpiLauncherCreationPolicy": MpiLauncherCreationPolicy,
         "OrgType": OrgType,
@@ -1419,6 +1513,9 @@ let enumsMap: {[index: string]: any} = {
         "TolerationEffect": TolerationEffect,
         "TolerationOperator": TolerationOperator,
         "UidGidSource": UidGidSource,
+        "WorkflowProgressEntryStatus": WorkflowProgressEntryStatus,
+        "WorkflowProgressEntryType": WorkflowProgressEntryType,
+        "WorkflowStorageType": WorkflowStorageType,
         "WorkloadActionType": WorkloadActionType,
         "WorkloadDesiredPhase": WorkloadDesiredPhase,
         "WorkloadMetricType": WorkloadMetricType,
@@ -1426,6 +1523,7 @@ let enumsMap: {[index: string]: any} = {
         "WorkloadTelemetryType": WorkloadTelemetryType,
         "WorkloadType": WorkloadType,
         "WorkloadTypePreemptibility": WorkloadTypePreemptibility,
+        "WorkloadUpdateReportState": WorkloadUpdateReportState,
         "WorkloadsSettingsKeyEnum": WorkloadsSettingsKeyEnum,
 }
 
@@ -1449,6 +1547,7 @@ let typeMap: {[index: string]: any} = {
     "AIApplicationSyncResource": AIApplicationSyncResource,
     "AIApplicationSyncResponse": AIApplicationSyncResponse,
     "AIApplicationsForSync": AIApplicationsForSync,
+    "AcceleratorSelection": AcceleratorSelection,
     "ActionsSupport": ActionsSupport,
     "ActivationReplicasField": ActivationReplicasField,
     "AiApplicationEndpoint": AiApplicationEndpoint,
@@ -1608,7 +1707,6 @@ let typeMap: {[index: string]: any} = {
     "EmptyDirRules": EmptyDirRules,
     "EmptyDirsDefaults": EmptyDirsDefaults,
     "EmptyDirsRules": EmptyDirsRules,
-    "EnableHybridSubmissionSetting": EnableHybridSubmissionSetting,
     "EnablePoliciesSetting": EnablePoliciesSetting,
     "Endpoint": Endpoint,
     "EndpointSync": EndpointSync,
@@ -1637,7 +1735,6 @@ let typeMap: {[index: string]: any} = {
     "FieldsToClear": FieldsToClear,
     "GetApplicationSubmission": GetApplicationSubmission,
     "GetAvailablePrioritiesAndCategories200Response": GetAvailablePrioritiesAndCategories200Response,
-    "GetEnableHybridSubmission": GetEnableHybridSubmission,
     "GetEnablePolicies": GetEnablePolicies,
     "GetEnableSettingsValue": GetEnableSettingsValue,
     "GetGpuOverProvisioning": GetGpuOverProvisioning,
@@ -1736,6 +1833,17 @@ let typeMap: {[index: string]: any} = {
     "ListCategories200Response": ListCategories200Response,
     "ListPods200Response": ListPods200Response,
     "ListWorkloadTypes200Response": ListWorkloadTypes200Response,
+    "LoadAwareRouting": LoadAwareRouting,
+    "LoadAwareRoutingModelServerOptions": LoadAwareRoutingModelServerOptions,
+    "LoadAwareRoutingModelServerOptionsOptionsInner": LoadAwareRoutingModelServerOptionsOptionsInner,
+    "LoadAwareRoutingModelServerRules": LoadAwareRoutingModelServerRules,
+    "LoadAwareRoutingProfileOptions": LoadAwareRoutingProfileOptions,
+    "LoadAwareRoutingProfileOptionsOptionsInner": LoadAwareRoutingProfileOptionsOptionsInner,
+    "LoadAwareRoutingProfileRules": LoadAwareRoutingProfileRules,
+    "LoadAwareRoutingRules": LoadAwareRoutingRules,
+    "LoadAwareRoutingWeights": LoadAwareRoutingWeights,
+    "ManifestSnapshotRequest": ManifestSnapshotRequest,
+    "ManifestSnapshotResponse": ManifestSnapshotResponse,
     "MasterSpec": MasterSpec,
     "MasterSpecSecurity": MasterSpecSecurity,
     "MasterSpecStorage": MasterSpecStorage,
@@ -1872,6 +1980,7 @@ let typeMap: {[index: string]: any} = {
     "StringRulesOptions": StringRulesOptions,
     "SubmissionError": SubmissionError,
     "SubmissionErrorV2": SubmissionErrorV2,
+    "SubmissionWarning": SubmissionWarning,
     "SubmitWithAssetIds": SubmitWithAssetIds,
     "SubmitWithTemplateId": SubmitWithTemplateId,
     "SupersetDefaults": SupersetDefaults,
@@ -1899,7 +2008,10 @@ let typeMap: {[index: string]: any} = {
     "SyncPriority": SyncPriority,
     "SyncPriorityAllOf": SyncPriorityAllOf,
     "SyncRevisions207Response": SyncRevisions207Response,
+    "SynchronizedStart": SynchronizedStart,
     "SystemInfo": SystemInfo,
+    "TaskExitCodeRange": TaskExitCodeRange,
+    "TaskRetry": TaskRetry,
     "TelemetryResponse": TelemetryResponse,
     "TelemetryResponseValuesInner": TelemetryResponseValuesInner,
     "TelemetryResponseValuesInnerGroupsInner": TelemetryResponseValuesInnerGroupsInner,
@@ -1961,6 +2073,30 @@ let typeMap: {[index: string]: any} = {
     "UpdateSpecSpec": UpdateSpecSpec,
     "UpdateSpecSpecAllOf": UpdateSpecSpecAllOf,
     "UpdateWorkloadsSettingByKeyRequest": UpdateWorkloadsSettingByKeyRequest,
+    "Workflow": Workflow,
+    "WorkflowComputeProfile": WorkflowComputeProfile,
+    "WorkflowCreationRequest": WorkflowCreationRequest,
+    "WorkflowFields": WorkflowFields,
+    "WorkflowGroupFields": WorkflowGroupFields,
+    "WorkflowGroupsInner": WorkflowGroupsInner,
+    "WorkflowGroupsInnerAllOf": WorkflowGroupsInnerAllOf,
+    "WorkflowPlacementProfile": WorkflowPlacementProfile,
+    "WorkflowProgressEntry": WorkflowProgressEntry,
+    "WorkflowProgressResponse": WorkflowProgressResponse,
+    "WorkflowProgressSyncRequest": WorkflowProgressSyncRequest,
+    "WorkflowProgressSyncResponse": WorkflowProgressSyncResponse,
+    "WorkflowProgressUpdateRequest": WorkflowProgressUpdateRequest,
+    "WorkflowS3Common": WorkflowS3Common,
+    "WorkflowS3Instance": WorkflowS3Instance,
+    "WorkflowS3StorageRef": WorkflowS3StorageRef,
+    "WorkflowS3StorageRefOutput": WorkflowS3StorageRefOutput,
+    "WorkflowSpec": WorkflowSpec,
+    "WorkflowSpecSpec": WorkflowSpecSpec,
+    "WorkflowSpecSpecAllOf": WorkflowSpecSpecAllOf,
+    "WorkflowStorageProfile": WorkflowStorageProfile,
+    "WorkflowStorageRefInput": WorkflowStorageRefInput,
+    "WorkflowTask": WorkflowTask,
+    "WorkflowTaskStorage": WorkflowTaskStorage,
     "Workload": Workload,
     "WorkloadActionRecord": WorkloadActionRecord,
     "WorkloadActionRecordInput": WorkloadActionRecordInput,
@@ -2001,6 +2137,7 @@ let typeMap: {[index: string]: any} = {
     "WorkloadSubmissionV2EnabledSetting": WorkloadSubmissionV2EnabledSetting,
     "WorkloadSyncFields": WorkloadSyncFields,
     "WorkloadSyncFieldsTopology": WorkloadSyncFieldsTopology,
+    "WorkloadSyncFieldsUpdateResult": WorkloadSyncFieldsUpdateResult,
     "WorkloadTopology": WorkloadTopology,
     "WorkloadTopologyActualPlacement": WorkloadTopologyActualPlacement,
     "WorkloadTypeAdditionalCreateFields": WorkloadTypeAdditionalCreateFields,
@@ -2020,6 +2157,7 @@ let typeMap: {[index: string]: any} = {
     "WorkloadTypeUpdateFields": WorkloadTypeUpdateFields,
     "WorkloadTypeUpdateFieldsAllOf": WorkloadTypeUpdateFieldsAllOf,
     "WorkloadTypesForSync": WorkloadTypesForSync,
+    "WorkloadUpdateReport": WorkloadUpdateReport,
     "WorkloadsExtendedResource": WorkloadsExtendedResource,
     "WorkloadsSettingsGetResponse": WorkloadsSettingsGetResponse,
     "WorkloadsSyncInfo": WorkloadsSyncInfo,
