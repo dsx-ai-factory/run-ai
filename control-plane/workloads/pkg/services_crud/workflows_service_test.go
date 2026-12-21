@@ -419,7 +419,7 @@ var _ = Describe("workflows service validations", func() {
 		It("accepts stop through the workflow endpoint and delegates cancellation once", func() {
 			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			actionsBefore := countActions()
-			response := requestStop(ctx, id, `{"value":"stop"}`)
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
 			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
 			Expect(managerMock.runStateIds).To(Equal([]string{id}))
 			Expect(managerMock.runStateRequest.Value).To(Equal(workloads_mgr_api.RUNSTATE_SUSPEND))
@@ -431,16 +431,17 @@ var _ = Describe("workflows service validations", func() {
 			Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
 			Expect(managerMock.runStateIds).To(BeEmpty())
 		},
+			Entry("old stop action", `{"value":"stop"}`),
 			Entry("resume", `{"value":"resume"}`),
 			Entry("suspend", `{"value":"suspend"}`),
 			Entry("missing value", `{}`),
-			Entry("unknown field", `{"value":"stop","other":true}`),
+			Entry("unknown field", `{"value":"cancel","other":true}`),
 			Entry("malformed JSON", `{`),
 		)
 
 		It("does not stop an ordinary YAML workflow", func() {
 			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, true)
-			response := requestStop(ctx, id, `{"value":"stop"}`)
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
 			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
 			Expect(managerMock.runStateIds).To(BeEmpty())
 		})
@@ -448,7 +449,7 @@ var _ = Describe("workflows service validations", func() {
 		It("does not stop another tenant's workflow", func() {
 			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			otherCtx := testing.SetContext(fmt.Sprint(randoms.TenantId+1), testing.TestUser, nil)
-			response := requestStop(otherCtx, id, `{"value":"stop"}`)
+			response := requestStop(otherCtx, id, `{"value":"cancel"}`)
 			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
 			Expect(managerMock.runStateIds).To(BeEmpty())
 		})
@@ -457,7 +458,7 @@ var _ = Describe("workflows service validations", func() {
 			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			restrictedCtx := ctx
 			testing_crud.NewRandomsBasedAuthMockClient().With(testutils.NewRandomValues()).AllowedProjectsToContext(&restrictedCtx)
-			response := requestStop(restrictedCtx, id, `{"value":"stop"}`)
+			response := requestStop(restrictedCtx, id, `{"value":"cancel"}`)
 			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
 			Expect(managerMock.runStateIds).To(BeEmpty())
 		})
@@ -465,7 +466,7 @@ var _ = Describe("workflows service validations", func() {
 		DescribeTable("preserves manager errors", func(code int) {
 			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 			managerMock.runStateErr = workloads_mgr_api.NewError(int32(code), "stop rejected")
-			response := requestStop(ctx, id, `{"value":"stop"}`)
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
 			Expect(response.Code).To(Equal(code), response.Body.String())
 			Expect(response.Body.String()).To(ContainSubstring("stop rejected"))
 			Expect(managerMock.runStateIds).To(Equal([]string{id}))

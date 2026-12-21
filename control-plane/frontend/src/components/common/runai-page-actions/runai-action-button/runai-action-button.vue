@@ -26,6 +26,7 @@ const btnActionMap = {
   delete: { icon: "ph-fill ph-trash", label: "delete" },
   connect: { icon: "ph-fill ph-arrow-square-out", label: "connect" },
   stop: { icon: "ph-fill ph-stop", label: "stop" },
+  cancel: { icon: "ph-fill ph-stop", label: "cancel" },
   activate: { icon: "ph-fill ph-play", label: "activate" },
   run: { icon: "ph-fill ph-play", label: "run" },
   edit: { icon: "ph-fill ph-pencil-simple", label: "edit" },

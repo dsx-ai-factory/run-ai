@@ -2,6 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 type: string
-description: Stop terminates a workflow submitted through the workflows API. Resuming a stopped workflow is not supported.
+description: Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
 enum:
-  - stop
+  - cancel

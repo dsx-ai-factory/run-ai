@@ -316,7 +316,7 @@ import (
 
 func main() {
 	workloadId := "38400000-8cf0-11bd-b23e-10b96e4ef00d" // string | The  Universally Unique Identifier (UUID) of the workload.
-	workflowRunStateRequest := *openapiclient.NewWorkflowRunStateRequest(openapiclient.WorkflowRunState("stop")) // WorkflowRunStateRequest | 
+	workflowRunStateRequest := *openapiclient.NewWorkflowRunStateRequest(openapiclient.WorkflowRunState("cancel")) // WorkflowRunStateRequest | 
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)

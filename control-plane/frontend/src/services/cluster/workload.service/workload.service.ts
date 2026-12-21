@@ -313,7 +313,7 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
 async function stopWorkloadV2(workload: Workload): Promise<void> {
   try {
     if (workloadUtil.isNativeWorkflow(workload)) {
-      await workloadServiceApi.workflowsApi.setWorkflowRunState(workload.id, { value: WorkflowRunState.Stop });
+      await workloadServiceApi.workflowsApi.setWorkflowRunState(workload.id, { value: WorkflowRunState.Cancel });
       return;
     }
     if (workload.sourceApi === SourceApi.WorkloadsV2) {

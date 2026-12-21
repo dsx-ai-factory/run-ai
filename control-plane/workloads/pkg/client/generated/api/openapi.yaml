@@ -7692,8 +7692,8 @@ paths:
         action: create
   /api/v1/workflows/{workloadId}/runState:
     patch:
-      description: "Stop a workflow submitted through the workflows API, including\
-        \ while it is Creating. Stopping terminates its tasks and preserves workflow\
+      description: "Cancel a workflow submitted through the workflows API, including\
+        \ while it is Creating. Canceling terminates its tasks and preserves workflow\
         \ history. Resume is not supported."
       operationId: set_workflow_run_state
       parameters:
@@ -73027,14 +73027,14 @@ components:
         name: my-workload-name
         projectId: "1"
     WorkflowRunState:
-      description: Stop terminates a workflow submitted through the workflows API.
-        Resuming a stopped workflow is not supported.
+      description: Cancel terminates a workflow submitted through the workflows API.
+        Resuming a canceled workflow is not supported.
       enum:
-      - stop
+      - cancel
       type: string
     WorkflowRunStateRequest:
       example:
-        value: stop
+        value: cancel
       properties:
         value:
           $ref: '#/components/schemas/WorkflowRunState'

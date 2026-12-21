@@ -62,7 +62,7 @@ describe("workload.service", () => {
         kubernetesRef: { group: "argoproj.io" },
         additionalFields: { nativeWorkflow: true },
       });
-      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id", { value: WorkflowRunState.Stop });
+      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id", { value: WorkflowRunState.Cancel });
       expect(generic).not.toHaveBeenCalled();
     });
 
@@ -98,7 +98,7 @@ describe("workload.service", () => {
         succeeded: ["workload-id", "yaml-id"],
         failed: [],
       });
-      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id", { value: WorkflowRunState.Stop });
+      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id", { value: WorkflowRunState.Cancel });
       expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["yaml-id"], action: "suspend" });
     });
 

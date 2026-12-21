@@ -24,22 +24,22 @@ var dummyWorkflowRunState = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkflowRunState : Stop terminates a workflow submitted through the workflows API. Resuming a stopped workflow is not supported.
+// WorkflowRunState : Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
 type WorkflowRunState string
 
 // List of WorkflowRunState
 const (
-	WORKFLOWRUNSTATE_STOP WorkflowRunState = "stop"
+	WORKFLOWRUNSTATE_CANCEL WorkflowRunState = "cancel"
 )
 
 // AllowedWorkflowRunStateEnumValues is all the allowed values of WorkflowRunState enum
 var AllowedWorkflowRunStateEnumValues = []WorkflowRunState{
-	"stop",
+	"cancel",
 }
 
 // validWorkflowRunStateEnumValue provides a map of WorkflowRunStates for fast verification of use input
 var validWorkflowRunStateEnumValues = map[WorkflowRunState]struct{}{
-	"stop": {},
+	"cancel": {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

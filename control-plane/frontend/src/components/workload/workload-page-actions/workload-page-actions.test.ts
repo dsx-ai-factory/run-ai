@@ -67,6 +67,7 @@ describe("workflow cancel actions", () => {
     expect(tooltip.props("tooltipText")).toBe("Workflows cannot be resumed after cancellation.");
     const stop = wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]');
     expect(stop.props("disable")).toBe(false);
+    expect(stop.props("btnAction")).toBe("cancel");
     stop.vm.$emit("click");
     expect(wrapper.emitted("action")).toEqual([["stop"]]);
   });
@@ -84,6 +85,7 @@ describe("workflow cancel actions", () => {
 
   it("allows Run for a YAML-submitted Argo workflow", () => {
     const wrapper = renderActions([{ ...workflow, phase: Phase.Stopped, additionalFields: {} }]);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("btnAction")).toBe("stop");
     expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="activate-workload-btn"]').props("disable")).toBe(
       false,
     );

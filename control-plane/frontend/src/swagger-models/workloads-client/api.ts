@@ -24093,13 +24093,13 @@ export interface WorkflowProgressUpdateRequest {
     'entries': Array<WorkflowProgressEntry>;
 }
 /**
- * Stop terminates a workflow submitted through the workflows API. Resuming a stopped workflow is not supported.
+ * Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
  * @export
  * @enum {string}
  */
 
 export const WorkflowRunState = {
-    Stop: 'stop'
+    Cancel: 'cancel'
 } as const;
 
 export type WorkflowRunState = typeof WorkflowRunState[keyof typeof WorkflowRunState];
@@ -35776,7 +35776,7 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
          * @summary Set the run state of a workflow.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowRunStateRequest} workflowRunStateRequest 
@@ -35960,7 +35960,7 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
          * @summary Set the run state of a workflow.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowRunStateRequest} workflowRunStateRequest 
@@ -36047,7 +36047,7 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(axios, basePath));
         },
         /**
-         * Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
          * @summary Set the run state of a workflow.
          * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
          * @param {WorkflowRunStateRequest} workflowRunStateRequest 
@@ -36139,7 +36139,7 @@ export class WorkflowsApi extends BaseAPI {
     }
 
     /**
-     * Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+     * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
      * @summary Set the run state of a workflow.
      * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
      * @param {WorkflowRunStateRequest} workflowRunStateRequest 

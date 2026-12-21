@@ -344,8 +344,8 @@ func getWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, erro
 }
 
 func setWorkflowRunState(ctx context.Context, workloadId string, request api.WorkflowRunStateRequest) (api.ImplResponse, error) {
-	if request.Value != api.WORKFLOWRUNSTATE_STOP {
-		return api.Response(http.StatusBadRequest, api.NewValidationError("only stop is supported for workflows")), nil
+	if request.Value != api.WORKFLOWRUNSTATE_CANCEL {
+		return api.Response(http.StatusBadRequest, api.NewValidationError("only cancel is supported for workflows")), nil
 	}
 	if _, getErr := getWorkflowSnapshot(ctx, workloadId); getErr != nil {
 		return api.Response(int(getErr.Code), getErr), nil
@@ -354,7 +354,7 @@ func setWorkflowRunState(ctx context.Context, workloadId string, request api.Wor
 	if stopErr != nil {
 		return api.Response(int(stopErr.Code), stopErr), nil
 	}
-	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow stop request accepted."}), nil
+	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow cancellation request accepted."}), nil
 }
 
 func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {

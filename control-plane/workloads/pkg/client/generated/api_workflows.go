@@ -90,7 +90,7 @@ type WorkflowsAPI interface {
 	/*
 		SetWorkflowRunState Set the run state of a workflow.
 
-		Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+		Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@param workloadId The  Universally Unique Identifier (UUID) of the workload.
@@ -816,7 +816,7 @@ func (r ApiSetWorkflowRunStateRequest) Execute() (*HttpResponse, *http.Response,
 /*
 SetWorkflowRunState Set the run state of a workflow.
 
-Stop a workflow submitted through the workflows API, including while it is Creating. Stopping terminates its tasks and preserves workflow history. Resume is not supported.
+Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param workloadId The  Universally Unique Identifier (UUID) of the workload.
