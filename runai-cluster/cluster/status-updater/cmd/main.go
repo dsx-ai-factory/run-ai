@@ -97,13 +97,8 @@ func main() {
 		setupLog.Error(err, "unable to create kubernetes client")
 		os.Exit(1)
 	}
-	// Claims and templates are read through the manager's cache, instead of an API request for each pod lookup.
-	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
-	// ResourceSlices are read through the same cache, for the GPU memory of nodes without GFD labels.
-	draResolver := struct {
-		*dra.DRAParser
-		*dra.NodeGpuInventoryReader
-	}{draParser, dra.NewNodeGpuInventoryReader(mgr.GetClient())}
+	// Claims, templates, and ResourceSlices are read through the manager's cache, instead of an API request for each lookup.
+	draResolver := dra.NewDRAParser(mgr.GetClient(), kubeClient)
 
 	if err = (&controllers.PodReconciler{
 		Client:          mgr.GetClient(),

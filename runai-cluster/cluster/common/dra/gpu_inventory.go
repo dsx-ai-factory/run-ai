@@ -7,6 +7,7 @@ package dra
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -15,10 +16,12 @@ import (
 	"strings"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/dynamic-resource-allocation/resourceclaim"
 	"k8s.io/utils/ptr"
 )
 
@@ -35,9 +38,13 @@ const (
 // writes nvidia.com/gpu.product (k8s-device-plugin internal/lm/resource.go).
 var gfdProductUnsafeChars = regexp.MustCompile(`[^A-Za-z0-9-_. ]`)
 
-// NodeGpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
+// celProductNameRegex extracts the productName literal from a DRA CEL selector such as:
+// device.attributes['gpu.nvidia.com'].productName == 'NVIDIA H100 80GB HBM3'
+var celProductNameRegex = regexp.MustCompile(`device\.attributes\[['"]gpu\.nvidia\.com['"]\]\.productName\s*==\s*(?:'([^']+)'|"([^"]+)")`)
+
+// GpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
 // the way GFD derives the nvidia.com/gpu.count, gpu.product and gpu.memory node labels.
-type NodeGpuInventory struct {
+type GpuInventory struct {
 	// Count is the number of full GPUs of this GPU model, always greater than zero.
 	Count int32
 	// Product is the GPU model in GFD's gpu.product label format, for example "Tesla-T4". Empty
@@ -50,7 +57,7 @@ type NodeGpuInventory struct {
 // GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
 // name order, so the same node gives the same list every time. It is empty when the node has no
 // full GPU or DRA is not served.
-func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
+func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]GpuInventory, error) {
 	resourceSlices, err := r.listResourceSlices(ctx, nodeName)
 	if err != nil {
 		return nil, err
@@ -62,8 +69,164 @@ func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([
 	}
 
 	inventories := slices.Collect(maps.Values(models))
-	slices.SortFunc(inventories, func(a, b NodeGpuInventory) int { return strings.Compare(a.Product, b.Product) })
+	slices.SortFunc(inventories, func(a, b GpuInventory) int { return strings.Compare(a.Product, b.Product) })
 	return inventories, nil
+}
+
+// GetAllocatedGpuResourceClaims returns the NVIDIA GPU inventory allocated to the pod through its DRA
+// ResourceClaims, one entry per GPU model in product name order.
+func (r *DRAParser) GetAllocatedGpuResourceClaims(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
+	if len(pod.Spec.ResourceClaims) == 0 {
+		return nil, nil
+	}
+
+	allocatedDevices, err := r.getAllocatedDevices(ctx, pod)
+	if err != nil {
+		return nil, err
+	}
+	if len(allocatedDevices) == 0 {
+		return nil, nil
+	}
+
+	resourceSlices, err := r.listResourceSlices(ctx, pod.Spec.NodeName)
+	if err != nil {
+		return nil, err
+	}
+
+	models := parseAllocatedResourceSlices(resourceSlices, allocatedDevices)
+	inventories := slices.Collect(maps.Values(models))
+	return inventories, nil
+}
+
+// GetRequestedGpuResourceClaims returns the NVIDIA GPU inventory requested by a pod through its DRA
+// ResourceClaims and ResourceClaimTemplates (including pending/unscheduled pods). Product is extracted
+// from CEL selectors when specified (e.g. device.attributes['gpu.nvidia.com'].productName == '...').
+func (r *DRAParser) GetRequestedGpuResourceClaims(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
+	if len(pod.Spec.ResourceClaims) == 0 {
+		return nil, nil
+	}
+
+	models := map[string]GpuInventory{}
+	countedClaims := map[string]bool{}
+	for _, claimRef := range pod.Spec.ResourceClaims {
+		claimKey, claimSpec, err := r.fetchPodClaimSpec(ctx, pod, claimRef)
+		if err != nil {
+			return nil, err
+		}
+		if claimSpec == nil || countedClaims[claimKey] {
+			continue
+		}
+
+		countedClaims[claimKey] = true
+		for _, request := range claimSpec.Devices.Requests {
+			if !isNvidiaGpuExactCountRequest(request) {
+				continue
+			}
+
+			product := extractProductNameFromSelectors(request.Exactly.Selectors)
+			inventory := models[product]
+			inventory.Product = product
+			inventory.Count += int32(request.Exactly.Count)
+			models[product] = inventory
+		}
+	}
+	
+	return slices.Collect(maps.Values(models)), nil
+}
+
+func isNvidiaGpuExactCountRequest(request resourcev1.DeviceRequest) bool {
+	exact := request.Exactly
+	if exact == nil || exact.DeviceClassName != nvidiaGpuDeviceClassName || exact.Count <= 0 {
+		return false
+	}
+	return exact.AllocationMode == "" || exact.AllocationMode == resourcev1.DeviceAllocationModeExactCount
+}
+
+func extractProductNameFromSelectors(selectors []resourcev1.DeviceSelector) string {
+	for _, selector := range selectors {
+		if selector.CEL == nil {
+			continue
+		}
+		if matches := celProductNameRegex.FindStringSubmatch(selector.CEL.Expression); len(matches) == 3 {
+			raw := matches[1]
+			if raw == "" {
+				raw = matches[2]
+			}
+			return sanitizeProductName(raw)
+		}
+	}
+	return ""
+}
+
+func parseAllocatedResourceSlices(resourceSlices []resourcev1.ResourceSlice, allocatedDevices map[deviceKey]struct{}) map[string]GpuInventory {
+	models := map[string]GpuInventory{}
+	for _, slice := range currentPoolSlices(resourceSlices) {
+		for _, device := range slice.Spec.Devices {
+			if _, ok := allocatedDevices[deviceKey{pool: slice.Spec.Pool.Name, device: device.Name}]; !ok || !isGpu(device) {
+				continue
+			}
+
+			deviceName := stringAttribute(device, productNameAttribute)
+			inventory := models[deviceName]
+			inventory.Product = sanitizeProductName(deviceName)
+			inventory.Count++
+			if memory := memoryBytes(device); memory != nil {
+				if inventory.MemoryBytes == nil {
+					inventory.MemoryBytes = ptr.To(*memory)
+				} else {
+					*inventory.MemoryBytes += *memory
+				}
+			}
+			models[deviceName] = inventory
+		}
+	}
+	return models
+}
+
+type deviceKey struct {
+	pool   string
+	device string
+}
+
+func (r *DRAParser) getAllocatedDevices(ctx context.Context, pod *corev1.Pod) (map[deviceKey]struct{}, error) {
+	allocatedDevices := map[deviceKey]struct{}{}
+	seenClaims := map[string]bool{}
+
+	for _, claimRef := range pod.Spec.ResourceClaims {
+		claimName, mustCheckOwner, err := resourceclaim.Name(pod, &claimRef)
+		if errors.Is(err, resourceclaim.ErrClaimNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if claimName == nil || seenClaims[*claimName] {
+			continue
+		}
+
+		seenClaims[*claimName] = true
+		claim, err := r.draClient.ResourceClaims(pod.Namespace).Get(ctx, *claimName, metav1.GetOptions{})
+		if err != nil {
+			return nil, claimReadError(pod, "ResourceClaim", *claimName, err)
+		}
+		if mustCheckOwner {
+			if err := claimIsForPod(pod, claim); err != nil {
+				return nil, err
+			}
+		}
+		if claim.Status.Allocation == nil {
+			continue
+		}
+
+		for _, result := range claim.Status.Allocation.Devices.Results {
+			if result.Driver != nvidiaGpuDeviceClassName {
+				continue
+			}
+			allocatedDevices[deviceKey{pool: result.Pool, device: result.Device}] = struct{}{}
+		}
+	}
+
+	return allocatedDevices, nil
 }
 
 func (r *DRAParser) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
@@ -93,12 +256,12 @@ func (r *DRAParser) listResourceSlices(ctx context.Context, nodeName string) ([]
 	}
 }
 
-func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
+func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]GpuInventory {
 	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
 		return inventories
 	}
-	return map[string]NodeGpuInventory{}
+	return map[string]GpuInventory{}
 }
 
 func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
@@ -145,8 +308,8 @@ func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []strin
 	return incomplete
 }
 
-func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
-	nodes := map[string]map[string]NodeGpuInventory{}
+func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]GpuInventory {
+	nodes := map[string]map[string]GpuInventory{}
 
 	for _, slice := range currentPoolSlices(slices) {
 		for _, device := range slice.Spec.Devices {
@@ -156,7 +319,7 @@ func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) ma
 			}
 
 			if nodes[nodeName] == nil {
-				nodes[nodeName] = map[string]NodeGpuInventory{}
+				nodes[nodeName] = map[string]GpuInventory{}
 			}
 			deviceName := stringAttribute(device, productNameAttribute)
 			inventory := nodes[nodeName][deviceName]
@@ -223,19 +386,6 @@ func deviceNodeName(slice resourcev1.ResourceSlice, device resourcev1.Device) (s
 	return "", false
 }
 
-func isGpu(device resourcev1.Device) bool {
-	return stringAttribute(device, typeAttribute) == nvidiaDeviceTypeGpu
-}
-
-func stringAttribute(device resourcev1.Device, name resourcev1.QualifiedName) string {
-	for _, key := range []resourcev1.QualifiedName{name, qualified(name)} {
-		if attribute, found := device.Attributes[key]; found && attribute.StringValue != nil {
-			return *attribute.StringValue
-		}
-	}
-	return ""
-}
-
 // memoryBytes returns nil when the memory is missing or not positive, so a node still reports its
 // GPU count and product without it.
 func memoryBytes(device resourcev1.Device) *int64 {
@@ -247,6 +397,19 @@ func memoryBytes(device resourcev1.Device) *int64 {
 		}
 	}
 	return nil
+}
+
+func isGpu(device resourcev1.Device) bool {
+	return stringAttribute(device, typeAttribute) == nvidiaDeviceTypeGpu
+}
+
+func stringAttribute(device resourcev1.Device, name resourcev1.QualifiedName) string {
+	for _, key := range []resourcev1.QualifiedName{name, qualified(name)} {
+		if attribute, found := device.Attributes[key]; found && attribute.StringValue != nil {
+			return *attribute.StringValue
+		}
+	}
+	return ""
 }
 
 func qualified(name resourcev1.QualifiedName) resourcev1.QualifiedName {

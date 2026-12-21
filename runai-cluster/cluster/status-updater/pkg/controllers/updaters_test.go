@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/status-updater/pkg/controllers/patcher"
 )
 
@@ -50,6 +51,22 @@ func (s *updatePodStubResolver) ResolvePodRequestedGpuCount(_ context.Context, _
 		return 0, errors.New("claim is not readable yet")
 	}
 	return s.gpus, nil
+}
+
+func (s *updatePodStubResolver) GetNodeGpuInventory(_ context.Context, _ string) ([]dra.GpuInventory, error) {
+	return nil, nil
+}
+
+func (s *updatePodStubResolver) GetAllocatedGpuResourceClaims(_ context.Context, _ *v1.Pod) ([]dra.GpuInventory, error) {
+	return nil, nil
+}
+
+func (s *updatePodStubResolver) GetRequestedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
+	if err != nil || count <= 0 {
+		return nil, err
+	}
+	return []dra.GpuInventory{{Count: int32(count)}}, nil
 }
 
 // newUpdatePodTestClient returns a client holding a DRA pod of the given phase, with the given saved annotations, and

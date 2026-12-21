@@ -57,6 +57,22 @@ func (s *stubDRAResolver) ResolvePodRequestedGpuCount(_ context.Context, _ *v1.P
 	return s.gpus, nil
 }
 
+func (s *stubDRAResolver) GetNodeGpuInventory(_ context.Context, _ string) ([]dra.GpuInventory, error) {
+	return nil, nil
+}
+
+func (s *stubDRAResolver) GetAllocatedGpuResourceClaims(_ context.Context, _ *v1.Pod) ([]dra.GpuInventory, error) {
+	return nil, nil
+}
+
+func (s *stubDRAResolver) GetRequestedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
+	if err != nil || count <= 0 {
+		return nil, err
+	}
+	return []dra.GpuInventory{{Count: int32(count)}}, nil
+}
+
 func draTestClaimRef(name string) v1.PodResourceClaim {
 	claimName := name
 	return v1.PodResourceClaim{Name: name, ResourceClaimName: &claimName}
