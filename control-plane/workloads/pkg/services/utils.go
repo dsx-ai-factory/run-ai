@@ -8,6 +8,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -29,6 +30,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -229,6 +231,10 @@ func getClusterConfiguration(ctx context.Context, clusterId string) *checker.Clu
 // WorkloadModelToApi converts a workload view row to the API model. clusterConfig is the configuration of the
 // workload's cluster (see getClusterConfiguration); callers converting many workloads fetch it once per cluster.
 func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clusterConfig *checker.ClusterConfiguration) api.Workload {
+	nativeWorkflow, originErr := dao_crud.DbIsNativeWorkflow(ctx, &workload)
+	if originErr != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to determine workflow origin for %s: %s", workload.ID, originErr.Message)
+	}
 	actionsSupport := api.ActionsSupport{
 		Delete:  workload.SupportDelete,
 		Suspend: workload.SupportSuspend,
@@ -236,7 +242,7 @@ func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 
 	if workload.SourceApi != nil && *workload.SourceApi == api.SOURCEAPI_WORKLOADS_V2 {
 		actionsSupport.Delete = true
-		if !actionsSupport.Suspend && services_utils.CanCancelWorkflow(ctx, &workload) {
+		if !actionsSupport.Suspend && services_utils.CanCancelWorkflow(ctx, &workload, nativeWorkflow) {
 			actionsSupport.Suspend = true
 		}
 	}
@@ -335,6 +341,13 @@ func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 		NodeAffinities:          convutils.ConvertSliceTypes(workload.NodeAffinities, workloadNodeAffinityModelToApi),
 		KubernetesRef:           buildKubernetesRef(workload.K8sObjectGroup, workload.K8sObjectVersion),
 		// NOTE to dev: if you add fields here, remember to add them in "WorkloadModelToWorkloadDetailedApi" as well!
+	}
+	if workload.Type == "Workflow" {
+		apiWorkload.AdditionalFields = maps.Clone(apiWorkload.AdditionalFields)
+		if apiWorkload.AdditionalFields == nil {
+			apiWorkload.AdditionalFields = make(map[string]interface{})
+		}
+		apiWorkload.AdditionalFields["nativeWorkflow"] = nativeWorkflow
 	}
 	if workload.ApplicationId != nil && workload.ApplicationName != nil {
 		apiWorkload.AiApplicationId = *workload.ApplicationId

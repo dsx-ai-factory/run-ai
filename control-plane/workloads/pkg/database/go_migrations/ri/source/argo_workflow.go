@@ -12,6 +12,8 @@ import (
 	"k8s.io/utils/ptr"
 )
 
+const argoWorkflowTrue = "true"
+
 func GetArgoWorkflowRIConfiguration() KartaConfiguration {
 	return KartaConfiguration{
 		Category:       "Deploy",
@@ -24,6 +26,9 @@ func GetArgoWorkflowRIConfiguration() KartaConfiguration {
 }
 
 func BuildArgoWorkflowV1alpha1() models.Karta {
+	const suspendPath = ".spec.suspend"
+	const resumeValue = "false"
+
 	return models.Karta{
 		Spec: kartav1alpha1.KartaSpec{
 			StructureDefinition: kartav1alpha1.StructureDefinition{
@@ -35,6 +40,10 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 						Kind:    "Workflow",
 					},
 					StatusDefinition: buildArgoWorkflowStatusDefinition(),
+					SuspendDefinition: &kartav1alpha1.SuspendDefinition{
+						SuspendActions: []kartav1alpha1.SuspendAction{{Path: suspendPath, Value: argoWorkflowTrue}},
+						ResumeActions:  []kartav1alpha1.SuspendAction{{Path: suspendPath, Value: resumeValue}},
+					},
 					SpecDefinition: &kartav1alpha1.SpecDefinition{
 						FragmentedPodSpecDefinition: &kartav1alpha1.FragmentedPodSpecDefinition{
 							PodAffinityPath:   ptr.To(".spec.affinity.podAffinity"),
@@ -77,7 +86,9 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 }
 
 func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
-	const expressionTrue = "true"
+	const notCanceled = `(.metadata.labels["run.ai/converted-from-native"] != "true" or (.spec.shutdown // "") == "")`
+	const canceled = `(.metadata.labels["run.ai/converted-from-native"] == "true" and (.spec.shutdown // "") != "")`
+	const terminal = `(.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`
 
 	return &kartav1alpha1.StatusDefinition{
 		PhaseDefinition: &kartav1alpha1.PhaseDefinition{
@@ -91,32 +102,32 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(.spec.shutdown // "") == "" and .status.phase == "Running"`,
-					ExpectedResult: expressionTrue,
+					Expression:     notCanceled + ` and (.spec.suspend // false) == false and .status.phase == "Running"`,
+					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
 			Completed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(.spec.shutdown // "") == "" and .status.phase == "Succeeded"`,
-					ExpectedResult: expressionTrue,
+					Expression:     notCanceled + ` and .status.phase == "Succeeded"`,
+					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
 			Failed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(.spec.shutdown // "") == "" and (.status.phase == "Failed" or .status.phase == "Error")`,
-					ExpectedResult: expressionTrue,
+					Expression:     notCanceled + ` and (.status.phase == "Failed" or .status.phase == "Error")`,
+					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
 			Suspending: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(.spec.shutdown // "") != "" and (.status.phase != "Succeeded" and .status.phase != "Failed" and .status.phase != "Error")`,
-					ExpectedResult: expressionTrue,
+					Expression:     canceled + ` and (` + terminal + ` | not)`,
+					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
 			Suspended: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(.spec.shutdown // "") != "" and (.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`,
-					ExpectedResult: expressionTrue,
+					Expression:     `(` + canceled + ` and ` + terminal + `) or (` + notCanceled + ` and .spec.suspend == true and (` + terminal + ` | not))`,
+					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
 		},

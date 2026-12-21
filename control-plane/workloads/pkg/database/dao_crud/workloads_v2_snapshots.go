@@ -15,6 +15,7 @@ import (
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -182,4 +183,20 @@ func DeleteWorkloadV2SnapshotsOfTenantId(ctx context.Context, tenantId string) e
 		return fmt.Errorf("failed to delete V2 workload snapshots in tenant %s: %w", tenantId, err)
 	}
 	return nil
+}
+
+// DbIsNativeWorkflow distinguishes dedicated API submissions from YAML and manifest snapshots.
+func DbIsNativeWorkflow(ctx context.Context, workload *models.WorkloadView) (bool, *api.Error) {
+	if workload.SourceApi == nil || *workload.SourceApi != api.SOURCEAPI_WORKLOADS_V2 ||
+		workload.Type != "Workflow" || workload.K8sObjectGroup == nil || *workload.K8sObjectGroup != "argoproj.io" {
+		return false, nil
+	}
+	var native bool
+	err := runaidb.DB().WithContext(ctx).Raw(`SELECT EXISTS (
+		SELECT 1 FROM workloads_v2_snapshots WHERE tenant_id = ? AND id = ? AND snapshot_kind = ?
+	)`, workload.TenantID, workload.ID, models_crud.SnapshotKindWorkflowSpec).Row().Scan(&native)
+	if err != nil {
+		return false, api.NewError(http.StatusServiceUnavailable, "failed to determine workflow submission origin", err)
+	}
+	return native, nil
 }

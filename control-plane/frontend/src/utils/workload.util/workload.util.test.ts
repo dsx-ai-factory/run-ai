@@ -44,6 +44,7 @@ describe("workload.util", () => {
       ...workspaceWorkload,
       type,
       phase,
+      additionalFields: { nativeWorkflow: type === EExternalWorkloadType.Workflow },
       kubernetesRef: { group: type === EExternalWorkloadType.Workflow ? "argoproj.io" : "batch", version: "v1" },
     });
 
@@ -72,6 +73,14 @@ describe("workload.util", () => {
       expect(workloadUtil.isWorkflow(workflow)).toBe(false);
       expect(workloadUtil.isWorkloadStoppable(workflow)).toBe(false);
       expect(workloadUtil.isWorkloadResumable({ ...workflow, phase: Phase.Stopped })).toBe(true);
+    });
+
+    it("allows a YAML Workflow to resume and does not allow Stop while Creating", () => {
+      const yaml = { ...makeWorkload(EExternalWorkloadType.Workflow, Phase.Creating), additionalFields: {} };
+      expect(workloadUtil.isWorkflow(yaml)).toBe(true);
+      expect(workloadUtil.isNativeWorkflow(yaml)).toBe(false);
+      expect(workloadUtil.isWorkloadStoppable(yaml)).toBe(false);
+      expect(workloadUtil.isWorkloadResumable({ ...yaml, phase: Phase.Stopped })).toBe(true);
     });
 
     it("does not classify Workflow without a Kubernetes reference as Argo", () => {

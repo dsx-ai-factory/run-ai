@@ -312,6 +312,8 @@ var _ = Describe("ChangeDesiredStates — V2 proxy routing", func() {
 				"type": "Workflow", "k8s_object_group": "argoproj.io", "phase": api.PHASE_CREATING,
 			})
 			Expect(err).To(BeNil())
+			_, err = runaidb.DB().Exec(`INSERT INTO workloads_v2_snapshots (id, tenant_id, cluster_id, project_id, workload_type, name, created_at, updated_at, created_by, updated_by, spec, snapshot_kind) VALUES (?, ?, ?, ?, 'Workflow', 'native-workflow', now(), now(), 'user', 'user', '{}'::jsonb, 'workflow_spec')`, id, randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr)
+			Expect(err).To(BeNil())
 			response, apiErr := ChangeDesiredStates(ctx, []string{id}, api.WORKLOADDESIREDPHASE_STOPPED)
 			Expect(apiErr).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusAccepted))

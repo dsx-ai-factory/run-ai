@@ -32,6 +32,7 @@ var _ = Describe("managed workflow cancellation before the first pod", func() {
 			"status":   map[string]interface{}{"phase": "Running"},
 		}}
 		wf.SetUID("workflow-before-first-pod")
+		wf.SetLabels(map[string]string{commonconstants.ConvertedFromNativeLabel: "true"})
 		wf.SetOwnerReferences([]metav1.OwnerReference{wlrOwnerRefWithUID(testWlrName, testWlrUID)})
 		runner := pytorchRunner(testNamespace)
 		runner.Spec.Template = runnerTemplate(testJobName, gvk.GroupVersion().String(), gvk.Kind, nil)
@@ -42,7 +43,7 @@ var _ = Describe("managed workflow cancellation before the first pod", func() {
 		ew := onlyExternalWorkloadIn(ctx, c)
 		Expect(ew.Spec.OriginalWorkloadUID).To(Equal(wf.GetUID()))
 		Expect(ew.Labels).To(HaveKeyWithValue(commonconstants.WorkloadRunnerNameLabel, testWlrName))
-		Expect(ew.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWRunningPhase))
+		Expect(ew.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWCreatingPhase))
 
 		Expect(unstructured.SetNestedField(wf.Object, "Terminate", "spec", "shutdown")).To(Succeed())
 		Expect(unstructured.SetNestedField(wf.Object, "Failed", "status", "phase")).To(Succeed())
@@ -52,6 +53,7 @@ var _ = Describe("managed workflow cancellation before the first pod", func() {
 		updated := onlyExternalWorkloadIn(ctx, c)
 		Expect(updated.Name).To(Equal(ew.Name))
 		Expect(updated.Status.ObservedStatus.K8sStatus).To(Equal("Failed"))
+		Expect(updated.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWStoppedPhase))
 		Expect(updated.Labels).To(HaveKeyWithValue(commonconstants.WorkloadRunnerNameLabel, testWlrName))
 		pods := &unstructured.UnstructuredList{}
 		pods.SetGroupVersionKind(schema.GroupVersionKind{Version: "v1", Kind: "PodList"})

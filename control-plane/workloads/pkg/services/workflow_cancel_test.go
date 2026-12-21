@@ -6,48 +6,56 @@
 package services
 
 import (
-	"testing"
-
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	testingutils "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/google/uuid"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	"strconv"
+	"time"
 )
 
-func TestWorkflowCancelCapabilities(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		version    string
-		config     *checker.ClusterConfiguration
-		wantCreate bool
-		wantAction bool
-	}{
-		{"current cluster", "3.0.0", &checker.ClusterConfiguration{}, true, true},
-		{"minimum version", "2.26.0", &checker.ClusterConfiguration{}, true, true},
-		{"old cluster", "2.25.0", &checker.ClusterConfiguration{}, false, false},
-		{"missing cluster configuration", "3.0.0", nil, true, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			clusterID := uuid.New()
-			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(clusterID.String(),
-				testingutils.BuildDisplayedCluster(clusterID.String(), tc.version, nil)))
-			checker.InitClusterCapabilitiesChecker("", testingutils.GetDefaultClustersCacheConfig(), "")
-			ctx := testingutils.SetContext(testingutils.TestTenant, testingutils.TestUser, []string{})
-			service := &WorkloadsService{}
-			if got := service.isSuspendSupported(ctx, 1, "Workflow", "argoproj.io", "v1alpha1", clusterID.String()); got != tc.wantCreate {
-				t.Errorf("submission suspend support = %v, want %v", got, tc.wantCreate)
-			}
-			existing := models.WorkloadView{
-				ID: uuid.New(), Type: "Workflow", K8sObjectGroup: convutils.Ref("argoproj.io"), K8sObjectVersion: convutils.Ref("v1alpha1"),
-				ClusterID: clusterID, SourceApi: convutils.Ref(api.SOURCEAPI_WORKLOADS_V2), SupportSuspend: false,
-			}
-			response := WorkloadModelToApi(ctx, existing, tc.config)
-			if response.ActionsSupport.Suspend != tc.wantAction {
-				t.Errorf("existing workflow suspend action = %v, want %v", response.ActionsSupport.Suspend, tc.wantAction)
-			}
+var _ = Describe("native workflow cancellation capabilities", func() {
+	DescribeTable("uses native submission provenance for cancellation and UI capabilities", func(native bool, version string, supportSuspend, wantCancel bool) {
+		clusterID := uuid.New()
+		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(clusterID.String(), testingutils.BuildDisplayedCluster(clusterID.String(), version, nil)))
+		checker.InitClusterCapabilitiesChecker("", testingutils.GetDefaultClustersCacheConfig(), "")
+		tenantID := uint(456)
+		ctx := testingutils.SetContext(strconv.Itoa(int(tenantID)), testingutils.TestUser, nil)
+		w := models.WorkloadView{ID: uuid.New(), TenantID: tenantID, Type: "Workflow", K8sObjectGroup: convutils.Ref("argoproj.io"), ClusterID: clusterID, SourceApi: convutils.Ref(api.SOURCEAPI_WORKLOADS_V2), SupportSuspend: supportSuspend, AdditionalFields: models.AdditionalFields{"nativeWorkflow": true}}
+		snapshotKind := models_crud.SnapshotKindManifest
+		if native {
+			snapshotKind = models_crud.SnapshotKindWorkflowSpec
+		}
+		_, err := runaidb.DB().Exec(`INSERT INTO workloads_v2_snapshots (id, tenant_id, cluster_id, project_id, workload_type, name, created_at, updated_at, created_by, updated_by, spec, snapshot_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}'::jsonb, ?)`, w.ID, tenantID, clusterID, "project", "Workflow", "native-workflow", time.Now(), time.Now(), "user", "user", snapshotKind)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() {
+			_, err := runaidb.DB().Exec("DELETE FROM workloads_v2_snapshots WHERE id = ? AND tenant_id = ?", w.ID, tenantID)
+			Expect(err).NotTo(HaveOccurred())
 		})
-	}
-}
+		isNative, err := dao_crud.DbIsNativeWorkflow(ctx, &w)
+		Expect(err).To(BeNil())
+		Expect(isNative).To(Equal(native))
+		response := WorkloadModelToApi(ctx, w, &checker.ClusterConfiguration{})
+		Expect(response.AdditionalFields).To(HaveKeyWithValue("nativeWorkflow", native))
+		Expect(w.AdditionalFields).To(HaveKeyWithValue("nativeWorkflow", true))
+		Expect(response.ActionsSupport.Suspend).To(Equal(wantCancel))
+		otherTenant := w
+		otherTenant.TenantID++
+		isNative, err = dao_crud.DbIsNativeWorkflow(ctx, &otherTenant)
+		Expect(err).To(BeNil())
+		Expect(isNative).To(BeFalse())
+	},
+		Entry("native workflow without a suspend definition", true, "3.0.0", false, true),
+		Entry("native workflow on an unsupported cluster", true, "2.25.0", false, false),
+		Entry("YAML workflow without a suspend definition", false, "3.0.0", false, false),
+		Entry("YAML workflow with Karta suspend/resume", false, "3.0.0", true, true),
+	)
+})

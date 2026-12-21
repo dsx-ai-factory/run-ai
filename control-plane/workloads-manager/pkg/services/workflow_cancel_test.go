@@ -40,7 +40,7 @@ func TestWorkflowCancelEligibility(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
-			record := &models.WorkloadsQueueRecord{ResourceGroup: tc.group, ResourceKind: tc.kind, DesiredPhase: string(tc.desired)}
+			record := &models.WorkloadsQueueRecord{TranslatedFromV1: true, ResourceGroup: tc.group, ResourceKind: tc.kind, DesiredPhase: string(tc.desired)}
 			err := validateSuspendAllowed(record, tc.phase)
 			if tc.allowed {
 				g.Expect(err).To(BeNil())
@@ -70,6 +70,15 @@ func TestWorkflowCancelDeletionEligibility(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestYAMLWorkflowEligibility(t *testing.T) {
+	g := NewWithT(t)
+	record := &models.WorkloadsQueueRecord{ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_RUNNING)}
+	g.Expect(isNativeArgoWorkflow(record)).To(BeFalse())
+	g.Expect(validateSuspendAllowed(record, workloadsApi.PHASE_CREATING)).NotTo(BeNil())
+	record.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
+	g.Expect(validateResumeAllowed(record, workloadsApi.PHASE_STOPPED)).To(BeNil())
 }
 
 func TestPatchWorkflowCancel(t *testing.T) {

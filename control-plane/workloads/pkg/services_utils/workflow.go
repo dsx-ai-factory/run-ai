@@ -17,8 +17,8 @@ import (
 )
 
 // CanCancelWorkflow also covers rows created before workflow cancellation was supported.
-func CanCancelWorkflow(ctx context.Context, workload *models.WorkloadView) bool {
-	if workload.SourceApi == nil || *workload.SourceApi != api.SOURCEAPI_WORKLOADS_V2 ||
+func CanCancelWorkflow(ctx context.Context, workload *models.WorkloadView, native bool) bool {
+	if !native || workload.SourceApi == nil || *workload.SourceApi != api.SOURCEAPI_WORKLOADS_V2 ||
 		workload.Type != "Workflow" || convutils.Deref(workload.K8sObjectGroup, "") != "argoproj.io" {
 		return false
 	}

@@ -819,17 +819,15 @@ func distributedFrameworkToKind(distributedFramework string) string {
 	}
 }
 
-// isSuspendSupported checks cluster support and, for kinds other than Argo Workflow, Karta's suspend definition.
+// isSuspendSupported checks the resource interface and cluster capability.
 func (s *WorkloadsService) isSuspendSupported(ctx context.Context, tenantId uint, typeName, group, version, clusterId string) bool {
-	if typeName != "Workflow" || group != "argoproj.io" {
-		karta, err := dao.DbGetKartaByGVK(ctx, tenantId, typeName, group, version)
-		if err != nil {
-			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to look up karta for workload type %q, group %q, version %q, defaulting SupportSuspend=false: %v", typeName, group, version, err)
-			return false
-		}
-		if karta == nil || karta.Karta.Spec.StructureDefinition.RootComponent.SuspendDefinition == nil {
-			return false
-		}
+	karta, err := dao.DbGetKartaByGVK(ctx, tenantId, typeName, group, version)
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to look up karta for workload type %q, group %q, version %q: %v", typeName, group, version, err)
+		return false
+	}
+	if karta == nil || karta.Karta.Spec.StructureDefinition.RootComponent.SuspendDefinition == nil {
+		return false
 	}
 
 	clusterSupportsSuspend, capErr := checker.NewClusterCapabilitiesChecker(clusterId).ValidateClusterCapability(ctx, checker.MinVersionOfAnyWorkloadSuspendResume)

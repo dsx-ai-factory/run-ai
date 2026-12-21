@@ -3826,6 +3826,12 @@ var _ = Describe("SetWorkloadRunState", func() {
 	Context("workflow cancellation", func() {
 		createWorkflowWithOrigin := func(native bool) string {
 			def := &kartav1alpha1.ComponentDefinition{Name: "workflow"}
+			if !native {
+				def.SuspendDefinition = &kartav1alpha1.SuspendDefinition{
+					SuspendActions: []kartav1alpha1.SuspendAction{{Path: ".spec.suspend", Value: "true"}},
+					ResumeActions:  []kartav1alpha1.SuspendAction{{Path: ".spec.suspend", Value: "false"}},
+				}
+			}
 			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId, def))
 			request := &api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{Name: "cancel-workflow", ProjectId: randoms.ProjectIdStr,
@@ -3846,7 +3852,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 			return id
 		}
 
-		createWorkflow := func() string { return createWorkflowWithOrigin(false) }
+		createWorkflow := func() string { return createWorkflowWithOrigin(true) }
 
 		DescribeTable("rejects cancellation of a workflow already marked for deletion",
 			func(native bool, phase workloadsApi.Phase) {
@@ -3886,7 +3892,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 			Expect(after).To(Equal(before))
 		})
 
-		DescribeTable("rejects YAML updates after workflow cancellation without recording an update",
+		DescribeTable("rejects native updates after workflow cancellation without recording an update",
 			func(phase workloadsApi.Phase) {
 				id := createWorkflow()
 				original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
@@ -3896,7 +3902,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 				recorder := &capturingWorkloadActionRecorder{}
 				impl.workloadActionRecorder = recorder
 
-				response := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
+				response := tryToUpdateInternalWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
 
 				Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
 				Expect(response.Body.String()).To(ContainSubstring("canceled workflows cannot be updated"))
@@ -3908,34 +3914,32 @@ var _ = Describe("SetWorkloadRunState", func() {
 			Entry("Stopped", workloadsApi.PHASE_STOPPED),
 		)
 
-		It("preserves cancellation committed while a YAML replacement is archiving", func() {
-			id := createWorkflow()
-			outgoing := getWorkloadForTest(router, randoms, id).Workload
-			original := outgoing.RawManifest
-			getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports)
-			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
-			Expect(dao.DbApplyWorkloadUpdateReport(ctx, randoms.ClusterId, id, &api.WorkloadUpdateReport{
-				UpdateCount: outgoing.Metadata.UpdateCount, State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED,
-				RunnerUid: uuid.NewString(), ObservedGeneration: convutils.Ref(int64(1)),
-			})).To(BeNil())
-			canceled := false
-			workloads.SetMock(&manifestSnapshotTestClient{SimpleMock: workloadsMock, save: func(_ context.Context, _ string, _ int64, _ workloadsApi.ManifestSnapshotRequest) *workloadsApi.Error {
-				if !canceled {
-					canceled = true
-					runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
-				}
-				return nil
-			}})
+		It("uses Karta suspend and resume for a YAML workflow and permits updates while stopped", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.0")))
+			checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
+			id := createWorkflowWithOrigin(false)
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
+			runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			stopped := getWorkloadForTest(router, randoms, id).Workload
+			Expect(stopped.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+			for _, manifest := range []map[string]interface{}{stopped.RawManifest, stopped.WorkloadManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("suspend", true))
+				Expect(manifest["spec"]).NotTo(HaveKey("shutdown"))
+			}
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: stopped.RawManifest})
+			resumed := runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resumed.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
+			for _, manifest := range []map[string]interface{}{resumed.RawManifest, resumed.WorkloadManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("suspend", false))
+				Expect(manifest["spec"]).NotTo(HaveKey("shutdown"))
+			}
+		})
 
-			response := tryToUpdateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
-
-			Expect(canceled).To(BeTrue(), response.Body.String())
-			Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
-			stored, dbErr := dao.DbGetWorkload(ctx, id, nil)
-			Expect(dbErr).To(BeNil())
-			Expect(stored.DesiredPhase).To(Equal(string(api.DESIREDPHASE_STOPPED)))
-			Expect(stored.RawManifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
-			Expect(stored.EffectiveManifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+		It("does not allow a YAML workflow to stop while Creating", func() {
+			id := createWorkflowWithOrigin(false)
+			response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
 		})
 
 		DescribeTable("terminates a workflow through the run-state endpoint",
@@ -3944,7 +3948,9 @@ var _ = Describe("SetWorkloadRunState", func() {
 				workloadsMock.SetWorkloadPhase(id, phase)
 				workloadsMock.WorkloadTypes = nil
 				cache.ClearStore[componentDefCacheEntry]()
-				before := getWorkloadForTest(router, randoms, id)
+				ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+				before, dbErr := dao.DbGetWorkload(ctx, id, nil)
+				Expect(dbErr).To(BeNil())
 				result := runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
 				Expect(result.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
 				stored := getWorkloadForTest(router, randoms, id)
@@ -3952,7 +3958,9 @@ var _ = Describe("SetWorkloadRunState", func() {
 					Expect(manifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
 					Expect(manifest["spec"]).To(HaveKeyWithValue("entrypoint", "main"))
 				}
-				Expect(stored.Workload.Metadata.UpdateCount).To(BeNumerically(">", before.Workload.Metadata.UpdateCount))
+				after, dbErr := dao.DbGetWorkload(ctx, id, nil)
+				Expect(dbErr).To(BeNil())
+				Expect(after.UpdateCount).To(BeNumerically(">", before.UpdateCount))
 			},
 			Entry("Creating", workloadsApi.PHASE_CREATING),
 			Entry("Pending", workloadsApi.PHASE_PENDING),

@@ -817,7 +817,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, err
 	}
 
-	if isArgoWorkflow(qRecord) && qRecord.DesiredPhase == string(api.DESIREDPHASE_STOPPED) {
+	if isNativeArgoWorkflow(qRecord) && qRecord.DesiredPhase == string(api.DESIREDPHASE_STOPPED) {
 		return nil, api.NewError(http.StatusConflict, "canceled workflows cannot be updated", nil)
 	}
 
@@ -1814,8 +1814,8 @@ var unstoppablePhases = map[workloadsApi.Phase]bool{
 	workloadsApi.PHASE_TERMINATING: true,
 }
 
-func isArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
-	return record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow"
+func isNativeArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
+	return record.TranslatedFromV1 && record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow"
 }
 
 // validateSuspendAllowed gates suspend on the actual cluster phase when it is known, and falls back to
@@ -1827,7 +1827,7 @@ func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase wo
 		return api.NewError(http.StatusBadRequest, "cannot suspend workload marked for deletion", nil)
 	}
 	if actualPhase != "" {
-		if actualPhase == workloadsApi.PHASE_CREATING && isArgoWorkflow(qRecord) {
+		if actualPhase == workloadsApi.PHASE_CREATING && isNativeArgoWorkflow(qRecord) {
 			return nil
 		}
 		if unstoppablePhases[actualPhase] {
@@ -1880,7 +1880,7 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	if dbErr != nil {
 		return nil, dbErr
 	}
-	if isArgoWorkflow(qRecord) && request.Value == api.RUNSTATE_RESUME {
+	if isNativeArgoWorkflow(qRecord) && request.Value == api.RUNSTATE_RESUME {
 		return nil, api.NewError(http.StatusBadRequest, "workflows cannot be resumed after cancellation", nil)
 	}
 
@@ -1918,7 +1918,7 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 
 	suspend := request.Value == api.RUNSTATE_SUSPEND
 	patchManifest := patchWorkflowCancel
-	if !isArgoWorkflow(qRecord) {
+	if !isNativeArgoWorkflow(qRecord) {
 		componentDef, clientErr := w.getComponentDefinition(ctx,
 			qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
 		if clientErr != nil {

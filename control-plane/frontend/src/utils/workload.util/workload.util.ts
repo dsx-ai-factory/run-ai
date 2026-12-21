@@ -93,6 +93,7 @@ export const workloadUtil = {
   isWorkloadSubmittedByV2,
   isYamlUpdateCandidate,
   isWorkflow,
+  isNativeWorkflow,
   isWorkloadStoppable,
   isWorkloadResumable,
   getSupportedRoutes,
@@ -747,8 +748,12 @@ function isWorkflow(workload: Workload): boolean {
   return workload.type === EExternalWorkloadType.Workflow && workload.kubernetesRef?.group === "argoproj.io";
 }
 
+function isNativeWorkflow(workload: Workload): boolean {
+  return isWorkflow(workload) && workload.additionalFields?.nativeWorkflow === true;
+}
+
 function isWorkloadStoppable(workload: Workload): boolean {
-  if (workload.phase === Phase.Creating) return isWorkflow(workload);
+  if (workload.phase === Phase.Creating) return isNativeWorkflow(workload);
   const nonStoppablePhases: Phase[] = [
     Phase.Stopping,
     Phase.Deleting,
@@ -761,5 +766,5 @@ function isWorkloadStoppable(workload: Workload): boolean {
 }
 
 function isWorkloadResumable(workload: Workload): boolean {
-  return workload.phase === Phase.Stopped && !isWorkflow(workload);
+  return workload.phase === Phase.Stopped && !isNativeWorkflow(workload);
 }

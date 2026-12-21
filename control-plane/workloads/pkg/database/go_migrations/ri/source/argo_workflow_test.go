@@ -17,23 +17,25 @@ import (
 
 func TestArgoWorkflowCancellationStatus(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		phase    string
-		shutdown string
-		expected karta.ResourceStatus
+		name      string
+		phase     string
+		shutdown  string
+		suspended bool
+		native    bool
+		expected  karta.ResourceStatus
 	}{
-		{"running", "Running", "", karta.RunningStatus},
-		{"completed", "Succeeded", "", karta.CompletedStatus},
-		{"failed", "Failed", "", karta.FailedStatus},
-		{"error", "Error", "", karta.FailedStatus},
-		{"creating canceled", "", "Terminate", karta.SuspendingStatus},
-		{"pending canceled", "Pending", "Terminate", karta.SuspendingStatus},
-		{"running canceled", "Running", "Terminate", karta.SuspendingStatus},
-		{"failed after cancel", "Failed", "Terminate", karta.SuspendedStatus},
-		{"error after cancel", "Error", "Terminate", karta.SuspendedStatus},
-		{"succeeded after cancel", "Succeeded", "Terminate", karta.SuspendedStatus},
-		{"stopping YAML workflow", "Running", "Stop", karta.SuspendingStatus},
-		{"stopped YAML workflow", "Failed", "Stop", karta.SuspendedStatus},
+		{"YAML running", "Running", "", false, false, karta.RunningStatus},
+		{"YAML suspended", "Running", "", true, false, karta.SuspendedStatus},
+		{"YAML completed", "Succeeded", "", false, false, karta.CompletedStatus},
+		{"YAML failed", "Failed", "", false, false, karta.FailedStatus},
+		{"YAML error", "Error", "", false, false, karta.FailedStatus},
+		{"YAML manually terminated", "Failed", "Terminate", false, false, karta.FailedStatus},
+		{"native creating canceled", "", "Terminate", false, true, karta.SuspendingStatus},
+		{"native pending canceled", "Pending", "Terminate", false, true, karta.SuspendingStatus},
+		{"native running canceled", "Running", "Terminate", false, true, karta.SuspendingStatus},
+		{"native failed after cancel", "Failed", "Terminate", false, true, karta.SuspendedStatus},
+		{"native error after cancel", "Error", "Terminate", false, true, karta.SuspendedStatus},
+		{"native succeeded after cancel", "Succeeded", "Terminate", false, true, karta.SuspendedStatus},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
@@ -41,12 +43,13 @@ func TestArgoWorkflowCancellationStatus(t *testing.T) {
 				"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
 				"metadata": map[string]any{"name": "pipeline"},
 			}}
+			if tc.native {
+				object.SetLabels(map[string]string{"run.ai/converted-from-native": "true"})
+			}
 			if tc.phase != "" {
 				object.Object["status"] = map[string]any{"phase": tc.phase}
 			}
-			if tc.shutdown != "" {
-				object.Object["spec"] = map[string]any{"shutdown": tc.shutdown}
-			}
+			object.Object["spec"] = map[string]any{"shutdown": tc.shutdown, "suspend": tc.suspended}
 			definition := karta.Karta(BuildArgoWorkflowV1alpha1())
 			root, err := resource.NewComponentFactoryFromObject(&definition, object).GetRootComponent()
 			g.Expect(err).NotTo(HaveOccurred())
@@ -58,9 +61,12 @@ func TestArgoWorkflowCancellationStatus(t *testing.T) {
 	}
 }
 
-func TestArgoWorkflowHasNoSuspendDefinition(t *testing.T) {
+func TestArgoWorkflowSuspendResumeDefinition(t *testing.T) {
 	g := NewWithT(t)
 	definition := karta.Karta(BuildArgoWorkflowV1alpha1())
 	g.Expect(karta.NewKartaValidator(&definition).Validate()).To(Succeed())
-	g.Expect(definition.Spec.StructureDefinition.RootComponent.SuspendDefinition).To(BeNil())
+	suspend := definition.Spec.StructureDefinition.RootComponent.SuspendDefinition
+	g.Expect(suspend).NotTo(BeNil())
+	g.Expect(suspend.SuspendActions).To(ConsistOf(karta.SuspendAction{Path: ".spec.suspend", Value: "true"}))
+	g.Expect(suspend.ResumeActions).To(ConsistOf(karta.SuspendAction{Path: ".spec.suspend", Value: "false"}))
 }

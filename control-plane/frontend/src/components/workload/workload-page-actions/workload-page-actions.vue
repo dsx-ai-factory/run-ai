@@ -282,7 +282,7 @@ export default defineComponent({
         return `A workload whose project no longer exists cannot be activated.`;
       }
 
-      if (workloadUtil.isWorkflow(this.workload)) {
+      if (workloadUtil.isNativeWorkflow(this.workload)) {
         return "Workflows cannot be resumed after cancellation.";
       }
 
