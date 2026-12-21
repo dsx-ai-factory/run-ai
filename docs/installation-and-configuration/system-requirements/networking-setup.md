@@ -34,9 +34,11 @@ In Kubernetes, services of type `LoadBalancer` are used to expose applications o
 
 NVIDIA Run:ai requires a Kubernetes `LoadBalancer` service implementation. Any implementation that provides the standard `LoadBalancer` service type works. [MetalLB](https://metallb.io/) is one way to provide it in self-hosted and on-premises clusters. It allocates external IP addresses from a predefined pool and advertises them on the external network, enabling access to services running inside the cluster.
 
+On IPv6-only clusters, the load balancer must accept IPv6 connections. In managed cloud environments, configure your cloud provider's load balancer for IPv6.
+
 In NVIDIA Run:ai, this is required to support north-south traffic, including access to the NVIDIA Run:ai control plane, APIs, and UI, as well as externally exposed workloads - standard inference (Knative) endpoints, development workspaces, training, and distributed inference workloads.
 
-1. Reserve a range of IP addresses (recommended a full 32 subnet) for example: `172.20.10.0-172.20.10.255`
+1. Reserve a range of IP addresses for the load balancer, taken from the nodes' subnet. For example, 256 addresses: a /24 on IPv4 (`172.20.10.0/24`) or a /120 on IPv6 (`2001:db8:10::/120`).
 2. Install MetalLB. If you do not specify `--version`, Helm installs the latest stable chart version. NVIDIA Run:ai does not require a specific MetalLB version. To install a specific version, add `--version <VERSION>` to the command. For more information, see the [MetalLB installation guide](https://metallb.io/installation/):
 
     ```bash
@@ -55,7 +57,7 @@ In NVIDIA Run:ai, this is required to support north-south traffic, including acc
       namespace: metallb-system
     spec:
       addresses:
-      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255
+      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255 (IPv4) or 2001:db8:10::-2001:db8:10::ff (IPv6)
     ---
     apiVersion: metallb.io/v1beta1
     kind: L2Advertisement
@@ -84,6 +86,8 @@ Install the ingress controller once for a same-cluster deployment, or on each cl
 </Note>
 
 NVIDIA Run:ai requires a [Kubernetes Ingress Controller](https://kubernetes.io/docs/concepts/services-networking/ingress-controllers/) to be installed on the Kubernetes cluster. OpenShift and RKE2 come with a pre-installed ingress controller. Once installed, you'll reference this controller when configuring NVIDIA Run:ai - [Guided Installation](../installation/guided-installation/README.md) accepts it as a configuration field, while [Manual Helm](../installation/install-using-helm/preparations.md) sets it via a Helm value. See the installation guide for your chosen path for the exact syntax.
+
+On IPv6-only clusters, the ingress controller must listen on IPv6. If your cloud provider supplies the ingress, configure it to accept IPv6 connections.
 
 There are multiple ways to install and configure an ingress controller. The following example demonstrates how to install and configure the [HAProxy Kubernetes Ingress Controller](https://www.haproxy.com/documentation/kubernetes-ingress/) using [helm](https://helm.sh/).
 
@@ -219,6 +223,8 @@ NVIDIA Run:ai services rely on Fully Qualified Domain Names (FQDNs) to route tra
 * Exposing standard inference workloads (Knative) via dedicated subdomains
 
 Configure domain names for each of the following, and create the DNS records in your own DNS provider before installation. You then supply the domain values to NVIDIA Run:ai as part of installation - [Guided Installation](../installation/guided-installation/README.md) accepts them as fields in the configuration file, while [Manual Helm](../installation/install-using-helm/preparations.md) applies them via Helm values.
+
+On IPv6-only clusters, create AAAA records instead of A records, pointing each domain to the IPv6 address of the cluster or its load balancer. The domains themselves are the same as on IPv4.
 
 | Domain | Purpose | Example |
 |---|---|---|
