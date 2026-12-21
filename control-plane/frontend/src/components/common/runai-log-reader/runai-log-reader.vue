@@ -101,7 +101,6 @@ export default defineComponent({
       error: false as boolean,
       connected: false as boolean,
       scrollPaused: false as boolean,
-      isProgrammaticScroll: false as boolean,
       isLoading: false as boolean,
       connectionClosed: false as boolean,
       errorOccurred: false as boolean,
@@ -285,19 +284,14 @@ export default defineComponent({
       nextTick(() => {
         const listContainer: HTMLElement = this.$refs["list-container"] as HTMLElement;
         if (!listContainer) return;
-        const before = listContainer.scrollTop;
         listContainer.scrollTop = listContainer.scrollHeight;
-        // Only a real move queues a scroll event; a no-op must neither set the flag nor clear one a pending event still needs.
-        if (listContainer.scrollTop !== before) this.isProgrammaticScroll = true;
       });
     },
     handleScroll(): void {
-      // Ignore the scroll event our own autoScroll() triggers; only pause on user-initiated
-      // scrolling (mouse wheel, keyboard, touch, or scrollbar drag all fire "scroll" the same way).
-      if (this.isProgrammaticScroll) {
-        this.isProgrammaticScroll = false;
-        return;
-      }
+      // Pause only when the list is left above the bottom. Our own autoScroll(), a browser clamp after trimmed rows
+      // shorten the list, and a user scroll down to the end all land at the bottom and keep following.
+      const list = this.$refs["list-container"] as HTMLElement;
+      if (list.scrollHeight - list.scrollTop - list.clientHeight <= 1) return;
       this.pauseAutoScroll();
     },
     pauseAutoScroll(): void {

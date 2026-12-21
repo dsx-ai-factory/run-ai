@@ -936,13 +936,28 @@ describe("runai-log-reader.vue", () => {
       if (kept) expect(keptRow && reader.element.contains(keptRow) && keptRow.textContent).toBe(kept);
     });
 
-    // jsdom does no layout: give the list a writable scrollTop and a scrollHeight the test controls
+    // jsdom does no layout: model a 100px viewport over a 300px list, with browser-style scrollTop clamping
     const stubLayout = (el: Element) => {
+      const viewport = 100;
       let top = 0;
-      let height = 100;
-      Object.defineProperty(el, "scrollTop", { configurable: true, get: () => top, set: (v: number) => (top = v) });
+      let height = 300;
+      const clamp = (v: number) => Math.max(0, Math.min(v, height - viewport));
+      Object.defineProperty(el, "scrollTop", {
+        configurable: true,
+        get: () => top,
+        set: (v: number) => (top = clamp(v)),
+      });
       Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => height });
-      return { grow: () => (height += 100) };
+      Object.defineProperty(el, "clientHeight", { configurable: true, get: () => viewport });
+      return {
+        grow: () => (height += 100),
+        // A browser clamps scrollTop to the new maximum when the content gets shorter
+        shrink: (by: number) => {
+          height -= by;
+          top = clamp(top);
+        },
+        scrollUp: () => (top = 0),
+      };
     };
 
     test.each([
@@ -967,10 +982,29 @@ describe("runai-log-reader.vue", () => {
       expect(reader.find(".resume-button").exists()).toBe(false);
     });
 
+    test("a following reader keeps following when trimmed rows shorten the list", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      layout.grow();
+      await nextTick();
+      await list.trigger("scroll");
+
+      // The trimmed row shortens the list: the browser clamps scrollTop and fires its own scroll event
+      layout.shrink(50);
+      await reader.setProps({ maxLines: 2 });
+      await nextTick();
+      await list.trigger("scroll");
+
+      expect(list.classes()).not.toContain("paused");
+      expect(reader.find(".resume-button").exists()).toBe(false);
+    });
+
     test("a user scroll still pauses after raising the limit while already at the bottom", async () => {
       const reader = factory({ maxLines: 3 });
       const list = reader.find(".list-container");
-      stubLayout(list.element);
+      const layout = stubLayout(list.element);
       sendFrame(reader, "a\nb\nc\n");
       await nextTick();
       await list.trigger("scroll");
@@ -978,7 +1012,25 @@ describe("runai-log-reader.vue", () => {
       // Rows are unchanged and the list is at the bottom, so no scroll event follows
       await reader.setProps({ maxLines: 5 });
       await nextTick();
+      layout.scrollUp();
       await list.trigger("scroll");
+
+      expect(list.classes()).toContain("paused");
+    });
+
+    test("a user scroll that lands before the follow scroll's event still pauses", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      await nextTick();
+      await list.trigger("scroll");
+
+      layout.grow();
+      sendFrame(reader, "d\n");
+      await nextTick(); // the follow scroll moved to the bottom; its event is not delivered yet
+      layout.scrollUp();
+      await list.trigger("scroll"); // the browser coalesces both moves into one event
 
       expect(list.classes()).toContain("paused");
     });
@@ -990,6 +1042,7 @@ describe("runai-log-reader.vue", () => {
       sendFrame(reader, "a\nb\nc\n");
       await nextTick();
       await list.trigger("scroll");
+      layout.scrollUp();
       await list.trigger("scroll"); // user scrolls up: pauses
       expect(list.classes()).toContain("paused");
 
