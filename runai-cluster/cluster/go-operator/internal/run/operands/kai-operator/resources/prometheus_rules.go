@@ -23,6 +23,19 @@ import (
 
 const prometheusRuleName = "runai-accounting"
 
+const capacityPerNodepoolExpr = `kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))`
+
+// DRA nodes don't advertise nvidia.com/gpu, so they have no capacity series; count their
+// GPUs from NVIDIA-only DCGM telemetry (runai_gpu_count_per_node also counts AMD), skipping
+// nodes that do have the series (hybrid nodes).
+const draGpuCountFallbackExpr = `label_replace(` +
+	`count by (node, nodepool) (group by (node, nodepool, UUID) (runai_dcgm_gpu_total_mebibytes))` +
+	` unless on(node) kube_node_status_capacity{resource="nvidia_com_gpu"}, "resource", "nvidia_com_gpu", "", "")`
+
+// The fallback must stay inside the outer sum: in a pool mixing both kinds of node, "or"
+// would otherwise drop the fallback series because its labels match the capacity series.
+const resourcesPerNodepoolExpr = `sum by (nodepool, resource) (` + capacityPerNodepoolExpr + ` or ` + draGpuCountFallbackExpr + `)`
+
 func PrometheusRuleForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 	runaiConfig *runv1.RunaiConfig) (client.Object, error) {
 	rule := &monitoringv1.PrometheusRule{}
@@ -54,7 +67,7 @@ func desiredPrometheusRule(runaiConfig *runv1.RunaiConfig) *monitoringv1.Prometh
 		Name: "default",
 		Rules: []monitoringv1.Rule{{
 			Record: "resources_per_nodepool",
-			Expr:   intstr.FromString("sum(kube_node_status_capacity * on(node) group_left(nodepool) (max by (node, nodepool) (runai_node_nodepool == 1))) by (nodepool, resource)"),
+			Expr:   intstr.FromString(resourcesPerNodepoolExpr),
 		}},
 	}}
 	return rule
