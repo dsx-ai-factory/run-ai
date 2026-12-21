@@ -64,16 +64,25 @@ Inference engines signal this in different ways. A **snapshot profile** tells NV
 |---|---|---|---|
 | `vllm` | vLLM 0.34.0 or later | vLLM's checkpoint routes. NVIDIA Run:ai starts the capture pod with the `--checkpoint-prepare-on-startup` argument. Your workload does not need a wrapper | 0.3.0 or later |
 | `triton` | Triton Inference Server | The Triton readiness route, `/v2/health/ready`. Triton has nothing to resume after a restore. Your workload does not need a wrapper | 0.3.0 or later |
-| `files` | vLLM before 0.34.0, SGLang, TensorRT-LLM, or your own engine that follows the Snapshot Workload Contract | Snapshot's sentinel files, which a wrapper program around the engine writes and waits for | Any |
+| `sglang` | SGLang | SGLang's checkpoint routes. NVIDIA Run:ai starts the capture pod with the `--enable-memory-saver` argument and the `--checkpoint-prepare-on-startup` argument, and resumes each restored replica with an added container. Your workload does not need a wrapper. Requires the [`run.ai/snapshot-admin-key-secret`](#submit-the-workload) annotation | 0.3.0 or later |
+| `files` | vLLM before 0.34.0, TensorRT-LLM, or your own engine that follows the Snapshot Workload Contract | Snapshot's sentinel files, which a wrapper program around the engine writes and waits for | Any |
 | `custom` | An engine with its own HTTP routes or file paths. See [Advanced: Custom Profile](#advanced-custom-profile) | The signals that you name in annotations | 0.3.0 or later |
 
 ## Prepare the Workload
 
-### Profiles vllm and triton
+### Profiles vllm, triton, and sglang
 
 These profiles need no changes to the container command. For `vllm`, keep `--enable-sleep-mode` in the command, because the checkpoint routes need it.
 
 NVIDIA Run:ai calls the engine's HTTP routes on the container's port. If the GPU container declares exactly one port, NVIDIA Run:ai uses it. Otherwise, add the `run.ai/snapshot-signal-port` annotation with a port number or the name of one of the container's ports.
+
+For `sglang`, the engine also needs an admin API key. Create a Secret in the workload's namespace that holds the key under the key name `key`, and name the Secret in the `run.ai/snapshot-admin-key-secret` annotation. For example:
+
+```bash
+kubectl create secret generic sglang-admin --from-literal=key=<admin-api-key> --namespace <project-namespace>
+```
+
+NVIDIA Run:ai passes the key to the capture pod's engine and to the container that resumes a restored replica. The engine must not serve on port 8001, which the resume container uses.
 
 ### Profile files
 
@@ -97,13 +106,19 @@ Submit the inference workload with the following settings, for example by using 
     | Annotation | Value | Description |
     |---|---|---|
     | `run.ai/snapshot` | `"true"` | Enables Snapshot for the workload |
-    | `run.ai/snapshot-profile` | `vllm`, `triton`, `files`, or `custom` | Required. The [snapshot profile](#snapshot-profiles) of the workload |
+    | `run.ai/snapshot-profile` | `vllm`, `triton`, `sglang`, `files`, or `custom` | Required. The [snapshot profile](#snapshot-profiles) of the workload |
 
-3. Optionally, add the following annotations:
+3. For the `sglang` profile, add the following annotation. It is required:
 
     | Annotation | Description |
     |---|---|
-    | `run.ai/snapshot-signal-port` | Profiles `vllm` and `triton`. The port of the engine's HTTP routes, as a number or the name of a container port. Default: the only port that the GPU container declares |
+    | `run.ai/snapshot-admin-key-secret` | The name of a Secret in the workload's namespace that holds SGLang's admin API key under the key name `key`. The capture pod's engine starts with the key, and the container that resumes a restored replica uses it |
+
+4. Optionally, add the following annotations:
+
+    | Annotation | Description |
+    |---|---|
+    | `run.ai/snapshot-signal-port` | Profiles `vllm`, `triton`, and `sglang`. The port of the engine's HTTP routes, as a number or the name of a container port. Default: the only port that the GPU container declares |
     | `run.ai/snapshot-capture-timeout-seconds` | Maximum time, in seconds, to wait for the capture to complete. Default: 1 hour |
 
 <Note>
@@ -1141,7 +1156,7 @@ If the capture of a snapshot that the workload uses fails, the workload status b
 ## Limitations
 
 * Snapshot works only with workloads that are snapshot ready, as described in [Snapshot Profiles](#snapshot-profiles). It does not work with every inference workload in NVIDIA Run:ai.
-* There is no profile for SGLang's checkpoint routes or for TensorRT-LLM's native checkpoint routes yet. Use the `files` profile with the wrapper from the Snapshot guide.
+* There is no profile for TensorRT-LLM's native checkpoint routes yet. Use the `files` profile with the wrapper from the Snapshot guide. SGLang can use either the `sglang` profile or the `files` profile.
 * Replicas that use more than one GPU are not supported yet.
 
 ## Advanced: Custom Profile
