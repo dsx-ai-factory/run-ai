@@ -151,6 +151,12 @@ func UpdateDistributedInferenceSpec(ctx context.Context, workloadId string, tena
 			return api.Response(int(apiErr.Code), apiErr), nil
 		}
 
+		// The native composer has no rolling update settings, so reject them instead of persisting values it ignores.
+		if strategy := request.Spec.RolloutStrategy; strategy != nil && (strategy.MaxUnavailable != nil || strategy.MaxSurge != nil) {
+			apiErr := workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, rolloutStrategyUnavailableMessage)
+			return api.Response(int(apiErr.Code), apiErr), nil
+		}
+
 		// copy the fields from the update spec into the full spec
 		copyErr := copyDistributedInferenceUpdateSpecIntoFullSpec(ctx, nativeWorkload.Spec, &request.Spec)
 		if copyErr != nil {
@@ -200,6 +206,10 @@ func UpdateDistributedInferenceSpec(ctx context.Context, workloadId string, tena
 	if copyErr := copyDistributedInferenceUpdateSpecIntoFullSpec(ctx, mergedWorkload.Spec, &request.Spec); copyErr != nil {
 		apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 		return api.Response(int(apiErr.Code), apiErr), nil
+	}
+	// The merged spec is what gets applied, so the project policy must be checked against it, as in UpdateInferenceSpec.
+	if _, policyErr := validatePolicy(ctx, mergedWorkload); policyErr != nil {
+		return api.Response(int(policyErr.Code), policyErr), nil
 	}
 
 	clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(mergedWorkload.ClusterId)

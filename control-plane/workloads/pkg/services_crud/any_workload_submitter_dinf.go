@@ -26,6 +26,7 @@ const (
 	loadAwareRoutingUnavailableMessage       = "load-aware routing is not available on this cluster"
 	loadAwareRoutingRequiresEnabledMessage   = "profile, weights and modelServer require loadAwareRouting.enabled: true"
 	loadAwareRoutingWeightsNeedCustomMessage = "weights can only be used with profile: custom"
+	rolloutStrategyUnavailableMessage        = "rolloutStrategy is not supported for distributed inference workloads on this cluster"
 )
 
 // AnyWorkloadSubmitterDinf handles submission decisions for Distributed Inference workloads (LeaderWorkerSet).
@@ -251,6 +252,13 @@ func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSp
 	}
 	loadAwareRouting := spec.GetLoadAwareRouting()
 	return convutils.Deref(loadAwareRouting.Enabled.Get(), false)
+}
+
+// dinfRolloutStrategyRequested reports whether the spec sets a rolling update
+// value. Only the LeaderWorkerSet composer applies it, so the native path must
+// reject it instead of persisting a setting it ignores.
+func dinfRolloutStrategyRequested(strategy *workloadsApi.DistributedInferenceRolloutStrategy) bool {
+	return strategy != nil && (strategy.MaxUnavailable.Get() != nil || strategy.MaxSurge.Get() != nil)
 }
 
 // loadAwareRoutingSettings are the keys that only apply while routing is enabled.

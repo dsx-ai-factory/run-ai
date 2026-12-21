@@ -33,6 +33,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
+	policyService "github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/generated"
 	workloadsMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
@@ -192,6 +193,43 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			Entry("modelServer without enabled", "routing-native-engine-only", func(spec *api.DistributedInferenceSpecSpec) {
 				spec.LoadAwareRouting = &api.LoadAwareRouting{ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}
 			}, http.StatusBadRequest, loadAwareRoutingRequiresEnabledMessage),
+		)
+
+		DescribeTable("rejects rollout strategy on the native submission path",
+			func(name string, strategy *api.DistributedInferenceRolloutStrategy, expectedCode int) {
+				request := api.DistributedInferenceCreationRequest{
+					Name:      name,
+					ProjectId: randoms.ProjectIdStr,
+					ClusterId: randoms.ClusterId,
+					Spec: api.DistributedInferenceSpecSpec{
+						ServingPort: &api.DistributedInferenceServingPort{
+							Port:     convutils.Ref(int32(8080)),
+							Protocol: convutils.Ref(api.DISTRIBUTEDINFERENCESERVINGPORTPROTOCOL_HTTP),
+						},
+						Workers:         convutils.Ref(int32(1)),
+						Replicas:        convutils.Ref(int32(2)),
+						Leader:          &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("leader-image")},
+						Worker:          &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("worker-image")},
+						RolloutStrategy: strategy,
+					},
+				}
+
+				response, err := distributedInferencesService.CreateDistributedInference(ctx, request)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(expectedCode), "%v", response.Body)
+				if expectedCode == http.StatusBadRequest {
+					raw, marshalErr := json.Marshal(response.Body)
+					Expect(marshalErr).NotTo(HaveOccurred())
+					Expect(string(raw)).To(ContainSubstring(rolloutStrategyUnavailableMessage))
+				}
+			},
+			Entry("valid values", "rollout-native-valid",
+				&api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusBadRequest),
+			Entry("both values zero", "rollout-native-zero",
+				&api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(0)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusBadRequest),
+			Entry("only maxSurge", "rollout-native-surge-only",
+				&api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusBadRequest),
+			Entry("not set keeps native submission", "rollout-native-unset", nil, http.StatusAccepted),
 		)
 
 		It("should create distributed inference with security fields (hostIpc, hostNetwork) on leader and worker", func() {
@@ -821,6 +859,138 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			},
 			Entry("opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, nil)) }, `{"loadAwareRouting":{"enabled":true}}`),
 			Entry("not opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(false, nil)) }, ""),
+		)
+
+		DescribeTable("validates the merged rollout strategy against the project policy",
+			func(update api.DistributedInferenceRolloutStrategy, expectedCode int) {
+				var rules policyService.DistributedInferenceRulesV2
+				Expect(json.Unmarshal([]byte(`{"rolloutStrategy":{"maxSurge":{"max":0}}}`), &rules)).To(Succeed())
+				policies.SetMock(policies.SimpleMockClientFactory{
+					SimpleMockClient: policies.SimpleMockClient{
+						EffectiveUpdatedAt: time.Now(),
+						EffectiveDistributedInferencePolicyV2: &policyService.DistributedInferencePolicyDefaultsAndRulesV2{
+							Rules: *policyService.NewNullableDistributedInferenceRulesV2(&rules),
+						},
+					},
+				})
+
+				displayedCluster := testing.BuildDisplayedClusterWithLWS(randoms.ClusterId, "3.0.0", true)
+				displayedCluster.SetDomain("https://mock-q7z3k.example.com")
+				checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, displayedCluster))
+				checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+				clusterservice.SetMock(clientsclusterservice.NewSimpleMock().
+					WithCluster(randoms.ClusterId, &displayedCluster).
+					WithDefaultNodePool(randoms.ClusterId))
+
+				workloadID := uuid.New()
+				spec := workloadsApi.NewSupersetSpec()
+				spec.SetReplicas(2)
+				leader := workloadsApi.NewDistributedInferenceLeaderWorkerSpec()
+				leader.SetImage("leader-image:v1")
+				spec.SetLeader(*leader)
+				servingPort := workloadsApi.NewSupersetServingPort()
+				servingPort.SetPort(8080)
+				servingPort.SetContainer(8080)
+				spec.SetServingPort(*servingPort)
+
+				snapshot := workloadV2SnapshotForTest(workloadID, api.WORKLOADTYPE_DISTRIBUTED_INFERENCE, randoms)
+				snapshot.Name = "distributed-inference-rollout-policy"
+				snapshot.RequestedName = snapshot.Name
+				snapshot.Namespace = "runai-project"
+				snapshot.Spec = spec
+				Expect(dao_crud.DbUpsertWorkloadV2Snapshot(ctx, snapshot)).To(BeNil())
+
+				updatedWorkload, copyErr := workloadManagerUpdateResultForSnapshot(snapshot, constants.LwsGroup, constants.LwsVersion, constants.LwsKind, "lws-existing")
+				Expect(copyErr).NotTo(HaveOccurred())
+				mgr := &workloadsMgrMock{
+					getResponse:    workloadsMgrApi.NewWorkloadV2GetResponse(*updatedWorkload),
+					updateResponse: updatedWorkload,
+				}
+				originalWorkloadsManager := workloadsMgrClient.Get()
+				workloadsMgrClient.SetMock(mgr)
+				DeferCleanup(func() { workloadsMgrClient.SetMock(originalWorkloadsManager) })
+
+				updateResponse, _ := distributedInferencesService.UpdateDistributedInferenceSpec(ctx, workloadID.String(), api.UpdateRequest{
+					Spec: api.UpdateSpecSpec{RolloutStrategy: &update},
+				})
+
+				Expect(updateResponse.Code).To(Equal(expectedCode), "response body: %#v", updateResponse.Body)
+				saved, dbErr := dao_crud.DbGetWorkloadV2Snapshot(ctx, randoms.TenantId, DistributedInference, workloadID.String(), nil)
+				Expect(dbErr).To(BeNil())
+				if expectedCode != http.StatusAccepted {
+					Expect(mgr.updateRequest).To(BeNil())
+					Expect(saved.Spec.RolloutStrategy.Get()).To(BeNil())
+					return
+				}
+				Expect(mgr.updateRequest).NotTo(BeNil())
+				Expect(saved.Spec.RolloutStrategy.Get()).NotTo(BeNil())
+				Expect(saved.Spec.RolloutStrategy.Get().MaxSurge.Get()).To(Equal(update.MaxSurge))
+			},
+			Entry("maxSurge above the policy max is rejected",
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusBadRequest),
+			Entry("maxSurge within the policy max is accepted",
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(0)), MaxUnavailable: convutils.Ref(int32(1))}, http.StatusAccepted),
+		)
+
+		It("rejects rollout strategy when updating a natively submitted workload", func() {
+			createResponse, _ := distributedInferencesService.CreateDistributedInference(ctx, api.DistributedInferenceCreationRequest{
+				Name:      "dist-inf-native-rollout-update",
+				ProjectId: randoms.ProjectIdStr,
+				ClusterId: randoms.ClusterId,
+				Spec: api.DistributedInferenceSpecSpec{
+					ServingPort: &api.DistributedInferenceServingPort{
+						Port:     convutils.Ref(int32(8080)),
+						Protocol: convutils.Ref(api.DISTRIBUTEDINFERENCESERVINGPORTPROTOCOL_HTTP),
+					},
+					Workers:  convutils.Ref(int32(1)),
+					Replicas: convutils.Ref(int32(2)),
+					Leader:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("leader-image:v1")},
+					Worker:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("worker-image:v1")},
+				},
+			})
+			Expect(createResponse.Code).To(Equal(http.StatusAccepted), "%v", createResponse.Body)
+			workloadId := createResponse.Body.(workloadsApi.SupersetWorkload).WorkloadId
+
+			updateResponse, _ := distributedInferencesService.UpdateDistributedInferenceSpec(ctx, workloadId, api.UpdateRequest{
+				Spec: api.UpdateSpecSpec{RolloutStrategy: &api.DistributedInferenceRolloutStrategy{
+					MaxSurge:       convutils.Ref(int32(0)),
+					MaxUnavailable: convutils.Ref(int32(0)),
+				}},
+			})
+			Expect(updateResponse.Code).To(Equal(http.StatusBadRequest), "%v", updateResponse.Body)
+			raw, marshalErr := json.Marshal(updateResponse.Body)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(raw)).To(ContainSubstring(rolloutStrategyUnavailableMessage))
+
+			getResponse, _ := distributedInferencesService.GetDistributedInference(ctx, workloadId)
+			Expect(getResponse.Code).To(Equal(http.StatusOK))
+			Expect(getResponse.Body.(workloadsApi.SupersetWorkload).Spec.RolloutStrategy.Get()).To(BeNil())
+		})
+
+		DescribeTable("merges rollout strategy from the update request",
+			func(storedSpec, updateJSON string, wantReplicas int32, wantMaxUnavailable, wantMaxSurge *int32) {
+				fullSpec := workloadsApi.SupersetSpec{}
+				Expect(json.Unmarshal([]byte(storedSpec), &fullSpec)).To(Succeed())
+				updateSpec := api.UpdateSpecSpec{}
+				Expect(json.Unmarshal([]byte(updateJSON), &updateSpec)).To(Succeed())
+
+				Expect(copyDistributedInferenceUpdateSpecIntoFullSpec(context.Background(), &fullSpec, &updateSpec)).To(BeNil())
+
+				Expect(*fullSpec.Replicas.Get()).To(Equal(wantReplicas))
+				strategy := fullSpec.RolloutStrategy.Get()
+				Expect(strategy).NotTo(BeNil())
+				Expect(strategy.MaxUnavailable.Get()).To(Equal(wantMaxUnavailable))
+				Expect(strategy.MaxSurge.Get()).To(Equal(wantMaxSurge))
+			},
+			Entry("sets rollout strategy on a workload that had none",
+				`{"replicas":2}`, `{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`,
+				int32(2), convutils.Ref(int32(0)), convutils.Ref(int32(1))),
+			Entry("replaces the stored rollout strategy as a whole",
+				`{"replicas":2,"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`, `{"rolloutStrategy":{"maxUnavailable":2}}`,
+				int32(2), convutils.Ref(int32(2)), nil),
+			Entry("keeps the stored rollout strategy when only replicas is updated",
+				`{"replicas":2,"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`, `{"replicas":3}`,
+				int32(3), convutils.Ref(int32(0)), convutils.Ref(int32(1))),
 		)
 
 		It("should update replicas field successfully", func() {

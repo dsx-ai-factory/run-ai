@@ -444,6 +444,9 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		if dinfLoadAwareRoutingRequested(wc.distributedInferenceSpec) {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingUnavailableMessage)
 		}
+		if wc.distributedInferenceSpec != nil && dinfRolloutStrategyRequested(wc.distributedInferenceSpec.RolloutStrategy.Get()) {
+			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, rolloutStrategyUnavailableMessage)
+		}
 		var nativeErr *workloadsApi.SubmissionErrorV2
 		workloadRequirements, nativeErr = composeNative(ctx, wc)
 		if nativeErr != nil {
