@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
-	github.com/onsi/ginkgo/v2 v2.37.0
-	github.com/onsi/gomega v1.45.0
+	github.com/onsi/ginkgo/v2 v2.39.1
+	github.com/onsi/gomega v1.47.1
 	github.com/stretchr/testify v1.12.1
 	sigs.k8s.io/yaml v1.6.0
 )

@@ -14,7 +14,7 @@ import type { NodeTypesPerWorkload, SchedulingRules } from "@/swagger-models/org
  *
  * Usage:
  * ```ts
- * // Parent component (e.g., project-edit-form-v2)
+ * // Parent component (e.g., project-edit-form-v3)
  * const preview = provideWizardPreview();
  *
  * // Child step component

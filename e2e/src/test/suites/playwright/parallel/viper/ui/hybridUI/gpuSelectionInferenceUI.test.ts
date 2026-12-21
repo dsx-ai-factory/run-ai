@@ -96,6 +96,8 @@ for (const viewport of gpuParityViewports) {
                         await page.getByRole('option').filter({ hasText: modelName }).first().click();
                         await expect(compute).toBeVisible();
                         await expect(store).toBeVisible();
+                        await setDevices(page, 2);
+                        await expect(page.locator('[aid=compute-summary-total]')).toHaveText('2');
                         await model.locator('.q-field__focusable-action').click();
                         await expect(compute).toHaveCount(0);
                         await expect(store).toHaveCount(0);
@@ -268,7 +270,7 @@ for (const viewport of gpuParityViewports) {
                             await page.getByRole('option', { name: '% of device', exact: true }).click();
                         } else {
                             await request.press('ArrowUp');
-                            await expect(request).toHaveValue('60');
+                            await expect(request).toHaveValue('51');
                             await request.press('ArrowDown');
                             await expect(request).toHaveValue('50');
                         }
@@ -426,9 +428,12 @@ for (const viewport of gpuParityViewports) {
                         } else await route.fallback();
                     });
                     await openInference();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeVisible();
-                    await page.getByRole('button', { name: 'Retry' }).click();
-                    await expect(page.getByText('GPU types could not be loaded.')).toBeHidden();
+                    const inventoryError = page.getByText(/^GPU types couldn't be loaded\./);
+                    await expect(inventoryError).toBeVisible();
+                    const retry = page.locator('[aid=retry-gpu-types]');
+                    await expect(retry).toHaveAccessibleName('Retry');
+                    await retry.click();
+                    await expect(inventoryError).toBeHidden();
                     await selectGpuModel(page, 'H100');
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
                     await expect(table.locator('tbody tr td:nth-child(2)')).toHaveText(['h100-west']);
@@ -439,7 +444,22 @@ for (const viewport of gpuParityViewports) {
                 'distributed inference preserves the leader’s explicitly added fallback when returning from Workers',
                 figma('inferenceResources', 'poolBehavior'),
                 async ({ page, openInference }) => {
-                    await mockPoolInventory(page, pools, poolNames);
+                    // Only the worker pool has quota. The combined request fits, but the leader cannot use that pool.
+                    const rolePools = pools.map((pool) => {
+                        const quota = pool.name === 'h100-west' ? 4 : 0;
+                        return {
+                            ...pool,
+                            schedulingCapabilities: {
+                                quota: true,
+                                limits: true,
+                                ranks: false,
+                                adjustableWeights: false,
+                                cpuQuota: false
+                            },
+                            projectGpu: { deserved: quota, allocated: 0, limit: quota }
+                        };
+                    });
+                    await mockPoolInventory(page, rolePools, poolNames);
                     await openInference(true);
                     const table = page.getByRole('table', { name: 'Node pool scheduling priority' });
                     const rows = table.locator('tbody tr td:nth-child(2)');
@@ -462,7 +482,15 @@ for (const viewport of gpuParityViewports) {
                     await expect(add).toBeDisabled();
                     await expect(table.getByRole('button', { name: /Remove|Reorder/ })).toHaveCount(0);
                     await selectGpuModel(page, 'H100');
+                    await setDevices(page, 1);
                     await expect(rows).toHaveText(['h100-west']);
+                    await page.locator('[aid=workers-input]').fill('1');
+                    const summary = page.locator('[aid=compute-summary]');
+                    await expect(summary).toContainText('A100');
+                    await expect(summary).toContainText('H100');
+                    await expect(summary.locator('[aid=project-quota]')).toContainText('2 / 4');
+                    await expect(summary.locator('[aid=quota-warning]')).toHaveCount(0);
+                    await expect(summary.locator('[aid=node-pool-warning]')).toHaveCount(0);
                     await page.getByRole('button', { name: 'Back', exact: true }).click();
                     await expect(
                         page.getByText('Set the resources for the leader', { exact: true })

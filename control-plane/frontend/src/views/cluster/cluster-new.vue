@@ -51,7 +51,17 @@
           label="Back"
           class="q-mr-md"
         />
-        <runai-btn aid="leave-btn" @click="leave" color="primary" label="Done" />
+        <runai-btn
+          v-else
+          flat
+          @click="cancelCreation"
+          :loading="cancelling"
+          aid="cancel-btn"
+          color="primary"
+          label="Cancel"
+          class="q-mr-md"
+        />
+        <runai-btn aid="leave-btn" @click="leave" :disable="cancelling" color="primary" label="Done" />
       </div>
     </template>
   </runai-wizard-layout>
@@ -92,18 +102,26 @@ import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.name
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { defineComponent } from "vue";
 import { getVersionWithoutPatch } from "@/utils/version.util/version.util";
-import type {
-  ClusterInstallationInfoResponse,
-  ClusterInstallationTypeEnum,
-  ClustersMinimalData,
+import {
+  ClusterState,
+  type ClusterInstallationInfoResponse,
+  type ClusterInstallationTypeEnum,
+  type ClustersMinimalData,
+  type DisplayedCluster,
 } from "@/swagger-models/cluster-service-client";
 import DOCS from "@/constants/docs";
+
+function isNeverConnected(cluster: DisplayedCluster): boolean {
+  if (cluster.lastLiveness) return false;
+  return !cluster.status?.state || cluster.status.state === ClusterState.WaitingToConnect;
+}
 
 export default defineComponent({
   components: { ClusterCreationStep, ClusterInstallationStep, RunaiFormWrapper, RunaiWizardLayout, RunaiBtn },
   data() {
     return {
       loading: false,
+      cancelling: false,
       clusterCreationStepLoading: false,
       appStore: useAppStore(),
       clusterStore: useClusterStore(),
@@ -331,6 +349,34 @@ export default defineComponent({
         name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX,
         query: { createdEntityId: this.createdCluster?.uuid },
       });
+    },
+    async cancelCreation(): Promise<void> {
+      const clusterUuid = this.createdCluster?.uuid;
+      if (!clusterUuid) return;
+      try {
+        this.cancelling = true;
+        // The cluster may have connected while step 2 was open; deleting it then would orphan a live installation.
+        const cluster: DisplayedCluster = await clusterService.getClusterByUuid(clusterUuid);
+        if (!isNeverConnected(cluster)) {
+          this.$q.notify(
+            alertUtil.getError(`Cluster ${cluster.name} has already connected, so it was not deleted. Select Done.`),
+          );
+          return;
+        }
+        await this.clusterStore.deleteCluster(clusterUuid);
+        clusterUtil.removeSessionCreatedCluster(clusterUuid);
+        this.$router.push({ name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX });
+      } catch (error: unknown) {
+        if (error instanceof HttpErrorResponse) {
+          console.error(error.serialize());
+          this.$q.notify(alertUtil.getError(error.message));
+        } else {
+          console.error(error);
+          this.$q.notify(alertUtil.getError("Failed to delete cluster"));
+        }
+      } finally {
+        this.cancelling = false;
+      }
     },
     showHint(): void {
       this.displayFormHint = true;

@@ -4,7 +4,7 @@ Compute resources are one type of [workload assets](overview.md). A compute reso
 
 A compute resource asset is a preconfigured building block that encapsulates all the specifications of compute requirements for the workload including:
 
-* GPU devices and GPU memory
+* GPU type, GPU devices, and GPU memory
 * CPU memory and CPU compute
 
 ## Compute Resource Table
@@ -63,6 +63,7 @@ To add a new compute resource:
 5. Enter a **name** for the compute resource. The name must be unique.
 6. Optional: Provide a **description** of the essence of the compute resource
 7. Set the resource types needed within a single node. The NVIDIA Run:ai Scheduler tries to match a single node that complies with the compute resource for each of the workload’s pods.
+   * **GPU type** - Optional: Select the GPU model that pods of workloads using this compute resource run on. The default, **Any**, places no restriction on the GPU model.
    *   **GPU devices** - The number of devices (physical GPUs) per pod. For example, if you requested 3 devices per pod and the running workload using this compute resource consists of 3 pods, there are 9 physical GPU devices used in total.
 
        <Note><p><strong>Note</strong></p><ul><li>When setting it to zero, the workload using this computer resource neither requests nor uses GPU resources while running.</li><li>You can set any number of GPU devices and specify the memory requirement to any portion size (1..100), or memory size value using GB or MB units per device.</li></ul></Note>
@@ -90,6 +91,8 @@ To add a new compute resource:
    * **Set extended resource(s)**\
      Click **+EXTENDED RESOURCES** to add resource/quantity pairs. For more information on how to set extended resources, see the [Extended resources](https://kubernetes.io/docs/tasks/configure-pod-container/extended-resource/) and [Quantity](https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/) guides
 9. Click **CREATE COMPUTE RESOURCE**
+
+While you set the resource types, the **Compute summary** panel shows the GPU totals of the compute resource. It does not show the project quota. The quota is shown when you create a workload.
 
 <Note>
 

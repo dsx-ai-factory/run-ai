@@ -225,7 +225,10 @@ export function huggingFaceModelNameValid(name: string): boolean {
  * @returns true if the name is valid, false otherwise
  */
 export function nimModelNameValidator(name: string): boolean {
-  return /^[A-Za-z0-9_\-./]+$/.test(name);
+  const [model, tag, extra] = name.split(":");
+  return (
+    extra === undefined && /^[A-Za-z0-9_\-./]+$/.test(model) && (tag === undefined || /^[\w][\w.-]{0,127}$/.test(tag))
+  );
 }
 
 /**

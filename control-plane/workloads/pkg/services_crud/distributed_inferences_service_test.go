@@ -156,7 +156,7 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 		)
 
 		DescribeTable("rejects load-aware routing on the native submission path",
-			func(name string, mutate func(*api.DistributedInferenceSpecSpec), expectedCode int) {
+			func(name string, mutate func(*api.DistributedInferenceSpecSpec), expectedCode int, expectedMessage string) {
 				request := api.DistributedInferenceCreationRequest{
 					Name:      name,
 					ProjectId: randoms.ProjectIdStr,
@@ -177,14 +177,21 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				response, err := distributedInferencesService.CreateDistributedInference(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(response.Code).To(Equal(expectedCode), "%v", response.Body)
-				if expectedCode == http.StatusBadRequest {
+				if expectedMessage != "" {
 					raw, marshalErr := json.Marshal(response.Body)
 					Expect(marshalErr).NotTo(HaveOccurred())
-					Expect(string(raw)).To(ContainSubstring(loadAwareRoutingUnavailableMessage))
+					Expect(string(raw)).To(ContainSubstring(expectedMessage))
 				}
 			},
-			Entry("loadAwareRouting true", "routing-native-load-aware", func(spec *api.DistributedInferenceSpecSpec) { spec.LoadAwareRouting = convutils.Ref(true) }, http.StatusBadRequest),
-			Entry("loadAwareRouting false keeps native submission", "routing-native-not-opted-in", func(spec *api.DistributedInferenceSpecSpec) { spec.LoadAwareRouting = convutils.Ref(false) }, http.StatusAccepted),
+			Entry("enabled true", "routing-native-load-aware", func(spec *api.DistributedInferenceSpecSpec) {
+				spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(true)}
+			}, http.StatusBadRequest, loadAwareRoutingUnavailableMessage),
+			Entry("enabled false keeps native submission", "routing-native-not-opted-in", func(spec *api.DistributedInferenceSpecSpec) {
+				spec.LoadAwareRouting = &api.LoadAwareRouting{Enabled: convutils.Ref(false)}
+			}, http.StatusAccepted, ""),
+			Entry("modelServer without enabled", "routing-native-engine-only", func(spec *api.DistributedInferenceSpecSpec) {
+				spec.LoadAwareRouting = &api.LoadAwareRouting{ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}
+			}, http.StatusBadRequest, loadAwareRoutingRequiresEnabledMessage),
 		)
 
 		It("should create distributed inference with security fields (hostIpc, hostNetwork) on leader and worker", func() {
@@ -812,8 +819,8 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				Expect(marshalErr).NotTo(HaveOccurred())
 				Expect(raw).To(MatchJSON(expectedRouting))
 			},
-			Entry("opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(true) }, `{"loadAwareRouting":true}`),
-			Entry("not opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(false) }, ""),
+			Entry("opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(true, nil)) }, `{"loadAwareRouting":{"enabled":true}}`),
+			Entry("not opted in", func(spec *workloadsApi.SupersetSpec) { spec.SetLoadAwareRouting(loadAwareRoutingForTest(false, nil)) }, ""),
 		)
 
 		It("should update replicas field successfully", func() {

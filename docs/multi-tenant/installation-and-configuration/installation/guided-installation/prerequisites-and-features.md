@@ -18,6 +18,7 @@ Prerequisites and features are additional infrastructure required by a tenant's 
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Custom Helm Values
 
@@ -245,3 +246,9 @@ NVIDIA Run:ai uses [NVIDIA Grove](https://developer.nvidia.com/grove) to orchest
 ### Dynamo
 
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+The installer does not install Snapshot. To install it, see [Snapshot](../install-using-helm/prerequisites-and-features.md#snapshot) in the Manual Helm path.

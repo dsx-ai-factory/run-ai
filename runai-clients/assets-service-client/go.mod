@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.1

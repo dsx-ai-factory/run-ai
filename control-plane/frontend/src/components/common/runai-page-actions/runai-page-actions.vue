@@ -95,7 +95,13 @@
             label="Columns"
             stack
           >
-            <q-menu transition-show="scale" transition-hide="scale" @before-hide="beforeClose" max-width="1000px">
+            <q-menu
+              transition-show="scale"
+              transition-hide="scale"
+              @before-show="openColumnsMenu"
+              @before-hide="beforeClose"
+              max-width="1000px"
+            >
               <runai-checkbox-list
                 :options="allColumnOptions"
                 :selected="selectedColumns"
@@ -324,6 +330,7 @@ export default defineComponent({
   data() {
     return {
       selectedColumns: [] as Array<string>,
+      isColumnSelectionEdited: false,
       isDrawerOpen: false as boolean,
       heightFromTop: 0 as number,
       clusterStore: useClusterStore(),
@@ -331,9 +338,7 @@ export default defineComponent({
     };
   },
   created() {
-    this.selectedColumns = this.columns
-      .filter((col: ITableColumn) => this.displayedColumns.has(col.name) || col.mandatory)
-      .map((col) => col.name);
+    this.syncSelectedColumns();
   },
   mounted() {
     this.setHeightFromTop();
@@ -414,11 +419,22 @@ export default defineComponent({
       this.refreshingData = true;
       setTimeout(() => (this.refreshingData = false), 5000);
     },
+    // Columns can be added after creation (e.g. once capabilities load), so each open re-reads the saved list.
+    syncSelectedColumns(): void {
+      this.selectedColumns = this.columns
+        .filter((col: ITableColumn) => this.displayedColumns.has(col.name) || col.mandatory)
+        .map((col) => col.name);
+    },
+    openColumnsMenu(): void {
+      this.isColumnSelectionEdited = false;
+      this.syncSelectedColumns();
+    },
     updateSelectedColumns(selectedColumns: Array<string>): void {
       this.selectedColumns = selectedColumns;
+      this.isColumnSelectionEdited = true;
     },
     beforeClose(): void {
-      if (isEqual(this.selectedColumns, this.filters.displayedColumns)) return;
+      if (!this.isColumnSelectionEdited || isEqual(this.selectedColumns, this.filters.displayedColumns)) return;
       this.updateFilterBy({ ...this.filters, displayedColumns: this.selectedColumns });
     },
     updateFilterBy(filterBy: IFilterBy): void {
@@ -454,6 +470,17 @@ export default defineComponent({
     },
   },
   watch: {
+    // Columns that arrive while the menu is open (e.g. once capabilities load) keep their saved selection, so
+    // closing the menu doesn't save them as hidden.
+    columns(columns: ITableColumn[], previous: ITableColumn[]) {
+      const known = new Set(previous.map((col) => col.name));
+      const selected = new Set(this.selectedColumns);
+      this.selectedColumns = columns
+        .filter((col) =>
+          known.has(col.name) ? selected.has(col.name) : this.displayedColumns.has(col.name) || col.mandatory,
+        )
+        .map((col) => col.name);
+    },
     "clusterStore.clusterAlert": {
       handler() {
         this.setHeightFromTop();

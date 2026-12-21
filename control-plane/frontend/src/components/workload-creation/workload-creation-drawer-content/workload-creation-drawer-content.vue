@@ -65,7 +65,11 @@
           <div>For some reason {{ entityName }}s can't be displayed right now.</div>
           <div><a href="#" @click.prevent="$emit('refresh-data')">Try reloading</a> or contact your admin.</div>
         </q-item-section>
-        <section class="list-no-data" v-else-if="!filteredItems.length">
+        <q-item v-if="recommendationsLoading" class="items-center q-gutter-sm" role="status">
+          <q-spinner color="primary" size="16px" />
+          <span>Loading recommendations</span>
+        </q-item>
+        <section class="list-no-data" v-if="!loadingError && !recommendationsLoading && !filteredItems.length">
           <q-item-section class="text-center q-pa-md">
             <div class="text-black-54">
               <q-icon v-if="filter" name="ph-bold ph-funnel" size="44px" class="q-mb-md" />
@@ -77,7 +81,7 @@
         <workload-drawer-item
           class="mb-1px"
           v-for="item in filteredItems"
-          :key="item.name"
+          :key="item.id"
           :item="item"
           :focused="item.id === displayedItemId"
           :selected="isSelected(item.id)"
@@ -151,8 +155,21 @@ export default defineComponent({
     RunaiDropdown,
     RunaiBtn,
   },
-  emits: ["close", "show-details", "show-policy", "create-new", "refresh-data", "select", "multi-select"],
+  emits: [
+    "close",
+    "show-details",
+    "show-policy",
+    "create-new",
+    "refresh-data",
+    "select",
+    "multi-select",
+    "recommendations-revealed",
+  ],
   props: {
+    isOpen: {
+      type: Boolean,
+      default: false,
+    },
     entity: {
       type: [String, null] as PropType<WorkloadCreationDrawerEntities | null>,
       required: true,
@@ -166,6 +183,10 @@ export default defineComponent({
       type: String as PropType<string>,
       required: false,
       default: "",
+    },
+    recommendationsLoading: {
+      type: Boolean,
+      default: false,
     },
     loadingError: {
       type: Boolean as PropType<boolean>,
@@ -199,16 +220,26 @@ export default defineComponent({
       permissionStore: usePermissionStore(),
     };
   },
+  mounted() {
+    this.$watch(
+      () => this.isOpen && this.filteredItems.some((item) => item.recommendation),
+      (visible) => {
+        if (visible) this.$emit("recommendations-revealed");
+      },
+      { immediate: true, flush: "post" },
+    );
+  },
   computed: {
     filteredItems(): IDrawerListItem[] {
-      const sortedAndFiltered = this.items
-        .filter((item) => item.name.includes(this.filter))
-        .sort(sortFunctionsMap[this.sortBy]);
-      if (!this.createdEntityId || this.filter) return sortedAndFiltered;
-      const createdEntity = sortedAndFiltered.find((item) => item.id === this.createdEntityId);
-      return createdEntity
-        ? [createdEntity, ...sortedAndFiltered.filter((item) => item.id !== this.createdEntityId)]
-        : sortedAndFiltered;
+      const matchingItems = this.items.filter((item) => item.name.includes(this.filter));
+      const recommendations = matchingItems.filter((item) => item.recommendation);
+      const assets = matchingItems.filter((item) => !item.recommendation).sort(sortFunctionsMap[this.sortBy]);
+      const createdAssetIndex = this.filter ? -1 : assets.findIndex((item) => item.id === this.createdEntityId);
+      if (createdAssetIndex > 0) {
+        const [createdAsset] = assets.splice(createdAssetIndex, 1);
+        assets.unshift(createdAsset);
+      }
+      return [...recommendations, ...assets];
     },
     title(): string {
       if (!this.entity) return "";

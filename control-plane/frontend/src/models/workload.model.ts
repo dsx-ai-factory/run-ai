@@ -197,7 +197,7 @@ export enum EWorkloadErrorMessage {
   RunActionNotAuthorized = "The selected workload can't be set to run. You're either not authorized to perform this action or need to go to the application from which they were created to perform the action.",
   StopActionNotAuthorized = "The selected workload can't be stopped. You're either not authorized to perform this action or need to go to the application from which they were created to perform the action.",
   WorkloadCreatingCantBeUpdated = "The selected workload is creating and can't be updated",
-  WorkloadUpdatePending = "The selected workload can't be updated while a previous request is pending",
+  WorkloadUpdatePending = "This workload is being updated. Additional updates can be made once it has finished.",
   WorkloadDeletingCantBeUpdated = "The selected workload is deleting and can't be updated",
   WorkloadTerminatingCantBeUpdated = "The selected workload is terminating and can't be updated",
   CliWorkloadsCantBeUpdated = "This action is not supported for the selected workload because it was created via the CLI. To perform the action, go to the CLI to update the workload.",
@@ -665,6 +665,8 @@ export interface IUISuperWorkloadSpec
   extends Omit<SupersetSpec, "ports" | "exposedUrls" | "relatedUrls" | "storage" | "leader" | "worker"> {
   leader?: IUIDistributedWorkloadSpec;
   worker?: IUIDistributedWorkloadSpec;
+  // UI only. Disambiguates a selected GPU type that has multiple device capacities.
+  recommendedGpuCapacityBytes?: number;
   connections?: Array<IUIConnection>;
   storage?: IUIWorkloadStorageFields;
   mnnvl?: MnnvlMode | null;
