@@ -240,8 +240,8 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 	addedResource := operation == utils.AddOperation
 
 	ownerRefs := object.GetOwnerReferences()
-	// Workflow root updates carry Karta suspend/resume status even while task pods do not change.
-	managedWorkflow := gvk.Group == "argoproj.io" && gvk.Kind == "Workflow" && h.workloadRunnerOf(ctx, object) != nil
+	// Track native workflows before their first pod so immediate cancellation can reach Stopped.
+	managedWorkflow := gvk.Group == "argoproj.io" && gvk.Kind == "Workflow" && object.GetLabels()[commonconstants.ConvertedFromNativeLabel] == "true" && h.workloadRunnerOf(ctx, object) != nil
 	if len(ownerRefs) == 0 || managedWorkflow {
 		// this is the top-owned object
 		return h.handleTopOwnedObject(ctx, object, addedResource)

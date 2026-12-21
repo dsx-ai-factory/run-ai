@@ -819,11 +819,14 @@ func distributedFrameworkToKind(distributedFramework string) string {
 	}
 }
 
-// isSuspendSupported checks the resource interface and cluster capability.
+// isSuspendSupported returns true when both the workload type has a suspendDefinition in its Karta
+// AND the cluster version supports suspend/resume (≥ 2.26).
+// Karta is checked first; if absent we skip the cluster call entirely.
+// The cluster capability check is cheap because the checker caches cluster info per cluster ID.
 func (s *WorkloadsService) isSuspendSupported(ctx context.Context, tenantId uint, typeName, group, version, clusterId string) bool {
 	karta, err := dao.DbGetKartaByGVK(ctx, tenantId, typeName, group, version)
 	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to look up karta for workload type %q, group %q, version %q: %v", typeName, group, version, err)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("failed to look up karta for workload type %q, group %q, version %q, defaulting SupportSuspend=false: %v", typeName, group, version, err)
 		return false
 	}
 	if karta == nil || karta.Karta.Spec.StructureDefinition.RootComponent.SuspendDefinition == nil {

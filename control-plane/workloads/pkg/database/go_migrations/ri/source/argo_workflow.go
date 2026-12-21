@@ -26,9 +26,6 @@ func GetArgoWorkflowRIConfiguration() KartaConfiguration {
 }
 
 func BuildArgoWorkflowV1alpha1() models.Karta {
-	const suspendPath = ".spec.suspend"
-	const resumeValue = "false"
-
 	return models.Karta{
 		Spec: kartav1alpha1.KartaSpec{
 			StructureDefinition: kartav1alpha1.StructureDefinition{
@@ -40,10 +37,6 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 						Kind:    "Workflow",
 					},
 					StatusDefinition: buildArgoWorkflowStatusDefinition(),
-					SuspendDefinition: &kartav1alpha1.SuspendDefinition{
-						SuspendActions: []kartav1alpha1.SuspendAction{{Path: suspendPath, Value: argoWorkflowTrue}},
-						ResumeActions:  []kartav1alpha1.SuspendAction{{Path: suspendPath, Value: resumeValue}},
-					},
 					SpecDefinition: &kartav1alpha1.SpecDefinition{
 						FragmentedPodSpecDefinition: &kartav1alpha1.FragmentedPodSpecDefinition{
 							PodAffinityPath:   ptr.To(".spec.affinity.podAffinity"),
@@ -102,7 +95,7 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     notCanceled + ` and (.spec.suspend // false) == false and .status.phase == "Running"`,
+					Expression:     notCanceled + ` and .status.phase == "Running"`,
 					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
@@ -126,7 +119,7 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 			},
 			Suspended: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     `(` + canceled + ` and ` + terminal + `) or (` + notCanceled + ` and .spec.suspend == true and (` + terminal + ` | not))`,
+					Expression:     canceled + ` and ` + terminal,
 					ExpectedResult: argoWorkflowTrue,
 				}},
 			},
