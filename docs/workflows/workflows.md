@@ -1,0 +1,443 @@
+# Workflows
+
+This guide describes how to submit a workflow to NVIDIA Run:ai, and how to monitor, stop, and delete it.
+
+<Note>
+
+**Note**
+
+Workflows are supported via API only.
+
+</Note>
+
+## Before You Start
+
+* Make sure that Argo Workflows is installed and configured on the cluster. For the installation steps and the settings that workflows require, see [Workflows](../installation-and-configuration/installation/install-using-helm/prerequisites-and-features.md#workflows) in the manual Helm installation guide.
+* Make sure that you have a [project](../platform-management/aiinitiatives/organization/projects.md) and a role that includes the **Workflow edit** permission set.
+* Obtain an access token. See [API authentication](../rest-api/how-to-authenticate-to-the-api.md).
+
+## Workflow Specification
+
+The following table describes the main fields of a workflow request. For the full list of fields, see the [Create a workflow](api:main-api:POST/api/v1/workflows) reference.
+
+| Field | Description |
+| ----- | ----------- |
+| `name` | The name of the workflow. Set `useGivenNameAsPrefix` to `true` to have NVIDIA Run:ai add a random suffix to the name. |
+| `projectId`, `clusterId` | The project and the cluster to submit the workflow to. |
+| `spec.groups[]` | The groups of the workflow. Each group has a `name`, a list of `tasks`, and optional `dependsOn`, `leader`, `synchronizedStart`, and `nodePools` fields. A group name must be unique in the workflow, begin with a letter, and end with a letter or a digit. The `leader` is the name of the main task of the group. When the leader ends, the group ends with the result of the leader, and the other tasks of the group are stopped. Without a leader, the group ends when all its tasks have ended. |
+| `spec.groups[].dependsOn` | The names of the groups that must finish successfully before this group starts. If one of them fails, this group does not start. |
+| `spec.groups[].tasks[]` | The tasks of the group. A task has an `image` and a `command` (the `command` is mandatory), and optional `name`, `args`, `environmentVariables`, `labels`, `annotations`, `imagePullSecrets`, `probes`, `retry`, `successExitCodes`, `security`, `storage`, and `storageRef` fields. A task name can be omitted in a group with a single task, and the task then takes the name of the group. For `retry` and `successExitCodes`, see [Retries and exit codes](#retries-and-exit-codes). |
+| `spec.compute[]` | Reusable compute profiles, such as CPU, memory, and GPU requests. A task references a profile with `computeRef`. |
+| `spec.placement[]` | Reusable placement profiles, such as required node affinity and tolerations. A task references a profile with `placementRef`. |
+| `spec.storage` | Storage definitions that tasks reference with `storageRef`. For passing files between tasks, see [Data inputs and outputs](#data-inputs-and-outputs). |
+
+### Default Values
+
+If you do not set the following fields, NVIDIA Run:ai applies these default values:
+
+| Field | Default |
+| ----- | ------- |
+| `spec.category` | `Deploy` |
+| `spec.nodePools` | `default` |
+| `spec.preemptibility` | `non-preemptible` |
+| `spec.priorityClass` | `very-high` |
+
+The category, priority class, and preemptibility defaults are those of the `Workflow` workload type. See [Workload types and defaults](../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md#workload-types-and-defaults).
+
+## Submit a Workflow
+
+Copy the following command to your terminal. The example submits a workflow with two groups. The `prepare` group runs two tasks in parallel, and the `train` group starts after `prepare` succeeds. Make sure to update the following parameters. For more details, see the [Create a workflow](api:main-api:POST/api/v1/workflows) API:
+
+* `<COMPANY-URL>` - The link to the NVIDIA Run:ai user interface.
+* `<TOKEN>` - The API access token. See [API authentication](../rest-api/how-to-authenticate-to-the-api.md).
+* `<PROJECT-ID>` - The ID of the project to submit the workflow to. Retrieve it via the [Get projects](api:main-api:GET/api/v1/org-unit/projects) API.
+* `<CLUSTER-UUID>` - The unique identifier of the cluster. Retrieve it via the [Get clusters](api:main-api:GET/api/v1/clusters) API.
+
+```bash
+curl -L 'https://<COMPANY-URL>/api/v1/workflows' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -d '{
+    "name": "data-and-train",
+    "projectId": "<PROJECT-ID>",
+    "clusterId": "<CLUSTER-UUID>",
+    "spec": {
+      "compute": [
+        {
+          "name": "small",
+          "cpuCoreRequest": 0.1,
+          "cpuMemoryRequest": "100M"
+        }
+      ],
+      "groups": [
+        {
+          "name": "prepare",
+          "tasks": [
+            {
+              "name": "fetch",
+              "image": "busybox:1.36",
+              "command": "sh",
+              "args": "-c \"echo fetch; sleep 20\"",
+              "computeRef": "small"
+            },
+            {
+              "name": "clean",
+              "image": "busybox:1.36",
+              "command": "sh",
+              "args": "-c \"echo clean; sleep 20\"",
+              "computeRef": "small"
+            }
+          ]
+        },
+        {
+          "name": "train",
+          "dependsOn": ["prepare"],
+          "tasks": [
+            {
+              "image": "busybox:1.36",
+              "command": "sh",
+              "args": "-c \"echo train; sleep 15\"",
+              "computeRef": "small"
+            }
+          ]
+        }
+      ]
+    }
+  }'
+```
+
+To pass files between tasks, or to retry tasks, add the optional settings that are described in [Data inputs and outputs](#data-inputs-and-outputs) and [Retries and exit codes](#retries-and-exit-codes).
+
+### Validation
+
+NVIDIA Run:ai validates the request when it receives it, and rejects a request that is not valid with a `400` error that names the group and task. For example:
+
+| Problem | Error message |
+| ------- | ------------- |
+| A task has no `command` | `group 'g1', task 't1': value for 'command' must be provided` |
+| Groups depend on each other | `dependsOn: the groups depend on each other in a cycle: a -> b -> a` |
+| A task references a profile that does not exist | `group 'a', task 'a': computeRef: compute 'nope' doesn't exist` |
+
+## Data Inputs and Outputs
+
+Tasks of a workflow run in separate containers, possibly on different nodes, and the files of a container are lost when it ends. To pass files from one task to a later task, define a storage for the workflow. A task writes its output files to the storage, and later tasks read them, without any copy scripts in your commands.
+
+In this release, the storage is an S3 bucket.
+
+### How It Works
+
+1. Define the bucket once in the workflow's `spec.storage.s3`.
+2. In the task that produces files, add a `storageRef` with an `output.mountPath`. When the task ends, NVIDIA Run:ai copies the files in this folder to the bucket.
+3. In a task of a later group, add a `storageRef` with `inputs`. Each input names the `group` and `task` whose output to read, and a `mountPath` where the files appear in the container. The files are available before the command of the task starts.
+
+The group that reads the files must list the producing group in `dependsOn`.
+
+### Storage Fields
+
+| Field | Description |
+| ----- | ----------- |
+| `spec.storage.s3[].name` | The name of the storage. A task references it in `storageRef`. |
+| `spec.storage.s3[].bucket` | The name of the bucket. The bucket must exist. |
+| `spec.storage.s3[].url` | The URL of the S3 service. The default is the Amazon AWS S3 service. |
+| `spec.storage.s3[].accessKeySecret` | The name of a Kubernetes Secret in the namespace of the project, which holds the credentials of the bucket. By default, the Secret keys are `AccessKeyId` and `SecretKey`. Change the keys with `secretKeyOfAccessKeyId` and `secretKeyOfSecretKey`. The credentials are never part of the workflow request. |
+| `storageRef[].name` | The name of the storage in `spec.storage.s3`. |
+| `storageRef[].type` | The type of the storage. The only value is `s3`. |
+| `storageRef[].output.mountPath` | The folder in the container of the task where the task writes its output files. |
+| `storageRef[].inputs[].group` | The group of the task whose output to read. |
+| `storageRef[].inputs[].task` | The task whose output to read. You can omit it when the group has a single task. |
+| `storageRef[].inputs[].mountPath` | The folder in the container where the files appear. |
+
+A `mountPath` cannot be directly under `/`. For example, use `/mnt/in` and not `/in`.
+
+### Where Output Files Are Stored
+
+When the task ends, its files are copied to the following location in the bucket:
+
+```
+<namespace>/<workflow>/<group>/<task>/0/
+```
+
+The namespace is the namespace of the project. Every attempt of a task copies its files to the same location, so a later attempt overwrites the files of an earlier one.
+
+### Storage Example
+
+The following workflow defines a bucket and two groups. The `prepare` group writes a file, and the `train` group reads it:
+
+```json
+{
+  "name": "data-and-train",
+  "projectId": "<PROJECT-ID>",
+  "clusterId": "<CLUSTER-UUID>",
+  "spec": {
+    "compute": [
+      { "name": "small", "cpuCoreRequest": 0.1, "cpuMemoryRequest": "100M" }
+    ],
+    "storage": {
+      "s3": [
+        {
+          "name": "store",
+          "bucket": "my-bucket",
+          "url": "https://s3.example.com",
+          "accessKeySecret": "my-bucket-credentials"
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "prepare",
+        "tasks": [
+          {
+            "name": "fetch",
+            "image": "busybox:1.36",
+            "command": "sh",
+            "args": "-c \"echo data > /mnt/out/data.txt\"",
+            "computeRef": "small",
+            "storageRef": [
+              { "name": "store", "type": "s3", "output": { "mountPath": "/mnt/out" } }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "train",
+        "dependsOn": ["prepare"],
+        "tasks": [
+          {
+            "image": "busybox:1.36",
+            "command": "sh",
+            "args": "-c \"cat /mnt/in/data.txt\"",
+            "computeRef": "small",
+            "storageRef": [
+              {
+                "name": "store",
+                "type": "s3",
+                "inputs": [
+                  { "group": "prepare", "task": "fetch", "mountPath": "/mnt/in" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### When a Task Fails
+
+* If the command of a producing task ends with an error, its output files are still copied to the bucket. The workflow fails, and the groups that depend on the group do not start.
+* If the files cannot be copied, for example because the bucket does not exist, the task fails even when its command ended successfully.
+
+## Retries and Exit Codes
+
+An exit code is the number that the command of a task returns when it ends. The program that the command runs decides which number it returns, for example `0` when it finishes successfully.
+
+By default, a task succeeds when its command exits with `0` and fails with any other exit code, and you do not need to set anything for this. To change this, add `successExitCodes` and `retry` to the task in the workflow request, for example to treat another exit code as success, or to run a task again when it failed for a reason that is expected to pass, such as a transient error.
+
+### How an Exit Code Is Handled
+
+| Exit code | Result |
+| --------- | ------ |
+| `0` | The task succeeds. |
+| In `successExitCodes` | The task succeeds. |
+| In `retry.onExitCodes` | The task is retried, up to `retry.limit` times. When the limit is reached, the task fails. |
+| Any other exit code | The task fails and is not retried. |
+
+When a task fails, the groups that depend on its group do not start.
+
+Each exit code has a single meaning. NVIDIA Run:ai rejects a request when `retry.onExitCodes` includes `0`, or when a range in `retry.onExitCodes` overlaps a range in `successExitCodes`.
+
+### Retry Fields
+
+Set the following fields on a task:
+
+| Field | Description |
+| ----- | ----------- |
+| `successExitCodes` | Ranges of exit codes that end the task as succeeded, in addition to `0`. |
+| `retry.limit` | The maximum number of retries. `0` means that the task is not retried, and fails on its first failure or preemption. |
+| `retry.onExitCodes` | Ranges of exit codes that retry the task. |
+
+An exit code range has a `from` and a `to`, and includes both ends. For example, `{"from": 42, "to": 42}` is the single exit code `42`. A task can have up to 256 ranges in each list.
+
+### When a Task Is Retried
+
+A task is retried in the following cases, until `retry.limit` is reached:
+
+* The task ends with an exit code in `retry.onExitCodes`.
+* The task is preempted by the scheduler.
+* The pod of the task is lost because of an infrastructure error, such as a lost node.
+
+A task that is not configured with `retry`, or that has a `retry.limit` of `0`, is not retried in any of these cases.
+
+Each retry runs as a new attempt in a new pod. Each attempt is listed as a separate `Task` workload, and its name ends with the attempt number in parentheses, starting from 0. See [Monitor a workflow](#monitor-a-workflow).
+
+### Retry Example
+
+The following task is retried up to 2 times when it exits with `42`, and succeeds when it exits with `3`:
+
+```json
+{
+  "name": "train",
+  "image": "<IMAGE>",
+  "command": "<COMMAND>",
+  "computeRef": "gpu",
+  "successExitCodes": [
+    { "from": 3, "to": 3 }
+  ],
+  "retry": {
+    "limit": 2,
+    "onExitCodes": [
+      { "from": 42, "to": 42 }
+    ]
+  }
+}
+```
+
+If the task exits with `42` every time, it runs 3 times, as `<workflow>.train(0)`, `<workflow>.train(1)`, and `<workflow>.train(2)`. All 3 attempts end as failed, the task fails, and the groups that depend on it do not start. If the task exits with `7`, it runs once, and fails without a retry.
+
+### Limitations
+
+* **Groups with several tasks** - A task can have a retry only when it is the single task of its group. NVIDIA Run:ai rejects a request that sets `retry` on a task in a group of several tasks, because such a group is restarted as a whole, which is not supported yet.
+* **Groups with a leader** - In a group with a leader, each task other than the leader can be retried in its own container, which runs the command of the task again. The leader cannot have a retry.
+
+## Monitor a Workflow
+
+You can monitor a workflow in the Workloads list, and in more detail with the workflow progress.
+
+### Workloads List
+
+After you submit a workflow, it appears in the [Workloads](../workloads-in-nvidia-run-ai/workloads.md) list with the type `Workflow`. Each task also appears as its own workload with the type `Task`. A `Task` workload represents the pod of one task attempt, so it has its own status, resources, and node, and it stays listed after its pod is deleted, until the workflow is deleted.
+
+A task workload is named `<workflow>.<group>.<task>`. In a group with a single task, the name is `<workflow>.<group>`. If you configure `retry` for a task, the name ends with the attempt in parentheses, starting from 0, for example `data-and-train.prepare(0)`.
+
+For the example above, the list contains `data-and-train`, `data-and-train.prepare.fetch`, `data-and-train.prepare.clean`, and `data-and-train.train`.
+
+Task workloads take the category, priority, and preemptibility of the workflow. A task whose pod was evicted by the scheduler shows the reason of the eviction in its message.
+
+To retrieve a workflow with the API, use [Get workflow data](api:main-api:GET/api/v1/workflows/{workloadId}) with the `workloadId` that the submission returned.
+
+### Workflow Progress
+
+The workflow progress shows the status of each group of a workflow, of each attempt of a group, and of each task of an attempt. Use it to see where a workflow is, which group is waiting for another, and why a task ended.
+
+To retrieve the progress, use the [Get workflow progress](api:main-api:GET/api/v1/workflows/{workloadId}/progress) API with the `workloadId` that the submission returned:
+
+```bash
+curl -L 'https://<COMPANY-URL>/api/v1/workflows/<WORKLOAD-ID>/progress' \
+  -H 'Authorization: Bearer <TOKEN>'
+```
+
+The groups that did not start yet, and their tasks, are listed with the status `NotStarted`, so the response shows the whole workflow from the moment you submit it. The response is paged. Use `limit` (default 50, maximum 500) and `offset`. When there are more entries, the response includes `next`, the offset of the next page.
+
+#### Entries
+
+Each entry in the response is one of the following types:
+
+| Type | Description |
+| ---- | ----------- |
+| `group` | A group of the workflow. It has the status of the group as a whole. |
+| `attempt` | One attempt of a group. A group has an attempt for each time that it ran. |
+| `task` | A task in an attempt. |
+
+The `path` of an entry identifies it:
+
+| Entry | Path | Example |
+| ----- | ---- | ------- |
+| Group | The name of the group | `train` |
+| Attempt | The group name, and the attempt number in parentheses. The first attempt is `1`. | `train(1)` |
+| Task | The path of its attempt, a dot, and the task name | `train(1).train` |
+| Task that did not start | The group name, a dot, and the task name | `train.train` |
+
+The following fields describe an entry:
+
+| Field | Description |
+| ----- | ----------- |
+| `status` | The status of the entry. See [Statuses](#statuses). |
+| `message` | The reason for the status, if there is one. |
+| `parentPath` | The path of the group of an attempt, or of the attempt of a task. |
+| `dependsOn` | For a group, the names of the groups that it depends on. |
+| `attempt` | The attempt number. Only attempts have it. |
+| `startedAt`, `finishedAt` | The time that the entry started and ended. |
+| `podId` | For a task, the ID of its pod. It is also the ID of the `Task` workload of the attempt in the Workloads list. |
+| `nodeName` | For a task, the node that its pod runs on. |
+| `exitCode` | For a task, the exit code of its command. |
+| `action` | For a task, what its exit code asked for: `COMPLETE`, `RESCHEDULE`, or `FAIL`. See [Retries and exit codes](#retries-and-exit-codes). |
+
+Attempt numbers in the progress start at `1`, while the name of a `Task` workload of a task with `retry` counts attempts from `0`. For example, `train(1)` in the progress is the workload `<workflow>.train(0)`.
+
+#### Statuses
+
+| Status | Description |
+| ------ | ----------- |
+| `NotStarted` | The group or task did not start yet. |
+| `Pending` | The entry was created and is waiting for resources, or for its pods to start. |
+| `Running` | The entry is running. |
+| `Completed` | The entry ended successfully. |
+| `Failed` | The entry ended with a failure. |
+| `Omitted` | The group does not run because a group that it depends on failed. An omitted group has no task entries. |
+| `Preempted` | The scheduler evicted the pod of the entry, for example to run a workload with a higher priority. The `message` gives the reason. |
+
+A `Preempted` status requires the scheduler to mark the pods that it evicts. If it does not, such an entry shows `Failed`. For the setting, see [Workflows](../installation-and-configuration/installation/install-using-helm/prerequisites-and-features.md#workflows) in the manual Helm installation guide.
+
+#### Progress Example
+
+The `train` group of a workflow has a task that ends with the exit code `42`, and is configured to retry on that exit code with a limit of 1. After both attempts fail, the progress contains the following entries for the group:
+
+| Path | Type | Status | Message |
+| ---- | ---- | ------ | ------- |
+| `train` | group | `Failed` | No more retries left |
+| `train(1)` | attempt | `Failed` | Rescheduled: the command exited with code 42. |
+| `train(1).train` | task | `Failed` | Rescheduled: the command exited with code 42. |
+| `train(2)` | attempt | `Failed` | Rescheduled: the command exited with code 42. |
+| `train(2).train` | task | `Failed` | Rescheduled: the command exited with code 42. |
+
+The group that depends on `train` has the status `Omitted`. The task entry of the first attempt looks as follows:
+
+```json
+{
+  "path": "train(1).train",
+  "type": "task",
+  "name": "train",
+  "parentPath": "train(1)",
+  "status": "Failed",
+  "message": "Rescheduled: the command exited with code 42.",
+  "startedAt": "2026-12-21T09:53:05Z",
+  "finishedAt": "2026-12-21T09:53:24Z",
+  "podId": "fbdecf74-0aac-4cd8-900c-e787edd2da0b",
+  "nodeName": "<NODE-NAME>",
+  "exitCode": 42,
+  "action": "RESCHEDULE"
+}
+```
+
+## Stop a Workflow
+
+To stop a running workflow, use the [Set the run state of a workflow](api:main-api:PATCH/api/v1/workflows/{workloadId}/runState) API with the `workloadId` that the submission returned. Stopping a workflow terminates its tasks and keeps the workflow and its history in the Workloads list. You can stop a workflow at any time, also while it is still being created.
+
+Make sure to update the following parameters:
+
+* `<COMPANY-URL>` - The link to the NVIDIA Run:ai user interface.
+* `<TOKEN>` - The API access token. See [API authentication](../rest-api/how-to-authenticate-to-the-api.md).
+* `<WORKLOAD-ID>` - The `workloadId` that the submission returned.
+
+```bash
+curl -L -X PATCH 'https://<COMPANY-URL>/api/v1/workflows/<WORKLOAD-ID>/runState' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <TOKEN>' \
+  -d '{
+    "value": "stop"
+  }'
+```
+
+The API accepts the request with the status `202`, and the workflow ends asynchronously.
+
+<Note>
+A stopped workflow cannot be resumed. To run it again, [submit](#submit-a-workflow) a new workflow. To remove a stopped workflow, see [Delete a workflow](#delete-a-workflow).
+</Note>
+
+The API stops only workflows that were submitted through the workflows API. It requires the **Workflow edit** permission set on the project of the workflow.
+
+## Delete a Workflow
+
+To delete a workflow, use [Delete a workflow](api:main-api:DELETE/api/v1/workflows/{workloadId}) with the `workloadId` that the submission returned. NVIDIA Run:ai removes the Argo Workflow and the resources that it created for the workflow.

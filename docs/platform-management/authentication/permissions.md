@@ -65,6 +65,7 @@ The following table lists all permissions, mapping each permission's API name to
 | `users` | [Users](users.md) | Users can be managed locally or via an identity provider (IdP) and are assigned permissions through access rules. |
 | `users-minimal` | [Users minimal](users.md) | Provides read-only access to a minimal subset of user data, such as user IDs and display names. Used by system roles to resolve user identities without exposing full user management permissions. |
 | `workload-integration-metrics` | Workload integration metrics | System-internal. Used by the platform to collect workload metrics from integrations. Not intended to be assigned when building custom roles. |
+| `workflows` | [Workflows](../../workflows/introduction-to-workflows.md) | A workflow is a set of dependent tasks that NVIDIA Run:ai runs as one unit, in the order that their dependencies require. |
 | `workload-properties` | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | The priority, preemptibility, and workload category assigned to each workload type by default. |
 | `workloads` | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | Workloads are the fundamental building blocks for consuming resources, enabling AI practitioners to support the entire lifecycle of an AI initiative. |
 | `workspaces` | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | The workspace is where data scientists conduct initial research, experiment with data sets, and test algorithms — the most flexible stage in the ML lifecycle. |
@@ -85,6 +86,7 @@ Permissions are bundled into **permission sets** — reusable building blocks th
 | --- | --- |
 | `workspaceEditAccess` | Grants full permissions to create, read, update, and delete workspaces, and to access all related data and resources required for their management. |
 | `trainingEditAccess` | Grants full permissions to create, read, update, and delete training workloads, and to access all related data and resources required for their management. |
+| `workflowEditAccess` | Grants full permissions to create, read, update, and delete workflows, and to access all related data and resources required for their management. |
 | `inferenceEditAccess` | Grants full permissions to create, read, update, and delete inference workloads, and to access all related data and resources required for their management. |
 | `yamlWorkloadEditAccess` | Grants full permissions to create, read, update, and delete workloads defined in YAML, and to access all related data and resources required for their management. |
 | `workloadReadAccess` | Grants permissions to view workloads, including all related data and resources associated with them. |

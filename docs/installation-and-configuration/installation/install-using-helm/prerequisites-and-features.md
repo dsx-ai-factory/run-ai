@@ -15,6 +15,7 @@ Prerequisites and features are additional infrastructure required by the NVIDIA 
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Argo Workflows | Feature | Workflows |
 
 ## Before You Start
 
@@ -648,6 +649,66 @@ For air-gapped installation instructions, see [Installation](https://github.com/
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
 
 For air-gapped installation instructions, see the [Installation Guide for Dynamo Kubernetes Platform](https://docs.nvidia.com/dynamo/kubernetes/getting-started/introduction).
+
+### Workflows
+
+NVIDIA Run:ai uses [Argo Workflows](https://argo-workflows.readthedocs.io/) to enable [workflows](../../../workflows/introduction-to-workflows.md) - multi-step pipelines of dependent CPU and GPU tasks that run as one unit, in the order that their dependencies require.
+
+To enable this capability, install Argo Workflows on your cluster:
+
+1. Verify that your `kubectl` context points to the cluster where the NVIDIA Run:ai cluster is installed:
+
+   ```bash
+   kubectl config current-context
+   ```
+
+2. Create the `argo` namespace and install Argo Workflows:
+
+   ```bash
+   kubectl create namespace argo
+   kubectl apply --server-side -n argo -f https://github.com/argoproj/argo-workflows/releases/download/v4.1.7/install.yaml
+   ```
+
+3. Verify that the workflow controller is running and that the Argo Workflows custom resource definition exists:
+
+   ```bash
+   kubectl -n argo rollout status deploy/workflow-controller
+   kubectl get crd workflows.argoproj.io
+   ```
+
+4. If you install Argo Workflows after the NVIDIA Run:ai cluster, restart `cluster-sync` so that it detects Argo Workflows:
+
+   ```bash
+   kubectl -n runai rollout restart deploy/cluster-sync
+   ```
+
+<Note>
+
+**Note**
+
+Use `--server-side` when you apply the manifest. Some Argo Workflows custom resource definitions are larger than the annotation size limit of a regular `kubectl apply`, and the apply fails without it.
+
+</Note>
+
+NVIDIA Run:ai accepts workflow pods only from the Argo workflow controller. By default, it expects the controller to run as the `argo` service account in the `argo` namespace (`system:serviceaccount:argo:argo`). If Argo Workflows is installed in a different way, for example as part of a Kubeflow installation, set the identity of the controller in one of the following ways. If both are set, the Helm value is used.
+
+* **Helm value** - Set `argoWorkflow.trustedController` in the NVIDIA Run:ai cluster chart to `system:serviceaccount:<namespace>:<service-account>`.
+* **Namespace annotation** - Change the `run.ai/argo-setup-controller` annotation on the `runai` namespace from `system:serviceaccount:argo:argo` to `system:serviceaccount:<namespace>:argo`. Replace `<namespace>` with the namespace of the service account that the Argo Workflows installation uses. For Kubeflow, the namespace is `kubeflow`.
+
+<Warning>
+
+**Important**
+
+If the identity does not match the actual Argo workflow controller, NVIDIA Run:ai cannot verify new workflow pods, and the results that tasks report are rejected.
+
+</Warning>
+
+To configure workflows, make sure that the following are set:
+
+* **Restart of failed pods** - Enable `failedPodRestart` in the Argo Workflows controller configuration (`failedPodRestart.enabled: true`). It is disabled by default. Without it, a pod that fails before its main container starts, for example because it was evicted, ends as failed and is not retried.
+* **Log archiving** - If your Argo Workflows installation archives logs to an artifact repository, either disable log archiving for the NVIDIA Run:ai project namespaces, or make sure that the repository is reachable and that its credential secrets exist in each project namespace. Some installations, such as Kubeflow, enable log archiving by default.
+* **Eviction condition in the scheduler** - Set `clusterConfig.runai-scheduler.args.extraArgs.update-pod-eviction-condition` to `true`, so that the scheduler marks a preempted pod with the `PreemptionByScheduler` condition. See [Cluster configuration](../../configuration/cluster-config.md).
+* **Root containers** - Allow containers that run as root in the project namespaces, for example under Pod Security Admission or OpenShift security context constraints. NVIDIA Run:ai uses an init container that runs as root to make the inputs of a task readable.
 
 ## Next Steps
 
