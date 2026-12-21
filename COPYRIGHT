@@ -6425,7 +6425,7 @@ Apache License
 Copyright Buf Technologies, Inc - Apache-2.0
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
-  buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate v1.36.11-20260209202127-80ab13bee0bf.1
+  buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate v1.36.12-20261204210525-474a40234d2e.2
 
                                  Apache License
                            Version 2.0, January 2004
@@ -17698,6 +17698,7 @@ Copyright Steve Francia - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/spf13/cast v1.10.0
+  github.com/spf13/cast v1.11.0
   github.com/spf13/cast v1.7.1
   github.com/spf13/viper v1.20.1
   github.com/spf13/viper v1.21.0
