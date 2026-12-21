@@ -99,6 +99,11 @@ func main() {
 	}
 	// Claims and templates are read through the manager's cache, instead of an API request for each pod lookup.
 	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
+	// ResourceSlices are read through the same cache, for the GPU memory of nodes without GFD labels.
+	draResolver := struct {
+		*dra.DRAParser
+		*dra.NodeGpuInventoryReader
+	}{draParser, dra.NewNodeGpuInventoryReader(mgr.GetClient())}
 
 	if err = (&controllers.PodReconciler{
 		Client:          mgr.GetClient(),
@@ -106,7 +111,7 @@ func main() {
 		DiscoveryClient: discovery.NewDiscoveryClientForConfigOrDie(mgr.GetConfig()),
 		EventRecorder:   mgr.GetEventRecorderFor("status-updater"),
 		Scheme:          mgr.GetScheme(),
-		DRAGpuResolver:  draParser,
+		DRAGpuResolver:  draResolver,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Pod")
 		os.Exit(1)

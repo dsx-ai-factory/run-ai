@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/resourceutils/resources"
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -66,6 +67,12 @@ type DRAGpuResolver interface {
 	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
 }
 
+// NodeGpuInventoryGetter returns the GPU inventory of a node from its DRA ResourceSlices. A DRAGpuResolver that
+// also implements it supplies the GPU memory of nodes that have no nvidia.com/gpu.memory label (DRA-only nodes).
+type NodeGpuInventoryGetter interface {
+	GetNodeGpuInventory(ctx context.Context, nodeName string) ([]dra.NodeGpuInventory, error)
+}
+
 func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
 	kubeClient client.Client, draResolver DRAGpuResolver) error {
 	if !IsActiveUsedStatus(GetExtendedPhase(pod)) {
@@ -82,12 +89,12 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 			return err
 		}
 		podMetrics.GPUs = gpus
-		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
+		return matchAllMetrics(ctx, pod, podMetrics, kubeClient, draResolver)
 	case receivedTypeFraction:
 		podMetrics.GPUs = GetGpuRequest(pod)
 		podMetrics.GpuMemory = GetGpuMemoryRequest(pod)
 		podMetrics.FractionsCount = GetGpuFractionsCount(pod)
-		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
+		return matchAllMetrics(ctx, pod, podMetrics, kubeClient, draResolver)
 	case receivedTypeMigInstance:
 		migGPUs, err := getAllocatedMigPortion(ctx, pod, kubeClient)
 		if err != nil {
@@ -207,7 +214,7 @@ func getAllocatedMigPortion(ctx context.Context, pod *v1.Pod, kubeClient client.
 // For example, if the pod requested 0.5 a gpu and has been scheduled to a node with gpus of 4G each, matchAllMetrics
 // will set podMetrics.GpuMemory to be 2000 (Mi).
 func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
-	kubeClient client.Client) error {
+	kubeClient client.Client, draResolver DRAGpuResolver) error {
 	requestExpressedInGpus := podMetrics.GPUs > 0
 	requestedGpuMemory := getGpuMemoryRequestInMb(pod)
 	requestExpressedInGpuMemory := requestedGpuMemory > 0
@@ -223,7 +230,7 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 		return nil
 	}
 
-	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
+	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient, draResolver)
 	if err != nil {
 		return err
 	}
@@ -242,7 +249,8 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 	return nil
 }
 
-func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.Client) (float64, error) {
+func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.Client,
+	draResolver DRAGpuResolver) (float64, error) {
 	podNode := v1.Node{}
 	err := kubeClient.Get(ctx, client.ObjectKey{Name: pod.Spec.NodeName}, &podNode)
 	if err != nil {
@@ -256,6 +264,12 @@ func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.
 	gpuMemoryLabelValue, err := strconv.Atoi(nodeGpuMemoryStr)
 	if err != nil {
 		return 0, err
+	}
+	if !found {
+		// A DRA-only node has no GFD labels: its GPU memory is published in its ResourceSlices.
+		if gpuMemoryLabelValue, err = getDRANodeGpuMemoryMib(ctx, podNode.Name, draResolver); err != nil {
+			return 0, err
+		}
 	}
 
 	// This code is a fix to cover for the Gpu-feature-discovery bug
@@ -277,6 +291,28 @@ func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.
 }
 
 // The boundary itself counts as MiB: a 1 TiB device is conceivable, a 1 MiB one is not.
+// getDRANodeGpuMemoryMib returns the memory of one GPU of the node, in MiB, from its DRA ResourceSlices. A node with
+// several GPU models has a single value only, so the largest memory is returned. It returns 0 when DRA is not taken
+// into account or the node has no GPU memory in its ResourceSlices.
+func getDRANodeGpuMemoryMib(ctx context.Context, nodeName string, draResolver DRAGpuResolver) (int, error) {
+	inventoryGetter, ok := draResolver.(NodeGpuInventoryGetter)
+	if !ok {
+		return 0, nil
+	}
+	inventories, err := inventoryGetter.GetNodeGpuInventory(ctx, nodeName)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get the DRA gpu inventory of node %s: %w", nodeName, err)
+	}
+
+	var memoryMib int64
+	for _, inventory := range inventories {
+		if inventory.MemoryBytes != nil {
+			memoryMib = max(memoryMib, *inventory.MemoryBytes/ByteToMib)
+		}
+	}
+	return int(memoryMib), nil
+}
+
 func checkGpuMemoryIsInMib(gpuMemoryValue int) bool {
 	return gpuMemoryValue <= TibInMib
 }
