@@ -21,7 +21,7 @@ Private nightly pipelines and external report publishing depend on their own inf
 
 ## Prerequisites
 
-- Node.js 22
+- Node.js 20.19 or later
 - npm
 - [Playwright browsers](https://playwright.dev/docs/browsers) (`npx playwright install`)
 - For live tests: `kubectl` access to a cluster with Run:ai, plus control-plane admin credentials

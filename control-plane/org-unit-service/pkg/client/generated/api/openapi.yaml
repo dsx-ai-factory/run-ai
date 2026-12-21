@@ -7875,10 +7875,16 @@ components:
       - clusterId
       - operation
     OrgUnitsNodepoolSummaryType:
+      description: |
+        HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory.
+        NON_DEFAULT_RANK lists units with a stored non-default rank.
+        SCHEDULING returns aggregate scheduling flags for migration and an empty unit list.
+        Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values.
       enum:
       - HAS_QUOTA
       - NON_DEFAULT_RANK
       - HAS_LIMIT
+      - SCHEDULING
       type: string
     OrgUnitsNodepoolSummary:
       description: Projects/departments in this node pool that match the requested
@@ -7886,12 +7892,42 @@ components:
       items:
         $ref: '#/components/schemas/OrgUnitsNodepoolSummary_inner'
       type: array
+    NodePoolSchedulingSummary:
+      description: Scheduling signals across all active projects and departments in
+        the node pool.
+      properties:
+        hasQuota:
+          description: "A resource matches HAS_QUOTA, including CPU or memory quota\
+            \ or limits."
+          type: boolean
+          x-go-pointer: true
+        hasGpuQuota:
+          description: "A GPU quota is nonzero, including unlimited quota. Use when\
+            \ CPU quota is disabled."
+          type: boolean
+          x-go-pointer: true
+        hasLimit:
+          description: "A resource matches HAS_LIMIT across GPU, CPU and memory."
+          type: boolean
+          x-go-pointer: true
+        hasGpuLimit:
+          description: "A GPU limit is set, including zero. Use when CPU quota is\
+            \ disabled."
+          type: boolean
+          x-go-pointer: true
+        hasNonDefaultRank:
+          description: A rank recognized by the scheduler differs from the default
+            rank.
+          type: boolean
+          x-go-pointer: true
+      type: object
     NodepoolResourcesResetAction:
       description: The action to apply
       enum:
       - CPU_QUOTAS_TO_DEFAULT
       - LIMITS_TO_DEFAULT
       - NEGATIVE_WEIGHTS_TO_DEFAULT
+      - WEIGHTS_FROM_QUOTA
       type: string
     OrgUnitsNodepoolResourcesResetRequest:
       example:
@@ -12961,6 +12997,7 @@ components:
         - name: name
           id: "50"
           type: department
+        scheduling: ""
       properties:
         orgUnitsNodepoolSummary:
           description: Projects/departments in this node pool that match the requested
@@ -12968,6 +13005,10 @@ components:
           items:
             $ref: '#/components/schemas/OrgUnitsNodepoolSummary_inner'
           type: array
+        scheduling:
+          allOf:
+          - $ref: '#/components/schemas/NodePoolSchedulingSummary'
+          nullable: true
       required:
       - orgUnitsNodepoolSummary
       type: object

@@ -60,7 +60,7 @@ var _ = Describe("workflow composer", func() {
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
-		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools)
+		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools).WithClusterStorageConfig(workflowWrapperTestConfig())
 		target := &WorkflowTarget{}
 		return workflowComposer, target, workflowComposer.Compose(&spec, target)()
 	}
@@ -126,6 +126,14 @@ var _ = Describe("workflow composer", func() {
 		Entry("a task's security", composerTest{
 			specFname:     "security",
 			expectedFname: "security",
+		}),
+		Entry("exit codes that the wrapper maps, and a retry only with a limit", composerTest{
+			specFname:     "exit-codes",
+			expectedFname: "exit-codes",
+		}),
+		Entry("a leader, whose group's other tasks are daemons that the wrapper retries", composerTest{
+			specFname:     "leader",
+			expectedFname: "leader",
 		}),
 	)
 
@@ -225,6 +233,14 @@ var _ = Describe("workflow composer", func() {
 			"unknown-leader",
 			"group 'hil': leader 'boss' is not a task of the group",
 		),
+		Entry("a leader of a group of a single task",
+			"leader-of-single-task",
+			"group 'prepare': a group of a single task can't have a leader",
+		),
+		Entry("a synchronized start, which isn't supported yet",
+			"synchronized-start",
+			"group 'hil': synchronizedStart is not supported yet",
+		),
 		Entry("an Argo template tag in a user's string",
 			"argo-tag",
 			"group 'prepare', task 'prepare': args can't contain '{{'",
@@ -276,6 +292,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("an invalid field of a task",
 			"environment-variable-without-name",
 			"group 'prepare', task 'prepare': environmentVariables: name is required",
+		),
+		Entry("a readiness probe of a task other than the leader of its group, which Argo stops only once it's ready",
+			"readiness-probe-of-non-leader",
+			"group 'hil', task 'sim': probes.readiness is not supported yet for a task other than the leader of the group",
 		),
 		Entry("a readiness probe without a port",
 			"readiness-probe-without-port",
@@ -433,6 +453,36 @@ var _ = Describe("workflow composer", func() {
 		Entry("an input from a task without an output in the storage",
 			"input-from-task-without-outputs",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
+		),
+		Entry("an input from a task other than the leader of a group, whose output is uploaded only after the group ends, "+
+			"while the input of the leader's output is valid",
+			"input-from-non-leader",
+			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[1]: reading the output of task 'monitor' is not supported yet, "+
+				"since it isn't the leader of group 'hil'",
+		),
+		Entry("a range of exit codes without its last code",
+			"exit-code-range-without-to",
+			"group 'prepare', task 'prepare': successExitCodes[0]: values for 'from' and 'to' must be provided",
+		),
+		Entry("a range of exit codes whose first code is greater than its last",
+			"reversed-exit-code-range",
+			"group 'prepare', task 'prepare': retry.onExitCodes[0]: 'from' 7 can't be greater than 'to' 5",
+		),
+		Entry("a retry on exit code 0",
+			"retry-on-zero-exit-code",
+			"group 'prepare', task 'prepare': retry.onExitCodes can't include 0, which always ends the task as succeeded",
+		),
+		Entry("an exit code that both succeeds and retries",
+			"overlapping-exit-codes",
+			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
+		),
+		Entry("a retry of a task in a group of several tasks without a leader",
+			"retry-in-group",
+			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks without a leader",
+		),
+		Entry("a retry of the leader of a group of several tasks",
+			"retry-of-leader",
+			"group 'hil', task 'robot': retry is not supported yet for the leader of a group of several tasks",
 		),
 	)
 })

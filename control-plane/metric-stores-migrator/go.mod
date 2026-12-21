@@ -3,28 +3,28 @@ module github.com/dsx-ai-factory/run-ai/control-plane/metric-stores-migrator
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.30
-	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.15
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.6
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.10
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.24
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.16
+	github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.32
+	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.17
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.12.1
 )
 
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.37 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -33,7 +33,7 @@ require (
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/sagikazarmark/locafero v0.12.0 // indirect
 	github.com/spf13/afero v1.16.1 // indirect
-	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/cast v1.11.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/spf13/viper v1.21.0 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
@@ -45,7 +45,7 @@ require (
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

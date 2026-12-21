@@ -5,7 +5,11 @@
 
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import type { ISelectOption } from "@/models/global.model";
-import { EStepNames } from "@/models/org-unit-forms.model";
+import {
+  DEPARTMENT_FORM_V3_WIZARD_STEPS,
+  EStepNames,
+  PROJECT_FORM_V3_WIZARD_STEPS,
+} from "@/models/org-unit-forms.model";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 
 export interface INodepoolCapabilities {
@@ -27,7 +31,7 @@ export interface IStepFilterContext {
  *
  * @example
  * ```ts
- * const filtered = filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, {
+ * const filtered = filterOrgUnitSteps(steps, {
  *   nodepoolCapabilities: { cpuQuota: true, quota: false },
  *   hasPermission: (r, a) => permissionStore.hasPermission(r, a),
  * });
@@ -48,6 +52,26 @@ export function filterOrgUnitSteps(
       return context.hasPermission(ResourceType.AccessRules, Action.Read);
     }
     return true;
+  });
+}
+
+/**
+ * The V3 department form shows GPU quota in every scheduling mode, not only when a node pool has quota on.
+ */
+export function filterDepartmentFormV3Steps(context: IStepFilterContext): IRunaiWizardLayoutStep[] {
+  return filterOrgUnitSteps(DEPARTMENT_FORM_V3_WIZARD_STEPS, {
+    ...context,
+    nodepoolCapabilities: { cpuQuota: !!context.nodepoolCapabilities?.cpuQuota, quota: true },
+  });
+}
+
+/**
+ * The V3 project form shows GPU allocation in every scheduling mode, as the V3 department form does.
+ */
+export function filterProjectFormV3Steps(context: IStepFilterContext): IRunaiWizardLayoutStep[] {
+  return filterOrgUnitSteps(PROJECT_FORM_V3_WIZARD_STEPS, {
+    ...context,
+    nodepoolCapabilities: { cpuQuota: !!context.nodepoolCapabilities?.cpuQuota, quota: true },
   });
 }
 

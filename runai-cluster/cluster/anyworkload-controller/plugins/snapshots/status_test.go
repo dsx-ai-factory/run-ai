@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -28,7 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var optIn = map[string]string{optInAnnotation: "true"}
+var optIn = map[string]string{optInAnnotation: "true", profiles.Annotation: "files"}
 
 var _ = Describe("Status", func() {
 	var ctx context.Context
@@ -85,6 +86,66 @@ var _ = Describe("Status", func() {
 				return deployment(optIn, gpu, withStartupProbe(withSeccomp(sidecar, ownProfile)))
 			},
 			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the vllm profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "vllm"}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the triton profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "triton"}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the sglang profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profiles.Annotation: "sglang", profiles.AdminKeySecretAnnotation: "sglang-admin",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the sglang profile without its admin key's Secret", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "sglang"}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.AdminKeySecretAnnotation),
+		Entry("no profile", deploymentKarta(),
+			func() *unstructured.Unstructured { return deployment(map[string]string{optInAnnotation: "true"}, gpu) },
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.Annotation),
+		Entry("a profile it doesn't know", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "http"}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.Annotation),
+		Entry("the custom profile", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profiles.Annotation: "custom",
+					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "http:8000/resume",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the custom profile without a resume signal", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profiles.Annotation: "custom", profiles.ReadyAnnotation: "http:8000/ready",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseReady, ReasonEnabled, ""),
+		Entry("the custom profile without its readiness signal", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profiles.Annotation: "custom", profiles.ResumeAnnotation: "http:8000/resume",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ReadyAnnotation),
+		Entry("the custom profile with a resume signal Snapshot couldn't use", deploymentKarta(),
+			func() *unstructured.Unstructured {
+				return deployment(map[string]string{
+					optInAnnotation: "true", profiles.Annotation: "custom",
+					profiles.ReadyAnnotation: "http:8000/ready", profiles.ResumeAnnotation: "none",
+				}, gpu)
+			},
+			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, profiles.ResumeAnnotation),
 		Entry("two pod templates", pairKarta(),
 			func() *unstructured.Unstructured { return pair(optIn, gpu) },
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, "2 pod templates"),
@@ -105,6 +166,47 @@ var _ = Describe("Status", func() {
 		Entry("own startup probe", deploymentKarta(),
 			func() *unstructured.Unstructured { return deployment(optIn, withStartupProbe(gpu)) },
 			dromosv1alpha1.PluginPhaseDisabled, ReasonIneligible, "startup probe"),
+	)
+
+	DescribeTable("refuses a profile the installed Snapshot is too old for",
+		func(installed, profileName, wantReason, wantIssue string) {
+			InstalledSnapshot = installed
+			DeferCleanup(func() { InstalledSnapshot = "" })
+			plugin := newPlugin(kartaStub{karta: deploymentKarta()}, true)
+			workload := deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: profileName}, gpu)
+			status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
+			state := reconcile.New()
+
+			Expect(plugin.Status(ctx, runnerFor(workload), captureClient(), status, state)).To(Succeed())
+
+			if wantIssue == "" {
+				Expect(status.Conditions).To(haveEnabled(metav1.ConditionTrue, wantReason))
+				Expect(state.PluginIssues(plugin)).To(BeEmpty())
+				return
+			}
+			Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseDisabled))
+			Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, wantReason))
+			Expect(status.Conditions).To(ContainElement(HaveField("Message", ContainSubstring(wantIssue))))
+		},
+		Entry("vllm before Snapshot called HTTP routes", "v0.2.0", "vllm",
+			ReasonIneligible, "vLLM profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
+		Entry("vllm on a release candidate of the first that does", "v0.3.0-rc.1", "vllm",
+			ReasonIneligible, "v0.3.0-rc.1 is installed"),
+		Entry("vllm on the first Snapshot that does", "v0.3.0", "vllm", ReasonEnabled, ""),
+		Entry("vllm on a later Snapshot", "1.2.0", "vllm", ReasonEnabled, ""),
+		// Every build between Snapshot's releases is v0.0.0-, whatever release it follows.
+		Entry("vllm on a build of Snapshot's main branch", "v0.0.0-g232361e5", "vllm", ReasonEnabled, ""),
+		Entry("vllm on a build of a Snapshot branch", "v0.0.0-feat-lifecycle-hooks-enable-g232361e5", "vllm",
+			ReasonEnabled, ""),
+		Entry("vllm when the operator reports no version", "", "vllm", ReasonEnabled, ""),
+		Entry("vllm when what it reports is not a version", "latest", "vllm", ReasonEnabled, ""),
+		Entry("files on any Snapshot", "v0.2.0", "files", ReasonEnabled, ""),
+		Entry("custom before Snapshot took a workload's own signals", "v0.2.0", "custom",
+			ReasonIneligible, "custom profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
+		Entry("triton before Snapshot called HTTP routes", "v0.2.0", "triton",
+			ReasonIneligible, "Triton profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
+		Entry("sglang before Snapshot called HTTP routes", "v0.2.0", "sglang",
+			ReasonIneligible, "SGLang profile needs Snapshot 0.3.0 or later, and v0.2.0 is installed"),
 	)
 
 	// The framework starts a plugin at Unknown, which holds the workload in
@@ -134,7 +236,7 @@ var _ = Describe("Status", func() {
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonDisabled))
 	})
 
-	It("is Disabled without Snapshot, with no warning", func() {
+	It("is Disabled without Snapshot, with a warning that it is not installed", func() {
 		plugin := newPlugin(kartaStub{karta: deploymentKarta()}, false)
 		status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
 		state := reconcile.New()
@@ -143,7 +245,10 @@ var _ = Describe("Status", func() {
 
 		Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseDisabled))
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonNotInstalled))
-		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		issues := state.PluginIssues(plugin)
+		Expect(issues).To(HaveLen(1))
+		Expect(issues[0].IsCritical).To(BeFalse(), "the workload still starts, cold")
+		Expect(issues[0].Error()).To(ContainSubstring(msgNotInstalled))
 	})
 
 	It("records the key of the most recently created replica, Ready or not", func() {
@@ -300,14 +405,16 @@ var _ = Describe("Status", func() {
 	})
 
 	// NotInstalled is for an opt-in that can't be honoured; a workload that never
-	// opted in has none.
-	It("reports a workload that never opted in as Disabled, not NotInstalled", func() {
+	// opted in has none, and without Snapshot that is every other workload.
+	It("reports a workload that never opted in as Disabled, not NotInstalled, with no warning", func() {
 		plugin := newPlugin(kartaStub{karta: deploymentKarta()}, false)
 		status := &dromosv1alpha1.PluginStatus{Phase: dromosv1alpha1.PluginPhaseUnknown}
+		state := reconcile.New()
 
-		Expect(plugin.Status(ctx, runnerFor(deployment(nil, gpu)), captureClient(), status, reconcile.New())).To(Succeed())
+		Expect(plugin.Status(ctx, runnerFor(deployment(nil, gpu)), captureClient(), status, state)).To(Succeed())
 
 		Expect(status.Conditions).To(haveEnabled(metav1.ConditionFalse, ReasonDisabled))
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
 	})
 })
 

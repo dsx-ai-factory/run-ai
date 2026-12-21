@@ -15,6 +15,7 @@ import {
 import { ENimAccessModelMethod } from "@/components/workload-creation/hybrid-nim-model-section/nim-access-model/nim-access-model.model";
 
 import {
+  NIM_IMAGE_FOR_HF_MODELS,
   ARGS_PREFIX_FOR_TGI,
   ARGS_PREFIX_FOR_VLLM,
   EInferenceArchitecture,
@@ -57,6 +58,7 @@ import type {
 } from "@/swagger-models/workloads-client";
 import type { WorkspaceSpecSpecAllOfCompute } from "@/swagger-models/workloads-client/api";
 
+import { EHybridFormTypes, useHybridTemplatesMapper } from "@/composables/helpers/use-hybrid-templates.mapper";
 import { deepCopy, omit } from "@/utils/common.util/common.util";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
@@ -93,6 +95,14 @@ describe("inference-workload.util", () => {
   });
 
   describe("getHybridInferenceModel", () => {
+    it("retains required node affinity for combining it with a selected GPU capacity", () => {
+      const nodeAffinityRequired = { nodeSelectorTerms: [{ matchExpressions: [{ key: "zone", operator: "Exists" }] }] };
+      const model = inferenceWorkloadUtil.getHybridInferenceModel({
+        spec: { worker: { nodeAffinityRequired } },
+      } as UnifiedWorkload);
+      expect(model.spec.nodeAffinityRequired).toEqual(nodeAffinityRequired);
+    });
+
     it("clears copied plaintext tokens while preserving credential references", () => {
       vi.spyOn(workloadHybridUtil, "getHybridBaseWorkloadModel").mockReturnValue({
         spec: {
@@ -1628,6 +1638,57 @@ describe("inference-workload.util", () => {
       } as IUISuperWorkloadCreationRequest;
     }
 
+    function applyDistributedComputeAsset(
+      form: EHybridFormTypes,
+      model: IUISuperWorkloadCreationRequest,
+      unifiedAsset: UnifiedWorkload,
+    ): IUISuperWorkloadCreationRequest {
+      const mapper = useHybridTemplatesMapper[form];
+      if (!mapper.combineWorkloadModelWithComputeDetails || !mapper.getRelevantComputeFields) {
+        throw new Error("The distributed inference form must map compute assets");
+      }
+      return mapper.combineWorkloadModelWithComputeDetails(
+        model,
+        mapper.getRelevantComputeFields(mapper.getUIModel(unifiedAsset)),
+      );
+    }
+
+    it.each([
+      { role: "leader", form: EHybridFormTypes.DistributedInferenceLeader, otherRole: "worker" },
+      { role: "worker", form: EHybridFormTypes.DistributedInferenceWorker, otherRole: "leader" },
+    ] as const)(
+      "preserves the $role GPU type from the compute asset through submission",
+      ({ role, form, otherRole }) => {
+        const model = makeDistributedModel();
+        model.spec[otherRole] = { ...model.spec[otherRole], gpuType: "NVIDIA-A100", compute: { gpuDevicesRequest: 2 } };
+
+        const selected = applyDistributedComputeAsset(form, model, {
+          spec: { worker: { [role]: { gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 1 } } } },
+        });
+        const request = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(selected, 1);
+
+        expect(request.spec?.[role]).toMatchObject({ gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 1 } });
+        expect(request.spec?.[role]?.compute).not.toHaveProperty("gpuType");
+        expect(request.spec?.[otherRole]).toMatchObject({ gpuType: "NVIDIA-A100", compute: { gpuDevicesRequest: 2 } });
+      },
+    );
+
+    it.each([
+      { role: "leader", form: EHybridFormTypes.DistributedInferenceLeader },
+      { role: "worker", form: EHybridFormTypes.DistributedInferenceWorker },
+    ] as const)("replaces the selected $role GPU type when loading an untyped asset", ({ role, form }) => {
+      const model = makeDistributedModel();
+      model.spec[role] = { ...model.spec[role], gpuType: "Tesla-V100", compute: { gpuDevicesRequest: 2 } };
+
+      const selected = applyDistributedComputeAsset(form, model, {
+        spec: { worker: { [role]: { compute: { gpuDevicesRequest: 1 } } } },
+      });
+      const request = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(selected, 1);
+
+      expect(request.spec?.[role]?.gpuType).toBeUndefined();
+      expect(request.spec?.[role]?.compute?.gpuDevicesRequest).toBe(1);
+    });
+
     it("should include the selected replicas in the distributed inference creation request", () => {
       const result = inferenceWorkloadUtil.prepareDistributedInferenceFlatRequest(makeDistributedModel(3), 2);
 
@@ -1641,6 +1702,104 @@ describe("inference-workload.util", () => {
 
       expect(result.spec).toBeDefined();
       expect(result.spec?.replicas).toBe(1);
+    });
+  });
+
+  describe("recommended GPU capacity", () => {
+    const spec: IUISuperWorkloadSpec = {
+      image: "nvcr.io/nim/bigcode/starcoder2-7b",
+      servingPort: { protocol: "http", container: 8000 },
+      autoscaling: { minReplicas: 1, maxReplicas: 1 },
+      gpuType: "H100",
+      compute: { gpuDevicesRequest: 1 },
+      recommendedGpuCapacityBytes: 80 * 1024 ** 3,
+    };
+
+    it.each([
+      [80 * 1024 ** 3, ["85899345920", "81920"]],
+      [80_000_000_000, ["80000000000"]],
+      [1024 ** 2, ["1"]],
+      [1024 ** 4, ["1099511627776", "1048576"]],
+      [1024 ** 4 + 1024 ** 2, ["1099512676352"]],
+    ])("matches only exact node label representations of %i bytes", (recommendedGpuCapacityBytes, values) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, recommendedGpuCapacityBytes });
+      expect(result.nodeAffinityRequired).toEqual({
+        nodeSelectorTerms: [{ matchExpressions: [{ key: "nvidia.com/gpu.memory", operator: "In", values }] }],
+      });
+      expect(result).not.toHaveProperty("recommendedGpuCapacityBytes");
+    });
+
+    it("constrains every nonempty alternative without overwriting existing rules or changing the UI model", () => {
+      const zone = { key: "zone", operator: "In" as const, values: ["west"] };
+      const previous = { key: "nvidia.com/gpu.memory", operator: "Gt" as const, values: ["40960"] };
+      const memory = { key: "nvidia.com/gpu.memory", operator: "In", values: ["85899345920", "81920"] };
+      const model = {
+        name: "nim",
+        clusterId: "cluster",
+        projectId: "project",
+        spec: {
+          ...spec,
+          nodeAffinityRequired: {
+            nodeSelectorTerms: [
+              { matchExpressions: [zone] },
+              {},
+              { matchExpressions: [] },
+              { matchExpressions: [previous] },
+            ],
+          },
+        },
+      };
+      const original = deepCopy(model);
+      const result = inferenceWorkloadUtil.prepareInferenceFlatRequest(model);
+      expect(result.spec?.nodeAffinityRequired?.nodeSelectorTerms).toEqual([
+        { matchExpressions: [zone, memory] },
+        {},
+        { matchExpressions: [] },
+        { matchExpressions: [previous, memory] },
+      ]);
+      expect(model).toEqual(original);
+    });
+
+    it("adds memory to field-only terms and leaves empty field selectors unchanged", () => {
+      const matchFields = [{ key: "metadata.name", operator: "In", values: ["node-a"] }];
+      const memory = { key: "nvidia.com/gpu.memory", operator: "In", values: ["85899345920", "81920"] };
+      const nodeAffinityRequired = {
+        nodeSelectorTerms: [{ matchFields }, { matchExpressions: [], matchFields }, { matchFields: [] }],
+      };
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, nodeAffinityRequired });
+      expect(result.nodeAffinityRequired?.nodeSelectorTerms).toEqual([
+        { matchFields, matchExpressions: [memory] },
+        { matchFields, matchExpressions: [memory] },
+        { matchFields: [] },
+      ]);
+    });
+
+    it.each([{ recommendedGpuCapacityBytes: undefined }, { compute: { gpuDevicesRequest: 0 } }, { gpuType: "any" }])(
+      "keeps existing node affinity for %o",
+      (overrides) => {
+        const zone = { key: "zone", operator: "In" as const, values: ["west"] };
+        const nodeAffinityRequired = { nodeSelectorTerms: [{ matchExpressions: [zone] }] };
+        const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, ...overrides, nodeAffinityRequired });
+        expect(result.nodeAffinityRequired).toEqual({ nodeSelectorTerms: [{ matchExpressions: [zone] }] });
+      },
+    );
+
+    it.each([{}, { nodeSelectorTerms: [] }])("preserves an empty selector %o", (nodeAffinityRequired) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, nodeAffinityRequired });
+      expect(result.nodeAffinityRequired).toEqual(nodeAffinityRequired);
+    });
+
+    it.each([
+      { recommendedGpuCapacityBytes: undefined },
+      { recommendedGpuCapacityBytes: 0 },
+      { gpuType: undefined },
+      { gpuType: "any" },
+      { compute: { gpuDevicesRequest: 0 } },
+      { compute: undefined },
+    ])("skips the capacity constraint for %o", (overrides) => {
+      const result = inferenceWorkloadUtil._getFlatInferenceSpecData({ ...spec, ...overrides });
+      expect(result.nodeAffinityRequired).toBeUndefined();
+      expect(result).not.toHaveProperty("recommendedGpuCapacityBytes");
     });
   });
 
@@ -1816,8 +1975,35 @@ describe("inference-workload.util", () => {
     });
   });
 
+  describe("NIM model selection", () => {
+    it("restores NGC model images and hides resources when a source has no model", () => {
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image: "nvcr.io/nim/meta/llama" }).name).toBe("meta/llama");
+      expect(inferenceWorkloadUtil.getNimModelSelection({}).name).toBe("");
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image: "nvcr.io/nim/" }).name).toBe("");
+    });
+
+    it("derives a saved Hugging Face selection from its model variable, independent of the runtime image", () => {
+      const image = NIM_IMAGE_FOR_HF_MODELS;
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image }).name).toBe("");
+      const environmentVariables = [{ name: ENimEnvVariableNames.NimModelName, value: "hf://meta/llama" }];
+      expect(inferenceWorkloadUtil.getNimModelSelection({ image, environmentVariables })).toEqual({
+        source: "hugging-face",
+        name: "meta/llama",
+      });
+    });
+  });
+
   describe("getHFModelNameFromArgs", () => {
     const { getHFModelNameFromArgs } = inferenceWorkloadUtil;
+
+    it.each([
+      ["--max-model-len 1024", ""],
+      ["--model --dtype auto", ""],
+      ["--model-id foo/bar --dtype auto", "foo/bar"],
+      ['--model="foo/bar" --max-model-len 4096', "foo/bar"],
+    ])("reads only the model argument from %s", (args, expected) => {
+      expect(getHFModelNameFromArgs(args)).toBe(expected);
+    });
 
     it("should extract model name for TGI prefix", () => {
       const modelName = "my-tgi-model";

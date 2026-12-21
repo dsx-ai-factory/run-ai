@@ -247,6 +247,39 @@ export class WorkloadsManagerUtils {
         }
     }
 
+    /** Replace the workload's manifest once its previous update has a result. Until then the API
+     * answers 409, even after the cluster applied that update: the result is reported a little later,
+     * and is given up on after three minutes. */
+    async updateWorkloadV2WhenApplied(
+        workloadId: string,
+        manifest: { [key: string]: any },
+        timeoutSec = 4 * 60,
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<void> {
+        await waitUtils.waitForCondition(
+            async () => {
+                try {
+                    workloadsManagerService.workloadsV2Api.accessToken = accessToken;
+                    await workloadsManagerService.workloadsV2Api.updateWorkloadV2(workloadId, { manifest });
+                    return true;
+                } catch (error) {
+                    const pending =
+                        error instanceof HttpError &&
+                        error.statusCode === 409 &&
+                        String(error.body?.message).includes('is still pending');
+                    if (!pending) {
+                        throw error;
+                    }
+                    return false;
+                }
+            },
+            `the previous update of workload ${workloadId} to have a result, so it can be updated again`,
+            true,
+            timeoutSec,
+            3
+        );
+    }
+
     async createNimService(
         name: string,
         projectId: string,

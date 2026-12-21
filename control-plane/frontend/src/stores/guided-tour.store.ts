@@ -16,16 +16,16 @@ import { guidedTourService } from "@/services/guided-tour.service/guided-tour.se
 import {
   getWorkloadsGuidedTourSteps,
   OVERVIEW_GUIDED_TOUR_STEPS,
-  getProjectGuidedTourSteps,
-  getDepartmentGuidedTourSteps,
-  type ProjectTourOptions,
-  type DepartmentTourOptions,
+  getNodePoolGuidedTourSteps,
+  getDepartmentV3GuidedTourSteps,
+  type INodePoolTourOptions,
+  type IDepartmentV3TourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
   DEFAULT_CONFIG,
   OVERVIEW_TOUR_CONFIG,
-  PROJECT_TOUR_CONFIG,
   DEPARTMENT_TOUR_CONFIG,
+  NODE_POOL_TOUR_CONFIG,
 } from "@/services/guided-tour.service/guided-tour-configs";
 import { usePermissionStore } from "./permissions.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
@@ -59,51 +59,21 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     // UI state
     isActive: false,
     isOverviewTourActive: false,
-    isProjectTourActive: false,
     showPopover: false,
     showCompletionModal: false,
     showExitConfirmModal: false,
 
-    // Callback for project tour exit (to navigate to scheduling rules step)
-    projectTourExitCallback: null as (() => void) | null,
-
-    // Callback for project tour step navigation (to navigate wizard between steps)
-    projectTourStepCallback: null as ((stepName: string) => void) | null,
-
-    // Callback for project tour step preparation (to prepare DOM before showing step)
-    projectTourPrepCallback: null as ((stepName: string) => void | Promise<void>) | null,
-
-    // Callback for project tour creation (to trigger "Create Project & Continue")
-    // Returns Promise<boolean> - true if project created successfully
-    projectTourCreateCallback: null as (() => Promise<boolean>) | null,
-
-    // Callback for project tour completion (to navigate wizard after tour ends)
-    projectTourCompletionCallback: null as (() => void) | null,
-
-    // Flag to track if project was created successfully (used by nextOn eventCondition)
-    projectCreatedSuccessfully: false,
-
-    // Department tour state (mirroring project tour)
     isDepartmentTourActive: false,
-
-    // Callback for department tour exit (to navigate to scheduling rules step)
-    departmentTourExitCallback: null as (() => void) | null,
 
     // Callback for department tour step navigation (to navigate wizard between steps)
     departmentTourStepCallback: null as ((stepName: string) => void) | null,
 
-    // Callback for department tour step preparation (to prepare DOM before showing step)
-    departmentTourPrepCallback: null as ((stepName: string) => void | Promise<void>) | null,
-
-    // Callback for department tour creation (to trigger "Create Department & Continue")
-    // Returns Promise<boolean> - true if department created successfully
-    departmentTourCreateCallback: null as (() => Promise<boolean>) | null,
-
-    // Callback for department tour completion (to navigate wizard after tour ends)
-    departmentTourCompletionCallback: null as (() => void) | null,
-
-    // Flag to track if department was created successfully (used by nextOn eventCondition)
-    departmentCreatedSuccessfully: false,
+    isNodePoolTourActive: false,
+    nodePoolTourPoolId: null as string | null,
+    awaitingNodePoolScheduling: false,
+    highlightRun: 0,
+    // Read again after creation: the tour can start before a cluster is chosen and its node pools load.
+    departmentV3TourOptions: null as (() => IDepartmentV3TourOptions) | null,
 
     // Current step data
     currentStep: null as TourStep | null,
@@ -184,22 +154,16 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
 
       // Reset tour-specific flags
       this.isOverviewTourActive = false;
-      this.isProjectTourActive = false;
-      this.projectTourExitCallback = null;
-      this.projectTourStepCallback = null;
-      this.projectTourPrepCallback = null;
-      this.projectTourCreateCallback = null;
-      this.projectTourCompletionCallback = null;
-      this.projectCreatedSuccessfully = false;
 
       // Reset department tour flags
       this.isDepartmentTourActive = false;
-      this.departmentTourExitCallback = null;
       this.departmentTourStepCallback = null;
-      this.departmentTourPrepCallback = null;
-      this.departmentTourCreateCallback = null;
-      this.departmentTourCompletionCallback = null;
-      this.departmentCreatedSuccessfully = false;
+      this.departmentV3TourOptions = null;
+
+      this.isNodePoolTourActive = false;
+      this.nodePoolTourPoolId = null;
+      this.awaitingNodePoolScheduling = false;
+      this.highlightRun++;
 
       // Clean up current state
       guidedTourService.removeOverlay(this.tourState);
@@ -232,11 +196,16 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
         return;
       }
 
+      const run = ++this.highlightRun;
+
       // Handle beforeShowStep setup
       if (step.beforeShowStep) {
         try {
           await guidedTourService.handleBeforeShowStep(step, this.config, this.tourState);
+          // The tour may have ended or moved on while waiting; showing this step now would revive it.
+          if (run !== this.highlightRun) return;
         } catch (error) {
+          if (run !== this.highlightRun) return;
           console.error("beforeShowStep failed, cancelling tour:", error);
           // Cancel the tour if critical elements are not found
           this.destroy();
@@ -272,10 +241,12 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       const onHighlightStarted = step.onHighlightStarted || this.config.onHighlightStarted;
       if (onHighlightStarted) {
         await onHighlightStarted(targetElement, step, this.context);
+        if (run !== this.highlightRun) return;
       }
 
       // Bring element into view
       await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      if (run !== this.highlightRun) return;
       if (targetElement) {
         guidedTourService.bringIntoView(targetElement, this.config);
       }
@@ -716,33 +687,11 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       }
     },
     confirmExit(): void {
-      // Use project tour exit handler if project tour is active
-      if (this.isProjectTourActive && this.projectTourExitCallback) {
-        this.confirmProjectTourExit();
-        return;
-      }
-      // Use department tour exit handler if department tour is active
-      if (this.isDepartmentTourActive && this.departmentTourExitCallback) {
-        this.confirmDepartmentTourExit();
-        return;
-      }
       this.hideExitConfirmation();
       this.destroy();
     },
     closeCompletionModal(): void {
       this.showCompletionModal = false;
-      // Execute completion callback for project tours (e.g., navigate back to GPU quota step)
-      if (this.projectTourCompletionCallback) {
-        const callback = this.projectTourCompletionCallback;
-        this.projectTourCompletionCallback = null;
-        callback();
-      }
-      // Execute completion callback for department tours (e.g., navigate back to GPU quota step)
-      if (this.departmentTourCompletionCallback) {
-        const callback = this.departmentTourCompletionCallback;
-        this.departmentTourCompletionCallback = null;
-        callback();
-      }
     },
     openCompletionModal(): void {
       this.showCompletionModal = true;
@@ -807,128 +756,28 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.initialize();
       this.drive(0);
     },
-    /**
-     * Opens the project guided tour with dynamic step configuration
-     * @param options Configuration options for the tour
-     * @param onExitCallback Optional callback to execute when the tour is exited (e.g., navigate to scheduling rules)
-     * @param onStepCallback Optional callback to execute when navigating between tour steps (e.g., navigate wizard)
-     * @param onCompletionCallback Optional callback to execute when the tour is completed (e.g., navigate to GPU quota)
-     * @param onPrepCallback Optional callback to execute to prepare DOM before showing a step
-     * @param onCreateCallback Optional callback to trigger "Create Project & Continue" from tour
-     */
-    openProjectGuidedTour(
-      options: ProjectTourOptions,
-      onExitCallback?: () => void,
-      onStepCallback?: (stepName: string) => void,
-      onCompletionCallback?: () => void,
-      onPrepCallback?: (stepName: string) => void,
-      onCreateCallback?: () => Promise<boolean>,
+    openDepartmentV3GuidedTour(
+      getOptions: () => IDepartmentV3TourOptions,
+      onStepCallback: (stepName: string) => void,
     ): void {
-      // Cancel any existing tour (including department tour when implemented)
       if (this.isActive) {
         this.destroy();
       }
-
-      this.isProjectTourActive = true;
-      this.projectTourExitCallback = onExitCallback ?? null;
-      this.projectTourStepCallback = onStepCallback ?? null;
-      this.projectTourPrepCallback = onPrepCallback ?? null;
-      this.projectTourCreateCallback = onCreateCallback ?? null;
-      this.projectTourCompletionCallback = onCompletionCallback ?? null;
-      this.projectCreatedSuccessfully = false;
-
-      const steps = getProjectGuidedTourSteps(options);
-      this.setConfig(PROJECT_TOUR_CONFIG);
-      this.setSteps(steps);
-      this.initialize();
-      this.drive(0);
-    },
-    /**
-     * Navigate to a specific wizard step via the step callback (used by tour steps)
-     * @param stepName The name of the wizard step to navigate to (e.g., 'over-quota')
-     */
-    navigateProjectWizardStep(stepName: string): void {
-      if (this.projectTourStepCallback) {
-        this.projectTourStepCallback(stepName);
-      }
-    },
-    /**
-     * Prepare DOM for a specific tour step via the prep callback (used by tour steps)
-     * @param stepName The name of the step to prepare (e.g., 'gpu-quota', 'over-quota')
-     */
-    async prepareProjectWizardStep(stepName: string): Promise<void> {
-      if (this.projectTourPrepCallback) {
-        await this.projectTourPrepCallback(stepName);
-      }
-    },
-    /**
-     * Trigger project creation via the create callback (used by tour step 0)
-     * Returns true if project created successfully, false otherwise
-     */
-    async triggerProjectCreate(): Promise<boolean> {
-      if (this.projectTourCreateCallback) {
-        const success = await this.projectTourCreateCallback();
-        if (success) {
-          this.projectCreatedSuccessfully = true;
-        }
-        return success;
-      }
-      return false;
-    },
-    /**
-     * Mark project as created successfully (used by nextOn eventCondition)
-     */
-    markProjectCreated(): void {
-      this.projectCreatedSuccessfully = true;
-    },
-    /**
-     * Confirms exit from the tour and executes the exit callback if set
-     * Overrides the default confirmExit behavior for project tour
-     */
-    confirmProjectTourExit(): void {
-      const callback = this.projectTourExitCallback;
-      this.hideExitConfirmation();
-      this.destroy();
-      // Execute the callback after destroy to navigate to the correct step
-      if (callback) {
-        callback();
-      }
-    },
-    /**
-     * Opens the department guided tour with dynamic step configuration
-     * @param options Configuration options for the tour
-     * @param onExitCallback Optional callback to execute when the tour is exited (e.g., navigate to scheduling rules)
-     * @param onStepCallback Optional callback to execute when navigating between tour steps (e.g., navigate wizard)
-     * @param onCompletionCallback Optional callback to execute when the tour is completed (e.g., navigate to GPU quota)
-     * @param onPrepCallback Optional callback to execute to prepare DOM before showing a step
-     * @param onCreateCallback Optional callback to trigger "Create Department & Continue" from tour
-     */
-    openDepartmentGuidedTour(
-      options: DepartmentTourOptions,
-      onExitCallback?: () => void,
-      onStepCallback?: (stepName: string) => void,
-      onCompletionCallback?: () => void,
-      onPrepCallback?: (stepName: string) => void,
-      onCreateCallback?: () => Promise<boolean>,
-    ): void {
-      // Cancel any existing tour (including project tour)
-      if (this.isActive) {
-        this.destroy();
-      }
-
       this.isDepartmentTourActive = true;
-      this.departmentTourExitCallback = onExitCallback ?? null;
-      this.departmentTourStepCallback = onStepCallback ?? null;
-      this.departmentTourPrepCallback = onPrepCallback ?? null;
-      this.departmentTourCreateCallback = onCreateCallback ?? null;
-      this.departmentTourCompletionCallback = onCompletionCallback ?? null;
-      this.departmentCreatedSuccessfully = false;
-
-      const steps = getDepartmentGuidedTourSteps(options);
+      this.departmentTourStepCallback = onStepCallback;
+      this.departmentV3TourOptions = getOptions;
       this.setConfig(DEPARTMENT_TOUR_CONFIG);
-      this.setSteps(steps);
+      this.setSteps(getDepartmentV3GuidedTourSteps(getOptions()));
       this.initialize();
       this.drive(0);
+    },
+    // The form calls this once the department exists; a click listener with a timeout would leave the
+    // first step's popover behind when creation is slow.
+    continueDepartmentTourAfterCreate(): void {
+      if (this.isDepartmentTourActive && this.isFirstStep) {
+        if (this.departmentV3TourOptions) this.setSteps(getDepartmentV3GuidedTourSteps(this.departmentV3TourOptions()));
+        this.moveNext();
+      }
     },
     /**
      * Navigate to a specific wizard step via the step callback (used by department tour steps)
@@ -939,47 +788,30 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
         this.departmentTourStepCallback(stepName);
       }
     },
-    /**
-     * Prepare DOM for a specific department tour step via the prep callback (used by tour steps)
-     * @param stepName The name of the step to prepare (e.g., 'gpu-quota', 'over-quota')
-     */
-    async prepareDepartmentWizardStep(stepName: string): Promise<void> {
-      if (this.departmentTourPrepCallback) {
-        await this.departmentTourPrepCallback(stepName);
+    openNodePoolGuidedTour(options: INodePoolTourOptions): void {
+      if (this.isActive) {
+        this.destroy();
       }
+
+      this.isNodePoolTourActive = true;
+
+      this.setConfig(NODE_POOL_TOUR_CONFIG);
+      this.setSteps(getNodePoolGuidedTourSteps(options));
+      this.initialize();
+      this.drive(0);
     },
-    /**
-     * Trigger department creation via the create callback (used by tour step 0)
-     * Returns true if department created successfully, false otherwise
-     */
-    async triggerDepartmentCreate(): Promise<boolean> {
-      if (this.departmentTourCreateCallback) {
-        const success = await this.departmentTourCreateCallback();
-        if (success) {
-          this.departmentCreatedSuccessfully = true;
-        }
-        return success;
-      }
-      return false;
+    // The creation form calls this once the node pool exists. The next step waits for the scheduling view to load
+    // that pool rather than for its element, which would time out when the pool details are slow.
+    continueNodePoolTourAfterCreate(poolId: string): void {
+      if (!this.isNodePoolTourActive || !this.isFirstStep) return;
+      this.nodePoolTourPoolId = poolId;
+      this.awaitingNodePoolScheduling = true;
+      this.showPopover = false;
     },
-    /**
-     * Mark department as created successfully (used by nextOn eventCondition)
-     */
-    markDepartmentCreated(): void {
-      this.departmentCreatedSuccessfully = true;
-    },
-    /**
-     * Confirms exit from the department tour and executes the exit callback if set
-     * Overrides the default confirmExit behavior for department tour
-     */
-    confirmDepartmentTourExit(): void {
-      const callback = this.departmentTourExitCallback;
-      this.hideExitConfirmation();
-      this.destroy();
-      // Execute the callback after destroy to navigate to the correct step
-      if (callback) {
-        callback();
-      }
+    nodePoolSchedulingReady(poolId: string): void {
+      if (!this.awaitingNodePoolScheduling || this.nodePoolTourPoolId !== poolId) return;
+      this.awaitingNodePoolScheduling = false;
+      this.moveNext();
     },
     async setWorkloadTourAllowed(): Promise<void> {
       const permissionStore = usePermissionStore();

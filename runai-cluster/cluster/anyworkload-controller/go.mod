@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller
 
-go 1.27.3
+go 1.27.5
 
 require (
 	cel.dev/expr v0.25.2 // indirect
@@ -175,7 +175,7 @@ replace k8s.io/apimachinery => k8s.io/apimachinery v0.36.4
 
 require (
 	github.com/NVIDIA/k8s-dra-driver-gpu v0.0.0-20260329235847-c657396bd619
-	github.com/ai-dynamo/snapshot/api v0.2.0
+	github.com/ai-dynamo/snapshot/api v0.3.0
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.4
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints v0.0.0-00010101000000-000000000000

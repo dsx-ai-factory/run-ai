@@ -58,6 +58,9 @@ export const DOCS_CATALOG_V1 = {
   workloadTemplates: "workloads-in-nvidia-run-ai/workload-templates",
   yamlSubmission: "workloads-in-nvidia-run-ai/submit-via-yaml",
   aiApplications: "ai-applications/ai-applications",
+  manualHelmPreparations: "getting-started/installation/install-using-helm/helm-install",
+  guidedInstallationPreparations: null,
+  guidedInstallation: null,
 } as const;
 
 export type DocsKey = keyof typeof DOCS_CATALOG_V1;
@@ -66,13 +69,13 @@ export const DOCS_CATALOG_V2 = {
   clusterOverview: "documentation/getting-started/overview#nvidia-runai-cluster",
   systemRequirements: "documentation/installation-and-configuration/system-requirements",
   clusterPrerequisites: "documentation/installation-and-configuration/install/manual-helm/prerequisites-and-features",
-  networkRequirements: null,
+  networkRequirements: "documentation/installation-and-configuration/system-requirements/networking-setup",
   clusterInstallation: "documentation/installation-and-configuration/install/manual-helm/install-the-cluster",
   customInstallation: null,
   uninstallation: "documentation/installation-and-configuration/install/manual-helm/uninstall",
   fqdnRequirements: "documentation/installation-and-configuration/system-requirements/networking-setup#fqdn-and-dns",
   distributedTraining:
-    "documentation/installation-and-configuration/installation/manual-helm/prerequisites-and-features#distributed-training",
+    "documentation/installation-and-configuration/install/manual-helm/prerequisites-and-features#distributed-training",
   emailNotifications: "documentation/platform-management/settings/general-settings/notifications#email-notifications",
   localUserCreation: "documentation/platform-management/authentication/users#creating-a-local-user",
   authenticationOverview: "documentation/platform-management/authentication/overview",
@@ -91,7 +94,8 @@ export const DOCS_CATALOG_V2 = {
   policies: "documentation/platform-management/policies/policies-and-rules",
   schedulingRules: "documentation/platform-management/policies/scheduling-rules",
   schedulingConcepts: "documentation/platform-management/runai-scheduler/scheduling/concepts-and-principles",
-  dynamicFractions: "documentation/platform-management/runai-scheduler/resource-optimization/dynamic-fractions",
+  dynamicFractions:
+    "documentation/platform-management/runai-scheduler/resource-optimization/gpu-fractions/dynamic-memory-fractions",
   nodePools: "documentation/platform-management/manage-ai-initiatives/resources/node-pools",
   reports: "documentation/platform-management/monitor-performance/reports",
   dataVolumes: "documentation/workloads-in-nvidia-run-ai/assets/data-volumes",
@@ -121,4 +125,8 @@ export const DOCS_CATALOG_V2 = {
   workloadTemplates: "documentation/workloads-in-nvidia-run-ai/workload-templates",
   yamlSubmission: "documentation/workloads-in-nvidia-run-ai/submit-via-yaml",
   aiApplications: "documentation/ai-applications/ai-applications",
+  manualHelmPreparations: "documentation/installation-and-configuration/install/manual-helm/preparations",
+  guidedInstallationPreparations:
+    "documentation/installation-and-configuration/install/guided-installation/connected-installation/preparations#download-the-installer",
+  guidedInstallation: "documentation/installation-and-configuration/install/guided-installation",
 } as const satisfies Record<DocsKey, string | null>;

@@ -13,10 +13,12 @@ import { createTestingPinia } from "@pinia/testing";
 import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
 import { EClusterDistIds, EClusterLocations } from "@/models/cluster.model";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { CLUSTER_ROUTE_NAMES } from "@/router/cluster.routes/cluster.routes.names";
 import { ClusterState, type DisplayedCluster } from "@/swagger-models/cluster-service-client";
 import { useAppStore } from "@/stores/app.store";
+import { getSavedInstallationType, saveInstallationType } from "@/utils/cluster-install.util";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service");
 vi.mock("@/services/cluster/cluster-api.service/cluster-api.service");
@@ -63,8 +65,8 @@ describe("cluster-new.vue", () => {
     };
   }
 
-  function mountComponent(query = {}, params = {}) {
-    mockOperatorVersions();
+  function mountComponent(query = {}, params = {}, versionsMap: Record<string, string> = operatorVersionsMap) {
+    mockOperatorVersions(versionsMap);
     clusterNewCmp = mount(ClusterNew, {
       global: {
         plugins: [Quasar, pinia],
@@ -91,9 +93,9 @@ describe("cluster-new.vue", () => {
     "2.23": "2.23.17",
   } as Record<string, string>;
 
-  function mockOperatorVersions() {
+  function mockOperatorVersions(versionsMap: Record<string, string> = operatorVersionsMap) {
     (clusterService.getOperatorVersions as MockedFunction<typeof clusterService.getOperatorVersions>).mockResolvedValue(
-      operatorVersionsMap,
+      versionsMap,
     );
   }
 
@@ -125,6 +127,7 @@ describe("cluster-new.vue", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.resetAllMocks();
+    localStorage.clear();
   });
 
   test("component is loading properly", async () => {
@@ -160,6 +163,20 @@ describe("cluster-new.vue", () => {
 
     expect(clusterNewCmp.vm.clusterFormModel.prerequisites.location).toEqual(location);
     expect(clusterNewCmp.vm.clusterFormModel.prerequisites.clusterUrl).toEqual(clusterUrl ?? domain);
+  });
+
+  test.each([
+    { name: "the type saved for the cluster", saved: ClusterInstallationTypeEnum.Helm },
+    { name: "Guided when nothing was saved", saved: undefined },
+  ])("edit mode: preselects $name", async ({ saved }) => {
+    if (saved) saveInstallationType(clusters[0].uuid, saved);
+    vi.mocked(clusterStore.getClusterById).mockImplementation(() => ({ ...clusters[0], version: "3.0.1" }));
+
+    mountComponent({}, { id: clusters[0].uuid }, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await flushPromises();
+
+    expect(clusterNewCmp.vm.clusterFormModel.version).toBe("3.0");
+    expect(clusterNewCmp.vm.clusterFormModel.installationType).toBe(saved ?? ClusterInstallationTypeEnum.Installer);
   });
 
   test("edit mode: cluster without a domain opens as remote in multi-tenant", async () => {
@@ -289,10 +306,90 @@ describe("cluster-new.vue", () => {
     await flushPromises();
 
     expect(clusterNewCmp.vm.currentStep).toBe(2);
-    expect(clusterNewCmp.vm.installationInstructions).toBe("preloaded-install-command");
+    expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "preloaded-install-command" });
     expect(clusterNewCmp.text()).toContain("preloaded-install-command");
     expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledTimes(1);
-    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "");
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith("new-id", "2.23.17", "", undefined);
+  });
+
+  async function setGuidedRemoteFormModel() {
+    await clusterNewCmp.setData({
+      clusterFormModel: {
+        name: "some-name",
+        version: "3.0",
+        installationType: ClusterInstallationTypeEnum.Installer,
+        prerequisites: {
+          location: EClusterLocations.REMOTE,
+          clusterUrl: "remote.example.com",
+          k8sDistribution: EClusterDistIds.VANILLA,
+        },
+      },
+    });
+  }
+
+  test("guided install of a new cluster does not send the URL typed for Manual Helm", async () => {
+    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
+    vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValue({
+      data: { installationStr: "guided-command" },
+    } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>);
+    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await setGuidedRemoteFormModel();
+
+    await clickContiuneButton();
+    await flushPromises();
+
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
+      "new-id",
+      "3.0.1",
+      undefined,
+      ClusterInstallationTypeEnum.Installer,
+    );
+    expect(clusterNewCmp.vm.installationInfo).toEqual({ installationStr: "guided-command" });
+    expect(getSavedInstallationType("new-id")).toBe(ClusterInstallationTypeEnum.Installer);
+  });
+
+  test("guided edit of a remote cluster sends its saved domain, not an invalid Manual Helm draft", async () => {
+    vi.mocked(clusterStore.getClusterById).mockImplementation(() => ({
+      ...clusters[0],
+      version: "3.0.1",
+      domain: "remote.example.com",
+    }));
+    vi.mocked(clusterService.getClusterInstallationInfo).mockResolvedValue({
+      data: { installationStr: "guided-command" },
+    } as Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>);
+    mountComponent({}, { id: clusters[0].uuid }, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await flushPromises();
+    clusterNewCmp.vm.clusterFormModel.prerequisites.clusterUrl = "wrong.example.org:invalid";
+    clusterNewCmp.vm.clusterFormModel.installationType = ClusterInstallationTypeEnum.Installer;
+
+    await clusterNewCmp.vm.loadInstallationInstructions();
+
+    expect(clusterService.getClusterInstallationInfo).toHaveBeenCalledWith(
+      clusters[0].uuid,
+      "3.0.1",
+      "remote.example.com",
+      ClusterInstallationTypeEnum.Installer,
+    );
+  });
+
+  test("drops a preloaded response when the installation type changed while it was loading", async () => {
+    vi.mocked(clusterStore.create).mockResolvedValue({ uuid: "new-id", name: "some-name" } as DisplayedCluster);
+    let resolveInfo!: (value: Awaited<ReturnType<typeof clusterService.getClusterInstallationInfo>>) => void;
+    vi.mocked(clusterService.getClusterInstallationInfo).mockReturnValueOnce(
+      new Promise((resolve) => (resolveInfo = resolve)),
+    );
+    mountComponent({}, {}, { ...operatorVersionsMap, "3.0": "3.0.1" });
+    await setGuidedRemoteFormModel();
+
+    await clickContiuneButton();
+    await vi.waitFor(() => expect(clusterService.getClusterInstallationInfo).toHaveBeenCalled());
+    clusterNewCmp.vm.clusterFormModel.installationType = ClusterInstallationTypeEnum.Helm;
+    resolveInfo({ data: { installationStr: "guided-command" } } as Awaited<
+      ReturnType<typeof clusterService.getClusterInstallationInfo>
+    >);
+    await flushPromises();
+
+    expect(clusterNewCmp.vm.installationInfo).toBeUndefined();
   });
 
   test("moves to the installation step and lets it load the command itself when preloading fails", async () => {
@@ -310,7 +407,7 @@ describe("cluster-new.vue", () => {
     await flushPromises();
 
     expect(clusterNewCmp.vm.currentStep).toBe(2);
-    expect(clusterNewCmp.vm.installationInstructions).toBeUndefined();
+    expect(clusterNewCmp.vm.installationInfo).toBeUndefined();
     expect(clusterNewCmp.text()).toContain("fallback-install-command");
   });
 
@@ -321,6 +418,82 @@ describe("cluster-new.vue", () => {
     expect(clusterNewCmp.vm.$router).toContainEqual({
       name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX,
       query: { createdEntityId: "some-uuid" },
+    });
+  });
+
+  describe("cancel on the installation step", () => {
+    const newCluster = { uuid: "new-id", name: "some-name" } as DisplayedCluster;
+
+    async function mountOnInstallationStep() {
+      mountComponent();
+      await clusterNewCmp.setData({ currentStep: 2, createdCluster: newCluster });
+    }
+
+    function mockClusterFromServer(cluster: Partial<DisplayedCluster>) {
+      vi.mocked(clusterService.getClusterByUuid).mockResolvedValue({ ...newCluster, ...cluster } as DisplayedCluster);
+    }
+
+    test("offers cancel after creating a cluster, but not in edit mode", async () => {
+      await mountOnInstallationStep();
+      expect(clusterNewCmp.find("[aid=cancel-btn]").exists()).toBe(true);
+
+      await clusterNewCmp.setData({ isClusterEditMode: true });
+      expect(clusterNewCmp.find("[aid=cancel-btn]").exists()).toBe(false);
+    });
+
+    test.each([
+      { name: "is waiting to connect", cluster: { status: { state: ClusterState.WaitingToConnect } } },
+      { name: "has no status yet", cluster: {} },
+    ])("deletes a cluster that $name and lands on the clusters list without the added message", async ({ cluster }) => {
+      mockClusterFromServer(cluster);
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterStore.deleteCluster).toHaveBeenCalledWith("new-id");
+      expect(clusterNewCmp.vm.$router).toContainEqual({ name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX });
+      expect(clusterNewCmp.vm.$q.notify).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      { name: "is connected", cluster: { status: { state: ClusterState.Connected } } },
+      {
+        name: "has connected before",
+        cluster: { status: { state: ClusterState.Disconnected }, lastLiveness: "2026-12-16T10:00:00Z" },
+      },
+    ])("does not delete a cluster that $name, shows an error and stays on the step", async ({ cluster }) => {
+      mockClusterFromServer(cluster);
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterStore.deleteCluster).not.toHaveBeenCalled();
+      expect(clusterNewCmp.vm.$q.notify).toHaveBeenCalledOnce();
+      expect(clusterNewCmp.vm.currentStep).toBe(2);
+      expect(clusterNewCmp.vm.$router).toHaveLength(0);
+    });
+
+    test("shows the error and stays on the step when the delete fails, and Done still works", async () => {
+      mockClusterFromServer({ status: { state: ClusterState.WaitingToConnect } });
+      vi.mocked(clusterStore.deleteCluster).mockRejectedValue(new Error("boom"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await mountOnInstallationStep();
+
+      await clusterNewCmp.find("[aid=cancel-btn]").trigger("click");
+      await flushPromises();
+
+      expect(clusterNewCmp.vm.$q.notify).toHaveBeenCalledOnce();
+      expect(clusterNewCmp.vm.currentStep).toBe(2);
+      expect(clusterNewCmp.vm.cancelling).toBe(false);
+      expect(clusterNewCmp.vm.$router).toHaveLength(0);
+
+      await clusterNewCmp.find("[aid=leave-btn]").trigger("click");
+      expect(clusterNewCmp.vm.$router).toContainEqual({
+        name: CLUSTER_ROUTE_NAMES.CLUSTER_INDEX,
+        query: { createdEntityId: "new-id" },
+      });
     });
   });
 

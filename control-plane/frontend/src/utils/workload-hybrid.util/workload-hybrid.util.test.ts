@@ -63,6 +63,22 @@ describe("workload-hybrid.util", () => {
     },
   };
 
+  it("drops a recommendation's capacity when applying a compute asset with the same GPU type", () => {
+    const model = {
+      name: "inference",
+      projectId: "project",
+      clusterId: "cluster",
+      spec: { gpuType: "H100", recommendedGpuCapacityBytes: 80_000_000_000 },
+    };
+    const { spec } = workloadHybridUtil.combineWorkloadModelWithComputeDetails(model, {
+      gpuType: "H100",
+      gpuDevicesRequest: 2,
+    });
+    expect(spec.gpuType).toBe("H100");
+    expect(spec.recommendedGpuCapacityBytes).toBeUndefined();
+    expect(spec.compute).toEqual({ gpuDevicesRequest: 2 });
+  });
+
   describe("getBaseEnvironmentFields", () => {
     it("should return the correct base environment fields from spec and remove non based fields", () => {
       const expectedFields: IUIEnvironmentFields = {
@@ -296,6 +312,20 @@ describe("workload-hybrid.util", () => {
   });
 
   describe("_getCleanedComputeFieldsFromUI", () => {
+    it("round-trips the exact GPU model alongside the device count and sharing mode", () => {
+      const spec = {
+        image: "example",
+        gpuType: "NVIDIA-A100-SXM4-80GB",
+        compute: { gpuDevicesRequest: 2, gpuComputeMode: GpuComputeMode.SmSharing },
+      };
+      const model = workloadHybridUtil.getHybridTrainingModel({ spec: { worker: spec } } as UnifiedWorkload);
+      expect(workloadHybridUtil.prepareTrainingFlatRequest(model).spec).toMatchObject(spec);
+      model.spec.gpuType = undefined;
+      expect(JSON.parse(JSON.stringify(workloadHybridUtil.prepareTrainingFlatRequest(model))).spec).not.toHaveProperty(
+        "gpuType",
+      );
+    });
+
     it("preserves the configured mode through load and edit", () => {
       const loaded = workloadHybridUtil.getComputeField({
         gpuDevicesRequest: 1,
@@ -1286,6 +1316,43 @@ describe("workload-hybrid.util", () => {
     });
   });
 
+  describe("distributed GPU placement for the launcher", () => {
+    it.each([DistributedFramework.Mpi, DistributedFramework.PyTorch])(
+      "preserves role-specific GPU settings through workload and template submission for %s",
+      (distributedFramework) => {
+        const resources = {
+          gpuType: "NVIDIA-H100",
+          accelerator: { resourceName: "nvidia.com/gpu", deviceLabelKey: "nvidia.com/gpu.product" },
+          compute: { gpuDevicesRequest: 2, gpuComputeMode: GpuComputeMode.SmSharing, cpuCoreRequest: 1 },
+        };
+        const model: IUISuperWorkloadCreationRequest = {
+          name: "role-gpu",
+          projectId: "1",
+          clusterId: "cluster",
+          spec: { ...resources, distributedFramework },
+          masterSpec: { ...resources },
+        };
+        const created = workloadHybridUtil.prepareDistributedFlatRequest(model);
+        const template = workloadHybridUtil.prepareDistributedTemplateFlatRequest(model);
+        const updated = workloadHybridUtil.prepareDistributedTemplateFlatRequestToUpdate(model);
+        for (const worker of [created.spec, template.spec, updated.spec]) {
+          expect(worker).toMatchObject(resources);
+        }
+        for (const master of [created.masterSpec, template.master?.spec, updated.master?.spec]) {
+          if (distributedFramework === DistributedFramework.Mpi) {
+            expect(master?.gpuType).toBeUndefined();
+            expect(master?.accelerator).toBeUndefined();
+            expect(master?.compute?.gpuComputeMode).toBeUndefined();
+            expect(master?.compute?.gpuDevicesRequest).toBeUndefined();
+            expect(master?.compute?.cpuCoreRequest).toBe(1);
+          } else {
+            expect(master).toMatchObject(resources);
+          }
+        }
+      },
+    );
+  });
+
   describe("setWorkspaceUIDefaults", () => {
     const mockUIModel: IUISuperWorkloadCreationRequest = {
       name: "test-workspace",
@@ -1780,6 +1847,46 @@ describe("workload-hybrid.util", () => {
 
       expect(result.spec.storage?.volumes).toHaveLength(1);
       expect(result.spec.storage?.volumes?.[0]).toMatchObject({ name: "my-volume", path: "/vol" });
+    });
+  });
+
+  describe("compute preset GPU types", () => {
+    const model = {
+      name: "job",
+      clusterId: "cluster",
+      projectId: "project",
+      spec: { gpuType: "H100", compute: { gpuDevicesRequest: 1 }, nodePools: ["primary"] },
+    };
+
+    it("applies and resets the GPU model alongside compute while keeping it out of the workload compute object", () => {
+      const original = workloadHybridUtil.getRelevantComputeFields(model);
+      const applied = workloadHybridUtil.combineWorkloadModelWithComputeDetails(model, {
+        gpuType: "A100",
+        gpuDevicesRequest: 2,
+      });
+      expect(applied.spec).toEqual({ gpuType: "A100", compute: { gpuDevicesRequest: 2 }, nodePools: ["primary"] });
+      const reset = workloadHybridUtil.combineWorkloadModelWithComputeDetails(applied, original);
+      expect(reset).toEqual(model);
+      const unrestricted = workloadHybridUtil.combineWorkloadModelWithComputeDetails(applied, { gpuDevicesRequest: 1 });
+      expect(unrestricted.spec.gpuType).toBeUndefined();
+    });
+
+    it("updates only the selected distributed inference role", () => {
+      const leader = { gpuType: "H100", compute: { gpuDevicesRequest: 2 } };
+      const worker = { gpuType: "A100", compute: { gpuDevicesRequest: 1 } };
+      const distributed = { ...model, spec: { leader, worker } };
+      const fields = workloadHybridUtil.getRelevantComputeFields(distributed, "leader");
+      const applied = workloadHybridUtil.combineDistributedInferenceWorkerWorkloadModelWithComputeDetails(
+        distributed,
+        fields,
+      );
+      expect(applied.spec).toEqual({ leader, worker: leader });
+      const otherFields = workloadHybridUtil.getRelevantComputeFields(distributed, "worker");
+      const changed = workloadHybridUtil.combineDistributedInferenceLeaderWorkloadModelWithComputeDetails(
+        distributed,
+        otherFields,
+      );
+      expect(changed.spec).toEqual({ leader: worker, worker });
     });
   });
 

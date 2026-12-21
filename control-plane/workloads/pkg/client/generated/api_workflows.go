@@ -29,7 +29,8 @@ type WorkflowsAPI interface {
 	/*
 		CreateWorkflow Create a workflow.
 
-		Create a workflow using container related fields.
+		Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
+
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@return ApiCreateWorkflowRequest
@@ -136,7 +137,7 @@ func (r ApiCreateWorkflowRequest) Execute() (*Workflow, *http.Response, error) {
 /*
 CreateWorkflow Create a workflow.
 
-Create a workflow using container related fields.
+Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiCreateWorkflowRequest

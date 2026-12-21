@@ -19,6 +19,7 @@
     @display-computes-list="displayComputesList"
     @reset-compute="resetComputeToDefault"
     @clear-compute-template="clearComputeTemplate"
+    @detach-compute-asset="detachComputeAsset"
     @display-model-storage-list="displayModelStorageList"
     @cancel="onCancel"
     @submit="onSubmit"
@@ -145,6 +146,7 @@ const InferenceNimBased = defineComponent({
     const {
       // state
       isDrawerOpen,
+      applyingSelection,
       hybridWorkloadModel,
       selectedTemplates,
       drawerDataEntity,
@@ -167,6 +169,7 @@ const InferenceNimBased = defineComponent({
     return {
       // state
       isDrawerOpen,
+      applyingSelection,
       inference: hybridWorkloadModel,
       selectedTemplates,
       drawerDataEntity,
@@ -331,6 +334,7 @@ const InferenceNimBased = defineComponent({
     uiStateData(): INimInferenceSubmitFormUIState {
       return {
         isDrawerOpen: this.isDrawerOpen,
+        applyingSelection: this.applyingSelection,
         drawerDataEntity: this.drawerDataEntity,
         recentlyCreatedEntityId: this.recentlyCreatedEntityId,
         submitting: this.submitting,
@@ -340,6 +344,12 @@ const InferenceNimBased = defineComponent({
     },
   },
   methods: {
+    detachComputeAsset(): void {
+      const selection = this.selectedTemplates[WorkloadCreationDrawerEntities.Compute];
+      selection.id = "";
+      selection.name = "";
+      selection.defaultData = null;
+    },
     async initModel(workloadId?: string, projectId?: string, clusterId?: string, workloadName?: string): Promise<void> {
       try {
         const unifiedWorkload: UnifiedWorkload = await this.getUnifiedHybridWorkload({

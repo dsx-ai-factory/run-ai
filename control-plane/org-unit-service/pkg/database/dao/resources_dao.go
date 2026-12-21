@@ -53,7 +53,16 @@ const (
 
 	CpuQuotasToDefault       = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT)
 	NegativeWeightsToDefault = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)
+	WeightsFromQuota         = ResetResourcesAction(api.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA)
 )
+
+var memoryDeservedMb = fmt.Sprintf(`(CASE WHEN memory_units = '%s' THEN TRUNC(memory_deserved) * 1000 WHEN memory_units = '%s' THEN memory_deserved ELSE ROUND((memory_deserved * %g)::numeric, 3)::double precision END)`,
+	models.GB, models.MB, models.MibToMbMultiplyFactor)
+
+func weightFromQuota(deserved string) string {
+	return fmt.Sprintf(`CASE WHEN %[1]s IS NULL THEN NULL WHEN %[1]s < 0 THEN %[2]f WHEN %[1]s = 0 THEN %[3]f ELSE %[1]s END`,
+		deserved, models.DefaultOverQuotaWeight, models.MinOverQuotaWeight)
+}
 
 func getUpdateResourcesQuery(setQuery, conditionQuery string, projects bool) string {
 	table := models.ProjectTable
@@ -131,6 +140,32 @@ func DisableCpuQuota(ctx context.Context, tenantId string, clusters []openapi.Cl
 		InvalidateAllCache(ctx, tenantId, cluster.Uuid)
 	}
 	return nil
+}
+
+// GetNodePoolSchedulingSummary reads both kinds of org unit in one snapshot.
+// Unlike the list filters it must include matches beyond the 1000-row limit.
+func GetNodePoolSchedulingSummary(ctx context.Context, tenantID, poolID string) (*api.NodePoolSchedulingSummary, error) {
+	query := `WITH units AS (
+        SELECT org_unit_data_id FROM project WHERE tenant_id = ? AND deleted_at IS NULL
+        UNION ALL
+        SELECT org_unit_data_id FROM department WHERE tenant_id = ? AND deleted_at IS NULL
+    ), pool_resources AS (
+        SELECT gpu_deserved, gpu_limit, cpu_deserved, cpu_limit, memory_deserved, memory_limit, priority AS rank
+        FROM resources JOIN units USING (org_unit_data_id)
+        WHERE resources.node_pool_id = ? AND resources.deleted_at IS NULL
+    )
+    SELECT COALESCE(BOOL_OR(` + hasQuotaQueryCondition + `), FALSE) AS has_quota,
+           COALESCE(BOOL_OR(gpu_deserved <> 0), FALSE) AS has_gpu_quota,
+           COALESCE(BOOL_OR(` + hasLimitQueryCondition + `), FALSE) AS has_limit,
+           COALESCE(BOOL_OR(gpu_limit <> -1), FALSE) AS has_gpu_limit,
+           COALESCE(BOOL_OR((` + models.SchedulerRankColumn + `) <> ?), FALSE) AS has_non_default_rank
+    FROM pool_resources`
+	var summary api.NodePoolSchedulingSummary
+	_, err := runaidb.DB().WithContext(ctx).Raw(query, tenantID, tenantID, poolID, models.DefaultResourceRank).Scan(&summary)
+	if err != nil {
+		return nil, err
+	}
+	return &summary, nil
 }
 
 func getOrgUnitsNodepoolSummaryInternal(ctx context.Context, tenantId, nodepoolId string, nodepoolSummaryType api.OrgUnitsNodepoolSummaryType, isProject bool) ([]api.OrgUnitsNodepoolSummaryInner, error) {
@@ -222,6 +257,11 @@ func getResetResourcesResourcesQuery(projects bool, action ResetResourcesAction,
 		// negative project weight can only be an invalid value set through the API.
 		setQuery = fmt.Sprintf(`gpu_over_quota_weight = %f, updated_at=now()`, models.DefaultOverQuotaWeight)
 		conditionQuery = `(gpu_over_quota_weight < 0)`
+	case WeightsFromQuota:
+		setQuery = fmt.Sprintf(`gpu_over_quota_weight = %s, cpu_over_quota_weight = %s, memory_over_quota_weight = %s, updated_at=now()`,
+			weightFromQuota("gpu_deserved"), weightFromQuota("cpu_deserved"), weightFromQuota(memoryDeservedMb))
+		conditionQuery = fmt.Sprintf(`(gpu_over_quota_weight IS DISTINCT FROM %s OR cpu_over_quota_weight IS DISTINCT FROM %s OR memory_over_quota_weight IS DISTINCT FROM %s)`,
+			weightFromQuota("gpu_deserved"), weightFromQuota("cpu_deserved"), weightFromQuota(memoryDeservedMb))
 	default:
 		return ""
 	}

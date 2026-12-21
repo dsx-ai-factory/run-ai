@@ -30,6 +30,10 @@ data:
         path: "/metrics"
         insecureSkipVerify: true
     - type: core-metrics-extractor
+{{- if .MetricsEngine }}
+      parameters:
+        defaultEngine: {{ .MetricsEngine | toJSON }}
+{{- end }}
     schedulingProfiles:
     - name: default
       plugins:

@@ -9,8 +9,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	kartautils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/utils/karta"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	kartaresource "github.com/run-ai/karta/pkg/resource"
@@ -18,17 +20,33 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// optInAnnotation is the workload's own opt-in (REQ-02-1). Its pods never carry
+// optInAnnotation is the workload's own opt-in. Its pods never carry
 // it, so MutateResource copies it down as the label the restore webhook selects by.
 const optInAnnotation = "run.ai/snapshot"
 
 // errIneligible is reported: the workload asked for snapshots, and cannot have them.
 var errIneligible = errors.New("snapshots are off for this workload")
 
+// InstalledSnapshot is the installed Snapshot release as the operator reports
+// it, empty when it doesn't. main sets it before any workload is checked.
+var InstalledSnapshot string
+
 // checkEligibility returns nil for an opted-in workload that can be captured and
 // restored, or errIneligible with the first check it fails. Callers check
 // optedIn first.
 func checkEligibility(ctx context.Context, template *unstructured.Unstructured, karta *kartav1alpha1.Karta) error {
+	annotations := snapshotAnnotations(template)
+	name := annotations[profiles.Annotation]
+	named, known := profiles.Lookup(name)
+	if !known {
+		return fmt.Errorf("%w: its %s annotation must be one of %q, not %q",
+			errIneligible, profiles.Annotation, profiles.Names(), name)
+	}
+	// Here and not only at the capture, which reports nothing until a replica is Ready.
+	if err := named.Validate(annotations, InstalledSnapshot); err != nil {
+		return fmt.Errorf("%w: %w", errIneligible, err)
+	}
+
 	instances, err := podTemplates(ctx, template, karta)
 	if err != nil {
 		return err
@@ -99,6 +117,18 @@ func podTemplates(
 
 func optedIn(workload *unstructured.Unstructured) bool {
 	return workload.GetAnnotations()[optInAnnotation] == "true"
+}
+
+// snapshotAnnotations are the workload's annotations that are this plugin's:
+// each of them starts with optInAnnotation.
+func snapshotAnnotations(workload *unstructured.Unstructured) map[string]string {
+	own := map[string]string{}
+	for name, value := range workload.GetAnnotations() {
+		if strings.HasPrefix(name, optInAnnotation) {
+			own[name] = value
+		}
+	}
+	return own
 }
 
 func podContainers(instance kartaresource.ExtractedInstance) []corev1.Container {

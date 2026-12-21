@@ -170,7 +170,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale up and the new replica is restored from the snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 2)
                     );
@@ -199,7 +199,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale to zero and the snapshot is kept', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 0)
                     );
@@ -226,7 +226,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale back to one and the replica is restored from the snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 1)
                     );
@@ -275,7 +275,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('change the pod spec: a new snapshot is captured and the old one is deleted', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 1, { version: 'v2' })
                     );
@@ -318,7 +318,7 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                 });
 
                 await test.step('scale up and the new replica is restored from the new snapshot', async () => {
-                    await workloadsManagerUtils.updateWorkloadV2Metadata(
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
                         workloadId,
                         snapshotManifest(workloadName, 2, { version: 'v2' })
                     );
@@ -515,6 +515,70 @@ shouldRunTests(process.env.GPU_TYPE === 'real')(function () {
                         `the capture should fail: ${JSON.stringify(snapshotJob.status)}`
                     ).to.equal('True');
                     expect(failed.reason).to.equal('DeadlineExceeded');
+                });
+            });
+
+            test('captures and restores a workload of the custom profile through its own signal files and capture args', async function () {
+                test.setTimeout(20 * 60 * 1000);
+
+                let firstReplica: string;
+                let snapshotName: string;
+
+                await test.step('create a YAML inference workload with the custom profile', async () => {
+                    const result = await workloadsManagerUtils.createWorkloadV2(
+                        workloadName,
+                        String(project.id),
+                        snapshotManifest(workloadName, 1, { profile: 'custom' }),
+                        { category: 'Deploy' }
+                    );
+                    expect(result.response.statusCode).to.equal(StatusCodes.ACCEPTED);
+                    workloadId = result.body.metadata.id;
+
+                    await waitUtils.waitForBackendWorkloadByIdAndPhase(workloadId, Phase.Running, 5 * 60, 1);
+
+                    const replicas = await replicasOf(namespace, workloadName);
+                    expect(replicas).to.have.lengthOf(1);
+                    expect(replicas[0].metadata.annotations?.[RESTORE_FROM_ANNOTATION]).to.be.undefined;
+                    firstReplica = replicas[0].metadata.name;
+                });
+
+                await test.step('only the capture pod gets the capture args, and it is captured on its ready file', async () => {
+                    // A capture starts once the replica is Ready, which this server is only without
+                    // the capture args. It completes only if the capture pod got them, and so wrote
+                    // its ready file, and Snapshot was told to look for that file.
+                    snapshotName = await waitForCapture(namespace, workloadName);
+                    logger.info(`workload ${workloadName} was captured into snapshot ${snapshotName}`);
+                });
+
+                await test.step('scale up and the new replica resumes on its resume file', async () => {
+                    await workloadsManagerUtils.updateWorkloadV2WhenApplied(
+                        workloadId,
+                        snapshotManifest(workloadName, 2, { profile: 'custom' })
+                    );
+
+                    // A restored server listens, and so is Ready, only once Snapshot created its
+                    // resume file.
+                    let newReplica: V1Pod;
+                    await waitUtils.waitForCondition(
+                        async () => {
+                            const replicas = await replicasOf(namespace, workloadName);
+                            newReplica = replicas.find((replica) => replica.metadata.name !== firstReplica);
+                            return (
+                                isConditionTrue(newReplica, RESTORED_CONDITION) &&
+                                isConditionTrue(newReplica, 'Ready')
+                            );
+                        },
+                        `the new replica of workload ${workloadName} to be restored and Ready`,
+                        true,
+                        5 * 60,
+                        2
+                    );
+                    expect(newReplica.metadata.annotations?.[RESTORE_FROM_ANNOTATION]).to.equal(snapshotName);
+                    logger.info(
+                        `replica ${newReplica.metadata.name} was restored from snapshot ${snapshotName}`
+                    );
+
+                    await waitUtils.waitForBackendWorkloadByIdAndPhase(workloadId, Phase.Running, 2 * 60, 2);
                 });
             });
         });
