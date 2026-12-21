@@ -1,0 +1,16 @@
+groups:
+- name: hil
+  leader: robot
+  tasks:
+  - name: robot
+    image: busybox:1.37
+    command: echo
+  - name: sim
+    image: busybox:1.37
+    command: echo
+    probes:
+      readiness:
+        handler:
+          httpGet:
+            path: /ready
+            port: 8080

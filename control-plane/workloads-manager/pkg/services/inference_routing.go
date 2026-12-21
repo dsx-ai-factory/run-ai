@@ -83,8 +83,8 @@ const (
 // the weights can change between releases without changing the API.
 var profileScorers = map[api.LoadAwareRoutingProfile][]eppScorer{
 	api.LOADAWAREROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
-	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 0}},
-	api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 1}, {scorerKVCache, 1}, {scorerPrefixCache, 3}},
+	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 3}, {scorerKVCache, 2}, {scorerPrefixCache, 0}},
+	api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 2}, {scorerKVCache, 1}, {scorerPrefixCache, 5}},
 }
 
 // controllerDefaultScorers are the weights the inference endpoint controller

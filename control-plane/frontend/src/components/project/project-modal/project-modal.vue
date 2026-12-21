@@ -60,8 +60,10 @@ import { RunaiTable } from "@/components/common/runai-table";
 import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no-data";
 // services
 import { filterService } from "@/services/filter.service/filter.service";
-// stores
-import { useSettingStore } from "@/stores/setting.store";
+import {
+  hasCpuQuotaInClusters,
+  useNodepoolSchedulingCapabilities,
+} from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 // models
 import type { IProjectsModalOptions } from "@/models/project.model";
 import { projectDependentColumns, projectMiniTableColumns } from "@/table-models/project.table-model";
@@ -87,14 +89,19 @@ export default defineComponent({
       required: true,
     },
   },
+
   data() {
     return {
-      settingStore: useSettingStore(),
       modelValue: true as boolean,
       tableFilter: {} as IFilterBy,
       loading: false as boolean,
       projects: [] as Project[],
     };
+  },
+  setup(props) {
+    const { capabilitiesByClusterId, loadCapabilities } = useNodepoolSchedulingCapabilities();
+    loadCapabilities(props.modalOptions.clusterId);
+    return { capabilitiesByClusterId };
   },
   created() {
     this.loadFilters();
@@ -103,17 +110,17 @@ export default defineComponent({
     columns(): Array<ITableColumn> {
       return projectMiniTableColumns.filter((col: ITableColumn) => {
         if (projectDependentColumns.cpu.has(col.name)) {
-          return this.settingStore.isCPUResourcesQuotaEnabled;
+          return this.hasCpuQuota;
         }
 
         return true;
       });
     },
-    isCPUResourcesQuotaEnabled(): boolean {
-      return this.settingStore.isCPUResourcesQuotaEnabled;
+    hasCpuQuota(): boolean {
+      return hasCpuQuotaInClusters(this.capabilitiesByClusterId, [this.modalOptions.clusterId]);
     },
     modalSize(): "dynamic" | "width-md" {
-      return this.isCPUResourcesQuotaEnabled ? "dynamic" : "width-md";
+      return this.hasCpuQuota ? "dynamic" : "width-md";
     },
     modalHeader(): string {
       return `Projects Associated with ${this.modalOptions.entityType} ${this.modalOptions.entityName}`;

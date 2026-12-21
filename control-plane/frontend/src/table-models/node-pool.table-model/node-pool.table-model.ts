@@ -418,6 +418,17 @@ export const nodePoolWorkloadListModalColumns: Array<ITableColumn> = [
 ];
 
 //org unit node pools modal
+// Node pools with adjustable weights show the weight and the rest show a label, so the numbers sort by value
+// and the labels sort after them.
+export function compareOverQuotaWeightLabels(a?: string, b?: string): number {
+  const weightA = a === undefined || a === "" ? NaN : Number(a);
+  const weightB = b === undefined || b === "" ? NaN : Number(b);
+  const isLabelA = Number.isNaN(weightA);
+  const isLabelB = Number.isNaN(weightB);
+  if (isLabelA !== isLabelB) return isLabelA ? 1 : -1;
+  return isLabelA ? (a ?? "").localeCompare(b ?? "") : weightA - weightB;
+}
+
 export const allOrgUnitNodePoolsModalColumnsMap: Record<string, ITableColumn> = {
   nodePoolName: {
     name: "node-pool-name",
@@ -455,6 +466,7 @@ export const allOrgUnitNodePoolsModalColumnsMap: Record<string, ITableColumn> = 
     label: "Over-quota weight",
     field: (row: INodePoolsResourcesRow) => row.overQuotaWeightLabel,
     sortable: true,
+    sort: compareOverQuotaWeightLabels,
     align: "left",
   },
   cpuQuota: {
