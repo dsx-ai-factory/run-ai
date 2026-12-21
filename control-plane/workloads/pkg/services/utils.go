@@ -373,11 +373,63 @@ func WorkloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 		}
 	}
 
-	if len(workload.Endpoints) > 0 && !common.WorkloadType(workload.Type).IsNative() {
-		apiEndpoints := ModelEndpointToApi(workload.Endpoints)
-		apiWorkload.Endpoints = apiEndpoints
+	if !common.WorkloadType(workload.Type).IsNative() {
+		apiWorkload.Endpoints = nonNativeWorkloadEndpoints(workload.Endpoints, workload.NetworkStatus)
 	}
 	return apiWorkload
+}
+
+// Discovery can report only the node address for NodePort, or HTTP when TLS
+// is configured by the Ingress controller. Keep those addresses and include
+// distinct Ingress URLs reported by the networking plugin.
+func nonNativeWorkloadEndpoints(endpoints models.EndpointArray, status *api.WorkloadNetworkStatus) []api.Endpoint {
+	result := ModelEndpointToApi(endpoints)
+	if status == nil || len(status.Services) == 0 {
+		return result
+	}
+	seen := make(map[string]bool, len(result))
+	for _, endpoint := range result {
+		seen[endpoint.Url] = true
+	}
+	for _, service := range status.Services {
+		for _, address := range service.Urls {
+			if address.SourceKind != "Ingress" {
+				continue
+			}
+			// NIM Ingresses append this NGINX rewrite pattern to the public path.
+			rawURL := strings.TrimSuffix(address.Url, "(/|$)(.*)")
+			if seen[rawURL] {
+				continue
+			}
+			if endpoint, ok := ingressEndpoint(rawURL); ok {
+				result = append(result, endpoint)
+				seen[rawURL] = true
+			}
+		}
+	}
+	return result
+}
+
+func ingressEndpoint(rawURL string) (api.Endpoint, bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return api.Endpoint{}, false
+	}
+	tls := u.Scheme == "https"
+	port := int32(80)
+	if tls {
+		port = 443
+	}
+	if u.Port() != "" {
+		n, err := strconv.ParseUint(u.Port(), 10, 16)
+		if err != nil || n == 0 {
+			return api.Endpoint{}, false
+		}
+		port = int32(n)
+	}
+	return api.Endpoint{
+		Host: u.Hostname(), Port: port, Path: u.Path, TlsEnabled: &tls, Protocol: u.Scheme, Url: rawURL,
+	}, true
 }
 
 func ModelEndpointToApi(endpoints models.EndpointArray) []api.Endpoint {

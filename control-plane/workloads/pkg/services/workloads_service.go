@@ -1214,7 +1214,7 @@ func (s *WorkloadsService) GetWorkloadEndpoints(ctx context.Context, workloadId 
 		apiWorkload := WorkloadModelToApi(ctx, *workload, getClusterConfiguration(ctx, workload.ClusterID.String()))
 		endpoints = apiWorkload.Endpoints
 	} else {
-		endpoints = ModelEndpointToApi(workload.Endpoints)
+		endpoints = nonNativeWorkloadEndpoints(workload.Endpoints, workload.NetworkStatus)
 	}
 
 	return api.Response(http.StatusOK, api.GetWorkloadEndpoints200Response{

@@ -18,6 +18,53 @@ import (
 
 const malformedUrl = "txtx:fofj/1!"
 
+func TestPatchConnectionsDistributedInference(t *testing.T) {
+	const servingURL = "https://model.example.com/"
+	networkStatus := &api.WorkloadNetworkStatus{
+		Services: []api.WorkloadNetworkStatusServicesInner{{
+			Name: "serving",
+			Urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{{Url: "https://ingress.example.com/", SourceKind: "Ingress"}},
+		}},
+	}
+	for _, tc := range []struct {
+		name       string
+		withWorker bool
+		urls       []string
+		want       string
+		wantErr    bool
+	}{
+		{name: "leader only", urls: []string{servingURL}, want: servingURL},
+		{name: "leader and worker", withWorker: true, urls: []string{servingURL}, want: servingURL},
+		{name: "preserve positional assignment on extra URLs", urls: []string{servingURL, "https://other.example.com/"}, want: servingURL, wantErr: true},
+		{name: "no ready replicas", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			envs := []api.Environment{{
+				ReplicaType: convutils.Ref(api.REPLICATYPE_LEADER),
+				Connections: []api.Connection{{ConnectionType: TypeServingPort}},
+			}}
+			if tc.withWorker {
+				envs = append(envs, api.Environment{ReplicaType: convutils.Ref(api.REPLICATYPE_WORKER)})
+			}
+
+			method, err := patchConnections(context.Background(), envs, tc.urls, networkStatus)
+			g.Expect(method).To(Equal(PatchingMethodNaive))
+			if tc.wantErr {
+				g.Expect(err).To(HaveOccurred())
+			} else {
+				g.Expect(err).NotTo(HaveOccurred())
+			}
+			g.Expect(envs[0].Connections[0].Url).To(Equal(tc.want))
+			if tc.want == "" {
+				g.Expect(endpointsFromConnections(envs)).To(BeEmpty())
+			} else {
+				g.Expect(endpointsFromConnections(envs)).To(ConsistOf(HaveField("Url", tc.want)))
+			}
+		})
+	}
+}
+
 func TestPatchConnectionsServingPortWithPreprocessedExternalURL(t *testing.T) {
 	const (
 		jobURL      = "https://annotated-job.example.com"
