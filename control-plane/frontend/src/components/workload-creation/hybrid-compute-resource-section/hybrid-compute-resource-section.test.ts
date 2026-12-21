@@ -143,6 +143,10 @@ describe("hybrid-compute-resource-section.vue", () => {
       await wrapper.setProps({ workloadSpec: { compute, nodePools: ["small"] } });
       expect(request.text()).toContain(message);
       expect(request.get<HTMLInputElement>("input").element.value).toBe("60");
+      await wrapper.setProps({ memoryNodePools: ["large"] });
+      expect(request.text()).not.toContain(message);
+      await wrapper.setProps({ memoryNodePools: [] });
+      expect(request.text()).toContain(message);
     } finally {
       wrapper.unmount();
       versionCheck.mockReset();

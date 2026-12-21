@@ -52,6 +52,7 @@
         :project-node-types="projectData.selectedProjectNodeTypes"
         :cluster-id="formMetaData.clusterId"
         :project-id="gpuInventoryProjectId"
+        :memory-node-pools="memoryNodePools"
         :node-pools-resources="projectData.projectNodePoolsResources"
         :policy="policy"
         :support-multi-fraction-gpu="supportMultiFractionGpu"
@@ -115,6 +116,7 @@ import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
 import { HybridEnvironmentSection } from "@/components/workload-creation/hybrid-environment-section";
+import { masterPoolNames } from "@/components/workload-creation/compute-summary/compute-summary-input";
 import { HybridComputeResourceSection } from "@/components/workload-creation/hybrid-compute-resource-section";
 import { WorkloadFormWrapper } from "@/components/workload/workload-form-wrapper";
 import { HybridDataSourceSection } from "@/components/workload-creation/hybrid-data-source-section";
@@ -162,6 +164,7 @@ const DistributedHybridMaster = defineComponent({
   },
   emits: ["submit", "continue", "update", "save-form-state", "back", "leave-page", "credential-created"],
   props: {
+    workerNodePools: Array as PropType<string[]>,
     hybridContext: {
       type: Object as PropType<ReturnType<typeof useHybridTemplates>>,
       required: true,
@@ -251,6 +254,10 @@ const DistributedHybridMaster = defineComponent({
     this.hybridContext.createSectionsClearedStates();
   },
   computed: {
+    memoryNodePools(): string[] | undefined {
+      if (!this.workerNodePools) return undefined;
+      return masterPoolNames(this.workerNodePools, this.hybridContext.hybridWorkloadModel.value.spec.nodePools);
+    },
     gpuInventoryProjectId(): string | undefined {
       return scopeUtil.getGpuInventoryProject(this.formMetaData, this.isTemplate);
     },

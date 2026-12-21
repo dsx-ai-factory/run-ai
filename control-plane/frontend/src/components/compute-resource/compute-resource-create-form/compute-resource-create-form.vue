@@ -7,6 +7,7 @@
   <compute-summary-layout
     class="compute-resource-create-form"
     asset
+    :asset-pools="isScopeSelected ? gpuPools : undefined"
     :spec="{ compute: computeModel.spec }"
     :cluster-id="parentClusterId || undefined"
     :project-id="scopeModel.projectId?.toString()"
@@ -48,6 +49,7 @@
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :support-gpu-limit="supportGpuLimit"
+            @inventory-pools="gpuPools = $event"
             @inventory-loading="gpuTypesLoading = $event"
             @update-resources-model="updateResourceSectionModel"
             @update-shm-request="updateShmRequest"
@@ -97,6 +99,7 @@ import { RunaiScopeSection } from "@/components/common/runai-scope-section";
 import { RunaiBtn } from "@/components/common/runai-btn";
 // Models
 import type { IResourcesSectionModel, IUIComputeResourceCreation } from "@/models/compute-resource.model";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { PermittedScopes } from "@/swagger-models/authorization-client";
 import {
   type ComputeCreationRequestSpec,
@@ -169,6 +172,7 @@ export default defineComponent({
       validating: false as boolean,
       recheckGpuType: false,
       gpuTypesLoading: false,
+      gpuPools: [] as NodepoolMinimal[],
     };
   },
   mounted() {

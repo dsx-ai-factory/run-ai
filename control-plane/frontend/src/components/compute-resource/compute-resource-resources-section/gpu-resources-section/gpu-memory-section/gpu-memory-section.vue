@@ -66,6 +66,7 @@
           :unit-size="gpuMemoryRequestUnit"
           :min-value="0"
           :max-value="gpuMemoryRequestMax"
+          validate-when-disabled
           :step="gpuMemoryStep"
           :debounce="0"
           :rules="[isValidMemoryRequest]"
@@ -270,6 +271,10 @@ export default defineComponent({
     },
     gpuMemoryRequestMax(): number {
       if (!this.gpuMemoryCapacityBytes) return this.gpuMemoryMaxValue;
+      return resourceUtil.convertBytesToK8sResourceSizeUnit(this.gpuMemoryCapacityBytes, this.gpuMemoryRequestUnit);
+    },
+    suggestedRequestMax(): number {
+      if (!this.gpuMemoryCapacityBytes) return this.gpuMemoryMaxValue;
       // Round down to an enterable step in bytes so the suggested maximum always fits.
       return this.gpuMemoryRequestUnit === EMemoryUnitValue.MB
         ? Math.floor(this.gpuMemoryCapacityBytes / 1e6)
@@ -416,7 +421,7 @@ export default defineComponent({
     },
     isValidMemoryRequest(value: number): boolean | string {
       if (value <= 0 || value > this.gpuMemoryRequestMax) {
-        return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.gpuMemoryRequestMax);
+        return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.suggestedRequestMax);
       }
       return this.isWithinLockedLimit(value);
     },

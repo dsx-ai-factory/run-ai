@@ -22,7 +22,8 @@
       :class="elementClasses"
       :style="inlineStyle"
       :model-value="modelValue"
-      :disable="disableInput"
+      :disable="disableInput && !validateWhenDisabled"
+      :readonly="disableInput && validateWhenDisabled"
       :stack-label="stackLabel"
       :placeholder="placeholder"
       :label="label"
@@ -75,6 +76,8 @@ export default defineComponent({
       type: String as PropType<string>,
       required: false,
     },
+    // Read-only fields stay registered with QForm when another control can invalidate them.
+    validateWhenDisabled: Boolean,
     disable: {
       type: Boolean as PropType<boolean>,
       required: false,
@@ -164,7 +167,7 @@ export default defineComponent({
       try {
         const maxInBytes = resourceUtil.parseK8sResourceSizeToBytes(this.policyRules?.max || "");
         const maxInUnitSize = resourceUtil.convertBytesToK8sResourceSizeUnit(maxInBytes, this.unitSize);
-        return maxInUnitSize;
+        return Math.min(maxInUnitSize, this.maxValue ?? Infinity);
       } catch (e) {
         console.error(e);
         return this.maxValue;

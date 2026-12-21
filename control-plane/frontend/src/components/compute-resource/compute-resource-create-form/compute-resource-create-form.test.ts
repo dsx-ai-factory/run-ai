@@ -128,13 +128,18 @@ describe("compute-resource-create-form.vue", () => {
     expect(computeCreateFormCmp.vm.computeModel.meta.scope).toBe(newScope.scope);
   });
 
-  test("narrows tenant GPU types to the department and then the project grants", async () => {
+  test("narrows GPU types, memory validation and summary together from tenant to department to project", async () => {
     const clusterId = orgTreeServiceMock.orgTree.children[0].id;
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
-      { id: "pool", name: "project", clusterId, gpuTypes: [{ type: "A100", totalDevices: 1 }] },
-      { id: "shared", name: "shared", clusterId, gpuTypes: [{ type: "H100", totalDevices: 1 }] },
-      { id: "other", name: "other", clusterId, gpuTypes: [{ type: "L4", totalDevices: 1 }] },
-      { id: "remote", name: "remote", clusterId: "second", gpuTypes: [{ type: "T4", totalDevices: 1 }] },
+      { id: "pool", name: "project", clusterId, gpuTypes: [{ type: "A100", totalDevices: 1, gpuMemoryBytes: 40e9 }] },
+      { id: "shared", name: "shared", clusterId, gpuTypes: [{ type: "H100", totalDevices: 1, gpuMemoryBytes: 80e9 }] },
+      { id: "other", name: "other", clusterId, gpuTypes: [{ type: "L4", totalDevices: 1, gpuMemoryBytes: 100e9 }] },
+      {
+        id: "remote",
+        name: "project",
+        clusterId: "second",
+        gpuTypes: [{ type: "T4", totalDevices: 1, gpuMemoryBytes: 200e9 }],
+      },
     ]);
     vi.spyOn(orgUnitService, "getDepartment").mockResolvedValue({
       id: "1",
@@ -142,20 +147,30 @@ describe("compute-resource-create-form.vue", () => {
       resources: [{ nodePool: { id: "pool" } }, { nodePool: { id: "shared" } }],
     } as Department);
     await computeCreateFormCmp.setData({
-      computeModel: { meta: { name: "scoped-compute", scope: Scope.Tenant }, spec: validComputeModel.spec },
+      computeModel: {
+        meta: { name: "scoped-compute", scope: Scope.Tenant },
+        spec: { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "20G" },
+      },
     });
     await flushPromises();
     const select = computeCreateFormCmp.getComponent<typeof RunaiSelect>(".gpu-model-select");
     const options = () => select.props("options").map((option) => (typeof option === "object" ? option.value : option));
+    const checkMemory = (max: string, percent: string) => {
+      expect(computeCreateFormCmp.get('[aid="gpu-request-input"]').attributes("max")).toBe(max);
+      expect(computeCreateFormCmp.get(".compute-group .memory").text()).toContain(`20 GB (${percent}%)`);
+    };
     expect(options()).toEqual(["any", "A100", "H100", "L4", "T4"]);
+    checkMemory("200", "10–50");
     computeCreateFormCmp.vm.updateScope({ scope: Scope.Department, departmentId: "1" });
     await flushPromises();
     expect(options()).toEqual(["any", "A100", "H100"]);
+    checkMemory("80", "25–50");
     await computeCreateFormCmp.setData({
       computeModel: { meta: { scope: Scope.Project, projectId: 25, departmentId: "1" } },
     });
     await flushPromises();
     expect(options()).toEqual(["any", "A100"]);
+    checkMemory("40", "50");
   });
 
   test.each([

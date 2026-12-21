@@ -313,6 +313,7 @@ export default defineComponent({
       default: false,
     },
     projectId: String,
+    memoryNodePools: Array as PropType<string[]>,
     gpuInventory: Object as PropType<ReturnType<typeof useProjectGpuInventory>>,
     clusterId: {
       type: String as PropType<string>,
@@ -429,8 +430,12 @@ export default defineComponent({
       return this.projectPools.filter((pool) => names.has(pool.name));
     },
     gpuMemoryCapacityBytes(): number | undefined {
-      const pools = this.defaultNodePools.length ? this.defaultNodePools : this.projectDefaultPools;
-      return maxDeviceMemoryBytes(this.schedulingInventory, this.resourcesModel, pools);
+      const pools = this.memoryNodePools ?? this.defaultNodePools;
+      return maxDeviceMemoryBytes(
+        this.schedulingInventory,
+        this.resourcesModel,
+        pools.length ? pools : this.projectDefaultPools,
+      );
     },
     nodePoolsPolicy(): IComputeSectionNodePoolsPolicy | null {
       return {

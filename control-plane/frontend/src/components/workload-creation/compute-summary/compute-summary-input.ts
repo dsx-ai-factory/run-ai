@@ -43,6 +43,11 @@ export function computeSummaryInput(spec: IUISuperWorkloadSpec, master?: IUISupe
   };
 }
 
+// Submission inherits worker pools for an omitted master selection. Without worker pools both roles use project defaults.
+export function masterPoolNames(workerPools?: string[] | null, masterPools?: string[] | null) {
+  return workerPools?.length && masterPools?.length ? masterPools : (workerPools ?? []);
+}
+
 function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec): IComputeSummaryGroup[] {
   if (spec.leader || spec.worker) {
     const replicas = spec.replicas ?? 1;
@@ -70,9 +75,7 @@ function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec
     }
     if (!master) return [worker];
 
-    // Submission assigns the project defaults to both roles when worker pools are omitted.
-    const masterPools = spec.nodePools?.length && master.nodePools?.length ? master.nodePools : spec.nodePools;
-    const launcher = podGroup(master, 1, masterPools ?? []);
+    const launcher = podGroup(master, 1, masterPoolNames(spec.nodePools, master.nodePools));
     launcher.role = "master";
     // The MPI launcher strips GPU requests at submission even when initialized from a worker preset.
     if (spec.distributedFramework === DistributedFramework.Mpi) {

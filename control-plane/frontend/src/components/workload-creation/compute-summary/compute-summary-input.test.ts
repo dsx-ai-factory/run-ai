@@ -162,6 +162,11 @@ describe("computeSummaryInput", () => {
     expect(input.groups.map((group) => group.nodePools)).toEqual([[], []]);
   });
 
+  it("inherits the worker pools when the master has no explicit selection", () => {
+    const input = computeSummaryInput({ numWorkers: 2, nodePools: ["large"] }, { nodePools: [] });
+    expect(input.groups[1].nodePools).toEqual(["large"]);
+  });
+
   it("keeps a single master separate from workers and counts shared pools only once", () => {
     const { groups, nodePools } = computeSummaryInput(
       { distributedFramework: DistributedFramework.Tf, numWorkers: 2, minReplicas: 1, nodePools: ["a", "b"] },

@@ -88,6 +88,7 @@ export default defineComponent({
     "update-extended-resources",
     "is-section-invalid",
     "inventory-loading",
+    "inventory-pools",
   ],
   props: {
     clusterId: String,
@@ -168,6 +169,7 @@ export default defineComponent({
       if (inventory.inventoryFailed.value) inventory.retryInventory();
     }
     watchEffect(() => emit("inventory-loading", inventoryLoading.value));
+    watchEffect(() => emit("inventory-pools", pools.value));
     watchEffect(() => {
       const { gpuType } = props.resourcesModel;
       if (!props.recheckGpuType || !gpuType || !inventoryComplete.value) return;

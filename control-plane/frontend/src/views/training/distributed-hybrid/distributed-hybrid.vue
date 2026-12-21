@@ -44,6 +44,7 @@
         <template v-else-if="wizardLayout.activeStep.value === EDistributedReplicaType.Master">
           <distributed-hybrid-master
             :hybrid-context="masterContext"
+            :worker-node-pools="workerContext.hybridWorkloadModel.value.spec.nodePools ?? []"
             :secrets="secrets"
             :form-meta-data="masterMetaData"
             :project-data="projectData"
