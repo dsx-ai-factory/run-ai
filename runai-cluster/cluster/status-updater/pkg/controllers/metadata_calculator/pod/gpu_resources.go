@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/resourceutils/resources"
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -65,7 +64,6 @@ const (
 // It is implemented by *dra.DRAParser. A nil resolver means that DRA is not taken into account.
 type DRAGpuResolver interface {
 	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
-	GetNodeGpuInventory(ctx context.Context, nodeName string) ([]dra.NodeGpuInventory, error)
 }
 
 func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
