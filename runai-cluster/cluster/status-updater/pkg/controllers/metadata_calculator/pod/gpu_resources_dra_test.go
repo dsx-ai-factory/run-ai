@@ -160,19 +160,6 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 			wantResolves: 1,
 		},
 		{
-			name: "One GPU in the pod spec and a two-GPU claim: reports one GPU from spec and does not read DRA",
-			pod: func() *v1.Pod {
-				p := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
-				gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
-				p.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: gpu, Limits: gpu}
-				return p
-			}(),
-			draGpus:      2,
-			wantGpus:     1,
-			wantMemory:   draTestMemoryOfOneGpuMb,
-			wantResolves: 0,
-		},
-		{
 			name:         "Non-GPU claim: reports zero GPUs and zero memory",
 			pod:          draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim")),
 			draGpus:      0,

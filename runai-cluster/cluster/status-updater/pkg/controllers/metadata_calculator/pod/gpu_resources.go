@@ -244,7 +244,7 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 		return nil
 	}
 
-	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod.Spec.NodeName, kubeClient)
+	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
 	if err != nil {
 		return err
 	}
@@ -263,9 +263,9 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 	return nil
 }
 
-func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient client.Client) (float64, error) {
+func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.Client) (float64, error) {
 	podNode := v1.Node{}
-	err := kubeClient.Get(ctx, client.ObjectKey{Name: nodeName}, &podNode)
+	err := kubeClient.Get(ctx, client.ObjectKey{Name: pod.Spec.NodeName}, &podNode)
 	if err != nil {
 		return 0, err
 	}

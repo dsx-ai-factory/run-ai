@@ -7,6 +7,7 @@ package pod
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
@@ -205,7 +206,7 @@ func TestGetNodeSingleGpuMemory_GfdLabelInMib(t *testing.T) {
 	}
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).WithObjects(node).Build()
 
-	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c)
+	got, err := getNodeSingleGpuMemory(context.Background(), &v1.Pod{Spec: v1.PodSpec{NodeName: "node-1"}}, c)
 	require.NoError(t, err)
 	assert.InDelta(t, convertMibToMb(16384), got, 1e-6)
 }
@@ -219,13 +220,105 @@ func TestGetNodeSingleGpuMemory_GfdLabelInBytesOver1TibConvertedToMib(t *testing
 	}
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).WithObjects(node).Build()
 
-	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c)
+	got, err := getNodeSingleGpuMemory(context.Background(), &v1.Pod{Spec: v1.PodSpec{NodeName: "node-1"}}, c)
 	require.NoError(t, err)
 	assert.InDelta(t, convertMibToMb(16384), got, 1e-6)
 }
 
 func TestGetNodeSingleGpuMemory_NodeNotFoundReturnsError(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).Build()
-	_, err := getNodeSingleGpuMemory(context.Background(), "missing-node", c)
+	_, err := getNodeSingleGpuMemory(context.Background(), &v1.Pod{Spec: v1.PodSpec{NodeName: "missing-node"}}, c)
 	require.Error(t, err)
+}
+
+const draTestSixteenGibBytes = int64(16384) * 1024 * 1024
+
+type stubAllocatedResolver struct {
+	stubDRAResolver
+	allocated    []dra.GpuInventory
+	allocatedErr error
+}
+
+func (s *stubAllocatedResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	if len(pod.Spec.NodeName) > 0 {
+		if s.allocatedErr != nil {
+			return nil, s.allocatedErr
+		}
+		if len(s.allocated) > 0 {
+			return s.allocated, nil
+		}
+	}
+	return s.stubDRAResolver.GetPodGpuInventories(ctx, pod)
+}
+
+func TestCalcPodGpuResourcesFromAllocatedDRAClaims_ExactCountAndSummedMemory(t *testing.T) {
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+	pod.Spec.NodeName = draTestNode
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{
+		allocated: []dra.GpuInventory{
+			{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+			{Count: 1, Product: "NVIDIA-H100", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+		},
+	}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+	require.NoError(t, err)
+	require.Equal(t, float64(2), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfTwoGpusMb, podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesFromAllocatedDRAClaims_WithoutMemoryLeavesMemoryZero(t *testing.T) {
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+	pod.Spec.NodeName = draTestNode
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{
+		allocated: []dra.GpuInventory{{Count: 2, Product: "NVIDIA-A10G"}},
+	}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+	require.NoError(t, err)
+	require.Equal(t, float64(2), podMetrics.GPUs)
+	require.Equal(t, int64(0), podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesFromAllocatedDRAClaims_PartialMemoryLeavesMemoryZero(t *testing.T) {
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+	pod.Spec.NodeName = draTestNode
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{
+		allocated: []dra.GpuInventory{
+			{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+			{Count: 1, Product: "NVIDIA-H100"},
+		},
+	}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+	require.NoError(t, err)
+	require.Equal(t, float64(2), podMetrics.GPUs)
+	require.Equal(t, int64(0), podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesFromAllocatedDRAClaims_LookupErrorReturned(t *testing.T) {
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+	pod.Spec.NodeName = draTestNode
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{allocatedErr: errors.New("claim read failed")}
+
+	_, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+	require.Error(t, err)
+}
+
+func TestCalcPodGpuResourcesFromAllocatedDRAClaims_NoAllocatedClaimsFallsBackToRequested(t *testing.T) {
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+	pod.Spec.NodeName = draTestNode
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{
+		stubDRAResolver: stubDRAResolver{gpus: 3},
+	}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+	require.NoError(t, err)
+	require.Equal(t, float64(3), podMetrics.GPUs)
+	require.Equal(t, int64(0), podMetrics.GpuMemory)
 }

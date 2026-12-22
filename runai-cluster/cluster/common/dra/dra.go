@@ -36,9 +36,9 @@ const NvidiaGpuResourceName corev1.ResourceName = "nvidia.com/gpu"
 // (v1, v1beta2, v1beta1) the cluster supports and converts all responses to resource/v1 types.
 // The v1 Get calls are served from the cached reader when possible.
 type DRAParser struct {
-	draClient *draclient.Client
+	draClient         *draclient.Client
+	completePoolsWait time.Duration
 	// how often it reads them again meanwhile.
-	completePoolsWait         time.Duration
 	completePoolsPollInterval time.Duration
 }
 
