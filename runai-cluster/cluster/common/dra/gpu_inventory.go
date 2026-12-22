@@ -175,6 +175,7 @@ func extractProductNameFromSelectors(selectors []resourcev1.DeviceSelector) stri
 
 func parseAllocatedResourceSlices(resourceSlices []resourcev1.ResourceSlice, allocatedDevices map[deviceKey]struct{}) map[string]GpuInventory {
 	models := map[string]GpuInventory{}
+	missingMemory := map[string]bool{}
 	for _, slice := range currentPoolSlices(resourceSlices) {
 		for _, device := range slice.Spec.Devices {
 			if _, ok := allocatedDevices[deviceKey{pool: slice.Spec.Pool.Name, device: device.Name}]; !ok || !isGpu(device) {
@@ -185,7 +186,10 @@ func parseAllocatedResourceSlices(resourceSlices []resourcev1.ResourceSlice, all
 			inventory := models[deviceName]
 			inventory.Product = sanitizeProductName(deviceName)
 			inventory.Count++
-			if memory := memoryBytes(device); memory != nil {
+			if memory := memoryBytes(device); memory == nil {
+				missingMemory[deviceName] = true
+				inventory.MemoryBytes = nil
+			} else if !missingMemory[deviceName] {
 				if inventory.MemoryBytes == nil {
 					inventory.MemoryBytes = ptr.To(*memory)
 				} else {
@@ -210,7 +214,7 @@ func (r *DRAParser) getAllocatedDevices(ctx context.Context, pod *corev1.Pod) (m
 	for _, claimRef := range pod.Spec.ResourceClaims {
 		claimName, mustCheckOwner, err := resourceclaim.Name(pod, &claimRef)
 		if errors.Is(err, resourceclaim.ErrClaimNotFound) {
-			continue
+			return nil, nil
 		}
 		if err != nil {
 			return nil, err
@@ -230,7 +234,7 @@ func (r *DRAParser) getAllocatedDevices(ctx context.Context, pod *corev1.Pod) (m
 			}
 		}
 		if claim.Status.Allocation == nil {
-			continue
+			return nil, nil
 		}
 
 		for _, result := range claim.Status.Allocation.Devices.Results {

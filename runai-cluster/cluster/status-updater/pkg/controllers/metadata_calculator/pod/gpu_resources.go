@@ -127,7 +127,7 @@ func GetGpuRequest(pod *v1.Pod) float64 {
 func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
 	specGpus := GetGpuRequest(pod)
 	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
-		return specGpus, getGpuMemoryRequestInMb(pod), nil
+		return specGpus, 0, nil
 	}
 
 	if len(pod.Spec.NodeName) > 0 {
@@ -154,11 +154,17 @@ func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuReso
 func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
 	var totalCount int64
 	var totalMemoryBytes float64
+	allHaveMemory := true
 	for _, inv := range inventories {
 		totalCount += int64(inv.Count)
-		if inv.MemoryBytes != nil {
+		if inv.MemoryBytes == nil {
+			allHaveMemory = false
+		} else if allHaveMemory {
 			totalMemoryBytes += float64(*inv.MemoryBytes)
 		}
+	}
+	if !allHaveMemory {
+		return totalCount, 0
 	}
 	return totalCount, totalMemoryBytes
 }

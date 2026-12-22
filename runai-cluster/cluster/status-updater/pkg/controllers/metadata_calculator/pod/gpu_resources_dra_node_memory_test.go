@@ -159,6 +159,23 @@ func TestCalcPodGpuResourcesFromAllocatedDRAClaims(t *testing.T) {
 			wantInventoryCalls: 1,
 		},
 		{
+			name:     "allocated DRA claims with partial memory across products fall back to node inventory",
+			phase:    v1.PodRunning,
+			nodeName: draTestNode,
+			resolver: &stubAllocatedResolver{
+				stubInventoryResolver: stubInventoryResolver{
+					inventories: []dra.GpuInventory{{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)}},
+				},
+				allocated: []dra.GpuInventory{
+					{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+					{Count: 1, Product: "NVIDIA-H100"},
+				},
+			},
+			wantGpus:           2,
+			wantMemoryMb:       draTestMemoryOfTwoGpusMb,
+			wantInventoryCalls: 1,
+		},
+		{
 			name:     "allocated DRA lookup error is returned",
 			phase:    v1.PodRunning,
 			nodeName: draTestNode,

@@ -868,6 +868,46 @@ func TestGetAllocatedGpuResourceClaims(t *testing.T) {
 			},
 		},
 		{
+			name: "missing memory on one allocated device of the same model clears MemoryBytes",
+			pod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+				Spec: corev1.PodSpec{
+					NodeName:       testNode,
+					ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+				},
+			},
+			objects: []client.Object{
+				ptr.To(nodeSlice("slice-partial-mem", testNode, 1,
+					t4Device("gpu-0"),
+					gpuDevice("gpu-1", "gpu", "Tesla T4", ""),
+				)),
+				allocatedClaim("claim-1",
+					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
+				),
+			},
+			want: []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: nil}},
+		},
+		{
+			name: "one allocated claim and one unallocated claim returns nil to avoid partial inventory",
+			pod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+				Spec: corev1.PodSpec{
+					NodeName: testNode,
+					ResourceClaims: []corev1.PodResourceClaim{
+						{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+						{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
+					},
+				},
+			},
+			objects: []client.Object{
+				&t4Slice,
+				allocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
+				&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-2", Namespace: "default"}},
+			},
+			want: nil,
+		},
+		{
 			name: "duplicate claim reference is counted once and non-nvidia driver is ignored",
 			pod: &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
