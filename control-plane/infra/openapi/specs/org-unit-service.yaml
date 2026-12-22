@@ -2104,11 +2104,12 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/projects/resources/reset:
-    x-internal: true
     post:
-      summary: Reset resources of a specific nodepool for all projects in the cluster.
+      summary: Reset project resources for selected node pools
+      description: Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
       operationId: projects_reset_resources
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
         - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
@@ -2136,11 +2137,12 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/departments/resources/reset:
-    x-internal: true
     post:
-      summary: Reset resources of a specific nodepool for all departments in the cluster.
+      summary: Reset department resources for selected node pools
+      description: Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
       operationId: departments_reset_resources
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
         - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
@@ -5300,6 +5302,10 @@ components:
     ResourcesResetAction:
       type: string
       description: The action to apply
+      x-enum-internal:
+        - WEIGHTS_TO_DEFAULT
+        - WEIGHTS_TO_DESERVED
+        - LIMITS_TO_DEFAULT
       enum:
         - QUOTAS_TO_DEFAULT
         - RANKS_TO_DEFAULT

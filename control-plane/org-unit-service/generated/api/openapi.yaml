@@ -4837,6 +4837,12 @@ paths:
     x-internal: true
   /api/v1/org-unit/projects/resources/reset:
     post:
+      description: "Applies to all projects in the cluster or to projects in the specified\
+        \ parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU\
+        \ and memory quotas and limits, and preserves GPU limits. Reset project quotas\
+        \ before department quotas. RANKS_TO_DEFAULT restores the default rank. Save\
+        \ the current resource settings first. Changing the scheduling mode back does\
+        \ not restore them."
       operationId: projects_reset_resources
       requestBody:
         content:
@@ -4892,18 +4898,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: unexpected error
-      summary: Reset resources of a specific nodepool for all projects in the cluster.
+      summary: Reset project resources for selected node pools
       tags:
       - Projects
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
       - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
         resource-type: project
         action: update
-    x-internal: true
   /api/v1/org-unit/departments/resources/reset:
     post:
+      description: "Applies to all departments in the cluster, including the default\
+        \ department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory\
+        \ quotas and limits, and preserves GPU limits. Reset project quotas before\
+        \ department quotas. RANKS_TO_DEFAULT restores the default rank. Save the\
+        \ current resource settings first. Changing the scheduling mode back does\
+        \ not restore them."
       operationId: departments_reset_resources
       requestBody:
         content:
@@ -4959,16 +4971,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: unexpected error
-      summary: Reset resources of a specific nodepool for all departments in the cluster.
+      summary: Reset department resources for selected node pools
       tags:
       - Departments
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
       - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
         resource-type: department
         action: update
-    x-internal: true
   /api/v1/org-unit/departments/node-pool-resources:
     get:
       description: List departments node pool resources
@@ -10611,6 +10623,10 @@ components:
       - WEIGHTS_TO_DESERVED
       - LIMITS_TO_DEFAULT
       type: string
+      x-enum-internal:
+      - WEIGHTS_TO_DEFAULT
+      - WEIGHTS_TO_DESERVED
+      - LIMITS_TO_DEFAULT
     DepartmentsResourcesResetRequest:
       example:
         nodePoolIds:
