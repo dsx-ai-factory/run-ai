@@ -26,6 +26,8 @@ export * from './trainingsApi';
 import { TrainingsApi } from './trainingsApi';
 export * from './unifiedApi';
 import { UnifiedApi } from './unifiedApi';
+export * from './workflowsApi';
+import { WorkflowsApi } from './workflowsApi';
 export * from './workloadActionsApi';
 import { WorkloadActionsApi } from './workloadActionsApi';
 export * from './workloadPropertiesApi';
@@ -43,6 +45,6 @@ export { HttpError };
 
 export type { RequestFile } from '../model/models';
 
-export const APIS = [AIApplicationsApi, DistributedApi, DistributedInferencesApi, EventsApi, HealthApi, InferencesApi, MetricsApi, PodGroupsApi, PodsApi, RevisionsApi, SettingsApi, SyncApi, TrainingsApi, UnifiedApi, WorkloadActionsApi, WorkloadPropertiesApi, WorkloadTemplatesApi, WorkloadsApi, WorkloadsBatchApi, WorkspacesApi];
+export const APIS = [AIApplicationsApi, DistributedApi, DistributedInferencesApi, EventsApi, HealthApi, InferencesApi, MetricsApi, PodGroupsApi, PodsApi, RevisionsApi, SettingsApi, SyncApi, TrainingsApi, UnifiedApi, WorkflowsApi, WorkloadActionsApi, WorkloadPropertiesApi, WorkloadTemplatesApi, WorkloadsApi, WorkloadsBatchApi, WorkspacesApi];
 
 

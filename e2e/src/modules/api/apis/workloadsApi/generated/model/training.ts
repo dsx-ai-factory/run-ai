@@ -12,6 +12,7 @@
 
 import { RequestFile } from './models';
 import { Phase } from './phase';
+import { SubmissionWarning } from './submissionWarning';
 import { TrainingSpecSpec } from './trainingSpecSpec';
 import { WorkloadDesiredPhase } from './workloadDesiredPhase';
 
@@ -54,6 +55,10 @@ export class Training {
     'deletedAt'?: Date | null;
     'desiredPhase': WorkloadDesiredPhase;
     'actualPhase'?: Phase;
+    /**
+    * Advisory messages returned when submitting the workload.
+    */
+    'warnings'?: Array<SubmissionWarning>;
     'spec'?: TrainingSpecSpec;
 
     static discriminator: string | undefined = undefined;
@@ -113,6 +118,11 @@ export class Training {
             "name": "actualPhase",
             "baseName": "actualPhase",
             "type": "Phase"
+        },
+        {
+            "name": "warnings",
+            "baseName": "warnings",
+            "type": "Array<SubmissionWarning>"
         },
         {
             "name": "spec",

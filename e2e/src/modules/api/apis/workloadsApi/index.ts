@@ -18,7 +18,8 @@ import {
     WorkloadPropertiesApi,
     AIApplicationsApi,
     MetricsApi,
-    WorkloadActionsApi
+    WorkloadActionsApi,
+    WorkflowsApi
 } from './generated/api';
 import { API_DEFAULT_HEADERS } from '../apiDefaults';
 
@@ -87,6 +88,8 @@ export class WorkloadsCrudService {
 
     distributedApi: DistributedApi;
 
+    workflowsApi: WorkflowsApi;
+
     constructor(url: string) {
         this.workspacesApi = new WorkspacesApi(url);
         this.workspacesApi.defaultHeaders = API_DEFAULT_HEADERS;
@@ -102,5 +105,8 @@ export class WorkloadsCrudService {
 
         this.distributedApi = new DistributedApi(url);
         this.distributedApi.defaultHeaders = API_DEFAULT_HEADERS;
+
+        this.workflowsApi = new WorkflowsApi(url);
+        this.workflowsApi.defaultHeaders = API_DEFAULT_HEADERS;
     }
 }

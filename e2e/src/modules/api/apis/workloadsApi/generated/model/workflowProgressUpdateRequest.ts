@@ -11,21 +11,25 @@
  */
 
 import { RequestFile } from './models';
+import { WorkflowProgressEntry } from './workflowProgressEntry';
 
-export class EnableHybridSubmissionSetting {
-    'enabled'?: boolean;
+export class WorkflowProgressUpdateRequest {
+    /**
+    * The entries to add or update, by their paths.
+    */
+    'entries': Array<WorkflowProgressEntry>;
 
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
-            "name": "enabled",
-            "baseName": "enabled",
-            "type": "boolean"
+            "name": "entries",
+            "baseName": "entries",
+            "type": "Array<WorkflowProgressEntry>"
         }    ];
 
     static getAttributeTypeMap() {
-        return EnableHybridSubmissionSetting.attributeTypeMap;
+        return WorkflowProgressUpdateRequest.attributeTypeMap;
     }
 }
 
