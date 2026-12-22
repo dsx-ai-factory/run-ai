@@ -217,6 +217,9 @@ func (s *SettingsService) propagateCPUQuota(ctx context.Context, tenantID string
 	return s.nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, int32(tenantIDInt), map[string]bool{dao.CpuQuotaSystemSettingFlag: enabled})
 }
 
+// propagateWeights keeps the legacy tenant setting working for quota-enabled pools.
+// Enabling custom weights initializes them from each department's and project's quota.
+// Disabling custom weights leaves the stored values intact.
 func (s *SettingsService) propagateWeights(ctx context.Context, tenant string, enabled bool) *api.Error {
 	target := context.WithValue(ctx, runaictx.CfTenantId, tenant)
 	pools, err := s.nodepoolDao.GetNodepoolsForTenants(target, []string{tenant}, nil)
@@ -246,6 +249,7 @@ func (s *SettingsService) propagateWeights(ctx context.Context, tenant string, e
 				return failed
 			}
 		}
+		// Record each successful change so a retry skips completed pools and preserves later edits.
 		if err := s.nodepoolDao.SetPoolWeights(target, pool.TenantId, pool.ID, enabled); err != nil {
 			return api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to update weights on node pool %d", pool.ID), err)
 		}
