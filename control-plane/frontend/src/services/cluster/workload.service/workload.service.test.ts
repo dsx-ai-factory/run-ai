@@ -5,6 +5,7 @@
 
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { workloadService } from "./workload.service";
+import { workflowService } from "@/services/cluster/workflow.service/workflow.service";
 import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
 import { fileService } from "@/services/file.service/file.service";
@@ -53,8 +54,8 @@ describe("workload.service", () => {
       expect(setWorkloadRunStateSpy).toHaveBeenCalledWith("workload-id", { value: RunState.Suspend });
     });
 
-    it("stops native workflows through the dedicated workflow API", async () => {
-      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState").mockResolvedValue({} as never);
+    it("delegates native Stop to the workflow service", async () => {
+      const stop = vi.spyOn(workflowService, "cancelWorkflow").mockResolvedValue();
       const generic = vi.spyOn(workloadsManagerApi.workloadsV2Api, "setWorkloadRunState");
       await workloadService.stopWorkloadV2({
         ...workloadV2,
@@ -62,7 +63,7 @@ describe("workload.service", () => {
         kubernetesRef: { group: "argoproj.io" },
         additionalFields: { nativeWorkflow: true },
       });
-      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id", { value: WorkflowRunState.Cancel });
+      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id");
       expect(generic).not.toHaveBeenCalled();
     });
 
@@ -146,10 +147,9 @@ describe("workload.service", () => {
       expect(result.failed).toEqual([{ id: "regular-id", code: 500, message: "batch unavailable" }]);
     });
 
-    it("keeps per-workflow failures when stopping several native workflows", async () => {
-      vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState")
-        .mockResolvedValueOnce({} as never)
-        .mockRejectedValueOnce(new Error("conflict"));
+    it("delegates native-only selections to the workflow service", async () => {
+      const result = { succeeded: ["workload-id"], failed: [{ id: "failed-id", code: 409, message: "conflict" }] };
+      const cancel = vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue(result);
       const batch = vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads");
       const native = {
         ...workloadV2,
@@ -157,10 +157,29 @@ describe("workload.service", () => {
         kubernetesRef: { group: "argoproj.io" },
         additionalFields: { nativeWorkflow: true },
       };
-      const result = await workloadService.stopMultipleWorkloads([native, { ...native, id: "failed-id" }]);
-      expect(result.succeeded).toEqual(["workload-id"]);
-      expect(result.failed).toEqual([expect.objectContaining({ id: "failed-id" })]);
+
+      expect(await workloadService.stopMultipleWorkloads([native, { ...native, id: "failed-id" }])).toEqual(result);
+      expect(cancel).toHaveBeenCalledExactlyOnceWith(["workload-id", "failed-id"]);
       expect(batch).not.toHaveBeenCalled();
+    });
+
+    it("retains regular batch successes when workflow cancellation fails", async () => {
+      const failure = { id: "workload-id", code: 403, message: "insufficient permissions" };
+      vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue({ succeeded: [], failed: [failure] });
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockResolvedValue({
+        data: { id: "batch-id", succeeded: ["regular-id"] },
+      } as never);
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
+        succeeded: ["regular-id"],
+        failed: [failure],
+      });
     });
 
     it("should resume WorkloadsV2 workloads with the workloads manager API", async () => {

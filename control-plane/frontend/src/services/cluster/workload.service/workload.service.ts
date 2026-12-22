@@ -5,6 +5,7 @@
 
 import { HttpErrorResponse } from "@/models/http-response.model";
 import { workloadUtil } from "@/utils/workload.util/workload.util";
+import { workflowService } from "@/services/cluster/workflow.service/workflow.service";
 import type { EWorkloadActionSortField } from "@/models/workload-action.model";
 import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
@@ -46,7 +47,6 @@ import type {
   WorkloadElementResponse,
 } from "@/swagger-models/workloads-client";
 import {
-  WorkflowRunState,
   SourceApi,
   WorkloadSortFilterFields,
   WorkloadsSettingsKeyEnum as WorkloadsServiceSettingsKeyEnum,
@@ -288,22 +288,9 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
     ).data;
   }
   const regularWorkloads = workloads.filter((workload) => !workloadUtil.isNativeWorkflow(workload));
-  const requests: Promise<Omit<BatchResponse, "id">>[] = nativeWorkflows.map(async (workload) => {
-    try {
-      await stopWorkloadV2(workload);
-      return { succeeded: [workload.id] };
-    } catch (error: unknown) {
-      return {
-        failed: [
-          {
-            id: workload.id,
-            code: error instanceof HttpErrorResponse ? error.statusCode : 500,
-            message: error instanceof Error ? error.message : "Failed to stop workflow",
-          },
-        ],
-      };
-    }
-  });
+  const requests: Promise<Omit<BatchResponse, "id">>[] = [
+    workflowService.cancelWorkflows(nativeWorkflows.map((workload) => workload.id)),
+  ];
   if (regularWorkloads.length) {
     requests.push(
       workloadServiceApi.workloadsBatchApi
@@ -326,11 +313,10 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
 }
 
 async function stopWorkloadV2(workload: Workload): Promise<void> {
+  if (workloadUtil.isNativeWorkflow(workload)) {
+    return workflowService.cancelWorkflow(workload.id);
+  }
   try {
-    if (workloadUtil.isNativeWorkflow(workload)) {
-      await workloadServiceApi.workflowsApi.setWorkflowRunState(workload.id, { value: WorkflowRunState.Cancel });
-      return;
-    }
     if (workload.sourceApi === SourceApi.WorkloadsV2) {
       await workloadsManagerApi.workloadsV2Api.setWorkloadRunState(workload.id, { value: RunState.Suspend });
       return;
