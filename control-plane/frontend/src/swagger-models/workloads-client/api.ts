@@ -16712,13 +16712,13 @@ export interface ServingConfiguration {
      */
     'requestTimeoutSeconds'?: number | null;
     /**
-     * The maximum time (in seconds) to wait for the first byte of a response after a request is received. Must not be larger than requestTimeoutSeconds.
+     * The maximum time (in seconds) to wait for the first byte of a response after a request is received. idleTimeoutSeconds also applies during this wait, so if it is shorter, it ends the request first. Must not be larger than requestTimeoutSeconds.
      * @type {number}
      * @memberof ServingConfiguration
      */
     'responseStartTimeoutSeconds'?: number | null;
     /**
-     * The maximum time (in seconds) a response may go without sending any bytes, for example between chunks of a streamed response. Must not be larger than requestTimeoutSeconds.
+     * The maximum time (in seconds) a request may go without receiving any bytes from the workload. This includes the wait for the first byte, so it also limits responseStartTimeoutSeconds, and the gaps between chunks of a streamed response. If it expires before the response starts, the request fails with 504. If it expires during a stream, the status (for example 200) has already been sent and the stream ends early, so clients should check for the final chunk or completion marker. Must not be larger than requestTimeoutSeconds.
      * @type {number}
      * @memberof ServingConfiguration
      */
@@ -16756,13 +16756,13 @@ export interface ServingConfigurationRules {
      */
     'requestTimeoutSeconds'?: IntegerRules | null;
     /**
-     *
+     * 
      * @type {IntegerRules}
      * @memberof ServingConfigurationRules
      */
     'responseStartTimeoutSeconds'?: IntegerRules | null;
     /**
-     *
+     * 
      * @type {IntegerRules}
      * @memberof ServingConfigurationRules
      */

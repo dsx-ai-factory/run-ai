@@ -6,8 +6,8 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **InitializationTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) allowed for a workload to initialize and become ready. If the workload does not start within this time, it will be moved to failed state. | [optional] 
 **RequestTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) allowed to process an end-user request. If no response is returned within this time, the request will be ignored.Supported from Cluster version 2.22 | [optional] 
-**ResponseStartTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) to wait for the first byte of a response after a request is received. Must not be larger than requestTimeoutSeconds. | [optional] 
-**IdleTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) a response may go without sending any bytes, for example between chunks of a streamed response. Must not be larger than requestTimeoutSeconds. | [optional] 
+**ResponseStartTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) to wait for the first byte of a response after a request is received. idleTimeoutSeconds also applies during this wait, so if it is shorter, it ends the request first. Must not be larger than requestTimeoutSeconds. | [optional] 
+**IdleTimeoutSeconds** | Pointer to **NullableInt32** | The maximum time (in seconds) a request may go without receiving any bytes from the workload. This includes the wait for the first byte, so it also limits responseStartTimeoutSeconds, and the gaps between chunks of a streamed response. If it expires before the response starts, the request fails with 504. If it expires during a stream, the status (for example 200) has already been sent and the stream ends early, so clients should check for the final chunk or completion marker. Must not be larger than requestTimeoutSeconds. | [optional] 
 
 ## Methods
 
