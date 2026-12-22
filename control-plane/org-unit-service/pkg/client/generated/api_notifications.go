@@ -192,10 +192,12 @@ func (a *NotificationsAPIService) ClusterDeletedExecute(r ApiClusterDeletedReque
 }
 
 type ApiNodePoolUpdatedRequest struct {
-	ctx        context.Context
-	ApiService NotificationsAPI
-	default_   *bool
-	nodePool   *NodePool
+	ctx               context.Context
+	ApiService        NotificationsAPI
+	default_          *bool
+	nodePool          *NodePool
+	quota             *bool
+	adjustableWeights *bool
 }
 
 // is created/deleted nodepool is default nodepool
@@ -207,6 +209,18 @@ func (r ApiNodePoolUpdatedRequest) Default_(default_ bool) ApiNodePoolUpdatedReq
 // Node pool
 func (r ApiNodePoolUpdatedRequest) NodePool(nodePool NodePool) ApiNodePoolUpdatedRequest {
 	r.nodePool = &nodePool
+	return r
+}
+
+// Saved quota capability on creation. Older senders omit both capabilities.
+func (r ApiNodePoolUpdatedRequest) Quota(quota bool) ApiNodePoolUpdatedRequest {
+	r.quota = &quota
+	return r
+}
+
+// Saved adjustable weights capability on creation.
+func (r ApiNodePoolUpdatedRequest) AdjustableWeights(adjustableWeights bool) ApiNodePoolUpdatedRequest {
+	r.adjustableWeights = &adjustableWeights
 	return r
 }
 
@@ -255,6 +269,12 @@ func (a *NotificationsAPIService) NodePoolUpdatedExecute(r ApiNodePoolUpdatedReq
 	}
 
 	parameterAddToHeaderOrQuery(localVarQueryParams, "default", r.default_, "form", "")
+	if r.quota != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "quota", r.quota, "form", "")
+	}
+	if r.adjustableWeights != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "adjustableWeights", r.adjustableWeights, "form", "")
+	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{"application/json"}
 

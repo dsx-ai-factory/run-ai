@@ -496,6 +496,24 @@ paths:
         schema:
           type: boolean
         style: form
+      - description: Saved quota capability on creation. Older senders omit both capabilities.
+        explode: true
+        in: query
+        name: quota
+        required: false
+        schema:
+          nullable: true
+          type: boolean
+        style: form
+      - description: Saved adjustable weights capability on creation.
+        explode: true
+        in: query
+        name: adjustableWeights
+        required: false
+        schema:
+          nullable: true
+          type: boolean
+        style: form
       requestBody:
         content:
           application/json:

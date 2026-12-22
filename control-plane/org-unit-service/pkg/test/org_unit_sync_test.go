@@ -831,7 +831,7 @@ var _ = Describe("Org unit sync tests", Ordered, func() {
 				Name:      "new_pool",
 				ClusterId: clusterId,
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(nodePoolUpdated.Code).To(Equal(http.StatusOK))
 			updateDepStatus(ctx, departmentApiService, departmentId, clusterId, ptr.To(time.Now()))
@@ -852,7 +852,7 @@ var _ = Describe("Org unit sync tests", Ordered, func() {
 				Name:      "new_pool",
 				ClusterId: clusterId,
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(nodePoolUpdated.Code).To(Equal(http.StatusOK))
 			updateDepStatus(ctx, departmentApiService, departmentId, clusterId, ptr.To(time.Now()))
@@ -944,7 +944,7 @@ var _ = Describe("Org unit sync tests", Ordered, func() {
 				Name:      "new_pool",
 				ClusterId: clusterId,
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(nodePoolUpdated.Code).To(Equal(http.StatusOK))
 			updateProjStatus(ctx, projectApiService, projectId, clusterId, ptr.To(time.Now()))
@@ -965,7 +965,7 @@ var _ = Describe("Org unit sync tests", Ordered, func() {
 				Name:      "new_pool",
 				ClusterId: clusterId,
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(nodePoolUpdated.Code).To(Equal(http.StatusOK))
 			updateProjStatus(ctx, projectApiService, projectId, clusterId, ptr.To(time.Now()))

@@ -25,6 +25,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
+	orgunitstructs "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/structs"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
@@ -75,8 +76,8 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 				np.ID = 7
 				return np, nil
 			}).Once()
-			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7").Return(errors.New("503 Service Unavailable")).Once()
-			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7").Return(nil).Once()
+			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7", orgunitstructs.NodePoolCapabilities{Quota: true}).Return(errors.New("503 Service Unavailable")).Once()
+			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7", orgunitstructs.NodePoolCapabilities{Quota: true}).Return(nil).Once()
 
 			res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
 				Operation: api.NOTIFICATIONOPERATION_CREATE,
@@ -100,7 +101,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 				created = np
 				return np, nil
 			}).Once()
-			orgClient.On("NodePoolCreated", mock.Anything, clusterId, "11", mock.Anything).Return(nil).Once()
+			orgClient.On("NodePoolCreated", mock.Anything, clusterId, "11", mock.Anything, orgunitstructs.NodePoolCapabilities{Quota: true}).Return(nil).Once()
 
 			req := nodepoolCreateFields(clusterId, "np-weights-cpu-from-settings", nil)
 			response, apiErr := nodepoolService.CreateNodepool(ctx, *req)

@@ -146,22 +146,13 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 		})
 
 		It("gives departments the default weight on a node pool created without quota", func() {
-			weightsNodepool := openapi.NodepoolMinimal{
-				Name:                   "weights-pool",
-				Id:                     "12",
-				SchedulingCapabilities: npSchedCapabilities(false, true, false, false),
+			pool := api.NodePool{Id: "12", Name: "weights-pool", ClusterId: clusterId, Operation: services.CreatedOperation}
+			service := services.NewNotificationsApiService(&mocks.IClusterClient{})
+			for range 2 {
+				updated, err := service.NodePoolUpdated(ctx, false, pool, ptr.To(false), ptr.To(true))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(updated.Code).To(Equal(http.StatusOK))
 			}
-			weightsClient := mocks.IClusterClient{}
-			weightsClient.On("GetNodepoolMinimal", mock.Anything, weightsNodepool.Id).Return(&weightsNodepool, nil)
-
-			updated, err := services.NewNotificationsApiService(&weightsClient).NodePoolUpdated(ctx, false, api.NodePool{
-				Id:        weightsNodepool.Id,
-				Name:      weightsNodepool.Name,
-				ClusterId: clusterId,
-				Operation: services.CreatedOperation,
-			})
-			Expect(err).To(BeNil())
-			Expect(updated.Code).To(Equal(http.StatusOK))
 
 			departments, err := dao.GetDepartmentsByCluster(ctx, TestTenant, uuid.MustParse(clusterId), nil, models.SlimVerbosity)
 			Expect(err).To(BeNil())
@@ -169,7 +160,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 			for _, department := range *departments {
 				var resources *models.Resources
 				for i := range department.OrgUnitData.Resources {
-					if department.OrgUnitData.Resources[i].NodePoolId == weightsNodepool.Id {
+					if department.OrgUnitData.Resources[i].NodePoolId == pool.Id {
 						resources = &department.OrgUnitData.Resources[i]
 					}
 				}
@@ -185,7 +176,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      newNodepoolName,
 				ClusterId: clusterId,
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 			projectService, departmentService = setMockGetNodepools(mockNodepools[:3])
@@ -220,7 +211,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      nodePool2Name,
 				ClusterId: clusterId,
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 
@@ -257,17 +248,23 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 	})
 
 	Context("test default node pool", func() {
+		It("rejects incomplete creation capabilities", func() {
+			pool := api.NodePool{Id: "12", Name: "default", ClusterId: uuid.NewString(), Operation: services.CreatedOperation}
+			for _, args := range [][2]*bool{{nil, ptr.To(true)}, {ptr.To(false), nil}} {
+				response, err := notificationsService.NodePoolUpdated(ctx, true, pool, args[0], args[1])
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusBadRequest))
+			}
+		})
+
 		It("initializes the default department without quota for a proportional default pool", func() {
-			pool := openapi.NodepoolMinimal{Id: "12", SchedulingCapabilities: npSchedCapabilities(false, true, false, false)}
-			client := mocks.IClusterClient{}
-			client.On("GetNodepoolMinimal", mock.Anything, pool.Id).Return(&pool, nil)
 			cluster := uuid.New()
-			service := services.NewNotificationsApiService(&client)
+			service := services.NewNotificationsApiService(&mocks.IClusterClient{})
 			// The first response can be lost after the department is committed.
 			for range 2 {
 				resp, err := service.NodePoolUpdated(ctx, true, api.NodePool{
-					Id: pool.Id, Name: "default", ClusterId: cluster.String(), Operation: services.CreatedOperation,
-				})
+					Id: "12", Name: "default", ClusterId: cluster.String(), Operation: services.CreatedOperation,
+				}, ptr.To(false), ptr.To(true))
 				Expect(err).NotTo(HaveOccurred())
 				Expect(resp.Code).To(Equal(http.StatusOK))
 			}
@@ -290,7 +287,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      "default",
 				ClusterId: newClusterId.String(),
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 
@@ -308,7 +305,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      newNodepool1Name,
 				ClusterId: newClusterId.String(),
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 			projectService, departmentService = setMockGetNodepools(append(mockNodepools[:2], mockNodepools[3]))
@@ -325,7 +322,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      "default",
 				ClusterId: newClusterId.String(),
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusBadRequest))
 		})
@@ -336,7 +333,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      "default",
 				ClusterId: newClusterId.String(),
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 
@@ -370,7 +367,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      newNodepool1Name,
 				ClusterId: newClusterId.String(),
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusOK))
 			projectService, departmentService = setMockGetNodepools(append(mockNodepools[:2], mockNodepools[3]))
@@ -387,7 +384,7 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 				Name:      "default",
 				ClusterId: newClusterId.String(),
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(updated.Code).To(Equal(http.StatusBadRequest))
 		})

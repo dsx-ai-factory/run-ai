@@ -887,7 +887,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					Name:      nodePool3Name,
 					ClusterId: clusterId,
 					Operation: services.CreatedOperation,
-				})
+				}, nil, nil)
 				Expect(err).To(BeNil())
 				Expect(updated.Code).To(Equal(http.StatusOK))
 			})
@@ -953,7 +953,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					Name:      nodePool3Name,
 					ClusterId: clusterId,
 					Operation: services.DeletedOperation,
-				})
+				}, nil, nil)
 				Expect(err).To(BeNil())
 				Expect(updated.Code).To(Equal(http.StatusOK))
 			})

@@ -10428,10 +10428,12 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter '_default' is not null or undefined
             assertParamExists('nodePoolUpdated', '_default', _default)
             // verify required parameter 'nodePool' is not null or undefined
@@ -10454,6 +10456,14 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
 
             if (_default !== undefined) {
                 localVarQueryParameter['default'] = _default;
+            }
+
+            if (quota !== undefined) {
+                localVarQueryParameter['quota'] = quota;
+            }
+
+            if (adjustableWeights !== undefined) {
+                localVarQueryParameter['adjustableWeights'] = adjustableWeights;
             }
 
 
@@ -10496,11 +10506,13 @@ export const NotificationsApiFp = function(configuration?: Configuration) {
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, options);
+        async nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
     }
@@ -10528,11 +10540,13 @@ export const NotificationsApiFactory = function (configuration?: Configuration, 
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: any): AxiosPromise<void> {
-            return localVarFp.nodePoolUpdated(_default, nodePool, options).then((request) => request(axios, basePath));
+        nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: any): AxiosPromise<void> {
+            return localVarFp.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -10561,12 +10575,14 @@ export class NotificationsApi extends BaseAPI {
      * @summary Node pool updated
      * @param {boolean} _default is created/deleted nodepool is default nodepool
      * @param {NodePool} nodePool Node pool
+     * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+     * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof NotificationsApi
      */
-    public nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig) {
-        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, options).then((request) => request(this.axios, this.basePath));
+    public nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig) {
+        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

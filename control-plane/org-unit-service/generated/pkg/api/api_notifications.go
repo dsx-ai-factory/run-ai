@@ -187,7 +187,35 @@ func (c *NotificationsAPIController) NodePoolUpdated(w http.ResponseWriter, r *h
 		c.errorHandler(w, r, err, nil, nil)
 		return
 	}
-	result, err := c.service.NodePoolUpdated(r.Context(), default_Param, nodePoolParam)
+	var quotaParam *bool
+	if query.Has("quota") {
+		param, err := parseBoolParameter(
+			query.Get("quota"),
+			WithParse[bool](parseBool),
+		)
+		if err != nil {
+			c.errorHandler(w, r, &ParsingError{Param: "quota", Err: err}, nil, nil)
+			return
+		}
+
+		quotaParam = &param
+	} else {
+	}
+	var adjustableWeightsParam *bool
+	if query.Has("adjustableWeights") {
+		param, err := parseBoolParameter(
+			query.Get("adjustableWeights"),
+			WithParse[bool](parseBool),
+		)
+		if err != nil {
+			c.errorHandler(w, r, &ParsingError{Param: "adjustableWeights", Err: err}, nil, nil)
+			return
+		}
+
+		adjustableWeightsParam = &param
+	} else {
+	}
+	result, err := c.service.NodePoolUpdated(r.Context(), default_Param, nodePoolParam, quotaParam, adjustableWeightsParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

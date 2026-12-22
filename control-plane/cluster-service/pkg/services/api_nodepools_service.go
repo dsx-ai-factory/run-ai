@@ -19,6 +19,7 @@ import (
 
 	audit "github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client"
 	org_unit_service_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
+	orgunitstructs "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/structs"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -210,7 +211,8 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepool.Name, nodepool.ClusterId), dbErr)), nil
 	}
 
-	notifyErr := s.orgUnitClient.NodePoolCreated(ctx, cluster.ID.String(), fmt.Sprintf("%d", nodepool.ID), nodepool.Name)
+	notifyErr := s.orgUnitClient.NodePoolCreated(ctx, cluster.ID.String(), fmt.Sprintf("%d", nodepool.ID), nodepool.Name,
+		orgunitstructs.NodePoolCapabilities{Quota: nodepool.AllowQuota, AdjustableWeights: nodepool.AllowAdjustableWeights})
 	if notifyErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org unit sevice on nodepool %s creation. error: %v", nodepoolModel.Name, notifyErr)
 	}
@@ -733,7 +735,8 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 	var notifyErr error
 	backoff := wait.Backoff{Steps: 6, Duration: 200 * time.Millisecond, Factor: 2, Jitter: 0.1}
 	retryErr := wait.ExponentialBackoffWithContext(ctx, backoff, func(ctx context.Context) (bool, error) {
-		notifyErr = s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID))
+		notifyErr = s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID),
+			orgunitstructs.NodePoolCapabilities{Quota: nodepoolModel.AllowQuota, AdjustableWeights: nodepoolModel.AllowAdjustableWeights})
 		return notifyErr == nil, nil
 	})
 	if retryErr != nil {

@@ -30,6 +30,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
+	orgunitstructs "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/structs"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
@@ -63,7 +64,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		tenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 		tenantSettingsClient.On("GetOPRSetting", mock.Anything).Return(true, nil)
 		orgClient = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
-		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
+		orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 		authorizationClient = authorization_mocks.NewIAuthorizationClient(GinkgoT())
 
 		cluster := &models.Cluster{ID: uuid.MustParse(clusterId), Name: "cluster-for-np-capabilities", TenantId: tenantId, Domain: "xyz", Version: "v2.24"}
@@ -167,6 +168,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		createdNodepools = append(createdNodepools, np)
 
 		Expect(np.SchedulingCapabilities).To(Equal(api.SchedulingCapabilities{AdjustableWeights: true}))
+		orgClient.AssertCalled(GinkgoT(), "NodePoolCreated", mock.Anything, clusterId, np.Id, np.Name, orgunitstructs.NodePoolCapabilities{AdjustableWeights: true})
 		Expect(storedCapabilities(np.Id)).To(Equal(api.SchedulingCapabilities{AdjustableWeights: true}))
 	})
 

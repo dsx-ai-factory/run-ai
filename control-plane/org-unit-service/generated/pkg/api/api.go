@@ -249,7 +249,7 @@ type NodeTypesAPIServicer interface {
 // while the service implementation can be ignored with the .openapi-generator-ignore file
 // and updated with the logic required for the API.
 type NotificationsAPIServicer interface {
-	NodePoolUpdated(context.Context, bool, NodePool) (ImplResponse, error)
+	NodePoolUpdated(context.Context, bool, NodePool, *bool, *bool) (ImplResponse, error)
 	ClusterDeleted(context.Context, string) (ImplResponse, error)
 }
 

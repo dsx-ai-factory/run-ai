@@ -1775,7 +1775,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 				Name:      nodePoolName,
 				ClusterId: testClusterId,
 				Operation: services.DeletedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(deleteResponse.Code).To(Equal(http.StatusOK))
 
@@ -1806,7 +1806,7 @@ var _ = Describe("Project and Department nodepool resources API tests", Ordered,
 				Name:      nodePoolName,
 				ClusterId: testClusterId,
 				Operation: services.CreatedOperation,
-			})
+			}, nil, nil)
 			Expect(err).To(BeNil())
 			Expect(createResponse.Code).To(Equal(http.StatusOK))
 

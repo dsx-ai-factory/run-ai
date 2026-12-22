@@ -215,6 +215,18 @@ paths:
         - Notifications
       parameters:
         - $ref: '#/components/parameters/DefaultNodePool'
+        - name: quota
+          in: query
+          description: Saved quota capability on creation. Older senders omit both capabilities.
+          schema:
+            type: boolean
+            nullable: true
+        - name: adjustableWeights
+          in: query
+          description: Saved adjustable weights capability on creation.
+          schema:
+            type: boolean
+            nullable: true
       requestBody:
         description: Node pool
         required: true
