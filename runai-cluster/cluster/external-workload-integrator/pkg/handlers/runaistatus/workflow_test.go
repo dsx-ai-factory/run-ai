@@ -79,11 +79,26 @@ func retryNode(name string, phase workflow.NodePhase, attempts ...string) workfl
 
 // rescheduled is an attempt that the wrapper rescheduled with the command's exit code.
 func rescheduled(name, exitCode string, finishedAfter time.Duration) workflow.NodeStatus {
+	return rescheduledWith(name, exitCode+":"+exitActionReschedule, finishedAfter)
+}
+
+// rescheduledWith is an attempt that the wrapper rescheduled with its report, such as for the attempt's group.
+func rescheduledWith(name, report string, finishedAfter time.Duration) workflow.NodeStatus {
 	status := node(name, workflow.NodeTypePod, workflow.NodeError, dontRescheduleMessage, finishedAfter)
 	status.Outputs = &workflow.Outputs{Parameters: []workflow.Parameter{
-		{Name: exitCodeParameter, Value: exitCode + ":" + exitActionReschedule},
+		{Name: exitCodeParameter, Value: report},
 	}}
 	return status
+}
+
+// groupOutOfRetries is a Workflow whose group b of several tasks ran out of retries, once the wrapper rescheduled its
+// worker with its report.
+func groupOutOfRetries(report string) *workflow.Workflow {
+	return workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
+		"b":          retryNode("wf.b", workflow.NodeFailed, "b-0"),
+		"b-0":        node("wf.b(0)", "DAG", workflow.NodeFailed, "child failed", time.Minute),
+		"b-0-worker": inAttempt(rescheduledWith("wf.b(0).worker", report, time.Minute), "b-0"),
+	})
 }
 
 // inAttempt makes a node a task of the attempt of a group of several tasks.
@@ -172,6 +187,23 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 				"b-1-worker": inAttempt(rescheduled("wf.b(1).worker", "9", 2*time.Minute), "b-1"),
 			}), nil, nil,
 			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: the command exited with code 9."),
+		Entry("failed after the STOP of a rescheduled task stopped a task's last attempt -> Failed with the task that sent it",
+			groupOutOfRetries("143:RESCHEDULE:monitor"), nil, nil,
+			v1alpha1.ExWFailedPhase,
+			"Task b/worker ran out of retries: stopped for the group's restart, when monitor asked to be rescheduled."),
+		Entry("failed after the STOP of a task that got a stop signal stopped a task's last attempt -> Failed with the task "+
+			"that sent it",
+			groupOutOfRetries("143:RESCHEDULE:monitor:stopped"), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: stopped for the group's restart, when monitor was stopped."),
+		Entry("failed after a task's last attempt timed out at the synchronized start's barrier -> Failed with the tasks "+
+			"that didn't answer",
+			groupOutOfRetries(":RESCHEDULE:sim,monitor:timeout"), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: the group's other tasks didn't answer within the "+
+				"synchronized start's timeout: sim, monitor."),
+		Entry("failed after a stop signal rescheduled a task's last attempt before its command started -> Failed as "+
+			"rescheduled before the command started",
+			groupOutOfRetries(":RESCHEDULE"), nil, nil,
+			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: rescheduled before the command started."),
 		Entry("failed after the scheduler evicted a task's last attempt -> Failed with the scheduler's message",
 			withEvictions(workflowWith(workflow.WorkflowFailed, "", workflow.Nodes{
 				"a":   retryNode("wf.a", workflow.NodeFailed, "a-0"),

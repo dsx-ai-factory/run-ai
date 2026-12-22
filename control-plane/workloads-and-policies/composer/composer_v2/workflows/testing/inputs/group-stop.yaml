@@ -1,11 +1,21 @@
 groups:
 - name: hil
+  synchronizedStart:
+    enabled: true
   tasks:
   - name: robot
     image: nvcr.io/nvidia/isaac-sim:4.5.0
     command: ./run-robot.sh
     retry:
       limit: 2
+      onExitCodes:
+      - from: 3
+        to: 4
+  - name: sim
+    image: nvcr.io/nvidia/isaac-sim:4.5.0
+    command: ./run-sim.sh
+    retry:
+      limit: 1
   - name: monitor
     image: busybox:1.37
     command: ./monitor.sh
