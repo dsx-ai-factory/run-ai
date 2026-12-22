@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// nvidiaGpuDraDriver is the DRA driver that publishes NVIDIA GPUs. 
+// nvidiaGpuDraDriver is the DRA driver that publishes NVIDIA GPUs.
 // Slices of other drivers do not describe the GPUs of a node.
 const nvidiaGpuDraDriver = "gpu.nvidia.com"
 
