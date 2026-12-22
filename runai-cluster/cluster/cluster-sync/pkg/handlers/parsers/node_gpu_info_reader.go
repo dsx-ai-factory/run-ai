@@ -22,8 +22,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 )
 
-const nodeCompletePoolsWait = 2 * time.Second
-
 type NodeGpuInfoReader interface {
 	GpuInfo(node *corev1.Node) *swagger.GpuInfo
 }
@@ -34,7 +32,7 @@ type nodeGpuInfoReader struct {
 
 func NewNodeGpuInfoReader(cachedReader client.Reader, kubeClient kubernetes.Interface) NodeGpuInfoReader {
 	return &nodeGpuInfoReader{
-		draParser: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(nodeCompletePoolsWait),
+		draParser: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(0),
 	}
 }
 

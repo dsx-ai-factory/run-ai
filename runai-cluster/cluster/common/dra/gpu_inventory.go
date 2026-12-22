@@ -35,9 +35,9 @@ const (
 // writes nvidia.com/gpu.product (k8s-device-plugin internal/lm/resource.go).
 var gfdProductUnsafeChars = regexp.MustCompile(`[^A-Za-z0-9-_. ]`)
 
-// NodeGpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
+// GpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
 // the way GFD derives the nvidia.com/gpu.count, gpu.product and gpu.memory node labels.
-type NodeGpuInventory struct {
+type GpuInventory struct {
 	// Count is the number of full GPUs of this GPU model, always greater than zero.
 	Count int32
 	// Product is the GPU model in GFD's gpu.product label format, for example "Tesla-T4". Empty
@@ -50,7 +50,7 @@ type NodeGpuInventory struct {
 // GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
 // name order, so the same node gives the same list every time. It is empty when the node has no
 // full GPU or DRA is not served.
-func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
+func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]GpuInventory, error) {
 	resourceSlices, err := r.listResourceSlices(ctx, nodeName)
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([
 	}
 
 	inventories := slices.Collect(maps.Values(models))
-	slices.SortFunc(inventories, func(a, b NodeGpuInventory) int { return strings.Compare(a.Product, b.Product) })
+	slices.SortFunc(inventories, func(a, b GpuInventory) int { return strings.Compare(a.Product, b.Product) })
 	return inventories, nil
 }
 
@@ -93,12 +93,12 @@ func (r *DRAParser) listResourceSlices(ctx context.Context, nodeName string) ([]
 	}
 }
 
-func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
+func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]GpuInventory {
 	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
 		return inventories
 	}
-	return map[string]NodeGpuInventory{}
+	return map[string]GpuInventory{}
 }
 
 func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
@@ -145,8 +145,8 @@ func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []strin
 	return incomplete
 }
 
-func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
-	nodes := map[string]map[string]NodeGpuInventory{}
+func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]GpuInventory {
+	nodes := map[string]map[string]GpuInventory{}
 
 	for _, slice := range currentPoolSlices(slices) {
 		for _, device := range slice.Spec.Devices {
@@ -156,7 +156,7 @@ func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) ma
 			}
 
 			if nodes[nodeName] == nil {
-				nodes[nodeName] = map[string]NodeGpuInventory{}
+				nodes[nodeName] = map[string]GpuInventory{}
 			}
 			deviceName := stringAttribute(device, productNameAttribute)
 			inventory := nodes[nodeName][deviceName]

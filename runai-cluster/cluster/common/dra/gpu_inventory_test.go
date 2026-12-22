@@ -38,24 +38,24 @@ const (
 func TestNodeGpuInventoriesCountsFullGpusAndReadsProductAndMemory(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(2)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(2)})
 }
 
 func TestNodeGpuInventoriesSkipsMigAndVfioDevices(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
 		t4Device("gpu-0"), gpuDevice("mig-0", "mig", "Tesla T4", "5Gi"), gpuDevice("vfio-0", "vfio", "Tesla T4", "15Gi"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesANodeWithNoFullGpuIsAbsent(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("mig-0", "mig", "Tesla T4", "5Gi"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{})
+	wantInventories(t, slices, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesNoSlicesAtAll(t *testing.T) {
-	wantInventories(t, nil, map[string]NodeGpuInventory{})
+	wantInventories(t, nil, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesOnlyTheHighestGenerationOfAPoolCounts(t *testing.T) {
@@ -64,7 +64,7 @@ func TestNodeGpuInventoriesOnlyTheHighestGenerationOfAPoolCounts(t *testing.T) {
 		nodeSlice("new", testNode, 2, t4Device("gpu-0")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesEverySliceOfTheHighestGenerationCounts(t *testing.T) {
@@ -74,7 +74,7 @@ func TestNodeGpuInventoriesEverySliceOfTheHighestGenerationCounts(t *testing.T) 
 		nodeSlice("part-b", testNode, 2, t4Device("gpu-1")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(2)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(2)})
 }
 
 func TestNodeGpuInventoriesGenerationsAreComparedPerPool(t *testing.T) {
@@ -83,29 +83,29 @@ func TestNodeGpuInventoriesGenerationsAreComparedPerPool(t *testing.T) {
 		nodeSlice("b", testNode2, 1, t4Device("gpu-0")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesMatchesANodeThroughPerDeviceNodeSelection(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{perDeviceSlice()}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesADeviceNodeNameWithoutPerDeviceNodeSelectionIsIgnored(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{perDeviceWithoutFlagSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{perDeviceWithoutFlagSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesIgnoresSlicesThatAreNotTiedToANode(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{allNodesSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{allNodesSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesIgnoresOtherDraDrivers(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{otherDriverSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{otherDriverSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesReadsDriverQualifiedAttributeAndCapacityNames(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{qualifiedNamesSlice()}, map[string]NodeGpuInventory{
+	wantInventories(t, []resourcev1.ResourceSlice{qualifiedNamesSlice()}, map[string]GpuInventory{
 		testNode: {Count: 1, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 	})
 }
@@ -113,26 +113,26 @@ func TestNodeGpuInventoriesReadsDriverQualifiedAttributeAndCapacityNames(t *test
 func TestNodeGpuInventoriesAMissingMemoryStillReportsCountAndProduct(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("gpu-0", "gpu", "Tesla T4", ""))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
 }
 
 func TestNodeGpuInventoriesAZeroMemoryIsTreatedAsMissing(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("gpu-0", "gpu", "Tesla T4", "0"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
 }
 
 func TestNodeGpuInventoriesADeviceWithoutATypeAttributeIsNotAGpu(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, resourcev1.Device{Name: "unknown-0"}, t4Device("gpu-0"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesATaintedGpuIsStillCounted(t *testing.T) {
 	tainted := t4Device("gpu-0")
 	tainted.Taints = []resourcev1.DeviceTaint{{Key: "gpu.nvidia.com/unhealthy", Effect: resourcev1.DeviceTaintEffectNoSchedule}}
 
-	wantInventories(t, []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, tainted)}, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, tainted)}, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestSanitizeProductNameReplacesSpacesWithDashes(t *testing.T) {
@@ -196,7 +196,7 @@ func TestNodeGpuInventoryReaderOfANodeWithoutGpusIsEmpty(t *testing.T) {
 func TestNodeGpuInventoriesPerModelGroupsByDeviceNameAndSanitizesTheProduct(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, a100Device("gpu-0"), t4Device("gpu-1"), t4Device("gpu-2"))}
 
-	require.Equal(t, map[string]NodeGpuInventory{
+	require.Equal(t, map[string]GpuInventory{
 		"NVIDIA A100": {Count: 1, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 		"Tesla T4":    t4Inventory(2),
 	}, nodeGpuInventories(slices, testNode))
@@ -208,7 +208,7 @@ func TestNodeGpuInventoriesPerModelKeepsOnlyTheRequestedNode(t *testing.T) {
 		nodeSlice("b", testNode2, 1, a100Device("gpu-0"), a100Device("gpu-1")),
 	}
 
-	require.Equal(t, map[string]NodeGpuInventory{
+	require.Equal(t, map[string]GpuInventory{
 		"NVIDIA A100": {Count: 2, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 	}, nodeGpuInventories(slices, testNode2))
 }
@@ -223,7 +223,7 @@ func TestNodeGpuInventoriesPerModelANodeWithoutAFullGpuHasNoModels(t *testing.T)
 func TestNodeGpuInventoriesPerModelADeviceWithoutMemoryLeavesTheEarlierMemory(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, t4Device("gpu-0"), gpuDevice("gpu-1", "gpu", "Tesla T4", ""))}
 
-	require.Equal(t, map[string]NodeGpuInventory{"Tesla T4": t4Inventory(2)}, nodeGpuInventories(slices, testNode))
+	require.Equal(t, map[string]GpuInventory{"Tesla T4": t4Inventory(2)}, nodeGpuInventories(slices, testNode))
 }
 
 func TestNodeGpuInventoriesPerModelMemoryIsPerGpuNotASum(t *testing.T) {
@@ -249,7 +249,7 @@ func TestListSlicesWaitsForTheRestOfAPool(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, inventories, "want all 8 GPUs of both slices")
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, inventories, "want all 8 GPUs of both slices")
 	require.Equal(t, 4, *reads, "want 3 reads that saw half of the pool and a 4th that saw all of it")
 }
 
@@ -261,7 +261,7 @@ func TestListSlicesWaitsForTheNewGenerationOfAPool(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(6)}, inventories, "want the 6 GPUs of the complete generation 2, not 3 of its first slice")
+	require.Equal(t, []GpuInventory{t4Inventory(6)}, inventories, "want the 6 GPUs of the complete generation 2, not 3 of its first slice")
 }
 
 func TestListSlicesFailsWhenAPoolStaysIncomplete(t *testing.T) {
@@ -313,8 +313,8 @@ func TestListSlicesWaitsForTheIncompletePoolAmongManyNodes(t *testing.T) {
 
 	require.NoError(t, firstErr)
 	require.NoError(t, secondErr)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, first)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(4)}, second)
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, first)
+	require.Equal(t, []GpuInventory{t4Inventory(4)}, second)
 }
 
 func TestListSlicesIgnoresAnIncompletePoolOfAnotherNode(t *testing.T) {
@@ -324,7 +324,7 @@ func TestListSlicesIgnoresAnIncompletePoolOfAnotherNode(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, inventories, "want the node's 8 GPUs although another node's pool is incomplete")
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, inventories, "want the node's 8 GPUs although another node's pool is incomplete")
 	require.Equal(t, 1, *reads, "want one read, as no pool of this node is missing a slice")
 }
 
@@ -494,7 +494,7 @@ func TestListSlicesReadsANodeOnceTheSliceOfAPerDevicePoolThatHoldsItsDevicesArri
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode2)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(2)}, inventories, "want the node's 2 GPUs from the late slice, not no GPUs")
+	require.Equal(t, []GpuInventory{t4Inventory(2)}, inventories, "want the node's 2 GPUs from the late slice, not no GPUs")
 	require.Equal(t, 4, *reads, "want 3 reads that waited for the pool and a 4th that saw it complete")
 }
 
@@ -627,7 +627,7 @@ func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bo
 
 // wantInventories checks the inventories of both test nodes: a node that is not in `want` has no GPUs,
 // and one that is has exactly one GPU model, equal to the wanted one.
-func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[string]NodeGpuInventory) {
+func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[string]GpuInventory) {
 	t.Helper()
 	for _, node := range []string{testNode, testNode2} {
 		models := nodeGpuInventories(slices, node)
@@ -644,8 +644,8 @@ func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[s
 	}
 }
 
-func t4Inventory(count int32) NodeGpuInventory {
-	return NodeGpuInventory{Count: count, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}
+func t4Inventory(count int32) GpuInventory {
+	return GpuInventory{Count: count, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}
 }
 
 func otherDriverSlice() resourcev1.ResourceSlice {
@@ -748,7 +748,7 @@ func wantOneT4ThroughReader(t *testing.T, reader client.Reader) {
 	inventories, err := NewDRAParser(reader, nil).GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(1)}, inventories)
+	require.Equal(t, []GpuInventory{t4Inventory(1)}, inventories)
 }
 
 func failingListReader(cause error) *DRAParser {
