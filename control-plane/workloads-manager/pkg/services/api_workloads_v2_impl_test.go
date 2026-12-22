@@ -999,7 +999,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 							metadata = map[string]interface{}{}
 						}
 						ctx := setContext(randoms.TenantIdStr, adminUser, nil)
-						before, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50)
+						before, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50, false, 0)
 						Expect(err).To(BeNil())
 						// Keep JSON null entries intact through the actual HTTP decoder.
 						metadata["configuration"] = map[string]interface{}{"networking": json.RawMessage(networking)}
@@ -1012,7 +1012,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 						Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
 						Expect(resp.Body.String()).To(ContainSubstring(message))
-						after, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50)
+						after, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50, false, 0)
 						Expect(err).To(BeNil())
 						Expect(after).To(Equal(before))
 						if id != "" {
@@ -1036,7 +1036,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			}}
 		}
 		queuedRecords := func() []models.WorkloadsQueueRecord {
-			records, err := dao.DbListUpdates(setContext(randoms.TenantIdStr, adminUser, nil), randoms.ClusterId, 0, 50)
+			records, err := dao.DbListUpdates(setContext(randoms.TenantIdStr, adminUser, nil), randoms.ClusterId, 0, 50, false, 0)
 			Expect(err).To(BeNil())
 			return records
 		}
@@ -2513,6 +2513,78 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	})
 
 	Context("simultaneous updates", func() {
+		It("retries only a failure of the current update in the requested cluster", func() {
+			id, _ := createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "retry", ProjectId: randoms.ProjectIdStr},
+				Manifest: sampleManifest,
+			})
+			getUpdatesForTest(router, randoms, 0, 1, emptyClusterReports)
+			getUpdatesForTest(router, randoms, 1, 1, api.ClusterSyncReport{
+				Updates: []api.ClusterSyncReportUpdate{{Id: id, UpdateCount: 1, Message: convutils.Ref("apply failed")}},
+			})
+
+			retry := api.ClusterSyncReport{SyncFailedWorkloads: true}
+			Expect(getUpdatesForTest(router, oldCluster, 1, 1, retry).Workloads).To(BeEmpty())
+			Expect(getUpdatesForTest(router, randoms, 1, 1, retry).Workloads).To(HaveExactElements(HaveField("Id", id)))
+
+			// Sending a newer version leaves the previous failure message in sync_status
+			// until the agent reports the result of the new update.
+			rows, err := runaidb.DB().Exec("UPDATE workloads_queue SET updated_at = now() WHERE id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rows).To(Equal(int64(1)))
+			Expect(getUpdatesForTest(router, randoms, 1, 1, retry).Workloads).To(HaveExactElements(HaveField("UpdateCount", int64(2))))
+			Expect(getUpdatesForTest(router, randoms, 2, 1, retry).Workloads).To(BeEmpty())
+		})
+
+		It("pages failed and new updates together without repeating a failed retry", func() {
+			create := func(i int) string {
+				id, _ := createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+					Metadata: api.WorkloadV2MetadataCreateParams{
+						Name:      fmt.Sprintf("retry-%d", i),
+						ProjectId: randoms.ProjectIdStr,
+					},
+					Manifest: sampleManifest,
+				})
+				return id
+			}
+			ids := []string{create(1), create(2), create(3), create(4), create(5)}
+			Expect(getUpdatesForTest(router, randoms, 0, 5, emptyClusterReports).Workloads).To(HaveLen(5))
+			failure := convutils.Ref("apply failed")
+			report := api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: ids[0], UpdateCount: 1, Message: failure},
+				{Id: ids[1], UpdateCount: 2},
+				{Id: ids[2], UpdateCount: 3, Message: failure},
+				{Id: ids[3], UpdateCount: 4, Message: convutils.Ref("")},
+				{Id: ids[4], UpdateCount: 5, Message: failure},
+			}}
+			Expect(getUpdatesForTest(router, randoms, 5, 2, report).Workloads).To(BeEmpty())
+			ids = append(ids, create(6), create(7))
+
+			retry := api.ClusterSyncReport{SyncFailedWorkloads: true}
+			first := getUpdatesForTest(router, randoms, 5, 2, retry)
+			Expect(first.Workloads).To(HaveExactElements(HaveField("Id", ids[0]), HaveField("Id", ids[2])))
+			Expect(first.ResponseInfo).To(Equal(responseInfoForTest(1, 3)))
+
+			// The first page contains only retries. Keep the saved counter at 5
+			// and report in reverse order to exercise the batch maximum.
+			retry.Updates = []api.ClusterSyncReportUpdate{
+				{Id: ids[2], UpdateCount: 3, Message: failure},
+				{Id: ids[0], UpdateCount: 1},
+			}
+			second := getUpdatesForTest(router, randoms, 5, 2, retry)
+			Expect(second.Workloads).To(HaveExactElements(HaveField("Id", ids[4]), HaveField("Id", ids[5])))
+			Expect(second.ResponseInfo).To(Equal(responseInfoForTest(5, 6)))
+
+			retry.Updates = []api.ClusterSyncReportUpdate{
+				{Id: ids[4], UpdateCount: 5, Message: failure},
+				{Id: ids[5], UpdateCount: 6, Message: failure},
+			}
+			last := getUpdatesForTest(router, randoms, 6, 2, retry)
+			Expect(last.Workloads).To(HaveExactElements(HaveField("Id", ids[6])))
+			Expect(last.ResponseInfo).To(Equal(responseInfoForTest(7, 7)))
+			Expect(getUpdatesForTest(router, randoms, 7, 2, emptyClusterReports).Workloads).To(BeEmpty())
+		})
+
 		It("each workload is treated properly", func() {
 			toCreate1 := api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{

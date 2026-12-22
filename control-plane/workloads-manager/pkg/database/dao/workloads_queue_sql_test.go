@@ -305,7 +305,7 @@ var _ = Describe("DbListUpdates", func() {
 		mocker.ExpectQuery(sqlListUpdates, testTenantID, testClusterID, int64(3), 10).
 			Returns([]models.WorkloadsQueueRecord{*expected})
 
-		got, err := DbListUpdates(ctxWithTenant(), testClusterID, 3, 10)
+		got, err := DbListUpdates(ctxWithTenant(), testClusterID, 3, 10, false, 0)
 		Expect(err).To(BeNil())
 		Expect(got).To(HaveLen(1))
 		Expect(got[0].ID).To(Equal(testWorkloadID))
@@ -316,7 +316,7 @@ var _ = Describe("DbListUpdates", func() {
 		mocker.ExpectQuery(sqlListUpdates, testTenantID, testClusterID, int64(0), 5).
 			ReturnsError(errors.New("boom"))
 
-		got, err := DbListUpdates(ctxWithTenant(), testClusterID, 0, 5)
+		got, err := DbListUpdates(ctxWithTenant(), testClusterID, 0, 5, false, 0)
 		Expect(err).ToNot(BeNil())
 		Expect(got).To(BeNil())
 	})
