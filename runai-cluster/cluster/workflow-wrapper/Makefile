@@ -5,6 +5,9 @@ SERVICE_NAME=workflow-wrapper
 include ../../../build/makefile/runai-cluster.mk
 include ../../../build/makefile/index.mk
 DOCKER_WORK_DIR=${DOCKER_WORK_DIR_CLUSTER}
+# The build names the files rather than the package, which skips Go's VCS stamping: its git status of the whole
+# monorepo is very slow in the build container.
+BUILD_IN_PATH=$(filter-out %_test.go,$(wildcard cmd/*.go))
 
 OS=linux
 # Keep tests native while ensuring that the amd64 artifact contains an amd64 binary.

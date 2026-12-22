@@ -104,7 +104,7 @@ const (
 	// The messages of an attempt that the wrapper rescheduled for its group, or before its command started.
 	msgStoppedForRestart              = "stopped for the group's restart, when %s asked to be rescheduled."
 	msgStoppedForRestartOfStoppedTask = "stopped for the group's restart, when %s was stopped."
-	msgSyncStartTimeout               = "the group's other tasks didn't answer within the synchronized start's timeout: %s."
+	msgSyncStartTimeout               = "the group's other tasks did not answer within the synchronized start's timeout: %s."
 	msgRescheduledBeforeCommand       = "rescheduled before the command started."
 	msgGroupObjectExists              = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
 		"in the project, since the PodGroup and the Service of a group of several tasks are named " +

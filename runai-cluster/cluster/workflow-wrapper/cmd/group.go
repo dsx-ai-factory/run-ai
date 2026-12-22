@@ -18,6 +18,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
 
 // The messages between the wrappers of a group's tasks, each a line from the task that connects, with a line back.
@@ -28,6 +30,25 @@ const (
 	messageStop  = "STOP"
 	answerOK     = "OK"
 	answerNo     = "NO"
+)
+
+// The indexes of a message's fields.
+const (
+	fieldMessage = iota
+	fieldAttempt
+	fieldTask
+	fieldReason
+)
+
+const (
+	// helloFields and stopFields are the numbers of fields of a HELLO and of a STOP.
+	helloFields = fieldTask + 1
+	stopFields  = fieldReason + 1
+	// maxMessageLength and maxAnswerLength bound the lines that the wrapper reads, so that another process on the
+	// group's port can't make it read without end. A message carries Argo's node name and a task's name, and an answer
+	// is OK or NO.
+	maxMessageLength = 512
+	maxAnswerLength  = 64
 )
 
 // The reasons of a STOP: the task that sent it was rescheduled, or got a stop signal.
@@ -99,7 +120,7 @@ type group struct {
 
 	mu sync.Mutex
 	// known are the group's other tasks that the wrapper knows are up: they answered its HELLO, or it got theirs.
-	known []string
+	known datastructs.Set[string]
 	// ending is whether the task is already ending: it got a STOP or a stop signal, it's rescheduled, or its command
 	// ended. A STOP is then ignored, so that a STOP is never forwarded, and a workflow that is stopped, whose tasks
 	// all get a stop signal and send STOP, won't show them as stopped for the group's restart.
@@ -141,6 +162,7 @@ func listenGroup(opts *options) (*group, error) {
 		attempt:      nodeName[:separator],
 		task:         nodeName[separator+1:],
 		listener:     listener,
+		known:        datastructs.NewSet[string](),
 		knownChanged: make(chan struct{}, 1),
 		stops:        make(chan stopMessage, 1),
 	}
@@ -167,7 +189,7 @@ func (g *group) serve() {
 func (g *group) answer(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(messageTimeout))
-	line, err := bufio.NewReader(io.LimitReader(conn, 512)).ReadString('\n')
+	line, err := bufio.NewReader(io.LimitReader(conn, maxMessageLength)).ReadString('\n')
 	if err != nil {
 		return
 	}
@@ -182,12 +204,14 @@ func (g *group) answer(conn net.Conn) {
 // handle answers a message, and returns the STOP that stops the task, if it does. A message of another attempt gets NO.
 func (g *group) handle(fields []string) (string, *stopMessage) {
 	switch {
-	case len(fields) == 3 && fields[0] == messageHello && fields[1] == g.attempt && taskNamePattern.MatchString(fields[2]):
-		g.markKnown(fields[2])
+	case len(fields) == helloFields && fields[fieldMessage] == messageHello && fields[fieldAttempt] == g.attempt &&
+		taskNamePattern.MatchString(fields[fieldTask]):
+		g.markKnown(fields[fieldTask])
 		return answerOK, nil
-	case len(fields) == 4 && fields[0] == messageStop && fields[1] == g.attempt && g.stopGroup &&
-		taskNamePattern.MatchString(fields[2]) && (fields[3] == stopRescheduled || fields[3] == stopStopped):
-		stop := &stopMessage{task: fields[2], reason: fields[3]}
+	case len(fields) == stopFields && fields[fieldMessage] == messageStop && fields[fieldAttempt] == g.attempt &&
+		g.stopGroup && taskNamePattern.MatchString(fields[fieldTask]) &&
+		(fields[fieldReason] == stopRescheduled || fields[fieldReason] == stopStopped):
+		stop := &stopMessage{task: fields[fieldTask], reason: fields[fieldReason]}
 		g.mu.Lock()
 		ignored := g.ending
 		g.ending = true
@@ -206,10 +230,10 @@ func (g *group) handle(fields []string) (string, *stopMessage) {
 func (g *group) markKnown(task string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if slices.Contains(g.known, task) {
+	if g.known.Has(task) {
 		return
 	}
-	g.known = append(g.known, task)
+	g.known.Add(task)
 	select {
 	case g.knownChanged <- struct{}{}:
 	default:
@@ -222,7 +246,7 @@ func (g *group) unknownPeers() []string {
 	defer g.mu.Unlock()
 	var unknown []string
 	for _, peer := range g.peers {
-		if !slices.Contains(g.known, peerTask(peer)) {
+		if !g.known.Has(peerTask(peer)) {
 			unknown = append(unknown, peer)
 		}
 	}
@@ -360,7 +384,7 @@ func (g *group) send(ctx context.Context, address string, fields ...string) stri
 	if _, err := io.WriteString(conn, strings.Join(fields, " ")+"\n"); err != nil {
 		return ""
 	}
-	answer, err := bufio.NewReader(io.LimitReader(conn, 64)).ReadString('\n')
+	answer, err := bufio.NewReader(io.LimitReader(conn, maxAnswerLength)).ReadString('\n')
 	if err != nil {
 		return ""
 	}

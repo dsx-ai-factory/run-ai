@@ -93,7 +93,7 @@ const msgRescheduled = "Rescheduled: the command exited with code %d."
 const (
 	msgStoppedForRestart              = "Stopped for the group's restart, when %s asked to be rescheduled."
 	msgStoppedForRestartOfStoppedTask = "Stopped for the group's restart, when %s was stopped."
-	msgSyncStartTimeout               = "Rescheduled: the group's other tasks didn't answer within the synchronized start's timeout: %s."
+	msgSyncStartTimeout               = "Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: %s."
 	msgRescheduledBeforeCommand       = "Rescheduled before the command started."
 )
 

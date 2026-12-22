@@ -14,10 +14,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
 
 // TestGroupBarrier runs the wrappers of a group of three tasks with a synchronized start: the first two hold back their
@@ -77,13 +80,13 @@ func TestGroupBarrierAttempts(t *testing.T) {
 			simWrapper := startLater(t, host, "wf.hil(1).sim", sim, map[string][]string{"train.wf-hil": {train}},
 				[]string{"--sync-timeout", "30"}, `touch "$1"`, filepath.Join(directory, "sim"))
 			trainWrapper.start(t)
+			// The new pod starts once the old one got HELLO, since the new pod's own HELLO would let the barrier pass
+			// before train says HELLO to the old pod.
+			waitForMessage(t, oldSimMessages, "HELLO wf.hil(1) train")
 			simWrapper.start(t)
 			for _, wrapper := range []*groupWrapper{trainWrapper, simWrapper} {
 				wrapper.wait(t, 0)
 				checkMarkers(t, wrapper.markers, "0:COMPLETE", true)
-			}
-			if !slices.Contains(drain(oldSimMessages), "HELLO wf.hil(1) train") {
-				t.Fatal("the pod of the previous attempt didn't get HELLO")
 			}
 
 			// Without the new pod, the barrier times out, and the task stops the group's other tasks.
@@ -275,10 +278,10 @@ func TestGroupMessages(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := &group{attempt: "wf.hil(1)", task: "train", stopGroup: tc.stopGroup, ending: tc.ending,
-				knownChanged: make(chan struct{}, 1), stops: make(chan stopMessage, 1)}
+				known: datastructs.NewSet[string](), knownChanged: make(chan struct{}, 1), stops: make(chan stopMessage, 1)}
 			answer, stop := g.handle(strings.Fields(tc.message))
-			if answer != tc.answer || (stop != nil) != tc.stops || !slices.Equal(g.known, tc.known) {
-				t.Fatalf("answer=%q, stops=%v, known=%q, want %q, %v, %q", answer, stop != nil, g.known, tc.answer, tc.stops, tc.known)
+			if answer != tc.answer || (stop != nil) != tc.stops || !g.known.EqualTo(datastructs.NewSet(tc.known...)) {
+				t.Fatalf("answer=%q, stops=%v, known=%q, want %q, %v, %q", answer, stop != nil, g.known.Keys(), tc.answer, tc.stops, tc.known)
 			}
 		})
 	}
@@ -308,8 +311,11 @@ type groupWrapper struct {
 	command  *exec.Cmd
 	markers  string
 	started  string
-	output   bytes.Buffer
-	exited   chan error
+	// pid gets the PID of the wrapper's command, which is also its process group, since the wrapper starts the command
+	// in a process group of its own.
+	pid    string
+	output bytes.Buffer
+	exited chan error
 }
 
 // startLater prepares the wrapper of a task, which listens on address, and whose group's other tasks' DNS names resolve
@@ -330,12 +336,17 @@ func startLater(t *testing.T, host, nodeName, address string, peers map[string][
 		names = append(names, name)
 		items = append(items, name+"="+strings.Join(addresses, "|"))
 	}
-	wrapper := &groupWrapper{nodeName: nodeName, markers: directory, started: filepath.Join(directory, "started")}
+	wrapper := &groupWrapper{
+		nodeName: nodeName,
+		markers:  directory,
+		started:  filepath.Join(directory, "started"),
+		pid:      filepath.Join(directory, "pid"),
+	}
 	args := []string{"--exit-markers-dir", directory, "--group-port", port}
 	if len(names) > 0 {
 		args = append(args, "--group-peers", strings.Join(names, ","))
 	}
-	args = append(append(args, options...), "--", "/bin/sh", "-c", script, "sh", wrapper.started)
+	args = append(append(args, options...), "--", "/bin/sh", "-c", `echo $$ > "$2"; `+script, "sh", wrapper.started, wrapper.pid)
 	wrapper.command = wrapperCommand(args...)
 	wrapper.command.Env = append(wrapper.command.Env, argoNodeNameEnvVar+"="+nodeName,
 		"RUNAI_WRAPPER_TEST_LISTEN_HOST="+host, "RUNAI_WRAPPER_TEST_PEERS="+strings.Join(items, ";"))
@@ -351,7 +362,15 @@ func (w *groupWrapper) start(t *testing.T) {
 	}
 	w.exited = make(chan error, 1)
 	go func() { w.exited <- w.command.Wait() }()
-	t.Cleanup(func() { _ = w.command.Process.Kill() })
+	t.Cleanup(func() {
+		// A killed wrapper can't stop its command, which runs in a process group of its own.
+		if pid, err := os.ReadFile(w.pid); err == nil {
+			if group, err := strconv.Atoi(strings.TrimSpace(string(pid))); err == nil && group > 0 {
+				_ = syscall.Kill(-group, syscall.SIGKILL)
+			}
+		}
+		_ = w.command.Process.Kill()
+	})
 }
 
 func (w *groupWrapper) wait(t *testing.T, code int) {
@@ -445,6 +464,22 @@ func drain(messages <-chan string) []string {
 			drained = append(drained, message)
 		default:
 			return drained
+		}
+	}
+}
+
+// waitForMessage waits until a fake peer gets the message.
+func waitForMessage(t *testing.T, messages <-chan string, want string) {
+	t.Helper()
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case message := <-messages:
+			if message == want {
+				return
+			}
+		case <-timeout:
+			t.Fatalf("the fake peer didn't get %q", want)
 		}
 	}
 }

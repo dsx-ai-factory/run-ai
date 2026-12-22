@@ -104,7 +104,8 @@ workflow-wrapper/
 ├── artifact-metadata.json     # CI artifact registration and owning team
 ├── Dockerfile                 # Scratch image with the selected binary
 ├── Makefile                   # Service targets and shared includes
-├── go.mod                     # Go version; standard-library-only module
+├── go.mod                     # Go version and dependencies
+├── go.sum                     # Dependency checksums
 ├── NOTICE                     # Image attribution
 ├── CLAUDE.md                  # Agent build guidance
 ├── .dockerignore              # Container build context exclusions
@@ -195,11 +196,15 @@ workflow injection.
 
 ## Configuration
 
-The executable reads no configuration file. With `--group-port`, it reads Argo's
-node name of its pod from `RUNAI_ARGO_NODE_NAME`, which the composer sets from
-the pod's `workflows.argoproj.io/node-name` annotation, and the pod's termination
-grace period from `ARGO_TERMINATION_GRACE_PERIOD_SECONDS`, which Argo sets when
-the pod has one, or 30 seconds otherwise. Its command-line interface is:
+The executable reads no configuration file. With `--group-port`, it reads these
+environment variables:
+
+| Variable | Source | When it is read | Default |
+| --- | --- | --- | --- |
+| `RUNAI_ARGO_NODE_NAME` | Argo's node name of the task's pod, such as `wf.hil(1).sim`. The composer sets it from the pod's `workflows.argoproj.io/node-name` annotation. | At start, before the wrapper listens on the group's port. | None. When it is unset, or isn't a group's attempt and a task separated by a dot, the task is a `FAIL` with code 1. |
+| `ARGO_TERMINATION_GRACE_PERIOD_SECONDS` | The pod's termination grace period. Argo sets it on the pod's containers when the pod has one. | When a `STOP` stops the application, to time the `SIGKILL` that follows the `SIGTERM`. | 30 seconds, Kubernetes' default, when it is unset or isn't a whole number of 0 or more. |
+
+Its command-line interface is:
 
 | Invocation | Behavior |
 | --- | --- |

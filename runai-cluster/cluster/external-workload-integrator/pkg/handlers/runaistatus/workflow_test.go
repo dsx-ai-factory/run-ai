@@ -198,7 +198,7 @@ var _ = Describe("ComputeWorkflowStatus", func() {
 		Entry("failed after a task's last attempt timed out at the synchronized start's barrier -> Failed with the tasks "+
 			"that didn't answer",
 			groupOutOfRetries(":RESCHEDULE:sim,monitor:timeout"), nil, nil,
-			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: the group's other tasks didn't answer within the "+
+			v1alpha1.ExWFailedPhase, "Task b/worker ran out of retries: the group's other tasks did not answer within the "+
 				"synchronized start's timeout: sim, monitor."),
 		Entry("failed after a stop signal rescheduled a task's last attempt before its command started -> Failed as "+
 			"rescheduled before the command started",

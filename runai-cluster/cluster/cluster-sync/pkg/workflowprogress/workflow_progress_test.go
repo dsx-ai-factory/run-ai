@@ -377,7 +377,7 @@ var _ = DescribeTable("Compute of an attempt that the wrapper rescheduled for it
 	Entry("explains a task that a STOP stopped at the synchronized start's barrier, without an exit code",
 		":RESCHEDULE:monitor", "Stopped for the group's restart, when monitor asked to be rescheduled.", nil),
 	Entry("names the tasks that didn't answer at the synchronized start's barrier", ":RESCHEDULE:sim,monitor:timeout",
-		"Rescheduled: the group's other tasks didn't answer within the synchronized start's timeout: sim, monitor.", nil),
+		"Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: sim, monitor.", nil),
 	Entry("explains a task that a stop signal rescheduled at the synchronized start's barrier", ":RESCHEDULE",
 		"Rescheduled before the command started.", nil),
 )
@@ -431,7 +431,7 @@ var _ = DescribeTable("Compute of a task of a group with a leader other than the
 		workflow.NodeFailed, "", reported("0", ":RESCHEDULE:sim:timeout"), false,
 		ProgressEntry{
 			Status:  progressFailed,
-			Message: "Rescheduled: the group's other tasks didn't answer within the synchronized start's timeout: sim.",
+			Message: "Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: sim.",
 			Action:  exitActionReschedule,
 		}),
 	Entry("fails with Argo's message when it ended as Error before the wrapper reported its exit",

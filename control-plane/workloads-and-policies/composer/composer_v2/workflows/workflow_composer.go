@@ -219,7 +219,7 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, dagTask)
 				}
 				// Argo restarts the group as a whole, once all its tasks end.
-				runner.Run(wc.composeTaskRetry(groupRetry(group), &groupTemplate, taskRetryToTemplate, nil))
+				runner.Run(wc.composeTaskRetry(wholeGroupRetry(group), &groupTemplate, taskRetryToTemplate, nil))
 				if err := runner.Error(); err != nil {
 					return err
 				}
@@ -336,10 +336,10 @@ func (wc *WorkflowComposer) composeTaskRetry(src *workloadsApi.TaskRetry, target
 	}
 }
 
-// groupRetry is the retry of a group of several tasks. A group with a leader restarts by its leader's limit. A group
-// without a leader restarts up to the sum of its tasks' limits, the closest to OSMO, which counts each task's restarts
-// against its own limit.
-func groupRetry(group *workloadsApi.WorkflowGroupsInner) *workloadsApi.TaskRetry {
+// wholeGroupRetry is the retry with which Argo restarts a group of several tasks as a whole. A group with a leader
+// restarts by its leader's limit. A group without a leader restarts up to the sum of its tasks' limits, the closest to
+// OSMO, which counts each task's restarts against its own limit.
+func wholeGroupRetry(group *workloadsApi.WorkflowGroupsInner) *workloadsApi.TaskRetry {
 	leader := convutils.Deref(group.Leader.Get(), "")
 	var limit int64
 	for index := range group.Tasks {

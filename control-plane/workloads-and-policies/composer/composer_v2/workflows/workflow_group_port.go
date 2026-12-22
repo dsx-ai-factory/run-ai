@@ -44,7 +44,7 @@ func (wc *WorkflowComposer) wrapperGroupOptions(group *workloadsApi.WorkflowGrou
 		"--group-port", strconv.Itoa(int(convutils.Deref(group.GroupPort.Get(), defaultGroupPort))),
 		"--group-peers", strings.Join(peers, ","),
 	}
-	if timeout, synchronized := syncStartTimeout(group); synchronized {
+	if timeout, synchronizedStart := syncStartTimeout(group); synchronizedStart {
 		options = append(options, "--sync-timeout", strconv.Itoa(int(timeout)))
 	}
 	if stopsGroup(group) {
@@ -73,8 +73,8 @@ func (wc *WorkflowComposer) composeArgoNodeNameEnvVar(group *workloadsApi.Workfl
 
 // usesGroupPort is whether the wrappers of the group's tasks reach each other on the group's port.
 func usesGroupPort(group *workloadsApi.WorkflowGroupsInner) bool {
-	_, synchronized := syncStartTimeout(group)
-	return synchronized || stopsGroup(group)
+	_, synchronizedStart := syncStartTimeout(group)
+	return synchronizedStart || stopsGroup(group)
 }
 
 // syncStartTimeout returns how long each task of the group waits for the group's other tasks, and whether the group
@@ -91,5 +91,5 @@ func syncStartTimeout(group *workloadsApi.WorkflowGroupsInner) (int32, bool) {
 // tasks without a leader that can restart. A group with a leader ends once its leader ends, and Argo stops its other
 // tasks.
 func stopsGroup(group *workloadsApi.WorkflowGroupsInner) bool {
-	return len(group.Tasks) > 1 && convutils.Deref(group.Leader.Get(), "") == "" && groupRetry(group).GetLimit() > 0
+	return len(group.Tasks) > 1 && convutils.Deref(group.Leader.Get(), "") == "" && wholeGroupRetry(group).GetLimit() > 0
 }
