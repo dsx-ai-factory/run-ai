@@ -2676,6 +2676,13 @@ fields:
         targets:
           - WorkflowGroupFieldsSpec
 
+  groupPort:
+    name: groupPort
+    variants:
+      - spec: workflows/GroupPort.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+
   synchronizedStart:
     name: synchronizedStart
     variants:
