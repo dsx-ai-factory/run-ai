@@ -100,12 +100,20 @@ func initialWorkloadsV2SyncCounter(
 	return configuredCounter, nil
 }
 
+// WorkloadsV2SyncReport is the report to be sent to the backend on each sync request
+// reporting success/failure of the previous sync cycle.
+type WorkloadsV2SyncReport struct {
+	numWorkloads int
+	theReport    workloadsManagerApi.ClusterSyncReport
+}
+
+var syncReport WorkloadsV2SyncReport
+
 type WorkloadsV2Handler struct {
 	*CommonHandler
 
 	updateCount int64
 	initialSync bool
-	syncReport  workloadsManagerApi.ClusterSyncReport
 	metricLabel string
 }
 
@@ -115,6 +123,7 @@ func (w *WorkloadsV2Handler) MetricLabel() string {
 
 func (w *WorkloadsV2Handler) Handle() error {
 	var err error
+	var prevHighestUpdate int64
 	numWorkers := maxNumWorkloadsV2Workers
 
 	for {
@@ -139,15 +148,16 @@ func (w *WorkloadsV2Handler) Handle() error {
 		}
 
 		numWorkloads := len(backendWorkloads.Workloads)
-		log.Debug().Msgf("workloads v2 response -> prev highest update: %d, highest update: %d, highest system update: %d, size: %d", w.updateCount, highestUpdate, highestSysUpdate, numWorkloads)
+		log.Debug().Msgf("workloads v2 response -> prev highest update: %d, highest update: %d, highest system update: %d, size: %d", prevHighestUpdate, highestUpdate, highestSysUpdate, numWorkloads)
+
+		syncReport.numWorkloads = numWorkloads
 
 		if numWorkloads == 0 {
-			w.syncReport.Updates = nil
 			log.Debug().Msgf("No v2 workloads to handle for update count > %d", w.updateCount)
 			break
 		}
 
-		w.syncReport.Updates = make([]workloadsManagerApi.ClusterSyncReportUpdate, numWorkloads)
+		syncReport.theReport.Updates = make([]workloadsManagerApi.ClusterSyncReportUpdate, numWorkloads)
 
 		innerErr = w.ProcessWorkloadConcurrently(numWorkloads, numWorkers, backendWorkloads)
 		if innerErr != nil {
@@ -155,12 +165,13 @@ func (w *WorkloadsV2Handler) Handle() error {
 			err = multierror.Append(err, innerErr)
 		}
 
-		// Retry-only batches advance through their reports, never by rewinding the saved counter.
-		if highestUpdate > w.updateCount {
-			if innerErr = w.setSyncCounter(highestUpdate); innerErr != nil {
-				log.Error().Msgf("Had an error while updating workloads sync counter, error: %s", innerErr.Error())
-				err = multierror.Append(err, innerErr)
-			}
+		// update the highest update counter
+		// NOTE! we're updating the sync counter even if there was an error in processing thr workloads
+		// because there is no point to attempting again.
+		innerErr = w.setSyncCounter(highestUpdate)
+		if innerErr != nil {
+			log.Error().Msgf("Had an error while updating workloads sync counter, error: %s", innerErr.Error())
+			err = multierror.Append(err, innerErr)
 		}
 
 		// if the highest update counter is the same as the highest system update counter, it means that there are no more cluster workloads to handle
@@ -170,7 +181,6 @@ func (w *WorkloadsV2Handler) Handle() error {
 		}
 	}
 
-	// Finish the startup pass even if individual workloads failed again.
 	w.initialSync = false
 	if err != nil {
 		log.Error().Msgf("Failed to handle some of cluster workloads v2 (create or update), error: %s", err.Error())
@@ -190,8 +200,8 @@ func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*work
 	request = request.ClusterId(config.Config().ClusterUuid)
 	request = request.UpdatesAfter(prevHighestUpdate)
 
-	if w.initialSync || len(w.syncReport.Updates) > 0 {
-		report := w.syncReport
+	if w.initialSync || syncReport.numWorkloads > 0 {
+		report := syncReport.theReport
 		if w.initialSync {
 			report.SetSyncFailedWorkloads(true)
 		}
@@ -215,6 +225,7 @@ func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*work
 
 func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWorkers int, workloads *workloadsManagerApi.WorkloadsV2Updates) error {
 	var wg sync.WaitGroup
+	var err error
 
 	// to be on the safe side make sure at least one worker is running
 	if numWorkers <= 0 {
@@ -229,8 +240,8 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 		numWorkers = 1
 	}
 
-	workerErrors := make([]error, numWorkers)
 	for i := 0; i < numWorkers; i++ {
+		wg.Add(1)
 		// Calculate the start and end indices for each worker's chunk
 		start := i * chunkSize
 		end := (i + 1) * chunkSize
@@ -241,29 +252,32 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 		}
 
 		log.Debug().Msgf("Worker %d: start processing, start: %v, end: %v", i, start, end)
-		wg.Go(func() {
-			perWorkloadError, innerErr := w.ProcessWorkloads(workloads.Workloads[start:end])
-			workerErrors[i] = innerErr
+		go func() {
+			perWorkloadError, innerErr := w.ProcessWorkloads(workloads.Workloads[start:end], &wg)
+			if innerErr != nil {
+				err = multierror.Append(err, innerErr)
+			}
 
 			for idx := start; idx < end; idx++ {
-				w.syncReport.Updates[idx] = workloadsManagerApi.ClusterSyncReportUpdate{
+				syncReport.theReport.Updates[idx] = workloadsManagerApi.ClusterSyncReportUpdate{
 					Id:                convutils.Ref(workloads.Workloads[idx].Id),
 					UpdateCount:       convutils.Ref(workloads.Workloads[idx].UpdateCount),
 					UpdateAttemptTime: convutils.Ref(time.Now()),
 				}
 				if perWorkloadError[idx-start] != nil {
-					w.syncReport.Updates[idx].Message = *workloadsManagerApi.NewNullableString(convutils.Ref(perWorkloadError[idx-start].Error()))
+					syncReport.theReport.Updates[idx].Message = *workloadsManagerApi.NewNullableString(convutils.Ref(perWorkloadError[idx-start].Error()))
 				}
 			}
-		})
+		}()
 	}
 
-	// The next request needs every update count, including failed attempts.
+	// Wait for all workers to finish
 	wg.Wait()
-	return goErrors.Join(workerErrors...)
+	return err
 }
 
-func (w *WorkloadsV2Handler) ProcessWorkloads(workloads []workloadsManagerApi.WorkloadV2Update) ([]error, error) {
+func (w *WorkloadsV2Handler) ProcessWorkloads(workloads []workloadsManagerApi.WorkloadV2Update, wg *sync.WaitGroup) ([]error, error) {
+	defer wg.Done()
 	var err error
 
 	clusterUpdates, allObjectsErrors, innerErr := w.createClusterUpdates(workloads)
@@ -416,6 +430,10 @@ func (w *WorkloadsV2Handler) getWorkloadObject(objectName types.NamespacedName, 
 }
 
 func (w *WorkloadsV2Handler) setSyncCounter(highestUpdate int64) error {
+	// Retried workloads may be older than the saved counter.
+	if highestUpdate <= w.updateCount {
+		return nil
+	}
 	w.updateCount = highestUpdate
 
 	err := configmaps.UpdateWorkloadsV2SyncCounter(w.runaiClient, w.cachedClient, highestUpdate)
