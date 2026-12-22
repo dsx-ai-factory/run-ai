@@ -8092,6 +8092,8 @@ Components:
   github.com/cenkalti/backoff/v4 v4.3.0
   github.com/cenkalti/backoff/v5 v5.0.3
   github.com/cenkalti/backoff/v7 v7.0.3
+  github.com/cenkalti/backoff/v7 v7.0.5
+  github.com/cenkalti/backoff/v7 v7.1.0
 
 The MIT License (MIT)
 
@@ -19847,13 +19849,13 @@ Components:
   github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.39.1
+  github.com/onsi/ginkgo/v2 v2.40.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.47.1
+  github.com/onsi/gomega v1.47.2
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -24011,6 +24013,7 @@ Components:
   google.golang.org/genproto/googleapis/api/expr/v1alpha1 v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261214173527-5f09e1c32006
+  google.golang.org/genproto/googleapis/api/httpbody v0.0.0-20261221170044-6871568f69e5
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
   google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5
@@ -24782,6 +24785,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.31.2
+  github.com/aws/smithy-go/ptr v1.32.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -28487,6 +28491,7 @@ Components:
   golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp/slices v0.0.0-20261218190411-d2ce13eaf1d9
+  golang.org/x/exp/slices v0.0.0-20261221221335-b60be12c2001
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
   golang.org/x/net v0.55.0
@@ -32806,6 +32811,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.31.2
+  github.com/aws/smithy-go v1.32.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
