@@ -54,7 +54,7 @@ require (
 	github.com/dimchansky/utfbom v1.2.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26 // indirect
-	github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261218192819-6a30ce59cd3e // indirect
+	github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261222144206-8d5b9cda9fb9 // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.4 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
