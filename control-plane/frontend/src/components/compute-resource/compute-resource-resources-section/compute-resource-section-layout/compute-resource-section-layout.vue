@@ -22,6 +22,7 @@
           <gpu-resources-section
             v-if="!hideGpuResources"
             :model-value="gpuResourcesModel"
+            :gpu-memory-capacity-bytes="gpuMemoryCapacityBytes"
             @update:model-value="updateGpuResourcesModel"
             :section-disabled="sectionDisabled"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
@@ -91,6 +92,10 @@ export default defineComponent({
     "validation-state-changed": (_: boolean) => true,
   },
   props: {
+    gpuMemoryCapacityBytes: {
+      type: Number,
+      required: false,
+    },
     cpuPresetKey: {
       type: String,
       required: false,

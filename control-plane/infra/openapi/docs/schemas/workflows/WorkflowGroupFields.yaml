@@ -5,6 +5,8 @@
 properties:
   dependsOn:
     $ref: ../workloads_spec/workflows/GroupDependsOn.yaml
+  groupPort:
+    $ref: ../workloads_spec/workflows/GroupPort.yaml
   leader:
     $ref: ../workloads_spec/workflows/GroupLeader.yaml
   name:

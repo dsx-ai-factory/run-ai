@@ -218,6 +218,38 @@ describe("temporarily restricted scheduling modes", () => {
     }
   });
 
+  it.each([false, true])(
+    "keeps restricted saves disabled without a mode warning before and after edits (ranks=%s)",
+    async (ranks) => {
+      const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
+      const footer = wrapper.get(".scheduling-footer");
+      const checkRestrictedFooter = () => {
+        expect(footer.find('[role="alert"]').exists()).toBe(false);
+        for (const action of ["close", "continue"]) {
+          expect(footer.get('[aid="scheduling-save-' + action + '"]').attributes("disabled")).toBeDefined();
+        }
+      };
+      try {
+        await wrapper.setProps({ canSavePool: true, resources: { gpus: 16 } });
+        checkRestrictedFooter();
+        await wrapper.get('[aid="simulate-demand"]').trigger("click");
+        checkRestrictedFooter();
+        await wrapper.get('[aid="advanced-settings"]').trigger("click");
+        const settings = wrapper.getComponent(Settings);
+        for (const maxAllocation of [true, false, true]) {
+          settings.vm.$emit("patch", { maxAllocation });
+          await flushPromises();
+          checkRestrictedFooter();
+        }
+        wrapper.getComponent(Table).vm.$emit("discard");
+        await flushPromises();
+        checkRestrictedFooter();
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
+
   it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
     try {
@@ -766,11 +798,11 @@ describe("scheduling step with all modes enabled", () => {
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("4 GPUs");
     wrapper.unmount();
   });
-  it("distinguishes missing GPU data on a populated pool from an empty pool and measured zero", async () => {
+  it("shows Empty for missing GPU data and preserves measured zero on populated pools", async () => {
     const wrapper = render();
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
     await wrapper.setProps({ resources: { nodes: 2 } });
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("—");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
     expect(wrapper.getComponent(Table).props("capacity")).toBeUndefined();
     await wrapper.setProps({ resources: { nodes: 2, gpus: 8 } });
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("8 GPUs");

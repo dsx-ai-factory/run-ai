@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	dynamov1beta1 "github.com/ai-dynamo/dynamo/deploy/operator/api/v1beta1"
 	"github.com/rs/zerolog/log"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
@@ -195,10 +196,21 @@ func (c *ExternalWorkloadsCachedClient) SetInformers(ctx context.Context, suppor
 	RemoveDuplicateInformers(&c.objectInformers, &c.unexistingGvks)
 }
 
+func (c *ExternalWorkloadsCachedClient) workloadInformer(ctx context.Context, gvk schema.GroupVersionKind) (cache.Informer, error) {
+	if gvk == dynamov1beta1.GroupVersion.WithKind("DynamoGraphDeployment") {
+		// The beta handler reads unstructured objects to preserve role templates. A typed
+		// watch can fire before that separate cache sees the final Ready update.
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		return c.cachedClient.GetInformer(ctx, obj)
+	}
+	return c.cachedClient.GetInformerForKind(ctx, gvk)
+}
+
 func (c *ExternalWorkloadsCachedClient) setInformer(ctx context.Context,
 	gvk schema.GroupVersionKind,
 ) {
-	objectInformer, err := c.cachedClient.GetInformerForKind(ctx, gvk)
+	objectInformer, err := c.workloadInformer(ctx, gvk)
 	if err != nil {
 		if meta.IsNoMatchError(err) {
 			log.Warn().Msgf("Type <%s> doesn't exist in the k8s api server, skipping informer creation...",
