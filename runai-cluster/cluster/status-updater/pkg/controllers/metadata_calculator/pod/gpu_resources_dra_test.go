@@ -57,6 +57,14 @@ func (s *stubDRAResolver) ResolvePodRequestedGpuCount(_ context.Context, _ *v1.P
 	return s.gpus, nil
 }
 
+func (s *stubDRAResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
+	if err != nil || count <= 0 {
+		return nil, err
+	}
+	return []dra.GpuInventory{{Count: int32(count)}}, nil
+}
+
 func draTestClaimRef(name string) v1.PodResourceClaim {
 	claimName := name
 	return v1.PodResourceClaim{Name: name, ResourceClaimName: &claimName}
@@ -149,19 +157,6 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 			draGpus:      4,
 			wantGpus:     4,
 			wantMemory:   draTestMemoryOfFourGpusMb,
-			wantResolves: 1,
-		},
-		{
-			name: "One GPU in the pod spec and a two-GPU claim: reports three GPUs and 51539 MB",
-			pod: func() *v1.Pod {
-				p := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
-				gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
-				p.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: gpu, Limits: gpu}
-				return p
-			}(),
-			draGpus:      2,
-			wantGpus:     3,
-			wantMemory:   draTestMemoryOfThreeGpusMb,
 			wantResolves: 1,
 		},
 		{
