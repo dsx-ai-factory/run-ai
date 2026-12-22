@@ -538,7 +538,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&corev1.Node{}).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
 
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 		})
 
 		It("Parse Node To Update Info Request - Ready", func() {
@@ -787,7 +787,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			// without nvidiaComponentsPod
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -820,7 +820,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			nvidiaComponentsPod.Spec.NodeName = nvidiaComponentsPod.Spec.NodeName + "different-nodeeee"
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -848,7 +848,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			nvidiaComponentsPod.Status.Phase = corev1.PodPending
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -876,7 +876,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			// without nvidiaComponentsPod
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			// non-GPU node
 			delete(node.Labels, "feature.node.kubernetes.io/pci-10de.present")
@@ -895,7 +895,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			nvidiaComponentsPod.Status.Phase = corev1.PodPending
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -1127,7 +1127,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithStatusSubresource(&corev1.Node{}, &corev1.Pod{}).WithObjects(nvidiaComponentsPod, nvidiaComponentsPod2)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			By("Converting both nodes into entries for one sync request")
 			nodeNamesMap, parsedNodesInfo := nodeParser.ParseNodesToServerScheme([]corev1.Node{*node2, *node})
@@ -1211,7 +1211,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool, kaiNodePool, topology)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(HaveLen(2))
@@ -1234,7 +1234,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(BeNil())
@@ -1246,7 +1246,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(BeNil())
@@ -1288,7 +1288,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool, kaiNodePool, topology)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(HaveLen(2))
@@ -1338,7 +1338,7 @@ var _ = Describe("Parsers", Ordered, func() {
 
 			DescribeTable("reports a change only when the stored verdict flips",
 				func(before, after *corev1.ConfigMap, expectedChanged bool) {
-					nodeParser = parsers.NewNodeParser(fakeCachedClient)
+					nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 					nodeParser.UpdateGpuFractioningSupport(before)
 
 					Expect(nodeParser.UpdateGpuFractioningSupport(after)).To(Equal(expectedChanged))
@@ -1358,7 +1358,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, unsupported)
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(unsupported)
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(
@@ -1379,7 +1379,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, clusterInfoConfigMap(false))
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(clusterInfoConfigMap(false))
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(
@@ -1396,7 +1396,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, clusterInfoConfigMap(true))
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(clusterInfoConfigMap(true))
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(

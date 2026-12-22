@@ -46,6 +46,7 @@ import (
 	twv2a1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/trainingworkload/v2alpha1"
 	"go.uber.org/zap"
 	"k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	_ "k8s.io/code-generator"
@@ -181,6 +182,10 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 		zap.S().Fatalf("failed creating watchClient watch client: %+v", err)
 	}
 	zap.S().Debug("Created runai watch Client")
+	kubeClient, err := kubernetes.NewForConfig(kubeConfig)
+	if err != nil {
+		zap.S().Fatal("Failed to create kube client: %v", err)
+	}
 
 	//A channel that will make main goroutine wait for controllers, and allows for a means to stop the program
 	defer runtime.HandleCrash()
@@ -188,9 +193,8 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 	cachedClient := cachedclient.NewCachedClient(ctx, watchClient, kubeConfig, scheme)
 	defer cachedClient.Shutdown()
 	//accessRuleController := controllers.NewAccessRuleController(watchClient, runaiBackendClient)
-
 	eventsController := controllers.NewEventController(cachedClient, runaiBackendClient)
-	nodeHandler := handlers.NewNodeHandler(runaiBackendClient, cachedClient)
+	nodeHandler := handlers.NewNodeHandler(runaiBackendClient, cachedClient, kubeClient)
 	numaNodeHandler := handlers.NewNumaNodeHandler(runaiBackendClient, cachedClient)
 	podHandler := handlers.NewPodHandler(runaiBackendClient, cachedClient)
 	controllers.AddNodeHandlerToCache(runaiBackendClient, cachedClient, nodeHandler)

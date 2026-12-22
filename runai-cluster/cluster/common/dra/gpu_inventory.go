@@ -19,9 +19,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	draclient "k8s.io/dynamic-resource-allocation/client"
 	"k8s.io/utils/ptr"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -37,9 +35,9 @@ const (
 // writes nvidia.com/gpu.product (k8s-device-plugin internal/lm/resource.go).
 var gfdProductUnsafeChars = regexp.MustCompile(`[^A-Za-z0-9-_. ]`)
 
-// NodeGpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
+// GpuInventory is the NVIDIA GPUs of one GPU model on one node, derived from the node's ResourceSlices
 // the way GFD derives the nvidia.com/gpu.count, gpu.product and gpu.memory node labels.
-type NodeGpuInventory struct {
+type GpuInventory struct {
 	// Count is the number of full GPUs of this GPU model, always greater than zero.
 	Count int32
 	// Product is the GPU model in GFD's gpu.product label format, for example "Tesla-T4". Empty
@@ -49,35 +47,10 @@ type NodeGpuInventory struct {
 	MemoryBytes *int64
 }
 
-// NodeGpuInventoryReader derives per-node GPU inventory from ResourceSlices. It exists for nodes
-// that run the NVIDIA GPU Operator in GPUCluster (DRA-only) mode, where GPU Feature Discovery is
-// not deployed and so the GPU node labels are absent.
-type NodeGpuInventoryReader struct {
-	draClient *draclient.Client
-
-	// bounds how long listSlices waits for the rest of a pool's slices, and
-	completePoolsWait time.Duration
-	// how often it reads them again meanwhile.
-	completePoolsPollInterval time.Duration
-}
-
-const (
-	defaultCompletePoolsWait         = 5 * time.Second
-	defaultCompletePoolsPollInterval = 100 * time.Millisecond
-)
-
-// NewNodeGpuInventoryReader serves slices from the cache, never from the API server, and negotiates
-// the API version (v1, v1beta2, v1beta1) the same way as for claims.
-func NewNodeGpuInventoryReader(cachedReader client.Reader) *NodeGpuInventoryReader {
-	return &NodeGpuInventoryReader{
-		draClient: draclient.New(newCachedKubeClient(cachedReader, nil)),
-	}
-}
-
 // GetNodeGpuInventory returns the GPU inventory of one node, one entry per GPU model in product
 // name order, so the same node gives the same list every time. It is empty when the node has no
 // full GPU or DRA is not served.
-func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]NodeGpuInventory, error) {
+func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([]GpuInventory, error) {
 	resourceSlices, err := r.listResourceSlices(ctx, nodeName)
 	if err != nil {
 		return nil, err
@@ -89,11 +62,11 @@ func (r *NodeGpuInventoryReader) GetNodeGpuInventory(ctx context.Context, nodeNa
 	}
 
 	inventories := slices.Collect(maps.Values(models))
-	slices.SortFunc(inventories, func(a, b NodeGpuInventory) int { return strings.Compare(a.Product, b.Product) })
+	slices.SortFunc(inventories, func(a, b GpuInventory) int { return strings.Compare(a.Product, b.Product) })
 	return inventories, nil
 }
 
-func (r *NodeGpuInventoryReader) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
+func (r *DRAParser) listResourceSlices(ctx context.Context, nodeName string) ([]resourcev1.ResourceSlice, error) {
 	deadline := time.After(r.completePoolsWait)
 	for {
 		resourceSlices, err := r.draClient.ResourceSlices().List(ctx, metav1.ListOptions{})
@@ -120,12 +93,12 @@ func (r *NodeGpuInventoryReader) listResourceSlices(ctx context.Context, nodeNam
 	}
 }
 
-func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]NodeGpuInventory {
+func nodeGpuInventories(slices []resourcev1.ResourceSlice, nodeName string) map[string]GpuInventory {
 	models := nodeGpuModels(slices, nodeName)
 	if inventories, found := models[nodeName]; found {
 		return inventories
 	}
-	return map[string]NodeGpuInventory{}
+	return map[string]GpuInventory{}
 }
 
 func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []string {
@@ -172,8 +145,8 @@ func incompletePools(slices []resourcev1.ResourceSlice, nodeName string) []strin
 	return incomplete
 }
 
-func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]NodeGpuInventory {
-	nodes := map[string]map[string]NodeGpuInventory{}
+func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) map[string]map[string]GpuInventory {
+	nodes := map[string]map[string]GpuInventory{}
 
 	for _, slice := range currentPoolSlices(slices) {
 		for _, device := range slice.Spec.Devices {
@@ -183,7 +156,7 @@ func nodeGpuModels(slices []resourcev1.ResourceSlice, desiredNodeName string) ma
 			}
 
 			if nodes[nodeName] == nil {
-				nodes[nodeName] = map[string]NodeGpuInventory{}
+				nodes[nodeName] = map[string]GpuInventory{}
 			}
 			deviceName := stringAttribute(device, productNameAttribute)
 			inventory := nodes[nodeName][deviceName]
