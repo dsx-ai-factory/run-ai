@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { AnnotationsDefaults } from './annotationsDefaults';
 import { DistributedInferenceLeaderWorkerDefaultsV2Security } from './distributedInferenceLeaderWorkerDefaultsV2Security';
 import { DistributedInferenceLeaderWorkerDefaultsV2Storage } from './distributedInferenceLeaderWorkerDefaultsV2Storage';
@@ -28,6 +29,7 @@ import { TolerationsDefaults } from './tolerationsDefaults';
 * Defines the pod specification for the workers. Required only if the number of workers is greater than 0.
 */
 export class DistributedInferenceWorkerDefaultsFieldsWorker {
+    'accelerator'?: AcceleratorSelection | null;
     'annotations'?: AnnotationsDefaults | null;
     /**
     * Arguments to the command that the container running the workload executes.
@@ -43,6 +45,10 @@ export class DistributedInferenceWorkerDefaultsFieldsWorker {
     */
     'createHomeDir'?: boolean | null;
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -68,6 +74,11 @@ export class DistributedInferenceWorkerDefaultsFieldsWorker {
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
+        },
         {
             "name": "annotations",
             "baseName": "annotations",
@@ -97,6 +108,11 @@ export class DistributedInferenceWorkerDefaultsFieldsWorker {
             "name": "environmentVariables",
             "baseName": "environmentVariables",
             "type": "EnvironmentVariablesDefaults"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",

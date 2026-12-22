@@ -23,7 +23,6 @@
       :columns="[]"
       :filters="{ ...filters, searchTerm }"
       advanced-filters
-      :search-tooltip-text="nodePoolWizard ? '' : `Search ${entityName}s`"
       hide-cluster-filter
       hide-columns-btn
       :show-primary-btn="!hideNewDepartment"
@@ -68,7 +67,7 @@
           size="sm"
           icon="ph-bold ph-arrow-counter-clockwise"
           label="Reset"
-          :disable="readonly || loading || !canDiscard"
+          :disable="readonly || loading"
           @click="emit('discard')" />
         <q-btn
           v-if="showToolbarActions"
@@ -107,7 +106,7 @@
           flat
           square
           class="scheduling-table"
-          :rows="canView && !resolvingFilters ? displayRows : []"
+          :rows="canView && !resolvingFilters && !showErrorState ? displayRows : []"
           :columns="columns"
           row-key="key"
           :loading="(loading || resolvingFilters) && !showLoadingRows"
@@ -388,7 +387,18 @@
             </q-tr>
           </template>
           <template #no-data
-            ><div v-if="!canView || (!loading && !resolvingFilters && !hasError)" class="scheduling-empty" role="status">
+            ><runai-table-no-data
+              v-if="showErrorState"
+              aid="scheduling-error-state"
+              role="alert"
+              :entity-name="entityName"
+              :filter-by="{}"
+              show-error />
+            <div
+              v-else-if="!canView || (!loading && !resolvingFilters && !hasError)"
+              class="scheduling-empty"
+              role="status"
+            >
               {{
                 !canView
                   ? `You’re missing permissions to view ${entityName}s`
@@ -456,6 +466,7 @@ import {
   previewDepartmentWeightPercentage,
 } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { RunaiTableNoData } from "@/components/common/runai-table/runai-table-no-data";
 import { SchedulingMoveToRankDialog as MoveToRankModal } from "@/components/node-pools/scheduling-move-to-rank-dialog";
 import { ENTITY_PRIORITY_DEFAULT_VALUE } from "@/models/org-unit.model";
 import { EQuotaEntity } from "@/models/resource.model";
@@ -492,12 +503,12 @@ const props = withDefaults(
     readonly: boolean;
     canView?: boolean;
     settingsOpen?: boolean;
-    canDiscard?: boolean;
     totalsComplete?: boolean;
     rawWeightsAvailable?: boolean;
     canEditDepartment?: (id: string) => boolean;
     loading: boolean;
     hasError?: boolean;
+    showErrorState?: boolean;
     searchTerm?: string;
     rankFilter?: string;
     loadQuotaContext?: (id: string) => Promise<IDepartmentValidationContext>;
@@ -520,7 +531,6 @@ const props = withDefaults(
     totalsComplete: true,
     rawWeightsAvailable: true,
     canView: true,
-    canDiscard: true,
     entity: EOrgUnitSchedulingEntity.Department,
   },
 );

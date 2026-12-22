@@ -7,7 +7,7 @@ include ../../build/makefile/index.mk
 # Change for every new service
 SERVICE_NAME=frontend
 NODEJS_VERSION=22-bullseye
-GO_VERSION ?= 1.27.3
+GO_VERSION ?= 1.27.5
 ENVIRONMENT ?= prod
 OPENAPI_OUT_PATH=${OPENAPI_PUBLIC_SPEC_PATH}
 OPENAPI_GENERATOR_CLIENT_CODE_PATH=src/swagger-models/generated

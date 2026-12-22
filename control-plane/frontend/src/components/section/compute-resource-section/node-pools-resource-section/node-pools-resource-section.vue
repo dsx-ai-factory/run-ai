@@ -135,7 +135,7 @@ export default defineComponent({
   data() {
     return {
       list: [] as Array<INodePoolsRow>,
-      originList: [] as Array<INodePoolsRow>,
+      originList: [] as string[],
     };
   },
   setup() {
@@ -143,14 +143,10 @@ export default defineComponent({
     return { manuallyAddedPools };
   },
   created() {
-    if (this.policy?.defaults && (this.applyPolicyDefaults || this.policy?.rules?.canEdit === false)) {
-      this.list = this.policy?.defaults.map((name: string) => ({ name }));
-      this.originList = this.policy?.defaults.map((name: string) => ({ name }));
-      this.onNodePoolsOrderChanged(this.list);
-    } else {
-      this.list = this.selectedNodePools.map((name: string) => ({ name }));
-      this.originList = this.selectedNodePools.map((name: string) => ({ name }));
-    }
+    const defaults = this.policy?.defaults;
+    const useDefaults = !!defaults && (this.applyPolicyDefaults || this.policy?.rules?.canEdit === false);
+    this.originList = [...(useDefaults ? defaults : this.selectedNodePools)];
+    this.applyPoolNames(this.originList, useDefaults);
   },
   computed: {
     priorityByName(): Map<string, number> {
@@ -224,6 +220,15 @@ export default defineComponent({
     },
   },
   methods: {
+    applyPoolNames(names: string[], emitDefaults = false): void {
+      // The scheduling table uses pool names as row keys. Keep the first priority for each pool.
+      const priorities = this.inventory ? [...new Set(names)] : names;
+      this.list = priorities.map((name) => ({ name }));
+      if (emitDefaults || (this.editable && priorities.length !== names.length)) {
+        // Locked defaults are compared verbatim by policy validation.
+        this.$emit("list-changed", this.editable ? [...priorities] : [...names]);
+      }
+    },
     addNodePoolSelected(nodePoolSelected: INodePoolsOption): void {
       const { name } = nodePoolSelected;
       if (this.gpuType) this.manuallyAddedPools.add(name);
@@ -248,7 +253,7 @@ export default defineComponent({
     },
     onNodePoolsOrderReset(): void {
       this.manuallyAddedPools.clear();
-      this.onNodePoolsOrderChanged(this.policy?.defaults?.map((name) => ({ name })) ?? this.originList);
+      this.applyPoolNames(this.policy?.defaults ?? this.originList, true);
     },
     onRemove(nodePool: INodePoolsRow): void {
       this.manuallyAddedPools.delete(nodePool.name);
@@ -257,7 +262,7 @@ export default defineComponent({
   },
   watch: {
     selectedNodePools(names: string[]) {
-      this.list = names.map((name) => ({ name }));
+      this.applyPoolNames(names);
       for (const name of this.manuallyAddedPools) {
         if (!names.includes(name)) this.manuallyAddedPools.delete(name);
       }

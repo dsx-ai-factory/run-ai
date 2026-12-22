@@ -5,9 +5,12 @@
 
 <template>
   <section class="distributed-hybrid column items-center" v-if="!appStore.isPageLoading">
-    <runai-wizard-layout
-      disable-navigation
-      transparent-steps-panel
+    <compute-summary-layout
+      :project="selectedProject"
+      :spec="workerContext.hybridWorkloadModel.value.spec"
+      :master="
+        workerContext.hybridWorkloadModel.value.masterSpec ? masterContext.hybridWorkloadModel.value.spec : undefined
+      "
       :steps="wizardLayout.steps.value"
       :active-step="wizardLayout.activeStep.value"
       @step-click="onStepClicked"
@@ -80,14 +83,14 @@
           />
         </template>
       </template>
-    </runai-wizard-layout>
+    </compute-summary-layout>
   </section>
 </template>
 
 <script lang="ts">
 import { defineComponent, type DefineComponent } from "vue";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { EDistributedReplicaType, EWorkloadFormType, EWorkloadName, EWorkloadType } from "@/models/workload.model";
@@ -124,7 +127,7 @@ import type {
   DistributedPolicyRulesV2Worker,
 } from "@/swagger-models/policy-service-client";
 import { useEnvironmentVariablesSection } from "@/composables/use-environment-variables-section.composable";
-import { deepCopy } from "@/utils/common.util";
+import { deepCopy, isEqual } from "@/utils/common.util";
 import { workloadService } from "@/services/cluster/workload.service/workload.service";
 import type { TProjectData } from "./distributed-hybrid-worker.vue";
 import { policyUtil, clearWorkloadBlockedFields } from "@/utils/policy.util";
@@ -156,7 +159,7 @@ import {
 const DistributedHybrid = defineComponent({
   name: "distributed-hybrid",
   components: {
-    RunaiWizardLayout,
+    ComputeSummaryLayout,
     DistributedHybridWorker,
     DistributedHybridMaster,
     DistributedHybridSetup,
@@ -278,13 +281,18 @@ const DistributedHybrid = defineComponent({
     this.initRelevantFormSteps();
     if (workloadFormName) this.wizardLayout.goToStep(workloadFormName as EDistributedReplicaType);
 
-    await Promise.all([
-      this.loadSecrets(),
-      this.loadSourceValueOptions(true, this.distributedMetaInfo.projectId),
-      this.loadAvailableDataSource(),
-      this.loadWorkloadPriorities(this.distributedMetaInfo.clusterId || ""),
-      this.loadProjectById(this.distributedMetaInfo.projectId.toString()),
-    ]);
+    try {
+      await Promise.all([
+        this.loadSecrets(),
+        this.loadSourceValueOptions(true, this.distributedMetaInfo.projectId),
+        this.loadAvailableDataSource(),
+        this.loadWorkloadPriorities(this.distributedMetaInfo.clusterId || ""),
+        this.loadProjectById(this.distributedMetaInfo.projectId.toString()),
+      ]);
+    } catch {
+      this.appStore.setFallback(true);
+      return;
+    }
 
     if (this.supportPriorityClass) {
       const defaultPriority = await this.loadDefaultWorkloadPriority(EWorkloadName.Distributed);
@@ -428,29 +436,33 @@ const DistributedHybrid = defineComponent({
       this.wizardLayout.previousStep();
     },
     initMasterModel(): void {
-      const { name, clusterId, projectId } = this.workerContext.hybridWorkloadModel.value;
-      this.setMasterFormMetaData(projectId, clusterId, name);
+      const worker = this.workerContext.hybridWorkloadModel.value;
+      const master = this.masterContext.hybridWorkloadModel.value;
+      this.setMasterFormMetaData(worker.projectId, worker.clusterId, worker.name);
+      worker.masterSpecSameAsWorker = undefined;
 
-      // if there are conflicting policies we need to initialize the master spec from scratch based on its own defaults
+      // Only untouched masters inherit changes when the user revisits Workers.
+      const hasMasterAsset = Object.values(this.masterContext.selectedTemplates.value).some((asset) => asset.id);
+      if (hasMasterAsset || this.masterContext.manuallyAddedGpuPools.size || !isEqual(worker.masterSpec, master.spec)) {
+        this.syncSharedMasterFields(master.spec);
+        return;
+      }
       if (this.conflictingReplicaPolicies) {
         this.initMasterSpecFromScratch();
         return;
       }
-      // if its clone operation OR its based on a template and master exists - do nothing we dont want to alter the original data
-      if (
-        (this.trainingStore.distFlatFromContext.fromCopyId || this.trainingStore.distFlatFromContext.templateId) &&
-        this.workerContext.hybridWorkloadModel.value.masterSpec
-      ) {
-        // see comment below this condition for more details
-        this.workerContext.hybridWorkloadModel.value.masterSpecSameAsWorker = undefined;
-        return;
-      }
-
-      // setting sameAsWorker to undefined and taking the form values for masterSpec
-      // for context masterSpecSameAsWorker is more of a BE feature,
-      // to avoid copying the worker spec into the master spec when you want to submit a distributed workload when they are identical
-      this.workerContext.hybridWorkloadModel.value.masterSpecSameAsWorker = undefined;
-      this.copyWorkerSpecToMaster();
+      const { fromCopyId, templateId } = this.trainingStore.distFlatFromContext;
+      if (!fromCopyId && !templateId) this.copyWorkerSpecToMaster();
+    },
+    syncSharedMasterFields(master: IUISuperWorkloadSpec): void {
+      const worker = this.workerContext.hybridWorkloadModel.value.spec;
+      master.terminationGracePeriodSeconds = worker.terminationGracePeriodSeconds;
+      master.autoDeletionTimeAfterCompletionSeconds = worker.autoDeletionTimeAfterCompletionSeconds;
+      master.backoffLimit = worker.backoffLimit;
+      master.cleanPodPolicy = worker.cleanPodPolicy;
+      master.priorityClass = worker.priorityClass;
+      master.preemptibility = worker.preemptibility;
+      master.sshAuthMountPath = worker.sshAuthMountPath;
     },
     initMasterSpecFromScratch(): void {
       const masterUIModel = workloadHybridUtil.getMasterModelForUI(
@@ -458,14 +470,7 @@ const DistributedHybrid = defineComponent({
         this.workerContext.hybridWorkloadModel.value.spec.sshAuthMountPath || undefined,
       ); // need to pass unified model
 
-      // the following fields affect both worker and master:
-      masterUIModel.terminationGracePeriodSeconds =
-        this.workerContext.hybridWorkloadModel.value.spec.terminationGracePeriodSeconds;
-      masterUIModel.autoDeletionTimeAfterCompletionSeconds =
-        this.workerContext.hybridWorkloadModel.value.spec.autoDeletionTimeAfterCompletionSeconds;
-      masterUIModel.backoffLimit = this.workerContext.hybridWorkloadModel.value.spec.backoffLimit;
-      masterUIModel.cleanPodPolicy = this.workerContext.hybridWorkloadModel.value.spec.cleanPodPolicy;
-      masterUIModel.priorityClass = this.workerContext.hybridWorkloadModel.value.spec.priorityClass;
+      this.syncSharedMasterFields(masterUIModel);
       const clusterVersion = this.clusterStore.getClusterVersion(this.workerContext.hybridWorkloadModel.value.clusterId);
       this.masterContext.hybridWorkloadModel.value.spec = workloadHybridUtil.setDistributedMasterSpecUIDefaults(
         masterUIModel,
@@ -482,6 +487,8 @@ const DistributedHybrid = defineComponent({
       delete workerSpec.minReplicas;
       delete workerSpec.maxReplicas;
 
+      // Keep the inherited values separate from the editable master, including nested compute and pool settings.
+      this.workerContext.hybridWorkloadModel.value.masterSpec = deepCopy(workerSpec);
       this.masterContext.hybridWorkloadModel.value.spec = workerSpec;
 
       this.matchModelToSameAsWorkerChanges();

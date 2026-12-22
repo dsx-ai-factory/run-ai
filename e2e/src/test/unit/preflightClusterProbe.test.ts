@@ -50,6 +50,27 @@ test.describe('preflight cluster probe', () => {
         expect(result.detectedVia).toBe('kubectl version');
     });
 
+    test('should use the read-only Helm tool for kit preflight', () => {
+        const previous = process.env.RUNAI_KIT_HELM_VALUES;
+        try {
+            process.env.RUNAI_KIT_HELM_VALUES = 'true';
+            const { runner, calls } = recordingRunner(() =>
+                ok([{ chart: 'gpu-operator-v25.10.0', app_version: 'v25.10.1' }])
+            );
+
+            const result = new ClusterProbe(runner).resolve(component('nvidia-gpu-operator'));
+
+            expect(calls).toEqual([['/usr/local/bin/kit-helm-values', '--list']]);
+            expect(result.detected).toBe('v25.10.1');
+        } finally {
+            if (previous === undefined) {
+                delete process.env.RUNAI_KIT_HELM_VALUES;
+            } else {
+                process.env.RUNAI_KIT_HELM_VALUES = previous;
+            }
+        }
+    });
+
     test('should prefer the Helm release app version for the GPU Operator', () => {
         const { runner, calls } = recordingRunner((commandName) =>
             commandName === 'helm'

@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/application-controller
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.0

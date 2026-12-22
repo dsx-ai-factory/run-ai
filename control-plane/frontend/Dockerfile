@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 ARG NGINX_IMAGE=nginx:1.31.11
-ARG GO_VERSION=1.27.3
+ARG GO_VERSION=1.27.5
 ARG DOCKERHUB_PROXY=
 FROM ${NGINX_IMAGE} AS nginx-source
 

@@ -69,7 +69,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 12. Under **Compute resources**, click the **load** icon. A side pane appears, displaying a list of available compute resources. Select the **‘small-fraction’** compute resource for your workload.
     * If ‘small-fraction’ is not displayed, follow the below steps to create a one-time compute resource configuration:
       * Set **GPU devices** per pod - 1
-      * Enable **GPU fractioning** to set the GPU memory per device:
+      * Enable **GPU fractioning** to set the GPU memory fractions per device:
         * Select **% (of device)** - Fraction of a GPU device’s memory
         * Set the memory **Request** - 10 (the workload will allocate 10% of the GPU memory)
       * Optional: set the **CPU compute per pod** - 0.1 cores (default)
@@ -87,7 +87,7 @@ Copy the following command to your terminal. Make sure to update the below with 
 runai project set "project-name"
 runai training pytorch submit "workload-name" \
 -i kubeflow/pytorch-dist-mnist:latest --workers 2 \
---gpu-request-type portion --gpu-portion-request 0.1 \
+--gpu-request-type portion --gpu-memory-portion-request 0.1 \
 --gpu-devices-request 1 --cpu-memory-request 100M \
 -- --epochs 100
 ```
@@ -112,7 +112,7 @@ curl -L 'https://<COMPANY-URL>/api/v1/workloads/distributed' \
             "gpuRequestType": "portion",
             "cpuMemoryRequest": "100M",
             "gpuDevicesRequest": 1,
-            "gpuPortionRequest": 0.1
+            "gpuMemoryPortionRequest": 0.1
         },
         "image": "kubeflow/pytorch-dist-mnist:latest",  
         "args": "--epochs 100",

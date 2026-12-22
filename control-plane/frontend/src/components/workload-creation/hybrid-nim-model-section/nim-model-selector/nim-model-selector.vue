@@ -95,7 +95,7 @@ export default defineComponent({
     openNimModelCatalog(): void {
       const parts = this.modelName.split("/");
       const team = parts[0];
-      const model = parts[1];
+      const model = parts[1].split(":")[0];
       const url = `${DOCS.EXTERNAL.NIM.CATALOG_BASE_URL}/${team}/containers/${model}`;
       openNewWindow(url);
     },

@@ -12,12 +12,14 @@ import { MetricsType } from "@/swagger-models/cluster-service-client";
 const getNetworkTopologies = vi.fn();
 const getNodepool = vi.fn();
 const patchNodepool = vi.fn();
+const getNodepoolsMinimal = vi.fn();
 
 vi.mock("@/services/infra/client-apis/cluster-service-api/cluster-service-api", () => ({
   clusterServiceApi: {
     nodePoolsApi: {
       getNodepool: (...args: unknown[]) => getNodepool(...args),
       patchNodepool: (...args: unknown[]) => patchNodepool(...args),
+      getNodepoolsMinimal: (...args: unknown[]) => getNodepoolsMinimal(...args),
     },
     networkTopologiesApi: {
       getNetworkTopologies: (...args: unknown[]) => getNetworkTopologies(...args),
@@ -115,5 +117,51 @@ describe("clusterService.patchNodepool", () => {
     await expect(clusterService.patchNodepool("p", { schedulingCapabilities: { quota: true } })).rejects.toThrow();
     expect(getNodepool).toHaveBeenCalledWith("p");
     expect(patchNodepool).not.toHaveBeenCalled();
+  });
+});
+
+describe("clusterService.getAllNodepoolsMinimal", () => {
+  const pools = (count: number, from = 0) =>
+    Array.from({ length: count }, (_, index) => ({ id: `pool-${from + index}` }));
+  const filterBy = ["clusterId==cluster-1"];
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    getNodepoolsMinimal.mockReset();
+  });
+
+  it("asks for the next page until a page comes back short", async () => {
+    getNodepoolsMinimal
+      .mockResolvedValueOnce({ data: { nodepools: pools(500) } })
+      .mockResolvedValueOnce({ data: { nodepools: pools(500, 500) } })
+      .mockResolvedValueOnce({ data: { nodepools: pools(3, 1000) } });
+
+    const all = await clusterService.getAllNodepoolsMinimal(filterBy);
+
+    expect(all).toHaveLength(1003);
+    expect(all[1002]).toEqual({ id: "pool-1002" });
+    expect(getNodepoolsMinimal.mock.calls).toEqual([
+      [filterBy, undefined, undefined, 0, 500],
+      [filterBy, undefined, undefined, 500, 500],
+      [filterBy, undefined, undefined, 1000, 500],
+    ]);
+  });
+
+  it.each([
+    { name: "a short first page", nodepools: pools(2), want: 2 },
+    { name: "no node pools", nodepools: undefined, want: 0 },
+  ])("stops after $name", async ({ nodepools, want }) => {
+    getNodepoolsMinimal.mockResolvedValue({ data: { nodepools } });
+
+    await expect(clusterService.getAllNodepoolsMinimal(filterBy)).resolves.toHaveLength(want);
+    expect(getNodepoolsMinimal).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when a later page fails, rather than returning part of the node pools", async () => {
+    getNodepoolsMinimal
+      .mockResolvedValueOnce({ data: { nodepools: pools(500) } })
+      .mockRejectedValueOnce(new Error("network error"));
+
+    await expect(clusterService.getAllNodepoolsMinimal(filterBy)).rejects.toThrow();
   });
 });

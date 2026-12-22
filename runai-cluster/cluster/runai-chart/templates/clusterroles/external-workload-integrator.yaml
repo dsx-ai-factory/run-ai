@@ -385,6 +385,13 @@ rules:
     verbs:
       - update
       - patch
+  # the scheduler's evictions of a Run:ai workflow's pods are recorded in an annotation on its Workflow
+  - apiGroups:
+      - argoproj.io
+    resources:
+      - workflows
+    verbs:
+      - patch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

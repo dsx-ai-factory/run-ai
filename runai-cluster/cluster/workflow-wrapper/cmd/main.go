@@ -6,6 +6,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -30,6 +32,14 @@ const (
 	dontRescheduleFile = "dont-reschedule"
 )
 
+// terminationLogPath is the container's termination message, which Argo adds to the message of a task that failed. The
+// tests change it, so that they don't write the termination message of the container that they run in.
+var terminationLogPath = "/dev/termination-log"
+
+// logger writes the wrapper's own lines to standard error, in the format of Argo's lines in the container's log, and
+// marks them with runai=true, as Argo marks its own lines with argo=true.
+var logger = slog.New(slog.NewTextHandler(os.Stderr, nil)).With("runai", true)
+
 // stopSignals stop a container: SIGTERM, or the image's own stop signal, which some images set to SIGINT, SIGHUP or
 // SIGQUIT.
 var stopSignals = []os.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT}
@@ -42,6 +52,11 @@ type options struct {
 	reschedule []exitCodeRange
 	// markersDir is the folder of the exit markers. Without it, the wrapper writes none.
 	markersDir string
+	// retriesInPlace is whether the wrapper retries the task itself (--retries), rather than Argo: it runs the command
+	// again in the same container, up to retries times. The composer sets it on the other tasks of a group with a
+	// leader, which Argo doesn't retry, and stops once the leader ends.
+	retriesInPlace bool
+	retries        int
 }
 
 // exitCodeRange is a range of exit codes, including both ends.
@@ -53,7 +68,7 @@ type exitCodeRange struct {
 func main() {
 	code, err := run(os.Args[1:])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		logger.Error("the wrapper failed", "error", err)
 		os.Exit(1)
 	}
 	os.Exit(code)
@@ -70,7 +85,17 @@ func run(args []string) (int, error) {
 	}
 
 	if len(args) == 0 {
-		fmt.Printf("Hello from Run:ai workflow wrapper! platform=%s/%s go=%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version())
+		// The hello is the wrapper's output without a command, rather than a log line, so it goes to standard output,
+		// where the CI integration test looks for the platform, and has no time.
+		withoutTime := func(groups []string, attr slog.Attr) slog.Attr {
+			if attr.Key == slog.TimeKey && len(groups) == 0 {
+				return slog.Attr{}
+			}
+			return attr
+		}
+		hello := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{ReplaceAttr: withoutTime}))
+		hello.Info("Hello from Run:ai workflow wrapper!", "runai", true, "platform", runtime.GOOS+"/"+runtime.GOARCH,
+			"go", runtime.Version())
 		return 0, nil
 	}
 	opts, command, err := parseArgs(args)
@@ -78,13 +103,14 @@ func run(args []string) (int, error) {
 		return 0, err
 	}
 
-	code, stopped, runErr := runCommand(command)
-	action := opts.action(code, stopped)
-	if runErr != nil {
-		// A command that can't run fails its task, rather than retrying it.
-		code, action = 1, actionFail
-	}
-	if err := writeMarkers(opts.markersDir, code, action); err != nil {
+	// Every signal is caught, as Argo's emissary does, so that no signal ends the wrapper before the command, nor
+	// between its runs.
+	signals := make(chan os.Signal, 16)
+	signal.Notify(signals)
+	defer signal.Stop(signals)
+
+	code, action, runErr := opts.runWithRetries(command, signals)
+	if err := writeMarkers(opts.markersDir, code, action, opts.retriesInPlace); err != nil {
 		return 0, errors.Join(runErr, err)
 	}
 	if runErr != nil {
@@ -93,14 +119,75 @@ func run(args []string) (int, error) {
 	if action == actionFail {
 		return code, nil
 	}
-	// A RESCHEDULE also exits with 0, so that the attempt ends by its missing dont-reschedule, as Error.
+	// A RESCHEDULE also exits with 0. When Argo retries the task, the attempt then ends by its missing dont-reschedule,
+	// as Error. When the wrapper retries it, a RESCHEDULE is only a stopped container, which then ends as succeeded,
+	// like the other tasks that Argo stops once their leader ends.
 	return 0, nil
+}
+
+// runWithRetries runs the command, and returns its exit code and its action. When the wrapper retries the task itself,
+// it runs the command again on each exit code that retries the task, and fails the task once it runs out of retries.
+// A stopped container never runs the command again, since its pod is ending.
+func (o *options) runWithRetries(command []string, signals chan os.Signal) (int, string, error) {
+	for retry := 1; ; retry++ {
+		code, stopped, err := runCommand(command, signals)
+		if err != nil {
+			// A command that can't run fails its task, rather than retrying it.
+			return 1, actionFail, err
+		}
+		action := o.action(code, stopped)
+		if !o.retriesInPlace || stopped || action != actionReschedule {
+			return code, action, nil
+		}
+		if retry > o.retries {
+			if o.retries > 0 {
+				logger.Warn("the command ran out of retries", "exitCode", code, "retries", o.retries)
+				if err := addTerminationMessage(terminationLogPath, retriesMessage(o.retries)); err != nil {
+					logger.Warn("the retries are missing from the task's message", "error", err)
+				}
+			}
+			return code, actionFail, nil
+		}
+		logger.Info("running the command again", "exitCode", code, "retry", retry, "retries", o.retries)
+	}
+}
+
+// retriesMessage tells, in the task's message, that the command failed also on each of its retries.
+func retriesMessage(retries int) string {
+	if retries == 1 {
+		return "after 1 retry"
+	}
+	return fmt.Sprintf("after %d retries", retries)
+}
+
+// addTerminationMessage adds the message to the container's termination message, after the one that the command wrote,
+// if any. Argo adds the termination message to the task's message, as in "Error (exit code 5): after 3 retries". A
+// container without a termination message, or a process outside of a container, has no file to add to.
+func addTerminationMessage(path, message string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0) // #nosec G304 -- The path is the container's termination message.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open termination message %s: %w", path, err)
+	}
+	info, err := file.Stat()
+	if err == nil {
+		if info.Size() > 0 {
+			message = "; " + message
+		}
+		_, err = file.WriteString(message)
+	}
+	if err = errors.Join(err, file.Close()); err != nil {
+		return fmt.Errorf("add to termination message %s: %w", path, err)
+	}
+	return nil
 }
 
 // parseArgs returns the wrapper's options and the command that follows them, after an optional --.
 func parseArgs(args []string) (options, []string, error) {
 	var opts options
-	for len(args) > 0 && slices.Contains([]string{"--complete", "--reschedule", "--exit-markers-dir"}, args[0]) {
+	for len(args) > 0 && slices.Contains([]string{"--complete", "--reschedule", "--exit-markers-dir", "--retries"}, args[0]) {
 		if len(args) < 2 {
 			return options{}, nil, fmt.Errorf("option %s requires a value", args[0])
 		}
@@ -113,6 +200,12 @@ func parseArgs(args []string) (options, []string, error) {
 			opts.complete, err = parseExitCodeRanges(value)
 		case "--reschedule":
 			opts.reschedule, err = parseExitCodeRanges(value)
+		case "--retries":
+			opts.retriesInPlace = true
+			opts.retries, err = strconv.Atoi(value)
+			if err != nil || opts.retries < 0 {
+				err = fmt.Errorf("invalid number of retries %q", value)
+			}
 		default:
 			opts.markersDir = value
 		}
@@ -172,7 +265,8 @@ func (o *options) action(code int, stopped bool) string {
 // writeMarkers writes the command's exit code and its action to the exit markers. The task's outputs require
 // dont-reschedule, which is written for every action but RESCHEDULE: on a RESCHEDULE, Argo's wait container fails on
 // the missing file, so Argo ends the attempt as Error, which the task's retry strategy retries, rather than as Failed.
-func writeMarkers(dir string, code int, action string) error {
+// A task that the wrapper retries itself always gets it, since Argo doesn't retry it.
+func writeMarkers(dir string, code int, action string, retriesInPlace bool) error {
 	if dir == "" {
 		return nil
 	}
@@ -181,7 +275,7 @@ func writeMarkers(dir string, code int, action string) error {
 	if err := os.WriteFile(filepath.Join(dir, exitCodeFile), content, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
 		return fmt.Errorf("write %s: %w", exitCodeFile, err)
 	}
-	if action == actionReschedule {
+	if action == actionReschedule && !retriesInPlace {
 		return nil
 	}
 	if err := os.WriteFile(filepath.Join(dir, dontRescheduleFile), nil, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
@@ -192,8 +286,8 @@ func writeMarkers(dir string, code int, action string) error {
 
 // runCommand runs the task's command as a child process, rather than in place of the wrapper, so that the wrapper is
 // still running when the command ends. It returns the command's exit code, and whether the container was stopped while
-// the command ran, such as when its pod was deleted.
-func runCommand(args []string) (int, bool, error) {
+// the command ran, such as when its pod was deleted. signals are all the signals that the wrapper gets.
+func runCommand(args []string, signals chan os.Signal) (int, bool, error) {
 	executable, err := exec.LookPath(args[0])
 	if err != nil {
 		return 0, false, fmt.Errorf("find application command %q: %w", args[0], err)
@@ -207,11 +301,6 @@ func runCommand(args []string) (int, bool, error) {
 	if ownGroup {
 		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	}
-
-	// Every signal is caught, as Argo's emissary does, so that no signal ends the wrapper before the command.
-	signals := make(chan os.Signal, 16)
-	signal.Notify(signals)
-	defer signal.Stop(signals)
 
 	if err := command.Start(); err != nil { // #nosec G204 -- Executing the explicit application command is the wrapper's purpose.
 		return 0, false, fmt.Errorf("start application command %q: %w", args[0], err)
@@ -286,6 +375,6 @@ func install(destination string) error {
 	if err := os.Chmod(destination, 0755); err != nil { // #nosec G302,G703 -- Tasks must be able to read and execute the shared wrapper regardless of the installer's umask or existing file mode.
 		return fmt.Errorf("set wrapper permissions at %s: %w", destination, err)
 	}
-	fmt.Printf("Installed %s (%s/%s)\n", destination, runtime.GOOS, runtime.GOARCH)
+	logger.Info("Installed the wrapper", "destination", destination, "platform", runtime.GOOS+"/"+runtime.GOARCH)
 	return nil
 }

@@ -17,7 +17,7 @@ import (
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 )
 
-func convertKAIGlobal(runaiConfig *runaiv1.RunaiConfig) *kaiv1.GlobalConfig {
+func convertKAIGlobal(runaiConfig *runaiv1.RunaiConfig, gpuSharingMode kaicommon.GpuSharingMode) *kaiv1.GlobalConfig {
 	// Image pull secrets (the control-plane registry secret runai-reg-creds plus any
 	// additional secrets) are chart-configured and delivered via AdditionalImagePullSecrets;
 	// they go in the ImagePullSecrets slice (the singular ImagePullSecret field is deprecated).
@@ -36,9 +36,10 @@ func convertKAIGlobal(runaiConfig *runaiv1.RunaiConfig) *kaiv1.GlobalConfig {
 		RequireDefaultPodAntiAffinityTerm: ptr.To(runaiConfig.Spec.Global.RequireDefaultPodAntiAffinity),
 		VPA:                               convertVPA(runaiConfig.Spec.Global.VPA),
 		FIPSOnly:                          ptr.To(runaiConfig.Spec.Internal.Global.FipsMode == "only"),
-		// Deliberately not configurable: a node that cannot run CUDA-native fractions keeps
-		// the workload Pending rather than falling back to the unenforced legacy ones.
-		GpuSharingMode: ptr.To(kaicommon.GpuSharingModeNvFractions),
+		// NvFractions unless the cluster cannot do fractions at all (see gpuSharingModeFor). Never
+		// the legacy modes: a node that cannot run CUDA-native fractions keeps the workload
+		// Pending rather than falling back to the unenforced legacy ones.
+		GpuSharingMode: ptr.To(gpuSharingMode),
 	}
 
 	if runaiConfig.Spec.Internal.Global.Platform.KubernetesFlavor == runv1internal.KubernetesFlavorOpenShift {

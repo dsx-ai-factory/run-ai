@@ -41,6 +41,7 @@
         <q-input
           aid="project-description-input"
           :model-value="description"
+          :disable="readOnly"
           @update:model-value="$emit('update:description', $event)"
           :maxlength="250"
           counter
@@ -105,6 +106,10 @@ export default defineComponent({
     isNewProject: {
       type: Boolean,
       required: true,
+    },
+    readOnly: {
+      type: Boolean,
+      default: false,
     },
   },
   data() {

@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/integration-tests
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/devfile/api/v2 v2.2.2

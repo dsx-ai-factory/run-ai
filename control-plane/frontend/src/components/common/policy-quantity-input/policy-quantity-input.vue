@@ -10,8 +10,9 @@
     anchor="bottom middle"
     self="bottom middle"
   >
+    <!-- QInput schedules a timer even for zero. Omit the delay for synchronous updates. -->
     <q-input
-      :debounce="300"
+      :debounce="debounce || undefined"
       type="number"
       class="policy-quantity-input"
       :aid="aid"
@@ -98,6 +99,11 @@ export default defineComponent({
     step: {
       type: Number as PropType<number>,
       required: false,
+    },
+    debounce: {
+      type: Number as PropType<number>,
+      required: false,
+      default: 300,
     },
     inputClass: {
       type: String as PropType<string>,

@@ -43,19 +43,12 @@ export function useNodepoolSchedulingCapabilities() {
   const loading = ref(false);
   const capabilitiesByClusterId = reactive<Record<string, INodepoolSchedulingCapabilities>>({});
 
-  /**
-   * Loads nodepool scheduling capabilities for a given cluster ID.
-   * Results are cached - subsequent calls with the same clusterId return immediately.
-   *
-   * @param clusterId - The cluster ID to load capabilities for
-   */
-  const loadCapabilities = async (clusterId: string): Promise<void> => {
-    if (capabilitiesByClusterId[clusterId]) return;
+  const pendingByClusterId = new Map<string, Promise<void>>();
 
+  const fetchCapabilities = async (clusterId: string): Promise<void> => {
     try {
-      loading.value = true;
       const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterId)];
-      const nodepools = await clusterService.getNodepoolsMinimal(filterBy);
+      const nodepools = await clusterService.getAllNodepoolsMinimal(filterBy);
 
       capabilitiesByClusterId[clusterId] = {
         cpuQuota: nodepools.some((nodepool) => nodepool.schedulingCapabilities?.cpuQuota === true),
@@ -66,14 +59,29 @@ export function useNodepoolSchedulingCapabilities() {
         generalMessage: ErrorAlert.failedLoadingMessage("nodepool scheduling capabilities"),
       });
       $q.notify(errorAlert.getNotification(err));
-
-      capabilitiesByClusterId[clusterId] = {
-        cpuQuota: false,
-        quota: false,
-      };
     } finally {
-      loading.value = false;
+      pendingByClusterId.delete(clusterId);
+      loading.value = pendingByClusterId.size > 0;
     }
+  };
+
+  /**
+   * Loads nodepool scheduling capabilities for a given cluster ID.
+   * A cluster is requested once: a loaded result is cached and a request in flight is reused. A failed
+   * request caches nothing, so the next call retries instead of reading as "no capabilities".
+   *
+   * @param clusterId - The cluster ID to load capabilities for
+   */
+  const loadCapabilities = (clusterId: string): Promise<void> => {
+    if (capabilitiesByClusterId[clusterId]) return Promise.resolve();
+
+    const pending = pendingByClusterId.get(clusterId);
+    if (pending) return pending;
+
+    loading.value = true;
+    const request = fetchCapabilities(clusterId);
+    pendingByClusterId.set(clusterId, request);
+    return request;
   };
 
   return {
@@ -82,3 +90,8 @@ export function useNodepoolSchedulingCapabilities() {
     loadCapabilities,
   };
 }
+
+export const hasCpuQuotaInClusters = (
+  capabilitiesByClusterId: Record<string, INodepoolSchedulingCapabilities>,
+  clusterIds: string[],
+): boolean => clusterIds.some((clusterId) => capabilitiesByClusterId[clusterId]?.cpuQuota === true);

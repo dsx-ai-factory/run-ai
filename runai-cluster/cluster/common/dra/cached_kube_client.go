@@ -23,7 +23,7 @@ import (
 )
 
 // cachedKubeClient wraps kubernetes.Interface to serve ResourceClaim and
-// ResourceClaimTemplate Get calls from a cached client.Reader.
+// ResourceClaimTemplate Get calls, and ResourceSlice List calls, from a cached client.Reader.
 // Supports v1, v1beta1, and v1beta2 API versions.
 //
 // IMPORTANT: All Get calls MUST go through the cachedReader, never through the
@@ -55,25 +55,31 @@ func convertNoMatchToNotFound(err error, resource string, name string) error {
 	return err
 }
 
+// The embedded interface is only a fallback for methods this wrapper does not override, so a
+// client built without a kubernetes.Interface (see NewNodeGpuInventoryReader) embeds nil and
+// panics on any uncached call, exactly like the leaf wrappers.
 func (c *cachedKubeClient) ResourceV1() resourcev1client.ResourceV1Interface {
-	return &cachedResourceV1{
-		ResourceV1Interface: c.Interface.ResourceV1(),
-		cachedReader:        c.cachedReader,
+	wrapper := &cachedResourceV1{cachedReader: c.cachedReader}
+	if c.Interface != nil {
+		wrapper.ResourceV1Interface = c.Interface.ResourceV1()
 	}
+	return wrapper
 }
 
 func (c *cachedKubeClient) ResourceV1beta1() resourcev1beta1client.ResourceV1beta1Interface {
-	return &cachedResourceV1beta1{
-		ResourceV1beta1Interface: c.Interface.ResourceV1beta1(),
-		cachedReader:             c.cachedReader,
+	wrapper := &cachedResourceV1beta1{cachedReader: c.cachedReader}
+	if c.Interface != nil {
+		wrapper.ResourceV1beta1Interface = c.Interface.ResourceV1beta1()
 	}
+	return wrapper
 }
 
 func (c *cachedKubeClient) ResourceV1beta2() resourcev1beta2client.ResourceV1beta2Interface {
-	return &cachedResourceV1beta2{
-		ResourceV1beta2Interface: c.Interface.ResourceV1beta2(),
-		cachedReader:             c.cachedReader,
+	wrapper := &cachedResourceV1beta2{cachedReader: c.cachedReader}
+	if c.Interface != nil {
+		wrapper.ResourceV1beta2Interface = c.Interface.ResourceV1beta2()
 	}
+	return wrapper
 }
 
 // --- v1 wrappers ---
@@ -97,6 +103,27 @@ func (c *cachedResourceV1) ResourceClaimTemplates(namespace string) resourcev1cl
 		cachedReader: c.cachedReader,
 		namespace:    namespace,
 	}
+}
+
+func (c *cachedResourceV1) ResourceSlices() resourcev1client.ResourceSliceInterface {
+	return &cachedResourceSlicesV1{
+		// ResourceSliceInterface intentionally nil — panics on any non-overridden method
+		cachedReader: c.cachedReader,
+	}
+}
+
+type cachedResourceSlicesV1 struct {
+	resourcev1client.ResourceSliceInterface
+	cachedReader client.Reader
+}
+
+// List ignores the list options: the cache holds every slice, and callers filter the result.
+func (c *cachedResourceSlicesV1) List(ctx context.Context, _ metav1.ListOptions) (*resourcev1.ResourceSliceList, error) {
+	slices := &resourcev1.ResourceSliceList{}
+	if err := c.cachedReader.List(ctx, slices); err != nil {
+		return nil, convertNoMatchToNotFound(err, "resourceslices", "")
+	}
+	return slices, nil
 }
 
 type cachedResourceClaimsV1 struct {
@@ -150,6 +177,27 @@ func (c *cachedResourceV1beta1) ResourceClaimTemplates(namespace string) resourc
 	}
 }
 
+func (c *cachedResourceV1beta1) ResourceSlices() resourcev1beta1client.ResourceSliceInterface {
+	return &cachedResourceSlicesV1beta1{
+		// ResourceSliceInterface intentionally nil — panics on any non-overridden method
+		cachedReader: c.cachedReader,
+	}
+}
+
+type cachedResourceSlicesV1beta1 struct {
+	resourcev1beta1client.ResourceSliceInterface
+	cachedReader client.Reader
+}
+
+// List ignores the list options: the cache holds every slice, and callers filter the result.
+func (c *cachedResourceSlicesV1beta1) List(ctx context.Context, _ metav1.ListOptions) (*resourcev1beta1.ResourceSliceList, error) {
+	slices := &resourcev1beta1.ResourceSliceList{}
+	if err := c.cachedReader.List(ctx, slices); err != nil {
+		return nil, convertNoMatchToNotFound(err, "resourceslices", "")
+	}
+	return slices, nil
+}
+
 type cachedResourceClaimsV1beta1 struct {
 	resourcev1beta1client.ResourceClaimInterface
 	cachedReader client.Reader
@@ -199,6 +247,27 @@ func (c *cachedResourceV1beta2) ResourceClaimTemplates(namespace string) resourc
 		cachedReader: c.cachedReader,
 		namespace:    namespace,
 	}
+}
+
+func (c *cachedResourceV1beta2) ResourceSlices() resourcev1beta2client.ResourceSliceInterface {
+	return &cachedResourceSlicesV1beta2{
+		// ResourceSliceInterface intentionally nil — panics on any non-overridden method
+		cachedReader: c.cachedReader,
+	}
+}
+
+type cachedResourceSlicesV1beta2 struct {
+	resourcev1beta2client.ResourceSliceInterface
+	cachedReader client.Reader
+}
+
+// List ignores the list options: the cache holds every slice, and callers filter the result.
+func (c *cachedResourceSlicesV1beta2) List(ctx context.Context, _ metav1.ListOptions) (*resourcev1beta2.ResourceSliceList, error) {
+	slices := &resourcev1beta2.ResourceSliceList{}
+	if err := c.cachedReader.List(ctx, slices); err != nil {
+		return nil, convertNoMatchToNotFound(err, "resourceslices", "")
+	}
+	return slices, nil
 }
 
 type cachedResourceClaimsV1beta2 struct {

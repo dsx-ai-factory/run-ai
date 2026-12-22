@@ -43,7 +43,7 @@ Feature availability may vary across NVIDIA Run:ai versions and cluster deployme
 | Workload awareness | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [RBAC](../../platform-management/authentication/overview.md#role-based-access-control-rbac-in-run-ai) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Workload actions (stop/run)](../workloads.md) | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ |
-| [Rolling updates](../using-inference/custom-inference.md) | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| [Rolling updates](../using-inference/custom-inference.md) | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ |
 | [Workload templates](../workload-templates/) | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
 | [Workload assets](../workload-assets/overview.md) | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
 | [Workload Policies](../../platform-management/policies/native-workload-policies.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

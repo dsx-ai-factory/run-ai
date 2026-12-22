@@ -2,8 +2,8 @@ fastapi==0.168.0
 uvicorn==0.24.0
 pydantic==2.14.4
 prometheus_client==0.19.0
-grpcio==1.86.0
-grpcio-tools==1.86.0
-grpcio-reflection==1.86.0
+grpcio==1.86.1
+grpcio-tools==1.86.1
+grpcio-reflection==1.86.1
 protobuf==7.37.0
 requests==2.34.2

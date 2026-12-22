@@ -801,7 +801,7 @@ func setTokenUIDGIDForSecurity(ctx context.Context, security workloadsApi.Worksp
 
 	// Handle supplemental groups
 	suppGroupsFromContext := runaictx.GetString(ctx, runaictx.CfSupplementalGroups)
-	if suppGroupsFromContext != nil && len(*suppGroupsFromContext) > 0 {
+	if suppGroupsFromContext != nil && *suppGroupsFromContext != "" && *suppGroupsFromContext != "[]" {
 		groups := strings.Split(*suppGroupsFromContext, ",")
 		validGroups := make([]string, 0, len(groups))
 		for _, group := range groups {

@@ -266,20 +266,6 @@ describe("setting.store", () => {
     });
 
     describe("computed getters for migrated node-pool settings", () => {
-      it("isCPUResourcesQuotaEnabled reflects the migrated cpuResourcesQuota state", () => {
-        const store = useSettingStore();
-        store.cpuResourcesQuota = { value: true };
-
-        expect(store.isCPUResourcesQuotaEnabled).toBe(true);
-      });
-
-      it("isCPUResourcesQuotaEnabled returns false when disabled", () => {
-        const store = useSettingStore();
-        store.cpuResourcesQuota = { value: false };
-
-        expect(store.isCPUResourcesQuotaEnabled).toBe(false);
-      });
-
       it("isLimitQuotaOverSubscriptionEnabled reflects the migrated limitQuotaOverSubscription state", () => {
         const store = useSettingStore();
         store.limitQuotaOverSubscription = { value: true };
@@ -292,20 +278,6 @@ describe("setting.store", () => {
         store.limitQuotaOverSubscription = { value: false };
 
         expect(store.isLimitQuotaOverSubscriptionEnabled).toBe(false);
-      });
-
-      it("isOverQuotaPriorityEnabled reflects the migrated projectManualOverQuota state", () => {
-        const store = useSettingStore();
-        store.projectManualOverQuota = { value: true };
-
-        expect(store.isOverQuotaPriorityEnabled).toBe(true);
-      });
-
-      it("isOverQuotaPriorityEnabled returns false when disabled", () => {
-        const store = useSettingStore();
-        store.projectManualOverQuota = { value: false };
-
-        expect(store.isOverQuotaPriorityEnabled).toBe(false);
       });
     });
   });

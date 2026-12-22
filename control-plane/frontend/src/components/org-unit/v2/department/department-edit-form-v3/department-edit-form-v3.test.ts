@@ -39,13 +39,13 @@ import {
   type ISaveOrgUnitPayload,
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import type { Department } from "@/swagger-models/org-unit-service-client";
+import { type Department, Units } from "@/swagger-models/org-unit-service-client";
 import {
   mockCpuDisabledNodePool,
   mockCpuEnabledNodePool,
   mockDepartment,
   RunaiFormWrapperStub,
-} from "@/components/org-unit/v2/department/department-edit-form-v2/department-edit-form-v2.mock";
+} from "@/components/org-unit/v2/department/department-edit-form-v3/department-edit-form.mock";
 
 const mockRouteQuery: { stepName?: string; startTour?: string } = {};
 let deniedPermissions: [ResourceType, Action][] = [];
@@ -95,6 +95,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
     isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
     getDepartment: vi.fn(),
     countProjects: vi.fn().mockResolvedValue(4),
+    nodePoolResourcesWritesSettled: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -146,9 +147,9 @@ const cpuStep = { dirty: false, savesInFooter: false, save: vi.fn(), discard: vi
 
 const CpuAllocationStepStub = defineComponent({
   name: "CpuAllocationStep",
-  emits: ["saved", "retry-resources"],
+  emits: ["saved"],
   props: {
-    departmentId: String,
+    orgUnitId: String,
     nodePoolId: String,
     nodePoolName: String,
     resources: Array,
@@ -813,6 +814,101 @@ describe("DepartmentEditFormV3", () => {
       expect(leaveRequest).not.toHaveBeenCalled();
     });
 
+    describe("during Save & Close", () => {
+      const elsewhere = { name: "projects", params: {} };
+      const created = { ...twoPoolDepartment, id: "dep-9" };
+      const startSaveAndClose = async () => {
+        vi.spyOn(storageUtil, "get").mockReturnValue(true);
+        const wrapper = mountForm({ isNewDepartment: true }, { ScopeNameStep: true });
+        await flushPromises();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-close");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+        return payload;
+      };
+
+      beforeEach(() => {
+        leaveRequest.mockReset().mockResolvedValue(false);
+      });
+
+      it("refuses browser Back while the save is in flight, so the pending administrator is still saved", async () => {
+        const payload = await startSaveAndClose();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).not.toHaveBeenCalled();
+
+        await payload.onSaved?.(created);
+        expect(administrators.save).toHaveBeenCalledWith(expect.objectContaining({ scopeId: "dep-9" }));
+      });
+
+      it("lets the form close without asking once the department and its administrator are saved", async () => {
+        const payload = await startSaveAndClose();
+
+        await payload.onSaved?.(created);
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(true);
+        expect(leaveRequest).not.toHaveBeenCalled();
+      });
+
+      it("asks before leaving after the administrator couldn't be saved", async () => {
+        administrators.save.mockRejectedValue(new Error("failed"));
+        const payload = await startSaveAndClose();
+
+        await payload.onSaved?.(created).catch(() => undefined);
+        payload.onComplete?.();
+        await flushPromises();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).toHaveBeenCalledOnce();
+      });
+
+      it("refuses to leave while the parent is still saving", async () => {
+        mountForm({ isNewDepartment: false, isDepartmentSubmitting: true, department: created });
+        await flushPromises();
+
+        await expect(routeGuards.leave?.(elsewhere)).resolves.toBe(false);
+        expect(leaveRequest).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("unsaved draft of a new department", () => {
+      const isDirty = (wrapper: ReturnType<typeof mountForm>) =>
+        wrapper.findComponent(RunaiFormWrapper).props("initDirty");
+      const mountWithTypedName = async () => {
+        const wrapper = mountForm({ isNewDepartment: true }, { ScopeNameStep: true });
+        await flushPromises();
+        wrapper.findComponent(ScopeNameStep).vm.$emit("update:name", "draft");
+        await flushPromises();
+        return wrapper;
+      };
+
+      it("stays unsaved, with the typed name, after choosing another cluster", async () => {
+        const wrapper = await mountWithTypedName();
+        expect(isDirty(wrapper)).toBe(true);
+
+        await wrapper.setProps({ department: { ...twoPoolDepartment, clusterId: "cluster-2" } });
+
+        expect(wrapper.findComponent(ScopeNameStep).props("name")).toBe("draft");
+        expect(isDirty(wrapper)).toBe(true);
+      });
+
+      it("counts as saved once the department is created with Continue", async () => {
+        const wrapper = await mountWithTypedName();
+        wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+        await flushPromises();
+        const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+
+        await wrapper.setProps({
+          isNewDepartment: false,
+          department: { ...twoPoolDepartment, id: "dep-9", name: "draft" },
+        });
+        payload.onComplete?.();
+        await flushPromises();
+
+        expect(isDirty(wrapper)).toBe(false);
+      });
+    });
+
     describe("starting a guide on a new department", () => {
       const newRoute: IRouteStub = { params: {}, query: {} };
       const guideRoute: IRouteStub = { params: {}, query: { startTour: "true", t: "1700000000000" } };
@@ -977,6 +1073,24 @@ describe("DepartmentEditFormV3", () => {
       expect(payload.department?.resources[0]).toMatchObject({ gpu: { deserved: 22 }, cpu: { deserved: 2000 } });
     });
 
+    it("sends the allocation as saved now, which another tab may have changed, when only the description is saved", async () => {
+      const wrapper = await mountAtStep(EStepNames.ScopeName, { isNewDepartment: false });
+      vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
+        ...twoPoolDepartment,
+        resources: [
+          { ...twoPoolDepartment.resources[0], cpu: { deserved: 6000 }, memory: { deserved: 12288, units: Units.Mb } },
+        ],
+      });
+
+      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      expect(orgUnitService.nodePoolResourcesWritesSettled).toHaveBeenCalled();
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.resources[0]).toMatchObject({ cpu: { deserved: 6000 }, memory: { deserved: 12288 } });
+    });
+
     it("sends the GPU maximum the step saved after it's gone, when only the description is saved", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       vi.mocked(orgUnitService.getDepartment).mockResolvedValue({
@@ -1129,6 +1243,24 @@ describe("DepartmentEditFormV3", () => {
       await flushPromises();
 
       expect(wrapper.findComponent(RunaiFormWrapper).props("initDirty")).toBe(false);
+    });
+
+    it("saves the saved list, not every pool of the cluster, after a reorder that ends where it started", async () => {
+      const wrapper = await mountAtStep(EStepNames.GpuQuota, {
+        isNewDepartment: false,
+        department: { ...twoPoolDepartment, defaultNodePools: [mockCpuDisabledNodePool.name] },
+      });
+      const list = wrapper.findComponent(NodePoolsPriorityList);
+      list.vm.$emit("update:node-pools", [mockCpuEnabledNodePool.name, mockCpuDisabledNodePool.name]);
+      list.vm.$emit("update:node-pools", [mockCpuDisabledNodePool.name, mockCpuEnabledNodePool.name]);
+      await flushPromises();
+
+      await clickStep(wrapper, EStepNames.ScopeName);
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+
+      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
+      expect(payload.department?.defaultNodePools).toEqual([mockCpuDisabledNodePool.name]);
     });
 
     it("shows the order set in GPU allocation in the CPU allocation step, with pools without CPU quota disabled", async () => {
@@ -1381,7 +1513,7 @@ describe("DepartmentEditFormV3", () => {
         alwaysShow: true,
       });
       expect(cpuStub(wrapper).props()).toMatchObject({
-        departmentId: twoPoolDepartment.id,
+        orgUnitId: twoPoolDepartment.id,
         nodePoolId: mockCpuEnabledNodePool.id,
         nodePoolName: mockCpuEnabledNodePool.name,
         resources: twoPoolDepartment.resources,
@@ -1454,7 +1586,7 @@ describe("DepartmentEditFormV3", () => {
       return { promise, resolve };
     };
 
-    it("keeps the later CPU values when an earlier reload answers last, and sends them with the next update", async () => {
+    it("keeps the later CPU values when an earlier reload answers last", async () => {
       const wrapper = await mountAtStep(EStepNames.CPUQuota, { isNewDepartment: false });
       const first = pendingDepartment();
       const second = pendingDepartment();
@@ -1468,13 +1600,6 @@ describe("DepartmentEditFormV3", () => {
       await flushPromises();
 
       expect(cpuStub(wrapper).props("resources")).toEqual([expect.objectContaining({ cpu: { deserved: 4000 } })]);
-      await clickStep(wrapper, EStepNames.ScopeName);
-      wrapper.findComponent(ScopeNameStep).vm.$emit("update:description", "changed");
-      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
-      await flushPromises();
-
-      const [payload] = wrapper.emitted("on-save")?.[0] as [ISaveOrgUnitPayload<Department>];
-      expect(payload.department?.resources[0]).toMatchObject({ cpu: { deserved: 4000 } });
     });
 
     it("ignores a reload that answers after the form moved to another department", async () => {
@@ -1523,25 +1648,13 @@ describe("DepartmentEditFormV3", () => {
       });
     });
 
-    it("blocks the CPU save when the GPU maximum saved in the GPU step fails to load, until a retry loads it", async () => {
+    it("blocks the CPU save when the GPU maximum saved in the GPU step fails to load", async () => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, { isNewDepartment: false });
       wrapper.findComponent(GpuAllocationStepStub).vm.$emit("saved");
       vi.mocked(orgUnitService.getDepartment).mockRejectedValueOnce(new Error("Unavailable"));
 
       await clickStep(wrapper, EStepNames.CPUQuota);
       expect(cpuStub(wrapper).props()).toMatchObject({ resourcesPending: false, resourcesLoadFailed: true });
-
-      const callsBeforeRetry = vi.mocked(orgUnitService.getDepartment).mock.calls.length;
-      vi.mocked(orgUnitService.getDepartment).mockResolvedValueOnce(withResource({ gpu: { deserved: 0, limit: 0 } }));
-      cpuStub(wrapper).vm.$emit("retry-resources");
-      await flushPromises();
-
-      expect(orgUnitService.getDepartment).toHaveBeenCalledTimes(callsBeforeRetry + 1);
-      expect(cpuStub(wrapper).props()).toMatchObject({
-        resourcesPending: false,
-        resourcesLoadFailed: false,
-        resources: [expect.objectContaining({ gpu: { deserved: 0, limit: 0 } })],
-      });
     });
 
     it("asks before leaving the step with unsaved CPU values, and saves them first", async () => {

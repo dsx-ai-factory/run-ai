@@ -11,11 +11,11 @@ import (
 	"k8s.io/utils/ptr"
 )
 
+// GPUSharing is left unset on purpose: KAI derives it from the global GpuSharingMode.
 func convertAdmissionConfig() *kaiadmission.Admission {
 	return &kaiadmission.Admission{
 		Service:                            &kaicommon.Service{},
 		ServiceName:                        ptr.To("engine-admission"),
-		GPUSharing:                         ptr.To(true),
 		QueueLabelSelector:                 ptr.To(true),
 		ValidatingWebhookConfigurationName: ptr.To("validating-engine-admission"),
 		MutatingWebhookConfigurationName:   ptr.To("mutating-engine-admission"),

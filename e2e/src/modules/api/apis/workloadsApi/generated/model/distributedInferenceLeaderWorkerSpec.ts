@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { Annotation } from './annotation';
 import { DistributedInferenceLeaderWorkerSpecCompute } from './distributedInferenceLeaderWorkerSpecCompute';
 import { DistributedInferenceLeaderWorkerSpecSecurity } from './distributedInferenceLeaderWorkerSpecSecurity';
@@ -25,6 +26,7 @@ import { Probes } from './probes';
 import { Toleration } from './toleration';
 
 export class DistributedInferenceLeaderWorkerSpec {
+    'accelerator'?: AcceleratorSelection | null;
     /**
     * Set of annotations to populate into the container running the workload.
     */
@@ -46,6 +48,10 @@ export class DistributedInferenceLeaderWorkerSpec {
     * Set of environment variables to populate into the container running the workload.
     */
     'environmentVariables'?: Array<EnvironmentVariable> | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -81,6 +87,11 @@ export class DistributedInferenceLeaderWorkerSpec {
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
+        },
+        {
             "name": "annotations",
             "baseName": "annotations",
             "type": "Array<Annotation>"
@@ -109,6 +120,11 @@ export class DistributedInferenceLeaderWorkerSpec {
             "name": "environmentVariables",
             "baseName": "environmentVariables",
             "type": "Array<EnvironmentVariable>"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",
