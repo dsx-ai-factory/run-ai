@@ -24,14 +24,12 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
-	cluster_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	org_unit_service_client_mock "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
-	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 	settingPkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
 	settingPkgMocks "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting/mocks"
@@ -49,11 +47,6 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 
 	BeforeAll(func() {
 		clusterId = uuid.New().String()
-		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
-	})
-
-	AfterAll(func() {
-		Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
 	})
 
 	useTenantSettings := func(cpuQuota, adjustableWeights bool) {
@@ -113,7 +106,10 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 
 	createNodepool := func(onCluster string) api.Nodepool {
 		suffix := fmt.Sprintf("-capabilities-%d", len(createdNodepools))
-		response, err := nodepoolService.CreateNodepool(ctx, *nodepoolCreateFields(onCluster, suffix, nil))
+		// These transitions start from a legacy pool with limits enabled.
+		fields := nodepoolCreateFields(onCluster, suffix, nil)
+		fields.SchedulingCapabilities.Limits = ptr.To(true)
+		response, err := nodepoolService.CreateNodepool(ctx, *fields)
 		Expect(err).To(BeNil())
 		Expect(response.Code).To(Equal(http.StatusCreated))
 		np := response.Body.(api.Nodepool)
@@ -191,10 +187,9 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(stored.AdjustableWeights).To(BeTrue())
 	})
 
-	It("falls back to the defaults on a PUT without schedulingCapabilities, keeping the weights mode", func() {
+	It("preserves all scheduling capabilities on PUT when omitted", func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
-		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, nil)
 
 		response, err := nodepoolService.UpdateNodepool(ctx, np.Id, *nodepoolUpdateFields("-capabilities-put", nil))
 		Expect(err).To(BeNil())
@@ -203,7 +198,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		stored := storedCapabilities(np.Id)
 		Expect(stored.Quota).To(BeTrue())
 		Expect(stored.Ranks).To(BeTrue())
-		Expect(stored.CpuQuota).To(BeFalse())
+		Expect(stored.CpuQuota).To(BeTrue())
 		Expect(stored.AdjustableWeights).To(BeTrue())
 	})
 
@@ -659,39 +654,5 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Ranks: ptr.To(false)}).Code).To(Equal(http.StatusOK))
 		Expect(patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Ranks: ptr.To(true)}).Code).To(Equal(http.StatusOK))
 		Expect(storedCapabilities(np.Id).Ranks).To(BeTrue())
-	})
-
-	Context("while editing capabilities is turned off", func() {
-		BeforeEach(func() {
-			Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: false})).To(Succeed())
-		})
-
-		AfterEach(func() {
-			Expect(runai_config.Set(&cluster_config.EditableNodepoolCapabilities{Enabled: true})).To(Succeed())
-		})
-
-		It("ignores the flags in a PATCH", func() {
-			np := createNodepool(clusterId)
-
-			response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{Ranks: ptr.To(false)})
-			Expect(response.Code).To(Equal(http.StatusOK))
-			Expect(storedCapabilities(np.Id).Ranks).To(BeTrue())
-		})
-
-		It("ignores the flags in a PUT and takes cpuQuota and weights from the tenant settings", func() {
-			np := createNodepool(clusterId)
-			useTenantSettings(true, true)
-
-			fields := nodepoolUpdateFields(fmt.Sprintf("-capabilities-gated-%d", len(createdNodepools)), nil)
-			fields.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false), AdjustableWeights: ptr.To(false)}
-			response, err := nodepoolService.UpdateNodepool(ctx, np.Id, *fields)
-			Expect(err).To(BeNil())
-			Expect(response.Code).To(Equal(http.StatusOK))
-
-			stored := storedCapabilities(np.Id)
-			Expect(stored.CpuQuota).To(BeTrue())
-			Expect(stored.AdjustableWeights).To(BeTrue())
-			orgClient.AssertNotCalled(GinkgoT(), "NodePoolResetResources", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-		})
 	})
 })

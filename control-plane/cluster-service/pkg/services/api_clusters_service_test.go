@@ -343,9 +343,10 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 					System:  &myTrue,
 				})
 				newCtx = addAuditToCtx(newCtx)
-
+				newCtx = context.WithValue(newCtx, runaictx.CfSubjectID, "operator")
 				cluster1Name := clusterNameGenerator.Generate(testSuite)
-				clustersSvcExpectCreate(cluster1Name, "cluster-1", "", createdTenantId)
+				clusterID := clustersSvcExpectCreate(cluster1Name, "cluster-1", "", createdTenantId)
+				clustersSvcExpectDefaultNodepool(clusterID, createdTenantId)
 
 				cluster := createClusterWithTenantId(newCtx, clustersApiService, cluster1Name, "cluster-1", "", createdTenantId)
 				Expect(cluster.Name).To(Equal(cluster1Name))
@@ -362,6 +363,43 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 				})
 				Expect(cluster.Code).To(Equal(http.StatusConflict))
 				mocks.clusterAccessControlCreator.AssertNotCalled(GinkgoT(), "CreateAccessControl", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+			})
+
+			It("rejects invalid default pool capabilities before creating the cluster", func() {
+				req := api.ClusterCreationRequest{Name: clusterNameGenerator.Generate(testSuite), Domain: "cluster-1", TenantId: tenantId}
+				req.DefaultNodepoolConfig.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{
+					Quota: ptr.To(false), CpuQuota: ptr.To(true),
+				}
+
+				resp, err := clustersApiService.CreateCluster(ctx, req)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(resp.Code).To(Equal(http.StatusBadRequest))
+				mocks.clusterDao.AssertNotCalled(GinkgoT(), "CreateCluster", mock.Anything, mock.Anything)
+			})
+
+			It("returns the committed cluster ID even when default pool initialization fails", func() {
+				name := clusterNameGenerator.Generate(testSuite)
+				id := clustersSvcExpectCreate(name, "cluster-1", "", tenantId)
+				mocks.nodepoolDao.On("CreateNodepool", mock.Anything, mock.Anything).
+					Return(models.Nodepool{}, errors.New("pool unavailable")).Once()
+
+				cluster := createCluster(ctx, clustersApiService, name, "cluster-1", "")
+				Expect(cluster.Uuid).To(Equal(id.String()))
+				mocks.orgUnitClient.AssertNotCalled(GinkgoT(), "DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything)
+			})
+
+			It("applies explicit scheduling settings to the default pool", func() {
+				name := clusterNameGenerator.Generate("proportional-default")
+				id := clustersSvcExpectCreate(name, "cluster-1", "", tenantId)
+				pool := clustersSvcExpectDefaultNodepool(id, tenantId)
+				req := api.ClusterCreationRequest{Name: name, Domain: "cluster-1", TenantId: tenantId}
+				req.DefaultNodepoolConfig.SchedulingCapabilities = api.SchedulingCapabilitiesNullable{
+					Quota: ptr.To(false), Ranks: ptr.To(false), AdjustableWeights: ptr.To(true), Limits: ptr.To(true),
+				}
+				response, err := clustersApiService.CreateCluster(ctx, req)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Code).To(Equal(http.StatusCreated))
+				Expect(pool.GetSchedulingCapabilities()).To(Equal(api.SchedulingCapabilities{AdjustableWeights: true, Limits: true}))
 			})
 
 			It("CreateCluster - validate default nodepool is created as expected with default values", func() {

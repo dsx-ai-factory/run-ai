@@ -31,8 +31,7 @@ const maxBlockingOrgUnitsInMessage = 10
 func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUnits(ctx context.Context,
 	before, after models.Nodepool,
 ) ([]string, *api.Error) {
-	// with the flag off a PUT can still change cpuQuota and weights from the tenant settings, unchecked as before
-	if !isEditableNodepoolCapabilitiesOn() || !schedulingCapabilitiesChanged(before, after) {
+	if !schedulingCapabilitiesChanged(before, after) {
 		return nil, nil
 	}
 

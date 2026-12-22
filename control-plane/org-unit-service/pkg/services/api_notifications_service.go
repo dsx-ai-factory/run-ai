@@ -163,7 +163,15 @@ func (s *NotificationsApiService) ClusterDeleted(ctx context.Context, clusterUui
 }
 
 func (s *NotificationsApiService) createDefaultDepartment(ctx context.Context, clusterId uuid.UUID, tenantId *string, nodePool api.NodePool) error {
-	defaultResources := createDefaultNodePoolResources(nodePool.Name, getNodepoolId(nodePool))
+	poolID := getNodepoolId(nodePool)
+	pool, err := s.clustersClient.GetNodepoolMinimal(ctx, poolID)
+	if err != nil {
+		return fmt.Errorf("get default pool %s: %w", poolID, err)
+	}
+	if pool == nil || pool.SchedulingCapabilities == nil {
+		return fmt.Errorf("missing scheduling capabilities for default pool %s", poolID)
+	}
+	defaultResources := GetDepartmentResourcesToAdd(models.OrgUnitData{}, true, poolID, nodePool.Name, pool.SchedulingCapabilities)
 	createdTime := time.Now()
 	department := models.Department{
 		IntBaseModel: models.IntBaseModel{
@@ -175,7 +183,19 @@ func (s *NotificationsApiService) createDefaultDepartment(ctx context.Context, c
 		Name:        DefaultDepartmentName,
 		OrgUnitData: models.OrgUnitData{Resources: []models.Resources{*defaultResources}},
 	}
-	_, err := dao.CreateDepartment(ctx, &department)
+	_, err = dao.CreateDepartment(ctx, &department)
+	if err != nil {
+		// A repeated notification may follow a committed create whose reply
+		// was lost. Never reset resources that an administrator has edited.
+		existing, lookupErr := dao.GetDefaultDepartment(ctx, *tenantId, clusterId, nil)
+		if lookupErr == nil && existing != nil {
+			for _, resource := range existing.OrgUnitData.Resources {
+				if resource.NodePoolId == poolID {
+					return nil
+				}
+			}
+		}
+	}
 	return err
 }
 

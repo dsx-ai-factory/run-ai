@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/utils/ptr"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
@@ -189,7 +190,7 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	if err := setSchedulingConfigurationFieldsOnCreate(ctx, &nodepoolModel, fields, capChecker); err != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on create", err)), nil
 	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
 
 	nodepoolSetDefaults(&nodepoolModel)
 
@@ -714,8 +715,7 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 		CpuPlacementStrategy:       "",
 		MinGuaranteedRuntime:       nil,
 	}
-	// the default nodepool keeps the defaults: org-unit-service gives its default department unlimited quota
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, api.SchedulingCapabilitiesNullable{})
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, clusterNotification.SchedulingCapabilities)
 	nodepoolSetDefaults(&nodepoolModel)
 
 	nodepoolModel.ClusterId = uuid.MustParse(clusterNotification.Id)
@@ -728,9 +728,20 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepoolModel.Name, nodepoolModel.ClusterId), dbErr)), nil
 	}
 
-	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprintf("%d", nodepoolModel.ID))
+	// The cluster and pool are committed. Retry only the idempotent notification
+	// if org-unit-service is temporarily unavailable.
+	var notifyErr error
+	backoff := wait.Backoff{Steps: 6, Duration: 200 * time.Millisecond, Factor: 2, Jitter: 0.1}
+	retryErr := wait.ExponentialBackoffWithContext(ctx, backoff, func(ctx context.Context) (bool, error) {
+		notifyErr = s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID))
+		return notifyErr == nil, nil
+	})
+	if retryErr != nil {
+		notifyErr = errors.Join(notifyErr, retryErr)
+	}
 	if notifyErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org unit sevice on default nodepool creation of cluster %s. error: %v", nodepoolModel.ClusterId, notifyErr)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to initialize the default department for cluster %s: %v", nodepoolModel.ClusterId, notifyErr)
+		return NewErrorResponse(api.NewError(http.StatusServiceUnavailable, "Cluster and default node pool created, but default department initialization failed", notifyErr)), nil
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Create default nodepool for cluster %s request completed successfuly", clusterNotification.Name)
@@ -771,11 +782,7 @@ func (s *NodePoolsApiService) mapUpdateFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnUpdate(ctx, result, updateFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
-	capabilities := updateFields.SchedulingCapabilities
-	if capabilities.AdjustableWeights == nil {
-		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
-	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, capabilities)
+	applySchedulingCapabilities(result, updateFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
@@ -811,7 +818,7 @@ func (s *NodePoolsApiService) mapPatchFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnPatch(ctx, result, patchFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, err.Error(), err)
 	}
-	setSchedulingCapabilitiesOnPatch(result, patchFields.SchedulingCapabilities)
+	applySchedulingCapabilities(result, patchFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, patchFields.NetworkTopologyId)
 	if ntErr != nil {

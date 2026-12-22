@@ -316,6 +316,9 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
+	if err := validateSchedulingCapabilities(ClusterCreationRequest.DefaultNodepoolConfig.SchedulingCapabilities); err != nil {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, err.Error(), nil)), nil
+	}
 
 	cluster := s.clusterApiToDao(ClusterCreationRequest)
 	cluster.TenantId = tenantId
@@ -333,12 +336,17 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Created cluster <%s> in tenant <%d>", res.Uuid, res.TenantId)
 	audit.AuditFromCtx(ctx).WithEntityName(cluster.Name).WithEntityType("cluster").WithEntityId(cluster.ID.String())
-	s.nodepoolsApiService.ClusterNotification(ctx, api.ClusterNotification{
+	notification, notifyErr := s.nodepoolsApiService.ClusterNotification(ctx, api.ClusterNotification{
 		Operation:              api.NOTIFICATIONOPERATION_CREATE,
 		Id:                     cluster.ID.String(),
 		Name:                   cluster.Name,
 		SchedulingCapabilities: ClusterCreationRequest.DefaultNodepoolConfig.SchedulingCapabilities,
 	})
+	// The cluster is already committed. Return its ID so callers do not retry
+	// cluster creation if the default pool or department needs recovery.
+	if notifyErr != nil || notification.Code >= http.StatusBadRequest {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Default node pool initialization failed for cluster %s (status %d): %v", cluster.ID, notification.Code, notifyErr)
+	}
 
 	return api.Response(http.StatusCreated, res), nil
 }

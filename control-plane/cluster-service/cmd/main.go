@@ -161,6 +161,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
 	if serviceConfig.UseMocks {
 		idmClient = mocks.NewIdmClient()
+		orgUnitClient = mocks.OrgUnitClient{IOrgUnitClient: orgUnitClient}
 		tenantSettingsClient = mocks.NewTenantSettingsClient()
 		tmClient = mocks.NewTenantsManagerClient()
 	}
@@ -201,7 +202,7 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	postUpdateHandler := status_post_update_handlers.NewCompositeHandler(clusterDeleter)
 	clustersApiConfigService := services.NewClusterConfigApiService(postUpdateHandler, clusterDao, clusterConfigDao)
 	networkTopologiesService := services.NewNetworkTopologiesApiService(networkTopologyDao)
-	settingsApiService := services.NewSettingsService(orgUnitClient, nodepoolDao)
+	settingsApiService := services.NewSettingsService(orgUnitClient, nodepoolDao, authorizationClient)
 
 	clusterCleaner := cleaners.NewClusterCleaner(clusterDao, clusterDeleter,
 		serviceConfig.MaxWaitForClusterGracefulDelete,

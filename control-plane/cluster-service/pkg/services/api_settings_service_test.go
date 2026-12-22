@@ -43,7 +43,7 @@ var _ = Describe("ClusterSettingsService", func() {
 
 		orgUnitClient := org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		nodepoolDao := dao_mocks.NewNodepoolDao(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClient, nodepoolDao)
+		testSubject = services.NewSettingsService(orgUnitClient, nodepoolDao, nil)
 	})
 
 	Describe("GetClusterSettings", func() {
@@ -222,7 +222,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 
 		orgUnitClientMock = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		nodepoolDao = dao_mocks.NewNodepoolDao(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao)
+		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao, nil)
 	})
 
 	Describe("GetNodePoolSettings", func() {
@@ -378,6 +378,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 				string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA), true, expectedValue).
 				Return(fmt.Errorf("db write error"))
 
+			nodepoolDao.On("GetNodepoolsForTenants", mock.Anything, []string{settingsTestTenantId}, mock.Anything).Return(nil, nil).Once()
 			response, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, updateRequest, "")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
@@ -429,7 +430,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should NOT trigger org-unit when disabling projectManualOverQuota", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA), true, settings.ProjectManualOverQuota{Enabled: false}).Return(nil)
-			expectPropagation(999999, dao.WeightsSystemSettingFlag, false)
+			nodepoolDao.On("GetNodepoolsForTenants", mock.Anything, []string{settingsTestTenantId}, mock.Anything).Return(nil, nil).Once()
 
 			resp, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA,
 				api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(false)}, "")
