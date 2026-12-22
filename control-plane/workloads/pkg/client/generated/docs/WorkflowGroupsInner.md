@@ -5,6 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **DependsOn** | Pointer to **[]string** | The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn&#39;t start. | [optional] 
+**GroupPort** | Pointer to **NullableInt32** | The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group&#39;s other tasks when one of them asks to be rescheduled. It must be a port that the group&#39;s tasks don&#39;t use. The default is 9900. | [optional] [default to 9900]
 **Leader** | Pointer to **NullableString** | The name of the group&#39;s lead task. When the leader ends, the group ends with the leader&#39;s result, and the group&#39;s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed. | [optional] 
 **Name** | Pointer to **NullableString** | The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory) | [optional] 
 **NodePools** | Pointer to **[]string** | A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available. | [optional] 
@@ -65,6 +66,41 @@ HasDependsOn returns a boolean if a field has been set.
 `func (o *WorkflowGroupsInner) UnsetDependsOn()`
 
 UnsetDependsOn ensures that no value is present for DependsOn, not even an explicit nil
+### GetGroupPort
+
+`func (o *WorkflowGroupsInner) GetGroupPort() int32`
+
+GetGroupPort returns the GroupPort field if non-nil, zero value otherwise.
+
+### GetGroupPortOk
+
+`func (o *WorkflowGroupsInner) GetGroupPortOk() (*int32, bool)`
+
+GetGroupPortOk returns a tuple with the GroupPort field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetGroupPort
+
+`func (o *WorkflowGroupsInner) SetGroupPort(v int32)`
+
+SetGroupPort sets GroupPort field to given value.
+
+### HasGroupPort
+
+`func (o *WorkflowGroupsInner) HasGroupPort() bool`
+
+HasGroupPort returns a boolean if a field has been set.
+
+### SetGroupPortNil
+
+`func (o *WorkflowGroupsInner) SetGroupPortNil(b bool)`
+
+ SetGroupPortNil sets the value for GroupPort to be an explicit nil
+
+### UnsetGroupPort
+`func (o *WorkflowGroupsInner) UnsetGroupPort()`
+
+UnsetGroupPort ensures that no value is present for GroupPort, not even an explicit nil
 ### GetLeader
 
 `func (o *WorkflowGroupsInner) GetLeader() string`

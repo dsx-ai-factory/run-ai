@@ -13719,6 +13719,15 @@ components:
       example:
         - prepare
       nullable: true
+    GroupPort:
+      description: The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 65535
+      default: 9900
+      example: 9900
+      nullable: true
     GroupLeader:
       description: The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
       type: string
@@ -13727,14 +13736,6 @@ components:
       example: train
       nullable: true
       pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
-    SynchronizedStartPort:
-      description: The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
-      type: integer
-      format: int32
-      minimum: 1
-      maximum: 65535
-      example: 9900
-      nullable: true
     SynchronizedStartTimeout:
       description: How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
       type: integer
@@ -13743,7 +13744,7 @@ components:
       example: 600
       nullable: true
     SynchronizedStart:
-      description: Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+      description: Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group's groupPort.
       properties:
         enabled:
           description: Turns on the synchronized start for the group. The default is false.
@@ -13751,8 +13752,6 @@ components:
           default: false
           example: true
           nullable: true
-        port:
-          $ref: '#/components/schemas/SynchronizedStartPort'
         timeoutSeconds:
           $ref: '#/components/schemas/SynchronizedStartTimeout'
       nullable: true
@@ -13761,6 +13760,8 @@ components:
       properties:
         dependsOn:
           $ref: '#/components/schemas/GroupDependsOn'
+        groupPort:
+          $ref: '#/components/schemas/GroupPort'
         leader:
           $ref: '#/components/schemas/GroupLeader'
         name:

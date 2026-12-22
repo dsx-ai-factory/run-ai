@@ -55492,6 +55492,19 @@ components:
       maxItems: 1000
       nullable: true
       type: array
+    GroupPort:
+      default: 9900
+      description: "The port on which the tasks of the group reach each other, to\
+        \ start their commands at the same moment (synchronizedStart), and, in a group\
+        \ without a leader, to stop the group's other tasks when one of them asks\
+        \ to be rescheduled. It must be a port that the group's tasks don't use. The\
+        \ default is 9900."
+      example: 9900
+      format: int32
+      maximum: 65535
+      minimum: 1
+      nullable: true
+      type: integer
     GroupLeader:
       description: "The name of the group's lead task. When the leader ends, the group\
         \ ends with the leader's result, and the group's other tasks are stopped.\
@@ -55503,16 +55516,6 @@ components:
       nullable: true
       pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
-    SynchronizedStartPort:
-      description: The port that the tasks of the group use to reach each other before
-        they start. It must be a port that the group's tasks don't use. (mandatory
-        when enabled)
-      example: 9900
-      format: int32
-      maximum: 65535
-      minimum: 1
-      nullable: true
-      type: integer
     SynchronizedStartTimeout:
       description: "How long, in seconds, each task waits for the group's other tasks.\
         \ (mandatory when enabled)"
@@ -55523,9 +55526,9 @@ components:
       type: integer
     SynchronizedStart:
       description: "Makes all the tasks of the group start their commands at the same\
-        \ moment, once all of them are ready."
+        \ moment, once all of them are ready. The tasks reach each other on the group's\
+        \ groupPort."
       example:
-        port: 9900
         timeoutSeconds: 600
         enabled: true
       nullable: true
@@ -55537,16 +55540,6 @@ components:
           example: true
           nullable: true
           type: boolean
-        port:
-          description: The port that the tasks of the group use to reach each other
-            before they start. It must be a port that the group's tasks don't use.
-            (mandatory when enabled)
-          example: 9900
-          format: int32
-          maximum: 65535
-          minimum: 1
-          nullable: true
-          type: integer
         timeoutSeconds:
           description: "How long, in seconds, each task waits for the group's other\
             \ tasks. (mandatory when enabled)"
@@ -55568,6 +55561,19 @@ components:
           maxItems: 1000
           nullable: true
           type: array
+        groupPort:
+          default: 9900
+          description: "The port on which the tasks of the group reach each other,\
+            \ to start their commands at the same moment (synchronizedStart), and,\
+            \ in a group without a leader, to stop the group's other tasks when one\
+            \ of them asks to be rescheduled. It must be a port that the group's tasks\
+            \ don't use. The default is 9900."
+          example: 9900
+          format: int32
+          maximum: 65535
+          minimum: 1
+          nullable: true
+          type: integer
         leader:
           description: "The name of the group's lead task. When the leader ends, the\
             \ group ends with the leader's result, and the group's other tasks are\
@@ -57104,13 +57110,13 @@ components:
           cpuCoreRequest: 0.5
         groups:
         - synchronizedStart:
-            port: 9900
             timeoutSeconds: 600
             enabled: true
           leader: train
           dependsOn:
           - prepare
           name: hil
+          groupPort: 9900
           nodePools:
           - my-node-pool-a
           - my-node-pool-b
@@ -59061,13 +59067,13 @@ components:
                 to: 7
               limit: 3
         - synchronizedStart:
-            port: 9900
             timeoutSeconds: 600
             enabled: true
           leader: train
           dependsOn:
           - prepare
           name: hil
+          groupPort: 9900
           nodePools:
           - my-node-pool-a
           - my-node-pool-b
@@ -62432,13 +62438,13 @@ components:
             cpuCoreRequest: 0.5
           groups:
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -64389,13 +64395,13 @@ components:
                   to: 7
                 limit: 3
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -67759,13 +67765,13 @@ components:
             cpuCoreRequest: 0.5
           groups:
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -69716,13 +69722,13 @@ components:
                   to: 7
                 limit: 3
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -155030,13 +155036,13 @@ components:
         type: object
       example:
         synchronizedStart:
-          port: 9900
           timeoutSeconds: 600
           enabled: true
         leader: train
         dependsOn:
         - prepare
         name: hil
+        groupPort: 9900
         nodePools:
         - my-node-pool-a
         - my-node-pool-b
