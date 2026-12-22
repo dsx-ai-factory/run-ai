@@ -782,16 +782,16 @@ func (_c *ServiceAccountsAPI_GetServiceAccountsExecute_Call) RunAndReturn(run fu
 }
 
 // MintInstallerBootstrapToken provides a mock function for the type ServiceAccountsAPI
-func (_mock *ServiceAccountsAPI) MintInstallerBootstrapToken(ctx context.Context) openapi.ApiMintInstallerBootstrapTokenRequest {
-	ret := _mock.Called(ctx)
+func (_mock *ServiceAccountsAPI) MintInstallerBootstrapToken(ctx context.Context, clusterId string) openapi.ApiMintInstallerBootstrapTokenRequest {
+	ret := _mock.Called(ctx, clusterId)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MintInstallerBootstrapToken")
 	}
 
 	var r0 openapi.ApiMintInstallerBootstrapTokenRequest
-	if returnFunc, ok := ret.Get(0).(func(context.Context) openapi.ApiMintInstallerBootstrapTokenRequest); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) openapi.ApiMintInstallerBootstrapTokenRequest); ok {
+		r0 = returnFunc(ctx, clusterId)
 	} else {
 		r0 = ret.Get(0).(openapi.ApiMintInstallerBootstrapTokenRequest)
 	}
@@ -805,18 +805,24 @@ type ServiceAccountsAPI_MintInstallerBootstrapToken_Call struct {
 
 // MintInstallerBootstrapToken is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *ServiceAccountsAPI_Expecter) MintInstallerBootstrapToken(ctx any) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
-	return &ServiceAccountsAPI_MintInstallerBootstrapToken_Call{Call: _e.mock.On("MintInstallerBootstrapToken", ctx)}
+//   - clusterId string
+func (_e *ServiceAccountsAPI_Expecter) MintInstallerBootstrapToken(ctx any, clusterId any) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
+	return &ServiceAccountsAPI_MintInstallerBootstrapToken_Call{Call: _e.mock.On("MintInstallerBootstrapToken", ctx, clusterId)}
 }
 
-func (_c *ServiceAccountsAPI_MintInstallerBootstrapToken_Call) Run(run func(ctx context.Context)) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
+func (_c *ServiceAccountsAPI_MintInstallerBootstrapToken_Call) Run(run func(ctx context.Context, clusterId string)) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -827,7 +833,7 @@ func (_c *ServiceAccountsAPI_MintInstallerBootstrapToken_Call) Return(apiMintIns
 	return _c
 }
 
-func (_c *ServiceAccountsAPI_MintInstallerBootstrapToken_Call) RunAndReturn(run func(ctx context.Context) openapi.ApiMintInstallerBootstrapTokenRequest) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
+func (_c *ServiceAccountsAPI_MintInstallerBootstrapToken_Call) RunAndReturn(run func(ctx context.Context, clusterId string) openapi.ApiMintInstallerBootstrapTokenRequest) *ServiceAccountsAPI_MintInstallerBootstrapToken_Call {
 	_c.Call.Return(run)
 	return _c
 }

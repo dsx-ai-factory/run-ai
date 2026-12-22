@@ -113,7 +113,7 @@ paths:
   /api/v1/service-accounts/installer:
     x-internal: true
     $ref: './resources/service_accounts/installer.yaml'
-  /internal/installer-bootstrap:
+  /internal/clusters/{clusterId}/installer-bootstrap:
     x-internal: true
     $ref: './resources/service_accounts/installerBootstrap.yaml'
   /api/v1/service-accounts/{serviceAccountId}:

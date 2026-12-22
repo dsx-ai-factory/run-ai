@@ -5084,9 +5084,9 @@ export const ServiceAccountsApiAxiosParamCreator = function (configuration?: Con
             };
         },
         /**
-         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create, the same permission cluster-service enforces on the install-info call that triggers this. The authorization middleware also puts the caller\'s permitted scopes in the request context, which the cross-tenant (tenantId) path requires. 
+         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create on the given cluster, the same permission cluster-service enforces on the install-info call that triggers this. 
          * @summary Mint a short-lived bootstrap JWT for the installer service account.
-         * @param {string} clusterId The id of the cluster
+         * @param {string} clusterId The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} [tenantId] If exists will return the relevant resource for the tenant ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5094,7 +5094,8 @@ export const ServiceAccountsApiAxiosParamCreator = function (configuration?: Con
         mintInstallerBootstrapToken: async (clusterId: string, tenantId?: string, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'clusterId' is not null or undefined
             assertParamExists('mintInstallerBootstrapToken', 'clusterId', clusterId)
-            const localVarPath = `/internal/installer-bootstrap`;
+            const localVarPath = `/internal/clusters/{clusterId}/installer-bootstrap`
+                .replace(`{${"clusterId"}}`, encodeURIComponent(String(clusterId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -5112,10 +5113,6 @@ export const ServiceAccountsApiAxiosParamCreator = function (configuration?: Con
 
             if (tenantId !== undefined) {
                 localVarQueryParameter['tenantId'] = tenantId;
-            }
-
-            if (clusterId !== undefined) {
-                localVarQueryParameter['clusterId'] = clusterId;
             }
 
 
@@ -5285,9 +5282,9 @@ export const ServiceAccountsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create, the same permission cluster-service enforces on the install-info call that triggers this. The authorization middleware also puts the caller\'s permitted scopes in the request context, which the cross-tenant (tenantId) path requires. 
+         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create on the given cluster, the same permission cluster-service enforces on the install-info call that triggers this. 
          * @summary Mint a short-lived bootstrap JWT for the installer service account.
-         * @param {string} clusterId The id of the cluster
+         * @param {string} clusterId The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} [tenantId] If exists will return the relevant resource for the tenant ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5389,9 +5386,9 @@ export const ServiceAccountsApiFactory = function (configuration?: Configuration
             return localVarFp.getServiceAccounts(options).then((request) => request(axios, basePath));
         },
         /**
-         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create, the same permission cluster-service enforces on the install-info call that triggers this. The authorization middleware also puts the caller\'s permitted scopes in the request context, which the cross-tenant (tenantId) path requires. 
+         * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create on the given cluster, the same permission cluster-service enforces on the install-info call that triggers this. 
          * @summary Mint a short-lived bootstrap JWT for the installer service account.
-         * @param {string} clusterId The id of the cluster
+         * @param {string} clusterId The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} [tenantId] If exists will return the relevant resource for the tenant ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -5502,9 +5499,9 @@ export class ServiceAccountsApi extends BaseAPI {
     }
 
     /**
-     * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create, the same permission cluster-service enforces on the install-info call that triggers this. The authorization middleware also puts the caller\'s permitted scopes in the request context, which the cross-tenant (tenantId) path requires. 
+     * Returns a 2-hour Keycloak access token for the cluster\'s dedicated per-cluster installer service account, scoped to the given cluster. Called by cluster-service when generating the cluster install command. The token is passed to the Helm hook as --set controlPlane.bootstrapToken=<token> and used directly as a Bearer token to call GET /clusters/{uuid}/control-plane-config — the installer client secret never leaves the server.  The per-cluster installer client is resolved (and, if needed, self-healed by creating it) internally, so callers only need to say which cluster the token is for.  Authorized as cluster:create on the given cluster, the same permission cluster-service enforces on the install-info call that triggers this. 
      * @summary Mint a short-lived bootstrap JWT for the installer service account.
-     * @param {string} clusterId The id of the cluster
+     * @param {string} clusterId The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} [tenantId] If exists will return the relevant resource for the tenant ID
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

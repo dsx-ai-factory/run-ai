@@ -13,21 +13,20 @@ post:
     self-healed by creating it) internally, so callers only need to say
     which cluster the token is for.
 
-    Authorized as cluster:create, the same permission cluster-service enforces
-    on the install-info call that triggers this. The authorization middleware
-    also puts the caller's permitted scopes in the request context, which the
-    cross-tenant (tenantId) path requires.
+    Authorized as cluster:create on the given cluster, the same permission
+    cluster-service enforces on the install-info call that triggers this.
   x-service: identity-manager
   x-test-coverage: not-applicable
   operationId: mint_installer_bootstrap_token
   x-authorize:
     resource-type: cluster
     action: create
+    resource-id: clusterId
   tags:
     - Service Accounts
   parameters:
+    - $ref: "../../../../../infra/openapi/docs/parameters/path/ClusterId.yaml"
     - $ref: "../../../../../infra/openapi/docs/parameters/query/optional/TenantId.yaml"
-    - $ref: "../../../../../infra/openapi/docs/parameters/query/mandatory/ClusterIdRequired.yaml"
   responses:
     '200':
       description: Bootstrap token minted successfully.

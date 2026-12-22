@@ -15655,7 +15655,7 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
-  /internal/installer-bootstrap:
+  '/internal/clusters/{clusterId}/installer-bootstrap':
     x-internal: true
     post:
       summary: Mint a short-lived bootstrap JWT for the installer service account.
@@ -15683,27 +15683,21 @@ paths:
         which cluster the token is for.
 
 
-        Authorized as cluster:create, the same permission cluster-service
-        enforces
+        Authorized as cluster:create on the given cluster, the same permission
 
-        on the install-info call that triggers this. The authorization
-        middleware
-
-        also puts the caller's permitted scopes in the request context, which
-        the
-
-        cross-tenant (tenantId) path requires.
+        cluster-service enforces on the install-info call that triggers this.
       x-service: identity-manager
       x-test-coverage: not-applicable
       operationId: mint_installer_bootstrap_token
       x-authorize:
         resource-type: cluster
         action: create
+        resource-id: clusterId
       tags:
         - Service Accounts
       parameters:
+        - $ref: '#/components/parameters/ClusterId3'
         - $ref: '#/components/parameters/TenantId'
-        - $ref: '#/components/parameters/ClusterIdRequired'
       responses:
         '200':
           description: Bootstrap token minted successfully.
@@ -17206,7 +17200,7 @@ paths:
       tags:
         - Pods
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
         - $ref: '#/components/parameters/NodeName1'
       requestBody:
         description: The data to update for all pods on this node
@@ -22385,7 +22379,7 @@ paths:
       tags:
         - Workloads
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
       requestBody:
         content:
           application/json:
@@ -22419,7 +22413,7 @@ paths:
       tags:
         - Workloads
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
       requestBody:
         content:
           application/json:
@@ -22462,7 +22456,7 @@ paths:
       tags:
         - Workloads
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
         - $ref: '#/components/parameters/ProjectName'
       requestBody:
         content:
@@ -22506,7 +22500,7 @@ paths:
       tags:
         - Workloads
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
       requestBody:
         content:
           application/json:
@@ -22544,7 +22538,7 @@ paths:
       tags:
         - Workloads
       parameters:
-        - $ref: '#/components/parameters/ClusterId3'
+        - $ref: '#/components/parameters/ClusterId4'
       requestBody:
         content:
           application/json:
@@ -65060,6 +65054,16 @@ components:
       required: true
       schema:
         type: string
+    ClusterId3:
+      name: clusterId
+      in: path
+      required: true
+      description: The Universally Unique Identifier (UUID) of the cluster.
+      schema:
+        type: string
+        format: uuid
+        minLength: 1
+        example: 9f55255e-11ed-47c7-acef-fc4054768dbc
     serviceAccountId:
       name: serviceAccountId
       in: path
@@ -65195,7 +65199,7 @@ components:
           - allocatedGPU>=2
           - 'createdAt>=2021-01-01T00:00:00Z'
       explode: false
-    ClusterId3:
+    ClusterId4:
       name: clusterId
       in: path
       required: true

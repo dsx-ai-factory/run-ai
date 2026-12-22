@@ -1989,27 +1989,28 @@
         }
       }
     },
-    "/internal/installer-bootstrap": {
+    "/internal/clusters/{clusterId}/installer-bootstrap": {
       "x-internal": true,
       "post": {
         "summary": "Mint a short-lived bootstrap JWT for the installer service account.",
-        "description": "Returns a 2-hour Keycloak access token for the cluster's dedicated\nper-cluster installer service account, scoped to the given cluster.\nCalled by cluster-service when generating the cluster install command.\nThe token is passed to the Helm hook as\n--set controlPlane.bootstrapToken=<token> and used directly as a Bearer token\nto call GET /clusters/{uuid}/control-plane-config — the installer client\nsecret never leaves the server.\n\nThe per-cluster installer client is resolved (and, if needed,\nself-healed by creating it) internally, so callers only need to say\nwhich cluster the token is for.\n\nAuthorized as cluster:create, the same permission cluster-service enforces\non the install-info call that triggers this. The authorization middleware\nalso puts the caller's permitted scopes in the request context, which the\ncross-tenant (tenantId) path requires.\n",
+        "description": "Returns a 2-hour Keycloak access token for the cluster's dedicated\nper-cluster installer service account, scoped to the given cluster.\nCalled by cluster-service when generating the cluster install command.\nThe token is passed to the Helm hook as\n--set controlPlane.bootstrapToken=<token> and used directly as a Bearer token\nto call GET /clusters/{uuid}/control-plane-config — the installer client\nsecret never leaves the server.\n\nThe per-cluster installer client is resolved (and, if needed,\nself-healed by creating it) internally, so callers only need to say\nwhich cluster the token is for.\n\nAuthorized as cluster:create on the given cluster, the same permission\ncluster-service enforces on the install-info call that triggers this.\n",
         "x-service": "identity-manager",
         "x-test-coverage": "not-applicable",
         "operationId": "mint_installer_bootstrap_token",
         "x-authorize": {
           "resource-type": "cluster",
-          "action": "create"
+          "action": "create",
+          "resource-id": "clusterId"
         },
         "tags": [
           "Service Accounts"
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/TenantId"
+            "$ref": "#/components/parameters/ClusterId"
           },
           {
-            "$ref": "#/components/parameters/ClusterIdRequired"
+            "$ref": "#/components/parameters/TenantId"
           }
         ],
         "responses": {
@@ -3896,15 +3897,16 @@
           "type": "string"
         }
       },
-      "ClusterIdRequired": {
+      "ClusterId": {
         "name": "clusterId",
-        "in": "query",
-        "description": "The id of the cluster",
+        "in": "path",
         "required": true,
+        "description": "The Universally Unique Identifier (UUID) of the cluster.",
         "schema": {
           "type": "string",
           "format": "uuid",
-          "example": "d73a738f-fab3-430a-8fa3-5241493d7128"
+          "minLength": 1,
+          "example": "9f55255e-11ed-47c7-acef-fc4054768dbc"
         }
       },
       "serviceAccountId": {

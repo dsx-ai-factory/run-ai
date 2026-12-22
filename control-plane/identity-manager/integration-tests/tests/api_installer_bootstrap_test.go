@@ -37,7 +37,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_RotatesSecretEachCall(t *tes
 	ctx := newTestContext()
 	clusterUuid := uuid.New().String()
 
-	resp1, httpResp1, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+	resp1, httpResp1, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp1.StatusCode)
 	require.NotEmpty(t, resp1.Token)
@@ -46,7 +46,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_RotatesSecretEachCall(t *tes
 	firstSecret, err := IamServices.ClientService.GetClientSecret(ctx, BaseRealmName, *installerClient.ID)
 	require.NoError(t, err)
 
-	resp2, httpResp2, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+	resp2, httpResp2, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp2.StatusCode)
 	require.NotEmpty(t, resp2.Token)
@@ -60,7 +60,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_OldSecretInvalidatedAfterMin
 	ctx := newTestContext()
 	clusterUuid := uuid.New().String()
 
-	_, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+	_, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp.StatusCode)
 
@@ -72,7 +72,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_OldSecretInvalidatedAfterMin
 	_, err = IamServices.AuthService.AuthenticateClient(ctx, BaseRealmName, *installerClient.ClientID, oldSecret)
 	require.NoError(t, err)
 
-	_, httpResp, err = OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+	_, httpResp, err = OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp.StatusCode)
 
@@ -84,7 +84,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_TokenIsUsable(t *testing.T) 
 	ctx := newTestContext()
 	clusterUuid := uuid.New().String()
 
-	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp.StatusCode)
 	require.NotEmpty(t, resp.Token)
@@ -123,7 +123,7 @@ func TestServiceAccount_MintInstallerBootstrapToken_ConcurrentMintsAllSucceed(t 
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).ClusterId(clusterUuid).Execute()
+			resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterUuid).Execute()
 			errs[idx] = err
 			if httpResp != nil {
 				statusCodes[idx] = httpResp.StatusCode
@@ -170,8 +170,8 @@ func TestServiceAccount_MintInstallerBootstrapToken_CrossTenant_ManagementCaller
 	mgmtCtx := context.WithValue(newTestContext(), runaictx.CfIsManagementTenant, "true")
 	clusterUuid := uuid.New().String()
 
-	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(mgmtCtx).
-		ClusterId(clusterUuid).TenantId(targetTenantId).Execute()
+	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(mgmtCtx, clusterUuid).
+		TenantId(targetTenantId).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, httpResp.StatusCode)
 	require.NotEmpty(t, resp.Token)
@@ -185,8 +185,8 @@ func TestServiceAccount_MintInstallerBootstrapToken_CrossTenant_NonManagementCal
 	targetRealm, targetTenantId := createTargetTenantRealm(t)
 	clusterUuid := uuid.New().String()
 
-	_, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(newTestContext()).
-		ClusterId(clusterUuid).TenantId(targetTenantId).Execute()
+	_, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(newTestContext(), clusterUuid).
+		TenantId(targetTenantId).Execute()
 	require.Error(t, err)
 	require.Equal(t, http.StatusUnauthorized, httpResp.StatusCode)
 
