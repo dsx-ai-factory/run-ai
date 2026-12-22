@@ -13,8 +13,8 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.29
 	github.com/google/uuid v1.6.0
 	github.com/lib/pq v1.12.3
-	github.com/onsi/ginkgo/v2 v2.40.0
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/ginkgo/v2 v2.40.1
+	github.com/onsi/gomega v1.47.3
 	github.com/stretchr/testify v1.12.1
 	gorm.io/gorm v1.31.2
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
