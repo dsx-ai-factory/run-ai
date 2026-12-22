@@ -79,9 +79,7 @@ Choose this mode when some departments or projects have precedence over others, 
 
 **Warning**
 
-In **Ranked** and **Proportional** node pools, no department or project has a deserved GPU quota. A non-preemptible workload requires guaranteed quota, so a non-preemptible GPU workload in these node pools remains pending. Workspaces and all inference workloads are non-preemptible by default, and training workloads are preemptible by default. To run a workload in these node pools, set it as preemptible, or select a node pool that uses **Guaranteed quota**.
-
-[Scheduler team to confirm: that a non-preemptible GPU workload never schedules in Ranked and Proportional node pools, and that a non-preemptible CPU-only workload can still be scheduled. Remove this line after confirmation.]
+In **Ranked** and **Proportional** node pools, no department or project has a deserved GPU quota. A non-preemptible workload requires guaranteed quota, so a non-preemptible GPU workload in these node pools remains pending. Workspaces and all inference workloads are non-preemptible by default, and training workloads are preemptible by default. To run a workload in these node pools, set it as preemptible, or select a node pool that uses **Guaranteed quota**. A non-preemptible CPU-only workload can still be scheduled.
 
 </Warning>
 
@@ -124,8 +122,8 @@ The simulation shows the fairshare, which is the Scheduler's target. Actual allo
 ## Considerations
 
 * Each node pool has its own scheduling mode. A department or project can therefore use different modes in different node pools.
-* After you upgrade to 3.1, each existing node pool is assigned the scheduling mode that matches its configuration. A node pool with any quota becomes **Guaranteed quota**. A node pool with no quota and a non-default rank becomes **Ranked**. A node pool with no quota and custom weights becomes **Proportional**.
-* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+* After you upgrade to 3.1, every existing node pool stays on **Guaranteed quota**, so the way your departments and projects work does not change. **Ranked** and **Proportional** are available when you create a new node pool.
+* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode in the UI. To move an existing node pool to **Ranked** or **Proportional**, use the [API steps](resources/node-pools.md#switching-an-existing-node-pool-to-ranked-or-proportional-api).
 
 ## Next Steps
 
