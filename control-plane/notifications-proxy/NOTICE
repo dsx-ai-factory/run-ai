@@ -40,7 +40,7 @@ Dependencies
 | `github.com/beorn7/perks/quantile` | v1.0.1 | MIT | https://github.com/beorn7/perks/blob/v1.0.1/LICENSE |
 | `github.com/cenkalti/backoff/v4` | v4.3.0 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v4@v4.3.0?tab=licenses |
 | `github.com/cenkalti/backoff/v5` | v5.0.3 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v5@v5.0.3?tab=licenses |
-| `github.com/cenkalti/backoff/v7` | v7.0.5 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.0.5?tab=licenses |
+| `github.com/cenkalti/backoff/v7` | v7.1.0 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.1.0?tab=licenses |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | https://pkg.go.dev/github.com/cespare/xxhash/v2@v2.3.0?tab=licenses |
 | `github.com/felixge/httpsnoop` | v1.1.0 | MIT | https://github.com/felixge/httpsnoop/blob/v1.1.0/LICENSE.txt |
 | `github.com/fsnotify/fsnotify` | v1.10.1 | BSD-3-Clause | https://github.com/fsnotify/fsnotify/blob/v1.10.1/LICENSE |
@@ -131,7 +131,7 @@ Dependencies
 | `go.uber.org/atomic` | v1.12.0 | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.12.0?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
 | `golang.org/x/crypto` | v0.62.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.62.0?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261218190411-d2ce13eaf1d9 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261218190411-d2ce13eaf1d9?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261221221335-b60be12c2001 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261221221335-b60be12c2001?tab=licenses |
 | `golang.org/x/net` | v0.65.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.65.0?tab=licenses |
 | `golang.org/x/sync/semaphore` | v0.25.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0?tab=licenses |
 | `golang.org/x/sys` | v0.51.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.51.0?tab=licenses |
