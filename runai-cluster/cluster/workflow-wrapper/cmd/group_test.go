@@ -316,6 +316,8 @@ type groupWrapper struct {
 	pid    string
 	output bytes.Buffer
 	exited chan error
+	// done is closed once the wrapper exited.
+	done chan struct{}
 }
 
 // startLater prepares the wrapper of a task, which listens on address, and whose group's other tasks' DNS names resolve
@@ -361,15 +363,35 @@ func (w *groupWrapper) start(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.exited = make(chan error, 1)
-	go func() { w.exited <- w.command.Wait() }()
+	w.done = make(chan struct{})
+	go func() {
+		w.exited <- w.command.Wait()
+		close(w.done)
+	}()
 	t.Cleanup(func() {
-		// A killed wrapper can't stop its command, which runs in a process group of its own.
-		if pid, err := os.ReadFile(w.pid); err == nil {
-			if group, err := strconv.Atoi(strings.TrimSpace(string(pid))); err == nil && group > 0 {
-				_ = syscall.Kill(-group, syscall.SIGKILL)
-			}
+		running := true
+		select {
+		case <-w.done:
+			running = false
+		default:
 		}
 		_ = w.command.Process.Kill()
+		// A killed wrapper can't stop its command, which runs in a process group of its own and writes its PID first. A
+		// wrapper that was still running, for example after the test failed early, may have started the command just
+		// before it was killed, so the cleanup waits a moment for the PID.
+		deadline := time.Now().Add(time.Second)
+		for {
+			if pid, err := os.ReadFile(w.pid); err == nil {
+				if group, err := strconv.Atoi(strings.TrimSpace(string(pid))); err == nil && group > 0 {
+					_ = syscall.Kill(-group, syscall.SIGKILL)
+					return
+				}
+			}
+			if !running || time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 	})
 }
 

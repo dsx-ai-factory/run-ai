@@ -124,6 +124,16 @@ const (
 	causeTimeout = "timeout"
 )
 
+// The indexes of the fields of the wrapper's report, <code>:<action>[:<tasks>[:<cause>]].
+const (
+	exitFieldCode = iota
+	exitFieldAction
+	exitFieldTasks
+	exitFieldCause
+	// exitFields is the number of fields of the wrapper's report, so it stays last.
+	exitFields
+)
+
 var (
 	argoRetrySuffix = regexp.MustCompile(`\(\d+\)$`)
 	// kubectlCreateError matches kubectl's error in a resource task's message, after the manifest's path that Argo
@@ -258,18 +268,19 @@ func rescheduledMessage(node workflow.NodeStatus) (string, bool) {
 		if parameter.Name != exitCodeParameter {
 			continue
 		}
-		fields := strings.SplitN(parameter.Value, ":", 4)
-		code, err := strconv.ParseInt(fields[0], 10, 32)
-		if len(fields) < 2 || fields[1] != exitActionReschedule || (fields[0] != "" && err != nil) {
+		fields := strings.SplitN(parameter.Value, ":", exitFields)
+		code, err := strconv.ParseInt(fields[exitFieldCode], 10, 32)
+		if len(fields) <= exitFieldAction || fields[exitFieldAction] != exitActionReschedule ||
+			(fields[exitFieldCode] != "" && err != nil) {
 			return "", false
 		}
 		var tasks []string
-		if len(fields) > 2 && fields[2] != "" {
-			tasks = strings.Split(fields[2], ",")
+		if len(fields) > exitFieldTasks && fields[exitFieldTasks] != "" {
+			tasks = strings.Split(fields[exitFieldTasks], ",")
 		}
 		cause := ""
-		if len(fields) > 3 {
-			cause = fields[3]
+		if len(fields) > exitFieldCause {
+			cause = fields[exitFieldCause]
 		}
 		switch {
 		case len(tasks) > 0 && cause == causeTimeout:
@@ -278,7 +289,7 @@ func rescheduledMessage(node workflow.NodeStatus) (string, bool) {
 			return fmt.Sprintf(msgStoppedForRestartOfStoppedTask, tasks[0]), true
 		case len(tasks) > 0 && cause == "":
 			return fmt.Sprintf(msgStoppedForRestart, tasks[0]), true
-		case fields[0] != "":
+		case fields[exitFieldCode] != "":
 			return fmt.Sprintf(msgCommandExited, code), true
 		default:
 			return msgRescheduledBeforeCommand, true

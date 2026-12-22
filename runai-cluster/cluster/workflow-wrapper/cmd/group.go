@@ -41,9 +41,10 @@ const (
 )
 
 const (
-	// helloFields and stopFields are the numbers of fields of a HELLO and of a STOP.
-	helloFields = fieldTask + 1
-	stopFields  = fieldReason + 1
+	// helloFields is the number of fields of a HELLO: HELLO <attempt> <task>.
+	helloFields = 3
+	// stopFields is the number of fields of a STOP: STOP <attempt> <task> <reason>.
+	stopFields = 4
 	// maxMessageLength and maxAnswerLength bound the lines that the wrapper reads, so that another process on the
 	// group's port can't make it read without end. A message carries Argo's node name and a task's name, and an answer
 	// is OK or NO.

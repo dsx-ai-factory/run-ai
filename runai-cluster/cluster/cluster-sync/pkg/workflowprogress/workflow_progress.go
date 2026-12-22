@@ -78,6 +78,16 @@ const (
 // action, such as "6:RESCHEDULE".
 const exitCodeParameter = "runai-exit-code"
 
+// The indexes of the fields of the wrapper's report, <code>:<action>[:<tasks>[:<cause>]].
+const (
+	exitFieldCode = iota
+	exitFieldAction
+	exitFieldTasks
+	exitFieldCause
+	// exitFields is the number of fields of the wrapper's report, so it stays last.
+	exitFields
+)
+
 // The causes that follow the group's tasks in the wrapper's report of a task that it rescheduled for its group.
 const (
 	causeStopped = "stopped"
@@ -375,26 +385,26 @@ func taskExit(node workflow.NodeStatus) taskExitReport {
 // parseTaskExit parses the wrapper's report, <code>:<action>[:<tasks>[:<cause>]], whose code is empty when the command
 // didn't run, and whose tasks are separated by commas. A pod created before an upgrade reports only the first two.
 func parseTaskExit(value string) (taskExitReport, bool) {
-	fields := strings.SplitN(value, ":", 4)
-	if len(fields) < 2 || fields[1] == "" {
+	fields := strings.SplitN(value, ":", exitFields)
+	if len(fields) <= exitFieldAction || fields[exitFieldAction] == "" {
 		return taskExitReport{}, false
 	}
 	exit := taskExitReport{
-		action:   fields[1],
+		action:   fields[exitFieldAction],
 		reported: true,
 	}
-	if fields[0] != "" {
-		code, err := strconv.ParseInt(fields[0], 10, 32)
+	if fields[exitFieldCode] != "" {
+		code, err := strconv.ParseInt(fields[exitFieldCode], 10, 32)
 		if err != nil {
 			return taskExitReport{}, false
 		}
 		exit.exitCode = ptr.To(int32(code))
 	}
-	if len(fields) > 2 && fields[2] != "" {
-		exit.tasks = strings.Split(fields[2], ",")
+	if len(fields) > exitFieldTasks && fields[exitFieldTasks] != "" {
+		exit.tasks = strings.Split(fields[exitFieldTasks], ",")
 	}
-	if len(fields) > 3 {
-		exit.cause = fields[3]
+	if len(fields) > exitFieldCause {
+		exit.cause = fields[exitFieldCause]
 	}
 	return exit, true
 }

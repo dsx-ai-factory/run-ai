@@ -27,6 +27,10 @@ const (
 	actionReschedule = "RESCHEDULE"
 )
 
+// errorExitCode is the wrapper's exit code on its own errors, such as a command that can't run, which it also records
+// as the code of the task that it fails.
+const errorExitCode = 1
+
 // The exit markers, which the task's outputs read.
 const (
 	exitCodeFile       = "exit-code"
@@ -104,7 +108,7 @@ func main() {
 	code, err := run(os.Args[1:])
 	if err != nil {
 		logger.Error("the wrapper failed", "error", err)
-		os.Exit(1)
+		os.Exit(errorExitCode)
 	}
 	os.Exit(code)
 }
@@ -172,7 +176,7 @@ func (o *options) runTask(command []string, signals chan os.Signal) (result, err
 		if err := addTerminationMessage(terminationLogPath, err.Error()); err != nil {
 			logger.Warn("the error is missing from the task's message", "error", err)
 		}
-		return result{code: 1, action: actionFail}, err
+		return result{code: errorExitCode, action: actionFail}, err
 	}
 	defer g.close()
 
@@ -199,7 +203,7 @@ func (o *options) runWithRetries(command []string, signals chan os.Signal, g *gr
 		exit, err := runCommand(command, signals, g)
 		if err != nil {
 			// A command that can't run fails its task, rather than retrying it.
-			return result{code: 1, action: actionFail}, err
+			return result{code: errorExitCode, action: actionFail}, err
 		}
 		if exit.stop != nil {
 			return *exit.stop.result(exit.code, false), nil
