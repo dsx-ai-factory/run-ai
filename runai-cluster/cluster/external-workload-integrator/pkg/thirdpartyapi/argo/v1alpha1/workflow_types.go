@@ -55,6 +55,8 @@ type Template struct {
 	Name      string            `json:"name,omitempty"`
 	Metadata  Metadata          `json:"metadata,omitempty"`
 	Container *corev1.Container `json:"container,omitempty"`
+	// Daemon is set on the tasks of a group with a leader other than the leader, which Argo stops once the leader ends.
+	Daemon *bool `json:"daemon,omitempty"`
 }
 
 type Metadata struct {

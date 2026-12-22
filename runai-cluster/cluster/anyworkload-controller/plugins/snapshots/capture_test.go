@@ -49,8 +49,8 @@ var _ = Describe("HandleAdditionalResources", func() {
 	gpu := gpuContainer("main")
 	optedIn := func() *unstructured.Unstructured { return deployment(optIn, gpu) }
 	vllm := map[string]string{
-		optInAnnotation:   "true",
-		profileAnnotation: profileVLLM,
+		optInAnnotation:     "true",
+		profiles.Annotation: "vllm",
 	}
 	onVLLM := func() *unstructured.Unstructured { return deployment(vllm, gpu) }
 
@@ -140,7 +140,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 			func() *unstructured.Unstructured { return deployment(optIn, gpu, gpuContainer("sidecar")) }),
 		Entry("a custom profile that names no signals", capturePlugin(),
 			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileCustom}, gpu)
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "custom"}, gpu)
 			}),
 	)
 
@@ -180,7 +180,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Entry("no agent nodes known", noAgent, optedIn, oneReady, "no nodes are known"),
 		Entry("a timeout that isn't a number", capturePlugin(),
 			func() *unstructured.Unstructured {
-				return deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "soon"}, gpu)
+				return deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "files", timeoutAnnotation: "soon"}, gpu)
 			}, oneReady, timeoutAnnotation),
 		Entry("no port to call", capturePlugin(), onVLLM,
 			func() []client.Object {
@@ -191,7 +191,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Entry("a custom signal on a port name the replica doesn't declare", capturePlugin(),
 			func() *unstructured.Unstructured {
 				return deployment(map[string]string{
-					optInAnnotation: "true", profileAnnotation: profileCustom,
+					optInAnnotation: "true", profiles.Annotation: "custom",
 					profiles.ReadyAnnotation: "http:metrics/ready",
 				}, gpu)
 			}, oneReady, profiles.ReadyAnnotation),
@@ -207,6 +207,18 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Expect(jobs[0].Spec.PodSnapshotTemplate.Containers).To(BeEmpty())
 	})
 
+	// A restore pod carries none of the workload's annotations.
+	It("records the profile on the PodSnapshot, for its restore pods", func() {
+		c := captureClient(replica("llama-a", "rs-1", 100, true))
+
+		Expect(handle(ctx, capturePlugin(), c, optedIn())).To(BeEmpty())
+
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		Expect(jobs[0].Spec.PodSnapshotTemplate.Metadata.Annotations).To(Equal(
+			map[string]string{profiles.Annotation: "files"}))
+	})
+
 	DescribeTable("has Snapshot call the engine's checkpoint routes with the vllm profile",
 		func(annotations map[string]string, port int32) {
 			c := captureClient(replica("llama-a", "rs-1", 100, true))
@@ -219,14 +231,14 @@ var _ = Describe("HandleAdditionalResources", func() {
 		},
 		Entry("on the container's only port", vllm, int32(8000)),
 		Entry("on the port the workload names", map[string]string{
-			optInAnnotation: "true", profileAnnotation: profileVLLM, profiles.SignalPortAnnotation: "9000",
+			optInAnnotation: "true", profiles.Annotation: "vllm", profiles.SignalPortAnnotation: "9000",
 		}, int32(9000)),
 	)
 
 	It("has Snapshot use the workload's own signals and capture args with the custom profile", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
 		workload := deployment(map[string]string{
-			optInAnnotation: "true", profileAnnotation: profileCustom, profiles.CaptureArgsAnnotation: "--my-prepare-flag",
+			optInAnnotation: "true", profiles.Annotation: "custom", profiles.CaptureArgsAnnotation: "--my-prepare-flag",
 			profiles.ReadyAnnotation: "http:8000/checkpoint/status", profiles.ResumeAnnotation: "http:8000/checkpoint/restore",
 		}, gpu)
 
@@ -240,7 +252,7 @@ var _ = Describe("HandleAdditionalResources", func() {
 
 	It("has Snapshot capture once Triton is ready, with no args and no resume call, with the triton profile", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileTriton}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "triton"}, gpu)
 
 		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
 
@@ -257,26 +269,48 @@ var _ = Describe("HandleAdditionalResources", func() {
 		Expect(jobs[0].Spec.PodTemplate.Spec.Containers[0].Args).To(BeEmpty())
 	})
 
-	It("gives the profile only the workload's snapshot annotations", func() {
-		recording := &recordingProfile{}
-		profileByName["recording"] = recording
-		DeferCleanup(func() { delete(profileByName, "recording") })
+	It("prepares the capture with the admin key, and records what resumes a restored replica, with the sglang profile", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
 		workload := deployment(map[string]string{
-			optInAnnotation: "true", profileAnnotation: "recording",
-			"run.ai/other": "x", "example.com/snapshot": "y",
+			optInAnnotation: "true", profiles.Annotation: "sglang", profiles.AdminKeySecretAnnotation: "sglang-admin",
 		}, gpu)
 
 		Expect(handle(ctx, capturePlugin(), c, workload)).To(BeEmpty())
 
-		own := map[string]string{optInAnnotation: "true", profileAnnotation: "recording"}
-		Expect(recording.validated).To(Equal(own))
-		Expect(recording.enriched).To(Equal(own))
+		jobs := snapshotJobs(ctx, c)
+		Expect(jobs).To(HaveLen(1))
+		settings := jobs[0].Spec.PodSnapshotTemplate.Containers
+		Expect(settings).To(HaveLen(1))
+		Expect(settings[0].CheckpointReadinessProbe.HTTPGet).To(Equal(
+			&snapshotv1alpha1.HTTPGetAction{Path: "/health", Port: intstr.FromInt32(8000)}))
+		Expect(settings[0].Lifecycle.PostRestore.HTTPPost).To(Equal(
+			&snapshotv1alpha1.HTTPPostAction{Path: "/resume", Port: intstr.FromInt32(8001)}))
+		engine := jobs[0].Spec.PodTemplate.Spec.Containers[0]
+		Expect(engine.Args).To(Equal([]string{"--enable-memory-saver", "--checkpoint-prepare-on-startup"}))
+		Expect(engine.Env).To(ContainElement(HaveField("Name", "SGLANG_ADMIN_API_KEY")))
+		// Beside the labels that tie the snapshot to its runner and key.
+		metadata := jobs[0].Spec.PodSnapshotTemplate.Metadata
+		Expect(metadata.Labels).To(HaveKeyWithValue(commonconstants.WorkloadRunnerNameLabel, "llama"))
+		Expect(metadata.Annotations).To(Equal(map[string]string{
+			profiles.Annotation:               "sglang",
+			profiles.AdminKeySecretAnnotation: "sglang-admin", profiles.SignalPortAnnotation: "8000",
+		}))
+	})
+
+	It("selects only the workload's snapshot annotations for its profile", func() {
+		workload := deployment(map[string]string{
+			optInAnnotation: "true", profiles.Annotation: "files",
+			"run.ai/other": "x", "example.com/snapshot": "y",
+		}, gpu)
+
+		Expect(snapshotAnnotations(workload)).To(Equal(map[string]string{
+			optInAnnotation: "true", profiles.Annotation: "files",
+		}))
 	})
 
 	It("sets the timeout", func() {
 		c := captureClient(replica("llama-a", "rs-1", 100, true))
-		workload := deployment(map[string]string{optInAnnotation: "true", profileAnnotation: profileFiles, timeoutAnnotation: "7200"}, gpu)
+		workload := deployment(map[string]string{optInAnnotation: "true", profiles.Annotation: "files", timeoutAnnotation: "7200"}, gpu)
 
 		handle(ctx, capturePlugin(), c, workload)
 
@@ -803,7 +837,7 @@ var _ = Describe("buildSnapshotJob", func() {
 	Context("for an engine that signals over HTTP", func() {
 		build := func(port string) (*snapshotv1alpha1.SnapshotJob, error) {
 			return buildSnapshotJob(testRunner(), source, captureInput{
-				key: "k1", agentNodeSelector: agentSelector, profile: profileVLLM,
+				key: "k1", agentNodeSelector: agentSelector, profile: "vllm",
 				annotations: map[string]string{profiles.SignalPortAnnotation: port},
 			})
 		}
@@ -863,21 +897,6 @@ func httpSignalsOn(port intstr.IntOrString) []snapshotv1alpha1.ContainerSnapshot
 			},
 		}},
 	}}
-}
-
-// recordingProfile keeps the annotations it is given.
-type recordingProfile struct {
-	validated, enriched map[string]string
-}
-
-func (r *recordingProfile) Validate(annotations map[string]string, _ string) error {
-	r.validated = annotations
-	return nil
-}
-
-func (r *recordingProfile) Enrich(_ *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
-	r.enriched = annotations
-	return nil
 }
 
 func testRunner() *dromosv1alpha1.WorkloadRunner {

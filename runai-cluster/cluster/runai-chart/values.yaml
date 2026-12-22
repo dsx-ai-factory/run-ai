@@ -129,6 +129,7 @@ runai-operator:
     serviceMonitor:
       enabled: false
 trainingOperatorImageTags:
+  v1-93c5489: 1.9.4
   v1-d6eb98e: 1.9.3
   v1-3f15cb8: 1.9.2
   v1-5c0e763: 1.9.1

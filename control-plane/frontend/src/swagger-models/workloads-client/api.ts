@@ -20001,7 +20001,7 @@ export interface SyncRevisions207Response {
     'failedRevisions': Array<string>;
 }
 /**
- * Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+ * Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group\'s groupPort.
  * @export
  * @interface SynchronizedStart
  */
@@ -20012,12 +20012,6 @@ export interface SynchronizedStart {
      * @memberof SynchronizedStart
      */
     'enabled'?: boolean | null;
-    /**
-     * The port that the tasks of the group use to reach each other before they start. It must be a port that the group\'s tasks don\'t use. (mandatory when enabled)
-     * @type {number}
-     * @memberof SynchronizedStart
-     */
-    'port'?: number | null;
     /**
      * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
      * @type {number}
@@ -20058,13 +20052,13 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. Each retry runs the task again as a new attempt. Only the task of a group with a single task can have a retry.
+ * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again.
  * @export
  * @interface TaskRetry
  */
 export interface TaskRetry {
     /**
-     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
      * @type {number}
      * @memberof TaskRetry
      */
@@ -23824,6 +23818,12 @@ export interface WorkflowGroupFields {
      */
     'dependsOn'?: Array<string> | null;
     /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupFields
+     */
+    'groupPort'?: number | null;
+    /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}
      * @memberof WorkflowGroupFields
@@ -23860,6 +23860,12 @@ export interface WorkflowGroupsInner {
      * @memberof WorkflowGroupsInner
      */
     'dependsOn'?: Array<string> | null;
+    /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupsInner
+     */
+    'groupPort'?: number | null;
     /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}

@@ -7,10 +7,13 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -70,18 +73,19 @@ func TestRun(t *testing.T) {
 		code int
 		text string
 	}{
-		{name: "hello without command", text: "Hello from Run:ai workflow wrapper!"},
 		{name: "application exit status", args: []string{"--", "/bin/sh", "-c", "echo application-failed; exit 7"}, code: 7, text: "application-failed"},
 		{name: "application killed by a signal", args: []string{"--", "/bin/sh", "-c", "kill -TERM $$"}, code: 143},
 		{name: "application arguments", args: []string{"--", "/bin/sh", "-c", `printf 'application:%s' "$1"`, "sh", "two words"}, text: "application:two words"},
 		{name: "command from PATH", args: []string{"sh", "-c", "echo application-from-path"}, text: "application-from-path"},
-		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: "find application command"},
+		{name: "missing executable", args: []string{"--", "/no-such-workflow-wrapper-command"}, code: 1, text: `level=ERROR msg="the wrapper failed" runai=true error="find application command`},
 		{name: "missing command after separator", args: []string{"--"}, code: 1, text: "application command is required"},
 		{name: "missing command after options", args: []string{"--complete", "1"}, code: 1, text: "application command is required"},
 		{name: "option without a value", args: []string{"--exit-markers-dir"}, code: 1, text: "requires a value"},
 		{name: "reversed exit code range", args: []string{"--complete", "3-1", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
-		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: "Installed"},
+		{name: "negative retries", args: []string{"--retries", "-1", "--", "true"}, code: 1, text: "invalid number of retries"},
+		{name: "retries that aren't a number", args: []string{"--retries", "two", "--", "true"}, code: 1, text: "invalid number of retries"},
+		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: `msg="Installed the wrapper" runai=true`},
 		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
 	} {
@@ -91,6 +95,16 @@ func TestRun(t *testing.T) {
 				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
 			}
 		})
+	}
+}
+
+// TestHello checks that the hello goes to standard output, where the CI integration test looks for the platform.
+func TestHello(t *testing.T) {
+	output, err := wrapperCommand().Output()
+	want := fmt.Sprintf(`level=INFO msg="Hello from Run:ai workflow wrapper!" runai=true platform=%s/%s go=`,
+		runtime.GOOS, runtime.GOARCH)
+	if err != nil || !strings.Contains(string(output), want) || strings.Contains(string(output), "time=") {
+		t.Fatalf("output=%q, err=%v, want %q without a time", output, err, want)
 	}
 }
 
@@ -139,11 +153,98 @@ func TestResult(t *testing.T) {
 	}
 }
 
+// TestRetriesInPlace checks the task that the wrapper retries itself: it runs the command again in the same process
+// tree on each exit code that retries the task, up to its retries, and then fails the task.
+func TestRetriesInPlace(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		retries string
+		// succeedOnRun is the run on which the command exits with 0, while it exits with exitCode before it.
+		succeedOnRun int
+		exitCode     int
+		code         int
+		result       string
+		runs         int
+		text         string
+		// message is the container's termination message, which Argo adds to the task's message.
+		message string
+	}{
+		{name: "runs the command again until it succeeds", retries: "2", succeedOnRun: 3, exitCode: 5, result: "0:COMPLETE", runs: 3, text: `level=INFO msg="running the command again" runai=true exitCode=5 retry=2 retries=2`},
+		{name: "fails the task once it runs out of retries", retries: "2", exitCode: 5, code: 5, result: "5:FAIL", runs: 3,
+			text: `level=WARN msg="the command ran out of retries" runai=true exitCode=5 retries=2`, message: "after 2 retries"},
+		{name: "fails the task once it runs out of its single retry", retries: "1", exitCode: 5, code: 5, result: "5:FAIL", runs: 2, message: "after 1 retry"},
+		{name: "fails the task without retries", retries: "0", exitCode: 5, code: 5, result: "5:FAIL", runs: 1},
+		{name: "doesn't run the command again on a failure", retries: "2", exitCode: 4, code: 4, result: "4:FAIL", runs: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := t.TempDir()
+			runsFile := filepath.Join(t.TempDir(), "runs")
+			terminationLog := filepath.Join(t.TempDir(), "termination-log")
+			if err := os.WriteFile(terminationLog, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			script := fmt.Sprintf(`echo run >> "$1"; [ "$(wc -l < "$1")" -eq %d ] && exit 0; exit %d`, tc.succeedOnRun, tc.exitCode)
+			command := wrapperCommand("--exit-markers-dir", directory, "--reschedule", "5", "--retries", tc.retries,
+				"--", "/bin/sh", "-c", script, "sh", runsFile)
+			command.Env = append(command.Env, "RUNAI_WRAPPER_TEST_TERMINATION_LOG="+terminationLog)
+			output, err := command.CombinedOutput()
+			if code := exitCode(t, err); code != tc.code || !strings.Contains(string(output), tc.text) {
+				t.Fatalf("exit=%d, want %d; output=%q, want text %q", code, tc.code, output, tc.text)
+			}
+			checkMarkers(t, directory, tc.result, true)
+			runs, err := os.ReadFile(runsFile)
+			if err != nil || strings.Count(string(runs), "run\n") != tc.runs {
+				t.Fatalf("runs=%q, err=%v, want %d runs", runs, err, tc.runs)
+			}
+			if message, err := os.ReadFile(terminationLog); err != nil || string(message) != tc.message {
+				t.Fatalf("termination message=%q, err=%v, want %q", message, err, tc.message)
+			}
+		})
+	}
+}
+
+func TestAddTerminationMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// existing is the termination message that the command wrote.
+		existing string
+		missing  bool
+		want     string
+	}{
+		{name: "writes the message", want: "after 3 retries"},
+		{name: "adds the message after the command's own", existing: "disk full", want: "disk full; after 3 retries"},
+		{name: "skips a process without a termination message", missing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "termination-log")
+			if !tc.missing {
+				if err := os.WriteFile(path, []byte(tc.existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := addTerminationMessage(path, "after 3 retries"); err != nil {
+				t.Fatal(err)
+			}
+			message, err := os.ReadFile(path)
+			if tc.missing {
+				if !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("termination message=%q, err=%v, want no file", message, err)
+				}
+				return
+			}
+			if err != nil || string(message) != tc.want {
+				t.Fatalf("termination message=%q, err=%v, want %q", message, err, tc.want)
+			}
+		})
+	}
+}
+
 // TestSignals sends signals to the wrapper's process group, as Argo's emissary does, and checks that the wrapper
 // forwards them to the command, which has a group of its own, and reschedules the task on the stop signal.
 func TestSignals(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
+		options        []string
 		signal         syscall.Signal
 		trap           string
 		output         string
@@ -152,10 +253,20 @@ func TestSignals(t *testing.T) {
 	}{
 		{name: "stop signal reschedules", signal: syscall.SIGTERM, trap: "trap 'echo stopped; exit 3' TERM", output: "stopped\n", result: "3:RESCHEDULE"},
 		{name: "other signals are forwarded", signal: syscall.SIGUSR1, trap: "trap 'echo forwarded; exit 0' USR1", output: "forwarded\n", result: "0:COMPLETE", dontReschedule: true},
+		{
+			name:           "stop signal doesn't run the command again when the wrapper retries the task",
+			options:        []string{"--reschedule", "3", "--retries", "2"},
+			signal:         syscall.SIGTERM,
+			trap:           "trap 'echo stopped; exit 3' TERM",
+			output:         "stopped\n",
+			result:         "3:RESCHEDULE",
+			dontReschedule: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			directory := t.TempDir()
-			command := wrapperCommand("--exit-markers-dir", directory, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")
+			args := append([]string{"--exit-markers-dir", directory}, tc.options...)
+			command := wrapperCommand(append(args, "--", "/bin/sh", "-c", tc.trap+"; echo ready; while :; do sleep 0.1; done")...)
 			stdout, err := command.StdoutPipe()
 			if err != nil {
 				t.Fatal(err)
@@ -217,6 +328,7 @@ func TestWrapperProcess(t *testing.T) {
 	if os.Getenv("RUNAI_WRAPPER_TEST_PROCESS") != "1" {
 		t.Skip("runs main in a child process to check output and exit status")
 	}
+	terminationLogPath = os.Getenv("RUNAI_WRAPPER_TEST_TERMINATION_LOG")
 	for index, argument := range os.Args {
 		if argument == "--" {
 			os.Args = append(os.Args[:1], os.Args[index+1:]...)

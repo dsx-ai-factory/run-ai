@@ -236,6 +236,32 @@ describe("useNodepoolSchedulingCapabilities", () => {
       expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(1);
     });
 
+    it("reuses the request in flight for the same cluster", async () => {
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
+
+      const vm = mountComposable();
+      await Promise.all([vm.loadCapabilities(CLUSTER_ID_1), vm.loadCapabilities(CLUSTER_ID_1)]);
+
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(1);
+      expect(vm.loading).toBe(false);
+    });
+
+    it("stays loading until every cluster's request settles", async () => {
+      let resolveFirst: (pools: typeof mockNodePoolWithCpuAndGpuQuota) => void = () => undefined;
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
+        .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+        .mockResolvedValueOnce(mockNodePoolWithCpuAndGpuQuota);
+
+      const vm = mountComposable();
+      const first = vm.loadCapabilities(CLUSTER_ID_1);
+      await vm.loadCapabilities(CLUSTER_ID_2);
+      expect(vm.loading).toBe(true);
+
+      resolveFirst(mockNodePoolWithCpuAndGpuQuota);
+      await first;
+      expect(vm.loading).toBe(false);
+    });
+
     it("fetches for different clusters separately", async () => {
       vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue(mockNodePoolWithCpuAndGpuQuota);
 
@@ -257,18 +283,34 @@ describe("useNodepoolSchedulingCapabilities", () => {
   // ==========================================================================
 
   describe("Error Handling", () => {
-    it("sets capabilities to false on error", async () => {
+    it("caches nothing on error, so the next call retries", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
+        .mockRejectedValueOnce(new Error("Network error"))
+        .mockResolvedValueOnce(mockNodePoolWithCpuAndGpuQuota);
 
       const vm = mountComposable();
       await vm.loadCapabilities(CLUSTER_ID_1);
-      await flushPromises();
+      expect(vm.capabilitiesByClusterId[CLUSTER_ID_1]).toBeUndefined();
 
-      expect(vm.capabilitiesByClusterId[CLUSTER_ID_1]).toEqual({
-        cpuQuota: false,
-        quota: false,
-      });
+      await vm.loadCapabilities(CLUSTER_ID_1);
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledTimes(2);
+      expect(vm.capabilitiesByClusterId[CLUSTER_ID_1]).toEqual({ cpuQuota: true, quota: true });
+      errorSpy.mockRestore();
+    });
+
+    it("keeps a cluster's loaded capabilities when a later request for another cluster fails", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
+        .mockResolvedValueOnce(mockNodePoolWithCpuAndGpuQuota)
+        .mockRejectedValueOnce(new Error("Network error"));
+
+      const vm = mountComposable();
+      await vm.loadCapabilities(CLUSTER_ID_1);
+      await vm.loadCapabilities(CLUSTER_ID_2);
+
+      expect(vm.capabilitiesByClusterId[CLUSTER_ID_1]).toEqual({ cpuQuota: true, quota: true });
+      expect(vm.capabilitiesByClusterId[CLUSTER_ID_2]).toBeUndefined();
       errorSpy.mockRestore();
     });
 

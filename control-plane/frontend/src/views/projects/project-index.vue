@@ -222,15 +222,8 @@ import { enrichScopeEntityWithAccessRules } from "@/utils/rbac.util/access-rule.
 import { computed, defineComponent, ref, watch, type DefineComponent } from "vue";
 import { useRoute } from "vue-router";
 import { filterUtil } from "@/utils/filter.util/filter.util";
-import { PROJECT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
 import type { ISelectOption } from "@/models/global.model";
-import {
-  filterOrgUnitSteps,
-  filterProjectFormV3Steps,
-  stepsToSelectOptions,
-  type IStepFilterContext,
-} from "@/utils/wizard-steps.util";
-import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
+import { filterProjectFormV3Steps, stepsToSelectOptions, type IStepFilterContext } from "@/utils/wizard-steps.util";
 import { RunaiSelectMenu } from "@/components/common/runai-select-menu";
 import {
   hasCpuQuotaInClusters,
@@ -302,7 +295,6 @@ const ProjectsIndex = defineComponent({
     };
   },
   setup() {
-    const settingStore = useSettingStore();
     const clusterStore = useClusterStore();
     const permissionStore = usePermissionStore();
     const nodePoolStore = useNodePoolStore();
@@ -328,15 +320,10 @@ const ProjectsIndex = defineComponent({
         ? [filteredClusterId.value]
         : clusterStore.clusterList.map((cluster) => cluster.uuid);
     });
-    // With the V3 forms CPU quota is a node pool setting, so the CPU columns follow the shown clusters' pools.
+    // CPU quota is a node pool setting, so the CPU columns follow the shown clusters' pools.
     const showCpuColumns = computed<boolean>(() =>
-      ENABLE_ORG_UNIT_FORMS_V3
-        ? hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value)
-        : settingStore.isCPUResourcesQuotaEnabled,
+      hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value),
     );
-    if (ENABLE_ORG_UNIT_FORMS_V3) {
-      watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
-    }
 
     const columns = computed<ITableColumn[]>(() => {
       return projectIndexColumns.filter((col: ITableColumn) => {
@@ -477,11 +464,6 @@ const ProjectsIndex = defineComponent({
       getProject,
       getProjectsWithAdditionalData,
     );
-    watch(
-      () => filterBy.value.clusterUuid,
-      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
-      { immediate: true },
-    );
     if (route.query[ProjectFilterSortFields.Name]) {
       setProjectNameFilter();
     }
@@ -489,6 +471,15 @@ const ProjectsIndex = defineComponent({
       setDepartmentNameFilter();
     }
     initTableFilter();
+
+    // Watching starts once the stored filter is restored, so capabilities aren't requested for clusters the
+    // table won't show.
+    watch(
+      () => filterBy.value.clusterUuid,
+      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
+      { immediate: true },
+    );
+    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
 
     initCustomColumnsHeader();
 
@@ -518,7 +509,6 @@ const ProjectsIndex = defineComponent({
       columns,
       updateCellContent,
       removeRow,
-      settingStore,
       clusterStore,
       permissionStore,
       nodePoolStore,
@@ -658,11 +648,7 @@ const ProjectsIndex = defineComponent({
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedProject.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
       };
-      const filteredSteps = ENABLE_ORG_UNIT_FORMS_V3
-        ? filterProjectFormV3Steps(context)
-        : filterOrgUnitSteps(PROJECT_FORM_WIZARD_STEPS, context);
-
-      return stepsToSelectOptions(filteredSteps);
+      return stepsToSelectOptions(filterProjectFormV3Steps(context));
     },
   },
   methods: {
@@ -802,6 +788,7 @@ const ProjectsIndex = defineComponent({
     displayProjectNodePools(project: IProjectTable): void {
       this.isNodePoolsModalOpen = true;
       this.nodePoolsModalOptions.header = `Node Pools Associated with Project ${project.name}`;
+      this.nodePoolsModalOptions.clusterId = project.clusterId;
       this.nodePoolsModalOptions.resources = project.resources;
       this.nodePoolsModalOptions.nodePoolQuotaStatuses = project.status?.nodePoolQuotaStatuses || [];
       this.nodePoolsModalOptions.defaultNodePools = project.effective?.defaultNodePools || [];

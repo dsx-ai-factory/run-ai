@@ -28,24 +28,6 @@ export const DEPARTMENT_ADMINISTRATOR_ROLE = "Department administrator";
 export const PROJECT_ADMINISTRATOR_ROLE = "Project administrator";
 
 /**
- * Text labels for GPU quota legend
- */
-export enum EGpuQuotaLegendText {
-  Assigned = "Assigned quota",
-  Unassigned = "Unassigned quota",
-  SumOfOtherProjects = "Sum of other projects' assigned quota",
-  SumOfOtherDepartments = "Sum of other departments' assigned quota",
-}
-
-/**
- * Interface for legend items
- */
-export interface ELegendItem {
-  color: string;
-  text: string;
-}
-
-/**
  * Save action types for form submission
  */
 export enum ESaveOrgUnitAction {
@@ -67,17 +49,6 @@ export interface ISaveOrgUnitPayload<T> {
   onSaved?: (saved: T) => Promise<void>;
 }
 
-/**
- * Peer org unit GPU quota change payload*/
-export interface IPeerOrgUnitQuotaChange {
-  orgUnitId: string;
-  nodePoolName: string;
-  nodePoolId: string;
-  gpuQuota: number | null;
-  originalLimit: number | null;
-  originalOverQuotaWeight: number | null;
-}
-
 export enum EStepNames {
   ScopeName = "scope-name",
   GpuQuota = "gpu-quota",
@@ -88,41 +59,11 @@ export enum EStepNames {
   Projects = "projects",
 }
 
-export const DEPARTMENT_FORM_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
-  { name: EStepNames.ScopeName, title: "Cluster & name", done: false, disabled: false, editTitle: "Description" },
-  { name: EStepNames.GpuQuota, title: "GPU quota", done: false, disabled: true, editTitle: "GPU quota" },
-  { name: EStepNames.OverQuota, title: "GPU over quota", done: false, disabled: true, editTitle: "GPU over quota" },
-  { name: EStepNames.CPUQuota, title: "CPU quota", done: false, disabled: true, editTitle: "CPU quota" },
-  {
-    name: EStepNames.SchedulingRules,
-    title: "Scheduling rules",
-    done: false,
-    disabled: true,
-    editTitle: "Scheduling rules",
-  },
-  { name: EStepNames.AccessRules, title: "Access rules", done: false, disabled: true, editTitle: "Access rules" },
-];
-
 export const DEPARTMENT_FORM_V3_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
   { name: EStepNames.ScopeName, title: "Cluster & name", done: false, disabled: false, editTitle: "Description" },
   { name: EStepNames.GpuQuota, title: "GPU allocation", done: false, disabled: true, editTitle: "GPU allocation" },
   { name: EStepNames.CPUQuota, title: "CPU allocation", done: false, disabled: true, editTitle: "CPU allocation" },
   { name: EStepNames.Projects, title: "Projects", done: false, disabled: true, editTitle: "Projects" },
-  {
-    name: EStepNames.SchedulingRules,
-    title: "Scheduling rules",
-    done: false,
-    disabled: true,
-    editTitle: "Scheduling rules",
-  },
-  { name: EStepNames.AccessRules, title: "Access rules", done: false, disabled: true, editTitle: "Access rules" },
-];
-
-export const PROJECT_FORM_WIZARD_STEPS: IRunaiWizardLayoutStep[] = [
-  { name: EStepNames.ScopeName, title: "Department & name", done: false, disabled: false, editTitle: "Description" },
-  { name: EStepNames.GpuQuota, title: "GPU quota", done: false, disabled: true, editTitle: "GPU quota" },
-  { name: EStepNames.OverQuota, title: "GPU over quota", done: false, disabled: true, editTitle: "GPU over quota" },
-  { name: EStepNames.CPUQuota, title: "CPU quota", done: false, disabled: true, editTitle: "CPU quota" },
   {
     name: EStepNames.SchedulingRules,
     title: "Scheduling rules",
@@ -152,23 +93,6 @@ export const ORG_UNIT_STACKED_BAR_CHART_COLORS = {
   blue5: "#42A5F5",
   blue2: "#BBDEFB",
 };
-
-/**
- * GPU resource allocation states for projects/departments.
- * Used to determine summary display text and aggregation across node pools.
- *
- * Values are ordered by priority (higher = more significant state):
- * - NoGPUResourcesAreSet (0): Workloads cannot run on GPUs
- * - OpportunisticOnly (1): No guaranteed resources, uses spare GPUs only
- * - DedicatedGPUs (2): Guaranteed resources, no over-quota allowed
- * - DedicatedAndOpportunisticGPUs (3): Guaranteed resources + can use spare GPUs
- */
-export enum EGpuResourceState {
-  NoGPUResourcesAreSet = 0,
-  OpportunisticOnly = 1,
-  DedicatedGPUs = 2,
-  DedicatedAndOpportunisticGPUs = 3,
-}
 
 /**
  * Node pool total resources from cluster telemetry.

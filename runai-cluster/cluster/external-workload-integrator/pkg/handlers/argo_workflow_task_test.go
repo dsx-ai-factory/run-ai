@@ -134,5 +134,8 @@ var _ = Describe("setWorkflowTaskStatus", func() {
 			corev1.PodRunning, false, true, v1alpha1.ExWFailedPhase, msgTaskPodDeleted),
 		Entry("a deleted pod that completed stays Completed",
 			corev1.PodSucceeded, false, true, v1alpha1.ExWCompletedPhase, ""),
+		Entry("an evicted pod that succeeded, as the pod of a task other than its group's leader does, is Failed with the "+
+			"scheduler's message",
+			corev1.PodSucceeded, true, false, v1alpha1.ExWFailedPhase, preemptedMessage),
 	)
 })

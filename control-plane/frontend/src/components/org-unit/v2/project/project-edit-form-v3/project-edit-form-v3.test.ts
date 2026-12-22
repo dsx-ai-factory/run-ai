@@ -38,7 +38,7 @@ import {
   mockProject,
   mockProjectCreationRequest,
   RunaiFormWrapperStub,
-} from "@/components/org-unit/v2/project/project-edit-form-v2/project-edit-form-v2.mock";
+} from "@/components/org-unit/v2/project/project-edit-form-v3/project-edit-form.mock";
 import ProjectEditFormV3 from "./project-edit-form-v3.vue";
 
 const mockRouteQuery: { stepName?: string } = {};

@@ -1,0 +1,8 @@
+image: nvcr.io/nim/bigcode/starcoder2-7b:latest
+servingPort:
+  container: 8000
+  authorizationType: public
+compute:
+  gpuDevicesRequest: 2
+  gpuRequestType: portion
+  gpuPortionRequest: 0.7153
