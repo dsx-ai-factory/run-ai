@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -1051,4 +1052,70 @@ func TestGetRequestedGpuResourceClaims_DoubleQuotedCelSelectorAndSkippedRequests
 	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
 	require.NoError(t, err)
 	require.Equal(t, []GpuInventory{{Count: 1, Product: "Tesla-T4"}}, got)
+}
+
+const extendedClaimName = "extended-resources-claim"
+
+// extendedResourcePod is a scheduled pod whose GPU is allocated through the claim Kubernetes creates for its
+// nvidia.com/gpu request. The claim is named in status.extendedResourceClaimStatus, not in spec.resourceClaims.
+func extendedResourcePod() *corev1.Pod {
+	pod := newPodWithClaims(nil)
+	pod.Spec.NodeName = testNode
+	pod.Status.ExtendedResourceClaimStatus = &corev1.PodExtendedResourceClaimStatus{ResourceClaimName: extendedClaimName}
+	return pod
+}
+
+// allocatedExtendedClaim is the claim of extendedResourcePod, allocated the given devices of the node's pool.
+func allocatedExtendedClaim(ownerPodUID types.UID, devices ...string) *resourcev1.ResourceClaim {
+	claim := testGeneratedClaim(extendedClaimName, 1, ownerPodUID)
+	claim.Status.Allocation = &resourcev1.AllocationResult{}
+	for _, device := range devices {
+		claim.Status.Allocation.Devices.Results = append(claim.Status.Allocation.Devices.Results,
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: device, Request: "container-0-request-0"})
+	}
+	return claim
+}
+
+func TestGetPodGpuInventoriesUsesTheExtendedResourceClaimWhenThePodHasNoSpecClaims(t *testing.T) {
+	slice := nodeSlice("s", testNode, 1, gpuDevice("gpu-0", "gpu", "NVIDIA A10G", "23028Mi"), gpuDevice("gpu-1", "gpu", "NVIDIA A10G", "23028Mi"))
+	parser := newPodTestParser(nil, allocatedExtendedClaim(podTestUID, "gpu-0"), &slice)
+
+	inventories, err := parser.GetPodGpuInventories(context.Background(), extendedResourcePod())
+
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(int64(23028) * 1024 * 1024)}}, inventories,
+		"only the allocated device counts, not every GPU of the node")
+}
+
+func TestGetPodGpuInventoriesWithoutAnyClaimIsEmpty(t *testing.T) {
+	slice := nodeSlice("s", testNode, 1, t4Device("gpu-0"))
+	pod := extendedResourcePod()
+	pod.Status.ExtendedResourceClaimStatus = nil
+
+	inventories, err := newPodTestParser(nil, allocatedExtendedClaim(podTestUID, "gpu-0"), &slice).GetPodGpuInventories(context.Background(), pod)
+
+	require.NoError(t, err)
+	require.Empty(t, inventories)
+}
+
+func TestGetPodGpuInventoriesOfAnUnscheduledPodWithAnExtendedResourceClaimIsEmpty(t *testing.T) {
+	slice := nodeSlice("s", testNode, 1, t4Device("gpu-0"))
+	pod := extendedResourcePod()
+	pod.Spec.NodeName = ""
+
+	inventories, err := newPodTestParser(nil, allocatedExtendedClaim(podTestUID, "gpu-0"), &slice).GetPodGpuInventories(context.Background(), pod)
+
+	require.NoError(t, err)
+	require.Empty(t, inventories)
+}
+
+func TestGetPodGpuInventoriesOfAnExtendedResourceClaimThatIsNotAllocatedIsEmpty(t *testing.T) {
+	slice := nodeSlice("s", testNode, 1, t4Device("gpu-0"))
+	claim := allocatedExtendedClaim(podTestUID, "gpu-0")
+	claim.Status.Allocation = nil
+
+	inventories, err := newPodTestParser(nil, claim, &slice).GetPodGpuInventories(context.Background(), extendedResourcePod())
+
+	require.NoError(t, err)
+	require.Empty(t, inventories)
 }

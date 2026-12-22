@@ -85,12 +85,12 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 		podMetrics.GPUs = gpus
 		if draMemoryMb > 0 {
 			podMetrics.GpuMemory = int64(draMemoryMb)
-			if specGpus := GetGpuRequest(pod); specGpus > 0 {
+			if specGpus := GetGpuRequest(pod); specGpus > 0 && len(pod.Spec.ResourceClaims) > 0 {
 				singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
 				if err != nil {
 					return err
 				}
-				podMetrics.GpuMemory += int64(singleGpuMemory * specGpus)
+				podMetrics.GpuMemory += int64(singleGpuMemory) * int64(specGpus)
 			}
 			return nil
 		}
@@ -166,7 +166,8 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 
 func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
 	specGpus := GetGpuRequest(pod)
-	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
+	hasSpecClaims := len(pod.Spec.ResourceClaims) > 0
+	if draResolver == nil || (!hasSpecClaims && pod.Status.ExtendedResourceClaimStatus == nil) {
 		return specGpus, 0, nil
 	}
 
@@ -176,6 +177,10 @@ func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuReso
 	}
 
 	draGpus, draMemoryBytes := sumGpuInventory(inventories)
+	if !hasSpecClaims {
+		// The extended resource claim holds the GPUs that the spec request already counts: only its memory is new.
+		return specGpus, draMemoryBytes / ByteToMb, nil
+	}
 	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
 }
 
