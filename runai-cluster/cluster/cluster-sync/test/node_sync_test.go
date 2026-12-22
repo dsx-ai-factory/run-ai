@@ -818,7 +818,7 @@ func TestNodeControllerStartsWithoutResourceSliceInformer(t *testing.T) {
 		CachedClient: fakecachedclient.NewFakeCachedClient(fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme())),
 	}
 	backendClient := backendclient.NewBackendClient("", nil)
-	nodeHandler := handlers.NewNodeHandler(backendClient, cachedClient)
+	nodeHandler := handlers.NewNodeHandler(backendClient, cachedClient, nil)
 
 	require.NotPanics(t, func() {
 		controllers.AddNodeHandlerToCache(backendClient, cachedClient, nodeHandler)
@@ -888,7 +888,7 @@ func setupResourceSliceTestEnv(t *testing.T) (context.Context, cachedclient.Cach
 	fakeCachedClient := fakecachedclient.NewFakeCachedClient(builder)
 
 	backendClient := backendclient.NewBackendClient(resourceSliceServer.URL(), nil)
-	nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient)
+	nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 	controllers.AddNodeHandlerToCache(backendClient, fakeCachedClient, nodeHandler)
 
 	ctx, cancel := context.WithCancel(context.TODO())
@@ -923,7 +923,7 @@ func setupResourceSliceEventsTestEnv(t *testing.T) (*handlerCapturingInformer, *
 		nodeController: nodeController,
 	}
 	backendClient := backendclient.NewBackendClient("", nil)
-	nodeHandler := handlers.NewNodeHandler(backendClient, cachedClient)
+	nodeHandler := handlers.NewNodeHandler(backendClient, cachedClient, nil)
 	controllers.AddNodeHandlerToCache(backendClient, cachedClient, nodeHandler)
 
 	return informer, recorder
