@@ -61,30 +61,34 @@ function renderActions(
 }
 
 describe("workflow cancel actions", () => {
-  it("allows workflow editors to cancel without Workloads.Create", () => {
+  it.each([
+    ["native workflow", workflow],
+    ["regular workload", { ...workflow, type: "Job", phase: Phase.Running }],
+  ])("requires the existing workload create permission for %s Stop", (_name, workload) => {
     const wrapper = renderActions(
-      [workflow],
+      [workload as Workload],
       (resource, action) => resource === ResourceType.Workflows && action === Action.Update,
     );
     expect(wrapper.vm.canCreateWorkload).toBe(false);
-    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(false);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
   });
 
-  it("does not allow workload create permission to cancel native workflows", () => {
+  it("allows native Stop with the existing workload create permission", () => {
     const wrapper = renderActions(
       [workflow],
       (resource, action) => resource === ResourceType.Workloads && action === Action.Create,
     );
-    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(false);
   });
 
-  it("filters mixed Stop selections by the permission required for each workload", () => {
+  it("keeps native workflows and regular workloads in the same Stop selection", () => {
     const job = { ...workflow, id: "job", type: "Job", phase: Phase.Running };
     const wrapper = renderActions(
       [workflow, job],
-      (resource, action) => resource === ResourceType.Workflows && action === Action.Update,
+      (resource, action) => resource === ResourceType.Workloads && action === Action.Create,
     );
-    expect(wrapper.vm.selectedStoppableWorkloads.map((w: Workload) => w.id)).toEqual([workflow.id]);
+    expect(wrapper.vm.selectedStoppableWorkloads.map((w: Workload) => w.id)).toEqual([workflow.id, job.id]);
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(false);
   });
 
   it("preserves the generic V2 disabled Stop tooltip", () => {
