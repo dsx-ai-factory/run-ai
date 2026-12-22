@@ -137,7 +137,7 @@ To create a new node pool:
 
 ### Setting the Scheduling Mode
 
-In the **Scheduling mode** step, select how the Scheduler distributes the node pool's GPUs among departments. Choose **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+In the **Scheduling mode** step, select how the Scheduler distributes the node pool's GPUs among departments. Choose **Proportional**, **Ranked**, or **Guaranteed quota**. After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode in the UI. To move an existing node pool to **Ranked** or **Proportional**, use the [API steps](#switching-an-existing-node-pool-to-ranked-or-proportional-api).
 
 For each mode, the order of its settings is the order in which the Scheduler considers resource allocation in real time. For more details about how the Scheduler divides the GPUs, see [How Resources Are Divided](../scheduling-modes.md#how-resources-are-divided).
 
@@ -348,9 +348,44 @@ When editing a node pool:
 * You can navigate directly to a specific form without completing the full node pool creation flow again.
 * Changes apply only to the selected form; previously configured settings in other forms remain unchanged.
 * In the **Description** form, only the description can be changed. The cluster, name, and label cannot be modified after the node pool is created.
-* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode.
+* After you save the node pool, you can switch to a mode that offers additional capabilities, such as from **Proportional** to **Ranked** or from **Ranked** to **Guaranteed quota**. You can also switch from **Ranked** back to **Proportional** if no department or project has a non-default rank. Once you select **Guaranteed quota** and save the node pool, you cannot change its scheduling mode in the UI. To move an existing node pool to **Ranked** or **Proportional**, use the [API steps](#switching-an-existing-node-pool-to-ranked-or-proportional-api).
 
 </Note>
+
+## Switching an Existing Node Pool to Ranked or Proportional (API)
+
+In the UI, a node pool saved as **Guaranteed quota** cannot change its scheduling mode. To move it to **Ranked** or **Proportional**, use the API. The API requires that quotas, and for **Proportional** also ranks, are reset before they are turned off.
+
+<Warning>
+
+**Warning**
+
+Switching the mode removes guaranteed GPU quota from every department and project in the node pool. Running non-preemptible workloads keep running. If one is rescheduled, it remains pending, because no quota guarantees its GPUs. Preemptible workloads can be reclaimed. Plan the switch for a time when you can accept this, and pause any script that sets quotas in this node pool.
+
+</Warning>
+
+Before you start:
+
+* Record the current GPU quotas, GPU limits, ranks, and weights of the node pool. The reset removes the quotas and ranks. GPU limits and custom weights are kept.
+* You need permission to edit node pools, and permission to update departments and projects at the cluster scope or wider.
+
+To switch the node pool:
+
+1. Reset the GPU quota of every project in the node pool, then of every department, including the default department. Send the request to the projects reset endpoint, then to the departments reset endpoint, with `"action": "QUOTAS_TO_DEFAULT"`, the `clusterId`, and the node pool ID in `nodePoolIds`. Each request accepts up to five node pool IDs.
+2. For **Proportional** only, reset the ranks in the same way, with `"action": "RANKS_TO_DEFAULT"`.
+3. Turn off CPU quota on the node pool. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"cpuQuota": false}}`. The Scheduler resets the CPU and memory quotas of departments and projects.
+4. Switch the mode. Send `PATCH /api/v1/node-pools/{nodepoolId}` with the `schedulingCapabilities` of the new mode:
+
+   | Mode | `quota` | `ranks` | `adjustableWeights` | `cpuQuota` | `limits` |
+   | --- | --- | --- | --- | --- | --- |
+   | **Ranked** | `false` | `true` | `true` | `false` | Keep the current value |
+   | **Proportional** | `false` | `false` | `true` | `false` | Keep the current value |
+
+5. Send `GET /api/v1/node-pools/{nodepoolId}` and check that `schedulingCapabilities` shows the new mode.
+
+If a request is refused, it returns HTTP 400 with the departments and projects that still hold quota or ranks, and the reset action you need. Run that reset, then send the request again.
+
+The reset cannot be undone. To go back to **Guaranteed quota**, send the same `PATCH` request with `quota` set to `true`, then set the quotas and ranks again from the values you recorded.
 
 ## Deleting a Node Pool
 
@@ -369,6 +404,8 @@ The default node pool cannot be deleted. When deleting a node pool, if no other 
 ## Using API
 
 To view the available actions, go to the [Node pools](api:main-api:GET/api/v1/node-pools) API reference.
+
+To switch an existing node pool to **Ranked** or **Proportional**, see [Switching an Existing Node Pool to Ranked or Proportional (API)](#switching-an-existing-node-pool-to-ranked-or-proportional-api).
 
 
 ## Using MCP
