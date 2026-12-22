@@ -23615,6 +23615,38 @@ export interface Workflow {
     'spec'?: WorkflowSpecSpec;
 }
 /**
+ * The IDs and action to perform on up to 100 native workflows.
+ * @export
+ * @interface WorkflowBatch
+ */
+export interface WorkflowBatch {
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof WorkflowBatch
+     */
+    'ids': Array<string>;
+    /**
+     * 
+     * @type {WorkflowBatchAction}
+     * @memberof WorkflowBatch
+     */
+    'action': WorkflowBatchAction;
+}
+/**
+ * The action to perform on workflows submitted through the workflows API.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowBatchAction = {
+    Cancel: 'cancel'
+} as const;
+
+export type WorkflowBatchAction = typeof WorkflowBatchAction[keyof typeof WorkflowBatchAction];
+
+
+/**
  * 
  * @export
  * @interface WorkflowComputeProfile
@@ -35614,6 +35646,46 @@ export class UnifiedApi extends BaseAPI {
 export const WorkflowsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows: async (workflowBatch: WorkflowBatch, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workflowBatch' is not null or undefined
+            assertParamExists('batchWorkflows', 'workflowBatch', workflowBatch)
+            const localVarPath = `/api/v1/workflows/batch`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowBatch, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
@@ -35914,6 +35986,17 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = WorkflowsApiAxiosParamCreator(configuration)
     return {
         /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<BatchResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.batchWorkflows(workflowBatch, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
@@ -36005,6 +36088,16 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
     const localVarFp = WorkflowsApiFp(configuration)
     return {
         /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows(workflowBatch: WorkflowBatch, options?: any): AxiosPromise<BatchResponse> {
+            return localVarFp.batchWorkflows(workflowBatch, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
@@ -36088,6 +36181,18 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
  * @extends {BaseAPI}
  */
 export class WorkflowsApi extends BaseAPI {
+    /**
+     * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+     * @summary Workflow batch operations.
+     * @param {WorkflowBatch} workflowBatch 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).batchWorkflows(workflowBatch, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.

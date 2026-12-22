@@ -588,6 +588,8 @@ docs/UpdateSpec.md
 docs/UpdateSpecSpec.md
 docs/UpdateWorkloadsSettingByKeyRequest.md
 docs/Workflow.md
+docs/WorkflowBatch.md
+docs/WorkflowBatchAction.md
 docs/WorkflowComputeProfile.md
 docs/WorkflowCreationRequest.md
 docs/WorkflowFields.md
@@ -1251,6 +1253,8 @@ model_update_spec.go
 model_update_spec_spec.go
 model_update_workloads_setting_by_key_request.go
 model_workflow.go
+model_workflow_batch.go
+model_workflow_batch_action.go
 model_workflow_compute_profile.go
 model_workflow_creation_request.go
 model_workflow_fields.go

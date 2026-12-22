@@ -287,28 +287,38 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
       })
     ).data;
   }
-  const regularWorkloads = workloads.filter((workload) => !workloadUtil.isNativeWorkflow(workload));
-  const requests: Promise<Omit<BatchResponse, "id">>[] = [
-    workflowService.cancelWorkflows(nativeWorkflows.map((workload) => workload.id)),
+  const nativeIds = nativeWorkflows.map((workload) => workload.id);
+  const regularIds = workloads
+    .filter((workload) => !workloadUtil.isNativeWorkflow(workload))
+    .map((workload) => workload.id);
+  if (!regularIds.length) return workflowService.cancelWorkflows(nativeIds);
+  const requests = [
+    { ids: nativeIds, response: workflowService.cancelWorkflows(nativeIds) },
+    {
+      ids: regularIds,
+      response: workloadServiceApi.workloadsBatchApi
+        .batchWorkloads({ ids: regularIds, action: "suspend" })
+        .then((response) => response.data),
+    },
   ];
-  if (regularWorkloads.length) {
-    requests.push(
-      workloadServiceApi.workloadsBatchApi
-        .batchWorkloads({ ids: regularWorkloads.map((workload) => workload.id), action: "suspend" })
-        .then((response) => response.data)
-        .catch((error: unknown) => ({
-          failed: regularWorkloads.map((workload) => ({
-            id: workload.id,
+  const results = await Promise.all(
+    requests.map(async ({ ids, response }): Promise<Omit<BatchResponse, "id">> => {
+      try {
+        return await response;
+      } catch (error: unknown) {
+        return {
+          failed: ids.map((id) => ({
+            id,
             code: error instanceof HttpErrorResponse ? error.statusCode : 500,
             message: error instanceof Error ? error.message : "Failed to stop workload",
           })),
-        })),
-    );
-  }
-  const responses = await Promise.all(requests);
+        };
+      }
+    }),
+  );
   return {
-    succeeded: responses.flatMap((response) => response.succeeded ?? []),
-    failed: responses.flatMap((response) => response.failed ?? []),
+    succeeded: results.flatMap((result) => result.succeeded ?? []),
+    failed: results.flatMap((result) => result.failed ?? []),
   };
 }
 

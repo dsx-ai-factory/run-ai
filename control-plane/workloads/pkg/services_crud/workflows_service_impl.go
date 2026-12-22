@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"time"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
@@ -21,7 +20,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
-	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
@@ -348,33 +346,11 @@ func setWorkflowRunState(ctx context.Context, workloadId string, request api.Wor
 	if request.Value != api.WORKFLOWRUNSTATE_CANCEL {
 		return api.Response(http.StatusBadRequest, api.NewValidationError("only cancel is supported for workflows")), nil
 	}
-	snapshot, getErr := getWorkflowSnapshot(ctx, workloadId)
-	if getErr != nil {
-		return api.Response(int(getErr.Code), getErr), nil
-	}
-	if ownershipErr := services_utils.CheckWorkloadOwnershipProtection(ctx, snapshot.ClusterId, snapshot.DepartmentId, snapshot.CreatedBy); ownershipErr != nil {
-		return api.Response(int(ownershipErr.Code), ownershipErr), nil
-	}
-	result, cancelErr := workloadsMgrClient.Get().BatchWorkloads(ctx, workloadMgrApi.WorkloadsV2Batch{
-		Ids: []string{workloadId}, Action: workloadMgrApi.WORKLOADSV2BATCHACTION_SUSPEND,
-	})
-	if cancelErr != nil {
-		return api.Response(int(cancelErr.Code), cancelErr), nil
-	}
-	if result == nil {
-		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, "missing workflow cancellation result", nil)), nil
-	}
+	result := cancelWorkflows(ctx, []string{workloadId})
 	if len(result.Failed) > 0 {
 		failure := result.Failed[0]
 		return api.Response(int(failure.Code), api.NewError(int(failure.Code), failure.Message, nil)), nil
 	}
-	if !slices.Contains(result.Succeeded, workloadId) {
-		return api.Response(http.StatusServiceUnavailable, api.NewError(http.StatusServiceUnavailable, "workflow cancellation was not acknowledged", nil)), nil
-	}
-	recordWorkloadResponseAction(ctx, workloadsApi.SupersetWorkload{
-		WorkloadId: workloadId, ClusterId: snapshot.ClusterId, ProjectId: snapshot.ProjectId,
-		DepartmentId: &snapshot.DepartmentId, Name: snapshot.Name,
-	}, api.WORKLOADACTIONTYPE_SUSPEND, time.Now())
 
 	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow cancellation request accepted."}), nil
 }

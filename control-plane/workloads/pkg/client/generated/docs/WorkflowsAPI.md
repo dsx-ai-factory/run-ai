@@ -4,6 +4,7 @@ All URIs are relative to *http://localhost:8080*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
+[**BatchWorkflows**](WorkflowsAPI.md#BatchWorkflows) | **Post** /api/v1/workflows/batch | Workflow batch operations.
 [**CreateWorkflow**](WorkflowsAPI.md#CreateWorkflow) | **Post** /api/v1/workflows | Create a workflow.
 [**DeleteWorkflow**](WorkflowsAPI.md#DeleteWorkflow) | **Delete** /api/v1/workflows/{workloadId} | Delete a workflow.
 [**GetWorkflow**](WorkflowsAPI.md#GetWorkflow) | **Get** /api/v1/workflows/{workloadId} | Get workflow data.
@@ -12,6 +13,72 @@ Method | HTTP request | Description
 [**SyncWorkflowProgress**](WorkflowsAPI.md#SyncWorkflowProgress) | **Post** /api/v1/workflows/progress-sync | Sync the progress of workflows from the cluster.
 [**UpdateWorkflowProgress**](WorkflowsAPI.md#UpdateWorkflowProgress) | **Patch** /api/v1/workloads/{workloadId}/workflow-progress | Update entries of a workflow&#39;s progress from the cluster.
 
+
+
+## BatchWorkflows
+
+> BatchResponse BatchWorkflows(ctx).WorkflowBatch(workflowBatch).Execute()
+
+Workflow batch operations.
+
+
+
+### Example
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	openapiclient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client"
+)
+
+func main() {
+	workflowBatch := *openapiclient.NewWorkflowBatch([]string{"Ids_example"}, openapiclient.WorkflowBatchAction("cancel")) // WorkflowBatch | 
+
+	configuration := openapiclient.NewConfiguration()
+	apiClient := openapiclient.NewAPIClient(configuration)
+	resp, r, err := apiClient.WorkflowsAPI.BatchWorkflows(context.Background()).WorkflowBatch(workflowBatch).Execute()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error when calling `WorkflowsAPI.BatchWorkflows``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
+	}
+	// response from `BatchWorkflows`: BatchResponse
+	fmt.Fprintf(os.Stdout, "Response from `WorkflowsAPI.BatchWorkflows`: %v\n", resp)
+}
+```
+
+### Path Parameters
+
+
+
+### Other Parameters
+
+Other parameters are passed through a pointer to a apiBatchWorkflowsRequest struct via the builder pattern
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **workflowBatch** | [**WorkflowBatch**](WorkflowBatch.md) |  | 
+
+### Return type
+
+[**BatchResponse**](BatchResponse.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
+[[Back to Model list]](../README.md#documentation-for-models)
+[[Back to README]](../README.md)
 
 
 ## CreateWorkflow

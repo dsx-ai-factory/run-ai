@@ -521,6 +521,181 @@ var _ = Describe("workflows service validations", func() {
 		)
 	})
 
+	Context("batch cancellation", func() {
+		requestBatch := func(requestCtx context.Context, body string) *httptest.ResponseRecorder {
+			router := chi.NewRouter()
+			router.Post("/api/v1/workflows/batch", api.NewWorkflowsAPIController(workflowsService).BatchWorkflows)
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/batch", strings.NewReader(body)).WithContext(requestCtx)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			return response
+		}
+		cancelBatch := func(requestCtx context.Context, ids ...string) workloadsApi.BatchResponse {
+			body, err := json.Marshal(api.WorkflowBatch{Ids: ids, Action: api.WORKFLOWBATCHACTION_CANCEL})
+			Expect(err).NotTo(HaveOccurred())
+			response := requestBatch(requestCtx, string(body))
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+			var result workloadsApi.BatchResponse
+			Expect(json.Unmarshal(response.Body.Bytes(), &result)).To(Succeed())
+			Expect(uuid.Validate(result.Id)).To(Succeed())
+			return result
+		}
+		newWorkflow := func(name string) string {
+			return submitWorkflow(createWorkflowRequest(name, randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+		}
+
+		It("delegates eligible workflows in one batch and records each accepted action once", func() {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(ConsistOf(first, second))
+			Expect(result.Failed).To(BeEmpty())
+			Expect(managerMock.batchCalls).To(Equal(1))
+			Expect(managerMock.lastIds).To(Equal([]string{first, second}))
+			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
+			Expect(countActions()).To(Equal(actionsBefore + 2))
+		})
+
+		DescribeTable("rejects invalid batch requests without manager calls", func(body string) {
+			response := requestBatch(ctx, body)
+			Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
+			Expect(managerMock.batchCalls).To(BeZero())
+		},
+			Entry("empty IDs", `{"ids":[],"action":"cancel"}`),
+			Entry("missing IDs", `{"action":"cancel"}`),
+			Entry("missing action", `{"ids":["11111111-1111-4111-8111-111111111111"]}`),
+			Entry("resume", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"resume"}`),
+			Entry("suspend", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"suspend"}`),
+			Entry("delete", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"delete"}`),
+			Entry("unknown field", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"cancel","other":true}`),
+			Entry("malformed JSON", `{`),
+		)
+
+		It("accepts the 100-ID limit and rejects larger requests", func() {
+			ids := make([]string, 100)
+			for i := range ids {
+				ids[i] = uuid.NewString()
+			}
+			result := cancelBatch(ctx, ids...)
+			Expect(result.Failed).To(HaveLen(100))
+			ids = append(ids, uuid.NewString())
+			body, err := json.Marshal(api.WorkflowBatch{Ids: ids, Action: api.WORKFLOWBATCHACTION_CANCEL})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(requestBatch(ctx, string(body)).Code).To(Equal(http.StatusBadRequest))
+			Expect(managerMock.batchCalls).To(BeZero())
+		})
+
+		It("returns single-item failures as HTTP errors like the workloads batch API", func() {
+			id := uuid.NewString()
+			response := requestBatch(ctx, fmt.Sprintf(`{"ids":[%q],"action":"cancel"}`, id))
+			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
+			Expect(managerMock.batchCalls).To(BeZero())
+		})
+
+		It("does not forward YAML or missing workflows while accepting eligible native workflows", func() {
+			id := newWorkflow("wf-native")
+			yamlID := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, true)
+			missingID := uuid.NewString()
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, yamlID, id, missingID)
+			Expect(result.Succeeded).To(Equal([]string{id}))
+			Expect(result.Failed).To(ConsistOf(
+				HaveField("Id", yamlID), HaveField("Id", missingID),
+			))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusNotFound)))
+			}
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+		})
+
+		DescribeTable("hides workflows outside the caller's tenant or project scopes", func(otherTenant bool) {
+			id := newWorkflow("wf-hidden")
+			restrictedCtx := ctx
+			if otherTenant {
+				restrictedCtx = testing.SetContext(fmt.Sprint(randoms.TenantId+1), testing.TestUser, nil)
+			} else {
+				testing_crud.NewRandomsBasedAuthMockClient().With(testutils.NewRandomValues()).AllowedProjectsToContext(&restrictedCtx)
+			}
+			result := cancelBatch(restrictedCtx, id, uuid.NewString())
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusNotFound)))
+			}
+			Expect(managerMock.batchCalls).To(BeZero())
+		}, Entry("another tenant", true), Entry("another project", false))
+
+		It("enforces ownership for every item and cancels only the caller's workflow", func() {
+			ownID, otherID := newWorkflow("wf-owned"), newWorkflow("wf-other-owner")
+			_, err := runaidb.DB().Table("workloads_v2_snapshots").Where("id = ?", otherID).Update("created_by", "other-user")
+			Expect(err).NotTo(HaveOccurred())
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, convutils.Ref(true))))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+			authClient.SetMockAuthorizationClient(&workflowPermissionMock{scopes: authApi.PermittedScopes{Projects: []string{randoms.ProjectIdStr}}})
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, ownID, otherID)
+			Expect(result.Succeeded).To(Equal([]string{ownID}))
+			Expect(result.Failed).To(ConsistOf(And(HaveField("Id", otherID), HaveField("Code", int32(http.StatusForbidden)))))
+			Expect(managerMock.lastIds).To(Equal([]string{ownID}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+		})
+
+		It("preserves partial manager failures and fails closed on unacknowledged items", func() {
+			first, rejected, missing := newWorkflow("wf-success"), newWorkflow("wf-rejected"), newWorkflow("wf-unacknowledged")
+			managerMock.batchResponse = &workloads_mgr_api.BatchResponse{
+				Succeeded: []string{first, rejected, uuid.NewString()},
+				Failed:    []workloads_mgr_api.BatchResponseFailureItem{{Id: rejected, Code: http.StatusConflict, Message: "concurrent cancellation"}},
+			}
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, rejected, missing)
+			Expect(result.Succeeded).To(Equal([]string{first}))
+			Expect(result.Failed).To(ConsistOf(
+				And(HaveField("Id", rejected), HaveField("Code", int32(http.StatusConflict)), HaveField("Message", "concurrent cancellation")),
+				And(HaveField("Id", missing), HaveField("Code", int32(http.StatusServiceUnavailable))),
+			))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+		})
+
+		DescribeTable("preserves request-wide manager failures for each item", func(code int) {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			managerMock.returnErr = workloads_mgr_api.NewError(int32(code), "manager rejected cancellation")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(code)))
+				Expect(failure.Message).To(Equal("manager rejected cancellation"))
+			}
+			Expect(countActions()).To(Equal(actionsBefore))
+		}, Entry("bad request", http.StatusBadRequest), Entry("conflict", http.StatusConflict), Entry("unavailable", http.StatusServiceUnavailable))
+
+		It("requires a manager response before recording cancellation", func() {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			managerMock.returnNilBatchResult = true
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusServiceUnavailable)))
+			}
+			Expect(countActions()).To(Equal(actionsBefore))
+		})
+
+		It("does not cancel or record the same workflow twice when IDs repeat", func() {
+			id := newWorkflow("wf-repeated")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, id, id)
+			Expect(result.Succeeded).To(Equal([]string{id}))
+			Expect(result.Failed).To(BeEmpty())
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+		})
+	})
+
 	Context("get and delete", func() {
 		// insertOtherWorkload inserts a workload of another type, with a snapshot of its own.
 		insertOtherWorkload := func() string {

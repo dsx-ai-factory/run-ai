@@ -188,6 +188,7 @@ type UnifiedAPIRouter interface {
 type WorkflowsAPIRouter interface {
 	UpdateWorkflowProgress(http.ResponseWriter, *http.Request)
 	CreateWorkflow(http.ResponseWriter, *http.Request)
+	BatchWorkflows(http.ResponseWriter, *http.Request)
 	SetWorkflowRunState(http.ResponseWriter, *http.Request)
 	GetWorkflow(http.ResponseWriter, *http.Request)
 	DeleteWorkflow(http.ResponseWriter, *http.Request)
@@ -495,6 +496,7 @@ type UnifiedAPIServicer interface {
 type WorkflowsAPIServicer interface {
 	UpdateWorkflowProgress(context.Context, string, WorkflowProgressUpdateRequest) (ImplResponse, error)
 	CreateWorkflow(context.Context, WorkflowCreationRequest) (ImplResponse, error)
+	BatchWorkflows(context.Context, WorkflowBatch) (ImplResponse, error)
 	SetWorkflowRunState(context.Context, string, WorkflowRunStateRequest) (ImplResponse, error)
 	GetWorkflow(context.Context, string) (ImplResponse, error)
 	DeleteWorkflow(context.Context, string) (ImplResponse, error)

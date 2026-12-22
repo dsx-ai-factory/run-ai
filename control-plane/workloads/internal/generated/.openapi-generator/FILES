@@ -596,6 +596,8 @@ pkg/api/model_update_spec.go
 pkg/api/model_update_spec_spec.go
 pkg/api/model_update_workloads_setting_by_key_request.go
 pkg/api/model_workflow.go
+pkg/api/model_workflow_batch.go
+pkg/api/model_workflow_batch_action.go
 pkg/api/model_workflow_compute_profile.go
 pkg/api/model_workflow_creation_request.go
 pkg/api/model_workflow_fields.go

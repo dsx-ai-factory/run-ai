@@ -46,22 +46,28 @@ import (
 // It records the last BatchWorkloads call so tests can assert on it.
 type workloadsMgrMock struct {
 	workloadsMgrClient.ClientInterface
-	createResponse *workloads_mgr_api.WorkloadV2
-	createRequest  *workloads_mgr_api.WorkloadV2CreateRequest
-	batchResponse  *workloads_mgr_api.BatchResponse
-	lastAction     workloads_mgr_api.WorkloadsV2BatchAction
-	lastIds        []string
-	returnErr      *workloads_mgr_api.Error
-	getResponse    *workloads_mgr_api.WorkloadV2GetResponse
-	getErr         *workloads_mgr_api.Error
-	updateResponse *workloads_mgr_api.WorkloadV2
-	updateErr      *workloads_mgr_api.Error
-	updateRequest  *workloads_mgr_api.WorkloadV2UpdateRequest
+	createResponse       *workloads_mgr_api.WorkloadV2
+	createRequest        *workloads_mgr_api.WorkloadV2CreateRequest
+	batchCalls           int
+	returnNilBatchResult bool
+	batchResponse        *workloads_mgr_api.BatchResponse
+	lastAction           workloads_mgr_api.WorkloadsV2BatchAction
+	lastIds              []string
+	returnErr            *workloads_mgr_api.Error
+	getResponse          *workloads_mgr_api.WorkloadV2GetResponse
+	getErr               *workloads_mgr_api.Error
+	updateResponse       *workloads_mgr_api.WorkloadV2
+	updateErr            *workloads_mgr_api.Error
+	updateRequest        *workloads_mgr_api.WorkloadV2UpdateRequest
 }
 
 func (m *workloadsMgrMock) BatchWorkloads(_ context.Context, batch workloads_mgr_api.WorkloadsV2Batch) (*workloads_mgr_api.BatchResponse, *workloads_mgr_api.Error) {
+	m.batchCalls++
 	m.lastAction = batch.Action
 	m.lastIds = batch.Ids
+	if m.returnNilBatchResult {
+		return nil, nil
+	}
 	if m.returnErr != nil {
 		return nil, m.returnErr
 	}
