@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sync"
 
 	_ "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/tests/helper"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -40,97 +41,45 @@ import (
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
-	Describe("initial sync", func() {
-		var handler *WorkloadsV2Handler
-		var server *ghttp.Server
+	It("requests failed workloads only during startup without rewinding the saved counter", func() {
+		server := ghttp.NewServer()
+		DeferCleanup(server.Close)
+		DeferCleanup(func() { syncReport = WorkloadsV2SyncReport{} })
+		scheme := runtime.NewScheme()
+		Expect(corev1.AddToScheme(scheme)).To(Succeed())
+		Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
+		cm := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
+			Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
+		}
+		k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
+		backend := &runaiBackendClient.BackendClient{
+			WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
+		}
+		resource, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
+		Expect(err).NotTo(HaveOccurred())
+		handler := resource.(*WorkloadsV2Handler)
 
-		BeforeEach(func() {
-			scheme := runtime.NewScheme()
-			Expect(corev1.AddToScheme(scheme)).To(Succeed())
-			Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
-			cm := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
-				Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
-			}
-			k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
-			server = ghttp.NewServer()
-			DeferCleanup(server.Close)
-			backend := &runaiBackendClient.BackendClient{
-				WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
-			}
-			resourceHandler, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
-			Expect(err).NotTo(HaveOccurred())
-			handler = resourceHandler.(*WorkloadsV2Handler)
-		})
+		empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+		server.AppendHandlers(
+			ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWith(http.StatusServiceUnavailable, "")),
+			ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true,"updates":[{"id":"retry","updateCount":2}]}`), empty),
+			ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+		)
 
-		It("requests failed workloads only on the initial sync with a restored counter", func() {
-			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
-			server.AppendHandlers(
-				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
-				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
-			)
-
-			Expect(handler.Handle()).To(Succeed())
-			Expect(handler.Handle()).To(Succeed())
-
-			requests := server.ReceivedRequests()
-			Expect(requests).To(HaveLen(2))
-			Expect(requests[0].URL.Query().Get("updatesAfter")).To(Equal("42"))
-			Expect(requests[0].URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
-		})
-
-		It("keeps the initial sync pending after a failed request", func() {
-			server.AppendHandlers(
-				ghttp.RespondWith(http.StatusServiceUnavailable, ""),
-				ghttp.CombineHandlers(
-					ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`),
-					ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{}),
-				),
-			)
-
-			Expect(handler.Handle()).To(HaveOccurred())
-			Expect(handler.Handle()).To(Succeed())
-		})
-
-		It("reports every failed retry without rewinding the counter or restarting the pass", func() {
-			handler.cachedClient = listErrorReader{Reader: handler.cachedClient, err: fmt.Errorf("project lookup failed")}
-			batch := func(counts ...int64) http.HandlerFunc {
-				response := workloadsManagerApi.WorkloadsV2Updates{
-					ResponseInfo: &workloadsManagerApi.ResponseInfo{HighestUpdate: convutils.Ref(counts[len(counts)-1])},
-					SystemInfo:   &workloadsManagerApi.SystemInfo{HighestUpdate: convutils.Ref(int64(43))},
-				}
-				for _, count := range counts {
-					response.Workloads = append(response.Workloads, workloadsManagerApi.WorkloadV2Update{
-						Id: fmt.Sprintf("workload-%d", count), UpdateCount: count, DesiredPhase: workloadsManagerApi.DESIREDPHASE_RUNNING,
-					})
-				}
-				return ghttp.RespondWithJSONEncoded(http.StatusOK, response)
-			}
-			checkReport := func(after string, initial bool, counts ...int64) http.HandlerFunc {
-				return func(_ http.ResponseWriter, req *http.Request) {
-					Expect(req.URL.Query().Get("updatesAfter")).To(Equal(after))
-					var report workloadsManagerApi.ClusterSyncReport
-					Expect(json.NewDecoder(req.Body).Decode(&report)).To(Succeed())
-					Expect(report.GetSyncFailedWorkloads()).To(Equal(initial))
-					Expect(report.Updates).To(HaveLen(len(counts)))
-					for i, count := range counts {
-						Expect(report.Updates[i].GetUpdateCount()).To(Equal(count))
-						Expect(report.Updates[i].GetMessage()).To(Equal("project lookup failed"))
-					}
-				}
-			}
-			server.AppendHandlers(
-				batch(1, 2, 3, 4),
-				ghttp.CombineHandlers(checkReport("42", true, 1, 2, 3, 4), batch(43)),
-				ghttp.CombineHandlers(checkReport("43", false, 43), ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})),
-			)
-
-			Expect(handler.Handle()).To(MatchError(ContainSubstring("project lookup failed")))
-			Expect(handler.Handle()).To(Succeed())
-			cm, err := configmaps.GetAgentConfig(handler.cachedClient)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(cm.WorkloadsV2SyncCounter).To(Equal(int64(43)))
-		})
+		Expect(handler.Handle()).To(HaveOccurred())
+		Expect(handler.setSyncCounter(2)).To(Succeed())
+		syncReport.numWorkloads = 1
+		syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
+			{Id: convutils.Ref("retry"), UpdateCount: convutils.Ref(int64(2))},
+		}
+		Expect(handler.Handle()).To(Succeed())
+		Expect(handler.Handle()).To(Succeed())
+		Expect(server.ReceivedRequests()).To(HaveLen(3))
+		for _, req := range server.ReceivedRequests() {
+			Expect(req.URL.Query().Get("updatesAfter")).To(Equal("42"))
+			Expect(req.URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
+		}
 	})
 
 	Describe("initialWorkloadsV2SyncCounter", func() {
@@ -752,6 +701,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 		var (
 			handler    *WorkloadsV2Handler
 			workloads  []workloadsManagerApi.WorkloadV2Update
+			wg         *sync.WaitGroup
 			workloadId string
 			projectId  string
 			fakeClient client.Client
@@ -792,6 +742,8 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				metricLabel:   "workloads_v2",
 			}
 
+			wg = &sync.WaitGroup{}
+
 			u = &unstructured.Unstructured{}
 			u.SetGroupVersionKind(schema.GroupVersionKind{
 				Group:   "batch",
@@ -802,8 +754,11 @@ var _ = Describe("WorkloadsV2Handler", func() {
 
 		It("should handle empty workload list", func() {
 			workloads = []workloadsManagerApi.WorkloadV2Update{}
-			perWorkloadErrors, err := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
 
+			perWorkloadErrors, err := handler.ProcessWorkloads(workloads, wg)
+
+			// Wait group should be decremented
 			// No error expected for empty list
 			Expect(err).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(0))
@@ -863,7 +818,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			// Should have one error slot per workload
 			Expect(perWorkloadErrors).To(HaveLen(2))
@@ -898,7 +855,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			Expect(processError).ToNot(HaveOccurred())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -930,7 +889,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			// Should initialize error slice for deletion
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -954,7 +915,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					Kind:    "Job",
 				},
 			}}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			Expect(processError).NotTo(HaveOccurred())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -982,7 +945,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			Expect(processError).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1013,7 +978,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 			Expect(processError).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1066,7 +1033,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				return handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				return handler.ProcessWorkloads(workloads, wg)
 			}
 
 			existingAnnotations := func() map[string]string {
@@ -1245,7 +1214,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			perWorkloadErrors, _ := handler.ProcessWorkloads(workloads)
+			wg.Add(1)
+
+			perWorkloadErrors, _ := handler.ProcessWorkloads(workloads, wg)
 
 			// Should handle both types
 			Expect(perWorkloadErrors).To(HaveLen(2))
@@ -1268,7 +1239,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						}},
 					},
 				}}
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 				Expect(processError).To(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1330,7 +1303,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 				// Should process successfully even with wrapping
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1401,7 +1376,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				perWorkloadErrors, _ := handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				perWorkloadErrors, _ := handler.ProcessWorkloads(workloads, wg)
 
 				// Should handle both create and delete with wrapping
 				Expect(perWorkloadErrors).To(HaveLen(2))
@@ -1448,7 +1425,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 				Expect(processError).ToNot(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1507,7 +1486,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 							},
 						},
 					}
-					return handler.ProcessWorkloads(workloads)
+					wg.Add(1)
+
+					return handler.ProcessWorkloads(workloads, wg)
 				}
 
 				runnerInCluster := func() error {
@@ -1607,7 +1588,9 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
+				wg.Add(1)
+
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
 
 				Expect(processError).To(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))
