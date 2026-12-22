@@ -179,13 +179,14 @@ export default defineComponent({
     this.computeForm = this.$refs.elComputeResourceForm as HTMLFormElement;
   },
   computed: {
-    needsGpuMemoryCapacity(): boolean {
-      const { gpuRequestType, gpuDevicesRequest } = this.computeModel.spec;
-      return gpuDevicesRequest > 0 && gpuRequestType === GpuRequestType.Memory;
+    memoryValidationInputs() {
+      const { gpuRequestType, gpuType, gpuDevicesRequest, gpuMemoryRequest } = this.computeModel.spec;
+      if (!gpuDevicesRequest || gpuRequestType !== GpuRequestType.Memory) return undefined;
+      return { scope: this.scopeModel, pools: this.gpuPools, gpuType, gpuDevicesRequest, gpuMemoryRequest };
     },
     waitingForGpuInventory(): boolean {
       return (
-        this.gpuTypesLoading && (this.needsGpuMemoryCapacity || (!this.isEditMode && !!this.computeModel.spec.gpuType))
+        this.gpuTypesLoading && (!!this.memoryValidationInputs || (!this.isEditMode && !!this.computeModel.spec.gpuType))
       );
     },
     isTenantScope(): boolean {
@@ -282,8 +283,7 @@ export default defineComponent({
       // Enter and the submit button share this path. Wait for the current scope's child props first.
       await this.$nextTick();
       if (this.waitingForGpuInventory) return;
-      const pools = this.gpuPools;
-      const scope = this.scopeModel;
+      const memoryInputs = this.memoryValidationInputs;
       try {
         this.validating = true;
         this.displayFormHint = false;
@@ -292,9 +292,8 @@ export default defineComponent({
           this.showHint();
           return;
         }
-        // A scope change can finish loading while async form validation is in progress.
-        if (this.waitingForGpuInventory) return;
-        if (this.needsGpuMemoryCapacity && (scope !== this.scopeModel || pools !== this.gpuPools)) return;
+        // Vue invalidates the cached inputs if the request or inventory changes during async validation.
+        if (this.waitingForGpuInventory || memoryInputs !== this.memoryValidationInputs) return;
         this.prepareModelForRequest();
         this.$emit("submit", this.computeModel);
       } catch (error) {

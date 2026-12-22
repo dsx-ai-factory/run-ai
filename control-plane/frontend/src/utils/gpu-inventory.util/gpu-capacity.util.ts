@@ -9,8 +9,11 @@ import { NodepoolPhase, type NodepoolMinimal } from "@/swagger-models/cluster-se
 type GpuPool = Pick<NodepoolMinimal, "name" | "gpuTypes" | "phase">;
 
 export function poolGpuTypes(pool: GpuPool) {
-  // An explicitly empty pool cannot add a larger device. Unreported inventory might.
-  return pool.gpuTypes ?? (pool.phase === NodepoolPhase.Empty ? [] : undefined);
+  // The cluster service omits gpuTypes for CPU-only pools. In a partial response
+  // without a settled pool phase, that omission cannot confirm the absence of GPUs.
+  if (pool.gpuTypes) return pool.gpuTypes;
+  if (pool.phase === NodepoolPhase.Empty || pool.phase === NodepoolPhase.Ready) return [];
+  return undefined;
 }
 
 interface GpuSelection {
@@ -25,6 +28,12 @@ export function scanGpuCapacity<T extends GpuPool>(
   { gpuType, devices, nodePools, requestedBytes = 0 }: GpuSelection,
 ) {
   const selected = new Set(nodePools);
+  const candidates = selected.size ? pools.filter((pool) => selected.has(pool.name)) : pools;
+  const matchesType = (type: string) => !gpuType || gpuType === "any" || type === gpuType;
+  // Only fall back to legacy pool totals if no matching model reports per-node counts.
+  const requirePerNodeCount =
+    devices > 1 &&
+    candidates.some((pool) => pool.gpuTypes?.some((gpu) => matchesType(gpu.type) && gpu.maxDevicesPerNode != null));
   const matchingPools: T[] = [];
   let smallest = Infinity;
   let largest = 0;
@@ -32,8 +41,7 @@ export function scanGpuCapacity<T extends GpuPool>(
   let largestUndersized = 0;
   let unknownCapacity = false;
 
-  for (const pool of pools) {
-    if (selected.size && !selected.has(pool.name)) continue;
+  for (const pool of candidates) {
     const gpuTypes = poolGpuTypes(pool);
     if (!gpuTypes) {
       matchingPools.push(pool);
@@ -43,7 +51,7 @@ export function scanGpuCapacity<T extends GpuPool>(
 
     let matches = false;
     for (const gpu of gpuTypes) {
-      if (gpuType && gpuType !== "any" && gpu.type !== gpuType) continue;
+      if (!matchesType(gpu.type) || (requirePerNodeCount && gpu.maxDevicesPerNode == null)) continue;
       const count = gpu.maxDevicesPerNode ?? gpu.totalDevices;
       const bytes = gpu.gpuMemoryBytes;
       if (count < devices) {

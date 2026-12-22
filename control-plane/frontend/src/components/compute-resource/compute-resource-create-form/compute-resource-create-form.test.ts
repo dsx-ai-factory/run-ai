@@ -180,44 +180,59 @@ describe("compute-resource-create-form.vue", () => {
     },
   );
 
-  test("discards a successful validation if the scope changes to a smaller GPU before submission", async () => {
-    const form = computeCreateFormCmp;
-    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
-    mockIsExist.mockResolvedValue(false);
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
-      { id: "pool", clusterId, name: "gpu", gpuTypes: [{ type: "A100", totalDevices: 1, gpuMemoryBytes: 40e9 }] },
-      { id: "large", clusterId, name: "large", gpuTypes: [{ type: "H100", totalDevices: 1, gpuMemoryBytes: 80e9 }] },
-    ]);
-    await form.setData({
-      computeModel: {
-        meta: { name: "scope-change", scope: Scope.Cluster, clusterId },
-        spec: {
-          gpuDevicesRequest: 1,
-          gpuRequestType: GpuRequestType.Memory,
-          gpuMemoryRequest: "60G",
-          cpuCoreRequest: 1,
-          cpuMemoryRequest: "80M",
+  test.each(["scope", "GPU model", "device count"])(
+    "discards stale memory validation when the %s changes during submission",
+    async (change) => {
+      const form = computeCreateFormCmp;
+      const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+      mockIsExist.mockResolvedValue(false);
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+        {
+          id: "pool",
+          clusterId,
+          name: "gpu",
+          gpuTypes: [{ type: "A100", totalDevices: 2, maxDevicesPerNode: 2, gpuMemoryBytes: 40e9 }],
         },
-      },
-    });
-    await flushPromises();
-    const request = () => form.get('input[aid="gpu-request-input"]').attributes("max");
-    expect(request()).toBe("80");
-    let finish!: (success: boolean) => void;
-    vi.spyOn(form.vm, "validate").mockReturnValueOnce(
-      new Promise<boolean>((resolve) => {
-        finish = resolve;
-      }),
-    );
-    const saving = form.vm.save();
-    await flushPromises();
-    form.vm.updateScope({ scope: Scope.Project, projectId: 25 });
-    await flushPromises();
-    expect(request()).toBe("40");
-    finish(true);
-    await saving;
-    expect(form.emitted("submit")).toBeUndefined();
-  });
+        { id: "large", clusterId, name: "large", gpuTypes: [{ type: "H100", totalDevices: 1, gpuMemoryBytes: 80e9 }] },
+      ]);
+      await form.setData({
+        computeModel: {
+          meta: { name: "scope-change", scope: Scope.Cluster, clusterId },
+          spec: {
+            gpuDevicesRequest: 1,
+            gpuRequestType: GpuRequestType.Memory,
+            gpuMemoryRequest: "60G",
+            cpuCoreRequest: 1,
+            cpuMemoryRequest: "80M",
+          },
+        },
+      });
+      await flushPromises();
+      const request = () => form.get('input[aid="gpu-request-input"]').attributes("max");
+      expect(request()).toBe("80");
+      let finish!: (success: boolean) => void;
+      vi.spyOn(form.vm, "validate").mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const saving = form.vm.save();
+      await flushPromises();
+      if (change === "scope") {
+        form.vm.updateScope({ scope: Scope.Project, projectId: 25 });
+      } else {
+        form.vm.updateResourceSectionModel({
+          ...form.vm.resourceSectionModel,
+          ...(change === "GPU model" ? { gpuType: "A100" } : { gpuDevicesRequest: 2 }),
+        });
+      }
+      await flushPromises();
+      expect(request()).toBe("40");
+      finish(true);
+      await saving;
+      expect(form.emitted("submit")).toBeUndefined();
+    },
+  );
 
   test("allows a memory request at the fallback maximum once inventory returns without capacity", async () => {
     mockIsExist.mockResolvedValue(false);

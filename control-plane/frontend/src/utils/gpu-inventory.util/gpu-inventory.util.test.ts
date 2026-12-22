@@ -38,7 +38,7 @@ describe("GPU inventory", () => {
       gpuTypes: [
         { type: "A100", gpuMemoryBytes: 40e9, totalDevices: 16, maxDevicesPerNode: 4 },
         { type: "A100", gpuMemoryBytes: 80e9, totalDevices: 8, maxDevicesPerNode: 2 },
-        { type: "H100", gpuMemoryBytes: 96e9, totalDevices: 4 },
+        { type: "H100", gpuMemoryBytes: 96e9, totalDevices: 4, maxDevicesPerNode: 4 },
       ],
     };
     const max = (gpuDevicesRequest: number, gpuType?: string) =>
@@ -48,6 +48,20 @@ describe("GPU inventory", () => {
     expect(max(5, "A100")).toBe(80e9);
     expect(max(2, "any")).toBe(96e9);
     expect(max(2, "V100")).toBeUndefined();
+  });
+
+  it("does not let an aggregate count override a confirmed per-node fit", () => {
+    const pool = {
+      id: "1",
+      clusterId: "cluster",
+      name: "mixed",
+      gpuTypes: [
+        { type: "A100", gpuMemoryBytes: 40e9, totalDevices: 8, maxDevicesPerNode: 4 },
+        { type: "H100", gpuMemoryBytes: 80e9, totalDevices: 4 },
+      ],
+    };
+    expect(maxDeviceMemoryBytes([pool], { gpuDevicesRequest: 4 })).toBe(40e9);
+    expect(maxDeviceMemoryBytes([pool], { gpuDevicesRequest: 1 })).toBe(80e9);
   });
 
   it("falls back only when matching devices have unknown capacity", () => {

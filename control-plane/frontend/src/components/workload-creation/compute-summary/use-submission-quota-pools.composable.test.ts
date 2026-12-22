@@ -160,7 +160,8 @@ describe("submission quota pools", () => {
 
   it("distinguishes unavailable metadata, a CPU-only pool and an unknown scheduling mode", async () => {
     const cpuOnly = pool("cpu-only");
-    cpuOnly.gpuTypes = [];
+    cpuOnly.phase = "Ready";
+    delete cpuOnly.gpuTypes;
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
       { ...pool("guaranteed"), schedulingCapabilities: undefined },
       cpuOnly,
@@ -180,6 +181,7 @@ describe("submission quota pools", () => {
   it.each([
     { phase: undefined, expectedMax: undefined },
     { phase: "Empty", expectedMax: 80e9 },
+    { phase: "Ready", expectedMax: 80e9 },
   ] as const)(
     "keeps Any validation and the summary aligned with omitted GPU inventory (phase=$phase)",
     async ({ phase, expectedMax }) => {
