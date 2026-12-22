@@ -9,7 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sync"
+	"net/http"
 
 	_ "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/tests/helper"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -17,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	workloadsManagerApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	runaiBackendClient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/backend-client"
+	configmaps "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/config-maps"
 	clusterCommonConstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -24,6 +25,8 @@ import (
 	kaiorg "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/ghttp"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -37,6 +40,99 @@ import (
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
+	Describe("initial sync", func() {
+		var handler *WorkloadsV2Handler
+		var server *ghttp.Server
+
+		BeforeEach(func() {
+			scheme := runtime.NewScheme()
+			Expect(corev1.AddToScheme(scheme)).To(Succeed())
+			Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
+			cm := &corev1.ConfigMap{
+				ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
+				Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
+			}
+			k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
+			server = ghttp.NewServer()
+			DeferCleanup(server.Close)
+			backend := &runaiBackendClient.BackendClient{
+				WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
+			}
+			resourceHandler, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			handler = resourceHandler.(*WorkloadsV2Handler)
+		})
+
+		It("requests failed workloads only on the initial sync with a restored counter", func() {
+			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+			)
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(handler.Handle()).To(Succeed())
+
+			requests := server.ReceivedRequests()
+			Expect(requests).To(HaveLen(2))
+			Expect(requests[0].URL.Query().Get("updatesAfter")).To(Equal("42"))
+			Expect(requests[0].URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
+		})
+
+		It("keeps the initial sync pending after a failed request", func() {
+			server.AppendHandlers(
+				ghttp.RespondWith(http.StatusServiceUnavailable, ""),
+				ghttp.CombineHandlers(
+					ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`),
+					ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{}),
+				),
+			)
+
+			Expect(handler.Handle()).To(HaveOccurred())
+			Expect(handler.Handle()).To(Succeed())
+		})
+
+		It("reports every failed retry without rewinding the counter or restarting the pass", func() {
+			handler.cachedClient = listErrorReader{Reader: handler.cachedClient, err: fmt.Errorf("project lookup failed")}
+			batch := func(counts ...int64) http.HandlerFunc {
+				response := workloadsManagerApi.WorkloadsV2Updates{
+					ResponseInfo: &workloadsManagerApi.ResponseInfo{HighestUpdate: convutils.Ref(counts[len(counts)-1])},
+					SystemInfo:   &workloadsManagerApi.SystemInfo{HighestUpdate: convutils.Ref(int64(43))},
+				}
+				for _, count := range counts {
+					response.Workloads = append(response.Workloads, workloadsManagerApi.WorkloadV2Update{
+						Id: fmt.Sprintf("workload-%d", count), UpdateCount: count, DesiredPhase: workloadsManagerApi.DESIREDPHASE_RUNNING,
+					})
+				}
+				return ghttp.RespondWithJSONEncoded(http.StatusOK, response)
+			}
+			checkReport := func(after string, initial bool, counts ...int64) http.HandlerFunc {
+				return func(_ http.ResponseWriter, req *http.Request) {
+					Expect(req.URL.Query().Get("updatesAfter")).To(Equal(after))
+					var report workloadsManagerApi.ClusterSyncReport
+					Expect(json.NewDecoder(req.Body).Decode(&report)).To(Succeed())
+					Expect(report.GetSyncFailedWorkloads()).To(Equal(initial))
+					Expect(report.Updates).To(HaveLen(len(counts)))
+					for i, count := range counts {
+						Expect(report.Updates[i].GetUpdateCount()).To(Equal(count))
+						Expect(report.Updates[i].GetMessage()).To(Equal("project lookup failed"))
+					}
+				}
+			}
+			server.AppendHandlers(
+				batch(1, 2, 3, 4),
+				ghttp.CombineHandlers(checkReport("42", true, 1, 2, 3, 4), batch(43)),
+				ghttp.CombineHandlers(checkReport("43", false, 43), ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})),
+			)
+
+			Expect(handler.Handle()).To(MatchError(ContainSubstring("project lookup failed")))
+			Expect(handler.Handle()).To(Succeed())
+			cm, err := configmaps.GetAgentConfig(handler.cachedClient)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cm.WorkloadsV2SyncCounter).To(Equal(int64(43)))
+		})
+	})
+
 	Describe("initialWorkloadsV2SyncCounter", func() {
 		It("requests a one-time replay when a control-plane-managed runner has no owner", func() {
 			scheme := runtime.NewScheme()
@@ -656,7 +752,6 @@ var _ = Describe("WorkloadsV2Handler", func() {
 		var (
 			handler    *WorkloadsV2Handler
 			workloads  []workloadsManagerApi.WorkloadV2Update
-			wg         *sync.WaitGroup
 			workloadId string
 			projectId  string
 			fakeClient client.Client
@@ -697,8 +792,6 @@ var _ = Describe("WorkloadsV2Handler", func() {
 				metricLabel:   "workloads_v2",
 			}
 
-			wg = &sync.WaitGroup{}
-
 			u = &unstructured.Unstructured{}
 			u.SetGroupVersionKind(schema.GroupVersionKind{
 				Group:   "batch",
@@ -709,11 +802,8 @@ var _ = Describe("WorkloadsV2Handler", func() {
 
 		It("should handle empty workload list", func() {
 			workloads = []workloadsManagerApi.WorkloadV2Update{}
-			wg.Add(1)
+			perWorkloadErrors, err := handler.ProcessWorkloads(workloads)
 
-			perWorkloadErrors, err := handler.ProcessWorkloads(workloads, wg)
-
-			// Wait group should be decremented
 			// No error expected for empty list
 			Expect(err).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(0))
@@ -773,9 +863,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			wg.Add(1)
-
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 			// Should have one error slot per workload
 			Expect(perWorkloadErrors).To(HaveLen(2))
@@ -818,9 +906,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			wg.Add(1)
-
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 			// Should initialize error slice for deletion
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -844,9 +930,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					Kind:    "Job",
 				},
 			}}
-			wg.Add(1)
-
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 			Expect(processError).NotTo(HaveOccurred())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -874,9 +958,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			wg.Add(1)
-
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 			Expect(processError).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -907,9 +989,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			wg.Add(1)
-
-			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 			Expect(processError).To(BeNil())
 			Expect(perWorkloadErrors).To(HaveLen(1))
@@ -962,9 +1042,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				wg.Add(1)
-
-				return handler.ProcessWorkloads(workloads, wg)
+				return handler.ProcessWorkloads(workloads)
 			}
 
 			existingAnnotations := func() map[string]string {
@@ -1036,9 +1114,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 					},
 				},
 			}
-			wg.Add(1)
-
-			perWorkloadErrors, _ := handler.ProcessWorkloads(workloads, wg)
+			perWorkloadErrors, _ := handler.ProcessWorkloads(workloads)
 
 			// Should handle both types
 			Expect(perWorkloadErrors).To(HaveLen(2))
@@ -1061,9 +1137,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						}},
 					},
 				}}
-				wg.Add(1)
-
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 				Expect(processError).To(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1125,9 +1199,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				wg.Add(1)
-
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 				// Should process successfully even with wrapping
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1198,9 +1270,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				wg.Add(1)
-
-				perWorkloadErrors, _ := handler.ProcessWorkloads(workloads, wg)
+				perWorkloadErrors, _ := handler.ProcessWorkloads(workloads)
 
 				// Should handle both create and delete with wrapping
 				Expect(perWorkloadErrors).To(HaveLen(2))
@@ -1247,9 +1317,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				wg.Add(1)
-
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 				Expect(processError).ToNot(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))
@@ -1308,9 +1376,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 							},
 						},
 					}
-					wg.Add(1)
-
-					return handler.ProcessWorkloads(workloads, wg)
+					return handler.ProcessWorkloads(workloads)
 				}
 
 				runnerInCluster := func() error {
@@ -1410,9 +1476,7 @@ var _ = Describe("WorkloadsV2Handler", func() {
 						},
 					},
 				}
-				wg.Add(1)
-
-				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads, wg)
+				perWorkloadErrors, processError := handler.ProcessWorkloads(workloads)
 
 				Expect(processError).To(HaveOccurred())
 				Expect(perWorkloadErrors).To(HaveLen(1))

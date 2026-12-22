@@ -2210,13 +2210,19 @@
         }
       },
       "ClusterSyncReport": {
-        "description": "allow cluster to report about success/failures of sync updates",
+        "type": "object",
+        "description": "Reports the results of the previous workload sync and requests the next batch.",
         "properties": {
           "updates": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ClusterSyncReportUpdate"
             }
+          },
+          "syncFailedWorkloads": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the agent requests a retry of failed workload syncs."
           }
         }
       },
