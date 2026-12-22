@@ -22,19 +22,19 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 )
 
+const nodeCompletePoolsWait = 2 * time.Second
+
 type NodeGpuInfoReader interface {
 	GpuInfo(node *corev1.Node) *swagger.GpuInfo
 }
 
 type nodeGpuInfoReader struct {
-	inventoryReader *dra.DRAParser
+	draParser *dra.DRAParser
 }
 
 func NewNodeGpuInfoReader(cachedReader client.Reader, kubeClient kubernetes.Interface) NodeGpuInfoReader {
-	// Zero wait: node full sync reads every node in sequence, and a node whose pool is still incomplete
-	// is resynced by the ResourceSlice watch once the missing slice arrives.
 	return &nodeGpuInfoReader{
-		inventoryReader: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(0),
+		draParser: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(nodeCompletePoolsWait),
 	}
 }
 
@@ -162,7 +162,7 @@ func (reader *nodeGpuInfoReader) getDRAGpuInfo(node *corev1.Node) *swagger.GpuIn
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	inventories, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
+	inventories, err := reader.draParser.GetNodeGpuInventory(ctx, node.Name)
 	if err != nil {
 		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
 		return nil

@@ -44,7 +44,7 @@ type DRAParser struct {
 }
 
 const (
-	defaultCompletePoolsWait         = time.Second
+	defaultCompletePoolsWait         = 5 * time.Second
 	defaultCompletePoolsPollInterval = 100 * time.Millisecond
 )
 
