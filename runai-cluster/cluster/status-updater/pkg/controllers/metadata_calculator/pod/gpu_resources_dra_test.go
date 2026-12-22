@@ -61,11 +61,7 @@ func (s *stubDRAResolver) GetNodeGpuInventory(_ context.Context, _ string) ([]dr
 	return nil, nil
 }
 
-func (s *stubDRAResolver) GetAllocatedGpuResourceClaims(_ context.Context, _ *v1.Pod) ([]dra.GpuInventory, error) {
-	return nil, nil
-}
-
-func (s *stubDRAResolver) GetRequestedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+func (s *stubDRAResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
 	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
 	if err != nil || count <= 0 {
 		return nil, err
@@ -168,7 +164,7 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 			wantResolves: 1,
 		},
 		{
-			name: "One GPU in the pod spec and a two-GPU claim: reports three GPUs and 51539 MB",
+			name: "One GPU in the pod spec and a two-GPU claim: reports one GPU from spec and does not read DRA",
 			pod: func() *v1.Pod {
 				p := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
 				gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
@@ -176,9 +172,9 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 				return p
 			}(),
 			draGpus:      2,
-			wantGpus:     3,
-			wantMemory:   draTestMemoryOfThreeGpusMb,
-			wantResolves: 1,
+			wantGpus:     1,
+			wantMemory:   draTestMemoryOfOneGpuMb,
+			wantResolves: 0,
 		},
 		{
 			name:         "Non-GPU claim: reports zero GPUs and zero memory",

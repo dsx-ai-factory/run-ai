@@ -66,8 +66,7 @@ const (
 // It is implemented by *dra.DRAParser. A nil resolver means that DRA is not taken into account.
 type DRAGpuResolver interface {
 	GetNodeGpuInventory(ctx context.Context, nodeName string) ([]dra.GpuInventory, error)
-	GetAllocatedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
-	GetRequestedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
+	GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
 }
 
 func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
@@ -124,51 +123,6 @@ func GetGpuRequest(pod *v1.Pod) float64 {
 	return gpusCount
 }
 
-func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
-	specGpus := GetGpuRequest(pod)
-	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
-		return specGpus, 0, nil
-	}
-
-	if len(pod.Spec.NodeName) > 0 {
-		allocated, err := draResolver.GetAllocatedGpuResourceClaims(ctx, pod)
-		if err != nil {
-			return 0, 0, fmt.Errorf("failed to resolve allocated DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
-		}
-
-		if len(allocated) > 0 {
-			draGpus, draMemoryBytes := sumGpuInventory(allocated)
-			return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
-		}
-	}
-
-	requested, err := draResolver.GetRequestedGpuResourceClaims(ctx, pod)
-	if err != nil {
-		return 0, 0, fmt.Errorf("failed to resolve DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
-	}
-
-	draGpus, draMemoryBytes := sumGpuInventory(requested)
-	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
-}
-
-func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
-	var totalCount int64
-	var totalMemoryBytes float64
-	allHaveMemory := true
-	for _, inv := range inventories {
-		totalCount += int64(inv.Count)
-		if inv.MemoryBytes == nil {
-			allHaveMemory = false
-		} else if allHaveMemory {
-			totalMemoryBytes += float64(*inv.MemoryBytes)
-		}
-	}
-	if !allHaveMemory {
-		return totalCount, 0
-	}
-	return totalCount, totalMemoryBytes
-}
-
 func GetGpuMemoryRequest(pod *v1.Pod) int64 {
 	return int64(getGpuMemoryRequestInMb(pod))
 }
@@ -203,6 +157,39 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 		}
 	}
 	return requestedMigDevices
+}
+
+func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
+	specGpus := GetGpuRequest(pod)
+	if specGpus > 0 || draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
+		return specGpus, 0, nil
+	}
+
+	inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+	if err != nil {
+		return specGpus, 0, err
+	}
+
+	draGpus, draMemoryBytes := sumGpuInventory(inventories)
+	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
+}
+
+func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
+	var totalCount int64
+	var totalMemoryBytes float64
+	allHaveMemory := true
+	for _, inv := range inventories {
+		totalCount += int64(inv.Count)
+		if inv.MemoryBytes == nil {
+			allHaveMemory = false
+		} else if allHaveMemory {
+			totalMemoryBytes += float64(*inv.MemoryBytes)
+		}
+	}
+	if !allHaveMemory {
+		return totalCount, 0
+	}
+	return totalCount, totalMemoryBytes
 }
 
 func getAllocatedMigPortion(ctx context.Context, pod *v1.Pod, kubeClient client.Client) (float64, error) {
@@ -259,7 +246,7 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 		return nil
 	}
 
-	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient, draResolver)
+	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod.Spec.NodeName, kubeClient, draResolver)
 	if err != nil {
 		return err
 	}
@@ -278,9 +265,9 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 	return nil
 }
 
-func getNodeSingleGpuMemory(ctx context.Context, pod *v1.Pod, kubeClient client.Client, draResolver DRAGpuResolver) (float64, error) {
+func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient client.Client, draResolver DRAGpuResolver) (float64, error) {
 	podNode := v1.Node{}
-	err := kubeClient.Get(ctx, client.ObjectKey{Name: pod.Spec.NodeName}, &podNode)
+	err := kubeClient.Get(ctx, client.ObjectKey{Name: nodeName}, &podNode)
 	if err != nil {
 		return 0, err
 	}

@@ -115,8 +115,16 @@ type stubAllocatedResolver struct {
 	allocatedErr error
 }
 
-func (s *stubAllocatedResolver) GetAllocatedGpuResourceClaims(_ context.Context, _ *v1.Pod) ([]dra.GpuInventory, error) {
-	return s.allocated, s.allocatedErr
+func (s *stubAllocatedResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	if len(pod.Spec.NodeName) > 0 {
+		if s.allocatedErr != nil {
+			return nil, s.allocatedErr
+		}
+		if len(s.allocated) > 0 {
+			return s.allocated, nil
+		}
+	}
+	return s.stubInventoryResolver.GetPodGpuInventories(ctx, pod)
 }
 
 func TestCalcPodGpuResourcesFromAllocatedDRAClaims(t *testing.T) {

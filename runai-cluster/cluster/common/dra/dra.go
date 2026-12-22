@@ -37,8 +37,7 @@ const NvidiaGpuResourceName corev1.ResourceName = "nvidia.com/gpu"
 // The v1 Get calls are served from the cached reader when possible.
 type DRAParser struct {
 	draClient *draclient.Client
-	// completePoolsWait is how long listResourceSlices waits for incomplete ResourceSlice pools to
-	// finish publishing, and completePoolsPollInterval is how often it reads them again meanwhile.
+	// how often it reads them again meanwhile.
 	completePoolsWait         time.Duration
 	completePoolsPollInterval time.Duration
 }

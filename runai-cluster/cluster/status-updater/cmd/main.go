@@ -97,7 +97,7 @@ func main() {
 		setupLog.Error(err, "unable to create kubernetes client")
 		os.Exit(1)
 	}
-	// Claims, templates, and ResourceSlices are read through the manager's cache, instead of an API request for each lookup.
+	// Claims and templates are read through the manager's cache, instead of an API request for each pod lookup.
 	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
 
 	if err = (&controllers.PodReconciler{

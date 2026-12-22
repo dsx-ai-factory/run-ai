@@ -67,6 +67,26 @@ func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([
 	return sortedInventories(models), nil
 }
 
+// GetPodGpuInventories returns the NVIDIA GPU inventory for a pod through its DRA claims.
+// For scheduled pods it prefers allocated claims (which include GPU memory from ResourceSlices),
+// falling back to requested claims when no allocated inventory is found.
+func (r *DRAParser) GetPodGpuInventories(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
+	if len(pod.Spec.NodeName) > 0 {
+		if allocated, err := r.GetAllocatedGpuResourceClaims(ctx, pod); err != nil {
+			return nil, fmt.Errorf("failed to resolve allocated DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
+		} else if len(allocated) > 0 {
+			return allocated, nil
+		}
+	}
+
+	requested, err := r.GetRequestedGpuResourceClaims(ctx, pod)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
+	}
+
+	return requested, nil
+}
+
 // GetAllocatedGpuResourceClaims returns the NVIDIA GPU inventory allocated to the pod through its DRA
 // ResourceClaims, one entry per GPU model in product name order.
 func (r *DRAParser) GetAllocatedGpuResourceClaims(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
