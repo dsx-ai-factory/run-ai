@@ -457,12 +457,12 @@ func TestInferenceLatencyBucketPercentilesWithMixedKnativeSources(t *testing.T) 
 		podLatencyPercentiles(t, "uuid-pod-2", 1500, 1950, 1990),
 	}
 	// The summed workload histogram (the configmap's histogram_quantile argument) has exactly the shared
-	// bounds and is cumulative: 0 up to 1000 ms, then 2 pods x 1 rps x 5 samples = 10.
+	// bounds and is cumulative: 0 up to 1000 ms, then 2 pods x 1 rps x 4 samples = 8.
 	query := controlPlaneQuery(t, "runai_inference_latency_bucket_percentile_per_workload", `workload_id="workload"`)
 	histogram := strings.TrimPrefix(strings.SplitN(query, `), "quantile_label", "50"`, 2)[0], "label_replace(histogram_quantile(0.50, ")
 	var samples []Sample
 	for _, le := range commonLatencyBoundsMilliseconds {
-		want := 10.0
+		want := 8.0
 		if le == "5" || le == "10" || le == "100" || le == "250" || le == "500" || le == "1000" {
 			want = 0
 		}
@@ -500,6 +500,29 @@ func TestInferenceLatencyBucketHandlesStatusCounterResetBeforeAggregation(t *tes
 		// The 500 counters restart between 2m and 3m while the 200 counters keep counting.
 		TestCase{Interval: "1m", Inputs: inputs("600 630 660 30 60 90"), Tests: percentiles},
 	)
+}
+
+func TestInferenceLatencyBucketPercentilesCoverFiveMinutes(t *testing.T) {
+	// Scraped every 15s: 60 requests a minute, between 100 and 250 ms until 5m and within 100 ms
+	// after. Each recorded sample rates the 2m before it, so at 10m the percentiles must read only
+	// samples from 7m on. A [5m] range would also read the 6m sample, which reaches back to the
+	// slow requests before 5m.
+	at10m := func(test Test) Test {
+		test.EvalTime = "10m"
+		return test
+	}
+	inputs := []Input{
+		{Series: `target_info{instance="pod-instance",k8s_namespace_name="runai-project",k8s_pod_name="inference-pod",kn_revision_name="inference-revision"}`, Values: "1x40"},
+		{Series: `runai_pod_info_enriched{pod_namespace="runai-project",pod_name="inference-pod",pod_uuid="pod-uuid",workload_id="workload-id"}`, Values: "1x40"},
+		{Series: `kn_serving_invocation_duration_seconds_bucket{instance="pod-instance",http_response_status_code="200",le="0.1"}`, Values: "100x20 115+15x19"},
+		{Series: `kn_serving_invocation_duration_seconds_bucket{instance="pod-instance",http_response_status_code="200",le="0.25"}`, Values: "100+15x40"},
+		{Series: `kn_serving_invocation_duration_seconds_bucket{instance="pod-instance",http_response_status_code="200",le="+Inf"}`, Values: "100+15x40"},
+	}
+
+	newTester(t).Test(TestCase{Interval: "15s", Inputs: inputs, Tests: []Test{
+		at10m(workloadLatencyPercentiles(t, "workload-id", 50, 95, 99)),
+		at10m(podLatencyPercentiles(t, "pod-uuid", 50, 95, 99)),
+	}})
 }
 
 func TestInferenceLatencyBucketCountsEveryNodePool(t *testing.T) {
