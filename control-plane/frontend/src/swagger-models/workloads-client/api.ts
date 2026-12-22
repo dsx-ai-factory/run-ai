@@ -20013,7 +20013,7 @@ export interface SynchronizedStart {
      */
     'enabled'?: boolean | null;
     /**
-     * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
+     * How long, in seconds, each task waits for the group\'s other tasks. The default is 600.
      * @type {number}
      * @memberof SynchronizedStart
      */

@@ -55204,11 +55204,12 @@ components:
       pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
     SynchronizedStartTimeout:
       description: >-
-        How long, in seconds, each task waits for the group's other tasks.
-        (mandatory when enabled)
+        How long, in seconds, each task waits for the group's other tasks. The
+        default is 600.
       type: integer
       format: int32
       minimum: 1
+      default: 600
       example: 600
       nullable: true
     SynchronizedStart:
