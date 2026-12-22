@@ -5,7 +5,6 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Enabled** | Pointer to **NullableBool** | Turns on the synchronized start for the group. The default is false. | [optional] [default to false]
-**Port** | Pointer to **NullableInt32** | The port that the tasks of the group use to reach each other before they start. It must be a port that the group&#39;s tasks don&#39;t use. (mandatory when enabled) | [optional] 
 **TimeoutSeconds** | Pointer to **NullableInt32** | How long, in seconds, each task waits for the group&#39;s other tasks. (mandatory when enabled) | [optional] 
 
 ## Methods
@@ -62,41 +61,6 @@ HasEnabled returns a boolean if a field has been set.
 `func (o *SynchronizedStart) UnsetEnabled()`
 
 UnsetEnabled ensures that no value is present for Enabled, not even an explicit nil
-### GetPort
-
-`func (o *SynchronizedStart) GetPort() int32`
-
-GetPort returns the Port field if non-nil, zero value otherwise.
-
-### GetPortOk
-
-`func (o *SynchronizedStart) GetPortOk() (*int32, bool)`
-
-GetPortOk returns a tuple with the Port field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetPort
-
-`func (o *SynchronizedStart) SetPort(v int32)`
-
-SetPort sets Port field to given value.
-
-### HasPort
-
-`func (o *SynchronizedStart) HasPort() bool`
-
-HasPort returns a boolean if a field has been set.
-
-### SetPortNil
-
-`func (o *SynchronizedStart) SetPortNil(b bool)`
-
- SetPortNil sets the value for Port to be an explicit nil
-
-### UnsetPort
-`func (o *SynchronizedStart) UnsetPort()`
-
-UnsetPort ensures that no value is present for Port, not even an explicit nil
 ### GetTimeoutSeconds
 
 `func (o *SynchronizedStart) GetTimeoutSeconds() int32`

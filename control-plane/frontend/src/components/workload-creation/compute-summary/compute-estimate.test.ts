@@ -83,6 +83,15 @@ describe("compute estimate", () => {
     expect(result.max).toEqual({ low: 2.5, high: 5 });
   });
 
+  it("uses confirmed per-node counts before aggregate totals for multi-device estimates", () => {
+    const input = computeSummaryInput({ compute: memory });
+    const aggregate = { ...mixed, name: "legacy", gpuTypes: [{ type: "H100", totalDevices: 8, gpuMemoryBytes: 100e9 }] };
+    const group = estimateCompute(input, [mixed, aggregate]).groups[0];
+    expect(group.eligible).toEqual(["mixed"]);
+    expect(group.fraction).toEqual({ low: 0.25, high: 0.5 });
+    expect(estimateCompute(input, [aggregate]).groups[0].fraction).toEqual({ low: 0.2, high: 0.2 });
+  });
+
   it("computes extrema without spreading the inventory into function arguments", () => {
     const input = computeSummaryInput({ compute: memory, nodePools: ["large"] });
     const gpuTypes = Array<{ type: string; gpuMemoryBytes: number; totalDevices: number }>(150_000).fill({
@@ -126,7 +135,7 @@ describe("compute estimate", () => {
     const input = computeSummaryInput({ compute: memory, autoscaling: { minReplicas: 0, maxReplicas: 3 } });
     const result = estimateCompute(input, [
       mixed,
-      { ...mixed, name: "unreported", gpuTypes: [{ type: "A100", totalDevices: 8 }] },
+      { ...mixed, name: "unreported", gpuTypes: [{ type: "A100", totalDevices: 8, maxDevicesPerNode: 4 }] },
       { name: "unknown", mode: Mode.Unknown },
     ]);
     expect(result.min).toEqual({ low: 0, high: 0 });
