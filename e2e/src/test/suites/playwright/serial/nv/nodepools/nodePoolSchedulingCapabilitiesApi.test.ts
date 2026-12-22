@@ -2966,11 +2966,6 @@ test.describe(`Node Pool Scheduling Capabilities API Tests, tags: ${tags.tool.ap
                 });
 
                 test('Department Administrator cannot clear CPU quota outside its department (T6688738)', async () => {
-                    test.fail(
-                        true,
-                        'Known bug #5758: CPU-quota reset ignores caller permissions — https://github.com/dsx-ai-factory/run-ai/issues/5758'
-                    );
-
                     await test.step('Set out-of-scope CPU and memory allocations and grant node pool access', async () => {
                         await nodePoolUtils.updateCapabilities(targetPool, { cpuQuota: true });
 

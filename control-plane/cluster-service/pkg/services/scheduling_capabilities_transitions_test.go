@@ -235,9 +235,22 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		Expect(stored.AdjustableWeights).To(BeTrue())
 	})
 
+	It("rejects a CPU quota reset with project access limited to one department", func() {
+		np := createNodepool(clusterId)
+		turnOnCpuQuotaAndWeights(np.Id)
+		permitUpdate(authorization_api.RESOURCETYPE_DEPARTMENT, authorization_api.PermittedScopes{System: ptr.To(true)})
+		permitUpdate(authorization_api.RESOURCETYPE_PROJECT, authorization_api.PermittedScopes{Departments: []string{"4500001"}})
+
+		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false)})
+		Expect(response.Code).To(Equal(http.StatusForbidden))
+		Expect(storedCapabilities(np.Id).CpuQuota).To(BeTrue())
+		orgClient.AssertNumberOfCalls(GinkgoT(), "NodePoolResetResources", 1) // Only the initial weight setup.
+	})
+
 	It("resets the org-unit CPU quotas when cpuQuota turns off, and keeps weights when weights turn off", func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
+		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, nil)
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false), AdjustableWeights: ptr.To(false)})
@@ -251,6 +264,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 	It("does not save the nodepool when a reset fails", func() {
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
+		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, errors.New("org-unit-service is down"))
 
 		response := patchCapabilities(np.Id, api.SchedulingCapabilitiesNullable{CpuQuota: ptr.To(false)})
@@ -279,6 +293,7 @@ var _ = Describe("Nodepool scheduling capability transitions", Ordered, func() {
 		taken := createNodepool(clusterId)
 		np := createNodepool(clusterId)
 		turnOnCpuQuotaAndWeights(np.Id)
+		permitResets()
 		expectReset(np.Id, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT, nil)
 		schedCapUpdateErr = &pgconn.PgError{Code: runaihttp.ErrDuplicateKey}
 

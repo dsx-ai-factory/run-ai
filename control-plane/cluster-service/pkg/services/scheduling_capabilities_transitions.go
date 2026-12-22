@@ -85,6 +85,13 @@ func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUni
 
 	var completedResets []string
 	if before.AllowCpuQuota && !after.AllowCpuQuota {
+		// Combined transitions already checked the same cluster-wide permissions above.
+		if !resetLimits && !resetWeights && !resetWeightsFromQuota {
+			if apiErr := s.validateCallerCanResetOrgUnits(ctx, after, fmt.Sprintf(
+				"Cannot turn off CPU quota on nodepool %s. It resets CPU and memory allocations for all departments and projects.", after.Name)); apiErr != nil {
+				return nil, apiErr
+			}
+		}
 		if apiErr := s.resetOrgUnits(ctx, after, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT); apiErr != nil {
 			return nil, apiErr
 		}
