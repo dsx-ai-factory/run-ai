@@ -63,14 +63,8 @@ func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([
 		return nil, err
 	}
 
-	models, err := nodeGpuInventories(resourceSlices, nodeName), nil
-	if err != nil {
-		return nil, err
-	}
-
-	inventories := slices.Collect(maps.Values(models))
-	slices.SortFunc(inventories, func(a, b GpuInventory) int { return strings.Compare(a.Product, b.Product) })
-	return inventories, nil
+	models := nodeGpuInventories(resourceSlices, nodeName)
+	return sortedInventories(models), nil
 }
 
 // GetAllocatedGpuResourceClaims returns the NVIDIA GPU inventory allocated to the pod through its DRA
@@ -94,13 +88,13 @@ func (r *DRAParser) GetAllocatedGpuResourceClaims(ctx context.Context, pod *core
 	}
 
 	models := parseAllocatedResourceSlices(resourceSlices, allocatedDevices)
-	inventories := slices.Collect(maps.Values(models))
-	return inventories, nil
+	return sortedInventories(models), nil
 }
 
 // GetRequestedGpuResourceClaims returns the NVIDIA GPU inventory requested by a pod through its DRA
-// ResourceClaims and ResourceClaimTemplates (including pending/unscheduled pods). Product is extracted
-// from CEL selectors when specified (e.g. device.attributes['gpu.nvidia.com'].productName == '...').
+// ResourceClaims and ResourceClaimTemplates (including pending/unscheduled pods), one entry per GPU
+// model in product name order. Product is extracted from CEL selectors when specified (e.g.
+// device.attributes['gpu.nvidia.com'].productName == '...').
 func (r *DRAParser) GetRequestedGpuResourceClaims(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
 	if len(pod.Spec.ResourceClaims) == 0 {
 		return nil, nil
@@ -130,16 +124,37 @@ func (r *DRAParser) GetRequestedGpuResourceClaims(ctx context.Context, pod *core
 			models[product] = inventory
 		}
 	}
-	
-	return slices.Collect(maps.Values(models)), nil
+
+	return sortedInventories(models), nil
+}
+
+func sortedInventories(models map[string]GpuInventory) []GpuInventory {
+	inventories := slices.Collect(maps.Values(models))
+	slices.SortFunc(inventories, func(a, b GpuInventory) int { return strings.Compare(a.Product, b.Product) })
+	return inventories
 }
 
 func isNvidiaGpuExactCountRequest(request resourcev1.DeviceRequest) bool {
-	exact := request.Exactly
-	if exact == nil || exact.DeviceClassName != nvidiaGpuDeviceClassName || exact.Count <= 0 {
+	if request.Exactly == nil {
+		if request.FirstAvailable != nil {
+			log.Info("Warning: DRA device request uses FirstAvailable mode; GPU count resolution is not supported for this mode", "request", request.Name)
+		}
 		return false
 	}
-	return exact.AllocationMode == "" || exact.AllocationMode == resourcev1.DeviceAllocationModeExactCount
+	exact := request.Exactly
+	if exact.DeviceClassName != nvidiaGpuDeviceClassName {
+		return false
+	}
+	if exact.AllocationMode != "" && exact.AllocationMode != resourcev1.DeviceAllocationModeExactCount {
+		log.Info("Warning: DRA device request uses unsupported allocation mode; skipping GPU count resolution",
+			"request", request.Name, "allocationMode", exact.AllocationMode, "deviceClassName", exact.DeviceClassName)
+		return false
+	}
+	if exact.Count <= 0 {
+		log.Info("Warning: DRA device request has count 0; skipping", "request", request.Name)
+		return false
+	}
+	return true
 }
 
 func extractProductNameFromSelectors(selectors []resourcev1.DeviceSelector) string {

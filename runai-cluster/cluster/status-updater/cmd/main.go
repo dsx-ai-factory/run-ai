@@ -98,7 +98,7 @@ func main() {
 		os.Exit(1)
 	}
 	// Claims, templates, and ResourceSlices are read through the manager's cache, instead of an API request for each lookup.
-	draResolver := dra.NewDRAParser(mgr.GetClient(), kubeClient)
+	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
 
 	if err = (&controllers.PodReconciler{
 		Client:          mgr.GetClient(),
@@ -106,7 +106,7 @@ func main() {
 		DiscoveryClient: discovery.NewDiscoveryClientForConfigOrDie(mgr.GetConfig()),
 		EventRecorder:   mgr.GetEventRecorderFor("status-updater"),
 		Scheme:          mgr.GetScheme(),
-		DRAGpuResolver:  draResolver,
+		DRAGpuResolver:  draParser,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Pod")
 		os.Exit(1)

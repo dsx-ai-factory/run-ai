@@ -65,7 +65,6 @@ const (
 // ResourceClaimTemplates, and ResourceSlices.
 // It is implemented by *dra.DRAParser. A nil resolver means that DRA is not taken into account.
 type DRAGpuResolver interface {
-	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
 	GetNodeGpuInventory(ctx context.Context, nodeName string) ([]dra.GpuInventory, error)
 	GetAllocatedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
 	GetRequestedGpuResourceClaims(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
@@ -139,11 +138,7 @@ func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuReso
 
 		if len(allocated) > 0 {
 			draGpus, draMemoryBytes := sumGpuInventory(allocated)
-			var draMemoryMb float64
-			if specGpus == 0 && draMemoryBytes > 0 {
-				draMemoryMb = draMemoryBytes / ByteToMb
-			}
-			return specGpus + float64(draGpus), draMemoryMb, nil
+			return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
 		}
 	}
 
@@ -151,20 +146,21 @@ func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuReso
 	if err != nil {
 		return 0, 0, fmt.Errorf("failed to resolve DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
 	}
-	
-	draGpus, memory := sumGpuInventory(requested)
-	return specGpus + float64(draGpus), memory, nil
+
+	draGpus, draMemoryBytes := sumGpuInventory(requested)
+	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
 }
 
 func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
-	var totalCount, totalMemoryBytes float64
+	var totalCount int64
+	var totalMemoryBytes float64
 	for _, inv := range inventories {
-		totalCount += float64(inv.Count)
+		totalCount += int64(inv.Count)
 		if inv.MemoryBytes != nil {
 			totalMemoryBytes += float64(*inv.MemoryBytes)
 		}
 	}
-	return int64(totalCount), totalMemoryBytes
+	return totalCount, totalMemoryBytes
 }
 
 func GetGpuMemoryRequest(pod *v1.Pod) int64 {
@@ -334,6 +330,7 @@ func getDRANodeGpuMemoryMib(ctx context.Context, nodeName string, draResolver DR
 	return int(memoryMib), nil
 }
 
+// The boundary itself counts as MiB: a 1 TiB device is conceivable, a 1 MiB one is not.
 func checkGpuMemoryIsInMib(gpuMemoryValue int) bool {
 	return gpuMemoryValue <= TibInMib
 }
