@@ -278,19 +278,21 @@ async function deleteWorkloadManagerV2(workloadId: string): Promise<void> {
 }
 
 async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchResponse, "id">> {
-  const nativeWorkflows = workloads.filter(workloadUtil.isNativeWorkflow);
-  if (!nativeWorkflows.length) {
+  const nativeIds: string[] = [];
+  const regularIds: string[] = [];
+  for (const workload of workloads) {
+    const ids = workloadUtil.isNativeWorkflow(workload) ? nativeIds : regularIds;
+    ids.push(workload.id);
+  }
+
+  if (!nativeIds.length) {
     return (
       await workloadServiceApi.workloadsBatchApi.batchWorkloads({
-        ids: workloads.map((workload) => workload.id),
+        ids: regularIds,
         action: "suspend",
       })
     ).data;
   }
-  const nativeIds = nativeWorkflows.map((workload) => workload.id);
-  const regularIds = workloads
-    .filter((workload) => !workloadUtil.isNativeWorkflow(workload))
-    .map((workload) => workload.id);
   if (!regularIds.length) return workflowService.cancelWorkflows(nativeIds);
   const requests = [
     { ids: nativeIds, response: workflowService.cancelWorkflows(nativeIds) },
