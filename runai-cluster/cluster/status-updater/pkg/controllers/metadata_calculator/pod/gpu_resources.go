@@ -61,11 +61,9 @@ const (
 	TibInMib  = 1024 * 1024
 )
 
-// DRAGpuResolver resolves GPU counts and inventory for pods and nodes through DRA ResourceClaims,
-// ResourceClaimTemplates, and ResourceSlices.
+// DRAGpuResolver resolves GPU inventory for pods through DRA ResourceClaims and ResourceClaimTemplates.
 // It is implemented by *dra.DRAParser. A nil resolver means that DRA is not taken into account.
 type DRAGpuResolver interface {
-	GetNodeGpuInventory(ctx context.Context, nodeName string) ([]dra.GpuInventory, error)
 	GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
 }
 
@@ -89,12 +87,12 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 			podMetrics.GpuMemory = int64(draMemoryMb)
 			return nil
 		}
-		return matchAllMetrics(ctx, pod, podMetrics, kubeClient, draResolver)
+		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
 	case receivedTypeFraction:
 		podMetrics.GPUs = GetGpuRequest(pod)
 		podMetrics.GpuMemory = GetGpuMemoryRequest(pod)
 		podMetrics.FractionsCount = GetGpuFractionsCount(pod)
-		return matchAllMetrics(ctx, pod, podMetrics, kubeClient, draResolver)
+		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
 	case receivedTypeMigInstance:
 		migGPUs, err := getAllocatedMigPortion(ctx, pod, kubeClient)
 		if err != nil {
@@ -230,7 +228,7 @@ func getAllocatedMigPortion(ctx context.Context, pod *v1.Pod, kubeClient client.
 // For example, if the pod requested 0.5 a gpu and has been scheduled to a node with gpus of 4G each, matchAllMetrics
 // will set podMetrics.GpuMemory to be 2000 (Mi).
 func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
-	kubeClient client.Client, draResolver DRAGpuResolver) error {
+	kubeClient client.Client) error {
 	requestExpressedInGpus := podMetrics.GPUs > 0
 	requestedGpuMemory := getGpuMemoryRequestInMb(pod)
 	requestExpressedInGpuMemory := requestedGpuMemory > 0
@@ -246,7 +244,7 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 		return nil
 	}
 
-	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod.Spec.NodeName, kubeClient, draResolver)
+	singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod.Spec.NodeName, kubeClient)
 	if err != nil {
 		return err
 	}
@@ -265,7 +263,7 @@ func matchAllMetrics(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodM
 	return nil
 }
 
-func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient client.Client, draResolver DRAGpuResolver) (float64, error) {
+func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient client.Client) (float64, error) {
 	podNode := v1.Node{}
 	err := kubeClient.Get(ctx, client.ObjectKey{Name: nodeName}, &podNode)
 	if err != nil {
@@ -279,12 +277,6 @@ func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient cli
 	gpuMemoryLabelValue, err := strconv.Atoi(nodeGpuMemoryStr)
 	if err != nil {
 		return 0, err
-	}
-	if !found {
-		// A DRA-only node has no GFD labels: its GPU memory is published in its ResourceSlices.
-		if gpuMemoryLabelValue, err = getDRANodeGpuMemoryMib(ctx, podNode.Name, draResolver); err != nil {
-			return 0, err
-		}
 	}
 
 	// This code is a fix to cover for the Gpu-feature-discovery bug
@@ -303,24 +295,6 @@ func getNodeSingleGpuMemory(ctx context.Context, nodeName string, kubeClient cli
 	singleGpuMemory += float64(singleAmdGpuMemory)
 
 	return singleGpuMemory, nil
-}
-
-func getDRANodeGpuMemoryMib(ctx context.Context, nodeName string, draResolver DRAGpuResolver) (int, error) {
-	if draResolver == nil {
-		return 0, nil
-	}
-	inventories, err := draResolver.GetNodeGpuInventory(ctx, nodeName)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get the DRA gpu inventory of node %s: %w", nodeName, err)
-	}
-
-	var memoryMib int64
-	for _, inventory := range inventories {
-		if inventory.MemoryBytes != nil {
-			memoryMib = max(memoryMib, *inventory.MemoryBytes/ByteToMib)
-		}
-	}
-	return int(memoryMib), nil
 }
 
 // The boundary itself counts as MiB: a 1 TiB device is conceivable, a 1 MiB one is not.

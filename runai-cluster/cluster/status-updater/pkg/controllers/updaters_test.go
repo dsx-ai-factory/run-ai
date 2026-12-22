@@ -53,10 +53,6 @@ func (s *updatePodStubResolver) ResolvePodRequestedGpuCount(_ context.Context, _
 	return s.gpus, nil
 }
 
-func (s *updatePodStubResolver) GetNodeGpuInventory(_ context.Context, _ string) ([]dra.GpuInventory, error) {
-	return nil, nil
-}
-
 func (s *updatePodStubResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
 	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
 	if err != nil || count <= 0 {

@@ -7,7 +7,6 @@ package pod
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
@@ -206,7 +205,7 @@ func TestGetNodeSingleGpuMemory_GfdLabelInMib(t *testing.T) {
 	}
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).WithObjects(node).Build()
 
-	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c, nil)
+	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c)
 	require.NoError(t, err)
 	assert.InDelta(t, convertMibToMb(16384), got, 1e-6)
 }
@@ -220,22 +219,13 @@ func TestGetNodeSingleGpuMemory_GfdLabelInBytesOver1TibConvertedToMib(t *testing
 	}
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).WithObjects(node).Build()
 
-	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c, nil)
+	got, err := getNodeSingleGpuMemory(context.Background(), "node-1", c)
 	require.NoError(t, err)
 	assert.InDelta(t, convertMibToMb(16384), got, 1e-6)
 }
 
 func TestGetNodeSingleGpuMemory_NodeNotFoundReturnsError(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).Build()
-	_, err := getNodeSingleGpuMemory(context.Background(), "missing-node", c, nil)
-	require.Error(t, err)
-}
-
-func TestGetNodeSingleGpuMemory_DraResolverErrorPropagatedWhenLabelMissing(t *testing.T) {
-	node := &v1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-1"}}
-	c := fake.NewClientBuilder().WithScheme(newCoreV1Scheme(t)).WithObjects(node).Build()
-	resolver := &stubInventoryResolver{err: errors.New("slice read failed")}
-
-	_, err := getNodeSingleGpuMemory(context.Background(), "node-1", c, resolver)
+	_, err := getNodeSingleGpuMemory(context.Background(), "missing-node", c)
 	require.Error(t, err)
 }

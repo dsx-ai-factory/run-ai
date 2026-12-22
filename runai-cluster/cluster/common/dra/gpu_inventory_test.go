@@ -798,254 +798,257 @@ func deviceOnNode(name, node string) resourcev1.Device {
 	return device
 }
 
-func TestGetAllocatedGpuResourceClaims(t *testing.T) {
-	t4Slice := nodeSlice("slice-1", testNode, 1,
-		t4Device("gpu-0"),
-		t4Device("gpu-1"),
-		gpuDevice("gpu-2", "gpu", "NVIDIA H100 80GB", "80Gi"),
-	)
-
-	allocatedClaim := func(name string, results ...resourcev1.DeviceRequestAllocationResult) *resourcev1.ResourceClaim {
-		return &resourcev1.ResourceClaim{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
-			Status: resourcev1.ResourceClaimStatus{
-				Allocation: &resourcev1.AllocationResult{
-					Devices: resourcev1.DeviceAllocationResult{Results: results},
-				},
-			},
-		}
-	}
-
-	for _, tc := range []struct {
-		name    string
-		pod     *corev1.Pod
-		objects []client.Object
-		want    []GpuInventory
-	}{
-		{
-			name: "pod without resource claims",
-			pod:  &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}, Spec: corev1.PodSpec{NodeName: testNode}},
-			want: nil,
-		},
-		{
-			name: "two allocated GPUs of the same model sum count and memory",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName:       testNode,
-					ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
-				},
-			},
-			objects: []client.Object{
-				&t4Slice,
-				allocatedClaim("claim-1",
-					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
-					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
-				),
-			},
-			want: []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(2 * gib15)}},
-		},
-		{
-			name: "mixed GPU models allocated across claims",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName: testNode,
-					ResourceClaims: []corev1.PodResourceClaim{
-						{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
-						{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
-					},
-				},
-			},
-			objects: []client.Object{
-				&t4Slice,
-				allocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
-				allocatedClaim("claim-2", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-2"}),
-			},
-			want: []GpuInventory{
-				{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)},
-				{Count: 1, Product: "NVIDIA-H100-80GB", MemoryBytes: ptr.To(gib80)},
+func newAllocatedClaim(name string, results ...resourcev1.DeviceRequestAllocationResult) *resourcev1.ResourceClaim {
+	return &resourcev1.ResourceClaim{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Status: resourcev1.ResourceClaimStatus{
+			Allocation: &resourcev1.AllocationResult{
+				Devices: resourcev1.DeviceAllocationResult{Results: results},
 			},
 		},
-		{
-			name: "missing memory on one allocated device of the same model clears MemoryBytes",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName:       testNode,
-					ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
-				},
-			},
-			objects: []client.Object{
-				ptr.To(nodeSlice("slice-partial-mem", testNode, 1,
-					t4Device("gpu-0"),
-					gpuDevice("gpu-1", "gpu", "Tesla T4", ""),
-				)),
-				allocatedClaim("claim-1",
-					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
-					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
-				),
-			},
-			want: []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: nil}},
-		},
-		{
-			name: "one allocated claim and one unallocated claim returns nil to avoid partial inventory",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName: testNode,
-					ResourceClaims: []corev1.PodResourceClaim{
-						{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
-						{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
-					},
-				},
-			},
-			objects: []client.Object{
-				&t4Slice,
-				allocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
-				&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-2", Namespace: "default"}},
-			},
-			want: nil,
-		},
-		{
-			name: "duplicate claim reference is counted once and non-nvidia driver is ignored",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName: testNode,
-					ResourceClaims: []corev1.PodResourceClaim{
-						{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
-						{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
-					},
-				},
-			},
-			objects: []client.Object{
-				&t4Slice,
-				allocatedClaim("claim-1",
-					resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
-					resourcev1.DeviceRequestAllocationResult{Driver: "other.driver", Pool: testNode, Device: "gpu-1"},
-				),
-			},
-			want: []GpuInventory{{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}},
-		},
-		{
-			name: "unallocated claim returns nil",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{
-					NodeName:       testNode,
-					ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
-				},
-			},
-			objects: []client.Object{
-				&t4Slice,
-				&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"}},
-			},
-			want: nil,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(tc.objects...).Build()
-			got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), tc.pod)
-			require.NoError(t, err)
-			require.ElementsMatch(t, tc.want, got)
-		})
 	}
 }
 
-func TestGetRequestedGpuResourceClaims(t *testing.T) {
-	exactReq := func(class string, count int64, mode resourcev1.DeviceAllocationMode, celExpr string) resourcev1.DeviceRequest {
-		req := resourcev1.DeviceRequest{
-			Name: "gpu",
-			Exactly: &resourcev1.ExactDeviceRequest{
-				DeviceClassName: class,
-				Count:           count,
-				AllocationMode:  mode,
-			},
-		}
-		if celExpr != "" {
-			req.Exactly.Selectors = []resourcev1.DeviceSelector{{CEL: &resourcev1.CELDeviceSelector{Expression: celExpr}}}
-		}
-		return req
+func newExactDeviceRequest(class string, count int64, mode resourcev1.DeviceAllocationMode, celExpr string) resourcev1.DeviceRequest {
+	req := resourcev1.DeviceRequest{
+		Name: "gpu",
+		Exactly: &resourcev1.ExactDeviceRequest{
+			DeviceClassName: class,
+			Count:           count,
+			AllocationMode:  mode,
+		},
 	}
+	if celExpr != "" {
+		req.Exactly.Selectors = []resourcev1.DeviceSelector{{CEL: &resourcev1.CELDeviceSelector{Expression: celExpr}}}
+	}
+	return req
+}
 
-	for _, tc := range []struct {
-		name    string
-		pod     *corev1.Pod
-		objects []client.Object
-		want    []GpuInventory
-	}{
-		{
-			name: "pod without resource claims",
-			pod:  &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}},
-			want: nil,
+func TestGetAllocatedGpuResourceClaims_PodWithoutResourceClaims(t *testing.T) {
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}, Spec: corev1.PodSpec{NodeName: testNode}}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_TwoAllocatedGpusOfSameModelSumCountAndMemory(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
 		},
-		{
-			name: "pending pod with claim and no product selector",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(2 * gib15)}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_MixedGpuModelsAcrossClaims(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1,
+		t4Device("gpu-0"),
+		gpuDevice("gpu-2", "gpu", "NVIDIA H100 80GB", "80Gi"),
+	)
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
 			},
-			objects: []client.Object{
-				&resourcev1.ResourceClaim{
-					ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
-					Spec: resourcev1.ResourceClaimSpec{
-						Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{exactReq(nvidiaGpuDeviceClassName, 2, "", "")}},
-					},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
+		newAllocatedClaim("claim-2", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-2"}),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []GpuInventory{
+		{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)},
+		{Count: 1, Product: "NVIDIA-H100-80GB", MemoryBytes: ptr.To(gib80)},
+	}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_MissingMemoryOnOneDeviceClearsMemoryBytes(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		ptr.To(nodeSlice("slice-partial-mem", testNode, 1,
+			t4Device("gpu-0"),
+			gpuDevice("gpu-1", "gpu", "Tesla T4", ""),
+		)),
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: nil}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_PartiallyAllocatedClaimsReturnsNil(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
+			},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
+		&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-2", Namespace: "default"}},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_DuplicateClaimRefAndNonNvidiaDriverIgnored(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
+			},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: "other.driver", Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_UnallocatedClaimReturnsNil(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"}},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetRequestedGpuResourceClaims_PodWithoutResourceClaims(t *testing.T) {
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetRequestedGpuResourceClaims_PendingPodWithClaimAndNoProductSelector(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaim{
+			ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimSpec{
+				Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{newExactDeviceRequest(nvidiaGpuDeviceClassName, 2, "", "")}},
+			},
+		},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2}}, got)
+}
+
+func TestGetRequestedGpuResourceClaims_TemplateWithSingleQuotedCelProductSelector(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimTemplateName: ptr.To("tmpl-1")}}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaimTemplate{
+			ObjectMeta: metav1.ObjectMeta{Name: "tmpl-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimTemplateSpec{
+				Spec: resourcev1.ResourceClaimSpec{
+					Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
+						newExactDeviceRequest(nvidiaGpuDeviceClassName, 4, resourcev1.DeviceAllocationModeExactCount, "device.attributes['gpu.nvidia.com'].productName == 'NVIDIA H100 80GB HBM3'"),
+					}},
 				},
 			},
-			want: []GpuInventory{{Count: 2}},
 		},
-		{
-			name: "pending pod with template and single-quoted CEL productName selector",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimTemplateName: ptr.To("tmpl-1")}}},
-			},
-			objects: []client.Object{
-				&resourcev1.ResourceClaimTemplate{
-					ObjectMeta: metav1.ObjectMeta{Name: "tmpl-1", Namespace: "default"},
-					Spec: resourcev1.ResourceClaimTemplateSpec{
-						Spec: resourcev1.ResourceClaimSpec{
-							Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
-								exactReq(nvidiaGpuDeviceClassName, 4, resourcev1.DeviceAllocationModeExactCount, "device.attributes['gpu.nvidia.com'].productName == 'NVIDIA H100 80GB HBM3'"),
-							}},
-						},
-					},
-				},
-			},
-			want: []GpuInventory{{Count: 4, Product: "NVIDIA-H100-80GB-HBM3"}},
-		},
-		{
-			name: "double-quoted CEL productName selector and skipped non-exact/non-nvidia requests",
-			pod: &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
-				Spec: corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{
-					{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
-					{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 4, Product: "NVIDIA-H100-80GB-HBM3"}}, got)
+}
+
+func TestGetRequestedGpuResourceClaims_DoubleQuotedCelSelectorAndSkippedRequests(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{
+			{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+			{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
+		}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaim{
+			ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimSpec{
+				Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
+					newExactDeviceRequest(nvidiaGpuDeviceClassName, 1, "", `device.attributes["gpu.nvidia.com"].productName == "Tesla T4"`),
+					newExactDeviceRequest("other.driver", 3, "", ""),
+					newExactDeviceRequest(nvidiaGpuDeviceClassName, 2, resourcev1.DeviceAllocationModeAll, ""),
+					{Name: "fallback", FirstAvailable: []resourcev1.DeviceSubRequest{{Name: "sub"}}},
 				}},
 			},
-			objects: []client.Object{
-				&resourcev1.ResourceClaim{
-					ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
-					Spec: resourcev1.ResourceClaimSpec{
-						Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
-							exactReq(nvidiaGpuDeviceClassName, 1, "", `device.attributes["gpu.nvidia.com"].productName == "Tesla T4"`),
-							exactReq("other.driver", 3, "", ""),
-							exactReq(nvidiaGpuDeviceClassName, 2, resourcev1.DeviceAllocationModeAll, ""),
-							{Name: "fallback", FirstAvailable: []resourcev1.DeviceSubRequest{{Name: "sub"}}},
-						}},
-					},
-				},
-			},
-			want: []GpuInventory{{Count: 1, Product: "Tesla-T4"}},
 		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(tc.objects...).Build()
-			got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), tc.pod)
-			require.NoError(t, err)
-			require.ElementsMatch(t, tc.want, got)
-		})
-	}
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 1, Product: "Tesla-T4"}}, got)
 }
