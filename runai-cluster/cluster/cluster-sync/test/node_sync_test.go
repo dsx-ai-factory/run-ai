@@ -145,7 +145,7 @@ var _ = Describe("NodeHandler", func() {
 			backendClient = backendclient.NewBackendClient(server.URL(), nil)
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).WithObjects(existingNode)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 			controllers.AddNodeHandlerToCache(backendClient, fakeCachedClient, nodeHandler)
 
 			stopper = make(chan struct{})
@@ -204,7 +204,7 @@ var _ = Describe("NodeHandler", func() {
 					nodeInformer: informer,
 				}
 				backend := backendclient.NewBackendClient(server.URL(), nil)
-				handler := handlers.NewNodeHandler(backend, cachedClient)
+				handler := handlers.NewNodeHandler(backend, cachedClient, nil)
 				controllers.AddNodeHandlerToCache(backend, cachedClient, handler)
 				server.RouteToHandler(http.MethodDelete, nodePath, ghttp.RespondWith(http.StatusNoContent, ""))
 
@@ -230,7 +230,7 @@ var _ = Describe("NodeHandler", func() {
 
 		It("copies labels into node update and sync request data", func() {
 			cachedClient := fakecachedclient.NewFakeCachedClient(fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()))
-			nodeParser := parsers.NewNodeParser(cachedClient)
+			nodeParser := parsers.NewNodeParser(cachedClient, nil)
 			node := BuildNode("labels-node")
 			node.Labels = map[string]string{"example.com/gpu_model": "A100-SXM4.80GB", "worker": "", "custom": "value"}
 			By("Building single-node update data and multi-node sync data from the node's labels")
@@ -251,7 +251,7 @@ var _ = Describe("NodeHandler", func() {
 		DescribeTable("deciding whether node labels need to be synced",
 			func(oldLabels, newLabels map[string]string, expectedUpdateNeeded bool) {
 				cachedClient := fakecachedclient.NewFakeCachedClient(fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()))
-				handler := handlers.NewNodeHandler(nil, cachedClient)
+				handler := handlers.NewNodeHandler(nil, cachedClient, nil)
 				By("Preparing two versions of the same node with the label sets being compared")
 				oldNode := BuildNode("labels-node")
 				oldNode.Labels = oldLabels
@@ -307,7 +307,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), topology)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(nil, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(nil, fakeCachedClient, nil)
 		})
 
 		It("should detect change when topology label value changes", func() {
@@ -453,7 +453,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), topology, node1, node2, nodeOtherPool, nodeNoLabel)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 
 			nodeHandler.SyncNodesForNodepool(gpuPoolName)
 
@@ -530,7 +530,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), topology, defaultNode1, defaultNode2, labeledNode)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 
 			nodeHandler.SyncNodesForNodepool("default")
 
@@ -568,7 +568,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), topology)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 
 			nodeHandler.SyncNodesForNodepool("empty-pool")
 
@@ -595,7 +595,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), node)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 
 			nodeHandler.SyncNodesForNodepool(gpuPoolName)
 
@@ -644,7 +644,7 @@ var _ = Describe("NodeHandler", func() {
 			fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).
 				WithObjects(nodePool, nodePoolTwin(nodePool), oldTopology, newTopology, node)
 			fakeCachedClient := fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient)
+			nodeHandler = handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 
 			// Sync with old topology — expect 1 label (zone only)
 			nodeHandler.SyncNodesForNodepool(gpuPoolName)
