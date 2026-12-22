@@ -29,10 +29,17 @@ folder that holds them.
 ## Test it
 
 ```
-node --test scale-load/flowmark/dashboard/app.test.js
+cd scale-load/flowmark/dashboard
+node --test app.test.js
 ```
 
-or `make test` in `scale-load/flowmark`, which runs it after the Go tests.
+The test needs only Node.js. From `scale-load/flowmark` it also runs through
+make:
+
+| Target | Description |
+|---|---|
+| `make test` | The Go unit tests, then the dashboard test |
+| `make test-dashboard` | The dashboard test only |
 
 ## What the page shows
 
