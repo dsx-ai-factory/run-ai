@@ -1079,13 +1079,7 @@ func (s *ProjectApiService) ProjectsResetResources(ctx context.Context, request 
 		return services.HandleApiError(*apiErr), nil
 	}
 
-	dbErr := dao.ResetResources(ctx, *tenantId, request.ClusterId, request.ParentId, request.NodePoolIds, request.Action, true)
-	if dbErr != nil {
-		errResponse := services.HandleDbError(ctx, dbErr, "failed to reset projects resources")
-		return errResponse, nil
-	}
-
-	return api.Response(http.StatusNoContent, nil), nil
+	return services.ResetOrgUnitResources(ctx, *tenantId, request.ClusterId, request.ParentId, request.NodePoolIds, request.Action, true), nil
 }
 
 func (s *ProjectApiService) GetProjectNodePoolResources(ctx context.Context, filterBy []string,

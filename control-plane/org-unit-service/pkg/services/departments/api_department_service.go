@@ -1086,13 +1086,7 @@ func (s *DepartmentApiService) DepartmentsResetResources(ctx context.Context, re
 		return services.HandleApiError(*apiErr), nil
 	}
 
-	dbErr := dao.ResetResources(ctx, *tenantId, request.ClusterId, "", request.NodePoolIds, request.Action, false)
-	if dbErr != nil {
-		errResponse := services.HandleDbError(ctx, dbErr, "failed to reset departments resources")
-		return errResponse, nil
-	}
-
-	return api.Response(http.StatusNoContent, nil), nil
+	return services.ResetOrgUnitResources(ctx, *tenantId, request.ClusterId, "", request.NodePoolIds, request.Action, false), nil
 }
 
 func (s *DepartmentApiService) GetDepartmentNodePoolResources(ctx context.Context, filterBy []string,

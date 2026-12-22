@@ -318,6 +318,89 @@ func resetResourcesInternal(ctx context.Context, tx orm.DB, tenantId, clusterId,
 	return nil
 }
 
+type QuotaResetConflict struct {
+	OrgUnitName  string
+	NodePoolName string
+	// NonPreemptibleGpu is set for a project: the GPUs its non-preemptible workloads use.
+	NonPreemptibleGpu float64
+	// Projects is set for a department: its projects that still have GPU quota on the node pool.
+	Projects string
+}
+
+// Both queries look only at the rows QUOTAS_TO_DEFAULT changes, and among those only at the ones whose GPU quota
+// drops: a missing GPU quota is unlimited. Matching the reset keeps a department reset possible right after the
+// projects reset.
+var (
+	quotaResetLowersGpuResources = fmt.Sprintf(`(SELECT * FROM resources WHERE %s AND gpu_deserved IS DISTINCT FROM 0
+                 AND deleted_at IS NULL)`, hasQuotaQueryCondition)
+
+	projectsWithNonPreemptibleGpuQuery = `SELECT project.name AS org_unit_name, project_resources.node_pool_name,
+                 project_resources.allocated_non_preemptible_gpu AS non_preemptible_gpu
+                 FROM project JOIN ` + quotaResetLowersGpuResources + ` project_resources
+                      ON project_resources.org_unit_data_id = project.org_unit_data_id
+                 WHERE project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at IS NULL
+                 AND project_resources.node_pool_id IN ? AND project_resources.allocated_non_preemptible_gpu > 0 %s
+                 ORDER BY project.name, project_resources.node_pool_name`
+
+	departmentsWithProjectGpuQuotaQuery = `SELECT department.name AS org_unit_name, department_resources.node_pool_name,
+                 string_agg(project.name, ', ' ORDER BY project.name) AS projects
+                 FROM department
+                 JOIN ` + quotaResetLowersGpuResources + ` department_resources
+                      ON department_resources.org_unit_data_id = department.org_unit_data_id
+                 JOIN project ON project.parent_id = department.id AND project.deleted_at IS NULL
+                 JOIN ` + quotaResetLowersGpuResources + ` project_resources
+                      ON project_resources.org_unit_data_id = project.org_unit_data_id
+                      AND project_resources.node_pool_id = department_resources.node_pool_id
+                 WHERE department.tenant_id = ? AND department.cluster_id = ? AND department.deleted_at IS NULL
+                 AND department_resources.node_pool_id IN ?
+                 GROUP BY department.name, department_resources.node_pool_name
+                 ORDER BY department.name, department_resources.node_pool_name`
+)
+
+// ResetQuotasToDefaultIfAllowed applies QUOTAS_TO_DEFAULT only when no GPU quota it lowers is still needed: by
+// non-preemptible workloads of a project, or by the projects of a department. Otherwise it changes nothing and
+// returns the conflicts. The check and the reset share a transaction so a refused request leaves every pool as it was.
+func ResetQuotasToDefaultIfAllowed(ctx context.Context, tenantId, clusterId, departmentId string, nodepoolIds []string, projects bool) ([]QuotaResetConflict, error) {
+	tx := runaidb.DB().WithContext(ctx).Begin()
+	committed := false
+	defer orm.FinalizeTransaction(tx, &committed)
+
+	conflicts, err := findQuotaResetConflicts(tx, tenantId, clusterId, departmentId, nodepoolIds, projects)
+	if err != nil || len(conflicts) > 0 {
+		return conflicts, err
+	}
+
+	if err = resetResourcesInternal(ctx, tx, tenantId, clusterId, departmentId, nodepoolIds, QuotasToDefault, projects); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to commit quota reset, cluster <%s>, nodepools <%v> (projects=%t, department <%s>): %v",
+			clusterId, nodepoolIds, projects, departmentId, err)
+		return nil, err
+	}
+	committed = true
+
+	InvalidateAllCache(ctx, tenantId, clusterId)
+	return nil, nil
+}
+
+func findQuotaResetConflicts(tx orm.DB, tenantId, clusterId, departmentId string, nodepoolIds []string, projects bool) ([]QuotaResetConflict, error) {
+	var conflicts []QuotaResetConflict
+	if !projects {
+		_, err := tx.Raw(departmentsWithProjectGpuQuotaQuery, tenantId, clusterId, nodepoolIds).Scan(&conflicts)
+		return conflicts, err
+	}
+
+	departmentCondition := ""
+	args := []interface{}{tenantId, clusterId, nodepoolIds}
+	if departmentId != "" {
+		departmentCondition = "AND project.parent_id = ?"
+		args = append(args, departmentId)
+	}
+	_, err := tx.Raw(fmt.Sprintf(projectsWithNonPreemptibleGpuQuery, departmentCondition), args...).Scan(&conflicts)
+	return conflicts, err
+}
+
 // NodepoolResetResources - implementation for the internal API call
 func NodepoolResetResources(ctx context.Context, tenantId, clusterId, nodepoolId string, action api.NodepoolResourcesResetAction) error {
 	tx := runaidb.DB().WithContext(ctx).Begin()
