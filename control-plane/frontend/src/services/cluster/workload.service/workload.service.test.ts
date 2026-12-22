@@ -82,6 +82,35 @@ describe("workload.service", () => {
       expect(stop).not.toHaveBeenCalled();
     });
 
+    it("preserves the batch request and response for regular-only Stop selections", async () => {
+      const response = { id: "batch-id", succeeded: ["workload-id"], failed: [] };
+      const batch = vi
+        .spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads")
+        .mockResolvedValue({ data: response } as never);
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState");
+      const yaml = {
+        ...workloadV2,
+        id: "yaml-id",
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: false },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([workloadV2, yaml])).toBe(response);
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["workload-id", "yaml-id"], action: "suspend" });
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it("propagates the original batch error for regular-only Stop selections", async () => {
+      const error = new Error("batch unavailable");
+      const batch = vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue(error);
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState");
+
+      await expect(workloadService.stopMultipleWorkloads([workloadV2])).rejects.toBe(error);
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["workload-id"], action: "suspend" });
+      expect(stop).not.toHaveBeenCalled();
+    });
+
     it("routes mixed Stop selections to workflow and batch APIs", async () => {
       const stop = vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState").mockResolvedValue({} as never);
       const batch = vi

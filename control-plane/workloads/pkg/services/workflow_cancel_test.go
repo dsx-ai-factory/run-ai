@@ -25,6 +25,29 @@ import (
 )
 
 var _ = Describe("native workflow cancellation capabilities", func() {
+	DescribeTable("only adds native provenance to Argo workflow responses", func(group *string, wantField bool) {
+		ctx := testingutils.SetContext("456", testingutils.TestUser, nil)
+		workload := models.WorkloadView{
+			ID: uuid.New(), Type: "Workflow", K8sObjectGroup: group,
+			AdditionalFields: models.AdditionalFields{"custom": "retained"},
+		}
+
+		response := workloadModelToApi(ctx, workload, &checker.ClusterConfiguration{}, false)
+
+		Expect(response.AdditionalFields).To(HaveKeyWithValue("custom", "retained"))
+		if wantField {
+			Expect(response.AdditionalFields).To(HaveKeyWithValue("nativeWorkflow", false))
+		} else {
+			Expect(response.AdditionalFields).NotTo(HaveKey("nativeWorkflow"))
+		}
+		Expect(workload.AdditionalFields).To(Equal(models.AdditionalFields{"custom": "retained"}))
+	},
+		Entry("Argo workflow", convutils.Ref("argoproj.io"), true),
+		Entry("unrelated API group", convutils.Ref("example.com"), false),
+		Entry("empty API group", convutils.Ref(""), false),
+		Entry("missing API group", nil, false),
+	)
+
 	DescribeTable("uses native submission provenance for cancellation and UI capabilities", func(native bool, version string, supportSuspend, wantCancel bool) {
 		clusterID := uuid.New()
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(clusterID.String(), testingutils.BuildDisplayedCluster(clusterID.String(), version, nil)))

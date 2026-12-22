@@ -346,7 +346,7 @@ func workloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 		KubernetesRef:           buildKubernetesRef(workload.K8sObjectGroup, workload.K8sObjectVersion),
 		// NOTE to dev: if you add fields here, remember to add them in "WorkloadModelToWorkloadDetailedApi" as well!
 	}
-	if workload.Type == "Workflow" {
+	if workload.Type == "Workflow" && convutils.Deref(workload.K8sObjectGroup, "") == "argoproj.io" {
 		apiWorkload.AdditionalFields = maps.Clone(apiWorkload.AdditionalFields)
 		if apiWorkload.AdditionalFields == nil {
 			apiWorkload.AdditionalFields = make(map[string]interface{})

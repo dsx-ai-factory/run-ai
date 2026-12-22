@@ -279,6 +279,14 @@ async function deleteWorkloadManagerV2(workloadId: string): Promise<void> {
 
 async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchResponse, "id">> {
   const nativeWorkflows = workloads.filter(workloadUtil.isNativeWorkflow);
+  if (!nativeWorkflows.length) {
+    return (
+      await workloadServiceApi.workloadsBatchApi.batchWorkloads({
+        ids: workloads.map((workload) => workload.id),
+        action: "suspend",
+      })
+    ).data;
+  }
   const regularWorkloads = workloads.filter((workload) => !workloadUtil.isNativeWorkflow(workload));
   const requests: Promise<Omit<BatchResponse, "id">>[] = nativeWorkflows.map(async (workload) => {
     try {
