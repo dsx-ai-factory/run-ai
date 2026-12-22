@@ -92,7 +92,10 @@ export default defineComponent({
     "validation-state-changed": (_: boolean) => true,
   },
   props: {
-    gpuMemoryCapacityBytes: Number,
+    gpuMemoryCapacityBytes: {
+      type: Number,
+      required: false,
+    },
     cpuPresetKey: {
       type: String,
       required: false,

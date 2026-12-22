@@ -55,7 +55,10 @@ export default defineComponent({
     },
   },
   props: {
-    gpuMemoryCapacityBytes: Number,
+    gpuMemoryCapacityBytes: {
+      type: Number,
+      required: false,
+    },
     modelValue: {
       type: Object as PropType<IGpuRequestModel>,
       required: true,

@@ -128,6 +128,116 @@ describe("compute-resource-create-form.vue", () => {
     expect(computeCreateFormCmp.vm.computeModel.meta.scope).toBe(newScope.scope);
   });
 
+  test.each([
+    { edit: false, gpuType: undefined, request: "60G" },
+    { edit: true, gpuType: undefined, request: "60000M" },
+    { edit: false, gpuType: "A100", request: "60000M" },
+    { edit: true, gpuType: "A100", request: "60G" },
+  ])(
+    "waits for project GPU memory before submitting $request (edit=$edit, GPU=$gpuType)",
+    async ({ edit, gpuType, request }) => {
+      const form = computeCreateFormCmp;
+      const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+      mockIsExist.mockResolvedValue(false);
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+        { id: "pool", clusterId, name: "gpu", gpuTypes: [{ type: "A100", totalDevices: 1, gpuMemoryBytes: 40e9 }] },
+      ]);
+      let finish!: (project: Project) => void;
+      vi.mocked(orgUnitService.getProject).mockReturnValueOnce(
+        new Promise<Project>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      await form.setProps({ isEditMode: edit });
+      await form.setData({
+        computeModel: {
+          meta: validComputeModel.meta,
+          spec: {
+            gpuType,
+            gpuDevicesRequest: 1,
+            gpuRequestType: GpuRequestType.Memory,
+            gpuMemoryRequest: request,
+            cpuCoreRequest: 1,
+            cpuMemoryRequest: "80M",
+          },
+        },
+      });
+      await flushPromises();
+      expect(form.vm.gpuTypesLoading).toBe(true);
+      await form.vm.save();
+      expect(form.emitted("submit")).toBeUndefined();
+
+      finish({ id: "25", clusterId, resources: [{ nodePool: { id: "pool" } }] } as Project);
+      await flushPromises();
+      await form.vm.save();
+      expect(form.emitted("submit")).toBeUndefined();
+      expect(form.text()).toContain("Enter a value over 0, up to 40");
+
+      await form.get('input[aid="gpu-request-input"]').setValue(request.endsWith("M") ? "40000" : "40");
+      await flushPromises();
+      await form.vm.save();
+      expect(form.emitted("submit")).toHaveLength(1);
+    },
+  );
+
+  test("discards a successful validation if the scope changes to a smaller GPU before submission", async () => {
+    const form = computeCreateFormCmp;
+    const clusterId = orgTreeServiceMock.orgTree.children[0].id;
+    mockIsExist.mockResolvedValue(false);
+    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      { id: "pool", clusterId, name: "gpu", gpuTypes: [{ type: "A100", totalDevices: 1, gpuMemoryBytes: 40e9 }] },
+      { id: "large", clusterId, name: "large", gpuTypes: [{ type: "H100", totalDevices: 1, gpuMemoryBytes: 80e9 }] },
+    ]);
+    await form.setData({
+      computeModel: {
+        meta: { name: "scope-change", scope: Scope.Cluster, clusterId },
+        spec: {
+          gpuDevicesRequest: 1,
+          gpuRequestType: GpuRequestType.Memory,
+          gpuMemoryRequest: "60G",
+          cpuCoreRequest: 1,
+          cpuMemoryRequest: "80M",
+        },
+      },
+    });
+    await flushPromises();
+    const request = () => form.get('input[aid="gpu-request-input"]').attributes("max");
+    expect(request()).toBe("80");
+    let finish!: (success: boolean) => void;
+    vi.spyOn(form.vm, "validate").mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const saving = form.vm.save();
+    await flushPromises();
+    form.vm.updateScope({ scope: Scope.Project, projectId: 25 });
+    await flushPromises();
+    expect(request()).toBe("40");
+    finish(true);
+    await saving;
+    expect(form.emitted("submit")).toBeUndefined();
+  });
+
+  test("allows a memory request at the fallback maximum once inventory returns without capacity", async () => {
+    mockIsExist.mockResolvedValue(false);
+    await computeCreateFormCmp.setData({
+      computeModel: {
+        meta: validComputeModel.meta,
+        spec: {
+          gpuDevicesRequest: 1,
+          gpuRequestType: GpuRequestType.Memory,
+          gpuMemoryRequest: "1000G",
+          cpuCoreRequest: 1,
+          cpuMemoryRequest: "80M",
+        },
+      },
+    });
+    await flushPromises();
+    await computeCreateFormCmp.vm.save();
+    expect(computeCreateFormCmp.emitted("submit")).toHaveLength(1);
+  });
+
   test("narrows GPU types, memory validation and summary together from tenant to department to project", async () => {
     const clusterId = orgTreeServiceMock.orgTree.children[0].id;
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([

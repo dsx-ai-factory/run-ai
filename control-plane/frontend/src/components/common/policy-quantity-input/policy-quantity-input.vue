@@ -77,7 +77,10 @@ export default defineComponent({
       required: false,
     },
     // Read-only fields stay registered with QForm when another control can invalidate them.
-    validateWhenDisabled: Boolean,
+    validateWhenDisabled: {
+      type: Boolean,
+      default: false,
+    },
     disable: {
       type: Boolean as PropType<boolean>,
       required: false,

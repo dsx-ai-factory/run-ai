@@ -213,7 +213,7 @@ import { defineComponent, type PropType } from "vue";
 // Components
 import GpuSharingMode from "./gpu-sharing-mode.vue";
 import GpuModelSelect from "@/components/compute-resource/compute-resource-resources-section/gpu-resources-section/gpu-model-select.vue";
-import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity";
+import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import { allowedGpuPoolNames, useProjectGpuInventory } from "./use-project-gpu-inventory";
 import { HybridSectionWrapper } from "../hybrid-section-wrapper";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";

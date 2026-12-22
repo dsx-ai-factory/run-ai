@@ -18,7 +18,7 @@
     </div>
     <div class="summary-row memory">
       <span>Memory / device</span>
-      <span v-if="group.devices && group.bytes">
+      <span v-if="group.devices && group.bytes" aid="compute-memory-per-device">
         <template v-if="group.exceededCapacity">
           <span class="exceeded">{{ formatMemory(group.bytes) }}</span>
           / {{ capacityLabel }}

@@ -328,7 +328,7 @@ for (const viewport of gpuParityViewports) {
                 await expect(page.locator('[aid=gpu-model-select]')).toContainText('Any');
                 await setDevices(page, 2);
                 await page.locator('[aid=gpu-fraction-toggle]').click();
-                const memory = page.locator('[aid=compute-summary] .memory > :last-child');
+                const memory = page.locator('[aid=compute-memory-per-device]');
                 await page.locator('[aid=gpu-type-select]').click();
                 await page.getByRole('option', { name: 'MB', exact: true }).click();
                 await fillNumber(page, 'gpu-request-input', 20000);
@@ -366,7 +366,7 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=gpu-fraction-toggle]').click();
                 await fillNumber(page, 'gpu-request-input', 25);
                 await fillNumber(page, 'gpu-limit-input', 75);
-                const memory = page.locator('[aid=compute-summary] .memory > :last-child');
+                const memory = page.locator('[aid=compute-memory-per-device]');
                 await expect(memory).toHaveText('20 GB (25%)');
                 await expect(total).toHaveText('0.5');
                 await expect(page.locator('[aid=memory-limit-warning]')).toHaveText(gpuMemoryWarning);
@@ -665,9 +665,7 @@ for (const viewport of gpuParityViewports) {
                 await page.locator('[aid=gpu-type-select]').click();
                 await page.getByRole('option', { name: 'GB', exact: true }).click();
                 await fillNumber(page, 'gpu-request-input', 20);
-                await expect(page.locator('[aid=compute-summary] .memory > :last-child')).toHaveText(
-                    '20 GB (25–50%)'
-                );
+                await expect(page.locator('[aid=compute-memory-per-device]')).toHaveText('20 GB (25–50%)');
                 await expect(page.locator('[aid=compute-summary-total]')).toHaveText('0.5–1');
                 await expect(page.locator('[aid=project-quota]')).toContainText('1 / 0.75');
                 await expect(page.locator('[aid=quota-warning]')).toHaveCount(0);

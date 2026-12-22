@@ -58,7 +58,7 @@ import { computed, defineComponent, type PropType, watchEffect } from "vue";
 // Models
 import type { IResourcesSectionModel } from "@/models/compute-resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
-import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity";
+import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import { gpuTypesForPools, loadGpuPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
 import type { ExtendedResource } from "@/swagger-models/assets-service-client";
 

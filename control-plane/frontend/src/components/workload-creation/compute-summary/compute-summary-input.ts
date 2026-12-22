@@ -8,6 +8,7 @@ import type { ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import { DistributedFramework, GpuRequestType, type Preemptibility } from "@/swagger-models/workloads-client";
 import { legacyComputeForForm } from "@/utils/gpu-memory-compat.util/gpu-memory-compat.util";
 import { resourceUtil } from "@/utils/resource.util";
+import { masterPoolNames } from "@/utils/workload-hybrid.util/workload-node-pools.util";
 
 export interface IComputeSummaryInput {
   groups: IComputeSummaryGroup[];
@@ -41,11 +42,6 @@ export function computeSummaryInput(spec: IUISuperWorkloadSpec, master?: IUISupe
     nodePools: [...new Set(groups.flatMap((group) => group.nodePools))],
     preemptibility: spec.preemptibility ?? undefined,
   };
-}
-
-// Submission inherits worker pools for an omitted master selection. Without worker pools both roles use project defaults.
-export function masterPoolNames(workerPools?: string[] | null, masterPools?: string[] | null) {
-  return workerPools?.length && masterPools?.length ? masterPools : (workerPools ?? []);
 }
 
 function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec): IComputeSummaryGroup[] {

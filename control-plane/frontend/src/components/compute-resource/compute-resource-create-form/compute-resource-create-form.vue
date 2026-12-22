@@ -78,7 +78,7 @@
               color="primary"
               aid="form-create-compute-btn"
               @click="save"
-              :loading="validating || submitting || checkingGpuType"
+              :loading="validating || submitting || waitingForGpuInventory"
               :label="`${isEditMode ? 'save' : 'create'} compute resource`"
             />
           </div>
@@ -179,8 +179,14 @@ export default defineComponent({
     this.computeForm = this.$refs.elComputeResourceForm as HTMLFormElement;
   },
   computed: {
-    checkingGpuType(): boolean {
-      return !this.isEditMode && this.gpuTypesLoading && !!this.computeModel.spec.gpuType;
+    needsGpuMemoryCapacity(): boolean {
+      const { gpuRequestType, gpuDevicesRequest } = this.computeModel.spec;
+      return gpuDevicesRequest > 0 && gpuRequestType === GpuRequestType.Memory;
+    },
+    waitingForGpuInventory(): boolean {
+      return (
+        this.gpuTypesLoading && (this.needsGpuMemoryCapacity || (!this.isEditMode && !!this.computeModel.spec.gpuType))
+      );
     },
     isTenantScope(): boolean {
       return this.scopeModel.scope === Scope.Tenant;
@@ -273,6 +279,11 @@ export default defineComponent({
       this.$emit("cancel");
     },
     async save(): Promise<void> {
+      // Enter and the submit button share this path. Wait for the current scope's child props first.
+      await this.$nextTick();
+      if (this.waitingForGpuInventory) return;
+      const pools = this.gpuPools;
+      const scope = this.scopeModel;
       try {
         this.validating = true;
         this.displayFormHint = false;
@@ -281,7 +292,9 @@ export default defineComponent({
           this.showHint();
           return;
         }
-        if (this.checkingGpuType) return;
+        // A scope change can finish loading while async form validation is in progress.
+        if (this.waitingForGpuInventory) return;
+        if (this.needsGpuMemoryCapacity && (scope !== this.scopeModel || pools !== this.gpuPools)) return;
         this.prepareModelForRequest();
         this.$emit("submit", this.computeModel);
       } catch (error) {

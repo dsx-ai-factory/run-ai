@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { projectsMock } from "@/components/project/project-modal/project-modal.mock";
-import { maxDeviceMemoryBytes } from "./gpu-capacity";
+import { maxDeviceMemoryBytes } from "./gpu-capacity.util";
 import { gpuTypesForPools, loadGpuPools } from "./gpu-inventory.util";
 
 describe("GPU inventory", () => {
@@ -62,6 +62,21 @@ describe("GPU inventory", () => {
     };
     expect(maxDeviceMemoryBytes([pool], { gpuDevicesRequest: 1 })).toBeUndefined();
     expect(maxDeviceMemoryBytes([pool], { gpuType: "A100", gpuDevicesRequest: 1 })).toBe(40e9);
+  });
+
+  it("keeps empty pools separate from incomplete inventory when checking Any", () => {
+    const known = {
+      id: "1",
+      clusterId: "cluster",
+      name: "known",
+      gpuTypes: [{ type: "A100", gpuMemoryBytes: 40e9, totalDevices: 2 }],
+    };
+    const missing = { id: "2", clusterId: "cluster", name: "missing" };
+    const request = { gpuDevicesRequest: 1 };
+    expect(maxDeviceMemoryBytes([known, missing], request)).toBeUndefined();
+    expect(maxDeviceMemoryBytes([known, { ...missing, gpuTypes: [] }], request)).toBe(40e9);
+    expect(maxDeviceMemoryBytes([known, { ...missing, phase: "Empty" }], request)).toBe(40e9);
+    expect(maxDeviceMemoryBytes([known, missing], request, ["known"])).toBe(40e9);
   });
 
   it("distinguishes an empty project from unrestricted tenant inventory", async () => {

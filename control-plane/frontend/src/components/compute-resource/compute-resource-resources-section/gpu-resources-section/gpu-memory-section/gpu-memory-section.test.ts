@@ -80,6 +80,9 @@ describe("gpu-memory-section.vue", () => {
     it.each([
       { request: "1G", bytes: 40e9, max: 40, step: 0.01 },
       { request: "1M", bytes: 40e9, max: 40000, step: 1 },
+      { request: "1G", bytes: 40_009_999_999, max: 40, step: 0.01 },
+      { request: "1G", bytes: 40_010_000_000, max: 40.01, step: 0.01 },
+      { request: "1M", bytes: 40_000_999_999, max: 40000, step: 1 },
       { request: "1G", bytes: 83_886_080_000, max: 83.88, step: 0.01 },
       { request: "1M", bytes: 12_582_912_000, max: 12582, step: 1 },
       { request: "1G", bytes: undefined, max: 1000, step: 0.01 },

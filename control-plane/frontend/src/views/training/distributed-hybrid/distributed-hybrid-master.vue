@@ -116,7 +116,7 @@ import { defineComponent, type DefineComponent } from "vue";
 // Components
 import { WorkloadCreationDrawer } from "@/components/workload-creation/workload-creation-drawer";
 import { HybridEnvironmentSection } from "@/components/workload-creation/hybrid-environment-section";
-import { masterPoolNames } from "@/components/workload-creation/compute-summary/compute-summary-input";
+import { masterPoolNames } from "@/utils/workload-hybrid.util/workload-node-pools.util";
 import { HybridComputeResourceSection } from "@/components/workload-creation/hybrid-compute-resource-section";
 import { WorkloadFormWrapper } from "@/components/workload/workload-form-wrapper";
 import { HybridDataSourceSection } from "@/components/workload-creation/hybrid-data-source-section";
