@@ -5,7 +5,8 @@
 
 import { mount, type VueWrapper } from "@vue/test-utils";
 import GpuMemorySection from "./gpu-memory-section.vue";
-import { Quasar, QInput } from "quasar";
+import { h } from "vue";
+import { Quasar, QForm, QInput } from "quasar";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import type { IGpuRequestModel } from "@/models/compute-resource.model";
 import type { SupersetDefaultsAllOfCompute, SupersetRulesAllOfCompute } from "@/swagger-models/workloads-client";
@@ -72,6 +73,81 @@ describe("gpu-memory-section.vue", () => {
         expect(input.props("disable")).toBe(true);
       });
       expect(wrapper.findComponent({ name: "runai-select" }).props("disable")).toBe(true);
+    });
+  });
+
+  describe("Memory request per device", () => {
+    it.each([
+      { request: "1G", bytes: 40e9, max: 40, step: 0.01 },
+      { request: "1M", bytes: 40e9, max: 40000, step: 1 },
+      { request: "1G", bytes: 40_009_999_999, max: 40, step: 0.01 },
+      { request: "1G", bytes: 40_010_000_000, max: 40.01, step: 0.01 },
+      { request: "1M", bytes: 40_000_999_999, max: 40000, step: 1 },
+      { request: "1G", bytes: 83_886_080_000, max: 83.88, step: 0.01 },
+      { request: "1M", bytes: 12_582_912_000, max: 12582, step: 1 },
+      { request: "1G", bytes: undefined, max: 1000, step: 0.01 },
+      { request: "1M", bytes: undefined, max: 1000000, step: 1 },
+    ])("enforces an inclusive maximum of $max for $request", async ({ request, bytes, max, step }) => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 2, gpuRequestType: "memory", gpuMemoryRequest: request },
+        gpuMemoryCapacityBytes: bytes,
+      });
+      const input = wrapper.getComponent(QInput);
+      expect(input.get("input").attributes("max")).toBe(String(bytes ? bytes / (step === 1 ? 1e6 : 1e9) : max));
+      for (const value of [-step, 0, max + step]) {
+        expect(await input.vm.validate(value)).toBe(false);
+        expect(input.text()).toContain(`Enter a value over 0, up to ${max.toLocaleString()}`);
+      }
+      expect(await input.vm.validate(step)).toBe(true);
+      expect(await input.vm.validate(max)).toBe(true);
+    });
+
+    it("accepts a saved binary request exactly equal to the device capacity", async () => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, gpuRequestType: "memory", gpuMemoryRequest: "12000Mi" },
+        gpuMemoryCapacityBytes: 12_582_912_000,
+      });
+      const input = wrapper.getComponent(QInput);
+      expect(input.props("modelValue")).toBe(12582.912);
+      expect(await input.vm.validate()).toBe(true);
+      expect(await input.vm.validate(12583)).toBe(false);
+      expect(input.text()).toContain("Enter a value over 0, up to 12,582");
+    });
+
+    it("blocks an oversized locked request without allowing edits", async () => {
+      const form = mount(QForm, {
+        global: { plugins: [Quasar] },
+        slots: {
+          default: () =>
+            h(GpuMemorySection, {
+              modelValue: { gpuDevicesRequest: 1, gpuRequestType: "memory", gpuMemoryRequest: "60G" },
+              policyRules: { gpuMemoryRequest: { canEdit: false, max: "100G" } },
+              gpuMemoryCapacityBytes: 40e9,
+            }),
+        },
+      });
+      try {
+        expect(await form.vm.validate()).toBe(false);
+        const request = form.getComponent(QInput);
+        expect(request.props("readonly")).toBe(true);
+        expect(request.get("input").attributes("max")).toBe("40");
+        expect(request.text()).toContain("Enter a value over 0, up to 40");
+      } finally {
+        form.unmount();
+      }
+    });
+
+    it("preserves stricter policy rules and keeps the limit independent of device capacity", async () => {
+      wrapper = createWrapper({
+        modelValue: { gpuDevicesRequest: 1, gpuRequestType: "memory", gpuMemoryRequest: "10G", gpuMemoryLimit: "80G" },
+        policyRules: { gpuMemoryRequest: { max: "20G" } },
+        supportGpuLimit: true,
+        gpuMemoryCapacityBytes: 40e9,
+      });
+      const [request, limit] = wrapper.findAllComponents(QInput);
+      expect(await request.vm.validate(20)).toBe(true);
+      expect(await request.vm.validate(21)).toBe(false);
+      expect(await limit.vm.validate(80)).toBe(true);
     });
   });
 

@@ -27,6 +27,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -44,8 +45,8 @@ type NodeHandler struct {
 	syncWaiting        atomic.Bool
 }
 
-func NewNodeHandler(runaiBackendClient *runaiBackendClient.BackendClient, cachedReader client.Reader) *NodeHandler {
-	nodeParser := parsers.NewNodeParser(cachedReader)
+func NewNodeHandler(runaiBackendClient *runaiBackendClient.BackendClient, cachedReader client.Reader, kubeClient kubernetes.Interface) *NodeHandler {
+	nodeParser := parsers.NewNodeParser(cachedReader, kubeClient)
 	return &NodeHandler{
 		cachedReader:            cachedReader,
 		backendClient:           runaiBackendClient,
