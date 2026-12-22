@@ -9,9 +9,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"testing"
 
-	"github.com/stretchr/testify/require"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
 	workloadsComposer "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -40,18 +40,23 @@ type revisionTimeouts struct {
 	request, responseStart, idle *int64
 }
 
+func int64Ref(v int64) *int64 { return &v }
+
+// mergeServingTimeoutsUpdate merges a partial update into the stored spec, as the update endpoint does.
+func mergeServingTimeoutsUpdate(stored, update string) *workloadsApi.SupersetSpec {
+	var spec workloadsApi.SupersetSpec
+	Expect(json.Unmarshal([]byte(stored), &spec)).To(Succeed())
+	var partial api.InferenceUpdateSpecSpec
+	Expect(json.Unmarshal([]byte(update), &partial)).To(Succeed())
+	Expect(copyUpdateSpecIntoFullSpec(context.Background(), &spec, &partial)).To(BeNil())
+	return &spec
+}
+
 // composeServingTimeoutsUpdate follows the update path: merge the partial update into the
 // stored spec, project it to the inference spec and recompose the Knative Service.
-func composeServingTimeoutsUpdate(t *testing.T, stored, update string) (revisionTimeouts, *workloadsApi.Error) {
-	t.Helper()
-	var spec workloadsApi.SupersetSpec
-	require.NoError(t, json.Unmarshal([]byte(stored), &spec))
-	var partial api.InferenceUpdateSpecSpec
-	require.NoError(t, json.Unmarshal([]byte(update), &partial))
-	require.Nil(t, copyUpdateSpecIntoFullSpec(context.Background(), &spec, &partial))
-
+func composeServingTimeoutsUpdate(stored, update string) (revisionTimeouts, *workloadsApi.Error) {
 	inferenceSpec := &workloadsApi.InferenceSpecSpec{}
-	require.NoError(t, convutils.CopySpecs(inferenceSpec, &spec))
+	Expect(convutils.CopySpecs(inferenceSpec, mergeServingTimeoutsUpdate(stored, update))).To(Succeed())
 	c := inference_workloads.NewInferenceToKnativeComposer("my-llm", "team-a", "runai-team-a", "tester", nil, workloadsComposer.FieldsComposerOptions{})
 	target := inference_workloads.NewMinimalKnativeServiceTarget()
 	if err := c.Compose(context.Background(), inferenceSpec, target)(); err != nil {
@@ -61,192 +66,148 @@ func composeServingTimeoutsUpdate(t *testing.T, stored, update string) (revision
 	return revisionTimeouts{request: rs.TimeoutSeconds, responseStart: rs.ResponseStartTimeoutSeconds, idle: rs.IdleTimeoutSeconds}, nil
 }
 
-func TestInferenceUpdateServingTimeouts(t *testing.T) {
-	ref := func(v int64) *int64 { return &v }
-
-	for _, tc := range []struct {
-		name    string
-		stored  string
-		update  string
-		want    revisionTimeouts
-		wantErr string
-	}{
-		{
-			name:   "update without servingConfiguration keeps the stored timeouts",
-			stored: storedServingTimeoutsSpec,
-			update: `{"image": "my-llm:v2"}`,
-			want:   revisionTimeouts{request: ref(600), responseStart: ref(60), idle: ref(30)},
+var _ = Describe("Inference response-start and idle timeouts", func() {
+	DescribeTable("update sets the revision timeouts",
+		func(stored, update string, want revisionTimeouts) {
+			got, err := composeServingTimeoutsUpdate(stored, update)
+			Expect(err).To(BeNil())
+			Expect(got).To(Equal(want))
 		},
-		{
-			name:   "update changes both timeouts",
-			stored: storedServingTimeoutsSpec,
-			update: `{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": 120, "idleTimeoutSeconds": 90}}`,
-			want:   revisionTimeouts{request: ref(600), responseStart: ref(120), idle: ref(90)},
-		},
-		{
-			name:   "update adds the timeouts to a workload created without them",
-			stored: storedNoServingTimeoutsSpec,
-			update: `{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": 600, "idleTimeoutSeconds": 600}}`,
-			want:   revisionTimeouts{request: ref(600), responseStart: ref(600), idle: ref(600)},
-		},
-		{
-			name:   "workload created without the timeouts composes as before",
-			stored: storedNoServingTimeoutsSpec,
-			update: `{"image": "my-llm:v2"}`,
-			want:   revisionTimeouts{request: ref(600)},
-		},
+		Entry("update without servingConfiguration keeps the stored timeouts",
+			storedServingTimeoutsSpec, `{"image": "my-llm:v2"}`,
+			revisionTimeouts{request: int64Ref(600), responseStart: int64Ref(60), idle: int64Ref(30)}),
+		Entry("update changes both timeouts",
+			storedServingTimeoutsSpec, `{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": 120, "idleTimeoutSeconds": 90}}`,
+			revisionTimeouts{request: int64Ref(600), responseStart: int64Ref(120), idle: int64Ref(90)}),
+		Entry("update adds the timeouts to a workload created without them",
+			storedNoServingTimeoutsSpec, `{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": 600, "idleTimeoutSeconds": 600}}`,
+			revisionTimeouts{request: int64Ref(600), responseStart: int64Ref(600), idle: int64Ref(600)}),
+		Entry("workload created without the timeouts composes as before",
+			storedNoServingTimeoutsSpec, `{"image": "my-llm:v2"}`,
+			revisionTimeouts{request: int64Ref(600)}),
 		// servingConfiguration is replaced as a whole on update, so leaving the fields out clears them
 		// and Knative's defaults apply again.
-		{
-			name:   "update servingConfiguration without the timeouts clears them",
-			stored: storedServingTimeoutsSpec,
-			update: `{"servingConfiguration": {"requestTimeoutSeconds": 300}}`,
-			want:   revisionTimeouts{request: ref(300)},
+		Entry("update servingConfiguration without the timeouts clears them",
+			storedServingTimeoutsSpec, `{"servingConfiguration": {"requestTimeoutSeconds": 300}}`,
+			revisionTimeouts{request: int64Ref(300)}),
+		Entry("update without a request timeout is not compared",
+			storedNoServingTimeoutsSpec, `{"servingConfiguration": {"responseStartTimeoutSeconds": 900}}`,
+			revisionTimeouts{responseStart: int64Ref(900)}),
+	)
+
+	DescribeTable("update rejects a timeout above the request timeout",
+		func(stored, update, wantErr string) {
+			_, err := composeServingTimeoutsUpdate(stored, update)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(err.Message).To(Equal(wantErr))
 		},
-		{
-			name:    "update lowers the request timeout below the stored response start",
-			stored:  storedServingTimeoutsSpec,
-			update:  `{"servingConfiguration": {"requestTimeoutSeconds": 50, "responseStartTimeoutSeconds": 60}}`,
-			wantErr: "servingConfiguration.responseStartTimeoutSeconds (60) must not be larger than servingConfiguration.requestTimeoutSeconds (50)",
-		},
-		{
-			name:    "update sets an idle timeout above the request timeout",
-			stored:  storedNoServingTimeoutsSpec,
-			update:  `{"servingConfiguration": {"requestTimeoutSeconds": 600, "idleTimeoutSeconds": 601}}`,
-			wantErr: "servingConfiguration.idleTimeoutSeconds (601) must not be larger than servingConfiguration.requestTimeoutSeconds (600)",
-		},
-		{
-			name:   "update without a request timeout is not compared",
-			stored: storedNoServingTimeoutsSpec,
-			update: `{"servingConfiguration": {"responseStartTimeoutSeconds": 900}}`,
-			want:   revisionTimeouts{responseStart: ref(900)},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := composeServingTimeoutsUpdate(t, tc.stored, tc.update)
-			if tc.wantErr != "" {
-				require.NotNil(t, err)
-				require.Equal(t, int32(http.StatusBadRequest), err.Code)
-				require.Equal(t, tc.wantErr, err.Message)
-				return
-			}
-			require.Nil(t, err)
-			require.Equal(t, tc.want, got)
+		Entry("update lowers the request timeout below the stored response start",
+			storedServingTimeoutsSpec, `{"servingConfiguration": {"requestTimeoutSeconds": 50, "responseStartTimeoutSeconds": 60}}`,
+			"servingConfiguration.responseStartTimeoutSeconds (60) must not be larger than servingConfiguration.requestTimeoutSeconds (50)"),
+		Entry("update sets an idle timeout above the request timeout",
+			storedNoServingTimeoutsSpec, `{"servingConfiguration": {"requestTimeoutSeconds": 600, "idleTimeoutSeconds": 601}}`,
+			"servingConfiguration.idleTimeoutSeconds (601) must not be larger than servingConfiguration.requestTimeoutSeconds (600)"),
+	)
+
+	Context("with a policy that limits the timeouts", func() {
+		BeforeEach(func() {
+			originalPolicies := policies.Get()
+			DeferCleanup(func() { policies.SetMock(originalPolicies) })
+			var policy policyApi.InferencePolicyDefaultsAndRulesV2
+			Expect(convutils.CopySpecs(&policy, map[string]interface{}{
+				"rules": map[string]interface{}{"servingConfiguration": map[string]interface{}{
+					"responseStartTimeoutSeconds": map[string]interface{}{"min": 10, "max": 300},
+					"idleTimeoutSeconds":          map[string]interface{}{"min": 5, "max": 120},
+				}},
+			})).To(Succeed())
+			policies.SetMock(policies.SimpleMockClientFactory{SimpleMockClient: policies.SimpleMockClient{EffectiveInferencePolicyV2: &policy}})
 		})
-	}
-}
 
-func TestInferenceServingTimeoutsPolicy(t *testing.T) {
-	originalPolicies := policies.Get()
-	t.Cleanup(func() { policies.SetMock(originalPolicies) })
-	var policy policyApi.InferencePolicyDefaultsAndRulesV2
-	require.NoError(t, convutils.CopySpecs(&policy, map[string]interface{}{
-		"rules": map[string]interface{}{"servingConfiguration": map[string]interface{}{
-			"responseStartTimeoutSeconds": map[string]interface{}{"min": 10, "max": 300},
-			"idleTimeoutSeconds":          map[string]interface{}{"min": 5, "max": 120},
-		}},
-	}))
-	policies.SetMock(policies.SimpleMockClientFactory{SimpleMockClient: policies.SimpleMockClient{EffectiveInferencePolicyV2: &policy}})
+		DescribeTable("validates the timeouts against the policy",
+			func(sc, wantErr string) {
+				spec := mergeServingTimeoutsUpdate(storedNoServingTimeoutsSpec, `{"servingConfiguration": `+sc+`}`)
+				_, err := validatePolicy(context.Background(), &models_crud.Workload{ProjectId: "1", WorkloadType: Inference, Spec: spec})
+				if wantErr == "" {
+					Expect(err).To(BeNil())
+					return
+				}
+				Expect(err).NotTo(BeNil())
+				Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+				issues, marshalErr := json.Marshal(err.ComplianceIssues)
+				Expect(marshalErr).NotTo(HaveOccurred())
+				Expect(string(issues)).To(ContainSubstring(wantErr))
+			},
+			Entry("omitted", `{"requestTimeoutSeconds": 600}`, ""),
+			Entry("policy minimums", `{"responseStartTimeoutSeconds": 10, "idleTimeoutSeconds": 5}`, ""),
+			Entry("policy maximums", `{"responseStartTimeoutSeconds": 300, "idleTimeoutSeconds": 120}`, ""),
+			Entry("response start below the policy minimum", `{"responseStartTimeoutSeconds": 9}`, "responseStartTimeoutSeconds"),
+			Entry("response start above the policy maximum", `{"responseStartTimeoutSeconds": 301}`, "responseStartTimeoutSeconds"),
+			Entry("idle below the policy minimum", `{"idleTimeoutSeconds": 4}`, "idleTimeoutSeconds"),
+			Entry("idle above the policy maximum", `{"idleTimeoutSeconds": 121}`, "idleTimeoutSeconds"),
+		)
+	})
 
-	for _, tc := range []struct {
-		name    string
-		sc      string
-		wantErr string
-	}{
-		{name: "omitted", sc: `{"requestTimeoutSeconds": 600}`},
-		{name: "policy minimums", sc: `{"responseStartTimeoutSeconds": 10, "idleTimeoutSeconds": 5}`},
-		{name: "policy maximums", sc: `{"responseStartTimeoutSeconds": 300, "idleTimeoutSeconds": 120}`},
-		{name: "response start below the policy minimum", sc: `{"responseStartTimeoutSeconds": 9}`, wantErr: "responseStartTimeoutSeconds"},
-		{name: "response start above the policy maximum", sc: `{"responseStartTimeoutSeconds": 301}`, wantErr: "responseStartTimeoutSeconds"},
-		{name: "idle below the policy minimum", sc: `{"idleTimeoutSeconds": 4}`, wantErr: "idleTimeoutSeconds"},
-		{name: "idle above the policy maximum", sc: `{"idleTimeoutSeconds": 121}`, wantErr: "idleTimeoutSeconds"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var spec workloadsApi.SupersetSpec
-			require.NoError(t, json.Unmarshal([]byte(storedNoServingTimeoutsSpec), &spec))
-			var partial api.InferenceUpdateSpecSpec
-			require.NoError(t, json.Unmarshal([]byte(`{"servingConfiguration": `+tc.sc+`}`), &partial))
-			require.Nil(t, copyUpdateSpecIntoFullSpec(context.Background(), &spec, &partial))
-
-			_, err := validatePolicy(context.Background(), &models_crud.Workload{ProjectId: "1", WorkloadType: Inference, Spec: &spec})
-			if tc.wantErr != "" {
-				require.NotNil(t, err)
-				require.Equal(t, int32(http.StatusBadRequest), err.Code)
-				issues, _ := json.Marshal(err.ComplianceIssues)
-				require.Contains(t, string(issues), tc.wantErr)
-				return
-			}
-			require.Nil(t, err)
-		})
-	}
-}
-
-func TestInferenceServingTimeoutsPolicyDefaults(t *testing.T) {
-	defaults := map[string]interface{}{"servingConfiguration": map[string]interface{}{
-		"responseStartTimeoutSeconds": 45,
-		"idleTimeoutSeconds":          15,
-	}}
-
-	for _, tc := range []struct {
-		name              string
-		request           string
-		wantResponseStart float64
-		wantIdle          float64
-	}{
-		{name: "omitted values take the policy defaults", request: `{"servingConfiguration": {"requestTimeoutSeconds": 600}}`, wantResponseStart: 45, wantIdle: 15},
-		{name: "values in the request win over the defaults", request: `{"servingConfiguration": {"responseStartTimeoutSeconds": 90, "idleTimeoutSeconds": 60}}`, wantResponseStart: 90, wantIdle: 60},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			input, err := gojsonq.LoadJsonBytes([]byte(tc.request))
-			require.NoError(t, err)
+	DescribeTable("policy defaults fill omitted timeouts",
+		func(request string, wantResponseStart, wantIdle int32) {
+			defaults := map[string]interface{}{"servingConfiguration": map[string]interface{}{
+				"responseStartTimeoutSeconds": 45,
+				"idleTimeoutSeconds":          15,
+			}}
+			input, err := gojsonq.LoadJsonBytes([]byte(request))
+			Expect(err).NotTo(HaveOccurred())
 			policyDefaults, err := gojsonq.LoadJson(defaults)
-			require.NoError(t, err)
+			Expect(err).NotTo(HaveOccurred())
 
 			mutated, mutateErr := MutateWorkload(input, policyDefaults, false, nil, nil)
-			require.Nil(t, mutateErr)
+			Expect(mutateErr).To(BeNil())
 
 			var spec workloadsApi.SupersetSpec
-			require.NoError(t, convutils.CopySpecs(&spec, mutated))
+			Expect(convutils.CopySpecs(&spec, mutated)).To(Succeed())
 			sc := spec.ServingConfiguration.Get()
-			require.NotNil(t, sc)
-			require.Equal(t, int32(tc.wantResponseStart), *sc.ResponseStartTimeoutSeconds.Get())
-			require.Equal(t, int32(tc.wantIdle), *sc.IdleTimeoutSeconds.Get())
+			Expect(sc).NotTo(BeNil())
+			Expect(*sc.ResponseStartTimeoutSeconds.Get()).To(Equal(wantResponseStart))
+			Expect(*sc.IdleTimeoutSeconds.Get()).To(Equal(wantIdle))
+		},
+		Entry("omitted values take the policy defaults", `{"servingConfiguration": {"requestTimeoutSeconds": 600}}`, int32(45), int32(15)),
+		Entry("values in the request win over the defaults",
+			`{"servingConfiguration": {"responseStartTimeoutSeconds": 90, "idleTimeoutSeconds": 60}}`, int32(90), int32(60)),
+	)
+
+	Context("on the native path", func() {
+		const notSupported = "is not supported on this cluster version"
+
+		DescribeTable("validates the timeouts",
+			func(specJSON, wantErr string) {
+				var spec workloadsApi.SupersetSpec
+				Expect(json.Unmarshal([]byte(specJSON), &spec)).To(Succeed())
+
+				err := validateNativeServingTimeouts(&spec)
+				if wantErr == "" {
+					Expect(err).To(BeNil())
+					return
+				}
+				Expect(err).NotTo(BeNil())
+				Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
+				Expect(err.Message).To(Equal(wantErr))
+
+				// the native create dispatcher rejects before composing the RunaiJob
+				_, createErr := composeNative(context.Background(), &workloadContext{workloadType: Inference, workloadName: "my-llm", spec: &spec})
+				Expect(createErr).NotTo(BeNil())
+				Expect(createErr.Message).To(Equal(wantErr))
+			},
+			Entry("no servingConfiguration", `{"image": "my-llm:latest"}`, ""),
+			Entry("only the request timeout", storedNoServingTimeoutsSpec, ""),
+			Entry("explicit nulls",
+				`{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": null, "idleTimeoutSeconds": null}}`, ""),
+			Entry("response start", `{"servingConfiguration": {"responseStartTimeoutSeconds": 60}}`,
+				"servingConfiguration.responseStartTimeoutSeconds "+notSupported),
+			Entry("idle", `{"servingConfiguration": {"idleTimeoutSeconds": 30}}`,
+				"servingConfiguration.idleTimeoutSeconds "+notSupported),
+		)
+
+		It("accepts a nil spec", func() {
+			Expect(validateNativeServingTimeouts(nil)).To(BeNil())
 		})
-	}
-}
-
-func TestNativeInferenceServingTimeouts(t *testing.T) {
-	const notSupported = "is not supported on this cluster version"
-
-	for _, tc := range []struct {
-		name    string
-		spec    string
-		wantErr string
-	}{
-		{name: "no servingConfiguration", spec: `{"image": "my-llm:latest"}`},
-		{name: "only the request timeout", spec: storedNoServingTimeoutsSpec},
-		{name: "explicit nulls", spec: `{"servingConfiguration": {"requestTimeoutSeconds": 600, "responseStartTimeoutSeconds": null, "idleTimeoutSeconds": null}}`},
-		{name: "response start", spec: `{"servingConfiguration": {"responseStartTimeoutSeconds": 60}}`, wantErr: "servingConfiguration.responseStartTimeoutSeconds " + notSupported},
-		{name: "idle", spec: `{"servingConfiguration": {"idleTimeoutSeconds": 30}}`, wantErr: "servingConfiguration.idleTimeoutSeconds " + notSupported},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var spec workloadsApi.SupersetSpec
-			require.NoError(t, json.Unmarshal([]byte(tc.spec), &spec))
-
-			err := validateNativeServingTimeouts(&spec)
-			if tc.wantErr == "" {
-				require.Nil(t, err)
-				return
-			}
-			require.NotNil(t, err)
-			require.Equal(t, int32(http.StatusBadRequest), err.Code)
-			require.Equal(t, tc.wantErr, err.Message)
-
-			// the native create dispatcher rejects before composing the RunaiJob
-			_, createErr := composeNative(context.Background(), &workloadContext{workloadType: Inference, workloadName: "my-llm", spec: &spec})
-			require.NotNil(t, createErr)
-			require.Equal(t, tc.wantErr, createErr.Message)
-		})
-	}
-	require.Nil(t, validateNativeServingTimeouts(nil))
-}
+	})
+})
