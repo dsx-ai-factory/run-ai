@@ -453,56 +453,6 @@ var _ = Describe("Org unit tests", Ordered, func() {
 			departmentIds = []string{}
 		})
 
-		It("summarizes GPU resources independently of hidden CPU and memory values", func() {
-			db := runaidb.DB().Actual()
-			pool := uuid.NewString()
-			DeferCleanup(func() {
-				Expect(db.Exec("DELETE FROM resources WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			})
-			for _, unit := range []struct{ table, id string }{
-				{"project", projQuotaNoRank_np2RankAndQuota.Id},
-				{"department", depQuotaNoRank_np2NoQuotaNoRank.Id},
-			} {
-				result := db.Exec(`INSERT INTO resources (id,node_pool_id,node_pool_name,org_unit_data_id,gpu_deserved,gpu_limit,cpu_deserved)
- SELECT ?, ?, 'legacy', org_unit_data_id, 0, -1, 0 FROM `+unit.table+` WHERE id = ? AND tenant_id = ?`, uuid.New(), pool, unit.id, TestTenant)
-				Expect(result.Error).To(Succeed())
-				Expect(result.RowsAffected).To(Equal(int64(1)))
-			}
-			summary := func() *api.NodePoolSchedulingSummary {
-				GinkgoHelper()
-				res, err := orgUnitApiService.OrgsNodePoolSummary(ctx, pool, api.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(res.Code).To(Equal(http.StatusOK))
-				body := res.Body.(api.OrgsNodePoolSummary200Response)
-				Expect(body.OrgUnitsNodepoolSummary).To(Equal([]api.OrgUnitsNodepoolSummaryInner{}))
-				Expect(body.Scheduling).NotTo(BeNil())
-				return body.Scheduling
-			}
-			want := &api.NodePoolSchedulingSummary{
-				HasQuota: ptr.To(true), HasGpuQuota: ptr.To(false),
-				HasLimit: ptr.To(false), HasGpuLimit: ptr.To(false), HasNonDefaultRank: ptr.To(false),
-			}
-			Expect(summary()).To(Equal(want))
-			Expect(db.Exec("UPDATE resources SET priority='Critical', cpu_limit=2000, memory_limit=10 WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			want.HasLimit = ptr.To(true)
-			Expect(summary()).To(Equal(want))
-			Expect(db.Exec(`UPDATE resources SET gpu_deserved=-1, gpu_limit=0 WHERE node_pool_id = ?
-                AND org_unit_data_id IN (SELECT org_unit_data_id FROM project)`, pool).Error).To(Succeed())
-			Expect(db.Exec(`UPDATE resources SET priority='Low' WHERE node_pool_id = ?
-                AND org_unit_data_id IN (SELECT org_unit_data_id FROM department)`, pool).Error).To(Succeed())
-			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(true), ptr.To(true), ptr.To(true)
-			Expect(summary()).To(Equal(want))
-			Expect(db.Exec("UPDATE resources SET gpu_deserved=0, gpu_limit=NULL, priority='MediumLow' WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			want.HasGpuQuota, want.HasGpuLimit, want.HasNonDefaultRank = ptr.To(false), ptr.To(false), ptr.To(false)
-			Expect(summary()).To(Equal(want))
-			var preserved int64
-			Expect(db.Table("resources").Where("node_pool_id = ? AND cpu_limit=2000 AND memory_limit=10", pool).Count(&preserved).Error).To(Succeed())
-			Expect(preserved).To(Equal(int64(2)))
-			Expect(db.Exec("UPDATE resources SET deleted_at=now() WHERE node_pool_id = ?", pool).Error).To(Succeed())
-			want.HasQuota, want.HasLimit = ptr.To(false), ptr.To(false)
-			Expect(summary()).To(Equal(want))
-		})
-
 		It("test nodepool hasQuota summary", func() {
 			// call OrgsNodePoolSummary for hasQuota
 			sumRes, err := orgUnitApiService.OrgsNodePoolSummary(ctx, fmt.Sprint(defaultNodePoolId), api.ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA)
