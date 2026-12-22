@@ -85,6 +85,13 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 		podMetrics.GPUs = gpus
 		if draMemoryMb > 0 {
 			podMetrics.GpuMemory = int64(draMemoryMb)
+			if specGpus := GetGpuRequest(pod); specGpus > 0 {
+				singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
+				if err != nil {
+					return err
+				}
+				podMetrics.GpuMemory += int64(singleGpuMemory * specGpus)
+			}
 			return nil
 		}
 		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
@@ -159,7 +166,7 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 
 func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
 	specGpus := GetGpuRequest(pod)
-	if specGpus > 0 || draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
+	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
 		return specGpus, 0, nil
 	}
 
