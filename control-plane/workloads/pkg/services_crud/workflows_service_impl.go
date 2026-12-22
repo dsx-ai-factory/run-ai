@@ -30,11 +30,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
-
-const workflowTypeGroup = "argoproj.io"
 
 func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
 	tenantSettingsClient clients.TenantSettingsClient,
@@ -252,7 +251,7 @@ func applyWorkflowFields(ctx context.Context, target *submissionTarget, clusterI
 	}
 
 	if !convutils.HasValue(spec.Category) || !convutils.HasValue(spec.PriorityClass) {
-		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, workflowTypeGroup)
+		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, commonconstants.ArgoWorkflowGroup)
 		if typeConfigErr != nil {
 			return ToSubmissionError(typeConfigErr)
 		}

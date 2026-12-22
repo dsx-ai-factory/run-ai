@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/config"
@@ -27,7 +28,6 @@ import (
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	workloads_mgr_api "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 
 	workloads_mgr_client "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
@@ -236,7 +236,7 @@ func (wbp *WorkloadBatchProcessor) processSingleWorkload(ctx context.Context, wo
 			}
 		}
 		if !workload.SupportSuspend {
-			if !services_utils.CanCancelWorkflow(ctx, workload, native) {
+			if !services_utils.CanCancelWorkflow(workload, native) {
 				return isGeneric, api.NewValidationError("suspend/resume is not supported for this workload type")
 			}
 		}

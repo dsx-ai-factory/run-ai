@@ -21,7 +21,7 @@ import {
 } from "@/swagger-models/workloads-manager-client";
 import { httpService } from "@/services/infra/https.service/http.service";
 
-import type { AxiosResponse } from "axios";
+import { isAxiosError, type AxiosResponse } from "axios";
 import type {
   ElementMetricType,
   WorkloadMetricType,
@@ -300,7 +300,11 @@ async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchR
       ids: regularIds,
       response: workloadServiceApi.workloadsBatchApi
         .batchWorkloads({ ids: regularIds, action: "suspend" })
-        .then((response) => response.data),
+        .then((response) => response.data)
+        .catch((error: unknown) => {
+          if (isAxiosError(error)) throw httpService.handleHttpError(error);
+          throw error;
+        }),
     },
   ];
   const results = await Promise.all(

@@ -460,7 +460,7 @@ func (s *WorkloadsService) GetWorkloads(ctx context.Context, deleted bool, offse
 			clusterConfig = getClusterConfiguration(ctx, clusterId)
 			clusterConfigs[clusterId] = clusterConfig
 		}
-		apiWorkloads = append(apiWorkloads, workloadModelToApi(ctx, workload, clusterConfig, nativeIDs[workload.ID]))
+		apiWorkloads = append(apiWorkloads, workloadModelToApi(ctx, workload, clusterConfig, nativeIDs.Has(workload.ID)))
 	}
 
 	recordsCount := int32(len(apiWorkloads))

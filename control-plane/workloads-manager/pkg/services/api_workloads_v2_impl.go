@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/constants"
@@ -795,6 +796,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	if dbErr != nil {
 		return nil, dbErr
 	}
+	expectedUpdateCount := qRecord.UpdateCount
 	if restoreErr := restoreRedactedSensitiveManifestValues(manifest, qRecord.RawManifest); restoreErr != nil {
 		return nil, api.NewError(http.StatusBadRequest, restoreErr.Error(), nil)
 	}
@@ -1041,6 +1043,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 			return nil, archiveErr
 		}
 		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing, blockIfUpdatePending)
+	} else if isNativeArgoWorkflow(qRecord) {
+		dbErr = dao.DbUpdateWorkloadAtCount(ctx, qRecord, expectedUpdateCount)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
@@ -1815,7 +1819,7 @@ var unstoppablePhases = map[workloadsApi.Phase]bool{
 }
 
 func isNativeArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
-	return record.TranslatedFromV1 && record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow"
+	return record.TranslatedFromV1 && record.ResourceGroup == commonconstants.ArgoWorkflowGroup && record.ResourceKind == commonconstants.ArgoWorkflowKind
 }
 
 // validateSuspendAllowed gates suspend on the actual cluster phase when it is known, and falls back to
@@ -1911,19 +1915,19 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("unknown run state %q", request.Value), nil)
 	}
 
-	capChecker := checker.NewClusterCapabilitiesChecker(qRecord.ClusterId)
-	clusterSupported, capErr := capChecker.ValidateClusterCapability(ctx, checker.MinVersionOfAnyWorkloadSuspendResume)
-	if capErr != nil {
-		return nil, api.NewError(http.StatusInternalServerError, fmt.Sprintf("cluster capability check: %v", capErr), nil)
-	}
-	if !clusterSupported {
-		return nil, api.NewError(http.StatusBadRequest,
-			"suspend/resume is supported for cluster version 2.26 and above", nil)
-	}
-
 	suspend := request.Value == api.RUNSTATE_SUSPEND
 	patchManifest := patchWorkflowCancel
 	if !isNativeArgoWorkflow(qRecord) {
+		capChecker := checker.NewClusterCapabilitiesChecker(qRecord.ClusterId)
+		clusterSupported, capErr := capChecker.ValidateClusterCapability(ctx, checker.MinVersionOfAnyWorkloadSuspendResume)
+		if capErr != nil {
+			return nil, api.NewError(http.StatusInternalServerError, fmt.Sprintf("cluster capability check: %v", capErr), nil)
+		}
+		if !clusterSupported {
+			return nil, api.NewError(http.StatusBadRequest,
+				"suspend/resume is supported for cluster version 2.26 and above", nil)
+		}
+
 		componentDef, clientErr := w.getComponentDefinition(ctx,
 			qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
 		if clientErr != nil {

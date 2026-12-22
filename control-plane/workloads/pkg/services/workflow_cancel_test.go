@@ -84,9 +84,9 @@ var _ = Describe("native workflow cancellation capabilities", func() {
 		DeferCleanup(func() { Expect(db.Callback().Query().Remove("native_origin_query_count")).To(Succeed()) })
 		ids, originErr := dao_crud.DbNativeWorkflowIDs(ctx, tenantID, page)
 		Expect(originErr).To(BeNil())
-		Expect(ids[w.ID]).To(Equal(native))
+		Expect(ids.Has(w.ID)).To(Equal(native))
 		for _, item := range page {
-			workloadModelToApi(ctx, item, &checker.ClusterConfiguration{}, ids[item.ID])
+			workloadModelToApi(ctx, item, &checker.ClusterConfiguration{}, ids.Has(item.ID))
 		}
 		Expect(queries).To(Equal(1), "100 workflows should use one provenance query")
 		response := WorkloadModelToApi(ctx, w, &checker.ClusterConfiguration{})
@@ -100,7 +100,7 @@ var _ = Describe("native workflow cancellation capabilities", func() {
 		Expect(isNative).To(BeFalse())
 	},
 		Entry("native workflow without a suspend definition", true, "3.0.0", false, true),
-		Entry("native workflow on an unsupported cluster", true, "2.25.0", false, false),
+		Entry("native cancellation is independent of Karta suspend support", true, "2.25.0", false, true),
 		Entry("YAML workflow without a suspend definition", false, "3.0.0", false, false),
 		Entry("YAML workflow with Karta suspend/resume", false, "3.0.0", true, true),
 	)

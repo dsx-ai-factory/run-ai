@@ -305,11 +305,11 @@ export default defineComponent({
         return EClusterErrorMessage.NotConnected;
       }
 
-      if (!this.isSelectedWorkloadProjectExists) {
+      if (!this.isMultipleWorkloadsSelected && !this.isSelectedWorkloadProjectExists) {
         return `A workload whose project no longer exists cannot be stopped.`;
       }
 
-      if (!this.workload.actionsSupport?.suspend) {
+      if (!this.canCreateWorkload || !this.workload.actionsSupport?.suspend) {
         return EWorkloadErrorMessage.StopActionNotAuthorized;
       }
 

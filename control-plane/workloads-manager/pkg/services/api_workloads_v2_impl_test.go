@@ -18,6 +18,7 @@ import (
 
 	clustersapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	setting_pkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
@@ -27,7 +28,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/inferenceendpoint"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/settings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -38,6 +38,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/clients/workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/middleware"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
@@ -3925,6 +3926,36 @@ var _ = Describe("SetWorkloadRunState", func() {
 			Entry("Running", workloadsApi.PHASE_RUNNING),
 			Entry("Stopped", workloadsApi.PHASE_STOPPED),
 		)
+
+		It("does not require Karta suspend capability to cancel a native workflow", func() {
+			id := createWorkflow()
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "2.25.0")))
+			checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
+			Expect(cancelWorkflow(id).DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+		})
+
+		It("preserves cancellation committed while a native manifest update is in progress", func() {
+			id := createWorkflow()
+			original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			ctx = context.WithValue(ctx, middleware.RequestPathKey, urlInternalWorkloads+"/"+id)
+			var canceled *models.WorkloadsQueueRecord
+			_, updateErr := impl.updateWorkloadV2(ctx, id, api.WorkloadV2UpdateRequest{Manifest: original},
+				updateWorkloadV2Options{translatedFromNative: true}, func(_ *models.WorkloadsQueueRecord) {
+					cancelWorkflow(id)
+					var err *api.Error
+					canceled, err = dao.DbGetWorkload(ctx, id, nil)
+					Expect(err).To(BeNil())
+				})
+			Expect(updateErr).To(HaveField("Code", int32(http.StatusConflict)))
+			after, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			Expect(after).To(Equal(canceled))
+			Expect(after.DesiredPhase).To(Equal(string(api.DESIREDPHASE_STOPPED)))
+			for _, manifest := range []dbmodels.JsonBMap{after.RawManifest, after.EffectiveManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+			}
+		})
 
 		It("uses Karta suspend and resume for a YAML workflow and permits updates while stopped", func() {
 			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.0")))

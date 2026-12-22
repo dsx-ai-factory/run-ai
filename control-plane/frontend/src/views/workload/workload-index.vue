@@ -962,7 +962,9 @@ const WorkloadIndex = defineComponent({
         acc[workload.id] = workload;
         return acc;
       }, {});
-      this.selectedWorkloads = this.selectedWorkloads.filter((workload: Workload) => workloadsMapById[workload.id]);
+      this.selectedWorkloads = this.selectedWorkloads.flatMap((workload: Workload) =>
+        workloadsMapById[workload.id] ? [workloadsMapById[workload.id]] : [],
+      );
     },
     adjustWorkloadPhaseFilter(): void {
       const advancedFilters = this.filterBy.advancedFilters;
@@ -1108,7 +1110,7 @@ const WorkloadIndex = defineComponent({
 
         resp.succeeded?.forEach((workloadId: string) => {
           const workload = this.workloadStore.allWorkloadMapById.get(workloadId);
-          if (workload) {
+          if (workload && workloadUtil.isWorkloadStoppable(workload)) {
             this.workloadStore.setWorkloadPhase(workload, Phase.Stopping);
           }
         });

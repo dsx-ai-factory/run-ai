@@ -4,6 +4,7 @@
  */
 
 import { afterEach, describe, it, expect, vi } from "vitest";
+import { createTestingPinia } from "@pinia/testing";
 import { workloadService } from "./workload.service";
 import { workflowService } from "@/services/cluster/workflow.service/workflow.service";
 import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
@@ -224,6 +225,26 @@ describe("workload.service", () => {
       expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
         succeeded: ["regular-id"],
         failed: [{ id: "workload-id", code: 500, message: "workflow batch unavailable" }],
+      });
+    });
+
+    it("preserves an HTTP permission failure from the regular half of a mixed Stop selection", async () => {
+      createTestingPinia({ createSpy: vi.fn });
+      vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue({ id: "native-batch", succeeded: ["native-id"] });
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 403, data: { message: "Forbidden" } },
+      });
+      const native: Workload = {
+        ...workloadV2,
+        id: "native-id",
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+      expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
+        succeeded: ["native-id"],
+        failed: [{ id: "regular-id", code: 403, message: expect.any(String) }],
       });
     });
 

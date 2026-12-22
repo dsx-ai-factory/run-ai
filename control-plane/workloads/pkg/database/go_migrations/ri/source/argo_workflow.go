@@ -8,11 +8,11 @@ package source
 import (
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"k8s.io/utils/ptr"
 )
-
-const argoWorkflowTrue = "true"
 
 func GetArgoWorkflowRIConfiguration() KartaConfiguration {
 	return KartaConfiguration{
@@ -32,9 +32,9 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 				RootComponent: kartav1alpha1.ComponentDefinition{
 					Name: "workflow",
 					Kind: &kartav1alpha1.GroupVersionKind{
-						Group:   "argoproj.io",
+						Group:   commonconstants.ArgoWorkflowGroup,
 						Version: "v1alpha1",
-						Kind:    "Workflow",
+						Kind:    commonconstants.ArgoWorkflowKind,
 					},
 					StatusDefinition: buildArgoWorkflowStatusDefinition(),
 					SpecDefinition: &kartav1alpha1.SpecDefinition{
@@ -79,8 +79,8 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 }
 
 func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
-	const notCanceled = `(.metadata.labels["run.ai/converted-from-native"] != "true" or (.spec.shutdown // "") == "")`
-	const canceled = `(.metadata.labels["run.ai/converted-from-native"] == "true" and (.spec.shutdown // "") != "")`
+	const notCanceled = `(.metadata.labels["` + commonconstants.ConvertedFromNativeLabel + `"] != "` + clusterconstants.BoolTrueAsString + `" or (.spec.shutdown // "") == "")`
+	const canceled = `(.metadata.labels["` + commonconstants.ConvertedFromNativeLabel + `"] == "` + clusterconstants.BoolTrueAsString + `" and (.spec.shutdown // "") != "")`
 	const terminal = `(.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`
 
 	return &kartav1alpha1.StatusDefinition{
@@ -96,31 +96,32 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 			Running: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
 					Expression:     notCanceled + ` and .status.phase == "Running"`,
-					ExpectedResult: argoWorkflowTrue,
+					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Completed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
 					Expression:     notCanceled + ` and .status.phase == "Succeeded"`,
-					ExpectedResult: argoWorkflowTrue,
+					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Failed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
 					Expression:     notCanceled + ` and (.status.phase == "Failed" or .status.phase == "Error")`,
-					ExpectedResult: argoWorkflowTrue,
+					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
+			// Native cancellation uses the shared workloads UI's Stopping/Stopped states.
 			Suspending: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
 					Expression:     canceled + ` and (` + terminal + ` | not)`,
-					ExpectedResult: argoWorkflowTrue,
+					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Suspended: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
 					Expression:     canceled + ` and ` + terminal,
-					ExpectedResult: argoWorkflowTrue,
+					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 		},

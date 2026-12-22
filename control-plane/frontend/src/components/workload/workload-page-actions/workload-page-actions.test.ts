@@ -15,9 +15,12 @@ import { EExternalWorkloadType, EWorkloadType, EWorkloadErrorMessage } from "@/m
 import { Phase, SourceApi, type Workload } from "@/swagger-models/workloads-client";
 import { ResourceType, Action } from "@/swagger-models/authorization-client";
 
+import { workspaceWorkload } from "@/utils/workload.util/workload.util.mocks";
+
 vi.mock("@/services/infra/unleash.service/unleash.service");
 
-const workflow = {
+const workflow: Workload = {
+  ...workspaceWorkload,
   id: "workflow",
   type: EExternalWorkloadType.Workflow,
   additionalFields: { nativeWorkflow: true },
@@ -25,7 +28,7 @@ const workflow = {
   phase: Phase.Creating,
   projectId: "project",
   actionsSupport: { suspend: true, delete: true },
-} as Workload;
+};
 
 function renderActions(
   selectedWorkloads: Workload[],
@@ -61,6 +64,23 @@ function renderActions(
 }
 
 describe("workflow cancel actions", () => {
+  it("explains missing workload permission for a running native workflow", () => {
+    const wrapper = renderActions(
+      [{ ...workflow, phase: Phase.Running }],
+      (resource, action) => resource === ResourceType.Workflows && action === Action.Update,
+    );
+    expect(wrapper.vm.stopBtnTooltip).toBe(EWorkloadErrorMessage.StopActionNotAuthorized);
+  });
+
+  it("does not report a missing project for multiple stopped workflows in an existing project", () => {
+    const wrapper = renderActions([
+      { ...workflow, phase: Phase.Stopped },
+      { ...workflow, id: "second", phase: Phase.Stopped },
+    ]);
+    expect(wrapper.vm.stopBtnTooltip).not.toContain("project no longer exists");
+    expect(wrapper.findComponent<typeof RunaiActionButton>('[aid="stop-workload-btn"]').props("disable")).toBe(true);
+  });
+
   it.each([
     ["native workflow", workflow],
     ["regular workload", { ...workflow, type: "Job", phase: Phase.Running }],

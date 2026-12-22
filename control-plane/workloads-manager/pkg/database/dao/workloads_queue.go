@@ -17,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
 
@@ -50,8 +51,9 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 				models.WorkloadsQueueColumnUpdateCount,
 				models.WorkloadsQueueColumnTenantId),
 				record.ID, expectedUpdateCount, record.TenantId)
-		if record.TranslatedFromV1 && record.ResourceGroup == "argoproj.io" && record.ResourceKind == "Workflow" {
-			write = write.Where("desired_phase <> ? AND deleted_at IS NULL", string(api.DESIREDPHASE_DELETED))
+		if record.TranslatedFromV1 && record.ResourceGroup == commonconstants.ArgoWorkflowGroup && record.ResourceKind == commonconstants.ArgoWorkflowKind {
+			write = write.Where(fmt.Sprintf("%s <> ? AND %s IS NULL",
+				models.WorkloadsQueueColumnDesiredPhase, models.WorkloadsQueueColumnDeletedAt), string(api.DESIREDPHASE_DELETED))
 		}
 		if record.IsPublicYAMLSubmission() {
 			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"golang.org/x/exp/maps"
 
 	constants2 "github.com/kai-scheduler/KAI-scheduler/pkg/podgrouper/podgrouper/plugins/constants"
@@ -31,7 +32,6 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/rs/zerolog/log"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/cachedclient"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
@@ -241,7 +241,9 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 
 	ownerRefs := object.GetOwnerReferences()
 	// Track native workflows before their first pod so immediate cancellation can reach Stopped.
-	managedWorkflow := gvk.Group == "argoproj.io" && gvk.Kind == "Workflow" && object.GetLabels()[commonconstants.ConvertedFromNativeLabel] == "true" && h.workloadRunnerOf(ctx, object) != nil
+	managedWorkflow := gvk.Group == commonconstants.ArgoWorkflowGroup && gvk.Kind == commonconstants.ArgoWorkflowKind &&
+		object.GetLabels()[commonconstants.ConvertedFromNativeLabel] == clustercommonconstants.BoolTrueAsString &&
+		h.workloadRunnerOf(ctx, object) != nil
 	if len(ownerRefs) == 0 || managedWorkflow {
 		// this is the top-owned object
 		return h.handleTopOwnedObject(ctx, object, addedResource)

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/common"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 
@@ -246,7 +247,7 @@ func workloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 
 	if workload.SourceApi != nil && *workload.SourceApi == api.SOURCEAPI_WORKLOADS_V2 {
 		actionsSupport.Delete = true
-		if !actionsSupport.Suspend && services_utils.CanCancelWorkflow(ctx, &workload, nativeWorkflow) {
+		if services_utils.CanCancelWorkflow(&workload, nativeWorkflow) {
 			actionsSupport.Suspend = true
 		}
 	}
@@ -346,7 +347,7 @@ func workloadModelToApi(ctx context.Context, workload models.WorkloadView, clust
 		KubernetesRef:           buildKubernetesRef(workload.K8sObjectGroup, workload.K8sObjectVersion),
 		// NOTE to dev: if you add fields here, remember to add them in "WorkloadModelToWorkloadDetailedApi" as well!
 	}
-	if workload.Type == "Workflow" && convutils.Deref(workload.K8sObjectGroup, "") == "argoproj.io" {
+	if workload.Type == commonconstants.ArgoWorkflowKind && convutils.Deref(workload.K8sObjectGroup, "") == commonconstants.ArgoWorkflowGroup {
 		apiWorkload.AdditionalFields = maps.Clone(apiWorkload.AdditionalFields)
 		if apiWorkload.AdditionalFields == nil {
 			apiWorkload.AdditionalFields = make(map[string]interface{})
