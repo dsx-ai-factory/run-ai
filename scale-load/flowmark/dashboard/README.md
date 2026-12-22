@@ -21,6 +21,19 @@ under `fixtures/`, or `?data=https://dsx-ai-factory.github.io/run-ai/flowmark` t
 the published results. Without `?data=` the page reads the folder it is served
 from, which is how it runs on Pages.
 
+`?data=` accepts these two values only: `fixtures` and the published results
+address above. With any other value the page reads nothing and names the
+values it accepts. To read other results locally, serve the page from the
+folder that holds them.
+
+## Test it
+
+```
+node --test scale-load/flowmark/dashboard/app.test.js
+```
+
+or `make test` in `scale-load/flowmark`, which runs it after the Go tests.
+
 ## What the page shows
 
 - **Test Runs**: date, control plane build, a download link for the night's
