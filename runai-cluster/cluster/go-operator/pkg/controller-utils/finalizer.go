@@ -7,12 +7,11 @@ package controller_utils
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
 	"sync"
-
-	json_patch "github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils/json-patch"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	me "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/multi-error"
@@ -199,10 +198,9 @@ func RemoveFinalizer(resource client.Object, finalizerToRemove string) {
 }
 
 func PatchRunaiConfigFinalizers(ctx context.Context, kubeClient client.Client, runaiConfig *runv1.RunaiConfig) error {
-	finalizerPatch := json_patch.NewPatch()
-	finalizerPatch.AddOperations(json_patch.NewReplaceOperation(finalizersKey,
-		runaiConfig.GetFinalizers()))
-	rawFinalizerPatch, err := finalizerPatch.Bytes()
+	rawFinalizerPatch, err := json.Marshal([]map[string]any{
+		{"op": "replace", "path": finalizersKey, "value": runaiConfig.GetFinalizers()},
+	})
 	if err != nil {
 		return fmt.Errorf("finalizer patch build error: %v", err)
 	}

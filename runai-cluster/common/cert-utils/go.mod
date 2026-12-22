@@ -4,7 +4,6 @@ go 1.27.5
 
 require (
 	github.com/cert-manager/cert-manager v1.20.3
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0-00010101000000-000000000000
 	github.com/onsi/ginkgo v1.16.5
 	github.com/onsi/gomega v1.39.1
 	k8s.io/api v0.35.2
@@ -56,5 +55,3 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.3.2 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../utils
