@@ -378,16 +378,3 @@ func getResourcesToAdd(orgUnitData models.OrgUnitData, nodePoolId string, nodePo
 		OrgUnitDataID:         orgUnitData.ID,
 	}
 }
-
-func createDefaultNodePoolResources(nodePoolName string, nodePoolId string) *models.Resources {
-	return &models.Resources{
-		BaseModel: dbmodels.BaseModel{
-			CreatedAt: time.Now(),
-		},
-		NodePoolId:         nodePoolId,
-		NodePoolName:       nodePoolName,
-		GpuDeserved:        ptr.To(float64(-1)),
-		GpuLimit:           ptr.To(float64(-1)),
-		GpuOverQuotaWeight: ptr.To(float64(-1)),
-	}
-}
