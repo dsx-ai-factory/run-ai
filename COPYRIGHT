@@ -8091,7 +8091,6 @@ Components:
   github.com/cenkalti/backoff/v3 v3.2.2
   github.com/cenkalti/backoff/v4 v4.3.0
   github.com/cenkalti/backoff/v5 v5.0.3
-  github.com/cenkalti/backoff/v7 v7.0.5
   github.com/cenkalti/backoff/v7 v7.1.0
 
 The MIT License (MIT)
@@ -28486,7 +28485,6 @@ Components:
   golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e
   golang.org/x/exp v0.0.0-20261221221335-b60be12c2001
   golang.org/x/exp/slices v0.0.0-20261014143641-f0251eb4aa3e
-  golang.org/x/exp/slices v0.0.0-20261218190411-d2ce13eaf1d9
   golang.org/x/exp/slices v0.0.0-20261221221335-b60be12c2001
   golang.org/x/mod/semver v0.42.0
   golang.org/x/mod/semver v0.44.0
