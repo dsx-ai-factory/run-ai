@@ -3329,7 +3329,7 @@
     "/api/v1/org-unit/projects/resources/reset": {
       "post": {
         "summary": "Reset project resources for selected node pools",
-        "description": "Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
+        "description": "Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
         "operationId": "projects_reset_resources",
         "x-service": "org-unit-service",
         "x-runai-team": "Suricata",
@@ -3378,7 +3378,7 @@
     "/api/v1/org-unit/departments/resources/reset": {
       "post": {
         "summary": "Reset department resources for selected node pools",
-        "description": "Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
+        "description": "Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
         "operationId": "departments_reset_resources",
         "x-service": "org-unit-service",
         "x-runai-team": "Suricata",
@@ -7863,7 +7863,7 @@
               "parentId": {
                 "type": "string",
                 "description": "apply only to projects under the specified department id",
-                "example": 15
+                "example": "15"
               }
             }
           }

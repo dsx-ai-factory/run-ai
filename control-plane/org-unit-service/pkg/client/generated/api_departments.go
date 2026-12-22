@@ -100,7 +100,7 @@ type DepartmentsAPI interface {
 	/*
 		DepartmentsResetResources Reset department resources for selected node pools
 
-		Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+		Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@return ApiDepartmentsResetResourcesRequest
@@ -1124,7 +1124,7 @@ func (r ApiDepartmentsResetResourcesRequest) Execute() (*http.Response, error) {
 /*
 DepartmentsResetResources Reset department resources for selected node pools
 
-Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiDepartmentsResetResourcesRequest

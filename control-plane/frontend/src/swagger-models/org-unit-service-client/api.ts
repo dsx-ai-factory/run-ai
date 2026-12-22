@@ -8000,7 +8000,7 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -8835,7 +8835,7 @@ export const DepartmentsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -9093,7 +9093,7 @@ export const DepartmentsApiFactory = function (configuration?: Configuration, ba
             return localVarFp.deleteDepartment(departmentId, options).then((request) => request(axios, basePath));
         },
         /**
-         * Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -9346,7 +9346,7 @@ export class DepartmentsApi extends BaseAPI {
     }
 
     /**
-     * Applies to all departments in the cluster, including the default department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+     * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
      * @summary Reset department resources for selected node pools
      * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
      * @param {*} [options] Override http request option.
@@ -12267,7 +12267,7 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -12769,7 +12769,7 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -13065,7 +13065,7 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.patchProjectResources(projectId, resourcesNullable, options).then((request) => request(axios, basePath));
         },
         /**
-         * Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
          * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
@@ -13389,7 +13389,7 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * Applies to all projects in the cluster or to projects in the specified parent department. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. Reset project quotas before department quotas. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+     * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
      * @summary Reset project resources for selected node pools
      * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
      * @param {*} [options] Override http request option.
