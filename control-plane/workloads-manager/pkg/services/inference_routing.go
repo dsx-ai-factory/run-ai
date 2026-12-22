@@ -78,9 +78,7 @@ const (
 	scorerPrefixCache = "prefixCache"
 )
 
-// profileScorers are the weights of the fixed profiles. They are placeholders
-// until the routing benchmark sets them. Users see only the profile name, so
-// the weights can change between releases without changing the API.
+// profileScorers are the weights of the fixed profiles.
 var profileScorers = map[api.LoadAwareRoutingProfile][]eppScorer{
 	api.LOADAWAREROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
 	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 3}, {scorerKVCache, 2}, {scorerPrefixCache, 0}},
