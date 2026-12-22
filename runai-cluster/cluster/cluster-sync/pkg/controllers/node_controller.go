@@ -6,6 +6,9 @@
 package controllers
 
 import (
+	"context"
+	"sort"
+
 	backendclient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/backend-client"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/cachedclient"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
@@ -15,18 +18,24 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
+	resourcev1 "k8s.io/api/resource/v1"
 	clientgocache "k8s.io/client-go/tools/cache"
+	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// AddNodeHandlerToCache returns the node rate-limited controller, so other controllers can ask for
-// a node to be resynced.
+// nvidiaGpuDraDriver is the DRA driver that publishes NVIDIA GPUs. 
+// Slices of other drivers do not describe the GPUs of a node.
+const nvidiaGpuDraDriver = "gpu.nvidia.com"
+
 func AddNodeHandlerToCache(backendClient *backendclient.BackendClient, cachedClient cachedclient.CachedClient,
-	nodeHandler *handlers.NodeHandler) *cachedclient.RateLimitedController {
+	nodeHandler *handlers.NodeHandler) {
 	backendClient.RegisterSyncHandler(nodeHandler)
 
 	rateLimitedController := cachedClient.NewRateLimitedController(cachedclient.NodeRL, nodeHandler)
 
 	addGpuFractioningVerdictWatch(cachedClient, nodeHandler)
+	addResourceSliceWatch(cachedClient, rateLimitedController)
 
 	nodeInformer := cachedClient.GetInformer(cachedclient.NodeType)
 	_, err := nodeInformer.AddEventHandler(clientgocache.ResourceEventHandlerFuncs{
@@ -72,7 +81,6 @@ func AddNodeHandlerToCache(backendClient *backendclient.BackendClient, cachedCli
 	}
 
 	zap.S().Debug("Node handling has started")
-	return rateLimitedController
 }
 
 // The fractioning verdict lives in the cluster-info ConfigMap, not on the Node objects whose
@@ -104,4 +112,88 @@ func addGpuFractioningVerdictWatch(cachedClient cachedclient.CachedClient, nodeH
 		zap.S().Fatalf("Failed to watch %s for GPU fractioning changes, error: %s",
 			constants.ClusterInfoConfigMapName, err.Error())
 	}
+}
+
+// addResourceSliceWatch resyncs a node when a ResourceSlice that describes it changes.
+// A DRA-only GPU node (NVIDIA GPU Operator in GPUCluster mode) publishes its GPU inventory in
+// ResourceSlices, which appear after the Node is first synced and change without touching the
+// Node, so nothing else would notice that the inventory is stale.
+func addResourceSliceWatch(cachedClient cachedclient.CachedClient, nodeController *cachedclient.RateLimitedController) {
+	sliceInformer := cachedClient.GetInformer(cachedclient.ResourceSliceType)
+	if sliceInformer == nil {
+		// resource.k8s.io/v1 is not served on this cluster; there is nothing to watch.
+		zap.S().Warn("ResourceSlice API is not served (DRA not installed); skipping ResourceSlice watch")
+		return
+	}
+
+	enqueueNodes := func(nodeNames ...string) {
+		for _, nodeName := range nodeNames {
+			if shouldResyncNode(cachedClient, nodeName) {
+				nodeController.AddRateLimited(client.ObjectKey{Name: nodeName})
+			}
+		}
+	}
+
+	_, err := sliceInformer.AddEventHandler(clientgocache.FilteringResourceEventHandler{
+		FilterFunc: func(obj any) bool {
+			slice, ok := filteredObject(obj).(*resourcev1.ResourceSlice)
+			return ok && slice.Spec.Driver == nvidiaGpuDraDriver
+		},
+		Handler: clientgocache.ResourceEventHandlerDetailedFuncs{
+			AddFunc: func(obj any, isInInitialList bool) {
+				// The initial list is covered by the node full sync, which reads the same slices.
+				if !isInInitialList {
+					enqueueNodes(sliceNodeNames(obj.(*resourcev1.ResourceSlice))...)
+				}
+			},
+			UpdateFunc: func(oldObj, newObj any) {
+				// A slice can move to another node, and both inventories change.
+				enqueueNodes(sliceNodeNames(oldObj.(*resourcev1.ResourceSlice), newObj.(*resourcev1.ResourceSlice))...)
+			},
+			DeleteFunc: func(obj any) {
+				if slice, ok := deletedObject[*resourcev1.ResourceSlice](obj); ok {
+					enqueueNodes(sliceNodeNames(slice)...)
+				}
+			},
+		},
+	})
+	if err != nil {
+		zap.S().Fatalf("Failed to add event handler to ResourceSlice informer, error: %s", err.Error())
+	}
+
+	zap.S().Debug("ResourceSlice handling has started")
+}
+
+// sliceNodeNames lists the nodes the slices describe: the slice's own node, and, for a slice that
+// selects nodes per device, the node of each device. The result has no duplicates.
+func sliceNodeNames(slices ...*resourcev1.ResourceSlice) []string {
+	names := map[string]struct{}{}
+	for _, slice := range slices {
+		if nodeName := ptr.Deref(slice.Spec.NodeName, ""); nodeName != "" {
+			names[nodeName] = struct{}{}
+		}
+		if ptr.Deref(slice.Spec.PerDeviceNodeSelection, false) {
+			for _, device := range slice.Spec.Devices {
+				if nodeName := ptr.Deref(device.NodeName, ""); nodeName != "" {
+					names[nodeName] = struct{}{}
+				}
+			}
+		}
+	}
+
+	result := make([]string, 0, len(names))
+	for name := range names {
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result
+}
+
+func shouldResyncNode(reader client.Reader, nodeName string) bool {
+	node := &corev1.Node{}
+	if err := reader.Get(context.Background(), client.ObjectKey{Name: nodeName}, node); err != nil {
+		zap.S().Debugf("Not resyncing node <%s> for its ResourceSlice change: %v", nodeName, err)
+		return false
+	}
+	return node.Labels[v1alpha1.NodePoolNameLabel] != constants2.ExcludedNodepoolName
 }
