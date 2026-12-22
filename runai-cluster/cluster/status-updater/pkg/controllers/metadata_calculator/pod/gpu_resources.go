@@ -181,7 +181,7 @@ func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
 		if inv.MemoryBytes == nil {
 			allHaveMemory = false
 		} else if allHaveMemory {
-			totalMemoryBytes += float64(*inv.MemoryBytes)
+			totalMemoryBytes += float64(*inv.MemoryBytes) * float64(inv.Count)
 		}
 	}
 	if !allHaveMemory {

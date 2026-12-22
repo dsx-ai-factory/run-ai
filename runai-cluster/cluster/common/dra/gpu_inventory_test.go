@@ -833,7 +833,7 @@ func TestGetAllocatedGpuResourceClaims_PodWithoutResourceClaims(t *testing.T) {
 	require.Nil(t, got)
 }
 
-func TestGetAllocatedGpuResourceClaims_TwoAllocatedGpusOfSameModelSumCountAndMemory(t *testing.T) {
+func TestGetAllocatedGpuResourceClaims_TwoAllocatedGpusOfSameModelSumCountAndKeepPerGpuMemory(t *testing.T) {
 	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
@@ -852,7 +852,7 @@ func TestGetAllocatedGpuResourceClaims_TwoAllocatedGpusOfSameModelSumCountAndMem
 
 	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
 	require.NoError(t, err)
-	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(2 * gib15)}}, got)
+	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}}, got)
 }
 
 func TestGetAllocatedGpuResourceClaims_MixedGpuModelsAcrossClaims(t *testing.T) {

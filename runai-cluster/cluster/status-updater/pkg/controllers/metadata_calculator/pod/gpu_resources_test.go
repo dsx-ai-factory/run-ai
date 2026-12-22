@@ -150,7 +150,7 @@ func TestSumGpuInventory_AllEntriesHaveMemory(t *testing.T) {
 		{Count: 1, MemoryBytes: ptr.To(32 * gib)},
 	})
 	assert.Equal(t, int64(3), count)
-	assert.Equal(t, float64(48*gib), mem)
+	assert.Equal(t, float64(64*gib), mem)
 }
 
 func TestSumGpuInventory_MissingMemoryZeroesTotalMemory(t *testing.T) {

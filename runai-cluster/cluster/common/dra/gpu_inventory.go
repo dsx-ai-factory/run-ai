@@ -366,15 +366,12 @@ func parseAllocatedResourceSlices(resourceSlices []resourcev1.ResourceSlice, all
 			inventory := models[deviceName]
 			inventory.Product = sanitizeProductName(deviceName)
 			inventory.Count++
-			if memory := memoryBytes(device); memory == nil {
+			switch memory := memoryBytes(device); {
+			case memory == nil || missingMemory[deviceName]:
 				missingMemory[deviceName] = true
 				inventory.MemoryBytes = nil
-			} else if !missingMemory[deviceName] {
-				if inventory.MemoryBytes == nil {
-					inventory.MemoryBytes = ptr.To(*memory)
-				} else {
-					*inventory.MemoryBytes += *memory
-				}
+			case inventory.MemoryBytes == nil || *memory > *inventory.MemoryBytes:
+				inventory.MemoryBytes = memory
 			}
 			models[deviceName] = inventory
 		}
