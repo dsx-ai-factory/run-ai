@@ -9,7 +9,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/certificates"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"k8s.io/client-go/kubernetes/fake"
