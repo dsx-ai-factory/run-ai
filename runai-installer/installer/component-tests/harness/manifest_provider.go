@@ -22,10 +22,11 @@ type ManifestProviderCall struct {
 // it records calls and returns canned bytes instead of hitting the network or
 // running kustomize.
 type FakeManifestProvider struct {
-	mu        sync.Mutex
-	Calls     []ManifestProviderCall
-	RenderErr error
-	FetchErr  error
+	mu          sync.Mutex
+	Calls       []ManifestProviderCall
+	RenderErr   error
+	FetchErr    error
+	AfterRender func(tarballURL string)
 }
 
 func (f *FakeManifestProvider) RenderKustomize(_ context.Context, tarballURL, subPath string) ([]byte, error) {
@@ -34,6 +35,10 @@ func (f *FakeManifestProvider) RenderKustomize(_ context.Context, tarballURL, su
 	f.Calls = append(f.Calls, ManifestProviderCall{Op: "kustomize", TarballURL: tarballURL, SubPath: subPath})
 	if f.RenderErr != nil {
 		return nil, f.RenderErr
+	}
+
+	if f.AfterRender != nil {
+		f.AfterRender(tarballURL)
 	}
 	return []byte("# rendered: " + tarballURL + " " + subPath), nil
 }

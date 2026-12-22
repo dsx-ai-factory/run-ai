@@ -15,15 +15,21 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/model"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/step"
 	k8s "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/k8sclient"
+	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/trainingoperator"
+	appsv1 "k8s.io/api/apps/v1"
 	apiextensionsclient "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const TrainingOperatorStepName = "Installing Kubeflow Training Operator"
+
+const trainingOperatorContainerName = "training-operator"
 
 // TrainingOperatorExecutor defines the operations needed to install Training Operator
 type TrainingOperatorExecutor interface {
@@ -196,14 +202,68 @@ func patchDeployment(k8sClient k8s.K8sClients) error {
 		return err
 	}
 
-	patch := []map[string]interface{}{
+	err = retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		return patchTrainingOperator(clientset)
+	})
+	if err != nil {
+		logging.Errorf("[Prereq] Failed to patch deployment: %v", err)
+	} else {
+		logging.Infof("[Prereq] Deployment patched successfully")
+	}
+
+	return err
+}
+
+func patchTrainingOperator(clientset kubernetes.Interface) error {
+	deployment, err := clientset.AppsV1().Deployments("kubeflow").Get(context.Background(), "training-operator", metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("get training operator deployment: %w", err)
+	}
+
+	var args []string
+
+	containerIndex := -1
+
+	for i, container := range deployment.Spec.Template.Spec.Containers {
+		if container.Name != trainingOperatorContainerName {
+			continue
+		}
+
+		args, err = trainingoperator.NonMPISchemesForImage(container.Image)
+		if err != nil {
+			return err
+		}
+
+		containerIndex = i
+
+		break
+	}
+
+	if containerIndex < 0 {
+		return fmt.Errorf("training operator container not found")
+	}
+
+	patch := []struct {
+		Op    string `json:"op"`
+		Path  string `json:"path"`
+		Value any    `json:"value"`
+	}{
 		{
-			"op":    "add",
-			"path":  "/spec/template/spec/containers/0/args",
-			"value": []string{"--enable-scheme=tfjob", "--enable-scheme=pytorchjob", "--enable-scheme=xgboostjob"},
+			Op:    "test",
+			Path:  "/metadata/resourceVersion",
+			Value: deployment.ResourceVersion,
+		},
+		{
+			Op:    "add",
+			Path:  fmt.Sprintf("/spec/template/spec/containers/%d/args", containerIndex),
+			Value: args,
 		},
 	}
-	patchBytes, _ := json.Marshal(patch)
+
+	patchBytes, err := json.Marshal(patch)
+	if err != nil {
+		return fmt.Errorf("marshal training operator patch: %w", err)
+	}
 
 	_, err = clientset.AppsV1().Deployments("kubeflow").Patch(
 		context.TODO(),
@@ -212,11 +272,18 @@ func patchDeployment(k8sClient k8s.K8sClients) error {
 		patchBytes,
 		metav1.PatchOptions{},
 	)
-	if err != nil {
-		logging.Errorf("[Prereq] Failed to patch deployment: %v", err)
-	} else {
-		logging.Infof("[Prereq] Deployment patched successfully")
+	if apierrors.IsInvalid(err) {
+		// JSON Patch test failures return Invalid, unlike strategic-merge conflicts.
+		current, readErr := clientset.AppsV1().Deployments("kubeflow").Get(context.Background(), "training-operator", metav1.GetOptions{})
+		if readErr != nil {
+			return fmt.Errorf("re-read training operator after failed patch (%v): %w", err, readErr)
+		}
+
+		if current.ResourceVersion != deployment.ResourceVersion {
+			return apierrors.NewConflict(appsv1.Resource("deployments"), deployment.Name, err)
+		}
 	}
+
 	return err
 }
 
