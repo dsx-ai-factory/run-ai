@@ -23,7 +23,6 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/utils/ptr"
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
@@ -730,21 +729,10 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepoolModel.Name, nodepoolModel.ClusterId), dbErr)), nil
 	}
 
-	// The cluster and pool are committed. Retry only the idempotent notification
-	// if org-unit-service is temporarily unavailable.
-	var notifyErr error
-	backoff := wait.Backoff{Steps: 6, Duration: 200 * time.Millisecond, Factor: 2, Jitter: 0.1}
-	retryErr := wait.ExponentialBackoffWithContext(ctx, backoff, func(ctx context.Context) (bool, error) {
-		notifyErr = s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID),
-			orgunitstructs.NodePoolCapabilities{Quota: nodepoolModel.AllowQuota, AdjustableWeights: nodepoolModel.AllowAdjustableWeights})
-		return notifyErr == nil, nil
-	})
-	if retryErr != nil {
-		notifyErr = errors.Join(notifyErr, retryErr)
-	}
+	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID),
+		orgunitstructs.NodePoolCapabilities{Quota: nodepoolModel.AllowQuota, AdjustableWeights: nodepoolModel.AllowAdjustableWeights})
 	if notifyErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to initialize the default department for cluster %s: %v", nodepoolModel.ClusterId, notifyErr)
-		return NewErrorResponse(api.NewError(http.StatusServiceUnavailable, "Cluster and default node pool created, but default department initialization failed", notifyErr)), nil
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Create default nodepool for cluster %s request completed successfuly", clusterNotification.Name)

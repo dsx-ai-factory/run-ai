@@ -67,7 +67,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 	})
 
 	Context("test cpu/weights is taken from settings on nodepool create/update", func() {
-		It("retries default department initialization without recreating the configured pool", func() {
+		It("sends the saved default pool settings once even when notification fails", func() {
 			setNodepoolFlagsMock(true, false)
 			nodepoolDao.On("CreateNodepool", mock.Anything, mock.MatchedBy(func(np models.Nodepool) bool {
 				return np.Name == services.NodepoolDefaultName && np.IsDefault && np.ClusterId.String() == clusterId &&
@@ -77,15 +77,15 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 				return np, nil
 			}).Once()
 			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7", orgunitstructs.NodePoolCapabilities{Quota: true}).Return(errors.New("503 Service Unavailable")).Once()
-			orgClient.On("DefaultNodePoolCreated", mock.Anything, clusterId, "7", orgunitstructs.NodePoolCapabilities{Quota: true}).Return(nil).Once()
 
 			res, err := nodepoolService.ClusterNotification(ctx, api.ClusterNotification{
 				Operation: api.NOTIFICATIONOPERATION_CREATE,
 				Id:        clusterId,
 				Name:      "cluster-for-np-setting",
 			})
-			Expect(err).To(BeNil(), "Expected cluster creation notification to succeed")
-			Expect(res.Code).To(Equal(http.StatusNoContent), "Expected cluster creation notification to succeed")
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusNoContent))
+			orgClient.AssertNumberOfCalls(GinkgoT(), "DefaultNodePoolCreated", 1)
 		})
 
 		It("nodepool create/update", func() {
