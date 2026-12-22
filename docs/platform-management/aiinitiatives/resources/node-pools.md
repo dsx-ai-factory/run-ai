@@ -383,7 +383,9 @@ To switch the node pool:
 
 5. Send `GET /api/v1/node-pools/{nodepoolId}` and check that `schedulingCapabilities` shows the new mode.
 
-If a request is refused, the error names the departments or projects that still hold quota or ranks. Reset them, then send the request again.
+If a request is refused, it returns HTTP 400 with the departments and projects that still hold quota or ranks, and the reset action you need. Run that reset, then send the request again.
+
+The reset cannot be undone. To go back to **Guaranteed quota**, send the same `PATCH` request with `quota` set to `true`, then set the quotas and ranks again from the values you recorded.
 
 ## Deleting a Node Pool
 
