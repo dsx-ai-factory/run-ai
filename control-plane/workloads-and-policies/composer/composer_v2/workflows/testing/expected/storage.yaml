@@ -253,6 +253,8 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/prepare
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -263,10 +265,12 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
+        - mountPath: /mnt/in
+          name: s3-in-0
       inputs:
         artifacts:
         - name: s3-in-0-0
@@ -433,6 +437,12 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/train
+        - --input
+        - /mnt/in/prepare
+        - --input
+        - /mnt/logs-in/train
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -443,10 +453,14 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
+        - mountPath: /mnt/in
+          name: s3-in-0
+        - mountPath: /mnt/logs-in
+          name: s3-in-1
       inputs:
         artifacts:
         - name: s3-in-0-0
