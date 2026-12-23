@@ -300,6 +300,7 @@ async function opened() {
     if (version === request) loading.value = false;
   }
 }
+// By design, Apply stays enabled for invalid input. Block submission here so the user can correct it in place.
 function canApply() {
   return !loading.value && validation.value.errors.length === 0;
 }
