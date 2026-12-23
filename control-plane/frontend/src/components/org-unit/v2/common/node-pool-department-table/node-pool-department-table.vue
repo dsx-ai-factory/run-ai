@@ -300,13 +300,13 @@
                   "
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
-                  :class="{ 'simulation-bar': simulation, 'wizard-quota': wizardQuota }"
+                  :class="{ 'simulation-bar': simulation, 'guaranteed-mode': guaranteedMode }"
                   :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
                     v-if="simulation && simulationResults?.[row.id]"
-                    :hide-allocation-marker="wizardQuota"
+                    :hide-allocation-marker="guaranteedMode"
                     :independent-labels="nodePoolWizard"
                     :allocated="simulationResults[row.id].allocated"
                     :unmet="simulationResults[row.id].unmet"
@@ -322,7 +322,7 @@
                     aria-hidden="true"
                   />
                   <span
-                    v-else-if="!simulation && wizardQuota && row.quota > 0 && capacityShare(row.quota)"
+                    v-else-if="!simulation && guaranteedMode && row.quota > 0 && capacityShare(row.quota)"
                     class="guaranteed-allocation"
                     aria-hidden="true"
                     :style="{ width: capacityShare(row.quota) }"
@@ -355,7 +355,7 @@
                     </div>
                   </template>
                   <span
-                    v-if="(wizardQuota || simulation) && maxAllocationPosition(row)"
+                    v-if="(guaranteedMode || simulation) && maxAllocationPosition(row)"
                     class="max-allocation-marker"
                     aria-hidden="true"
                   />
@@ -600,7 +600,7 @@ const gpuFields = computed<IGpuSchedulingFields>(() => {
     : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
 });
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
-const wizardQuota = computed(() => props.nodePoolWizard && props.draft.mode === ESchedulingMode.Guaranteed);
+const guaranteedMode = computed(() => props.draft.mode === ESchedulingMode.Guaranteed);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);
 const automatic = computed(() => gpuFields.value.automaticWeight);
@@ -967,7 +967,7 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    if (hasQuota.value && !wizardQuota.value)
+    if (hasQuota.value && !(props.nodePoolWizard && guaranteedMode.value))
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
@@ -1022,7 +1022,7 @@ function percentage(row: IDepartmentSchedulingEdit) {
 }
 function showWeightMarker(row: IDepartmentSchedulingEdit) {
   if (
-    !wizardQuota.value &&
+    !guaranteedMode.value &&
     simulation.value &&
     (simulationResults.value?.[row.id] || simulationStatus.value === "loading")
   )
@@ -1478,16 +1478,16 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   pointer-events: none;
 }
 // The demand thumb can land directly on a marker. Keep both visible and let clicks reach the slider.
-.wizard-quota .weight-track,
-.wizard-quota .max-allocation-marker {
+.guaranteed-mode .weight-track,
+.guaranteed-mode .max-allocation-marker {
   z-index: 1;
 }
-.wizard-quota .weight-track {
+.guaranteed-mode .weight-track {
   // Keep the full 4px marker visible even at zero and 100%.
   inset-inline: 3px 1px;
   overflow: visible;
 }
-.wizard-quota .weight-track .weight-marker {
+.guaranteed-mode .weight-track .weight-marker {
   height: 100%;
 }
 .simulation-bar {

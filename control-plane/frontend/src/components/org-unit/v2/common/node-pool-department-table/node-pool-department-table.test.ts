@@ -964,6 +964,10 @@ describe("scheduling department table", () => {
     try {
       expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(3);
       expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+      await wrapper.setProps({ nodePoolWizard: false });
+      expect(wrapper.get(".guaranteed-allocation").attributes("style")).toContain("width: 12%");
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+      await wrapper.setProps({ nodePoolWizard: true });
       wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
       await wrapper.vm.$nextTick();
       await vi.advanceTimersByTimeAsync(300);
@@ -1005,8 +1009,8 @@ describe("scheduling department table", () => {
       await wrapper.setProps({ nodePoolWizard: false });
       expect(wrapper.text()).toContain("Expected guaranteed GPU allocation 1");
       expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(false);
-      expect(wrapper.find(".allocation-marker").exists()).toBe(true);
-      expect(wrapper.find(".weight-marker").exists()).toBe(false);
+      expect(wrapper.find(".allocation-marker").exists()).toBe(false);
+      expect(wrapper.find(".weight-marker").exists()).toBe(true);
       await wrapper.setProps({ nodePoolWizard: true });
       for (const mode of [ESchedulingMode.Proportional, ESchedulingMode.Ranked]) {
         await wrapper.setProps({ draft: { ...draft, mode } });
