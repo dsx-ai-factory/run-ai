@@ -14,6 +14,9 @@ groups:
         path: /var/cache
         mountPath: /mnt/cache
         exclude: true
+      - name: tools
+        path: /opt/tools
+        mountPath: /runai/tools
       configMapVolume:
       - name: config
         configMap: train-config
