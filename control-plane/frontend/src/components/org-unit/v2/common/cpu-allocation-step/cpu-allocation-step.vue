@@ -51,6 +51,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util/alert.util";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import { CpuQuotaInput } from "@/components/org-unit/v2/common/cpu-quota-input";
 import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-quota-input";
@@ -108,6 +110,7 @@ const props = withDefaults(defineProps<Props>(), {
   resourcesLoadFailed: false,
 });
 
+const $q = useQuasar();
 const emit = defineEmits<{ saved: [] }>();
 
 interface ISnapshot {
@@ -214,7 +217,7 @@ const isGpuOverQuotaEnabled = (gpu?: { deserved?: number | null; limit?: number 
 // The limits follow the GPU maximum, and another tab or an earlier save in this one may have changed the GPU, CPU
 // or memory since this step loaded. So the request waits for this tab's earlier writes and is built from the row as
 // saved now. Every org unit has a row in each of its cluster's node pools, so an empty result is a failed lookup.
-async function loadLatestResources(): Promise<ResourcesPerNodePool> {
+async function loadLatestResources() {
   await orgUnitService.nodePoolResourcesWritesSettled();
   const isProject = props.entityType === EQuotaEntity.project;
   const fields = isProject ? ProjectNodePoolResourcesFilterSortFields : DepartmentNodePoolResourcesFilterSortFields;
@@ -240,7 +243,7 @@ async function loadLatestResources(): Promise<ResourcesPerNodePool> {
   const row = page.nodePoolResources[0];
   if (!row)
     throw new Error(`The ${props.entityType}'s saved allocation in this node pool couldn't be loaded. Try again.`);
-  return row.resources;
+  return row;
 }
 
 // Only the fields the user changed take the typed values; the others keep their latest saved values.
@@ -320,7 +323,7 @@ async function runSave(): Promise<void> {
       memoryUnit: memoryUnit.value,
     };
     const loaded = snapshot.value;
-    const latest = await loadLatestResources();
+    const { resources: latest, orgUnitName } = await loadLatestResources();
     const values = valuesToSave(latest, typed, loaded);
     const result = await batchPatch({ patchRequests: [patchRequest(values, latest.gpu)] }, { resolveRowFailures: true });
     const failure = result.failed?.[0];
@@ -332,6 +335,8 @@ async function runSave(): Promise<void> {
       memoryQuota.value = values.memory;
       memoryUnit.value = values.memoryUnit;
     }
+    const label = props.entityType === EQuotaEntity.project ? "Project" : "Department";
+    $q.notify(alertUtil.getSuccess(`${label} ${orgUnitName} saved`, { group: false }));
     emit("saved");
   } catch (error) {
     message.value = extractErrorMessages(error, "The CPU quota wasn't saved.").join("; ");
