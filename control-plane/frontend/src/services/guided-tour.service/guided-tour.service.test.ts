@@ -216,3 +216,18 @@ describe("scroll lock keys", () => {
     button.remove();
   });
 });
+
+describe("popover placement", () => {
+  it.each([
+    ["right", "start", "top right", "top left"],
+    ["right", "center", "center right", "center left"],
+    ["right", "end", "bottom right", "bottom left"],
+    ["left", "start", "top left", "top right"],
+    ["left", "end", "bottom left", "bottom right"],
+    ["top", "start", "top left", "bottom left"],
+    ["bottom", "center", "bottom middle", "top middle"],
+  ] as const)("places a %s/%s popover at %s of its target", (side, align, anchor, self) => {
+    expect(guidedTourService.mapSideToAnchor(side, align)).toBe(anchor);
+    expect(guidedTourService.mapSideToSelf(side, align)).toBe(self);
+  });
+});

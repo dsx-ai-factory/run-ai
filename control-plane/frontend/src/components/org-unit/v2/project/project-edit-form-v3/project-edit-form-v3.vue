@@ -29,6 +29,14 @@
       @create-and-close="proceedWithSaveAndClose"
     />
 
+    <explore-new-experience-dialog
+      v-if="offersTour"
+      v-model="showExploreDialog"
+      entity-type="project-v3"
+      @skip="markTourSeen"
+      @start-tour="startTour"
+    />
+
     <runai-wizard-layout
       :steps="wizardSteps"
       :active-step="activeStep"
@@ -186,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
 import { useQuasar } from "quasar";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
@@ -200,6 +208,7 @@ import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer
 import type { SubmittingAction } from "@/components/org-unit/v2/org-unit-form-footer/org-unit-form-footer.vue";
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { ExploreNewExperienceDialog } from "@/components/org-unit/v2/common/explore-new-experience-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { ProjectsStep } from "@/components/org-unit/v2/common/projects-step";
 import { CpuAllocationStep } from "@/components/org-unit/v2/common/cpu-allocation-step";
@@ -243,6 +252,8 @@ import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterProjectFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
 import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { PROJECT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
+import { STORAGE_KEYS } from "@/models/storage.model";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
 
 export interface Props {
   project: Project | ProjectCreationRequest;
@@ -768,7 +779,10 @@ const handleSubmitAndContinue = async (): Promise<void> => {
     () => false,
   );
   submittingAction.value = null;
-  if (isSaved) completeStepAndContinue();
+  if (isSaved) {
+    completeStepAndContinue();
+    guidedTourStore.continueProjectTourAfterCreate();
+  }
 };
 
 unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
@@ -852,10 +866,47 @@ watch([activeStep, () => route.name], ([stepName]) => {
   router.replace({ query: { ...route.query, stepName } });
 });
 
+const guidedTourStore = useGuidedTourStore();
+const showExploreDialog = ref(false);
+
+// Fixed at mount: creating the project moves the form to the edit route, where the tour must carry on.
+const offersTour = props.isNewProject;
+
+const markTourSeen = (): void => {
+  storageUtil.save(STORAGE_KEYS.PROJECT_V3_TOUR_SEEN, true);
+};
+
+const startTour = (): void => {
+  markTourSeen();
+  guidedTourStore.openProjectV3GuidedTour(() => ({
+    hasMultipleNodePools: !isSingleNodePool.value,
+    hasCpuQuota: hasCpuQuotaPool.value,
+  }));
+};
+
+const openTourDialogIfDue = (): void => {
+  if (!offersTour) return;
+  const isRequested = route.query.startTour === "true";
+  if (isRequested) {
+    // Creating the project carries the query to the edit route, where a reload would offer the tour again.
+    const query = { ...route.query };
+    delete query.startTour;
+    router.replace({ query });
+  }
+  if (isRequested || storageUtil.get<boolean>(STORAGE_KEYS.PROJECT_V3_TOUR_SEEN) !== true) {
+    showExploreDialog.value = true;
+  }
+};
+
+onUnmounted(() => {
+  if (guidedTourStore.isProjectTourActive) guidedTourStore.destroy();
+});
+
 onMounted(async () => {
   if (initialActiveStep) {
     wizard.markStepComplete(EStepNames.ScopeName);
   }
+  openTourDialogIfDue();
   if (projectId.value) {
     await reloadCounts(projectId.value);
   }

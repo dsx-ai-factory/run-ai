@@ -18,8 +18,10 @@ import {
   OVERVIEW_GUIDED_TOUR_STEPS,
   getNodePoolGuidedTourSteps,
   getDepartmentV3GuidedTourSteps,
+  getProjectV3GuidedTourSteps,
   type INodePoolTourOptions,
   type IDepartmentV3TourOptions,
+  type IProjectV3TourOptions,
 } from "@/services/guided-tour.service/guided-tours";
 import {
   DEFAULT_CONFIG,
@@ -74,6 +76,8 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
     highlightRun: 0,
     // Read again after creation: the tour can start before a cluster is chosen and its node pools load.
     departmentV3TourOptions: null as (() => IDepartmentV3TourOptions) | null,
+    isProjectTourActive: false,
+    projectV3TourOptions: null as (() => IProjectV3TourOptions) | null,
 
     // Current step data
     currentStep: null as TourStep | null,
@@ -159,6 +163,9 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
       this.isDepartmentTourActive = false;
       this.departmentTourStepCallback = null;
       this.departmentV3TourOptions = null;
+
+      this.isProjectTourActive = false;
+      this.projectV3TourOptions = null;
 
       this.isNodePoolTourActive = false;
       this.nodePoolTourPoolId = null;
@@ -778,6 +785,23 @@ export const useGuidedTourStore = defineStore("GuidedTour", {
         if (this.departmentV3TourOptions) this.setSteps(getDepartmentV3GuidedTourSteps(this.departmentV3TourOptions()));
         this.moveNext();
       }
+    },
+    openProjectV3GuidedTour(getOptions: () => IProjectV3TourOptions): void {
+      if (this.isActive) {
+        this.destroy();
+      }
+      this.isProjectTourActive = true;
+      this.projectV3TourOptions = getOptions;
+      this.setConfig(DEPARTMENT_TOUR_CONFIG);
+      this.setSteps(getProjectV3GuidedTourSteps(getOptions()));
+      this.initialize();
+      this.drive(0);
+    },
+    // Called once the project exists, so the steps follow the cluster's node pools as loaded by then.
+    continueProjectTourAfterCreate(): void {
+      if (!this.isProjectTourActive || !this.isFirstStep) return;
+      if (this.projectV3TourOptions) this.setSteps(getProjectV3GuidedTourSteps(this.projectV3TourOptions()));
+      this.moveNext();
     },
     /**
      * Navigate to a specific wizard step via the step callback (used by department tour steps)
