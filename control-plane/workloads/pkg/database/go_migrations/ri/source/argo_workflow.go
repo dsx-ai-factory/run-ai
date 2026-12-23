@@ -6,6 +6,8 @@
 package source
 
 import (
+	"fmt"
+
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -79,8 +81,8 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 }
 
 func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
-	const notCanceled = `(.metadata.labels["` + commonconstants.ConvertedFromNativeLabel + `"] != "` + clusterconstants.BoolTrueAsString + `" or (.spec.shutdown // "") == "")`
-	const canceled = `(.metadata.labels["` + commonconstants.ConvertedFromNativeLabel + `"] == "` + clusterconstants.BoolTrueAsString + `" and (.spec.shutdown // "") != "")`
+	notCanceled := fmt.Sprintf(`(.metadata.labels["%s"] != "%s" or (.spec.shutdown // "") == "")`, commonconstants.ConvertedFromNativeLabel, clusterconstants.BoolTrueAsString)
+	canceled := fmt.Sprintf(`(.metadata.labels["%s"] == "%s" and (.spec.shutdown // "") != "")`, commonconstants.ConvertedFromNativeLabel, clusterconstants.BoolTrueAsString)
 	const terminal = `(.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`
 
 	return &kartav1alpha1.StatusDefinition{
@@ -95,32 +97,32 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     notCanceled + ` and .status.phase == "Running"`,
+					Expression:     fmt.Sprintf(`%s and .status.phase == "Running"`, notCanceled),
 					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Completed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     notCanceled + ` and .status.phase == "Succeeded"`,
+					Expression:     fmt.Sprintf(`%s and .status.phase == "Succeeded"`, notCanceled),
 					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Failed: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     notCanceled + ` and (.status.phase == "Failed" or .status.phase == "Error")`,
+					Expression:     fmt.Sprintf(`%s and (.status.phase == "Failed" or .status.phase == "Error")`, notCanceled),
 					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			// Native cancellation uses the shared workloads UI's Stopping/Stopped states.
 			Suspending: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     canceled + ` and (` + terminal + ` | not)`,
+					Expression:     fmt.Sprintf(`%s and (%s | not)`, canceled, terminal),
 					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
 			Suspended: []kartav1alpha1.StatusMatcher{
 				{ByExpression: &kartav1alpha1.ExpressionMatcher{
-					Expression:     canceled + ` and ` + terminal,
+					Expression:     fmt.Sprintf(`%s and %s`, canceled, terminal),
 					ExpectedResult: clusterconstants.BoolTrueAsString,
 				}},
 			},
