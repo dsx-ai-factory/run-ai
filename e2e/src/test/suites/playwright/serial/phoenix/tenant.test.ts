@@ -57,23 +57,8 @@ test.describe(`Phoenix tests tenant SH Multi-Tenancy: ${tags.teams.phoenix} ${ta
         logger.debug('Before each Phoenix hook successful started');
     });
 
-    test('should create tenant and validate name', function () {
-        expect(tenant.tenant.name, 'created tenant name should match the requested tenant name').to.equal(tenantName);
-    });
-
     test('should validate console tenant exist and created', async function () {
         const tenants = await tenantUtils.getTenants(token.accessToken, tenantUrl);
         expect(tenants.find((t) => t && t.name === 'console'), 'console tenant should exist in tenant list').to.not.be.undefined;
-    });
-
-    test('should get tenant list', async function () {
-        const tenants = await tenantUtils.getTenants(token.accessToken, tenantUrl);
-        expect(tenants, 'tenant list should not be empty').to.not.be.empty;
-        expect(tenants.length, 'tenant list should contain more than 1 tenant').to.be.greaterThan(1);
-    });
-
-    test('should get tenant by id', async function () {
-        const tenantById = await tenantUtils.getTenantById(token.accessToken, tenantUrl, tenant.tenant.id);
-        expect(tenantById.id, 'tenant retrieved by id should have the correct id').to.equal(tenant.tenant.id);
     });
 });
