@@ -3938,7 +3938,7 @@ var _ = Describe("SetWorkloadRunState", func() {
 			id := createWorkflow()
 			original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
 			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
-			ctx = context.WithValue(ctx, middleware.RequestPathKey, urlInternalWorkloads+"/"+id)
+			ctx = context.WithValue(ctx, middleware.RequestPathKey, fmt.Sprintf("%s/%s", urlInternalWorkloads, id))
 			var canceled *models.WorkloadsQueueRecord
 			_, updateErr := impl.updateWorkloadV2(ctx, id, api.WorkloadV2UpdateRequest{Manifest: original},
 				updateWorkloadV2Options{translatedFromNative: true}, func(_ *models.WorkloadsQueueRecord) {

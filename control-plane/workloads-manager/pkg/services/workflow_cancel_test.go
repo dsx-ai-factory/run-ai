@@ -6,6 +6,7 @@
 package services
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -56,9 +57,9 @@ func TestWorkflowCancelEligibility(t *testing.T) {
 func TestWorkflowCancelDeletionEligibility(t *testing.T) {
 	for _, phase := range []workloadsApi.Phase{workloadsApi.PHASE_CREATING, workloadsApi.PHASE_PENDING, workloadsApi.PHASE_RUNNING, ""} {
 		for _, softDeleted := range []bool{false, true} {
-			name := string(phase) + "/deletion intent"
+			name := fmt.Sprintf("%s/deletion intent", phase)
 			if softDeleted {
-				name = string(phase) + "/soft deleted"
+				name = fmt.Sprintf("%s/soft deleted", phase)
 			}
 			t.Run(name, func(t *testing.T) {
 				g := NewWithT(t)

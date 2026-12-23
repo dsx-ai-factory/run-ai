@@ -413,7 +413,7 @@ var _ = Describe("workflows service validations", func() {
 		requestStop := func(requestCtx context.Context, id, body string) *httptest.ResponseRecorder {
 			router := chi.NewRouter()
 			router.Patch("/api/v1/workflows/{workloadId}/runState", api.NewWorkflowsAPIController(workflowsService).SetWorkflowRunState)
-			request := httptest.NewRequest(http.MethodPatch, "/api/v1/workflows/"+id+"/runState", strings.NewReader(body)).WithContext(requestCtx)
+			request := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/v1/workflows/%s/runState", id), strings.NewReader(body)).WithContext(requestCtx)
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 			return response
