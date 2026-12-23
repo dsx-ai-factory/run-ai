@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/dns"
-	certgen "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/generate"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/dns"
+	certgen "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/generate"
 	"k8s.io/client-go/kubernetes"
 )
 

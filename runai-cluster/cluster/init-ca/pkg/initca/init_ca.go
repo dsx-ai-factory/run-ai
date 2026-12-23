@@ -12,8 +12,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/certificates"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/webhooks"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
 
 	cmv1 "github.com/cert-manager/cert-manager/pkg/client/clientset/versioned/typed/certmanager/v1"
 )

@@ -86,7 +86,7 @@ var _ = Describe("createOrPatchK8sTLSSecret", func() {
 		It("should return the error", func() {
 			secretName := "existing-secret"
 			badClient := fake.NewSimpleClientset()
-			badClient.Fake.PrependReactor("get", "secrets", func(action testing.Action) (bool, runtime.Object, error) {
+			badClient.PrependReactor("get", "secrets", func(action testing.Action) (bool, runtime.Object, error) {
 				return true, nil, k8serrors.NewBadRequest("bad request")
 			})
 			err := createOrPatchK8sTLSSecret(ctx, badClient, secretName, namespace, true, cert, key)
