@@ -11,7 +11,7 @@ import (
 
 	"context"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/certificates"
 	"k8s.io/apimachinery/pkg/api/errors"
 
 	certmanagerv1 "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"

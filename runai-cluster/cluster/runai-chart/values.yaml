@@ -183,8 +183,6 @@ development:
   includeCRDsInReleaseManifest: false
   # Skip dependency checks
   skipDependeciesChecks: false
-  # Enable profiling in the runai-operator
-  enableProfiling: false
 kai-resource-management:
   enabled: true
   # Helm resolves subchart values before templates render, so this cannot be

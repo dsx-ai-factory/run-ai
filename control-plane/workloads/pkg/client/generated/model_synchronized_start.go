@@ -24,7 +24,7 @@ var _ MappedNullable = &SynchronizedStart{}
 type SynchronizedStart struct {
 	// Turns on the synchronized start for the group. The default is false.
 	Enabled NullableBool `json:"enabled,omitempty"`
-	// How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
+	// How long, in seconds, each task waits for the group's other tasks. The default is 600.
 	TimeoutSeconds NullableInt32 `json:"timeoutSeconds,omitempty"`
 }
 
@@ -36,6 +36,8 @@ func NewSynchronizedStart() *SynchronizedStart {
 	this := SynchronizedStart{}
 	var enabled bool = false
 	this.Enabled = *NewNullableBool(&enabled)
+	var timeoutSeconds int32 = 600
+	this.TimeoutSeconds = *NewNullableInt32(&timeoutSeconds)
 	return &this
 }
 
@@ -46,6 +48,8 @@ func NewSynchronizedStartWithDefaults() *SynchronizedStart {
 	this := SynchronizedStart{}
 	var enabled bool = false
 	this.Enabled = *NewNullableBool(&enabled)
+	var timeoutSeconds int32 = 600
+	this.TimeoutSeconds = *NewNullableInt32(&timeoutSeconds)
 	return &this
 }
 

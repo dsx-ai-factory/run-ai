@@ -19,7 +19,7 @@ import (
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/certificates"
 )
 
 func TestUpgradeRemovesRetiredAssetWebhookAndPreservesProjectWebhook(t *testing.T) {
