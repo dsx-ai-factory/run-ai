@@ -390,11 +390,6 @@ defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
   border-top: 1px solid var(--border-subtle);
 }
 
-.cpu-allocation-actions :deep(.q-btn) {
-  min-height: 38px;
-  padding: 0 10px;
-}
-
 .cpu-allocation-message {
   margin: 0;
   padding: 0 var(--space-m) var(--space-m);

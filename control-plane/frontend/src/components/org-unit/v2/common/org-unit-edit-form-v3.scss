@@ -21,6 +21,13 @@
   background: var(--bg-primary-default);
   box-shadow: var(--shadow-s);
 
+  :deep(.allocation-actions .q-btn),
+  :deep(.cpu-allocation-actions .q-btn) {
+    min-height: var(--button-size-default);
+    min-width: 55px;
+    padding: 0 10px;
+  }
+
   :deep(.runai-expansion-item.q-expansion-item--popup) {
     padding: 0;
 
