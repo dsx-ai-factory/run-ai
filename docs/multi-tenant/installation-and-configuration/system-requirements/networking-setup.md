@@ -33,9 +33,11 @@ In Kubernetes, services of type `LoadBalancer` are used to expose applications o
 
 NVIDIA Run:ai requires a Kubernetes `LoadBalancer` service implementation. Any implementation that provides the standard `LoadBalancer` service type works. [MetalLB](https://metallb.io/) is one way to provide it in self-hosted and on-premises clusters. It allocates external IP addresses from a predefined pool and advertises them on the external network, enabling access to services running inside the cluster.
 
+On IPv6-only clusters, the load balancer must accept IPv6 connections. In managed cloud environments, configure your cloud provider's load balancer for IPv6.
+
 In NVIDIA Run:ai, this is required to support north-south traffic, including access to the NVIDIA Run:ai control plane, APIs, and UI, as well as externally exposed workloads - standard inference (Knative) endpoints, development workspaces, training, and distributed inference workloads running on a tenant cluster.
 
-1. Reserve a range of IP addresses (recommended a full 32 subnet) for example: `172.20.10.0-172.20.10.255`
+1. Reserve a range of IP addresses for the load balancer, taken from the nodes' subnet. For example, 256 addresses: a /24 on IPv4 (`172.20.10.0/24`) or a /120 on IPv6 (`2001:db8:10::/120`).
 2.  Install MetalLB. If you do not specify `--version`, Helm installs the latest stable chart version. NVIDIA Run:ai does not require a specific MetalLB version. To install a specific version, add `--version <VERSION>` to the command. For more information, see the [MetalLB installation guide](https://metallb.io/installation/):
 
     ```bash
@@ -54,7 +56,7 @@ In NVIDIA Run:ai, this is required to support north-south traffic, including acc
       namespace: metallb-system
     spec:
       addresses:
-      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255
+      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255 (IPv4) or 2001:db8:10::-2001:db8:10::ff (IPv6)
     ---
     apiVersion: metallb.io/v1beta1
     kind: L2Advertisement
@@ -86,6 +88,8 @@ Both the NVIDIA Run:ai control plane and each tenant cluster require a [Kubernet
 
 * RKE2 comes with a pre-installed ingress controller.
 * OpenShift comes with a pre-installed ingress controller.
+
+On IPv6-only clusters, the ingress controller must listen on IPv6. If your cloud provider supplies the ingress, configure it to accept IPv6 connections.
 
 There are multiple ways to install and configure an ingress controller. The following example demonstrates how to install and configure the [HAProxy Kubernetes Ingress Controller](https://www.haproxy.com/documentation/kubernetes-ingress/) using [helm](https://helm.sh/).
 
@@ -233,6 +237,8 @@ Because tenant subdomains are minted on demand, the control plane domain must be
 | Control plane domain (wildcard) | Access to the NVIDIA Run:ai control plane UI and API, for every tenant. | `*.runai.hostorg.com`, resolving requests such as `tenant-a.runai.hostorg.com` and `tenant-b.runai.hostorg.com` |
 
 Configure the wildcard DNS record to resolve to the control plane cluster's load balancer IP address before [installing the control plane](../installation/guided-installation/installation.md).
+
+On IPv6-only clusters, create AAAA records instead of A records, pointing each domain to the IPv6 address of the cluster or its load balancer. The domains themselves are the same as on IPv4.
 
 ```bash
 *.runai.hostorg.com → <control plane cluster IP>

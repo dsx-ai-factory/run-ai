@@ -100,3 +100,23 @@ Red Hat OpenShift applies to tenant clusters. The NVIDIA Run:ai control plane ru
 | Azure Kubernetes Service (AKS)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Oracle Kubernetes Engine (OKE)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Rancher Kubernetes Engine 2 (RKE2)     | Based on the upstream Kubernetes | Containerd | Supported | Supported |
+
+## Supported Network Configurations
+
+NVIDIA Run:ai supports IPv4-only and IPv6-only (single-stack) Kubernetes clusters. The installation steps are the same for both.
+
+| Network configuration | Support status |
+| --------------------- | -------------- |
+| IPv4-only             | Supported      |
+| IPv6-only             | Supported      |
+| Dual-stack            | Not tested     |
+
+Prerequisites and features you install must also support IPv6. See Prerequisites and Features for [Guided Installation](installation/guided-installation/prerequisites-and-features.md) or [Manual Helm](installation/install-using-helm/prerequisites-and-features.md).
+
+<Note>
+
+**Note**
+
+The control plane cluster and all tenant clusters must use the same IP family.
+
+</Note>

@@ -5,6 +5,14 @@
 
 Prerequisites and features are additional infrastructure required by a tenant's NVIDIA Run:ai cluster. Prerequisites are components every tenant cluster depends on, such as the GPU Operator. Features extend NVIDIA Run:ai to support specific workload types, such as distributed training or inference, and only need to be installed for the workloads that tenant plans to run. This page describes how to install them manually using Helm, along with any Helm-specific handling. For detailed version compatibility, refer to the [Support Matrix](../../support-matrix.md).
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every tenant cluster |
