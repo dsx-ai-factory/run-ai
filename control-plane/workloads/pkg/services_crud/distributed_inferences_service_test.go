@@ -13,6 +13,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/authorization"
 	clientsclusterservice "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/clusterservice"
 	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
@@ -231,6 +232,48 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				&api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusBadRequest),
 			Entry("not set keeps native submission", "rollout-native-unset", nil, http.StatusAccepted),
 		)
+
+		It("rejects a rollout strategy that comes from a template on the native submission path", func() {
+			originalAuthorization := authorization.Get()
+			authorization.SetMock(testing_crud.NewRandomsBasedAuthMockClient().With(randoms))
+			DeferCleanup(func() { authorization.SetMock(originalAuthorization) })
+
+			templatesService := TemplatesService{}
+			templateResponse, _ := templatesService.CreateDistributedInferenceTemplate(ctx, api.DistributedInferenceTemplateCreationRequest{
+				Meta: api.TemplateCreationMetaFields{
+					Name:      "rollout-native-template",
+					ScopeType: api.SCOPETYPE_PROJECT,
+					ScopeId:   convutils.Ref(randoms.ProjectIdStr),
+				},
+				Spec: api.DistributedInferenceTemplateSpec{
+					RolloutStrategy: &api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))},
+				},
+			})
+			Expect(templateResponse.Code).To(Equal(http.StatusOK), "%v", templateResponse.Body)
+			template := templateResponse.Body.(api.SupersetTemplate)
+
+			response, err := distributedInferencesService.CreateDistributedInference(ctx, api.DistributedInferenceCreationRequest{
+				Name:       "rollout-native-from-template",
+				ProjectId:  randoms.ProjectIdStr,
+				ClusterId:  randoms.ClusterId,
+				TemplateId: convutils.Ref(template.Meta.Id),
+				Spec: api.DistributedInferenceSpecSpec{
+					ServingPort: &api.DistributedInferenceServingPort{
+						Port:     convutils.Ref(int32(8080)),
+						Protocol: convutils.Ref(api.DISTRIBUTEDINFERENCESERVINGPORTPROTOCOL_HTTP),
+					},
+					Workers:  convutils.Ref(int32(1)),
+					Replicas: convutils.Ref(int32(2)),
+					Leader:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("leader-image")},
+					Worker:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("worker-image")},
+				},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusBadRequest), "%v", response.Body)
+			raw, marshalErr := json.Marshal(response.Body)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(raw)).To(ContainSubstring(rolloutStrategyUnavailableMessage))
+		})
 
 		It("accepts a native create when only the policy sets a rollout strategy default", func() {
 			var defaults policyService.DistributedInferenceDefaultsV2

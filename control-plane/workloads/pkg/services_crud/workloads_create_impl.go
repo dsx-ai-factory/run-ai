@@ -181,7 +181,8 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	sentRoutingSettings := sentLoadAwareRoutingSettings(params.Spec)
-	rolloutStrategySent := sentRolloutStrategy(params.Spec)
+	// A template is user-chosen input too, so its rollout settings must not slip past the native rejection.
+	rolloutStrategySent := sentRolloutStrategy(params.Spec) || sentRolloutStrategy(templateSpec)
 
 	// Mutate the workload (apply template + assets + policy defaults)
 	mutatedSpec, mutateErr := MutateWorkload(params.Spec, effectivePolicy.DefaultsV2, masterSameAsWorker, templateSpec, assetsSpec)
