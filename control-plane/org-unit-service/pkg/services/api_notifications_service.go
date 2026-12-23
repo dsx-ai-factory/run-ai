@@ -187,18 +187,6 @@ func createDefaultDepartment(ctx context.Context, clusterId uuid.UUID, tenantId 
 		OrgUnitData: models.OrgUnitData{Resources: []models.Resources{*defaultResources}},
 	}
 	_, err := dao.CreateDepartment(ctx, &department)
-	if err != nil {
-		// A repeated notification may follow a committed create whose reply
-		// was lost. Never reset resources that an administrator has edited.
-		existing, lookupErr := dao.GetDefaultDepartment(ctx, *tenantId, clusterId, nil)
-		if lookupErr == nil && existing != nil {
-			for _, resource := range existing.OrgUnitData.Resources {
-				if resource.NodePoolId == poolID {
-					return nil
-				}
-			}
-		}
-	}
 	return err
 }
 

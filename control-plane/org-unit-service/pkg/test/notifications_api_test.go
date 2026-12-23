@@ -260,14 +260,11 @@ var _ = Describe("Node pool resources API tests", Ordered, func() {
 		It("initializes the default department without quota for a proportional default pool", func() {
 			cluster := uuid.New()
 			service := services.NewNotificationsApiService(&mocks.IClusterClient{})
-			// The first response can be lost after the department is committed.
-			for range 2 {
-				resp, err := service.NodePoolUpdated(ctx, true, api.NodePool{
-					Id: "12", Name: "default", ClusterId: cluster.String(), Operation: services.CreatedOperation,
-				}, ptr.To(false), ptr.To(true))
-				Expect(err).NotTo(HaveOccurred())
-				Expect(resp.Code).To(Equal(http.StatusOK))
-			}
+			resp, err := service.NodePoolUpdated(ctx, true, api.NodePool{
+				Id: "12", Name: "default", ClusterId: cluster.String(), Operation: services.CreatedOperation,
+			}, ptr.To(false), ptr.To(true))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.Code).To(Equal(http.StatusOK))
 			tenant, err := services.ParseTenantId(ctx)
 			Expect(err).NotTo(HaveOccurred())
 			DeferCleanup(func() { Expect(dao.DeleteClusterDepartments(ctx, *tenant, cluster)).To(Succeed()) })
