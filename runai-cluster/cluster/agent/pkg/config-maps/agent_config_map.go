@@ -37,6 +37,7 @@ const (
 	DistributedInferenceWorkloadsSyncCounter = "distributed-inference-workloads-sync-counter"
 
 	WorkloadsV2SyncCounter = "workloads-v2-sync-counter"
+	WorkloadsSyncFailed    = "workloads-sync-failed"
 
 	DatasourcesSyncCounter  = "datasources-sync-counter"
 	CredentialsSyncCounter  = "credentials-sync-counter"
@@ -61,6 +62,7 @@ type AgentConfigData struct {
 	K8sObjectsSyncCounter  int64
 
 	WorkloadsV2SyncCounter int64
+	WorkloadsSyncFailed    bool
 
 	ApplicationsSyncCounter int64
 }
@@ -296,6 +298,7 @@ func (ac *AgentConfigData) SetData(configMap corev1.ConfigMap) (*AgentConfigData
 		}
 	}
 	agentConfigData.SetWorkloadsV2Counter(workloadsV2SyncCounter)
+	agentConfigData.WorkloadsSyncFailed = configMap.Data[WorkloadsSyncFailed] == "true"
 
 	var applicationsSyncCounter int64
 	if configMap.Data[ApplicationsSyncCounter] != "" {
@@ -466,6 +469,19 @@ func UpdateWorkloadsV2SyncCounter(runaiClient client.Client, cachedClient client
 	return NewAgentConfig().SetWorkloadsV2Counter(counter).updateCluster(runaiClient, cachedClient, common.WorkloadsV2Type)
 }
 
+func ResetWorkloadsSyncFailed(runaiClient client.Client) error {
+	// Read the latest counters, including updates made during this sync.
+	cm, err := GetAgentConfigData(runaiClient)
+	if err != nil {
+		return err
+	}
+	if cm.Data[WorkloadsSyncFailed] != "true" {
+		return nil
+	}
+	cm.Data[WorkloadsSyncFailed] = "false"
+	return runaiClient.Update(context.Background(), cm)
+}
+
 func UpdateApplicationsSyncCounter(runaiClient client.Client, cachedClient client.Reader, counter int64) error {
 	return NewAgentConfig().SetApplicationsSyncCounter(counter).updateCluster(runaiClient, cachedClient, common.ApplicationsType)
 }
@@ -492,6 +508,7 @@ func CreateAgentConfigMap(runaiClient client.Client) (*AgentConfigData, error) {
 			K8sObjectsSyncCounter:  "0",
 
 			WorkloadsV2SyncCounter: "0",
+			WorkloadsSyncFailed:    "false",
 
 			ApplicationsSyncCounter: "0",
 		},
