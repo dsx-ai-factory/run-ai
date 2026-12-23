@@ -230,6 +230,8 @@ navigation:
       contents:
       - page: Adapting AI Initiatives to Your Organization
         path: ../../docs/platform-management/aiinitiatives/adapting-ai-initiatives.md
+      - page: Scheduling Modes
+        path: ../../docs/platform-management/aiinitiatives/scheduling-modes.md
       - section: Managing Your Organization
         slug: organization
         contents:
