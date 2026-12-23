@@ -21,7 +21,7 @@ const (
 	noPaginationAttribute = "no-pagination"
 
 	limitDeprecationMsg  = "Warning: The `--limit` flag is deprecated. Please use `--max-items` instead."
-	offsetDeprecationMsg = "Warning: The `--offset` flag is deprecated. Please use `--continue-token` instead."
+	offsetDeprecationMsg = "Warning: The `--offset` flag is deprecated. Please use `--next-token` instead."
 
 	nextTokenUsage    = "set the token for requesting the next page" //nolint:gosec // just text
 	maxItemsUsage     = "set the max number of items to return, default is all of the items"
