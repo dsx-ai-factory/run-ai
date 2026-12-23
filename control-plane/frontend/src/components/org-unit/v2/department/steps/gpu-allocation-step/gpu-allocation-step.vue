@@ -7,9 +7,8 @@
   <div ref="stepRef" class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
     <capacity-overview
       aid="pool-gpu-capacity"
-      :title="capacityHeader.title"
-      :value="capacityHeader.value"
-      :tooltip="capacityHeader.tooltip"
+      :title="ECapacityHeaderTitle.Pool"
+      :value="capacityLabel"
       :loading="isCapacityLoading"
       loading-label="Loading node pool capacity"
     />
@@ -86,12 +85,8 @@ import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-s
 import { CapacityOverview } from "@/components/org-unit/v2/common/capacity-overview";
 import {
   ECapacityHeaderTitle,
-  adjustableSchedulerWeight,
   EOrgUnitSchedulingEntity,
-  WEIGHT_SHARE_CAPACITY_TOOLTIP,
-  schedulingTotalsWithEdits,
   toSchedulingCapabilities,
-  weightShareOfCapacity,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
@@ -159,57 +154,12 @@ const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).rever
 const showSettings = ref(false);
 
 // A missing capacity reads as Unlimited and a missing department row as Unknown, so show neither while they load.
-const isCapacityLoading = computed(
-  () =>
-    (loading.value && (resources.value?.gpus == null || !currentDepartmentValues.value)) || isCurrentRowLoading.value,
-);
+const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
 // Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
 const capacityLabel = computed(() => {
   if (resources.value?.gpus != null) return String(resources.value.gpus);
   return loadError.value ? "Unknown" : "Unlimited";
 });
-const capacityHeader = computed(() => {
-  const fields = toSchedulingCapabilities(draft.value);
-  const values = currentDepartmentValues.value;
-  if (getGpuSchedulingFields(fields).guaranteedGpus) {
-    const quota = values?.quota;
-    const department = quota == null ? "Unknown" : quota < 0 ? "Unlimited" : String(quota);
-    return { title: ECapacityHeaderTitle.Department, value: `${department}/${capacityLabel.value}` };
-  }
-  if (!fields.ranks && totalsComplete.value) {
-    const weightsSum = schedulingTotalsWithEdits(
-      aggregates.value,
-      departmentBaseline.value,
-      draft.value.departments,
-      false,
-    ).all?.weightsSum;
-    const share = weightShareOfCapacity(
-      values ? adjustableSchedulerWeight(values.weight) : undefined,
-      weightsSum,
-      resources.value?.gpus,
-    );
-    if (share != null)
-      return {
-        title: ECapacityHeaderTitle.Department,
-        value: `~${share}/${capacityLabel.value}`,
-        tooltip: WEIGHT_SHARE_CAPACITY_TOOLTIP,
-      };
-  }
-  return { title: ECapacityHeaderTitle.Pool, value: capacityLabel.value };
-});
-const departmentBaseline = computed(() =>
-  Object.fromEntries(
-    rows.value.map((row) => [
-      row.orgUnitId,
-      {
-        id: row.orgUnitId,
-        quota: row.resources.gpu?.deserved ?? undefined,
-        weight: row.resources.gpu?.overQuotaWeight ?? undefined,
-        rank: row.rank,
-      },
-    ]),
-  ),
-);
 const description = computed(() =>
   props.isOnlyNodePool
     ? "Set how GPU capacity is split between departments"
@@ -226,7 +176,6 @@ const savedDraft = computed<SchedulingDraft>(() =>
 // Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
 // access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
-const isCurrentRowLoading = ref(false);
 const hasCurrentRowError = ref(false);
 let currentRowRequest = 0;
 watch(
@@ -237,10 +186,8 @@ watch(
     hasCurrentRowError.value = false;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
-      isCurrentRowLoading.value = false;
       return;
     }
-    isCurrentRowLoading.value = true;
     try {
       const page = await orgUnitService.getDepartmentNodePoolResources(
         [
@@ -261,8 +208,6 @@ watch(
       if (request !== currentRowRequest) return;
       currentRow.value = undefined;
       hasCurrentRowError.value = true;
-    } finally {
-      if (request === currentRowRequest) isCurrentRowLoading.value = false;
     }
   },
   { immediate: true },
