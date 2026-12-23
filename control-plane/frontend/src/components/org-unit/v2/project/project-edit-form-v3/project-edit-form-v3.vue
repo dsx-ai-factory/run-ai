@@ -200,7 +200,6 @@ import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout/";
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { OrgUnitWizardSummaryV3 } from "@/components/org-unit/v2/wizard-summary-v3";
 import { OrgUnitFormFooter } from "@/components/org-unit/v2/org-unit-form-footer";
-import type { SubmittingAction } from "@/components/org-unit/v2/org-unit-form-footer/org-unit-form-footer.vue";
 import { OrgUnitCreationWarningDialog } from "@/components/org-unit/v2/common/org-unit-creation-warning-dialog";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
@@ -211,10 +210,9 @@ import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-st
 import { ScopeNameStep } from "@/components/org-unit/v2/project/steps/scope-name-step";
 import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org-unit-administrators-fields";
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
-import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
+import { useOrgUnitFormSteps } from "@/composables/org-unit/use-org-unit-form-steps.composable";
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import { useOrgUnitResourcesSync } from "@/composables/org-unit/use-org-unit-resources-sync.composable";
-import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 import { useOrgUnitNodePools } from "@/composables/org-unit/use-org-unit-node-pools.composable";
 import { useOrgUnitAdministrators } from "@/composables/org-unit/use-org-unit-administrators.composable";
 import type {
@@ -227,6 +225,7 @@ import type {
 } from "@/swagger-models/org-unit-service-client";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client";
+import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 import { EQuotaEntity } from "@/models/resource.model";
 import { EAccessRuleModalPage } from "@/models/access-rule.model";
 import {
@@ -271,7 +270,6 @@ const emit = defineEmits<{
   (e: "update-scope", scope: { clusterId: string; departmentId?: string }): void;
 }>();
 
-const NODE_POOL_STEPS: string[] = [EStepNames.GpuQuota, EStepNames.CPUQuota];
 // The 1201px form fits beside the full stepper and summary only from the design's 1680px frame;
 // below it the design collapses the stepper and hides the summary instead of shrinking the form.
 const WIDE_LAYOUT_MIN_WIDTH = 1680;
@@ -286,7 +284,6 @@ const localProject = ref<Project | ProjectCreationRequest>(deepCopy(props.projec
 const formWrapperRef = ref<InstanceType<typeof RunaiFormWrapper> | null>(null);
 const projectId = computed(() => (localProject.value as Project).id as string | undefined);
 
-const unsavedGuard = provideUnsavedChangesGuard();
 provideWizardPreview();
 
 const initialScopeName = ref(props.project.name);
@@ -319,7 +316,6 @@ const {
   isReadOnly: () => props.readOnly,
   isSubmitting: () => !!props.isProjectSubmitting,
 });
-const submittingAction = ref<SubmittingAction>(null);
 const showWarningDialog = ref(false);
 
 const hasCpuQuotaPool = computed(() => props.nodePoolsMinimal.some((pool) => pool.schedulingCapabilities?.cpuQuota));
@@ -350,7 +346,7 @@ const resolveInitialStep = (requested: string | undefined): string | undefined =
 const initialActiveStep = resolveInitialStep(route.query.stepName?.toString());
 
 const wizard = useWizardLayout(getInitialSteps(), initialActiveStep);
-const { steps, currentStep, activeStep, isFirstStep, isLastStep, nextStep, handleStepClick, setSteps } = wizard;
+const { steps, currentStep, activeStep, isFirstStep, isLastStep, setSteps } = wizard;
 
 const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
   steps.value.map((step) =>
@@ -360,9 +356,6 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
   ),
 );
 
-const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
-const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
-
 const {
   resourcesSavedVersion,
   savedResourcesStale,
@@ -370,6 +363,14 @@ const {
   syncSavedResources,
   handleCpuAllocationSaved,
 } = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Project, localProject);
+
+const nodePools = useOrgUnitNodePools({
+  orgUnit: localProject,
+  nodePools: () => props.nodePoolsMinimal,
+  stepName: () => currentStep.value?.name,
+  syncSavedResources,
+  onSave: (payload) => emit("on-save", { project: localProject.value, ...payload }),
+});
 
 const {
   orderedNodePools,
@@ -380,15 +381,8 @@ const {
   isNodePoolOrderDirty,
   handleNodePoolsReorder,
   saveNodePoolOrder,
-  discardNodePoolOrder,
   resetNodePoolOrder,
-} = useOrgUnitNodePools({
-  orgUnit: localProject,
-  nodePools: () => props.nodePoolsMinimal,
-  stepName: () => currentStep.value?.name,
-  syncSavedResources,
-  onSave: (payload) => emit("on-save", { project: localProject.value, ...payload }),
-});
+} = nodePools;
 
 const gpuAllocationRef = ref<InstanceType<typeof ProjectsStep>>();
 const cpuAllocationRef = ref<InstanceType<typeof CpuAllocationStep>>();
@@ -396,27 +390,31 @@ const cpuAllocationRef = ref<InstanceType<typeof CpuAllocationStep>>();
 const MAX_GPU_LOADING_ROWS = 10;
 const gpuTableRows = ref(5);
 
-// Switching pools drops the step's edits, so it goes through the same unsaved-changes dialog as leaving the step.
-const guardedSelectedNodePool = computed({
-  get: () => selectedNodePool.value,
-  set: (name: string) => {
-    if (name === selectedNodePool.value) return;
-    // The pool order isn't lost by switching pools, so in the GPU step only the table's edits need the dialog.
-    if (currentStep.value?.name === EStepNames.GpuQuota && !gpuAllocationRef.value?.isDirty) {
-      selectedNodePool.value = name;
-      return;
-    }
-    runGuardedAction(() => {
-      selectedNodePool.value = name;
-    });
-  },
+const validate = async (): Promise<boolean> => (await formWrapperRef.value?.validate()) ?? true;
+const {
+  isNodePoolStep,
+  isReorderStep,
+  guardedSelectedNodePool,
+  footerSavesStep,
+  submittingAction,
+  saveStepFromFooter,
+  unsavedGuard,
+  unsavedDialogModel,
+  handleSaveUnsavedChanges,
+  onStepClick,
+  handleNext,
+  handleClose,
+  completeStepAndContinue,
+} = useOrgUnitFormSteps({
+  wizard,
+  nodePools,
+  gpuAllocationRef,
+  cpuAllocationRef,
+  isNew: () => props.isNewProject,
+  readOnly: () => props.readOnly,
+  validate,
+  onClose: () => emit("on-cancel"),
 });
-
-const footerSavesStep = computed(
-  () =>
-    (currentStep.value?.name === EStepNames.GpuQuota && !!gpuAllocationRef.value?.savesInFooter) ||
-    (currentStep.value?.name === EStepNames.CPUQuota && !!cpuAllocationRef.value?.savesInFooter),
-);
 
 const projectValuesByNodePool = ref(new Map<string, IDepartmentPoolValues | undefined>());
 const setProjectValues = (nodePoolName: string, values: IDepartmentPoolValues | undefined): void => {
@@ -449,59 +447,6 @@ const accessRulesFormOptions = computed(() => ({
   page: EAccessRuleModalPage.Project,
 }));
 
-const isSavingUnsavedChanges = ref(false);
-
-const unsavedDialogModel = computed({
-  get: () => unsavedGuard.dialog.isOpen.value,
-  set: (value: boolean) => {
-    if (!value && !isSavingUnsavedChanges.value) unsavedGuard.cancelPending();
-  },
-});
-
-const runGuardedAction = async (action: () => Promise<void> | void): Promise<boolean> => {
-  const stepName = currentStep.value?.name;
-  if (!stepName) {
-    await action();
-    return true;
-  }
-  try {
-    return await unsavedGuard.requestAction({ stepName, onProceed: action });
-  } catch {
-    return false;
-  }
-};
-
-const validate = async (): Promise<boolean> => (await formWrapperRef.value?.validate()) ?? true;
-
-// By the time a step is left, the guard has saved or discarded a node pool step's edits. Its saved values can break
-// a rule that changed since (for example the over-subscription setting), which mustn't trap the user on the step.
-const validateBeforeLeaving = async (): Promise<boolean> => isNodePoolStep.value || (await validate());
-
-const saveGpuAllocationStep = async (): Promise<void> => {
-  await gpuAllocationRef.value?.save();
-  if (!props.isNewProject && isNodePoolOrderDirty.value) await saveNodePoolOrder();
-};
-
-unsavedGuard.registerStepGuard(EStepNames.GpuQuota, {
-  isDirty: () => !!gpuAllocationRef.value?.isDirty || (!props.isNewProject && isNodePoolOrderDirty.value),
-  save: saveGpuAllocationStep,
-  discard: () => {
-    gpuAllocationRef.value?.discard();
-    discardNodePoolOrder();
-  },
-});
-
-// Reordering is locked in this step, so its guard covers only the CPU values.
-const saveCpuAllocationStep = async (): Promise<void> => {
-  await cpuAllocationRef.value?.save();
-};
-
-unsavedGuard.registerStepGuard(EStepNames.CPUQuota, {
-  isDirty: () => !!cpuAllocationRef.value?.isDirty,
-  save: saveCpuAllocationStep,
-  discard: () => cpuAllocationRef.value?.discard(),
-});
-
 // A GPU save changes the CPU and memory limits the CPU step sends, so entering the step loads the saved values.
 watch(
   () => currentStep.value?.name === EStepNames.CPUQuota && savedResourcesStale.value && projectId.value,
@@ -511,11 +456,6 @@ watch(
   },
   { immediate: true },
 );
-
-const completeStepAndContinue = (): void => {
-  wizard.markStepComplete(activeStep.value);
-  nextStep();
-};
 
 // The form's copy takes the rules only once they're saved, so a failed save can't ride along with a later update.
 const handleSaveSchedulingRules = async (payload: {
@@ -549,40 +489,6 @@ const handleSaveSchedulingRules = async (payload: {
       if (payload.navigateAfterSave && !closesForm) completeStepAndContinue();
     },
     onError: payload.onFailed,
-  });
-};
-
-const onStepClick = async (payload: { step: IRunaiWizardLayoutStep; name: string }): Promise<void> => {
-  await runGuardedAction(async () => {
-    if (!(await validateBeforeLeaving())) return;
-    handleStepClick(payload);
-  });
-};
-
-const handleSaveUnsavedChanges = async (): Promise<void> => {
-  if (isSavingUnsavedChanges.value) return;
-  isSavingUnsavedChanges.value = true;
-  try {
-    if (!(await validate())) {
-      if (currentStep.value?.name === EStepNames.CPUQuota) cpuAllocationRef.value?.showInvalid();
-      unsavedGuard.cancelPending();
-      return;
-    }
-    await unsavedGuard.confirmAction("save");
-  } finally {
-    isSavingUnsavedChanges.value = false;
-  }
-};
-
-const handleClose = async (): Promise<void> => {
-  await runGuardedAction(() => emit("on-cancel"));
-};
-
-const handleNext = async (): Promise<void> => {
-  if (props.readOnly) return completeStepAndContinue();
-  await runGuardedAction(async () => {
-    if (!(await validateBeforeLeaving())) return;
-    completeStepAndContinue();
   });
 };
 
@@ -624,19 +530,6 @@ const isScopeMissing = computed(
 );
 const cannotSubmit = (): boolean =>
   !!submittingAction.value || props.isProjectSubmitting || props.isScopeLoading || isScopeMissing.value;
-
-const saveStepFromFooter = async (action: SubmittingAction, then: () => void | Promise<void>): Promise<void> => {
-  submittingAction.value = action;
-  try {
-    if (currentStep.value?.name === EStepNames.CPUQuota) await saveCpuAllocationStep();
-    else await saveGpuAllocationStep();
-    await then();
-  } catch {
-    // The step shows why the save failed.
-  } finally {
-    submittingAction.value = null;
-  }
-};
 
 const handleSubmitAndClose = async (): Promise<void> => {
   if (cannotSubmit()) return;
