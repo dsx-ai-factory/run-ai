@@ -42,7 +42,6 @@
           :filter-by="{ ...filters, searchTerm }"
           :ranked="ranked"
           :name-label="entityTitle"
-          :node-pool-wizard="nodePoolWizard"
           @update-filter-by="updateFilters"
         />
       </template>
