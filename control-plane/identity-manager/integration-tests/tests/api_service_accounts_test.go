@@ -41,6 +41,9 @@ func TestServiceAccount_CreateServiceAccount_HappyFlow(t *testing.T) {
 	newServiceAccount, err := IamServices.ClientService.GetClient(ctx, BaseRealmName, resp.Id)
 	require.NoError(t, err)
 	require.NotNil(t, newServiceAccount)
+	// The generated name carries hyphens; they must be stored exactly as submitted.
+	require.Contains(t, name, "-")
+	require.Equal(t, name, *newServiceAccount.Name)
 	require.True(t, *newServiceAccount.Attributes.IsExternal)
 	require.NotNil(t, newServiceAccount.Attributes.UpdatedAt)
 	require.NotNil(t, newServiceAccount.Attributes.CreatedAt)
@@ -100,6 +103,10 @@ func TestServiceAccount_GetServiceAccountById_HappyFlow(t *testing.T) {
 	require.True(t, resp.Enabled)
 	require.NotNil(t, resp.CreatedAt)
 	require.NotNil(t, resp.UpdatedAt)
+	// Tolerate minor clock skew between the test host and the service.
+	notAfter := time.Now().Add(time.Minute)
+	require.False(t, resp.GetCreatedAt().After(notAfter), "createdAt %s must not be in the future", resp.GetCreatedAt())
+	require.False(t, resp.GetUpdatedAt().After(notAfter), "updatedAt %s must not be in the future", resp.GetUpdatedAt())
 }
 
 func TestServiceAccount_GetServiceAccountById_InvalidID(t *testing.T) {

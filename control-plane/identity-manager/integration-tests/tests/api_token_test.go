@@ -316,6 +316,44 @@ func TestGrantRefreshToken_HappyFlow(t *testing.T) {
 	require.NotNil(t, token1)
 }
 
+func TestGrantRefreshToken_AfterLogout(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, newTestContext(), userID)
+
+	ctx = TestStepsClient.SetFakeHostHeader(ctx, OpenapiClient, BaseRealmName)
+
+	token, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, password)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotNil(t, token.RefreshToken)
+
+	refreshTokenRequest := openapi.TokenRequest{
+		GrantType:    ptr.To(openapi.TOKENREQUESTGRANTTYPEENUM_REFRESH_TOKEN),
+		RefreshToken: token.RefreshToken,
+		ClientID:     ptr.To(serviceUtils.CLI_CLIENT_ID),
+	}
+	refreshed, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(refreshTokenRequest).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotNil(t, refreshed.RefreshToken)
+
+	logoutResp, err := OpenapiClient.UsersAPI.LogoutUser(newTestContext(), userID).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, logoutResp.StatusCode)
+
+	refreshTokenRequest.RefreshToken = refreshed.RefreshToken
+	_, resp, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(refreshTokenRequest).Execute()
+	require.Error(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	openapiErr, ok := err.(*openapi.GenericOpenAPIError)
+	require.True(t, ok, "expected a GenericOpenAPIError, got %T", err)
+	require.Contains(t, string(openapiErr.Body()), "Invalid input")
+}
+
 func TestGrantRefreshToken_ValidRefreshTokenFlow(t *testing.T) {
 	t.Parallel()
 	ctx := newTestContext()

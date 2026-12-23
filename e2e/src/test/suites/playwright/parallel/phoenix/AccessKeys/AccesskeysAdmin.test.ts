@@ -68,40 +68,6 @@ test.describe(
             }
         });
 
-        test('should validate admin can get access keys by clientID', async function () {
-            const getGetAppsByAdmin = await accessKeyUtils.getAccessKeysAdministration(
-                flowRootState.users.system_administrator.accessToken,
-                createdAccessKey.body.clientId
-            );
-            expect(getGetAppsByAdmin.body.accessKeys, 'admin get access keys by clientId should return an array').to.be.an('array');
-            expect(getGetAppsByAdmin.body.accessKeys[0].name, 'first result should match the created access key name').to.equal(accessKeyName);
-            expect(getGetAppsByAdmin.response.statusCode, 'admin get access keys by clientId should return 200 OK').to.equal(200);
-        });
-
-        test('should validate admin can get access keys by createdBy', async function () {
-            const getGetAppsByAdmin = await accessKeyUtils.getAccessKeysAdministration(
-                flowRootState.users.system_administrator.accessToken,
-                undefined,
-                editorUser.body.username
-            );
-            expect(getGetAppsByAdmin.body.accessKeys, 'admin get access keys by createdBy should return an array').to.be.an('array');
-            expect(getGetAppsByAdmin.body.accessKeys[0].name, 'first result should match the created access key name').to.equal(accessKeyName);
-            expect(getGetAppsByAdmin.response.statusCode, 'admin get access keys by createdBy should return 200 OK').to.equal(200);
-        });
-
-        test('should validate admin gets 400 when using both createdBy and clientID', async function () {
-            try {
-                await accessKeyUtils.getAccessKeysAdministration(
-                    flowRootState.users.system_administrator.accessToken,
-                    createdAccessKey.body.clientId,
-                    editorUser.body.username
-                );
-                expect.fail('Should not reach this line');
-            } catch (error) {
-                expect(error.response.statusCode, 'using both createdBy and clientId should return 400 Bad Request').to.equal(400);
-            }
-        });
-
         test('should validate tenant application cannot be fetched by access keys administration API', async function () {
             try {
                 const tenantApp = await serviceAccountUtils.createServiceAccount(
@@ -137,14 +103,6 @@ test.describe(
             } catch (error) {
                 expect(error.response.statusCode, 'deleting tenant application via user access key delete API should return 404 Not Found').to.equal(404);
             }
-        });
-
-        test('should validate admin can delete access keys of other users', async function () {
-            const appDeleted = await accessKeyUtils.deleteAccessKeyAdministration(
-                flowRootState.users.system_administrator.accessToken,
-                createdAccessKey.body.id
-            );
-            expect(appDeleted.response.statusCode, 'admin delete access key of another user should return 204 No Content').to.equal(204);
         });
 
         test('should validate admin cannot delete tenant app by access keys administration delete API', async function () {

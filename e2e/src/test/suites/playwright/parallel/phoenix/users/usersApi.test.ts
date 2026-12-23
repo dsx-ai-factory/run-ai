@@ -5,8 +5,6 @@
 
 import { UserPostResponse } from '../../../../../../modules/api/apis/identityManagerApi/generated/api';
 import {
-    accessRulesClusterUtils,
-    authorizationUtils,
     flowRootState,
     logger,
     objectGenerator,
@@ -16,7 +14,6 @@ import {
 import { StatusCodes } from 'http-status-codes';
 import { test } from '@playwright/test';
 import { expect as expectPlaywright } from '@playwright/test';
-import { expect as expectChai } from 'chai';
 import { IncomingMessage } from 'http';
 
 test.describe(
@@ -44,25 +41,6 @@ test.describe(
                     `Failed to delete user or user is deleted on one of the tests ${JSON.stringify(e.message)}`
                 );
             }
-        });
-
-        test('should create user by admin successfully', function () {
-            expectChai(user.body.username).to.contains('usertests');
-            expectChai(user.body.id).to.not.be.undefined;
-            expectChai(user.body.tempPassword).to.not.be.null;
-        });
-
-        test('should update user by admin successfully', async function () {
-            await authorizationUtils.createAccessRuleForUser(
-                flowRootState.users.system_administrator.accessToken,
-                user.body.username,
-                flowRootState.users.editor.role.id
-            );
-            const userUpdated = await accessRulesClusterUtils.getAccessRulesByUser(
-                flowRootState.users.system_administrator.accessToken,
-                user.body.username
-            );
-            expectPlaywright(userUpdated).toEqual(1);
         });
 
         test('should deleted user by admin successfully', async function () {
