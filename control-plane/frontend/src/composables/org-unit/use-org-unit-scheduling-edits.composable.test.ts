@@ -88,9 +88,11 @@ describe("useOrgUnitSchedulingEdits", () => {
   });
 
   it("leaves confirmation to the form when saving the node pool order too", async () => {
-    const { edits } = setup({ notifySuccess: () => false });
+    const saveOrder = vi.fn();
+    const { edits } = setup({ order: { isOrderDirty: true, saveOrder } });
     edits.applyEdit({ id: "a", quota: 3 });
-    await edits.save();
+    await edits.saveFromCard();
+    expect(saveOrder).toHaveBeenCalledOnce();
     await flushPromises();
     expect(notifications()).toEqual([]);
   });

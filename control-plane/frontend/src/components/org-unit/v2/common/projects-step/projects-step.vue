@@ -74,7 +74,7 @@
         color="primary"
         label="Save"
         :loading="saving"
-        :disable="!permissions.edit || !!validationError || loading || showsErrorState"
+        :disable="(!permissions.edit && !isOrderDirty) || !!validationError || loading || showsErrorState"
         @click="saveFromCard"
       />
     </div>
@@ -143,6 +143,8 @@ export interface Props {
   isOnlyNodePool?: boolean;
   minimalNodePool?: NodepoolMinimal;
   loadingRows?: number;
+  isOrderDirty?: boolean;
+  saveOrder?: () => Promise<void>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -150,6 +152,8 @@ const props = withDefaults(defineProps<Props>(), {
   readOnly: false,
   isOnlyNodePool: false,
   loadingRows: 5,
+  isOrderDirty: false,
+  saveOrder: undefined,
 });
 
 const $q = useQuasar();
@@ -264,19 +268,21 @@ async function loadRowQuotaContext(id: string) {
   return { ...context, nonPreemptibleUsage: projectNonPreemptibleUsage(row as ProjectNodePoolResources | undefined) };
 }
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Project,
-  pool,
-  savedDraft,
-  rows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  loadLatestRows,
-  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
-  validateDraft: projectsOverDepartmentQuota,
-  onSaved: () => emit("saved"),
-});
+const { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Project,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    loadLatestRows,
+    batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    validateDraft: projectsOverDepartmentQuota,
+    order: props,
+    onSaved: () => emit("saved"),
+  });
 
 function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefined {
   const ceiling = quotaCeiling.value;
@@ -430,10 +436,6 @@ async function projectCreated(project: Project): Promise<void> {
   $q.notify(alertUtil.getSuccess(`Project ${project.name} created`));
   emit("project-created", project);
   await refresh();
-}
-
-async function saveFromCard(): Promise<void> {
-  await save().catch(() => undefined);
 }
 
 defineExpose({ save, discard, isDirty, savesInFooter });

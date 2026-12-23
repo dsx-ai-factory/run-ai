@@ -103,6 +103,8 @@
             :loading-rows="gpuTableRows"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
+            :is-order-dirty="!isNewProject && isNodePoolOrderDirty"
+            :save-order="saveNodePoolOrder"
             @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             @update:current-values="setProjectValues"
             @saved="resourcesSavedVersion++"

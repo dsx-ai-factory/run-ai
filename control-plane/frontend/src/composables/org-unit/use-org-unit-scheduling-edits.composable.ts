@@ -45,7 +45,7 @@ export interface IOrgUnitSchedulingEditsOptions {
   // Checks across rows, for constraints a single row's editor can't see.
   validateDraft?: (draft: SchedulingDraft) => string | undefined;
   onSaved: () => void;
-  notifySuccess?: () => boolean;
+  order?: { isOrderDirty?: boolean; saveOrder?: () => Promise<void> };
 }
 
 export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOptions) {
@@ -174,7 +174,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
         await options.refresh();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
-      if (anySaved && options.notifySuccess?.() !== false) {
+      if (anySaved && !options.order?.isOrderDirty) {
         const label = options.entity === EOrgUnitSchedulingEntity.Project ? "Project" : "Department";
         const subject = patchRequests.length === 1 ? `${label} ${rowName(patchRequests[0].orgUnitId)}` : `${label}s`;
         $q.notify(alertUtil.getSuccess(`${subject} saved`, { group: false }));
@@ -210,10 +210,19 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
       .join("; ")}`;
   }
 
+  async function saveFromCard(): Promise<void> {
+    try {
+      await save();
+      if (options.order?.isOrderDirty) await options.order.saveOrder?.();
+    } catch {
+      // The step or the form already says why the save failed.
+    }
+  }
+
   function discard(): void {
     draft.value = createSchedulingDraft(options.savedDraft.value);
     saveError.value = "";
   }
 
-  return { draft, saving, isDirty, applyEdit, validationError, message, save, discard };
+  return { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard };
 }

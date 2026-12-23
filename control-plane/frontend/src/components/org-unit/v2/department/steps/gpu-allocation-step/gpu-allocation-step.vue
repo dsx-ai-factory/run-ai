@@ -222,19 +222,20 @@ const rows = computed(() =>
     : baselineRows.value,
 );
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Department,
-  pool,
-  savedDraft,
-  rows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
-  validateBeforeSave: validateProjectQuotas,
-  onSaved: () => emit("saved"),
-  notifySuccess: () => !props.isOrderDirty,
-});
+const { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Department,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    validateBeforeSave: validateProjectQuotas,
+    onSaved: () => emit("saved"),
+    order: props,
+  });
 
 const stepRef = ref<HTMLElement>();
 watch(
@@ -287,15 +288,6 @@ async function validateProjectQuotas(edits: SchedulingDraft): Promise<void> {
     const context = await loadQuotaContext(edit.id);
     if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
       throw new Error("Guaranteed GPUs cannot be below the child project quota sum.");
-  }
-}
-
-async function saveFromCard(): Promise<void> {
-  try {
-    if (isDirty.value) await save();
-    if (props.isOrderDirty) await props.saveOrder?.();
-  } catch {
-    // The step or the form already says why the save failed.
   }
 }
 

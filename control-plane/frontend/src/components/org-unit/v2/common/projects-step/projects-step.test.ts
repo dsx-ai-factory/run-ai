@@ -322,6 +322,16 @@ describe("ProjectsStep", () => {
     expect(step().isDirty).toBe(true);
   });
 
+  it("saves a changed pool order from the card without patching unedited rows", async () => {
+    const saveOrder = vi.fn();
+    await mountStep({ currentProjectId: "p-1", isOrderDirty: true, saveOrder });
+    await wrapper.get('[aid="save-projects"]').trigger("click");
+    await flushPromises();
+
+    expect(saveOrder).toHaveBeenCalledOnce();
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {
     await mountStep();
     table().vm.$emit("edit", { id: "p-1", quota: 4 });
