@@ -14,7 +14,7 @@ export interface IProjectV3TourOptions {
 
 export const PROJECT_V3_TOUR_SELECTORS = {
   primaryButton: "[aid='wizard-primary-btn']",
-  nodePools: "[aid='node-pools-priority-list']",
+  nodePools: "[aid='node-pools-priority-list'] .priority-list-item:first-child",
   gpuSimulation: ".projects-step [aid='simulate-demand']",
 };
 
@@ -57,7 +57,7 @@ export const getProjectV3GuidedTourSteps = (options: IProjectV3TourOptions): Tou
       "Arrange node pools in the order workloads should use them. Set the project's GPU allocation in each node pool. The table changes depending on the pool's scheduling mode.",
       "start",
     );
-    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right", offset: [16, 0] } });
+    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right", offset: [10, 0] } });
   }
 
   steps.push(

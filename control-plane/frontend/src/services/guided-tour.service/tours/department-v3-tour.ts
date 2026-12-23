@@ -91,7 +91,7 @@ export const getDepartmentV3GuidedTourSteps = (options: IDepartmentV3TourOptions
       "Arrange node pools in the order workloads should use them. Set the department's GPU allocation in each node pool. The table changes depending on the pool's scheduling mode.",
       "start",
     );
-    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right", offset: [16, 0] } });
+    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right" } });
   }
 
   const gpuSimulation = popoverStep(DEPARTMENT_V3_TOUR_SELECTORS.gpuSimulation, SIMULATION_DESCRIPTION);

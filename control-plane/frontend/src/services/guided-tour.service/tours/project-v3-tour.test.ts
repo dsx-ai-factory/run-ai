@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { mount } from "@vue/test-utils";
+import { Quasar } from "quasar";
+import NodePoolsPriorityList from "@/components/org-unit/v2/common/node-pools-priority-list/node-pools-priority-list.vue";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGuidedTourStore } from "@/stores/guided-tour.store";
@@ -25,7 +28,16 @@ describe("V3 project guided tour", () => {
 
     expect(steps.map((step) => step.element)).toEqual([S.primaryButton, S.nodePools, S.gpuSimulation, S.primaryButton]);
     expect(steps[2].beforeShowStep?.waitForElement).toBe(S.gpuSimulation);
-    expect(steps[1].popover).toMatchObject({ side: "right", align: "start", offset: [16, 0] });
+    expect(steps[1].popover).toMatchObject({ side: "right", align: "start", offset: [10, 0] });
+  });
+
+  it("anchors the pool hint to the first rendered priority item", () => {
+    const wrapper = mount(NodePoolsPriorityList, {
+      props: { nodePools: ["first", "second"], modelValue: "second" },
+      global: { plugins: [Quasar] },
+    });
+    expect(wrapper.get(S.nodePools).attributes("aid")).toBe("node-pools-priority-list-item-first");
+    wrapper.unmount();
   });
 
   it("leaves out the node pools list when the cluster has a single node pool", () => {
