@@ -54,9 +54,14 @@ func (wc *WorkflowComposer) composeGroupHostsEnvVars(group *workloadsApi.Workflo
 			envVars = append(envVars, composer.EnvVarInfo{
 				Name:      hostEnvVarPrefix + strings.ToUpper(strings.ReplaceAll(otherName, "-", "_")),
 				ValueType: composer.EnvValueText,
-				ValueFrom: otherName + "." + groupObjectName(wc.fc.WorkloadName, group),
+				ValueFrom: wc.groupTaskHost(group, otherName),
 			})
 		}
 		return setter(envVars, target, cookie)
 	}
+}
+
+// groupTaskHost is the DNS name of a task of a group of several tasks, <task>.<workflow>-<group>.
+func (wc *WorkflowComposer) groupTaskHost(group *workloadsApi.WorkflowGroupsInner, name string) string {
+	return name + "." + groupObjectName(wc.fc.WorkloadName, group)
 }

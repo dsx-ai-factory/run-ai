@@ -14,6 +14,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
 
 	"go.uber.org/zap"
@@ -136,12 +137,12 @@ func (state *gpuFractioningSupportState) set(supported bool) bool {
 	return changed
 }
 
-func NewNodeParser(cachedReader client.Reader) *NodeParser {
+func NewNodeParser(cachedReader client.Reader, kubeClient kubernetes.Interface) *NodeParser {
 	// Defaults to unsupported: nothing has confirmed fractions work yet, and assuming they do
 	// would flash the cluster-wide reason onto every node. The ConfigMap informer seeds the real
 	// verdict before the first full sync, which is what establishes the reported state.
 	nodeParser := &NodeParser{
-		nodeGpuInfoReader:               NewNodeGpuInfoReader(cachedReader),
+		nodeGpuInfoReader:               NewNodeGpuInfoReader(cachedReader, kubeClient),
 		cachedReader:                    cachedReader,
 		nodeLabelNvidiaContainerToolkit: config.Config().NodeLabelNvidiaContainerToolkit,
 		nodeLabelNvidiaDcgmExporter:     config.Config().NodeLabelNvidiaDcgmExporter,

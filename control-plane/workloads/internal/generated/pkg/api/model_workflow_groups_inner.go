@@ -13,6 +13,10 @@
 
 package api
 
+import (
+	"errors"
+)
+
 ////////////////////////// RUNAI START (18.1) ////////////////////////////
 import runaihttp "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 
@@ -26,6 +30,12 @@ type WorkflowGroupsInner struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//DependsOn *[]*string `json:"dependsOn,omitempty"`
 	DependsOn *[]*string `json:"dependsOn,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GroupPort *int32 `json:"groupPort,omitempty"`
+	GroupPort *int32 `json:"groupPort,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
@@ -78,6 +88,17 @@ func AssertWorkflowGroupsInnerConstraints(obj WorkflowGroupsInner) error {
 	if maxItemsErr := runaihttp.AssertMaxItems(obj.DependsOn, "DependsOn", 1000); maxItemsErr != nil {
 		return &ParsingError{Param: "DependsOn", Err: maxItemsErr}
 	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.GroupPort != nil && *obj.GroupPort < 1 {
+		return &ParsingError{Param: "GroupPort", Err: errors.New(errMsgMinValueConstraint)}
+	}
+	if obj.GroupPort != nil && *obj.GroupPort > 65535 {
+		return &ParsingError{Param: "GroupPort", Err: errors.New(errMsgMaxValueConstraint)}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 

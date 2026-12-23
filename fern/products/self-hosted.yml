@@ -486,6 +486,9 @@ navigation:
       - page: Deploy Distributed Inference Workloads
         slug: distributed-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/distributed-inference.md
+      - page: Start Inference Replicas Faster with Snapshot
+        slug: snapshot-fast-startup
+        path: ../../docs/workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md
       - page: Deploy NVIDIA Cloud Functions (NVCF) in NVIDIA Run:ai
         slug: nvcf
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/nvcf.md

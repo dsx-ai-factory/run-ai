@@ -316,7 +316,7 @@ func readerFailingListsWith(t *testing.T, calls *listCalls, err error) parsers.N
 			return err
 		},
 	}).Build()
-	return parsers.NewNodeGpuInfoReader(cached)
+	return parsers.NewNodeGpuInfoReader(cached, nil)
 }
 
 func readerTestScheme(t *testing.T) *runtime.Scheme {
@@ -330,7 +330,7 @@ func readerOver(t *testing.T, slices ...*resourcev1.ResourceSlice) parsers.NodeG
 	for _, slice := range slices {
 		builder = builder.WithObjects(slice)
 	}
-	return parsers.NewNodeGpuInfoReader(builder.Build())
+	return parsers.NewNodeGpuInfoReader(builder.Build(), nil)
 }
 
 // wantUnusableMemoryLabelIgnored checks that a memory label that cannot be used leaves the memory
