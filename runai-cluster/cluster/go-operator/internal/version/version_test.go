@@ -17,12 +17,12 @@ func checkClientVersionLessThan(clusterVersion, version2 string) (bool, error) {
 
 func TestCantParseKubeMajorVersion(t *testing.T) {
 	_, err := checkClientVersionLessThan("vbla.21.0", "1.21")
-	assert.ErrorContains(t, err, "invalid version1 Malformed version")
+	assert.ErrorContains(t, err, "invalid version1 malformed version")
 }
 
 func TestCantParseKubeMinorVersion(t *testing.T) {
 	_, err := checkClientVersionLessThan("v1.bla.0", "1.21")
-	assert.ErrorContains(t, err, "invalid version1 Malformed version")
+	assert.ErrorContains(t, err, "invalid version1 malformed version")
 }
 
 func TestKubeMinor(t *testing.T) {

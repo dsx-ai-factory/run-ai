@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -85,6 +86,10 @@ func TestRun(t *testing.T) {
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "negative retries", args: []string{"--retries", "-1", "--", "true"}, code: 1, text: "invalid number of retries"},
 		{name: "retries that aren't a number", args: []string{"--retries", "two", "--", "true"}, code: 1, text: "invalid number of retries"},
+		{name: "group port out of range", args: []string{"--group-port", "65536", "--", "true"}, code: 1, text: "invalid port"},
+		{name: "sync timeout of 0", args: []string{"--group-port", "9900", "--sync-timeout", "0", "--", "true"}, code: 1, text: "invalid number of seconds"},
+		{name: "group stop without a group port", args: []string{"--stop-group", "--", "true"}, code: 1, text: "require --group-port"},
+		{name: "group port without Argo's node name", args: []string{"--group-port", "9900", "--", "true"}, code: 1, text: "isn't Argo's node name"},
 		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: `msg="Installed the wrapper" runai=true`},
 		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
@@ -329,6 +334,22 @@ func TestWrapperProcess(t *testing.T) {
 		t.Skip("runs main in a child process to check output and exit status")
 	}
 	terminationLogPath = os.Getenv("RUNAI_WRAPPER_TEST_TERMINATION_LOG")
+	// The wrappers of a test's group share one loopback address, so each listens on a port of its own, and the DNS names
+	// of its group's other tasks resolve to their addresses, as name=address|address;name=address.
+	listenHost = os.Getenv("RUNAI_WRAPPER_TEST_LISTEN_HOST")
+	if peers := os.Getenv("RUNAI_WRAPPER_TEST_PEERS"); peers != "" {
+		addresses := map[string][]string{}
+		for _, item := range strings.Split(peers, ";") {
+			name, list, _ := strings.Cut(item, "=")
+			addresses[name] = strings.Split(list, "|")
+		}
+		peerAddresses = func(_ context.Context, peer string, _ int) ([]string, error) {
+			if list, found := addresses[peer]; found {
+				return list, nil
+			}
+			return nil, fmt.Errorf("no such host %s", peer)
+		}
+	}
 	for index, argument := range os.Args {
 		if argument == "--" {
 			os.Args = append(os.Args[:1], os.Args[index+1:]...)

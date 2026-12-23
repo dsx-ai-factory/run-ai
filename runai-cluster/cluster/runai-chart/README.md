@@ -178,7 +178,7 @@ Full defaults are in [`values.yaml`](values.yaml) and validated by
 | `openShift` | `mode` (AutoDetect/Enabled/Disabled) + SecurityContextConstraints. |
 | `engineToKaiMigration` / `resourceManagementMigration` | Gate one-off migration hooks (self-gating on legacy CRDs). |
 | `trainingOperatorImageTags` | Map of training-operator image digests → versions. |
-| `development` | `headless`, `includeCRDsInReleaseManifest`, `skipDependeciesChecks`, `enableProfiling`. |
+| `development` | `headless`, `includeCRDsInReleaseManifest`, `skipDependeciesChecks`. |
 
 `internal_values.yaml` documents internal-only values (e.g. `global.nmc.*`,
 `runai-operator.disableRunaiConfigFinalizer`); it is **not** referenced by the

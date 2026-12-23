@@ -2,13 +2,13 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import type { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { mount, flushPromises } from "@vue/test-utils";
 import { Notify, Quasar } from "quasar";
-import * as nodePoolFlags from "@/constants/node-pool.constants";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestingPinia } from "@pinia/testing";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { NodePoolSchedulingSettings as Settings } from "@/components/node-pools/node-pool-scheduling-settings";
@@ -62,7 +62,7 @@ function notificationText() {
   return Array.from(document.querySelectorAll(".q-notification__message"), (element) => element.textContent).join(" ");
 }
 
-describe("temporarily restricted scheduling modes", () => {
+describe("node pool scheduling step", () => {
   it("limits the loading placeholders to the department rows and respects view access", async () => {
     const wrapper = render();
     try {
@@ -216,62 +216,50 @@ describe("temporarily restricted scheduling modes", () => {
     }
   });
 
-  it.each([false, true])(
-    "keeps restricted saves disabled without a mode warning before and after edits (ranks=%s)",
-    async (ranks) => {
-      const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
-      const footer = wrapper.get(".scheduling-footer");
-      const checkRestrictedFooter = () => {
-        expect(footer.find('[role="alert"]').exists()).toBe(false);
-        for (const action of ["close", "continue"]) {
-          expect(footer.get('[aid="scheduling-save-' + action + '"]').attributes("disabled")).toBeDefined();
-        }
-      };
-      try {
-        await wrapper.setProps({ canSavePool: true, resources: { gpus: 16 } });
-        checkRestrictedFooter();
-        await wrapper.get('[aid="simulate-demand"]').trigger("click");
-        checkRestrictedFooter();
-        await wrapper.get('[aid="advanced-settings"]').trigger("click");
-        const settings = wrapper.getComponent(Settings);
-        for (const maxAllocation of [true, false, true]) {
-          settings.vm.$emit("patch", { maxAllocation });
-          await flushPromises();
-          checkRestrictedFooter();
-        }
-        wrapper.getComponent(Table).vm.$emit("discard");
-        await flushPromises();
-        checkRestrictedFooter();
-      } finally {
-        wrapper.unmount();
-      }
-    },
-  );
-
-  it.each([false, true])("only allows Guaranteed quota for a saved non-quota pool (ranks=%s)", async (ranks) => {
+  it.each([false, true])("allows saving non-quota modes before and after edits (ranks=%s)", async (ranks) => {
     const wrapper = render({ ...pool, schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES, ranks } });
-    try {
-      await wrapper.setProps({ canSavePool: true });
-      for (const mode of ["proportional", "ranked"]) {
-        expect(wrapper.get('[aid="mode-' + mode + '"]').attributes("disabled")).toBeDefined();
+    const footer = wrapper.get(".scheduling-footer");
+    const checkSaveActions = () => {
+      expect(footer.find('[role="alert"]').exists()).toBe(false);
+      for (const action of ["close", "continue"]) {
+        expect(footer.get('[aid="scheduling-save-' + action + '"]').attributes("disabled")).toBeUndefined();
       }
-      expect(wrapper.get('[aid="mode-' + (ranks ? "ranked" : "proportional") + '"]').attributes("aria-checked")).toBe(
-        "true",
-      );
-      expect(wrapper.get('[aid="scheduling-save-close"]').attributes("disabled")).toBeDefined();
-      await wrapper.get('[aid="mode-guaranteed"]').trigger("click");
-      expect(wrapper.get('[aid="mode-guaranteed"]').attributes("aria-checked")).toBe("true");
-      expect(wrapper.get('[aid="scheduling-save-close"]').attributes("disabled")).toBeUndefined();
+    };
+    try {
+      await wrapper.setProps({ canSavePool: true, resources: { gpus: 16 } });
+      checkSaveActions();
+      await wrapper.get('[aid="simulate-demand"]').trigger("click");
+      checkSaveActions();
+      await wrapper.get('[aid="advanced-settings"]').trigger("click");
+      const settings = wrapper.getComponent(Settings);
+      for (const maxAllocation of [true, false, true]) {
+        settings.vm.$emit("patch", { maxAllocation });
+        await flushPromises();
+        checkSaveActions();
+      }
+      wrapper.getComponent(Table).vm.$emit("discard");
+      await flushPromises();
+      checkSaveActions();
     } finally {
       wrapper.unmount();
     }
   });
-});
-describe("scheduling step with all modes enabled", () => {
-  beforeEach(() => {
-    const flag = vi.spyOn(nodePoolFlags, "ENABLE_NON_QUOTA_SCHEDULING_MODES", "get").mockReturnValue(true);
-    return () => flag.mockRestore();
+
+  it("keeps a saved Guaranteed quota pool locked even for editors", async () => {
+    const wrapper = render({ ...pool, schedulingCapabilities: { ...GUARANTEED_QUOTA_CAPABILITIES, limits: true } });
+    try {
+      await wrapper.setProps({ canSavePool: true, canEditDepartments: true });
+      for (const mode of ["proportional", "ranked"]) {
+        const option = wrapper.get('[aid="mode-' + mode + '"]');
+        expect(option.attributes("disabled")).toBeDefined();
+        await option.trigger("click");
+        expect(wrapper.get('[aid="mode-guaranteed"]').attributes("aria-checked")).toBe("true");
+      }
+    } finally {
+      wrapper.unmount();
+    }
   });
+
   it.each(["canEditDepartments", "canViewDepartments"] as const)(
     "finishes a pending department request when %s is revoked",
     async (permission) => {

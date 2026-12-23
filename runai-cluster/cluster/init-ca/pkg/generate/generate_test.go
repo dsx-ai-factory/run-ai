@@ -10,7 +10,7 @@ import (
 	"encoding/pem"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/generate"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/generate"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
