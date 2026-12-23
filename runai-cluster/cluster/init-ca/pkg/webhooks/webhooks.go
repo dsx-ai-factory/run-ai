@@ -14,7 +14,7 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/certificates"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/init-ca/pkg/certificates"
 	registrations "k8s.io/api/admissionregistration/v1"
 	k8serr "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
