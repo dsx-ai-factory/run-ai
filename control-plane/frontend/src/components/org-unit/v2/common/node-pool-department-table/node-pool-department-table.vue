@@ -440,6 +440,8 @@ import {
 import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import SchedulingResultHover from "./scheduling-result-hover.vue";
 import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
@@ -764,11 +766,14 @@ const currentDepartmentRank = computed(
 );
 const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
 const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
+const canEditPool = computed(() => usePermissionStore().hasPermission(ResourceType.Nodepools, Action.Update));
 function weightTooltip(id: string) {
   const rowReadOnly = cannotEdit(id);
   if (automatic.value && (props.nodePoolWizard || !rowReadOnly)) {
-    const action =
-      props.settingsReadonly || rowReadOnly ? "contact your administrator" : "select Custom in Advanced settings";
+    let action = "contact your administrator";
+    if (!rowReadOnly && !props.settingsReadonly) action = "select Custom in Advanced settings";
+    else if (!props.nodePoolWizard && canEditPool.value)
+      action = "select Custom in Advanced settings on the node pool’s form";
     return `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${action}.`;
   }
   return rowReadOnly ? NO_PERMISSION_TOOLTIP : "";

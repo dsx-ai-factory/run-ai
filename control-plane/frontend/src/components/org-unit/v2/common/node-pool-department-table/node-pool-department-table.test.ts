@@ -6,6 +6,7 @@ import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { usePermissionStore } from "@/stores/permissions.store";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
 import {
@@ -1654,7 +1655,9 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).toContain("Beta");
     wrapper.unmount();
   });
-  it("uses quotas for automatic percentages and disables automatic weight editing", () => {
+  it.each([true, false])("explains automatic weights when node pool edit permission is %s", (canEdit) => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(canEdit);
     const wrapper = mount(Table, {
       props: {
         rows,
@@ -1662,15 +1665,20 @@ describe("scheduling department table", () => {
         aggregates: { MediumLow: { weightsSum: 2, deservedSum: 12 } },
         ranks: ["MediumLow"],
         readonly: false,
+        settingsReadonly: true,
         loading: false,
       },
       global: {
-        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        plugins: [Quasar, pinia],
         directives: { "click-outside": {}, permission: {} },
       },
     });
     expect(wrapper.text()).toContain("25%");
     expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(true);
+    const weight = wrapper.findAllComponents(DepartmentResourceEditor).find((e) => e.props("kind") === "weight");
+    expect(weight?.props("disabledTooltip")).toContain(
+      canEdit ? "on the node pool’s form" : "contact your administrator",
+    );
     wrapper.unmount();
   });
   it.each([
