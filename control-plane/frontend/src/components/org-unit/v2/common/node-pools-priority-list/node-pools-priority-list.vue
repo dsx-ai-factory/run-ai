@@ -11,7 +11,7 @@
       title="Node pools"
       subtitle="Priority order"
       :tooltip="
-        hideReorder ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : EOrgUnitFormTooltip.NodePoolsPriorityOrder
+        reorderHidden ? EOrgUnitFormTooltip.NodePoolsPriorityOrderReadOnly : EOrgUnitFormTooltip.NodePoolsPriorityOrder
       "
       :items="nodePools"
       :disabled-items="disabledNodePools"
@@ -19,7 +19,7 @@
       :model-value="modelValue"
       :disable-reorder="disableReorder"
       :disable-reorder-tooltip="disableReorderTooltip"
-      :hide-reorder="hideReorder"
+      :hide-reorder="reorderHidden"
       @update:model-value="emit('update:model-value', $event)"
       @update:items="emit('update:node-pools', $event)"
     />
@@ -33,6 +33,8 @@
 import { computed } from "vue";
 import { RunaiPriorityList } from "@/components/common/runai-priority-list";
 import { EOrgUnitFormTooltip } from "@/models/org-unit-forms.model";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 
 export interface Props {
   nodePools: string[];
@@ -57,6 +59,10 @@ const emit = defineEmits<{
   "update:node-pools": [nodePools: string[]];
 }>();
 
+const permissionStore = usePermissionStore();
+const reorderHidden = computed(
+  () => props.hideReorder || !permissionStore.hasPermission(ResourceType.Nodepools, Action.Update),
+);
 const showList = computed(() => props.alwaysShow || props.nodePools.length > 1);
 </script>
 
