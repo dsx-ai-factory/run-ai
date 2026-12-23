@@ -923,6 +923,17 @@ add_host_entry() {
 }
 
 install_ingress_nginx() {
+  if [[ "${CLOUD_AGENT_SKIP_INGRESS:-}" == "1" ]]; then
+    log "Skipping ingress-nginx (CLOUD_AGENT_SKIP_INGRESS=1)"
+    return 0
+  fi
+  if [[ -n "${CLOUD_AGENT_INGRESS_INSTALL:-}" && -x "${CLOUD_AGENT_INGRESS_INSTALL}" ]]; then
+    log "Using custom ingress install: ${CLOUD_AGENT_INGRESS_INSTALL}"
+    "${CLOUD_AGENT_INGRESS_INSTALL}"
+    patch_nginx_workers
+    log "ingress-nginx ready"
+    return 0
+  fi
   log "Installing ingress-nginx for Kind..."
   kubectl apply -f \
     https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.3/deploy/static/provider/kind/deploy.yaml
@@ -1511,6 +1522,17 @@ build_frontend() {
 #            containerd normalises to "docker.io/runai-local/svc:tag").
 container_build() {
   local image_ref="$1"; shift
+  local build_args=("$@")
+  if [[ "${CLOUD_AGENT_USE_LOCAL_UBI:-}" == "1" && ${#build_args[@]} -gt 0 ]]; then
+    local context_dir="${build_args[-1]}"
+    local dockerfile="${context_dir}/Dockerfile"
+    if [[ -f "${dockerfile}" ]] && grep -qE 'registry\.access\.redhat\.com/ubi9/ubi-minimal:[^ ]+@sha256:' "${dockerfile}"; then
+      local patched="${LOG_DIR}/patch-$(basename "${context_dir}")-Dockerfile"
+      sed -E 's|FROM registry\.access\.redhat\.com/ubi9/ubi-minimal:[^ ]+|FROM registry.access.redhat.com/ubi9/ubi-minimal:latest|' \
+        "${dockerfile}" > "${patched}"
+      build_args=(-f "${patched}" "${build_args[@]}")
+    fi
+  fi
   if [[ "${CONTAINER_TOOL}" == "podman" ]]; then
     # Reuse Docker's credential store for registry auth so the user doesn't
     # need to run `podman login` separately for every private registry.
@@ -1519,10 +1541,10 @@ container_build() {
       authfile_args=(--authfile "${HOME}/.docker/config.json")
     fi
     podman build --platform linux/amd64 --retry 3 --retry-delay 5s \
-      "${authfile_args[@]+"${authfile_args[@]}"}" -t "${image_ref}" "$@"
+      "${authfile_args[@]+"${authfile_args[@]}"}" -t "${image_ref}" "${build_args[@]}"
     podman tag "localhost/${image_ref}" "docker.io/${image_ref}" 2>/dev/null || true
   else
-    docker buildx build --platform linux/amd64 --provenance=false --load -t "${image_ref}" "$@"
+    docker buildx build --platform linux/amd64 --provenance=false --load -t "${image_ref}" "${build_args[@]}"
   fi
 }
 
