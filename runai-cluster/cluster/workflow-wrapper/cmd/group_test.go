@@ -225,6 +225,43 @@ func TestGroupStopSent(t *testing.T) {
 
 // TestGroupPortInUse checks that a task whose group's port is taken fails without running its command, with a message
 // that names the port.
+// TestGroupFailuresLogged has a task's HELLOs and STOPs fail, to a task that doesn't listen and to one whose name doesn't
+// resolve. Each failed STOP is logged right away, and the last failed HELLO to each task once the barrier times out.
+func TestGroupFailuresLogged(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		options []string
+		script  string
+		// logged are the log lines' beginnings, with %s for the address of the task that doesn't listen.
+		logged []string
+	}{
+		{name: "HELLO", options: []string{"--sync-timeout", "1"}, script: `touch "$1"`, logged: []string{
+			`msg="the last HELLO failed" runai=true to=sim error="HELLO to %s: connect:`,
+			`msg="the last HELLO failed" runai=true to=monitor error="no such host monitor.wf-hil"`,
+		}},
+		{name: "STOP", options: []string{"--stop-group", "--reschedule", "5"}, script: "exit 5", logged: []string{
+			`msg="couldn't send STOP" runai=true to=sim address=%s error="connect:`,
+			`msg="couldn't send STOP" runai=true to=monitor error="no such host monitor.wf-hil"`,
+		}},
+	} {
+		for _, host := range loopbackHosts(t) {
+			t.Run(tc.name+"/"+host, func(t *testing.T) {
+				sim := closedAddress(t, host)
+				wrapper := startLater(t, host, "wf.hil(0).train", freeAddress(t, host),
+					map[string][]string{"sim.wf-hil": {sim}, "monitor.wf-hil": nil}, tc.options, tc.script,
+					filepath.Join(t.TempDir(), "train"))
+				wrapper.start(t)
+				wrapper.wait(t, 0)
+				for _, line := range tc.logged {
+					if want := strings.ReplaceAll(line, "%s", sim); !strings.Contains(wrapper.output.String(), want) {
+						t.Errorf("the log is missing %s; output=%s", want, wrapper.output.String())
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestGroupPortInUse(t *testing.T) {
 	for _, host := range loopbackHosts(t) {
 		t.Run(host, func(t *testing.T) {
@@ -321,7 +358,7 @@ type groupWrapper struct {
 }
 
 // startLater prepares the wrapper of a task, which listens on address, and whose group's other tasks' DNS names resolve
-// to peers.
+// to peers. A name without addresses doesn't resolve.
 func startLater(t *testing.T, host, nodeName, address string, peers map[string][]string, options []string, script,
 	directory string,
 ) *groupWrapper {
@@ -336,7 +373,9 @@ func startLater(t *testing.T, host, nodeName, address string, peers map[string][
 	var names, items []string
 	for name, addresses := range peers {
 		names = append(names, name)
-		items = append(items, name+"="+strings.Join(addresses, "|"))
+		if len(addresses) > 0 {
+			items = append(items, name+"="+strings.Join(addresses, "|"))
+		}
 	}
 	wrapper := &groupWrapper{
 		nodeName: nodeName,

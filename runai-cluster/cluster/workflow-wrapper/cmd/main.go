@@ -64,18 +64,23 @@ type options struct {
 	retries        int
 	// groupPort is the port on which the wrappers of a group's tasks reach each other (--group-port), and groupPeers are
 	// the DNS names of the group's other tasks. The composer passes them only to the tasks of a group of several tasks
-	// that has a synchronized start (syncTimeout, the barrier's timeout), or whose tasks stop each other (stopGroup).
-	groupPort   int
-	groupPeers  []string
+	// that has a synchronized start (syncTimeout, the barrier's timeout), or whose tasks stop each other (stopGroupEnabled).
+	groupPort  int
+	groupPeers []string
+
+	// syncTimeout is the timeout for the group's other tasks to pass the "barrier". a zero duration indicates
+	// no synchronized start is required.
 	syncTimeout time.Duration
-	stopGroup   bool
+
+	// stopGroupEnabled indicates that the stop-group mechanism of the wrapper is needed for this workflow.
+	stopGroupEnabled bool
 }
 
-// result is the task's result, which the wrapper records as <code>:<action>[:<tasks>[:<cause>]]. The code is empty when
+// taskResult is the task's result, which the wrapper records as <code>:<action>[:<tasks>[:<cause>]]. The code is empty when
 // the command didn't run. A task that the wrapper rescheduled for its group also gets the tasks of the group that caused
 // it: the task whose STOP stopped it, followed by "stopped" when that task got a stop signal, or the tasks that didn't
 // answer at the barrier, followed by "timeout".
-type result struct {
+type taskResult struct {
 	code    int
 	action  string
 	skipped bool
@@ -83,7 +88,7 @@ type result struct {
 	cause   string
 }
 
-func (r result) String() string {
+func (r taskResult) String() string {
 	code := strconv.Itoa(r.code)
 	if r.skipped {
 		code = ""
@@ -167,7 +172,7 @@ func run(args []string) (int, error) {
 // runTask runs the task. A task of a group whose tasks reach each other first listens on the group's port, and, with a
 // synchronized start, holds back the command's first run until the group's other tasks are up. Once a task whose
 // tasks stop each other is rescheduled, it stops the group's other tasks, so that Argo restarts the group right away.
-func (o *options) runTask(command []string, signals chan os.Signal) (result, error) {
+func (o *options) runTask(command []string, signals chan os.Signal) (taskResult, error) {
 	if o.groupPort == 0 {
 		return o.runWithRetries(command, signals, nil)
 	}
@@ -176,7 +181,7 @@ func (o *options) runTask(command []string, signals chan os.Signal) (result, err
 		if err := addTerminationMessage(terminationLogPath, err.Error()); err != nil {
 			logger.Warn("the error is missing from the task's message", "error", err)
 		}
-		return result{code: errorExitCode, action: actionFail}, err
+		return taskResult{code: errorExitCode, action: actionFail}, err
 	}
 	defer g.close()
 
@@ -198,19 +203,19 @@ func (o *options) runTask(command []string, signals chan os.Signal) (result, err
 // runWithRetries runs the command, and returns the task's result. When the wrapper retries the task itself, it runs the
 // command again on each exit code that retries the task, and fails the task once it runs out of retries. A stopped
 // container never runs the command again, since its pod is ending.
-func (o *options) runWithRetries(command []string, signals chan os.Signal, g *group) (result, error) {
+func (o *options) runWithRetries(command []string, signals chan os.Signal, g *group) (taskResult, error) {
 	for retry := 1; ; retry++ {
 		exit, err := runCommand(command, signals, g)
 		if err != nil {
 			// A command that can't run fails its task, rather than retrying it.
-			return result{code: errorExitCode, action: actionFail}, err
+			return taskResult{code: errorExitCode, action: actionFail}, err
 		}
 		if exit.stop != nil {
 			return *exit.stop.result(exit.code, false), nil
 		}
 		action := o.action(exit.code, exit.stopped)
 		if !o.retriesInPlace || exit.stopped || action != actionReschedule {
-			return result{code: exit.code, action: action}, nil
+			return taskResult{code: exit.code, action: action}, nil
 		}
 		if retry > o.retries {
 			if o.retries > 0 {
@@ -219,7 +224,7 @@ func (o *options) runWithRetries(command []string, signals chan os.Signal, g *gr
 					logger.Warn("the retries are missing from the task's message", "error", err)
 				}
 			}
-			return result{code: exit.code, action: actionFail}, nil
+			return taskResult{code: exit.code, action: actionFail}, nil
 		}
 		logger.Info("running the command again", "exitCode", exit.code, "retry", retry, "retries", o.retries)
 	}
@@ -271,7 +276,7 @@ func parseArgs(args []string) (options, []string, error) {
 	}
 	for len(args) > 0 {
 		if args[0] == "--stop-group" {
-			opts.stopGroup = true
+			opts.stopGroupEnabled = true
 			args = args[1:]
 			continue
 		}
@@ -317,7 +322,7 @@ func parseArgs(args []string) (options, []string, error) {
 			return options{}, nil, fmt.Errorf("option %s: %w", option, err)
 		}
 	}
-	if opts.groupPort == 0 && (len(opts.groupPeers) > 0 || opts.syncTimeout > 0 || opts.stopGroup) {
+	if opts.groupPort == 0 && (len(opts.groupPeers) > 0 || opts.syncTimeout > 0 || opts.stopGroupEnabled) {
 		return options{}, nil, fmt.Errorf("options --group-peers, --sync-timeout and --stop-group require --group-port")
 	}
 
@@ -373,7 +378,7 @@ func (o *options) action(code int, stopped bool) string {
 // written for every action but RESCHEDULE: on a RESCHEDULE, Argo's wait container fails on the missing file, so Argo
 // ends the attempt as Error, which the task's retry strategy retries, rather than as Failed. A task that the wrapper
 // retries itself always gets it, since Argo doesn't retry it.
-func writeMarkers(dir string, res result, retriesInPlace bool) error {
+func writeMarkers(dir string, res taskResult, retriesInPlace bool) error {
 	if dir == "" {
 		return nil
 	}

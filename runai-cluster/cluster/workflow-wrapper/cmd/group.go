@@ -122,6 +122,9 @@ type group struct {
 	mu sync.Mutex
 	// known are the group's other tasks that the wrapper knows are up: they answered its HELLO, or it got theirs.
 	known datastructs.Set[string]
+	// helloErrors are the last errors of the HELLOs to each of the group's other tasks, by DNS name. The barrier logs
+	// them only when it times out, since a task that is still starting fails them anyway.
+	helloErrors map[string]error
 	// ending is whether the task is already ending: it got a STOP or a stop signal, it's rescheduled, or its command
 	// ended. A STOP is then ignored, so that a STOP is never forwarded, and a workflow that is stopped, whose tasks
 	// all get a stop signal and send STOP, won't show them as stopped for the group's restart.
@@ -159,11 +162,12 @@ func listenGroup(opts *options) (*group, error) {
 	g := &group{
 		port:         opts.groupPort,
 		peers:        opts.groupPeers,
-		stopGroup:    opts.stopGroup,
+		stopGroup:    opts.stopGroupEnabled,
 		attempt:      nodeName[:separator],
 		task:         nodeName[separator+1:],
 		listener:     listener,
 		known:        datastructs.NewSet[string](),
+		helloErrors:  make(map[string]error),
 		knownChanged: make(chan struct{}, 1),
 		stops:        make(chan stopMessage, 1),
 	}
@@ -241,6 +245,18 @@ func (g *group) markKnown(task string) {
 	}
 }
 
+func (g *group) setHelloError(peer string, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.helloErrors[peer] = err
+}
+
+func (g *group) helloError(peer string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.helloErrors[peer]
+}
+
 // unknownPeers returns the DNS names of the group's other tasks that the wrapper doesn't know yet.
 func (g *group) unknownPeers() []string {
 	g.mu.Lock()
@@ -257,7 +273,7 @@ func (g *group) unknownPeers() []string {
 // barrier holds back the command until the wrapper knows that the wrapper of every other task of the group is up, in
 // the same attempt. It returns the task's result when the command mustn't run: the timeout passed, a STOP arrived, or
 // a stop signal.
-func (g *group) barrier(timeout time.Duration, signals <-chan os.Signal) *result {
+func (g *group) barrier(timeout time.Duration, signals <-chan os.Signal) *taskResult {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go g.helloRounds(ctx)
@@ -274,13 +290,18 @@ func (g *group) barrier(timeout time.Duration, signals <-chan os.Signal) *result
 		case <-g.knownChanged:
 		case <-timer.C:
 			logger.Warn("the group's other tasks didn't answer in time", "tasks", peerTasks(unknown), "timeout", timeout)
-			return &result{action: actionReschedule, skipped: true, tasks: peerTasks(unknown), cause: causeTimeout}
+			for _, peer := range unknown {
+				if err := g.helloError(peer); err != nil {
+					logger.Warn("the last HELLO failed", "to", peerTask(peer), "error", err)
+				}
+			}
+			return &taskResult{action: actionReschedule, skipped: true, tasks: peerTasks(unknown), cause: causeTimeout}
 		case stop := <-g.stops:
 			return stop.result(0, true)
 		case received := <-signals:
 			if slices.Contains(stopSignals, received) {
 				g.stopOthers(stopStopped)
-				return &result{action: actionReschedule, skipped: true}
+				return &taskResult{action: actionReschedule, skipped: true}
 			}
 		}
 	}
@@ -295,11 +316,20 @@ func (g *group) helloRounds(ctx context.Context) {
 		var wg sync.WaitGroup
 		for _, peer := range g.unknownPeers() {
 			wg.Go(func() {
+				addresses, err := g.addresses(ctx, peer)
+				if err != nil {
+					g.setHelloError(peer, err)
+					return
+				}
 				// HELLO goes to each of the name's addresses, rather than to the name, which would stop at the first
 				// address that accepts the connection, such as the task's pod of the previous attempt.
-				for _, address := range g.addresses(ctx, peer) {
+				for _, address := range addresses {
 					wg.Go(func() {
-						if g.send(ctx, address, messageHello, g.attempt, g.task) == answerOK {
+						answer, err := g.send(ctx, address, messageHello, g.attempt, g.task)
+						switch {
+						case err != nil:
+							g.setHelloError(peer, fmt.Errorf("HELLO to %s: %w", address, err))
+						case answer == answerOK:
 							g.markKnown(peerTask(peer))
 						}
 					})
@@ -336,9 +366,18 @@ func (g *group) stopOthers(reason string) {
 		var wg sync.WaitGroup
 		for _, peer := range g.peers {
 			wg.Go(func() {
-				for _, address := range g.addresses(ctx, peer) {
+				addresses, err := g.addresses(ctx, peer)
+				if err != nil {
+					logger.Warn("couldn't send STOP", "to", peerTask(peer), "error", err)
+					return
+				}
+				for _, address := range addresses {
 					wg.Go(func() {
-						answer := g.send(ctx, address, messageStop, g.attempt, g.task, reason)
+						answer, err := g.send(ctx, address, messageStop, g.attempt, g.task, reason)
+						if err != nil {
+							logger.Warn("couldn't send STOP", "to", peerTask(peer), "address", address, "error", err)
+							return
+						}
 						logger.Info("sent STOP", "to", peerTask(peer), "address", address, "answer", answer)
 					})
 				}
@@ -359,42 +398,38 @@ func (g *group) end() {
 	}
 }
 
-func (g *group) addresses(ctx context.Context, peer string) []string {
+func (g *group) addresses(ctx context.Context, peer string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, messageTimeout)
 	defer cancel()
-	addresses, err := peerAddresses(ctx, peer, g.port)
-	if err != nil {
-		return nil
-	}
-	return addresses
+	return peerAddresses(ctx, peer, g.port)
 }
 
-// send sends a message to an address, and returns its answer, or "" when there was none.
-func (g *group) send(ctx context.Context, address string, fields ...string) string {
+// send sends a message to an address, and returns its answer.
+func (g *group) send(ctx context.Context, address string, fields ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, messageTimeout)
 	defer cancel()
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "tcp", address)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("connect: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
 	if _, err := io.WriteString(conn, strings.Join(fields, " ")+"\n"); err != nil {
-		return ""
+		return "", fmt.Errorf("send the message: %w", err)
 	}
 	answer, err := bufio.NewReader(io.LimitReader(conn, maxAnswerLength)).ReadString('\n')
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("read the answer: %w", err)
 	}
-	return strings.TrimSpace(answer)
+	return strings.TrimSpace(answer), nil
 }
 
 // result is the task's result when a STOP stopped it, with the exit code of its command, if it ran.
-func (s stopMessage) result(code int, skipped bool) *result {
-	r := &result{code: code, action: actionReschedule, skipped: skipped, tasks: []string{s.task}}
+func (s stopMessage) result(code int, skipped bool) *taskResult {
+	r := &taskResult{code: code, action: actionReschedule, skipped: skipped, tasks: []string{s.task}}
 	if s.reason == stopStopped {
 		r.cause = stopStopped
 	}
