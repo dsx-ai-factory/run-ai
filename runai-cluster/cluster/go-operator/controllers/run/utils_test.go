@@ -11,7 +11,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/consts"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
@@ -172,7 +171,7 @@ func TestManagedOperands_WorkloadsAuthSurvivesReconciliation(t *testing.T) {
 
 	workloadsAuth := &v1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      constants.WorkloadAuthSecretName,
+			Name:      WorkloadAuthSecretName,
 			Namespace: runaiConfig.GetNamespace(),
 			UID:       "existing-uid",
 			Labels: map[string]string{
@@ -186,17 +185,17 @@ func TestManagedOperands_WorkloadsAuthSurvivesReconciliation(t *testing.T) {
 			}},
 		},
 		Data: map[string][]byte{
-			"OAUTH2_PROXY_CLIENT_ID":               []byte("client-id"),
-			constants.WorkloadAuthClientSecretKey:  []byte("client-secret"),
-			constants.WorkloadAuthCookieSecretKey:  []byte("cookie-secret"),
-			constants.WorkloadAuthRedisPasswordKey: []byte("redis-password"),
-			"existing-key":                         []byte("existing-data"),
+			"OAUTH2_PROXY_CLIENT_ID":     []byte("client-id"),
+			WorkloadAuthClientSecretKey:  []byte("client-secret"),
+			WorkloadAuthCookieSecretKey:  []byte("cookie-secret"),
+			WorkloadAuthRedisPasswordKey: []byte("redis-password"),
+			"existing-key":               []byte("existing-data"),
 		},
 	}
 	redisSecret := &v1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "cluster-redis", Namespace: runaiConfig.GetNamespace()},
 		Data: map[string][]byte{
-			constants.WorkloadAuthRedisPasswordKey: []byte("redis-password"),
+			WorkloadAuthRedisPasswordKey: []byte("redis-password"),
 		},
 	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).WithObjects(workloadsAuth, redisSecret).Build()
@@ -206,7 +205,7 @@ func TestManagedOperands_WorkloadsAuthSurvivesReconciliation(t *testing.T) {
 	anyworkloadController := findOperandByName(managed.GetRemoteClusterOperands(), "anyworkload-controller")
 	assert.NotNil(t, anyworkloadController)
 
-	createdOrUpdated := findResourceByName(anyworkloadController.Resources(), constants.WorkloadAuthSecretName)
+	createdOrUpdated := findResourceByName(anyworkloadController.Resources(), WorkloadAuthSecretName)
 	if !assert.NotNil(t, createdOrUpdated) {
 		return
 	}
@@ -218,8 +217,8 @@ func TestManagedOperands_WorkloadsAuthSurvivesReconciliation(t *testing.T) {
 	}
 	secret := object.(*v1.Secret)
 	assert.Equal(t, workloadsAuth.UID, secret.UID)
-	assert.Equal(t, []byte("client-secret"), secret.Data[constants.WorkloadAuthClientSecretKey])
-	assert.Equal(t, []byte("cookie-secret"), secret.Data[constants.WorkloadAuthCookieSecretKey])
+	assert.Equal(t, []byte("client-secret"), secret.Data[WorkloadAuthClientSecretKey])
+	assert.Equal(t, []byte("cookie-secret"), secret.Data[WorkloadAuthCookieSecretKey])
 	assert.Equal(t, []byte("existing-data"), secret.Data["existing-key"])
 	assert.Equal(t, "existing-value", secret.Labels["existing-label"])
 	assert.Equal(t, workloadsAuth.OwnerReferences, secret.OwnerReferences)

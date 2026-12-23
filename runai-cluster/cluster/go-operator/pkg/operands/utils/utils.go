@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	me "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/multi-error"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -467,10 +466,10 @@ func AddWorkloadInjectedContainerResourcesEnvVarsIfConfigured(globalConfig *glob
 		name      string
 		resources *global.WorkloadInjectedContainerResourceRequirements
 	}{
-		{name: constants.OAuth2ProxyResourcesEnvVar, resources: resourcesFromOAuth2Proxy(injected.OAuth2Proxy)},
-		{name: constants.UsernameLoaderResourcesEnvVar, resources: resourcesFromUsernameLoader(injected.UsernameLoader)},
-		{name: constants.GitSyncResourcesEnvVar, resources: resourcesFromGitSync(injected.GitSync)},
-		{name: constants.S3FileSystemResourcesEnvVar, resources: resourcesFromS3FileSystem(injected.S3FileSystem)},
+		{name: OAuth2ProxyResourcesEnvVar, resources: resourcesFromOAuth2Proxy(injected.OAuth2Proxy)},
+		{name: UsernameLoaderResourcesEnvVar, resources: resourcesFromUsernameLoader(injected.UsernameLoader)},
+		{name: GitSyncResourcesEnvVar, resources: resourcesFromGitSync(injected.GitSync)},
+		{name: S3FileSystemResourcesEnvVar, resources: resourcesFromS3FileSystem(injected.S3FileSystem)},
 	}
 
 	for _, configuration := range configurations {

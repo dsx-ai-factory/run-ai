@@ -11,8 +11,6 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
-
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -62,7 +60,7 @@ func (s *encryptionKeySecretResource) OperandName() string {
 // It creates a new secret if it doesn't exist, or returns the existing secret if it does
 func (s *encryptionKeySecretResource) Object(ctx context.Context) (client.Object, error) {
 	var (
-		name      = constants.RunaiAdsSecretName
+		name      = RunaiAdsSecretName
 		namespace = s.runaiConfig.Namespace
 	)
 
@@ -82,7 +80,7 @@ func (s *encryptionKeySecretResource) Object(ctx context.Context) (client.Object
 	// payload in the runai namespace undecryptable and break every workload that consumes
 	// them. Rotation requires an operator-driven re-encryption of existing payloads and is
 	// out of scope for this operand.
-	if err == nil && len(secret.Data[constants.RunaiAdsEncryptionKeyName]) == aesKeySize {
+	if err == nil && len(secret.Data[RunaiAdsEncryptionKeyName]) == aesKeySize {
 		return secret, nil
 	}
 
@@ -111,7 +109,7 @@ func (s *encryptionKeySecretResource) Object(ctx context.Context) (client.Object
 	secret.ObjectMeta.Namespace = namespace
 	secret.Type = corev1.SecretTypeOpaque
 	secret.StringData = map[string]string{
-		constants.RunaiAdsEncryptionKeyName: keyStr,
+		RunaiAdsEncryptionKeyName: keyStr,
 	}
 
 	return secret, nil

@@ -15,8 +15,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	anyworkloadcontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/anyworkload-controller"
@@ -126,7 +124,7 @@ func TestBuildEnvVarsIncludesOAuth2ProxyTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildEnvVars() error = %v", err)
 	}
-	value, found := envValue(envVars, oauth2proxy.TemplatesEnabledEnvVar)
+	value, found := envValue(envVars, TemplatesEnabledEnvVar)
 	if !found || value != "true" {
 		t.Fatalf("template enabled env = %q (present=%v), want true", value, found)
 	}
@@ -231,10 +229,10 @@ func TestBuildEnvVarsIncludesWorkloadInjectedContainerResources(t *testing.T) {
 		t.Fatalf("buildEnvVars() error = %v", err)
 	}
 
-	assertJSONEnvValue(t, envVars, constants.OAuth2ProxyResourcesEnvVar, `{"requests":{"cpu":"100m"},"limits":{"memory":"128Mi"}}`)
-	assertJSONEnvValue(t, envVars, constants.UsernameLoaderResourcesEnvVar, `{}`)
-	assertJSONEnvValue(t, envVars, constants.GitSyncResourcesEnvVar, `{}`)
-	assertJSONEnvValue(t, envVars, constants.S3FileSystemResourcesEnvVar, `{}`)
+	assertJSONEnvValue(t, envVars, OAuth2ProxyResourcesEnvVar, `{"requests":{"cpu":"100m"},"limits":{"memory":"128Mi"}}`)
+	assertJSONEnvValue(t, envVars, UsernameLoaderResourcesEnvVar, `{}`)
+	assertJSONEnvValue(t, envVars, GitSyncResourcesEnvVar, `{}`)
+	assertJSONEnvValue(t, envVars, S3FileSystemResourcesEnvVar, `{}`)
 }
 
 func TestBuildEnvVarsOmitsUnconfiguredWorkloadInjectedContainerResources(t *testing.T) {
@@ -248,10 +246,10 @@ func TestBuildEnvVarsOmitsUnconfiguredWorkloadInjectedContainerResources(t *test
 	}
 
 	for _, name := range []string{
-		constants.OAuth2ProxyResourcesEnvVar,
-		constants.UsernameLoaderResourcesEnvVar,
-		constants.GitSyncResourcesEnvVar,
-		constants.S3FileSystemResourcesEnvVar,
+		OAuth2ProxyResourcesEnvVar,
+		UsernameLoaderResourcesEnvVar,
+		GitSyncResourcesEnvVar,
+		S3FileSystemResourcesEnvVar,
 	} {
 		if value, found := envValue(envVars, name); found {
 			t.Fatalf("env var %s unexpectedly configured with %q", name, value)
@@ -423,10 +421,10 @@ func runaiPublicConfigMap(t *testing.T, public runaiv1.RunaiPublic) *corev1.Conf
 	}
 	return &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      constants.RunaiPublicConfigMapName,
-			Namespace: constants.NamespaceRunAi,
+			Name:      RunaiPublicConfigMapName,
+			Namespace: NamespaceRunAi,
 		},
-		Data: map[string]string{constants.RunaiPublicConfigMapName: string(raw)},
+		Data: map[string]string{RunaiPublicConfigMapName: string(raw)},
 	}
 }
 

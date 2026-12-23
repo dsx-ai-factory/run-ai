@@ -20,7 +20,6 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
@@ -71,14 +70,14 @@ func KRMConfigForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 
 func convertKRMGlobal(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.GlobalConfig {
 	globalConfig := &kaiv1alpha1.GlobalConfig{
-		SchedulerName:                 ptr.To(clustercommonconstants.RunaiScheduler),
-		QueueLabelKey:                 ptr.To(clustercommonconstants.RunaiQueueLabel),
-		NodePoolLabelKey:              ptr.To(clustercommonconstants.NodePoolNameLabel),
+		SchedulerName:                 ptr.To(RunaiScheduler),
+		QueueLabelKey:                 ptr.To(RunaiQueueLabel),
+		NodePoolLabelKey:              ptr.To(NodePoolNameLabel),
 		DefaultNodePoolName:           ptr.To(runv1alpha1.DefaultNodePoolName),
-		FinalizerDomain:               ptr.To(clustercommonconstants.RunaiOrgDomain),
-		NamespaceProjectLabelKey:      ptr.To(clustercommonconstants.RunaiQueueLabel),
-		ProjectLabelKey:               ptr.To(clustercommonconstants.RunaiProjectLabel),
-		EnforceSchedulerAnnotationKey: ptr.To(clustercommonconstants.EnforceSchedulerAnnotationName),
+		FinalizerDomain:               ptr.To(RunaiOrgDomain),
+		NamespaceProjectLabelKey:      ptr.To(RunaiQueueLabel),
+		ProjectLabelKey:               ptr.To(RunaiProjectLabel),
+		EnforceSchedulerAnnotationKey: ptr.To(EnforceSchedulerAnnotationName),
 
 		ReplicaCount:                      runaiConfig.Spec.Global.ReplicaCount,
 		ImagePullSecrets:                  runaiConfig.Spec.Internal.Global.AdditionalImagePullSecrets,

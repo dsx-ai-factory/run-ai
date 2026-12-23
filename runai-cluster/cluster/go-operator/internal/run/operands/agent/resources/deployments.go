@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/secrets"
@@ -207,11 +206,11 @@ func handleEnvVars(runaiConfig *runaiv1.RunaiConfig) []v1.EnvVar {
 			Value: strconv.FormatBool(*runaiConfig.Spec.Global.ControlPlanePoliciesEnabled),
 		},
 		{
-			Name: constants.RunaiAdsEncryptionKeyEnvVar,
+			Name: RunaiAdsEncryptionKeyEnvVar,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
-					LocalObjectReference: v1.LocalObjectReference{Name: constants.RunaiAdsSecretName},
-					Key:                  constants.RunaiAdsEncryptionKeyName,
+					LocalObjectReference: v1.LocalObjectReference{Name: RunaiAdsSecretName},
+					Key:                  RunaiAdsEncryptionKeyName,
 				},
 			},
 		},

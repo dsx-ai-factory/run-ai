@@ -11,7 +11,6 @@ import (
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
@@ -30,9 +29,9 @@ func convertKAIGlobal(runaiConfig *runaiv1.RunaiConfig, gpuSharingMode kaicommon
 		SecurityContext:                   (*v1.SecurityContext)(runaiConfig.Spec.Global.SecurityContext),
 		ImagePullSecrets:                  imagePullSecrets,
 		ReplicaCount:                      runaiConfig.Spec.Global.ReplicaCount,
-		SchedulerName:                     ptr.To(clustercommonconstants.RunaiScheduler),
-		QueueLabelKey:                     ptr.To(clustercommonconstants.RunaiQueueLabel),
-		NodePoolLabelKey:                  ptr.To(clustercommonconstants.NodePoolNameLabel),
+		SchedulerName:                     ptr.To(RunaiScheduler),
+		QueueLabelKey:                     ptr.To(RunaiQueueLabel),
+		NodePoolLabelKey:                  ptr.To(NodePoolNameLabel),
 		RequireDefaultPodAntiAffinityTerm: ptr.To(runaiConfig.Spec.Global.RequireDefaultPodAntiAffinity),
 		VPA:                               convertVPA(runaiConfig.Spec.Global.VPA),
 		FIPSOnly:                          ptr.To(runaiConfig.Spec.Internal.Global.FipsMode == "only"),

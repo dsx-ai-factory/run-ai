@@ -12,8 +12,6 @@ import (
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	pod_grouper "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/pod-grouper"
-
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
 func convertPodGrouperConfig(runaiConfig *runaiv1.RunaiConfig) *kaipodgrouper.PodGrouper {
@@ -39,8 +37,8 @@ func convertPodGrouperArgs(podGrouperConfig *pod_grouper.PodGrouper) *kaipodgrou
 	}
 	return &kaipodgrouper.Args{
 		GangScheduleKnative:                 gangScheduleKnative,
-		DefaultPrioritiesConfigMapName:      ptr.To(constants.WorkloadsConfigMapName),
-		DefaultPrioritiesConfigMapNamespace: ptr.To(constants.WorkloadsConfigMapNamespace),
+		DefaultPrioritiesConfigMapName:      ptr.To(WorkloadsConfigMapName),
+		DefaultPrioritiesConfigMapNamespace: ptr.To(WorkloadsConfigMapNamespace),
 	}
 }
 

@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/admissionpolicy"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
@@ -70,7 +69,7 @@ func AssetIdentityAdmissionPolicyDefinitions(runaiConfig *runv1.RunaiConfig) []a
 					PolicyName: asset.name, ValidationActions: []admissionv1.ValidationAction{admissionv1.Deny},
 					MatchResources: &admissionv1.MatchResources{
 						ObjectSelector: &metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{{
-							Key: constants.RunaiAssetLabel, Operator: metav1.LabelSelectorOpExists,
+							Key: RunaiAssetLabel, Operator: metav1.LabelSelectorOpExists,
 						}}},
 					},
 				},

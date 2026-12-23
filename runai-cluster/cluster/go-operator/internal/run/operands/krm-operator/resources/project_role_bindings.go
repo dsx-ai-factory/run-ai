@@ -9,7 +9,6 @@ import (
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"k8s.io/utils/ptr"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
@@ -72,7 +71,7 @@ func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess 
 
 	if grantArgoAccess {
 		bindings = append(bindings, kaiv1alpha1.ProjectRoleBinding{
-			Name:                      constants.ArgoWorkflowRole,
+			Name:                      ArgoWorkflowRole,
 			ServiceAccountName:        "default",
 			BindProjectServiceAccount: ptr.To(true),
 		})

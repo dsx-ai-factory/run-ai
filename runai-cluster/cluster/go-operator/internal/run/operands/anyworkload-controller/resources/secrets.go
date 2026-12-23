@@ -11,7 +11,6 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	v1 "k8s.io/api/core/v1"
@@ -21,14 +20,14 @@ import (
 )
 
 const (
-	workloadsAuthSecretName = constants.WorkloadAuthSecretName
+	workloadsAuthSecretName = WorkloadAuthSecretName
 	clusterRedisSecretName  = "cluster-redis"
 
 	oAuthClientIDKey          = "OAUTH2_PROXY_CLIENT_ID"
-	oAuthClientSecretKey      = constants.WorkloadAuthClientSecretKey
-	oAuthProxyCookieSecretKey = constants.WorkloadAuthCookieSecretKey
+	oAuthClientSecretKey      = WorkloadAuthClientSecretKey
+	oAuthProxyCookieSecretKey = WorkloadAuthCookieSecretKey
 
-	oAuthProxyRedisPasswordKey = constants.WorkloadAuthRedisPasswordKey
+	oAuthProxyRedisPasswordKey = WorkloadAuthRedisPasswordKey
 	argoSetupSecretName        = "runai-argo-setup-signing" // #nosec G101 -- Kubernetes object name. The signing key is generated at runtime.
 	argoSetupSecretKey         = "key"
 )
@@ -115,8 +114,8 @@ func (s *SecretResource) Object(ctx context.Context) (client.Object, error) {
 	if secret.Labels == nil {
 		secret.Labels = map[string]string{}
 	}
-	secret.Labels[constants.LabelName] = secretName
-	secret.Labels[constants.ClusterWideResourceLabel] = "true"
+	secret.Labels[LabelName] = secretName
+	secret.Labels[ClusterWideResourceLabel] = "true"
 
 	cookieSecret := ""
 	if secret.Data != nil {

@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runaiinternal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 	corev1 "k8s.io/api/core/v1"
@@ -61,10 +60,10 @@ func objectToSecret(t *testing.T, obj client.Object) *corev1.Secret {
 // after Kubernetes merges StringData into Data on write. The fake client does
 // not run that merge for us, so we do it ourselves.
 func materializedKey(secret *corev1.Secret) []byte {
-	if b, ok := secret.Data[constants.RunaiAdsEncryptionKeyName]; ok && len(b) > 0 {
+	if b, ok := secret.Data[RunaiAdsEncryptionKeyName]; ok && len(b) > 0 {
 		return b
 	}
-	if s, ok := secret.StringData[constants.RunaiAdsEncryptionKeyName]; ok {
+	if s, ok := secret.StringData[RunaiAdsEncryptionKeyName]; ok {
 		return []byte(s)
 	}
 	return nil
@@ -136,11 +135,11 @@ func TestObject_PreservesExistingKey(t *testing.T) {
 	}
 	existing := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      constants.RunaiAdsSecretName,
+			Name:      RunaiAdsSecretName,
 			Namespace: testNamespace,
 		},
 		Data: map[string][]byte{
-			constants.RunaiAdsEncryptionKeyName: existingKey,
+			RunaiAdsEncryptionKeyName: existingKey,
 		},
 	}
 
