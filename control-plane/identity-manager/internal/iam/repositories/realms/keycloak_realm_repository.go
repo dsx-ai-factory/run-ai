@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam/errors"
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam/runaicloak"
@@ -246,10 +247,9 @@ func (k *KeycloakRealmRepository) updateRealmUserProfileMetadata(ctx context.Con
 		return err
 	}
 	if userProfileMetadata != nil {
-		upAttributesCopy := userProfileMetadata.Attributes
-		upAttributesCopy = enrichUserProfileAttributes(upAttributesCopy)
-		if len(userProfileMetadata.Attributes) < len(upAttributesCopy) {
-			userProfileMetadata.Attributes = upAttributesCopy
+		enrichedAttributes, changed := enrichUserProfileAttributes(userProfileMetadata.Attributes)
+		if changed {
+			userProfileMetadata.Attributes = enrichedAttributes
 			err := helpers.UpdateUserProfileMetadata(ctx, realmName, accessToken, authURL, *userProfileMetadata)
 			if err != nil {
 				return err
@@ -298,34 +298,35 @@ func (k *KeycloakRealmRepository) SetRealmEmailScopeOptional(ctx context.Context
 	return nil
 }
 
-func enrichUserProfileAttributes(userProfileAttributes []models.UserProfileAttributeMetadata) []models.UserProfileAttributeMetadata {
-	existingAttributesMap := getAttributeNameMap(userProfileAttributes)
+func enrichUserProfileAttributes(userProfileAttributes []models.UserProfileAttributeMetadata) ([]models.UserProfileAttributeMetadata, bool) {
+	existingAttributeIndexes := getAttributeIndexMap(userProfileAttributes)
 	customAttributes := getCustomAttributes()
+	changed := false
 	for _, customAttribute := range customAttributes {
-		if shouldAddCustomAttribute(customAttribute, existingAttributesMap) {
-			userProfileAttributes = append(userProfileAttributes, customAttribute)
+		if customAttribute.Name == nil {
+			continue
 		}
+		if idx, exists := existingAttributeIndexes[*customAttribute.Name]; exists {
+			if !reflect.DeepEqual(userProfileAttributes[idx].Permissions, customAttribute.Permissions) {
+				userProfileAttributes[idx].Permissions = customAttribute.Permissions
+				changed = true
+			}
+			continue
+		}
+		userProfileAttributes = append(userProfileAttributes, customAttribute)
+		changed = true
 	}
-	return userProfileAttributes
+	return userProfileAttributes, changed
 }
 
-func getAttributeNameMap(userProfileAttributes []models.UserProfileAttributeMetadata) map[string]struct{} {
-	attributeNames := map[string]struct{}{}
-	for _, attribute := range userProfileAttributes {
+func getAttributeIndexMap(userProfileAttributes []models.UserProfileAttributeMetadata) map[string]int {
+	attributeIndexes := map[string]int{}
+	for i, attribute := range userProfileAttributes {
 		if attribute.Name != nil {
-			attributeNames[*attribute.Name] = struct{}{}
+			attributeIndexes[*attribute.Name] = i
 		}
 	}
-	return attributeNames
-}
-
-func isAttributeAlreadyExists(attName string, attributeNamesMap map[string]struct{}) bool {
-	_, exists := attributeNamesMap[attName]
-	return exists
-}
-
-func shouldAddCustomAttribute(customAttribute models.UserProfileAttributeMetadata, existingAttributesMap map[string]struct{}) bool {
-	return customAttribute.Name != nil && !isAttributeAlreadyExists(*customAttribute.Name, existingAttributesMap)
+	return attributeIndexes
 }
 
 func getCustomAttributes() []models.UserProfileAttributeMetadata {
@@ -400,7 +401,7 @@ func getUserProfileAttributePermission() models.UserProfileAttributePermissions 
 			"admin", "user",
 		},
 		Edit: []string{
-			"admin", "user",
+			"admin",
 		},
 	}
 }
