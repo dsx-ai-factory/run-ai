@@ -9,7 +9,7 @@ import (
 	"context"
 	"log"
 
-	kaiv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kaiv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"

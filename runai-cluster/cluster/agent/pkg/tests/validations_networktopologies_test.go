@@ -10,7 +10,7 @@ import (
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/adapters"
-	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	kaiv1alpha1 "github.com/kai-scheduler/api/kai/v1alpha1"
 	. "github.com/onsi/gomega"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
