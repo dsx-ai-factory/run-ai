@@ -139,7 +139,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 }
             });
 
-            test('Read live workflow, group and task progress through the API', async () => {
+            test('Read live workflow, group and task progress through the API (T6741001)', async () => {
                 let wfId = '';
 
                 await test.step('Submit 2-stage workflow with sleep in stage 1', async () => {
@@ -188,7 +188,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Read a multi-page progress response without losing entries', async () => {
+            test('Read a multi-page progress response without losing entries (T6741020)', async () => {
                 await test.step('Fetch /progress with limit=3 and verify union matches limit=200', async () => {
                     const { body: full } = await workflowUtils.getWorkflowProgress(
                         sharedFourStageWf.workloadId,
@@ -203,7 +203,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('List and filter workflows and one workload per task attempt', async () => {
+            test('List and filter workflows and one workload per task attempt (T6741002)', async () => {
                 await test.step('Filter /api/v1/workloads by type=Workflow and type=Task', async () => {
                     const wfList = await workflowUtils.listWorkloads(
                         ['type==Workflow', `projectId==${project.id}`],
@@ -219,7 +219,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Read separate task-attempt logs after success and failure', async () => {
+            test('Read separate task-attempt logs after success and failure (T6741003)', async () => {
                 await test.step('Verify separate logs are readable for each task attempt pod', async () => {
                     const entries = await workflowUtils.getAllWorkflowProgressEntries(
                         sharedRetryWf.workloadId

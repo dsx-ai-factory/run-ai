@@ -88,7 +88,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 }
             });
 
-            test('Delete a workflow and clean up its generated resources', async () => {
+            test('Delete a workflow and clean up its generated resources (T6741000)', async () => {
                 let doneWf: Workflow;
                 let runWf: Workflow;
                 let ctrlWf: Workflow;
@@ -137,13 +137,20 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     untrack(runWf.workloadId);
                 });
 
-                await test.step('Verify unrelated control workflow remains running', async () => {
+                await test.step('Verify deleted workflows left active list and unrelated workflow remains running', async () => {
+                    const activeList = await workflowUtils.listWorkloads([
+                        'type==Workflow',
+                        `projectId==${project.id}`
+                    ]);
+                    expect(
+                        activeList.some((w) => w.id === doneWf.workloadId || w.id === runWf.workloadId)
+                    ).toBe(false);
                     const ctrlPods = await workflowUtils.listWorkflowPods(projectNs, ctrlWf.name);
                     expect(ctrlPods.length).toBeGreaterThan(0);
                 });
             });
 
-            test('Report representative submission and dependency validation errors before execution', async () => {
+            test('Report representative submission and dependency validation errors before execution (T6741019)', async () => {
                 const invalidCases: Array<{ label: string; spec: WorkflowSpecSpec }> = [
                     {
                         label: 'dependency cycle',
@@ -239,11 +246,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                             })
                         );
                         expect(status).toBe(StatusCodes.BAD_REQUEST);
+                        const pods = await workflowUtils.listWorkflowPods(projectNs, wfName);
+                        expect(pods).toHaveLength(0);
                     });
                 }
             });
 
-            test('Keep an independent branch running after an upstream task fails', async () => {
+            test('Keep an independent branch running after an upstream task fails (T6740990)', async () => {
                 let wfId = '';
 
                 await test.step('Submit branching workflow with one failing branch and one healthy branch', async () => {
@@ -288,7 +297,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Run multi-branch fan-out and 8-way join DAG with mixed CPU and GPU groups', async () => {
+            test('Run multi-branch fan-out and 8-way join DAG with mixed CPU and GPU groups (T6741010)', async () => {
                 const branches = Array.from({ length: 8 }, (_, i) => `b${i + 1}`);
                 let wfId = '';
 
@@ -332,7 +341,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Enforce gang scheduling and native peer communication for a multi-task group', async () => {
+            test('Enforce gang scheduling and native peer communication for a multi-task group (T6740991)', async () => {
                 let wfId = '';
 
                 await test.step('Submit 3-task GPU gang group with peer HTTP checks', async () => {
@@ -379,7 +388,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     const entries = await workflowUtils.waitForWorkflowProgress(
                         wfId,
                         (list) =>
-                            ['gang(1).lead', 'gang(1).worker-a', 'gang(1).worker-b'].every(
+                            ['g1(1).lead', 'g1(1).worker-a', 'g1(1).worker-b'].every(
                                 (p) =>
                                     list.find((e) => e.path === p)?.status ===
                                     WorkflowProgressEntryStatus.Completed
@@ -387,7 +396,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         'Wait for all 3 gang tasks (lead, worker-a, worker-b) to complete in /progress',
                         60
                     );
-                    for (const p of ['gang(1).lead', 'gang(1).worker-a', 'gang(1).worker-b']) {
+                    for (const p of ['g1(1).lead', 'g1(1).worker-a', 'g1(1).worker-b']) {
                         expect(entries.find((e) => e.path === p)?.status).toBe(
                             WorkflowProgressEntryStatus.Completed
                         );
@@ -395,7 +404,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Wait for all tasks when a group has no lead', async () => {
+            test('Wait for all tasks when a group has no lead (T6740995)', async () => {
                 let wfId = '';
 
                 await test.step('Submit no-lead group where worker-a fails early and worker-b runs longer', async () => {

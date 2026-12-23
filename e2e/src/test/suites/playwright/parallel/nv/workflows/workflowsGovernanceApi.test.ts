@@ -26,6 +26,7 @@ import { Project } from '../../../../../../modules/api/apis/orgUnitApi';
 import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { PhaseReason } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phaseReason';
 import {
+    ImagePullPolicy,
     Workflow,
     WorkflowProgressEntryType,
     WorkflowSpecSpec
@@ -125,7 +126,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 }
             });
 
-            test('Interpret configured exit codes as success, failure, or retry and honor retry limits', async () => {
+            test('Interpret configured exit codes as success, failure, or retry and honor retry limits (T6740996)', async () => {
                 let wfOk: Workflow;
                 let wfFail: Workflow;
                 let wfRetry: Workflow;
@@ -207,10 +208,17 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     expect(attempts).toHaveLength(3);
                     expect(attempts[0].exitCode).toBe(7);
                     expect(attempts[1].exitCode).toBe(7);
+
+                    const failEntries = await workflowUtils.getAllWorkflowProgressEntries(wfFail.workloadId);
+                    expect(
+                        failEntries.filter(
+                            (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't1'
+                        )
+                    ).toHaveLength(1);
                 });
             });
 
-            test('Use registry, storage and generic Secret references without exposing values', async () => {
+            test('Use registry, storage and generic Secret references without exposing values (T6741004)', async () => {
                 const secretName = objectGenerator.generateNameByPrefix('wf-sec');
                 const pullSecretAssetName = objectGenerator.generateNameByPrefix('wf-reg');
                 let pullSecretName = '';
@@ -247,6 +255,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                                         'secret-task',
                                         'test -n "$SECRET_ENV" && test -f /mnt/sec/token',
                                         {
+                                            imagePullPolicy: ImagePullPolicy.IfNotPresent,
                                             imagePullSecrets: [{ name: pullSecretName }],
                                             environmentVariables: [
                                                 {
@@ -275,13 +284,15 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     const { body: fetched } = await workflowUtils.getWorkflow(wf.workloadId);
                     expect(JSON.stringify(fetched)).not.toContain('super-secret-val');
                     const pods = await workflowUtils.listWorkflowPods(projectNs, wf.name);
+                    expect(JSON.stringify(pods)).not.toContain('super-secret-val');
+                    expect(JSON.stringify(pods)).not.toContain('reg-secret-password');
                     expect(pods[0]?.spec?.imagePullSecrets?.some((s) => s.name === pullSecretName)).toBe(
                         true
                     );
                 });
             });
 
-            test('Select different node pools for different groups', async () => {
+            test('Select different node pools for different groups (T6741018)', async () => {
                 const labelKey = objectGenerator.generateNameByPrefix('wf-np-key');
                 const labelValue = 'pool-b';
                 let poolBName = '';
@@ -355,7 +366,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Honor per-task CPU options, metadata, environment and mounted volumes', async () => {
+            test('Honor per-task CPU options, metadata, environment and mounted volumes (T6741015)', async () => {
                 let cmName = '';
                 const secretName = objectGenerator.generateNameByPrefix('wf-sec');
                 let wfId = '';
@@ -410,14 +421,26 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     wfId = track(wf.workloadId);
                 });
 
-                await test.step('Verify completion and confirm Secret plaintext is not exposed in API response', async () => {
+                await test.step('Verify completion, pod metadata isolation, and Secret non-exposure', async () => {
                     await workflowUtils.waitForWorkflowPhase(wfId, [Phase.Completed], PHASE_TIMEOUT_SEC);
                     const { body: fetched } = await workflowUtils.getWorkflow(wfId);
                     expect(JSON.stringify(fetched)).not.toContain('super-secret-val');
+
+                    const pods = await workflowUtils.listWorkflowPods(projectNs, fetched.name);
+                    const cfgPod = pods.find(
+                        (p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'configured'
+                    );
+                    const sibPod = pods.find(
+                        (p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'sibling'
+                    );
+                    expect(cfgPod?.metadata?.labels?.['qa-task']).toBe('configured');
+                    expect(cfgPod?.metadata?.annotations?.['qa-note']).toBe('yes');
+                    expect(sibPod?.metadata?.labels?.['qa-task']).toBeUndefined();
+                    expect(sibPod?.metadata?.annotations?.['qa-note']).toBeUndefined();
                 });
             });
 
-            test('Apply project quota and resource accounting to workflow tasks', async () => {
+            test('Apply project quota and resource accounting to workflow tasks (T6741005)', async () => {
                 let quotaProject: Project;
                 let wf1Id = '';
                 let wf2Id = '';
@@ -478,7 +501,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Enforce workflow permissions for Viewer role', async () => {
+            test('Enforce workflow permissions for Viewer role (T6741006)', async () => {
                 const viewerToken = flowRootState.users.viewer.accessToken;
                 let wfId = '';
 
@@ -523,7 +546,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
             });
 
-            test('Run allowed privileged and host-network workflow tasks', async () => {
+            test('Run allowed privileged and host-network workflow tasks (T6741009)', async () => {
                 let wf: Workflow;
 
                 await test.step('Submit workflow with privileged/hostNetwork/hostIpc task and normal sibling', async () => {
