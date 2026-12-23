@@ -11,7 +11,7 @@
     }"
     :title="editorTitle"
     :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}: ${shownValue}` : undefined"
-    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}${wizardQuota ? ' wizard-quota' : ''}`"
+    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
@@ -59,7 +59,7 @@
           @input.capture="updateNativeValidity"
           min="0"
           dense
-          :hide-bottom-space="wizardQuota"
+          :hide-bottom-space="kind === EResourceEditorKind.Quota"
           :aria-label="editorTitle"
           :max="kind === EResourceEditorKind.Weight ? 20 : undefined"
           :step="kind === EResourceEditorKind.Weight ? 1 : 'any'"
@@ -79,7 +79,6 @@
       <p
         v-if="kind === EResourceEditorKind.Quota && !loading && !validation.errors.length && !validation.warnings.length"
         class="quota-hint"
-        :class="{ 'quota-hint--wizard': nodePoolWizard }"
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
@@ -368,9 +367,8 @@ p {
   margin: 12px 0 0;
 }
 
-.quota-hint--wizard {
+.quota-hint {
   min-height: 68px;
-  margin-top: 7px;
   color: var(--text-hint);
 }
 </style>
@@ -429,7 +427,10 @@ p {
 .scheduling-resource-popup .q-field__control {
   height: 38px;
 }
-.scheduling-resource-popup.wizard-quota {
+.scheduling-resource-popup--quota {
+  p {
+    margin-top: 7px;
+  }
   .resource-editor-title {
     display: flex;
     line-height: 17px;

@@ -277,6 +277,7 @@ describe("department resource editor", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
+    expect(wrapper.getComponent(QInput).props("hideBottomSpace")).toBe(true);
     expect(wrapper.get(".quota-hint").text()).toContain("From 10");
     wrapper.unmount();
   });
