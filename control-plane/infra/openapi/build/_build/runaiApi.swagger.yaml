@@ -15239,6 +15239,8 @@ components:
           $ref: '#/components/schemas/NodePoolSetting'
     NodePoolSettingsKeyEnum:
       type: string
+      deprecated: true
+      description: Both tenant settings are deprecated in 3.1 and remain available for backward compatibility. Use schedulingCapabilities.adjustableWeights instead of projectManualOverQuota and schedulingCapabilities.cpuQuota instead of cpuResourcesQuota on each node pool.
       enum:
         - projectManualOverQuota
         - cpuResourcesQuota
