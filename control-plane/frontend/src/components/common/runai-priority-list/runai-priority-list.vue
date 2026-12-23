@@ -39,10 +39,6 @@
           class="priority-list-item"
           :class="{ 'priority-list-item--active': item === modelValue }"
           :aid="`${aid}-item-${item}`"
-          @mouseenter="showTitleTooltipIfTruncated($event, item)"
-          @focusin="showTitleTooltipIfTruncated($event, item)"
-          @mouseleave="hoveredTruncatedItem = null"
-          @focusout="hoveredTruncatedItem = null"
         >
           <!-- aria-disabled instead of disabled keeps the item hoverable and focusable, so its tooltip can explain why. -->
           <button
@@ -53,6 +49,8 @@
             :aria-current="item === modelValue ? 'true' : undefined"
             :aria-disabled="isItemDisabled(item) ? 'true' : undefined"
             :aria-describedby="itemDescribedBy(item)"
+            @focus="showTitleTooltipIfTruncated($event, item)"
+            @blur="hoveredTruncatedItem = null"
             @click="!isItemDisabled(item) && emit('update:model-value', item)"
           >
             <q-tooltip
@@ -66,6 +64,8 @@
             <q-badge class="item-number text-b-body1-bold" :aid="`${aid}-item-number-${item}`">{{ index + 1 }}</q-badge>
             <span
               class="item-title ellipsis-2-lines"
+              @pointerenter="showTitleTooltipIfTruncated($event, item)"
+              @pointerleave="hoveredTruncatedItem = null"
               :class="item === modelValue ? 'text-b-subtitle1' : 'text-b-subtitle2 text-b-sub'"
             >
               {{ item }}
@@ -217,7 +217,8 @@ const announceDraggedItem = (event: DraggableEvent): void => {
 
 const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   if (isItemDisabled(item)) return;
-  const title = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(".item-title");
+  const target = event.currentTarget as HTMLElement;
+  const title = target.matches(".item-title") ? target : target.querySelector<HTMLElement>(".item-title");
   const isTruncated = !!title && title.scrollHeight > title.clientHeight;
   hoveredTruncatedItem.value = isTruncated ? item : null;
 };
