@@ -29,6 +29,7 @@ import (
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	sdkkaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakerunaiclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -815,6 +816,145 @@ var _ = Describe("Parsers", Ordered, func() {
 			parsedNodeInfo = nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
 		})
+
+		DescribeTable("Parse Node To Update Info Request - DRA vs ClusterPolicy NVIDIA component readiness",
+			func(nodeLabels map[string]string, podLabelsList []map[string]string, expectedStatus string, expectedConditions []clustersvcswagger.NodeStatusConditionDetails) {
+				objects := make([]client.Object, 0, len(podLabelsList))
+				for idx, podLabels := range podLabelsList {
+					pod := nvidiaComponentsPod.DeepCopy()
+					pod.Name = fmt.Sprintf("nvidia-pod-%d", idx)
+					pod.UID = types.UID(fmt.Sprintf("nvidia-pod-uid-%d", idx))
+					pod.Labels = podLabels
+					objects = append(objects, pod)
+				}
+
+				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(objects...)
+				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+
+				node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+				for k, v := range nodeLabels {
+					node.Labels[k] = v
+				}
+
+				parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
+				Expect(parsedNodeInfo.Status).To(Equal(expectedStatus))
+				Expect(parsedNodeInfo.Conditions).To(ConsistOf(expectedConditions))
+			},
+			Entry("Ready - DRA node with kubelet-plugin and dcgm-exporter-dra pods",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app": "nvidia-dra-driver-kubelet-plugin"},
+					{"app": "nvidia-dcgm-exporter-dra"},
+				},
+				parsers.ReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{},
+			),
+			Entry("Ready - DRA node with app.kubernetes.io/name dcgm-exporter-dra pod",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app": "nvidia-dra-driver-kubelet-plugin"},
+					{"app.kubernetes.io/name": "dcgm-exporter-dra"},
+				},
+				parsers.ReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{},
+			),
+			Entry("Ready - DRA node with dcgm-exporter-dra deploy label and kubelet-plugin pod",
+				map[string]string{
+					"nvidia.com/gpu.deploy.dra-driver":        "true",
+					"nvidia.com/gpu.deploy.dcgm-exporter-dra": "true",
+				},
+				[]map[string]string{
+					{"app": "nvidia-dra-driver-kubelet-plugin"},
+				},
+				parsers.ReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{},
+			),
+			Entry("Not Ready - DRA node with chart controller pod instead of kubelet-plugin",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app.kubernetes.io/name": "nvidia-dra-driver"},
+					{"app.kubernetes.io/name": "nvidia-dra-driver-gpu"},
+					{"app": "nvidia-dcgm-exporter-dra"},
+				},
+				parsers.NotReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{
+					{
+						Type:    parsers.MissingNvidiaContainerToolkit,
+						Reason:  parsers.MissingNvidiaContainerToolkit,
+						Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+					},
+				},
+			),
+			Entry("Not Ready - DRA node with kubelet-plugin up and dcgm-exporter-dra missing",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app": "nvidia-dra-driver-kubelet-plugin"},
+				},
+				parsers.NotReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{
+					{
+						Type:    parsers.MissingNvidiaDcgmExporter,
+						Reason:  parsers.MissingNvidiaDcgmExporter,
+						Message: utils.Ref("nvidia-dcgm-exporter-dra pod is missing from node"),
+					},
+				},
+			),
+			Entry("Not Ready - DRA node with dcgm-exporter-dra up and kubelet-plugin missing",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app": "nvidia-dcgm-exporter-dra"},
+				},
+				parsers.NotReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{
+					{
+						Type:    parsers.MissingNvidiaContainerToolkit,
+						Reason:  parsers.MissingNvidiaContainerToolkit,
+						Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+					},
+				},
+			),
+			Entry("Not Ready - DRA node with only legacy pods does not mask missing DRA pods",
+				map[string]string{"nvidia.com/gpu.deploy.dra-driver": "true"},
+				[]map[string]string{
+					{"app": "nvidia-container-toolkit"},
+					{"app": "nvidia-dcgm-exporter"},
+				},
+				parsers.NotReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{
+					{
+						Type:    parsers.MissingNvidiaContainerToolkit,
+						Reason:  parsers.MissingNvidiaContainerToolkit,
+						Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+					},
+					{
+						Type:    parsers.MissingNvidiaDcgmExporter,
+						Reason:  parsers.MissingNvidiaDcgmExporter,
+						Message: utils.Ref("nvidia-dcgm-exporter-dra pod is missing from node"),
+					},
+				},
+			),
+			Entry("Not Ready - legacy node with only DRA pods does not mask missing legacy pods",
+				map[string]string{},
+				[]map[string]string{
+					{"app": "nvidia-dra-driver-kubelet-plugin"},
+					{"app": "nvidia-dcgm-exporter-dra"},
+				},
+				parsers.NotReadyPhase,
+				[]clustersvcswagger.NodeStatusConditionDetails{
+					{
+						Type:    parsers.MissingNvidiaContainerToolkit,
+						Reason:  parsers.MissingNvidiaContainerToolkit,
+						Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+					},
+					{
+						Type:    parsers.MissingNvidiaDcgmExporter,
+						Reason:  parsers.MissingNvidiaDcgmExporter,
+						Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+					},
+				},
+			),
+		)
 
 		It("Parse Node To Update Info Request - Not Ready - Missing nvidia components - pod running on a different node", func() {
 			nvidiaComponentsPod.Spec.NodeName = nvidiaComponentsPod.Spec.NodeName + "different-nodeeee"
