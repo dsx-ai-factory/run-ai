@@ -109,6 +109,14 @@ describe("GpuAllocationStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-gpu-allocation"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("pins the department being edited and hides the New department action", async () => {
     await mountStep();
 

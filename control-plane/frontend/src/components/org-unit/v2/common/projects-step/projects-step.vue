@@ -74,7 +74,7 @@
         color="primary"
         label="Save"
         :loading="saving"
-        :disable="!isDirty || !!validationError || loading"
+        :disable="!permissions.edit || !!validationError || loading || showsErrorState"
         @click="saveFromCard"
       />
     </div>

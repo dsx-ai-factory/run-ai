@@ -41,7 +41,7 @@
         color="primary"
         label="Save"
         :loading="saving || resourcesPending"
-        :disable="!isDirty || hasError || resourcesLoadFailed"
+        :disable="hasError || resourcesPending || resourcesLoadFailed"
         @click="saveFromCard"
       />
     </div>

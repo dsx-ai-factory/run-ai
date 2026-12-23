@@ -153,6 +153,14 @@ describe("ProjectsStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-projects"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("loads the department's projects and shows them in the projects table", async () => {
     await mountStep();
 

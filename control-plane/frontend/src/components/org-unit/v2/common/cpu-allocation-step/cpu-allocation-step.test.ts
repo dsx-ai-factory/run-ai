@@ -177,7 +177,7 @@ describe("CpuAllocationStep", () => {
 
     expect(step().isDirty).toBe(false);
     expect(cpuInput().props("modelValue")).toBe(6);
-    expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeUndefined();
   });
 
   it("keeps the edit and shows why when the server rejects it", async () => {
