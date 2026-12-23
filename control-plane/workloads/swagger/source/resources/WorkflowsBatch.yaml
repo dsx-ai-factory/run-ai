@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+post:
+  summary: Workflow batch operations.
+  description: Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+  operationId: batch_workflows
+  x-service: workloads
+  x-test-coverage:
+    - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+  x-authorize:
+    resource-type: workflows
+    action: update
+  tags:
+    - Workflows
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../../../infra/openapi/docs/schemas/workflows/WorkflowBatch.yaml'
+  responses:
+    202:
+      description: Cancellation requests accepted with a result for each workflow.
+      content:
+        application/json:
+          schema:
+            $ref: '../../../../infra/openapi/docs/schemas/batch/BatchResponse.yaml'
+    400:
+      $ref: "../../../../infra/openapi/docs/responses/400BadRequest.yaml"
+    401:
+      $ref: "../../../../infra/openapi/docs/responses/401Unauthorized.yaml"
+    403:
+      $ref: "../../../../infra/openapi/docs/responses/403Forbidden.yaml"
+    404:
+      $ref: "../../../../infra/openapi/docs/responses/404NotFound.yaml"
+    409:
+      $ref: "../../../../infra/openapi/docs/responses/409Conflict.yaml"
+    500:
+      $ref: "../../../../infra/openapi/docs/responses/500InternalServerError.yaml"
+    503:
+      $ref: "../../../../infra/openapi/docs/responses/503ServiceUnavailable.yaml"

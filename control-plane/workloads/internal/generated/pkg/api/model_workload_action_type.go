@@ -33,6 +33,7 @@ const (
 	WORKLOADACTIONTYPE_DELETE  WorkloadActionType = "delete"
 	WORKLOADACTIONTYPE_SUSPEND WorkloadActionType = "suspend"
 	WORKLOADACTIONTYPE_RESUME  WorkloadActionType = "resume"
+	WORKLOADACTIONTYPE_CANCEL  WorkloadActionType = "cancel"
 )
 
 // AllowedWorkloadActionTypeEnumValues is all the allowed values of WorkloadActionType enum
@@ -42,6 +43,7 @@ var AllowedWorkloadActionTypeEnumValues = []WorkloadActionType{
 	"delete",
 	"suspend",
 	"resume",
+	"cancel",
 }
 
 // validWorkloadActionTypeEnumValue provides a map of WorkloadActionTypes for fast verification of use input
@@ -51,6 +53,7 @@ var validWorkloadActionTypeEnumValues = map[WorkloadActionType]struct{}{
 	"delete":  {},
 	"suspend": {},
 	"resume":  {},
+	"cancel":  {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

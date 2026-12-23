@@ -30,6 +30,7 @@ import {
   WorkloadPhaseMap,
   type WorkloadServicePod,
   EWorkloadType,
+  EExternalWorkloadType,
   type IWorkloadSupportedRoutes,
   type IToolItem,
   EWorkloadCategory,
@@ -91,6 +92,10 @@ export const workloadUtil = {
   isRunaiWorkload,
   isWorkloadSubmittedByV2,
   isYamlUpdateCandidate,
+  isWorkflow,
+  isNativeWorkflow,
+  isWorkloadStoppable,
+  isWorkloadResumable,
   getSupportedRoutes,
   _getWorkloadConnectionsForInference,
   _getNimInferenceIcon,
@@ -737,4 +742,29 @@ function flattenWorkloadPhaseIssues(issues: string): Field[] {
   }
 
   return result;
+}
+
+function isWorkflow(workload: Workload): boolean {
+  return workload.type === EExternalWorkloadType.Workflow && workload.kubernetesRef?.group === "argoproj.io";
+}
+
+function isNativeWorkflow(workload: Workload): boolean {
+  return isWorkflow(workload) && workload.additionalFields?.nativeWorkflow === true;
+}
+
+function isWorkloadStoppable(workload: Workload): boolean {
+  if (workload.phase === Phase.Creating) return isNativeWorkflow(workload);
+  const nonStoppablePhases: Phase[] = [
+    Phase.Stopping,
+    Phase.Deleting,
+    Phase.Stopped,
+    Phase.Failed,
+    Phase.Completed,
+    Phase.Terminating,
+  ];
+  return !nonStoppablePhases.includes(workload.phase);
+}
+
+function isWorkloadResumable(workload: Workload): boolean {
+  return workload.phase === Phase.Stopped && !isNativeWorkflow(workload);
 }
