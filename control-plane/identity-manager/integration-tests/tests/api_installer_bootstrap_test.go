@@ -19,17 +19,71 @@ import (
 
 	iamModels "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam/models"
 	realm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/realm/client"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
 func getInstallerClientForCluster(t *testing.T, ctx context.Context, clusterUuid string) *iamModels.Client {
 	t.Helper()
-	clients, err := IamServices.ClientService.GetClients(ctx, BaseRealmName, &iamModels.ClientFilter{
+	clients := installerClientsInRealm(t, ctx, BaseRealmName, clusterUuid)
+	require.Len(t, clients, 1)
+	return &clients[0]
+}
+
+func installerClientsInRealm(t *testing.T, ctx context.Context, realm, clusterUuid string) []iamModels.Client {
+	t.Helper()
+	clients, err := IamServices.ClientService.GetClients(ctx, realm, &iamModels.ClientFilter{
 		ClusterId:  &clusterUuid,
 		ClientType: ptr.To(realm_client.ClientTypeInstaller),
 	})
 	require.NoError(t, err)
-	require.Len(t, clients, 1)
-	return &clients[0]
+	return clients
+}
+
+// newManagementTestContext is a caller in the management tenant, the only kind allowed to mint a
+// bootstrap token for another tenant's cluster.
+func newManagementTestContext() context.Context {
+	return context.WithValue(newTestContext(), runaictx.CfIsManagementTenant, "true")
+}
+
+// createTargetTenantRealm registers a second tenant's realm and returns its realm name and tenant id.
+func createTargetTenantRealm(t *testing.T) (realmName, tenantId string) {
+	t.Helper()
+	name := GenerateRandomString(DefaultRealmPrefix)
+	id := GenerateRandomTenantID()
+	_, _, err := TestStepsClient.CreateRealm(context.Background(), &name, &id)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = TestStepsClient.DeleteRealm(context.Background(), name, true) })
+	return name, id
+}
+
+func TestServiceAccount_MintInstallerBootstrapToken_CrossTenant_ManagementCaller(t *testing.T) {
+	targetRealm, targetTenantId := createTargetTenantRealm(t)
+	ctx := newManagementTestContext()
+	clusterUuid := uuid.New().String()
+
+	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).
+		ClusterId(clusterUuid).TenantId(targetTenantId).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, httpResp.StatusCode)
+	require.NotEmpty(t, resp.Token)
+
+	// The installer client is created in the target tenant's realm, not the caller's own realm.
+	require.Len(t, installerClientsInRealm(t, ctx, targetRealm, clusterUuid), 1)
+	require.Empty(t, installerClientsInRealm(t, ctx, BaseRealmName, clusterUuid))
+}
+
+func TestServiceAccount_MintInstallerBootstrapToken_CrossTenant_NonManagementCaller(t *testing.T) {
+	targetRealm, targetTenantId := createTargetTenantRealm(t)
+	ctx := newTestContext() // not a management-tenant caller
+	clusterUuid := uuid.New().String()
+
+	_, httpResp, err := OpenapiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx).
+		ClusterId(clusterUuid).TenantId(targetTenantId).Execute()
+	require.Error(t, err)
+	require.Equal(t, http.StatusUnauthorized, httpResp.StatusCode)
+
+	// Nothing is created in the target realm when the caller is rejected.
+	require.Empty(t, installerClientsInRealm(t, ctx, targetRealm, clusterUuid))
 }
 
 func TestServiceAccount_MintInstallerBootstrapToken_RotatesSecretEachCall(t *testing.T) {
