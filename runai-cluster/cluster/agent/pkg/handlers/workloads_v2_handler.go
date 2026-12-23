@@ -128,6 +128,17 @@ func (w *WorkloadsV2Handler) Handle() error {
 	} else {
 		syncFailedWorkloads = agentConfig.WorkloadsSyncFailed
 	}
+	if syncFailedWorkloads {
+		// The control plane pages a retry by the reported batch, so a batch of a normal
+		// sync is reported on its own. The response is dropped: the retry returns it again.
+		if syncReport.numWorkloads > 0 {
+			if _, flushErr := w.getBackendWorkloads(w.updateCount, false); flushErr != nil {
+				return flushErr
+			}
+			syncReport.numWorkloads = 0
+		}
+		syncReport.theReport.Updates = nil
+	}
 
 	var prevHighestUpdate int64
 	numWorkers := maxNumWorkloadsV2Workers

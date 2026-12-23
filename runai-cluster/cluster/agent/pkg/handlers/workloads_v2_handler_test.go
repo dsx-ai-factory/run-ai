@@ -111,6 +111,20 @@ var _ = Describe("WorkloadsV2Handler", func() {
 			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
 		})
 
+		It("starts a retry without a batch that was already reported", func() {
+			requestRetry()
+			syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
+				{Id: convutils.Ref("previous"), UpdateCount: convutils.Ref(int64(42))},
+			}
+			server.AppendHandlers(ghttp.CombineHandlers(
+				ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`),
+				ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{}),
+			))
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(1))
+		})
+
 		It("reports the last normal batch separately so older failures are eligible", func() {
 			requestRetry()
 			syncReport.numWorkloads = 1
