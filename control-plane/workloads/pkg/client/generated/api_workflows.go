@@ -123,10 +123,17 @@ type ApiCreateWorkflowRequest struct {
 	ctx                     context.Context
 	ApiService              WorkflowsAPI
 	workflowCreationRequest *WorkflowCreationRequest
+	rawRequestBody          []byte
 }
 
 func (r ApiCreateWorkflowRequest) WorkflowCreationRequest(workflowCreationRequest WorkflowCreationRequest) ApiCreateWorkflowRequest {
 	r.workflowCreationRequest = &workflowCreationRequest
+	return r
+}
+
+// RawRequestBody sets the JSON request body.
+func (r ApiCreateWorkflowRequest) RawRequestBody(body []byte) ApiCreateWorkflowRequest {
+	r.rawRequestBody = body
 	return r
 }
 
@@ -191,6 +198,9 @@ func (a *WorkflowsAPIService) CreateWorkflowExecute(r ApiCreateWorkflowRequest) 
 	}
 	// body params
 	localVarPostBody = r.workflowCreationRequest
+	if r.rawRequestBody != nil {
+		localVarPostBody = r.rawRequestBody
+	}
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return localVarReturnValue, nil, err

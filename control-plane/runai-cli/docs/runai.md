@@ -56,6 +56,7 @@ runai [flags]
 * [runai upgrade](runai_upgrade.md)	 - upgrades the CLI to the latest version
 * [runai version](runai_version.md)	 - show the current version of the CLI
 * [runai whoami](runai_whoami.md)	 - show the current logged in user
+* [runai workflow](runai_workflow.md)	 - workflow management
 * [runai workload](runai_workload.md)	 - workload management
 * [runai workload-type](runai_workload-type.md)	 - workload type management
 * [runai workspace](runai_workspace.md)	 - workspace management
