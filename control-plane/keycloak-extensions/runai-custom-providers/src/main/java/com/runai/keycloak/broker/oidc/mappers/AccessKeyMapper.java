@@ -48,6 +48,7 @@ public class AccessKeyMapper extends AbstractOIDCProtocolMapper
         ));
 
         OIDCAttributeMapperHelper.addTokenClaimNameConfig(configProperties);
+        OIDCAttributeMapperHelper.addJsonTypeConfig(configProperties);
         OIDCAttributeMapperHelper.addIncludeInTokensConfig(configProperties, AccessKeyMapper.class);
     }
 
@@ -121,14 +122,30 @@ public class AccessKeyMapper extends AbstractOIDCProtocolMapper
                 logger.warn("[AccessKeyMapper] No runai.created.by attribute found - cannot determine real user");
             }
 
+            // Keycloak user attributes are always strings, so the claim type comes from the
+            // mapper's jsonType.label config. Without it the values are emitted as-is (strings).
             if (isMultivalued(mappingModel)) {
-                token.getOtherClaims().put(claimName, resultValues);
+                token.getOtherClaims().put(claimName, convertValues(resultValues, mappingModel, claimName));
             } else {
-                token.getOtherClaims().put(claimName, resultValues.isEmpty() ? "" : resultValues.get(0));
+                List<Object> converted = convertValues(resultValues, mappingModel, claimName);
+                token.getOtherClaims().put(claimName, converted.isEmpty() ? "" : converted.get(0));
             }
         } catch (Exception e) {
             logger.error("[AccessKeyMapper] Error in setClaim", e);
         }
+    }
+
+    private static List<Object> convertValues(List<String> values, ProtocolMapperModel mappingModel, String claimName) {
+        List<Object> converted = new ArrayList<>(values.size());
+        for (String value : values) {
+            Object mapped = OIDCAttributeMapperHelper.mapAttributeValue(mappingModel, value);
+            if (mapped == null) {
+                logger.warn("[AccessKeyMapper] Skipping value '{}' of claim '{}': cannot convert to the configured type", value, claimName);
+                continue;
+            }
+            converted.add(mapped);
+        }
+        return converted;
     }
 
     private static boolean isMultivalued(ProtocolMapperModel mappingModel) {

@@ -29,8 +29,9 @@ func buildBaseTokenClaimsConfig(claimName string, idTokenClaim bool) map[string]
 	}
 }
 
-func buildAccessKeyAttributeMapperConfig(claimName, userAttribute, tenantId string, multivalued, intersectionEnabled bool) map[string]string {
+func buildAccessKeyAttributeMapperConfig(claimName, userAttribute, tenantId string, claimType ClaimType, multivalued, intersectionEnabled bool) map[string]string {
 	config := buildBaseTokenClaimsConfig(claimName, true)
+	config["jsonType.label"] = claimType
 	config["groups.user.attribute"] = userAttribute
 	config["multivalued"] = strconv.FormatBool(multivalued)
 	config["groups.intersection.enabled"] = strconv.FormatBool(intersectionEnabled)
@@ -39,5 +40,5 @@ func buildAccessKeyAttributeMapperConfig(claimName, userAttribute, tenantId stri
 }
 
 func buildGroupsMapperConfig(claimName, tenantId string) map[string]string {
-	return buildAccessKeyAttributeMapperConfig(claimName, utils.Groups, tenantId, true, true)
+	return buildAccessKeyAttributeMapperConfig(claimName, utils.Groups, tenantId, StringClaim, true, true)
 }
