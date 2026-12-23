@@ -37,7 +37,9 @@ const (
 	DistributedInferenceWorkloadsSyncCounter = "distributed-inference-workloads-sync-counter"
 
 	WorkloadsV2SyncCounter = "workloads-v2-sync-counter"
-	WorkloadsSyncFailed    = "workloads-sync-failed"
+	// WorkloadsSyncFailed is a one-time request that an operator sets to "true". Nothing sets it on
+	// a restart or an upgrade, so a workload whose sync failed long ago does not start unasked.
+	WorkloadsSyncFailed = "workloads-sync-failed"
 
 	DatasourcesSyncCounter  = "datasources-sync-counter"
 	CredentialsSyncCounter  = "credentials-sync-counter"

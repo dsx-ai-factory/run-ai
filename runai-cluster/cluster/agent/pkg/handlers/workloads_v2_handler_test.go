@@ -143,6 +143,20 @@ var _ = Describe("WorkloadsV2Handler", func() {
 			Expect(agentConfig().Data[configmaps.WorkloadsV2SyncCounter]).To(Equal("42"))
 			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
 		})
+
+		It("writes every report entry before a batch is done", func() {
+			const numWorkloads = 2000
+			updates := &workloadsManagerApi.WorkloadsV2Updates{Workloads: make([]workloadsManagerApi.WorkloadV2Update, numWorkloads)}
+			for idx := range updates.Workloads {
+				updates.Workloads[idx].Id = fmt.Sprintf("workload-%d", idx)
+			}
+			syncReport.theReport.Updates = make([]workloadsManagerApi.ClusterSyncReportUpdate, numWorkloads)
+
+			// The scheme has no Project kind, so every workload fails before it reaches the cluster.
+			Expect(handler.ProcessWorkloadConcurrently(numWorkloads, 1, updates)).To(HaveOccurred())
+
+			Expect(syncReport.theReport.Updates[numWorkloads-1].Id).To(HaveValue(Equal("workload-1999")))
+		})
 	})
 
 	Describe("initialWorkloadsV2SyncCounter", func() {
