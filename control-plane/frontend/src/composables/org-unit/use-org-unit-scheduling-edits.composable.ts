@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util";
 import { computed, nextTick, ref, watch, type Ref } from "vue";
 import {
   createSchedulingDraft,
@@ -43,9 +45,11 @@ export interface IOrgUnitSchedulingEditsOptions {
   // Checks across rows, for constraints a single row's editor can't see.
   validateDraft?: (draft: SchedulingDraft) => string | undefined;
   onSaved: () => void;
+  notifySuccess?: () => boolean;
 }
 
 export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOptions) {
+  const $q = useQuasar();
   const entityName = options.entity === EOrgUnitSchedulingEntity.Project ? "project" : "department";
   const saving = ref(false);
   const saveError = ref("");
@@ -170,6 +174,11 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
         await options.refresh();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
+      if (anySaved && options.notifySuccess?.() !== false) {
+        const label = options.entity === EOrgUnitSchedulingEntity.Project ? "Project" : "Department";
+        const subject = patchRequests.length === 1 ? `${label} ${rowName(patchRequests[0].orgUnitId)}` : `${label}s`;
+        $q.notify(alertUtil.getSuccess(`${subject} saved`, { group: false }));
+      }
     } catch (error) {
       saveError.value = extractErrorMessages(error, "Could not save GPU allocation.").join("; ");
       throw error;

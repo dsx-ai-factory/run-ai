@@ -316,7 +316,9 @@ describe("GpuAllocationStep", () => {
 
     expect(step().isDirty).toBe(true);
     expect(wrapper.get('[role="alert"]').text()).toContain("quota too low");
-    expect(document.querySelector(".q-notification__message")?.textContent).toContain("quota too low");
+    expect(Array.from(document.querySelectorAll(".q-notification__message"), (el) => el.textContent)).toContain(
+      wrapper.get('[role="alert"]').text(),
+    );
   });
 
   it("doesn't count the department twice when the list arrives after its own row", async () => {

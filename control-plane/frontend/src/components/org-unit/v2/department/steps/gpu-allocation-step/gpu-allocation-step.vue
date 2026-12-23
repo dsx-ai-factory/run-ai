@@ -233,6 +233,7 @@ const { draft, saving, isDirty, applyEdit, validationError, message, save, disca
   batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
   validateBeforeSave: validateProjectQuotas,
   onSaved: () => emit("saved"),
+  notifySuccess: () => !props.isOrderDirty,
 });
 
 const stepRef = ref<HTMLElement>();

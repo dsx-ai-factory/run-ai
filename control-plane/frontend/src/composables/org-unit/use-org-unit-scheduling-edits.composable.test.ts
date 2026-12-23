@@ -87,6 +87,14 @@ describe("useOrgUnitSchedulingEdits", () => {
     expect(options.onSaved).toHaveBeenCalledOnce();
   });
 
+  it("leaves confirmation to the form when saving the node pool order too", async () => {
+    const { edits } = setup({ notifySuccess: () => false });
+    edits.applyEdit({ id: "a", quota: 3 });
+    await edits.save();
+    await flushPromises();
+    expect(notifications()).toEqual([]);
+  });
+
   it("reports the save before the refresh settles", async () => {
     let finishRefresh!: () => void;
     const refresh = vi.fn(() => new Promise<void>((resolve) => (finishRefresh = resolve)));
@@ -149,6 +157,8 @@ describe("useOrgUnitSchedulingEdits", () => {
     await flushPromises();
     finish({ failed: [] });
     await Promise.all([first, second]);
+    await flushPromises();
+    expect(notifications()).toEqual(["Department Name a saved"]);
 
     expect(batchPatch).toHaveBeenCalledOnce();
     expect(edits.isDirty.value).toBe(false);
