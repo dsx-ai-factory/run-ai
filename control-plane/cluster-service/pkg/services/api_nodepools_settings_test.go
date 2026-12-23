@@ -146,7 +146,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 
 		It("enabling cpuResourcesQuota sets AllowCpuQuota on tenant nodepools where quota is allowed", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, settings.CPUResourcesQuota{Enabled: true})
-			nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, int32(1), map[string]bool{dao.CpuQuotaSystemSettingFlag: true}).Return(nil).Once()
+			nodepoolDao.On("SetTenantCPUQuota", mock.Anything, int32(1), true).Return(nil).Once()
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,
 				api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
@@ -221,7 +221,7 @@ var _ = Describe("ApiNodepoolsSettings - node pool settings from package", func(
 
 		It("disabling cpuResourcesQuota clears AllowCpuQuota on all tenant nodepools", func() {
 			setNodePoolSettingMock(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA, settings.CPUResourcesQuota{Enabled: false})
-			nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, int32(1), map[string]bool{dao.CpuQuotaSystemSettingFlag: false}).Return(nil).Once()
+			nodepoolDao.On("SetTenantCPUQuota", mock.Anything, int32(1), false).Return(nil).Once()
 			orgClient.On("UpdateOrgUnitSettings", mock.Anything, dao.CpuQuotaSystemSettingFlag, "false").Return(nil).Once()
 
 			resp, err := settingsService.UpdateNodePoolSettingByKey(ctx,

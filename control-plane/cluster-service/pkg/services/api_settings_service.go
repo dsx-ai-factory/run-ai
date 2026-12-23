@@ -214,7 +214,7 @@ func (s *SettingsService) propagateCPUQuota(ctx context.Context, tenantID string
 		return fmt.Errorf("invalid tenant id '%s': %w", tenantID, err)
 	}
 
-	return s.nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, int32(tenantIDInt), map[string]bool{dao.CpuQuotaSystemSettingFlag: enabled})
+	return s.nodepoolDao.SetTenantCPUQuota(ctx, int32(tenantIDInt), enabled)
 }
 
 // propagateWeights keeps the legacy tenant setting working for quota-enabled pools.

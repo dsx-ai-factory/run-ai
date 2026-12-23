@@ -100,5 +100,5 @@ type NodepoolDao interface {
 	SetNodepoolPhase(ctx context.Context, tenantId int32, subjectId string, nodepoolId string, phase api.NodepoolPhase) error
 	DeleteClusterNodepools(ctx context.Context, tenantId int32, subjectId string, clusterId string) error
 	SetPoolWeights(ctx context.Context, tenantID, poolID int32, enabled bool) error
-	UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error
+	SetTenantCPUQuota(ctx context.Context, tenantID int32, enabled bool) error
 }
