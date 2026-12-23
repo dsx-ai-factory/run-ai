@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -19,9 +18,15 @@ import (
 )
 
 const (
+	LabelName           = "run.ai/name"
+	SecretMountDirName  = "/etc/secret/"
+	SecretMountFileName = "secret.json"
+)
+
+const (
 	InstallationConfigurationSecretName = "installation-configuration"
 	SecretName                          = "whisper-%s-secret"
-	deploymentSecretPath                = constants.SecretMountDirName
+	deploymentSecretPath                = SecretMountDirName
 )
 
 func MountToDeployment(ctx context.Context, reader client.Reader, d *appsv1.Deployment) error {
@@ -54,7 +59,7 @@ func MountToDeployment(ctx context.Context, reader client.Reader, d *appsv1.Depl
 			Items: []corev1.KeyToPath{
 				{
 					Key:  d.Name,
-					Path: constants.SecretMountFileName,
+					Path: SecretMountFileName,
 				},
 			},
 		}},
@@ -87,7 +92,7 @@ func GetDeploymentSecret(ctx context.Context, reader client.Reader, name string)
 	if secret.Labels == nil {
 		secret.Labels = make(map[string]string)
 	}
-	secret.Labels[constants.LabelName] = deploymentSecretName
+	secret.Labels[LabelName] = deploymentSecretName
 	return secret, nil
 }
 

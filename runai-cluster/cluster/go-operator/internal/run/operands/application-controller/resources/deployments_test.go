@@ -8,7 +8,6 @@ package resources
 import (
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runutils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/stretchr/testify/require"
 )
@@ -16,16 +15,16 @@ import (
 func TestDeploymentInjectsADSEncryptionKey(t *testing.T) {
 	env := handleEnvVars(runutils.GetDefaultRunaiConfig())
 	for _, variable := range env {
-		if variable.Name != constants.RunaiAdsEncryptionKeyEnvVar {
+		if variable.Name != RunaiAdsEncryptionKeyEnvVar {
 			continue
 		}
 		require.NotNil(t, variable.ValueFrom)
 		require.NotNil(t, variable.ValueFrom.SecretKeyRef)
-		require.Equal(t, constants.RunaiAdsSecretName, variable.ValueFrom.SecretKeyRef.Name)
-		require.Equal(t, constants.RunaiAdsEncryptionKeyName, variable.ValueFrom.SecretKeyRef.Key)
+		require.Equal(t, RunaiAdsSecretName, variable.ValueFrom.SecretKeyRef.Name)
+		require.Equal(t, RunaiAdsEncryptionKeyName, variable.ValueFrom.SecretKeyRef.Key)
 		return
 	}
-	t.Fatalf("%s is not configured", constants.RunaiAdsEncryptionKeyEnvVar)
+	t.Fatalf("%s is not configured", RunaiAdsEncryptionKeyEnvVar)
 }
 
 func TestApplicationAllowedServiceAccounts(t *testing.T) {
