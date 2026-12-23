@@ -11,9 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
-	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -54,46 +52,35 @@ func decodeSpec(yamlData []byte) (json.RawMessage, error) {
 		return nil, err
 	}
 
-	spec, err := jsonCompatibleValue(spec, "spec")
-	if err != nil {
+	if err := validateJSONValue(spec, "spec"); err != nil {
 		return nil, err
 	}
 	return json.Marshal(spec)
 }
 
-// Preserve YAML value types in JSON and reject values that cannot be represented.
-func jsonCompatibleValue(value any, path string) (any, error) {
+func validateJSONValue(value any, path string) error {
 	switch value := value.(type) {
 	case map[string]any:
 		for name, field := range value {
 			if !utf8.ValidString(name) {
-				return nil, fmt.Errorf("invalid UTF-8 in a field name at %q", path)
+				return fmt.Errorf("invalid UTF-8 in a field name at %q", path)
 			}
-			converted, err := jsonCompatibleValue(field, path+"."+name)
-			if err != nil {
-				return nil, err
+			if err := validateJSONValue(field, path+"."+name); err != nil {
+				return err
 			}
-			value[name] = converted
 		}
 	case []any:
 		for index, item := range value {
-			converted, err := jsonCompatibleValue(item, fmt.Sprintf("%s[%d]", path, index))
-			if err != nil {
-				return nil, err
+			if err := validateJSONValue(item, fmt.Sprintf("%s[%d]", path, index)); err != nil {
+				return err
 			}
-			value[index] = converted
-		}
-	case float64:
-		// JSON marshaling otherwise writes an integral float as an integer token.
-		if math.Trunc(value) == value && !math.IsInf(value, 0) {
-			return json.Number(strconv.FormatFloat(value, 'e', -1, 64)), nil
 		}
 	case time.Time:
-		return nil, fmt.Errorf("field %q is a YAML timestamp. Use a quoted string", path)
+		return fmt.Errorf("field %q is a YAML timestamp. Use a quoted string", path)
 	case string:
 		if !utf8.ValidString(value) {
-			return nil, fmt.Errorf("invalid UTF-8 in field %q", path)
+			return fmt.Errorf("invalid UTF-8 in field %q", path)
 		}
 	}
-	return value, nil
+	return nil
 }

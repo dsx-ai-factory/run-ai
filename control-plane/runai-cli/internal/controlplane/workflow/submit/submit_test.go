@@ -49,35 +49,11 @@ func TestDecodeSpecPassesThroughJSON(t *testing.T) {
 	g.Expect(spec).To(gomega.Equal(input))
 }
 
-func TestDecodeSpecPreservesNumericTypes(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		yaml      string
-		isInteger bool
-	}{
-		{name: "integer", yaml: "limit: 2", isInteger: true},
-		{name: "decimal", yaml: "limit: 2.0"},
-		{name: "exponent", yaml: "limit: 2e0"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			g := gomega.NewWithT(t)
-			spec, err := decodeSpec([]byte(tc.yaml))
-			g.Expect(err).NotTo(gomega.HaveOccurred())
-
-			var floatField struct{ Limit float64 }
-			g.Expect(json.Unmarshal(spec, &floatField)).To(gomega.Succeed())
-			g.Expect(floatField.Limit).To(gomega.Equal(2.0))
-
-			var integerField struct{ Limit int32 }
-			err = json.Unmarshal(spec, &integerField)
-			if tc.isInteger {
-				g.Expect(err).NotTo(gomega.HaveOccurred())
-				g.Expect(integerField.Limit).To(gomega.Equal(int32(2)))
-			} else {
-				g.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("int32")))
-			}
-		})
-	}
+func TestDecodeSpecEncodesWholeNumberRetryLimit(t *testing.T) {
+	g := gomega.NewWithT(t)
+	spec, err := decodeSpec([]byte("groups: [{tasks: [{retry: {limit: 2.0}}]}]"))
+	g.Expect(err).NotTo(gomega.HaveOccurred())
+	g.Expect(spec).To(gomega.Equal(json.RawMessage(`{"groups":[{"tasks":[{"retry":{"limit":2}}]}]}`)))
 }
 
 func TestDecodeSpecLeavesSchemaValidationToAPI(t *testing.T) {
