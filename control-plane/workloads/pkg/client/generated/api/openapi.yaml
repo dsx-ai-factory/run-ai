@@ -7684,6 +7684,7 @@ paths:
       summary: Create a workflow.
       tags:
       - Workflows
+      x-runai-raw-request-body: true
       x-service: workloads
       x-test-coverage:
       - control-plane/workloads/pkg/services_crud/workflows_service_test.go
