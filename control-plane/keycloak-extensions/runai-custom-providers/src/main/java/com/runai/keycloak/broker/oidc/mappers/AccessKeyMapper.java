@@ -122,8 +122,6 @@ public class AccessKeyMapper extends AbstractOIDCProtocolMapper
                 logger.warn("[AccessKeyMapper] No runai.created.by attribute found - cannot determine real user");
             }
 
-            // Keycloak user attributes are always strings, so the claim type comes from the
-            // mapper's jsonType.label config. Without it the values are emitted as-is (strings).
             if (isMultivalued(mappingModel)) {
                 token.getOtherClaims().put(claimName, convertValues(resultValues, mappingModel, claimName));
             } else {
