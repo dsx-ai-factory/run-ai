@@ -84,7 +84,7 @@ Class | Method | HTTP request | Description
 *DepartmentsAPI* | [**CountDepartments**](docs/DepartmentsAPI.md#countdepartments) | **Get** /api/v1/org-unit/departments/count | Count departments
 *DepartmentsAPI* | [**CreateDepartment**](docs/DepartmentsAPI.md#createdepartment) | **Post** /api/v1/org-unit/departments | Create department
 *DepartmentsAPI* | [**DeleteDepartment**](docs/DepartmentsAPI.md#deletedepartment) | **Delete** /api/v1/org-unit/departments/{departmentId} | Delete department
-*DepartmentsAPI* | [**DepartmentsResetResources**](docs/DepartmentsAPI.md#departmentsresetresources) | **Post** /api/v1/org-unit/departments/resources/reset | Reset resources of a specific nodepool for all departments in the cluster.
+*DepartmentsAPI* | [**DepartmentsResetResources**](docs/DepartmentsAPI.md#departmentsresetresources) | **Post** /api/v1/org-unit/departments/resources/reset | Reset department resources for selected node pools
 *DepartmentsAPI* | [**GetDepartment**](docs/DepartmentsAPI.md#getdepartment) | **Get** /api/v1/org-unit/departments/{departmentId} | Get department
 *DepartmentsAPI* | [**GetDepartmentAncestors**](docs/DepartmentsAPI.md#getdepartmentancestors) | **Get** /internal/org-unit/departments/{departmentId}/ancestors | Get department ancestors
 *DepartmentsAPI* | [**GetDepartmentMetrics**](docs/DepartmentsAPI.md#getdepartmentmetrics) | **Get** /api/v1/org-unit/departments/{departmentId}/metrics | Get department metrics data.
@@ -136,7 +136,7 @@ Class | Method | HTTP request | Description
 *ProjectsAPI* | [**GetProjectsTelemetry**](docs/ProjectsAPI.md#getprojectstelemetry) | **Get** /api/v1/org-unit/projects/telemetry | Get projects telemetry
 *ProjectsAPI* | [**GetSyncProjects**](docs/ProjectsAPI.md#getsyncprojects) | **Get** /api/v1/org-unit/projects/sync | Get projects for sync
 *ProjectsAPI* | [**PatchProjectResources**](docs/ProjectsAPI.md#patchprojectresources) | **Patch** /api/v1/org-unit/projects/{projectId}/resources | Patch project resources
-*ProjectsAPI* | [**ProjectsResetResources**](docs/ProjectsAPI.md#projectsresetresources) | **Post** /api/v1/org-unit/projects/resources/reset | Reset resources of a specific nodepool for all projects in the cluster.
+*ProjectsAPI* | [**ProjectsResetResources**](docs/ProjectsAPI.md#projectsresetresources) | **Post** /api/v1/org-unit/projects/resources/reset | Reset project resources for selected node pools
 *ProjectsAPI* | [**SumProjectNodePoolResources**](docs/ProjectsAPI.md#sumprojectnodepoolresources) | **Get** /api/v1/org-unit/projects/node-pool-resources/sum | sum projects node pool resources
 *ProjectsAPI* | [**SyncProjects**](docs/ProjectsAPI.md#syncprojects) | **Post** /api/v1/org-unit/projects/sync | Sync cluster projects
 *ProjectsAPI* | [**UpdateProject**](docs/ProjectsAPI.md#updateproject) | **Put** /api/v1/org-unit/projects/{projectId} | Update project

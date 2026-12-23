@@ -78,6 +78,8 @@ github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dennwc/varint v1.0.0 h1:kGNFFSSw8ToIy3obO/kKr8U9GZYUAxQEVuix4zfDWzE=
 github.com/dennwc/varint v1.0.0/go.mod h1:hnItb35rvZvJrbTALZtY/iQfDs48JKRG1RPpgziApxA=
+github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v1.3.2 h1:tD0M9XSwtEWtJ3OnSCPA2kj7bQvN3jqKzzsFy93cdVE=
+github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v1.3.2/go.mod h1:LP/nmAEXthEtoZlrnBfu4aI3LLbMmp2jImBOi8k+AuE=
 github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.0 h1:remMm3uGa2zskL380BDg00dF61ugFMm+co/hoszBdmM=
 github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.0/go.mod h1:MlblK4HvqnOkQs6pU9ANOx9p8inktKSn9XlREuXENU0=
 github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.5 h1:9dgTV+b0OBLp/3sC87gWKwf/Yhj9TpuaKt2bNJV9Rrg=

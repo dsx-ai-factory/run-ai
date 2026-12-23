@@ -170,8 +170,17 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, prof
 			return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
 		}
 	}
-	if group.SynchronizedStart.Get() != nil {
-		return badRequest(location + ": synchronizedStart is not supported yet")
+	// With the host network, the group's port is the node's port, so two tasks of the group that the scheduler places on
+	// one node would collide on it. The user doesn't turn the group stop on, so the failure would depend only on the
+	// placement.
+	if stopsGroup(group) {
+		for taskIndex := range group.Tasks {
+			task := &group.Tasks[taskIndex]
+			if security := task.Security.Get(); security != nil && convutils.Deref(security.HostNetwork.Get(), false) {
+				return badRequest(taskLocation(group, taskIndex, task) +
+					": hostNetwork is not supported yet in a group of several tasks without a leader whose tasks have a retry")
+			}
+		}
 	}
 	return validateNoArgoTags(location, group, "tasks")
 }
@@ -207,15 +216,6 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	}
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
-	}
-	// A group of several tasks will restart as a whole, which isn't supported yet, so only the leader's other tasks can
-	// retry, each in its own container.
-	if retry := task.GetRetry(); len(group.Tasks) > 1 && (retry.GetLimit() > 0 || len(retry.OnExitCodes) > 0) {
-		if leader := convutils.Deref(group.Leader.Get(), ""); leader == "" {
-			return badRequest(location + ": retry is not supported yet in a group of several tasks without a leader")
-		} else if leader == taskName(group, task) {
-			return badRequest(location + ": retry is not supported yet for the leader of a group of several tasks")
-		}
 	}
 	// Argo stops the leader's other tasks, and ends the group, only once these tasks are ready, so a readiness probe that
 	// never passes would keep the group running after the leader ended.

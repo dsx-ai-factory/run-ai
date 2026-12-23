@@ -12,8 +12,8 @@ import (
 )
 
 // ComposeWorkflowWrapper composes the workflow wrapper that runs a task's command, with the image that the cluster
-// reports and the wrapper's options for the task's exit codes.
-func (fc *FieldsComposer) ComposeWorkflowWrapper(exitCodeOptions []string, target any, setter FnWorkflowWrapperSetter, cookie any,
+// reports and the wrapper's options for the task.
+func (fc *FieldsComposer) ComposeWorkflowWrapper(options []string, target any, setter FnWorkflowWrapperSetter, cookie any,
 ) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if fc.ClusterStorageConfig == nil {
@@ -23,6 +23,6 @@ func (fc *FieldsComposer) ComposeWorkflowWrapper(exitCodeOptions []string, targe
 		if strings.TrimSpace(image) == "" {
 			return ErrClusterValueMissing("workflowWrapperImage")
 		}
-		return setter(&WorkflowWrapperInfo{Image: image, ExitCodeOptions: exitCodeOptions}, target, cookie)
+		return setter(&WorkflowWrapperInfo{Image: image, Options: options}, target, cookie)
 	}
 }
