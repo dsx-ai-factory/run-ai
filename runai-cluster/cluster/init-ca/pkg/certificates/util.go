@@ -9,8 +9,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
-	jp "github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils/json-patch"
 	corev1 "k8s.io/api/core/v1"
 	k8serr "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -59,10 +59,10 @@ func createNewSecret(ctx context.Context, client kubernetes.Interface, secretNam
 }
 
 func patchSecret(ctx context.Context, client kubernetes.Interface, secretName, namespace string, cert, key []byte) error {
-	jpOp := jp.NewPatch()
-	jpOp.AddOperations(jp.NewReplaceOperation("/data/tls.crt", cert))
-	jpOp.AddOperations(jp.NewReplaceOperation("/data/tls.key", key))
-	certPatch, err := jpOp.Bytes()
+	certPatch, err := json.Marshal([]map[string]any{
+		{"op": "replace", "path": "/data/tls.crt", "value": cert},
+		{"op": "replace", "path": "/data/tls.key", "value": key},
+	})
 	if err != nil {
 		return err
 	}

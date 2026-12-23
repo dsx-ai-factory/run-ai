@@ -13,7 +13,7 @@ import (
 
 	kube_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/common/utils/kubernetes"
 
-	version_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/version"
+	version_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/version"
 	controller_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/controller-utils"
 	kube_client "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	me "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/multi-error"
