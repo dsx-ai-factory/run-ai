@@ -213,6 +213,8 @@ import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
+import { useOrgUnitResourcesSync } from "@/composables/org-unit/use-org-unit-resources-sync.composable";
+import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 import { useOrgUnitAdministrators } from "@/composables/org-unit/use-org-unit-administrators.composable";
 import type {
   Department,
@@ -234,7 +236,6 @@ import {
   type ISaveOrgUnitPayload,
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import {
   departmentPoolSummary,
@@ -242,7 +243,6 @@ import {
 } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
 import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
-import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterProjectFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
 import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { PROJECT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
@@ -503,65 +503,13 @@ const handleNodePoolsReorder = (reordered: string[]): void => {
   localProject.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
 };
 
-// The GPU and CPU allocation steps save their values on their own, but every project update sends all pools'
-// values, so after such a save the form's copy is stale and the next update (description, scheduling rules, pool
-// order) would undo it. Each update first takes the saved values.
-const resourcesSavedVersion = ref(0);
-const resourcesSyncedVersion = ref(0);
-// The CPU step derives CPU and memory limits from the GPU maximum, so it can't save from a copy older than the last
-// GPU save; a stale copy would store limits for the previous maximum.
-const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resourcesSavedVersion.value);
-const savedResourcesLoadFailed = ref(false);
-// Loads can resolve out of order, so a response older than the applied one, or for another project, is dropped.
-const applySavedResources = (saved: Project, id: string, version: number): void => {
-  if (version < resourcesSyncedVersion.value || projectId.value !== id) return;
-  const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
-  localProject.value.resources = (localProject.value.resources as Resources[]).map((resource) => {
-    const savedResource = savedByPool.get(resource.nodePool?.id);
-    return savedResource
-      ? {
-          ...resource,
-          gpu: savedResource.gpu,
-          rank: savedResource.rank,
-          cpu: savedResource.cpu,
-          memory: savedResource.memory,
-        }
-      : resource;
-  });
-  resourcesSyncedVersion.value = version;
-  savedResourcesLoadFailed.value = false;
-};
-// A CPU save and the CPU step's watcher both ask for the same version; they share one request.
-let pendingSync: { id: string; version: number; request: Promise<Project> } | null = null;
-// A project update sends every pool's values, and another tab may have saved some since they loaded, so an update
-// asks for the latest ones, once this tab's own allocation writes are done.
-const syncSavedResources = async ({ notifyFailure = true, latest = false } = {}): Promise<void> => {
-  if (latest) await orgUnitService.nodePoolResourcesWritesSettled();
-  const version = resourcesSavedVersion.value;
-  const id = projectId.value;
-  if (!id || (!latest && resourcesSyncedVersion.value >= version)) return;
-  if (pendingSync?.id !== id || pendingSync.version !== version) {
-    pendingSync = { id, version, request: orgUnitService.getProject(id) };
-  }
-  const { request } = pendingSync;
-  try {
-    applySavedResources(await request, id, version);
-  } catch (error) {
-    savedResourcesLoadFailed.value = true;
-    if (notifyFailure)
-      $q.notify(alertUtil.getError("The project wasn't saved: its saved node pool allocation couldn't be loaded"));
-    throw error;
-  } finally {
-    if (pendingSync?.request === request) pendingSync = null;
-  }
-};
-
-// The CPU step shows the form's copy, so it takes the saved values right away. If that load fails, the step
-// keeps what it saved and the next project update loads it again.
-const handleCpuAllocationSaved = async (): Promise<void> => {
-  resourcesSavedVersion.value++;
-  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
-};
+const {
+  resourcesSavedVersion,
+  savedResourcesStale,
+  savedResourcesLoadFailed,
+  syncSavedResources,
+  handleCpuAllocationSaved,
+} = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Project, localProject);
 
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
