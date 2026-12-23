@@ -19033,7 +19033,7 @@ THE SOFTWARE.
 Copyright Naoya Inada <naoina@kuune.org> - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-openapi/runtime/middleware/denco v0.35.1
+  github.com/go-openapi/runtime/middleware/denco v0.36.0
 
 Copyright (c) 2014 Naoya Inada <naoina@kuune.org>
 
@@ -23917,8 +23917,8 @@ Components:
   github.com/go-openapi/jsonreference v1.0.3
   github.com/go-openapi/jsonreference v1.0.4
   github.com/go-openapi/loads v0.27.0
-  github.com/go-openapi/runtime v0.35.1
-  github.com/go-openapi/runtime/server-middleware v0.35.1
+  github.com/go-openapi/runtime v0.36.0
+  github.com/go-openapi/runtime/server-middleware v0.36.0
   github.com/go-openapi/spec v1.0.4
   github.com/go-openapi/strfmt v0.28.2
   github.com/go-openapi/swag v0.25.1
@@ -33103,7 +33103,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/runtime
 Components:
-  github.com/go-openapi/runtime v0.35.1
+  github.com/go-openapi/runtime v0.36.0
 
 Copyright 2015-2025 go-swagger maintainers
 
