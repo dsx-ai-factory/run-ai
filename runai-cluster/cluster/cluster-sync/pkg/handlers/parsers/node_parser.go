@@ -138,7 +138,7 @@ func NewNodeParser(cachedReader client.Reader, kubeClient kubernetes.Interface) 
 	nodeParser := &NodeParser{
 		nodeGpuInfoReader: NewNodeGpuInfoReader(cachedReader, kubeClient),
 		cachedReader:      cachedReader,
-		nvidiaComponents: NewNodeNvidiaComponentsReader(config.Config()),
+		nvidiaComponents:  NewNodeNvidiaComponentsReader(config.Config()),
 	}
 	return nodeParser
 }
