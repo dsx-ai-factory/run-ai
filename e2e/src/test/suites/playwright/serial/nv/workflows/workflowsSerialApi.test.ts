@@ -50,11 +50,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 await Promise.allSettled(createdWorkflowIds.map((id) => workflowUtils.deleteWorkflow(id)));
                 await Promise.allSettled([
                     ...createdProjectIds.map((id) => orgUnitUtils.deleteProject(id)),
-                    ...createdNodePools.map(async (np) => {
-                        await nodePoolUtils.deleteNodePoolByIdWithWait(String(np.id), np.name);
-                        await nodeUtils.unlabelNodes(np.nodeName, [np.labelKey]);
-                    })
+                    ...createdNodePools.map((np) =>
+                        nodePoolUtils.deleteNodePoolByIdWithWait(String(np.id), np.name)
+                    )
                 ]);
+                await Promise.allSettled(
+                    createdNodePools.map((np) => nodeUtils.unlabelNodes(np.nodeName, [np.labelKey]))
+                );
                 createdWorkflowIds = [];
                 createdProjectIds = [];
                 createdNodePools = [];

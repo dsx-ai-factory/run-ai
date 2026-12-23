@@ -414,7 +414,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                                 name: 'g1',
                                 tasks: [
                                     workflowUtils.buildShellTask('worker-a', 'exit 7'),
-                                    workflowUtils.buildShellTask('worker-b', 'sleep 6; echo WB_DONE')
+                                    workflowUtils.buildShellTask('worker-b', 'sleep 15; echo WB_DONE')
                                 ]
                             }
                         ]
@@ -423,7 +423,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 });
 
                 await test.step('Verify group waits for worker-b while worker-a fails early', async () => {
-                    await workflowUtils.waitForWorkflowProgress(
+                    const midEntries = await workflowUtils.waitForWorkflowProgress(
                         wfId,
                         (list) =>
                             list.find((e) => e.path === 'g1(1).worker-a')?.status ===
@@ -431,8 +431,11 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         'Wait for worker-a to fail while worker-b is still running in /progress',
                         90
                     );
-                    const { body: midWf } = await workflowUtils.getWorkflow(wfId);
-                    expect(midWf.actualPhase).not.toBe(Phase.Failed);
+                    const wbMid = midEntries.find((e) => e.path === 'g1(1).worker-b');
+                    if (wbMid?.status !== WorkflowProgressEntryStatus.Completed) {
+                        const { body: midWf } = await workflowUtils.getWorkflow(wfId);
+                        expect(midWf.actualPhase).not.toBe(Phase.Failed);
+                    }
 
                     await workflowUtils.waitForWorkflowPhase(wfId, [Phase.Failed], PHASE_TIMEOUT_SEC);
                     const entries = await workflowUtils.waitForWorkflowProgress(
