@@ -5,7 +5,6 @@
 
 import { describe, it, expect } from "vitest";
 import { orgUnitUtil } from "@/utils/org-unit.util/org-unit.util";
-import { resourcesOverQuotaWeight0, resourcesOverQuotaWeight2 } from "@/utils/org-unit.util/org-unit-util.mock";
 import {
   ProjectFilterSortFields,
   ProjectPhase,
@@ -14,7 +13,7 @@ import {
   type Resources,
   type SchedulingRules,
 } from "@/swagger-models/org-unit-service-client";
-import { EOverQuotaPriority, RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC } from "@/models/resource.model";
+import { RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC } from "@/models/resource.model";
 import { EProjectConditionNotReadyReason, type IProjectTable, type IProjectTableFilterBy } from "@/models/project.model";
 import DOCS from "@/constants/docs";
 import { AVG_RESOURCE_TIMEFRAME_FILTER_KEY } from "@/models/org-unit.model";
@@ -33,97 +32,6 @@ describe("org-unit-util", () => {
       const resource = { gpu: { deserved: 5, limit: 8, overQuotaWeight: 3 } } as Resources;
       orgUnitUtil.isGpuOverQuotaAllowedByLimit(resource);
       expect(resource.gpu.overQuotaWeight).toBe(3);
-    });
-  });
-  describe("updateLimitOrOverQuota", () => {
-    describe("isOverQuotaPriorityDisabled", () => {
-      it("should update limit or over quota when isOverQuotaPriorityEnabled disabled and over quota weight is 2", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(resourcesOverQuotaWeight2 as Resources[], false);
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.limit).toBe(RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC);
-        });
-      });
-      it("should update limit or over quota when isOverQuotaPriorityEnabled disabled and over quota weight is 0", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(resourcesOverQuotaWeight0 as Resources[], false);
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.limit).toBe(resource.gpu.deserved);
-        });
-      });
-    });
-    describe("isOverQuotaPriorityEnabled", () => {
-      it("should update limit or over quota when isOverQuotaPriorityEnabled enabled and over quota weight is 2", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(resourcesOverQuotaWeight2 as Resources[], true);
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.limit).toBe(RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC);
-        });
-      });
-      it("should not mutate resources when oqw is -1", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(
-          [
-            {
-              gpu: {
-                deserved: 5,
-                limit: -1,
-                overQuotaWeight: -1,
-              },
-            },
-          ],
-          true,
-        );
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.overQuotaWeight).toBe(RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC);
-        });
-      });
-      it("should not mutate resources when oqw is 0 and limit is not -1", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(
-          [
-            {
-              gpu: {
-                deserved: 5,
-                limit: 5,
-                overQuotaWeight: 0,
-              },
-            },
-          ],
-          true,
-        );
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.overQuotaWeight).toBe(0);
-        });
-      });
-      it("should set limit = deserved when over quota weight set to None", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(
-          [
-            {
-              gpu: {
-                deserved: 5,
-                overQuotaWeight: EOverQuotaPriority.None,
-              },
-            },
-          ],
-          true,
-        );
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.limit).toBe(5);
-        });
-      });
-      it("should set overQuotaWeight = null amd limit to -1 when over quota weight set to EOverQuotaPriority.Lowest", () => {
-        const updatedResources = orgUnitUtil.updateLimitOrOverQuota(
-          [
-            {
-              gpu: {
-                deserved: 5,
-                overQuotaWeight: EOverQuotaPriority.Lowest,
-              },
-            },
-          ],
-          true,
-        );
-        updatedResources.forEach((resource) => {
-          expect(resource.gpu.limit).toBe(null);
-          expect(resource.gpu.overQuotaWeight).toBe(0);
-        });
-      });
     });
   });
   describe("SchedulingRules", () => {

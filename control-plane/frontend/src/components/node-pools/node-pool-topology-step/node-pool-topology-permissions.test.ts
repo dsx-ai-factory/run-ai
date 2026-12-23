@@ -8,7 +8,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { Quasar } from "quasar";
 import { describe, expect, it, vi } from "vitest";
 import Step from "./node-pool-topology-step.vue";
-import Selector from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
+import Selector from "./network-topology-selection/network-topology-selection.vue";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
