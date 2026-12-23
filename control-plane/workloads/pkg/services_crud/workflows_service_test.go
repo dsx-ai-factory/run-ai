@@ -99,6 +99,20 @@ var _ = Describe("workflows service validations", func() {
 		return count
 	}
 
+	checkCancellationHistory := func(ids ...string) {
+		for _, id := range ids {
+			var actions []models.WorkloadActionHistory
+			Expect(runaidb.DB().Where(&models.WorkloadActionHistory{
+				WorkloadActionScope: models.WorkloadActionScope{TenantID: randoms.TenantId},
+				WorkloadID:          uuid.MustParse(id),
+			}).Find(&actions)).To(Succeed())
+			Expect(actions).To(ConsistOf(
+				HaveField("Action", string(api.WORKLOADACTIONTYPE_CREATE)),
+				HaveField("Action", string(api.WORKLOADACTIONTYPE_CANCEL)),
+			))
+		}
+	}
+
 	// submitWorkflow submits the workflow, and creates its workloads row as workloads-manager does.
 	submitWorkflow := func(request *api.WorkflowCreationRequest) string {
 		workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
@@ -450,6 +464,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(managerMock.lastIds).To(Equal([]string{id}))
 			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
 			Expect(countActions()).To(Equal(actionsBefore+1), "the workflow endpoint records cancellation once")
+			checkCancellationHistory(id)
 		})
 
 		DescribeTable("rejects invalid run state requests before contacting the manager", func(body string) {
@@ -554,6 +569,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(managerMock.lastIds).To(Equal([]string{first, second}))
 			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
 			Expect(countActions()).To(Equal(actionsBefore + 2))
+			checkCancellationHistory(first, second)
 		})
 
 		DescribeTable("rejects invalid batch requests without manager calls", func(body string) {
@@ -607,6 +623,7 @@ var _ = Describe("workflows service validations", func() {
 			}
 			Expect(managerMock.lastIds).To(Equal([]string{id}))
 			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(id)
 		})
 
 		DescribeTable("hides workflows outside the caller's tenant or project scopes", func(otherTenant bool) {
@@ -640,6 +657,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(result.Failed).To(ConsistOf(And(HaveField("Id", otherID), HaveField("Code", int32(http.StatusForbidden)))))
 			Expect(managerMock.lastIds).To(Equal([]string{ownID}))
 			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(ownID)
 		})
 
 		It("preserves partial manager failures and fails closed on unacknowledged items", func() {
@@ -656,6 +674,7 @@ var _ = Describe("workflows service validations", func() {
 				And(HaveField("Id", missing), HaveField("Code", int32(http.StatusServiceUnavailable))),
 			))
 			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(first)
 		})
 
 		DescribeTable("preserves request-wide manager failures for each item", func(code int) {
@@ -693,6 +712,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(result.Failed).To(BeEmpty())
 			Expect(managerMock.lastIds).To(Equal([]string{id}))
 			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(id)
 		})
 	})
 

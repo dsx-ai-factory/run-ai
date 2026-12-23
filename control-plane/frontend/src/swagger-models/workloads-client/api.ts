@@ -25076,7 +25076,8 @@ export const WorkloadActionType = {
     Update: 'update',
     Delete: 'delete',
     Suspend: 'suspend',
-    Resume: 'resume'
+    Resume: 'resume',
+    Cancel: 'cancel'
 } as const;
 
 export type WorkloadActionType = typeof WorkloadActionType[keyof typeof WorkloadActionType];

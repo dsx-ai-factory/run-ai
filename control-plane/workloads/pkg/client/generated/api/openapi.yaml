@@ -15912,6 +15912,7 @@ components:
       - delete
       - suspend
       - resume
+      - cancel
       type: string
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.

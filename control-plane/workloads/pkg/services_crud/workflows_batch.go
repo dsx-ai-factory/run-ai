@@ -96,11 +96,10 @@ func cancelWorkflows(ctx context.Context, workloadIds []string) workloadsApi.Bat
 			continue
 		}
 		snapshot := snapshots[id]
-		// The shared workload history renders suspend as Stop, matching the existing UI action.
 		recordWorkloadResponseAction(ctx, workloadsApi.SupersetWorkload{
 			WorkloadId: id, ClusterId: snapshot.ClusterId, ProjectId: snapshot.ProjectId,
 			DepartmentId: &snapshot.DepartmentId, Name: snapshot.Name,
-		}, api.WORKLOADACTIONTYPE_SUSPEND, time.Now())
+		}, api.WORKLOADACTIONTYPE_CANCEL, time.Now())
 		result.Succeeded = append(result.Succeeded, id)
 	}
 	return result
