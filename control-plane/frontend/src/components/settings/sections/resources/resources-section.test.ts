@@ -40,33 +40,41 @@ describe("ResourcesSection - sectionSubHeader counts", () => {
   it("counts all enabled settings correctly", () => {
     const wrapper = createWrapper({
       projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "true" },
+      cpuOverQuota: { key: "cpuOverQuota", value: "true" },
+      overQuotaPriority: { key: "overQuotaPriority", value: "true" },
       gpuOptimization: { key: "gpuOptimization", value: "true" },
     });
-    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (2) / Disabled (0)");
+    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (4) / Disabled (0)");
   });
 
   it("counts all disabled settings correctly", () => {
     const wrapper = createWrapper({
       projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "false" },
+      cpuOverQuota: { key: "cpuOverQuota", value: "false" },
+      overQuotaPriority: { key: "overQuotaPriority", value: "false" },
       gpuOptimization: { key: "gpuOptimization", value: "false" },
     });
-    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (0) / Disabled (2)");
+    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (0) / Disabled (4)");
   });
 
   it("counts mixed enabled and disabled settings correctly", () => {
     const wrapper = createWrapper({
       projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "true" },
+      cpuOverQuota: { key: "cpuOverQuota", value: "false" },
+      overQuotaPriority: { key: "overQuotaPriority", value: "true" },
+      gpuOptimization: { key: "gpuOptimization", value: "false" },
+    });
+    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (2) / Disabled (2)");
+  });
+
+  it("excludes null/undefined settings from the count", () => {
+    const wrapper = createWrapper({
+      projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "true" },
+      cpuOverQuota: undefined,
+      overQuotaPriority: undefined,
       gpuOptimization: { key: "gpuOptimization", value: "false" },
     });
     expect(wrapper.vm.sectionSubHeader).toBe("Enabled (1) / Disabled (1)");
-  });
-
-  it("excludes undefined settings from the count", () => {
-    const wrapper = createWrapper({
-      projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "true" },
-      gpuOptimization: undefined,
-    });
-    expect(wrapper.vm.sectionSubHeader).toBe("Enabled (1) / Disabled (0)");
   });
 
   it("shows Enabled (0) / Disabled (0) when no settings are present", () => {
@@ -79,6 +87,7 @@ describe("ResourcesSection - permission wiring", () => {
   it("does not override the toggle resourceType (falls back to toggle-setting's 'Settings' default)", () => {
     const wrapper = createWrapper({
       projectsOverDepartmentQuota: { key: "projectsOverDepartmentQuota", value: "true" },
+      cpuOverQuota: { key: "cpuOverQuota", value: "false" },
     });
 
     const toggles = wrapper.findAllComponents({ name: "ToggleSetting" });
