@@ -340,10 +340,9 @@ const cpuQuotaPoolNames = computed(
 );
 const hasCpuQuotaPool = computed(() => cpuQuotaPoolNames.value.size > 0);
 const isSingleNodePool = computed(() => props.nodePoolsMinimal.length === 1);
-// CPU quota is a node pool setting that the department form edits; the project form only shows it.
 const cpuQuotaDisabledTooltip = computed(() =>
   permissionStore.hasPermission(ResourceType.Nodepools, Action.Update)
-    ? EOrgUnitFormTooltip.ProjectNodePoolCpuQuotaDisabled
+    ? EOrgUnitFormTooltip.NodePoolCpuQuotaDisabled
     : EOrgUnitFormTooltip.NodePoolCpuQuotaDisabledNoPermission,
 );
 
