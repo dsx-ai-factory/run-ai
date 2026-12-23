@@ -303,7 +303,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities => ../../runai-cluster/common/cluster-capabilities
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../runai-cluster/common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../runai-cluster/common/priority
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../runai-cluster/common/profiling
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../runai-cluster/common/top-owner
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../runai-cluster/common/utils
 	github.com/dsx-ai-factory/run-ai/runai-operator/cluster/common/utils => ../../runai-operator/cluster/common/utils

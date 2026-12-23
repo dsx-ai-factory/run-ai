@@ -161,8 +161,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../.
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
-
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
 
 replace k8s.io/client-go => k8s.io/client-go v0.36.4
