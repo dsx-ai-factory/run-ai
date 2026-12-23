@@ -79,14 +79,20 @@ import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org
 import { EOrgUnitFormTooltip, PROJECT_ADMINISTRATOR_ROLE } from "@/models/org-unit-forms.model";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 
-const props = defineProps<{ clusterId: string; clusterName?: string; departmentId: string; canCreate: boolean }>();
+const props = defineProps<{
+  clusterId: string;
+  clusterName?: string;
+  departmentId: string;
+  departmentName?: string;
+  canCreate: boolean;
+}>();
 const emit = defineEmits<{ close: []; created: [project: Project] }>();
 const $q = useQuasar();
 const authStore = useAuthStore();
 const departmentPath = computed(
   () =>
     orgTreeService.getOrgTreeNodeId(authStore.orgUnitList, props.departmentId, ScopeType.Department)?.path ??
-    `${props.clusterName || props.clusterId}/${props.departmentId}`,
+    `${props.clusterName || props.clusterId}/${props.departmentName || props.departmentId}`,
 );
 const name = ref("");
 const description = ref("");

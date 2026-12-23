@@ -85,6 +85,11 @@ describe("new project creation", () => {
     expect(scope?.readOnly).toBe(true);
   });
 
+  it("uses the known department name until the scope tree loads", async () => {
+    await render({ departmentId: "not-in-tree", departmentName: "vision" });
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Scope"]')?.value).toBe("Tokyo/vision");
+  });
+
   it("requires a name before checking uniqueness", async () => {
     await render();
     await create();

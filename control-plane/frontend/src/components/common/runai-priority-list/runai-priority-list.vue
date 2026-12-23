@@ -50,7 +50,7 @@
             :aria-disabled="isItemDisabled(item) ? 'true' : undefined"
             :aria-describedby="itemDescribedBy(item)"
             @focus="showTitleTooltipIfTruncated($event, item)"
-            @blur="hoveredTruncatedItem = null"
+            @blur="focusedTruncatedItem = null"
             @click="!isItemDisabled(item) && emit('update:model-value', item)"
           >
             <q-tooltip
@@ -72,7 +72,7 @@
             </span>
           </button>
           <q-tooltip
-            :model-value="hoveredTruncatedItem === item"
+            :model-value="(focusedTruncatedItem ?? hoveredTruncatedItem) === item"
             no-parent-event
             anchor="bottom middle"
             self="top middle"
@@ -150,6 +150,7 @@ const emit = defineEmits<{
 const moveUpIcon = toQuasarIconName(runaiIcons.action.sortUp);
 const moveDownIcon = toQuasarIconName(runaiIcons.action.sortDown);
 
+const focusedTruncatedItem = ref<string | null>(null);
 const hoveredTruncatedItem = ref<string | null>(null);
 const moveAnnouncement = ref("");
 const itemsAtDragStart = ref<string[]>([]);
@@ -220,7 +221,8 @@ const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   const target = event.currentTarget as HTMLElement;
   const title = target.matches(".item-title") ? target : target.querySelector<HTMLElement>(".item-title");
   const isTruncated = !!title && title.scrollHeight > title.clientHeight;
-  hoveredTruncatedItem.value = isTruncated ? item : null;
+  const activeItem = event.type === "focus" ? focusedTruncatedItem : hoveredTruncatedItem;
+  activeItem.value = isTruncated ? item : null;
 };
 </script>
 

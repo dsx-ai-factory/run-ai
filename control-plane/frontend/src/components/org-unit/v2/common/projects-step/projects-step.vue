@@ -84,6 +84,7 @@
       :cluster-id="pool.clusterId"
       :cluster-name="clusterName"
       :department-id="departmentId"
+      :department-name="departmentName"
       :can-create="canCreateProject"
       @created="projectCreated"
       @close="showNewProject = false"
@@ -135,6 +136,7 @@ import { alertUtil } from "@/utils/alert.util/alert.util";
 
 export interface Props {
   departmentId: string;
+  departmentName?: string;
   // Set by the project form: this project's row leads the table, and projects aren't created from here.
   currentProjectId?: string;
   nodePoolId: string;

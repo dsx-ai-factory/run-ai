@@ -55,16 +55,19 @@
           @click="emit('new-org-unit')"
       /></template>
       <template #selected-rows-actions>
-        <runai-action-button
-          btn-action="moveToRank"
-          :aid="`move-${entityName}s`"
-          :disable="moveUnsupported"
-          @click="showMove = true"
+        <span
+          class="inline-flex"
+          :tabindex="moveUnsupported ? 0 : undefined"
+          :aria-label="moveUnsupported ? moveHint : undefined"
         >
-          <q-tooltip v-if="moveUnsupported">
-            This action is supported for clusters version {{ MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK }} or higher.
-          </q-tooltip>
-        </runai-action-button>
+          <runai-action-button
+            btn-action="moveToRank"
+            :aid="`move-${entityName}s`"
+            :disable="moveUnsupported"
+            @click="showMove = true"
+          />
+          <q-tooltip v-if="moveUnsupported">{{ moveHint }}</q-tooltip>
+        </span>
       </template>
       <template #right-actions>
         <q-btn
@@ -605,11 +608,13 @@ const selected = ref(new Set<string>());
 const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
 const clusterStore = useClusterStore();
+const moveHint = `Move to Rank requires cluster version ${MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK} or higher.`;
 const moveUnsupported = computed(() => {
-  const clusterId = (props.baselineRows ?? props.rows)[0]?.clusterId;
-  if (props.nodePoolWizard || !clusterId) return false;
+  if (props.nodePoolWizard) return false;
+  const clusterId = props.baselineRows?.[0]?.clusterId ?? props.rows[0]?.clusterId;
+  if (!clusterId) return true;
   const version = clusterStore.getClusterVersion(clusterId);
-  return !!version && !isNewerVersion(version, MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK);
+  return !version || !isNewerVersion(version, MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK);
 });
 // A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
 // the table shows weights only.
@@ -1039,7 +1044,8 @@ function rowWeightPercentage(row: IDepartmentSchedulingEdit): number | undefined
 function percentage(row: IDepartmentSchedulingEdit) {
   const value = rowWeightPercentage(row);
   if (value == null || !Number.isFinite(value)) return "Unknown";
-  return `${formatUtil.roundToDecimal(value, 2)}%`;
+  const rounded = formatUtil.roundToDecimal(value, 2);
+  return value > 0 && rounded === 0 ? "<0.01%" : `${rounded}%`;
 }
 function showWeightMarker(row: IDepartmentSchedulingEdit) {
   if (

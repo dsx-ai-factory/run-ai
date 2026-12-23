@@ -52,6 +52,12 @@ describe("RunaiPriorityList", () => {
     await row.get(".item-arrows").trigger("focusin");
     expect(tooltip.props("modelValue")).toBe(false);
     await row.get(".item-select").trigger("focus");
+    await title.trigger("pointerenter");
+    await title.trigger("pointerleave");
+    expect(tooltip.props("modelValue")).toBe(true);
+    await row.get(".item-select").trigger("blur");
+    expect(tooltip.props("modelValue")).toBe(false);
+    await title.trigger("pointerenter");
     expect(tooltip.props("modelValue")).toBe(true);
     wrapper.unmount();
   });

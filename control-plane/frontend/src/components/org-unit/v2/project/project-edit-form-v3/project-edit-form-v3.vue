@@ -96,6 +96,7 @@
             ref="gpuAllocationRef"
             :key="selectedNodePoolId"
             :department-id="localProject.parentId ?? ''"
+            :department-name="department?.name"
             :current-project-id="projectId"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"

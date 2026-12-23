@@ -102,7 +102,7 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
 
   const validationError = computed(() => {
     const pool = options.pool.value;
-    if (!pool) return "";
+    if (!pool || !isDirty.value) return "";
     try {
       buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
     } catch (error) {
@@ -132,13 +132,33 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   // The card's Save and the unsaved-changes dialog can both ask to save; they share one request.
   let pendingSave: Promise<void> | undefined;
   function save(): Promise<void> {
-    pendingSave ??= runSave().finally(() => (pendingSave = undefined));
+    if (!pendingSave) {
+      saving.value = true;
+      pendingSave = runSave().finally(() => {
+        saving.value = false;
+        pendingSave = undefined;
+      });
+    }
     return pendingSave;
+  }
+
+  async function runSave(): Promise<void> {
+    const savedRows = await saveRows();
+    if (options.order?.isOrderDirty && options.order.saveOrder) {
+      try {
+        await options.order.saveOrder();
+      } catch (error) {
+        if (savedRows) $q.notify(alertUtil.getSuccess("GPU allocation saved", { group: false }));
+        throw error;
+      }
+    } else if (savedRows) {
+      $q.notify(alertUtil.getSuccess(savedRows, { group: false }));
+    }
   }
 
   // Rejects with the reason when anything stays unsaved. Saved rows leave the draft batch by batch, so failed
   // rows and rows a failed request never sent stay for a retry.
-  async function runSave(): Promise<void> {
+  async function saveRows(): Promise<string | undefined> {
     const pool = options.pool.value;
     if (!pool || !isDirty.value) return;
     if (validationError.value) {
@@ -149,7 +169,6 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
       saveError.value = reason;
       throw new Error(reason);
     }
-    saving.value = true;
     saveError.value = "";
     const failed: FailedNodePoolResourcesPatchRequest[] = [];
     let anySaved = false;
@@ -174,16 +193,14 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
         await options.refresh();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
-      if (anySaved && !options.order?.isOrderDirty) {
+      if (anySaved) {
         const label = options.entity === EOrgUnitSchedulingEntity.Project ? "Project" : "Department";
         const subject = patchRequests.length === 1 ? `${label} ${rowName(patchRequests[0].orgUnitId)}` : `${label}s`;
-        $q.notify(alertUtil.getSuccess(`${subject} saved`, { group: false }));
+        return `${subject} saved`;
       }
     } catch (error) {
       saveError.value = extractErrorMessages(error, "Could not save GPU allocation.").join("; ");
       throw error;
-    } finally {
-      saving.value = false;
     }
   }
 
@@ -213,7 +230,6 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   async function saveFromCard(): Promise<void> {
     try {
       await save();
-      if (options.order?.isOrderDirty) await options.order.saveOrder?.();
     } catch {
       // The step or the form already says why the save failed.
     }

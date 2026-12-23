@@ -304,9 +304,10 @@ const props = defineProps<{
   savedCpuQuota?: boolean;
 }>();
 const emit = defineEmits<{ close: []; patch: [Partial<SchedulingDraft>] }>();
+const permissionStore = usePermissionStore();
 const inheritedHelp = computed(() => {
   if (!props.inherited) return;
-  return usePermissionStore().hasPermission(ResourceType.Nodepools, Action.Update)
+  return permissionStore.hasPermission(ResourceType.Nodepools, Action.Update)
     ? "To modify this, go to the node pool’s form"
     : "This was set by your administrator and can't be modified";
 });

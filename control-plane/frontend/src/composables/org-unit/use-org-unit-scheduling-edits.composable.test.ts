@@ -87,6 +87,53 @@ describe("useOrgUnitSchedulingEdits", () => {
     expect(options.onSaved).toHaveBeenCalledOnce();
   });
 
+  it.each([false, true])("shares one save through the order update (edited rows: %s)", async (edited) => {
+    let finish!: () => void;
+    const saveOrder = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { edits, options } = setup({ order: { isOrderDirty: true, saveOrder } });
+    if (edited) edits.applyEdit({ id: "a", quota: 3 });
+    const first = edits.saveFromCard();
+    await flushPromises();
+    expect(edits.saving.value).toBe(true);
+    const second = edits.saveFromCard();
+    await flushPromises();
+    expect(saveOrder).toHaveBeenCalledOnce();
+    finish();
+    await Promise.all([first, second]);
+    expect(edits.saving.value).toBe(false);
+    expect(options.batchPatch).toHaveBeenCalledTimes(edited ? 1 : 0);
+  });
+
+  it("retries only the order and confirms the already saved GPU allocation", async () => {
+    const saveOrder = vi.fn().mockRejectedValueOnce(new Error("Order failed")).mockResolvedValue(undefined);
+    const { edits, options } = setup({
+      order: { isOrderDirty: true, saveOrder },
+      validateDraft: (draft) => (Object.keys(draft.departments).length ? "" : "Invalid rows"),
+    });
+    edits.applyEdit({ id: "a", quota: 3 });
+    await edits.saveFromCard();
+    await flushPromises();
+    expect(notifications()).toEqual(["GPU allocation saved"]);
+    expect(edits.validationError.value).toBe("");
+    expect(edits.saving.value).toBe(false);
+    await edits.saveFromCard();
+    expect(saveOrder).toHaveBeenCalledTimes(2);
+    expect(options.batchPatch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [EOrgUnitSchedulingEntity.Project, false, "Project Name a saved"],
+    [EOrgUnitSchedulingEntity.Project, true, "Projects saved"],
+    [EOrgUnitSchedulingEntity.Department, true, "Departments saved"],
+  ] as const)("confirms %s rows (multiple: %s)", async (entity, multiple, expected) => {
+    const { edits } = setup({ entity });
+    edits.applyEdit({ id: "a", quota: 3 });
+    if (multiple) edits.applyEdit({ id: "b", quota: 4 });
+    await edits.saveFromCard();
+    await flushPromises();
+    expect(notifications()).toEqual([expected]);
+  });
+
   it("leaves confirmation to the form when saving the node pool order too", async () => {
     const saveOrder = vi.fn();
     const { edits } = setup({ order: { isOrderDirty: true, saveOrder } });

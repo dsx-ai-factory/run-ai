@@ -132,7 +132,6 @@ describe("GpuAllocationStep", () => {
   ])("shows only the total pool capacity for %o", async (schedulingCapabilities) => {
     setData({
       snapshot: ref({ ...POOL, schedulingCapabilities }),
-      aggregates: ref({ all: { weightsSum: 8, rawWeightsSum: 8, deservedSum: 7 } }),
     });
     await mountStep();
 
@@ -220,7 +219,7 @@ describe("GpuAllocationStep", () => {
   it("shows the known capacity, while the department's row loads", async () => {
     setData({ baselineRows: ref([]), loading: ref(true) });
     await mountStep();
-
+    expect(wrapper.emitted("update:department-values")).toBeUndefined();
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
   });
 
@@ -234,8 +233,13 @@ describe("GpuAllocationStep", () => {
 
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
 
+    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledOnce();
     resolveRow({ nodePoolResources: [row(DEPARTMENT_ID, 7)] });
     await flushPromises();
+    expect(wrapper.emitted("update:department-values")?.at(-1)).toEqual([
+      POOL.name,
+      expect.objectContaining({ quota: 7 }),
+    ]);
 
     expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(false);
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
