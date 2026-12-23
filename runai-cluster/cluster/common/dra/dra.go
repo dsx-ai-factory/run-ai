@@ -192,26 +192,10 @@ func (p *DRAParser) ResolveNamedClaimGpuCount(ctx context.Context, namespace str
 func extractGpuCountFromClaimSpec(spec resourcev1.ResourceClaimSpec) int64 {
 	var totalGpuCount int64
 	for _, request := range spec.Devices.Requests {
-		if request.Exactly == nil {
-			if request.FirstAvailable != nil {
-				log.Info("Warning: DRA device request uses FirstAvailable mode; GPU count resolution is not supported for this mode", "request", request.Name)
-			}
+		if !isNvidiaGpuExactCountRequest(request) {
 			continue
 		}
-		exact := request.Exactly
-		if exact.DeviceClassName != nvidiaGpuDeviceClassName {
-			continue
-		}
-		if exact.AllocationMode != "" && exact.AllocationMode != resourcev1.DeviceAllocationModeExactCount {
-			log.Info("Warning: DRA device request uses unsupported allocation mode; skipping GPU count resolution",
-				"request", request.Name, "allocationMode", exact.AllocationMode, "deviceClassName", exact.DeviceClassName)
-			continue
-		}
-		if exact.Count == 0 {
-			log.Info("Warning: DRA device request has count 0; skipping", "request", request.Name)
-			continue
-		}
-		totalGpuCount += exact.Count
+		totalGpuCount += request.Exactly.Count
 	}
 	return totalGpuCount
 }

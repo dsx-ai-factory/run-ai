@@ -254,7 +254,7 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 		}
 	}
 	container := template.Container
-	args := append(slices.Clone(src.ExitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
+	args := append(slices.Clone(src.Options), "--exit-markers-dir", wrapperMountPath, "--")
 	args = append(args, container.Command...)
 	args = append(args, container.Args...)
 	container.Command = []string{wrapperPath}
@@ -290,7 +290,9 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 }
 
 // taskRetryToTemplate retries the task's attempts that ended as Error: a RESCHEDULE, which the wrapper ends as Error, or
-// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried.
+// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried. The template of a
+// group of several tasks gets it as well, so that Argo restarts the group once all its tasks end, when its DAG ended as
+// Error.
 func taskRetryToTemplate(src *workloadsApi.TaskRetry, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil {

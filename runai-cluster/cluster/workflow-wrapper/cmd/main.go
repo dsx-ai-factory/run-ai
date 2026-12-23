@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // The actions that the command's exit code maps to.
@@ -25,6 +26,10 @@ const (
 	actionFail       = "FAIL"
 	actionReschedule = "RESCHEDULE"
 )
+
+// errorExitCode is the wrapper's exit code on its own errors, such as a command that can't run, which it also records
+// as the code of the task that it fails.
+const errorExitCode = 1
 
 // The exit markers, which the task's outputs read.
 const (
@@ -57,6 +62,45 @@ type options struct {
 	// leader, which Argo doesn't retry, and stops once the leader ends.
 	retriesInPlace bool
 	retries        int
+	// groupPort is the port on which the wrappers of a group's tasks reach each other (--group-port), and groupPeers are
+	// the DNS names of the group's other tasks. The composer passes them only to the tasks of a group of several tasks
+	// that has a synchronized start (syncTimeout, the barrier's timeout), or whose tasks stop each other (stopGroupEnabled).
+	groupPort  int
+	groupPeers []string
+
+	// syncTimeout is the timeout for the group's other tasks to pass the "barrier". a zero duration indicates
+	// no synchronized start is required.
+	syncTimeout time.Duration
+
+	// stopGroupEnabled indicates that the stop-group mechanism of the wrapper is needed for this workflow.
+	stopGroupEnabled bool
+}
+
+// taskResult is the task's result, which the wrapper records as <code>:<action>[:<tasks>[:<cause>]]. The code is empty when
+// the command didn't run. A task that the wrapper rescheduled for its group also gets the tasks of the group that caused
+// it: the task whose STOP stopped it, followed by "stopped" when that task got a stop signal, or the tasks that didn't
+// answer at the barrier, followed by "timeout".
+type taskResult struct {
+	code    int
+	action  string
+	skipped bool
+	tasks   []string
+	cause   string
+}
+
+func (r taskResult) String() string {
+	code := strconv.Itoa(r.code)
+	if r.skipped {
+		code = ""
+	}
+	fields := []string{code, r.action}
+	if len(r.tasks) > 0 {
+		fields = append(fields, strings.Join(r.tasks, ","))
+		if r.cause != "" {
+			fields = append(fields, r.cause)
+		}
+	}
+	return strings.Join(fields, ":")
 }
 
 // exitCodeRange is a range of exit codes, including both ends.
@@ -69,7 +113,7 @@ func main() {
 	code, err := run(os.Args[1:])
 	if err != nil {
 		logger.Error("the wrapper failed", "error", err)
-		os.Exit(1)
+		os.Exit(errorExitCode)
 	}
 	os.Exit(code)
 }
@@ -109,15 +153,15 @@ func run(args []string) (int, error) {
 	signal.Notify(signals)
 	defer signal.Stop(signals)
 
-	code, action, runErr := opts.runWithRetries(command, signals)
-	if err := writeMarkers(opts.markersDir, code, action, opts.retriesInPlace); err != nil {
+	res, runErr := opts.runTask(command, signals)
+	if err := writeMarkers(opts.markersDir, res, opts.retriesInPlace); err != nil {
 		return 0, errors.Join(runErr, err)
 	}
 	if runErr != nil {
 		return 0, runErr
 	}
-	if action == actionFail {
-		return code, nil
+	if res.action == actionFail {
+		return res.code, nil
 	}
 	// A RESCHEDULE also exits with 0. When Argo retries the task, the attempt then ends by its missing dont-reschedule,
 	// as Error. When the wrapper retries it, a RESCHEDULE is only a stopped container, which then ends as succeeded,
@@ -125,30 +169,64 @@ func run(args []string) (int, error) {
 	return 0, nil
 }
 
-// runWithRetries runs the command, and returns its exit code and its action. When the wrapper retries the task itself,
-// it runs the command again on each exit code that retries the task, and fails the task once it runs out of retries.
-// A stopped container never runs the command again, since its pod is ending.
-func (o *options) runWithRetries(command []string, signals chan os.Signal) (int, string, error) {
+// runTask runs the task. A task of a group whose tasks reach each other first listens on the group's port, and, with a
+// synchronized start, holds back the command's first run until the group's other tasks are up. Once a task whose
+// tasks stop each other is rescheduled, it stops the group's other tasks, so that Argo restarts the group right away.
+func (o *options) runTask(command []string, signals chan os.Signal) (taskResult, error) {
+	if o.groupPort == 0 {
+		return o.runWithRetries(command, signals, nil)
+	}
+	g, err := listenGroup(o)
+	if err != nil {
+		if err := addTerminationMessage(terminationLogPath, err.Error()); err != nil {
+			logger.Warn("the error is missing from the task's message", "error", err)
+		}
+		return taskResult{code: errorExitCode, action: actionFail}, err
+	}
+	defer g.close()
+
+	if o.syncTimeout > 0 {
+		if res := g.barrier(o.syncTimeout, signals); res != nil {
+			g.stopOthers(stopRescheduled)
+			g.end()
+			return *res, nil
+		}
+	}
+	res, err := o.runWithRetries(command, signals, g)
+	if res.action == actionReschedule {
+		g.stopOthers(stopRescheduled)
+	}
+	g.end()
+	return res, err
+}
+
+// runWithRetries runs the command, and returns the task's result. When the wrapper retries the task itself, it runs the
+// command again on each exit code that retries the task, and fails the task once it runs out of retries. A stopped
+// container never runs the command again, since its pod is ending.
+func (o *options) runWithRetries(command []string, signals chan os.Signal, g *group) (taskResult, error) {
 	for retry := 1; ; retry++ {
-		code, stopped, err := runCommand(command, signals)
+		exit, err := runCommand(command, signals, g)
 		if err != nil {
 			// A command that can't run fails its task, rather than retrying it.
-			return 1, actionFail, err
+			return taskResult{code: errorExitCode, action: actionFail}, err
 		}
-		action := o.action(code, stopped)
-		if !o.retriesInPlace || stopped || action != actionReschedule {
-			return code, action, nil
+		if exit.stop != nil {
+			return *exit.stop.result(exit.code, false), nil
+		}
+		action := o.action(exit.code, exit.stopped)
+		if !o.retriesInPlace || exit.stopped || action != actionReschedule {
+			return taskResult{code: exit.code, action: action}, nil
 		}
 		if retry > o.retries {
 			if o.retries > 0 {
-				logger.Warn("the command ran out of retries", "exitCode", code, "retries", o.retries)
+				logger.Warn("the command ran out of retries", "exitCode", exit.code, "retries", o.retries)
 				if err := addTerminationMessage(terminationLogPath, retriesMessage(o.retries)); err != nil {
 					logger.Warn("the retries are missing from the task's message", "error", err)
 				}
 			}
-			return code, actionFail, nil
+			return taskResult{code: exit.code, action: actionFail}, nil
 		}
-		logger.Info("running the command again", "exitCode", code, "retry", retry, "retries", o.retries)
+		logger.Info("running the command again", "exitCode", exit.code, "retry", retry, "retries", o.retries)
 	}
 }
 
@@ -187,7 +265,24 @@ func addTerminationMessage(path, message string) error {
 // parseArgs returns the wrapper's options and the command that follows them, after an optional --.
 func parseArgs(args []string) (options, []string, error) {
 	var opts options
-	for len(args) > 0 && slices.Contains([]string{"--complete", "--reschedule", "--exit-markers-dir", "--retries"}, args[0]) {
+	valueOptions := []string{
+		"--complete",
+		"--reschedule",
+		"--exit-markers-dir",
+		"--retries",
+		"--group-port",
+		"--group-peers",
+		"--sync-timeout",
+	}
+	for len(args) > 0 {
+		if args[0] == "--stop-group" {
+			opts.stopGroupEnabled = true
+			args = args[1:]
+			continue
+		}
+		if !slices.Contains(valueOptions, args[0]) {
+			break
+		}
 		if len(args) < 2 {
 			return options{}, nil, fmt.Errorf("option %s requires a value", args[0])
 		}
@@ -206,12 +301,29 @@ func parseArgs(args []string) (options, []string, error) {
 			if err != nil || opts.retries < 0 {
 				err = fmt.Errorf("invalid number of retries %q", value)
 			}
+		case "--group-port":
+			opts.groupPort, err = strconv.Atoi(value)
+			if err != nil || opts.groupPort < 1 || opts.groupPort > 65535 {
+				err = fmt.Errorf("invalid port %q", value)
+			}
+		case "--group-peers":
+			opts.groupPeers = slices.DeleteFunc(strings.Split(value, ","), func(peer string) bool { return peer == "" })
+		case "--sync-timeout":
+			var seconds int
+			seconds, err = strconv.Atoi(value)
+			if err != nil || seconds < 1 {
+				err = fmt.Errorf("invalid number of seconds %q", value)
+			}
+			opts.syncTimeout = time.Duration(seconds) * time.Second
 		default:
 			opts.markersDir = value
 		}
 		if err != nil {
 			return options{}, nil, fmt.Errorf("option %s: %w", option, err)
 		}
+	}
+	if opts.groupPort == 0 && (len(opts.groupPeers) > 0 || opts.syncTimeout > 0 || opts.stopGroupEnabled) {
+		return options{}, nil, fmt.Errorf("options --group-peers, --sync-timeout and --stop-group require --group-port")
 	}
 
 	if len(args) > 0 && args[0] == "--" {
@@ -262,20 +374,19 @@ func (o *options) action(code int, stopped bool) string {
 	}
 }
 
-// writeMarkers writes the command's exit code and its action to the exit markers. The task's outputs require
-// dont-reschedule, which is written for every action but RESCHEDULE: on a RESCHEDULE, Argo's wait container fails on
-// the missing file, so Argo ends the attempt as Error, which the task's retry strategy retries, rather than as Failed.
-// A task that the wrapper retries itself always gets it, since Argo doesn't retry it.
-func writeMarkers(dir string, code int, action string, retriesInPlace bool) error {
+// writeMarkers writes the task's result to the exit markers. The task's outputs require dont-reschedule, which is
+// written for every action but RESCHEDULE: on a RESCHEDULE, Argo's wait container fails on the missing file, so Argo
+// ends the attempt as Error, which the task's retry strategy retries, rather than as Failed. A task that the wrapper
+// retries itself always gets it, since Argo doesn't retry it.
+func writeMarkers(dir string, res taskResult, retriesInPlace bool) error {
 	if dir == "" {
 		return nil
 	}
 	// Readable by all users, since Argo's wait container, which reads them, can run as another user.
-	content := fmt.Appendf(nil, "%d:%s", code, action)
-	if err := os.WriteFile(filepath.Join(dir, exitCodeFile), content, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
+	if err := os.WriteFile(filepath.Join(dir, exitCodeFile), []byte(res.String()), 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
 		return fmt.Errorf("write %s: %w", exitCodeFile, err)
 	}
-	if action == actionReschedule && !retriesInPlace {
+	if res.action == actionReschedule && !retriesInPlace {
 		return nil
 	}
 	if err := os.WriteFile(filepath.Join(dir, dontRescheduleFile), nil, 0644); err != nil { // #nosec G306,G703 -- The composer supplies the markers folder, which Argo's wait container must read.
@@ -284,13 +395,23 @@ func writeMarkers(dir string, code int, action string, retriesInPlace bool) erro
 	return nil
 }
 
+// commandExit is how the command ended: its exit code, whether the container was stopped while the command ran, such
+// as when its pod was deleted, and the STOP of another task of the group that stopped it, if any.
+type commandExit struct {
+	code    int
+	stopped bool
+	stop    *stopMessage
+}
+
 // runCommand runs the task's command as a child process, rather than in place of the wrapper, so that the wrapper is
-// still running when the command ends. It returns the command's exit code, and whether the container was stopped while
-// the command ran, such as when its pod was deleted. signals are all the signals that the wrapper gets.
-func runCommand(args []string, signals chan os.Signal) (int, bool, error) {
+// still running when the command ends. signals are all the signals that the wrapper gets. In a group whose tasks stop
+// each other, a stop signal stops the group's other tasks right away, since the pod's grace period may end before the
+// command does, and a STOP from another task stops the command, as a stop signal does, and kills it once the pod's
+// grace period passes.
+func runCommand(args []string, signals chan os.Signal, g *group) (commandExit, error) {
 	executable, err := exec.LookPath(args[0])
 	if err != nil {
-		return 0, false, fmt.Errorf("find application command %q: %w", args[0], err)
+		return commandExit{}, fmt.Errorf("find application command %q: %w", args[0], err)
 	}
 	command := &exec.Cmd{Path: executable, Args: args, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 	// Like Argo's emissary, the wrapper runs the command in a process group of its own and forwards each signal to it,
@@ -303,9 +424,22 @@ func runCommand(args []string, signals chan os.Signal) (int, bool, error) {
 	}
 
 	if err := command.Start(); err != nil { // #nosec G204 -- Executing the explicit application command is the wrapper's purpose.
-		return 0, false, fmt.Errorf("start application command %q: %w", args[0], err)
+		return commandExit{}, fmt.Errorf("start application command %q: %w", args[0], err)
 	}
-	stopped := false
+	// The command's process group has the command's process ID.
+	signalCommand := func(sig syscall.Signal) {
+		if ownGroup {
+			_ = syscall.Kill(-command.Process.Pid, sig)
+		} else {
+			_ = command.Process.Signal(sig)
+		}
+	}
+	var stops <-chan stopMessage
+	if g != nil {
+		stops = g.stops
+	}
+	var exit commandExit
+	var kill *time.Timer
 	done := make(chan struct{})
 	handled := make(chan struct{})
 	go func() {
@@ -315,21 +449,32 @@ func runCommand(args []string, signals chan os.Signal) (int, bool, error) {
 			case <-done:
 				return
 			case received := <-signals:
-				stopped = stopped || slices.Contains(stopSignals, received)
-				// The command's process group has the command's process ID.
+				if slices.Contains(stopSignals, received) {
+					exit.stopped = true
+					if g != nil {
+						g.stopOthers(stopStopped)
+					}
+				}
 				if sig, ok := received.(syscall.Signal); ok && ownGroup && sig != syscall.SIGCHLD && sig != syscall.SIGURG {
 					_ = syscall.Kill(-command.Process.Pid, sig)
 				}
+			case stop := <-stops:
+				exit.stop = &stop
+				signalCommand(syscall.SIGTERM)
+				kill = time.AfterFunc(gracePeriod(), func() { signalCommand(syscall.SIGKILL) })
 			}
 		}
 	}()
 	err = command.Wait()
 	close(done)
 	<-handled
+	if kill != nil {
+		kill.Stop()
+	}
 	// A stop signal that the wrapper's group got together with the command can still be waiting.
 	for len(signals) > 0 {
 		if slices.Contains(stopSignals, <-signals) {
-			stopped = true
+			exit.stopped = true
 		}
 	}
 
@@ -337,14 +482,16 @@ func runCommand(args []string, signals chan os.Signal) (int, bool, error) {
 	if errors.As(err, &exitError) {
 		// A command killed by a signal gets the code that a shell, and Argo, give it.
 		if status, ok := exitError.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			return 128 + int(status.Signal()), stopped, nil
+			exit.code = 128 + int(status.Signal())
+		} else {
+			exit.code = exitError.ExitCode()
 		}
-		return exitError.ExitCode(), stopped, nil
+		return exit, nil
 	}
 	if err != nil {
-		return 0, stopped, fmt.Errorf("wait for application command %q: %w", args[0], err)
+		return exit, fmt.Errorf("wait for application command %q: %w", args[0], err)
 	}
-	return 0, stopped, nil
+	return exit, nil
 }
 
 // hasTerminal is whether the wrapper has a controlling terminal, which Argo gives it when the task has a tty.

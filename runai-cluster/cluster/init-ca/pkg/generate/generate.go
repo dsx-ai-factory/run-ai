@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// Generate self signed certificate.
+// GenerateSelfSignedCert generates a self signed certificate.
 func GenerateSelfSignedCert(commonName string, dnsNames []string) (certBytes, keyBytes []byte, err error) {
 	defaultExpiry := time.Hour * 24 * 365 * 10
 	return GenerateSelfSignedCertWithDuration(commonName, dnsNames, defaultExpiry)
@@ -61,5 +61,5 @@ func GenerateSelfSignedCertWithDuration(commonName string, dnsNames []string, du
 		Bytes: x509.MarshalPKCS1PrivateKey(key),
 	})
 
-	return
+	return certBytes, keyBytes, nil
 }
