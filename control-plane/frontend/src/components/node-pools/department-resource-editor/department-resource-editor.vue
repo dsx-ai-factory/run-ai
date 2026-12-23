@@ -15,7 +15,6 @@
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
-    :is-submit-disabled="applyDisabled"
     :can-apply="canApply"
     @before-show="opened"
     @reset="reset"
@@ -300,12 +299,6 @@ async function opened() {
     if (version === request) loading.value = false;
   }
 }
-const applyDisabled = computed(() => {
-  if (props.nodePoolWizard) return false;
-  if (loading.value || unchangedInheritedWeight.value) return true;
-  if (props.kind === EResourceEditorKind.Weight) return false;
-  return unchangedUnlimitedQuota.value || validation.value.errors.length > 0;
-});
 function canApply() {
   return !loading.value && validation.value.errors.length === 0;
 }

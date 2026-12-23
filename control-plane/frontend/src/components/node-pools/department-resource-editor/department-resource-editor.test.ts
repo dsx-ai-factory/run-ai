@@ -9,7 +9,7 @@ import { QBtn, QInput, QMenu, Quasar } from "quasar";
 import Editor from "@/components/node-pools/department-resource-editor/department-resource-editor.vue";
 const popup = {
   template: '<td><slot name="input" /></td>',
-  props: ["isSubmitDisabled"],
+  props: ["canApply"],
   emits: ["apply", "reset", "before-show"],
 };
 describe("resource editor opening transition", () => {
@@ -35,7 +35,7 @@ describe("resource editor opening transition", () => {
       menu.vm.$emit("before-show");
       await wrapper.vm.$nextTick();
       expect(wrapper.find('[aria-label="Loading project quotas"]').exists()).toBe(true);
-      expect(menu.props("isSubmitDisabled")).toBe(true);
+      expect(menu.props("canApply")()).toBe(false);
       expect(wrapper.getComponent(QInput).props("error")).toBe(false);
       expect(wrapper.text()).not.toContain("Project quota totals are unavailable.");
       expect(wrapper.find(".text-warning").exists()).toBe(false);
@@ -45,7 +45,7 @@ describe("resource editor opening transition", () => {
       expect(wrapper.find('[aria-label="Loading project quotas"]').exists()).toBe(false);
       expect(wrapper.get("p.text-warning").text()).toContain("exceeds the node pool’s total");
       expect(wrapper.getComponent(QInput).props("error")).toBe(false);
-      expect(menu.props("isSubmitDisabled")).toBe(false);
+      expect(menu.props("canApply")()).toBe(true);
     } finally {
       wrapper.unmount();
     }
@@ -83,15 +83,13 @@ describe("department resource editor", () => {
       expect(wrapper.get("input").element.value).toBe("20.5");
       expect(wrapper.get(".weight-percentage").text()).toBe("(75%)");
       expect(wrapper.getComponent(QInput).props("error")).toBe(false);
-      expect(menu.props("isSubmitDisabled")).toBe(true);
-      await wrapper.setProps({ nodePoolWizard: true });
-      expect(menu.props("isSubmitDisabled")).toBe(false);
+      expect(menu.props("canApply")()).toBe(true);
       menu.vm.$emit("apply");
       expect(wrapper.emitted("apply")).toBeUndefined();
       await wrapper.get("input").setValue("20.1");
       expect(wrapper.getComponent(QInput).props("error")).toBe(true);
       await wrapper.get("input").setValue("20");
-      expect(menu.props("isSubmitDisabled")).toBe(false);
+      expect(menu.props("canApply")()).toBe(true);
     } finally {
       wrapper.unmount();
     }
@@ -117,7 +115,7 @@ describe("department resource editor", () => {
     expect(wrapper.classes()).toContain("resource-cell--error");
     expect(wrapper.classes()).not.toContain("resource-cell--warning");
     expect(wrapper.text()).toContain("Enter a value equal to or above 0");
-    expect(apply.attributes("disabled")).toBeDefined();
+    expect(apply.attributes("disabled")).toBeUndefined();
     await apply.trigger("click");
     expect(wrapper.emitted("apply")).toBeUndefined();
     wrapper.unmount();
@@ -317,7 +315,7 @@ describe("department resource editor", () => {
       expect(wrapper.get("p.text-warning").text()).toBe(
         `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${available} GPUs.`,
       );
-      expect(wrapper.getComponent(popup).props("isSubmitDisabled")).toBe(false);
+      expect(wrapper.getComponent(popup).props("canApply")()).toBe(true);
       wrapper.unmount();
     },
   );
@@ -440,7 +438,7 @@ describe("department resource editor", () => {
     expect(input.attributes("placeholder")).toBe("Unlimited");
     expect(wrapper.getComponent(QInput).props("error")).toBe(false);
     expect(wrapper.find(".text-warning").exists()).toBe(false);
-    expect(menu.props("isSubmitDisabled")).toBe(true);
+    expect(menu.props("canApply")()).toBe(true);
     menu.vm.$emit("apply");
     expect(wrapper.emitted("apply")).toBeUndefined();
 
@@ -448,9 +446,9 @@ describe("department resource editor", () => {
     expect(wrapper.text()).toContain("Enter a value equal to or above 0");
     await input.setValue("3");
     expect(wrapper.text()).toContain("equal to or above 4 GPUs");
-    expect(menu.props("isSubmitDisabled")).toBe(true);
+    expect(menu.props("canApply")()).toBe(false);
     await input.setValue("4");
-    expect(menu.props("isSubmitDisabled")).toBe(false);
+    expect(menu.props("canApply")()).toBe(true);
     menu.vm.$emit("apply");
     expect(wrapper.emitted("apply")).toEqual([[4]]);
     wrapper.unmount();
