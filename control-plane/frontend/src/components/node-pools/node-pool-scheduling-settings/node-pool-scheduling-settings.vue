@@ -34,27 +34,30 @@
             </span>
           </template>
         </scheduling-section-title>
-        <q-option-group
-          class="weight-options runai-option-group"
-          :model-value="draft.automaticWeights ? 'automatic' : 'custom'"
-          :options="weightOptions"
-          type="radio"
-          aria-label="Weight within rank"
-          :disable="readonly"
-          @update:model-value="patch({ automaticWeights: $event === 'automatic' })"
-        >
-          <template #label="option">
-            <div class="weight-option-label" :aid="`radio-option-${option.label}`">
-              <span class="text-b-subtitle2">{{ option.label }}</span>
-              <scheduling-help-tooltip
-                :tooltip-text="option.toolTip"
-                width="374px"
-                popup-class="node-pool-settings-option-help"
-                @click.stop
-              />
-            </div>
-          </template>
-        </q-option-group>
+        <div>
+          <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
+          <q-option-group
+            class="weight-options runai-option-group"
+            :model-value="draft.automaticWeights ? 'automatic' : 'custom'"
+            :options="weightOptions"
+            type="radio"
+            aria-label="Weight within rank"
+            :disable="readonly"
+            @update:model-value="patch({ automaticWeights: $event === 'automatic' })"
+          >
+            <template #label="option">
+              <div class="weight-option-label" :aid="`radio-option-${option.label}`">
+                <span class="text-b-subtitle2">{{ option.label }}</span>
+                <scheduling-help-tooltip
+                  :tooltip-text="option.toolTip"
+                  width="374px"
+                  popup-class="node-pool-settings-option-help"
+                  @click.stop
+                />
+              </div>
+            </template>
+          </q-option-group>
+        </div>
       </section>
       <section v-if="isSupportedSchedulingMode(draft.mode)" class="toggle-section">
         <scheduling-section-title title="Max GPU allocation" :tooltip-text="maxHelp">
@@ -63,6 +66,7 @@
           </template>
         </scheduling-section-title>
         <runai-toggle
+          :tooltip="inheritedHelp"
           :model-value="!!draft.maxAllocation"
           :disable="readonly || resetPending || (!canResetResources && (savedMaxAllocation ?? draft.maxAllocation))"
           aid="max-allocation-toggle"
@@ -93,6 +97,7 @@
             </template>
           </scheduling-section-title>
           <runai-toggle
+            :tooltip="inheritedHelp"
             :model-value="!!draft.timeFairshare"
             :disable="readonly"
             aid="time-fairshare-toggle"
@@ -120,6 +125,7 @@
               </template></scheduling-section-title
             >
             <div class="historical-weight-field">
+              <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
               <q-input
                 stack-label
                 class="historical-weight-input"
@@ -153,6 +159,7 @@
               </template>
             </scheduling-section-title>
             <div class="duration-grid historical-window">
+              <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
               <q-input
                 v-for="unit in windowUnits"
                 :key="unit"
@@ -184,6 +191,7 @@
           </template>
         </scheduling-section-title>
         <div class="duration-grid">
+          <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
           <q-input
             v-for="unit in runtimeUnits"
             :key="unit"
@@ -226,6 +234,7 @@
             </template>
           </scheduling-section-title>
           <runai-toggle
+            :tooltip="inheritedHelp"
             :model-value="draft.cpuQuota"
             :disable="readonly || resetPending || (!canResetResources && (savedCpuQuota ?? draft.cpuQuota))"
             aid="cpu-quota-toggle"
@@ -273,6 +282,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { QBtn, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
 import { ErrorAlert } from "@/utils/error-alert.util";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { DOCS } from "@/constants/docs/index";
 import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-tooltip";
@@ -283,12 +294,19 @@ import type { SchedulingDraft } from "@/models/node-pool-scheduling.model";
 const props = defineProps<{
   draft: SchedulingDraft;
   readonly?: boolean;
+  inherited?: boolean;
   canResetResources?: boolean;
   loadHasGpuLimits?: () => Promise<boolean>;
   savedMaxAllocation?: boolean;
   savedCpuQuota?: boolean;
 }>();
 const emit = defineEmits<{ close: []; patch: [Partial<SchedulingDraft>] }>();
+const inheritedHelp = computed(() => {
+  if (!props.inherited) return;
+  return usePermissionStore().hasPermission(ResourceType.Nodepools, Action.Update)
+    ? "To modify this, go to the node pool’s form"
+    : "This was set by your administrator and can't be modified";
+});
 const $q = useQuasar();
 const closeButton = ref<QBtn>();
 onMounted(() => closeButton.value?.$el.focus({ preventScroll: true }));

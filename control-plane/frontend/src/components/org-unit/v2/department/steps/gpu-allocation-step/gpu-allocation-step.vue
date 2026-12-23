@@ -53,6 +53,7 @@
           v-if="showSettings"
           :draft="draft"
           readonly
+          inherited
           :saved-max-allocation="!!capabilities?.limits"
           :saved-cpu-quota="!!capabilities?.cpuQuota"
           @close="showSettings = false"

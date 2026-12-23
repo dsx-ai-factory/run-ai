@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
+import { createTestingPinia } from "@pinia/testing";
+import { usePermissionStore } from "@/stores/permissions.store";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { Notify, QInput, QOptionGroup, Quasar } from "quasar";
@@ -18,6 +20,22 @@ const draft: SchedulingDraft = {
   departments: {},
 };
 describe("scheduling settings draft interactions", () => {
+  it.each([
+    [true, "To modify this, go to the node pool’s form"],
+    [false, "This was set by your administrator and can't be modified"],
+  ] as const)("explains inherited settings when node pool edit permission is %s", async (canEdit, help) => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(canEdit);
+    const wrapper = mount(Settings, {
+      props: { draft, readonly: true, inherited: true },
+      global: { plugins: [pinia, Quasar] },
+    });
+    expect(wrapper.getComponent(RunaiToggle).props("tooltip")).toBe(help);
+    await wrapper.setProps({ inherited: false });
+    expect(wrapper.getComponent(RunaiToggle).props("tooltip")).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it.each([false, true])("checks saved limits before disabling (has limits: %s)", async (hasLimits) => {
     let resolveCheck!: (value: boolean) => void;
     const loadHasGpuLimits = vi.fn(
