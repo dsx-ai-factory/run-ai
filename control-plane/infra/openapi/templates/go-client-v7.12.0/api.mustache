@@ -63,6 +63,9 @@ type {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/stru
 {{#allParams}}
     {{paramName}} {{^isPathParam}}{{^isFile}}*{{/isFile}}{{/isPathParam}}{{{dataType}}}
 {{/allParams}}
+{{#vendorExtensions.x-runai-raw-request-body}}
+    rawRequestBody []byte
+{{/vendorExtensions.x-runai-raw-request-body}}
 }
 
 {{#allParams}}
@@ -80,6 +83,14 @@ func (r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/s
 
 {{/isPathParam}}
 {{/allParams}}
+{{#vendorExtensions.x-runai-raw-request-body}}
+// RawRequestBody sets the JSON request body.
+func (r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request) RawRequestBody(body []byte) {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request {
+    r.rawRequestBody = body
+    return r
+}
+
+{{/vendorExtensions.x-runai-raw-request-body}}
 func (r {{#structPrefix}}{{&classname}}{{/structPrefix}}{{^structPrefix}}Api{{/structPrefix}}{{operationId}}Request) Execute() ({{#returnType}}{{^isArray}}{{^returnTypeIsPrimitive}}*{{/returnTypeIsPrimitive}}{{/isArray}}{{{.}}}, {{/returnType}}*http.Response, error) {
 	return r.ApiService.{{nickname}}Execute(r)
 }
@@ -327,6 +338,11 @@ func (a *{{{classname}}}Service) {{{nickname}}}(ctx context.Context{{#pathParams
             // body params
             localVarPostBody = r.{{paramName}}
         {{/bodyParams}}
+{{#vendorExtensions.x-runai-raw-request-body}}
+        if r.rawRequestBody != nil {
+            localVarPostBody = r.rawRequestBody
+        }
+{{/vendorExtensions.x-runai-raw-request-body}}
         {{#authMethods}}
             {{#isApiKey}}
                 {{^isKeyInCookie}}
