@@ -85,6 +85,15 @@ describe("new project creation", () => {
     expect(scope?.readOnly).toBe(true);
   });
 
+  it("requires a name before checking uniqueness", async () => {
+    await render();
+    await create();
+    expect(document.body.textContent).toContain("Enter a name");
+    expect(document.body.textContent).not.toContain("Enter a name starting");
+    expect(orgUnitService.isProjectNameUnique).not.toHaveBeenCalled();
+    expect(orgUnitService.createProject).not.toHaveBeenCalled();
+  });
+
   it("checks the name among the cluster's projects", async () => {
     vi.mocked(orgUnitService.isProjectNameUnique).mockResolvedValue(false);
     const name = await render();
