@@ -10,7 +10,6 @@ import (
 	"crypto/tls"
 	"flag"
 	"log"
-	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -25,20 +24,7 @@ const (
 	defaultReadTimeout  = 10
 	defaultWriteTimeout = 10
 	maxHeaderBytes      = 1 << 20 // 1048576
-
-	// useDebugLogLevelEnvVar enables debug logging, which includes
-	// the full body of every admission request and response
-	useDebugLogLevelEnvVar = "USE_DEBUG_LOG_LEVEL"
 )
-
-// initLogging sets the log level according to the environment.
-// An unset or invalid value leaves debug logging disabled.
-func initLogging() {
-	useDebugLogLevel, _ := strconv.ParseBool(os.Getenv(useDebugLogLevelEnvVar))
-	if useDebugLogLevel {
-		slog.SetLogLoggerLevel(slog.LevelDebug)
-	}
-}
 
 type Server struct {
 	minAllocationEnforcementBytes  int
@@ -97,8 +83,6 @@ func initCertWatcher() (*certman.CertMan, error) {
 }
 
 func (server *Server) Start(ctx context.Context) error {
-	initLogging()
-
 	mux := http.NewServeMux()
 	requestHandler := handlers.NewRequestHandler(
 		ctx,

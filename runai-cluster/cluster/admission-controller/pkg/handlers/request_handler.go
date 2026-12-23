@@ -16,8 +16,8 @@ import (
 	"k8s.io/api/admission/v1beta1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/rs/zerolog/log"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
+	"github.com/rs/zerolog/log"
 
 	kube_client2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/kube-client"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/types"
@@ -113,11 +113,11 @@ func extractAdmissionReviewFromRequest(w http.ResponseWriter, r *http.Request) (
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			log.Error().Msgf(err.Error())
+			log.Error().Msg(err.Error())
 		}
 	}(r.Body)
 	if err != nil {
-		log.Println(sanitizeForLog(err))
+		log.Error().Msg(sanitizeForLog(err))
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintf(w, "%s", err)
 		return v1beta1.AdmissionReview{}, err
@@ -125,12 +125,12 @@ func extractAdmissionReviewFromRequest(w http.ResponseWriter, r *http.Request) (
 
 	// The full body is large (hundreds of log lines per review) and holds the complete pod spec,
 	// so it is logged only at debug level
-	log.Debug().Msgf(string(utils.IndentJSONString("recv -> ", body)))
+	log.Debug().Msg(string(utils.IndentJSONString("recv -> ", body)))
 
 	// unmarshal request into AdmissionReview struct
 	admReview := v1beta1.AdmissionReview{}
 	if err := json.Unmarshal(body, &admReview); err != nil {
-		log.Error().Msgf(err.Error())
+		log.Error().Msg(err.Error())
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintf(w, "%s", err)
 		return v1beta1.AdmissionReview{}, err
@@ -143,7 +143,7 @@ func runHandlerWithAdmissionReview(w http.ResponseWriter, handler Handler,
 	// validate the request
 	response, err := handler(admReview)
 	if err != nil {
-		log.Error().Msgf(err.Error())
+		log.Error().Msg(err.Error())
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintf(w, "%s", err)
 		return nil, err
@@ -153,11 +153,11 @@ func runHandlerWithAdmissionReview(w http.ResponseWriter, handler Handler,
 }
 
 func applyAdmissionResultToResponse(w http.ResponseWriter, result []byte) {
-	log.Debug().Msgf(string(utils.IndentJSONString("resp -> ", result)))
+	log.Debug().Msg(string(utils.IndentJSONString("resp -> ", result)))
 	// and write it back
 	w.WriteHeader(http.StatusOK)
 	_, err := w.Write(result)
 	if err != nil {
-		log.Printf("Error while writing: %v", err)
+		log.Error().Msgf("Error while writing: %v", err)
 	}
 }
