@@ -1960,12 +1960,15 @@ describe("the department being edited", () => {
     withoutRows.unmount();
   });
 
-  it("warns when the total assigned quota exceeds the node pool's total", () => {
+  it.each([
+    { capacity: 5, excess: "1 GPU" },
+    { capacity: 4, excess: "2 GPUs" },
+  ])("warns when the total assigned quota exceeds capacity by $excess", ({ capacity, excess }) => {
     const guaranteed: SchedulingDraft = { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true };
-    const over = mountWith({ draft: guaranteed, capacity: 4, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
+    const over = mountWith({ draft: guaranteed, capacity, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
     const within = mountWith({ draft: guaranteed, capacity: 8, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
 
-    expect(over.find(".quota-warning").text()).toContain("exceeds the node pool's total by 2 GPUs");
+    expect(over.find(".quota-warning").text()).toContain(`exceeds the node pool's total by ${excess}.`);
     expect(within.find(".quota-warning").exists()).toBe(false);
     over.unmount();
     within.unmount();

@@ -107,6 +107,7 @@ import {
   EOrgUnitSchedulingEntity,
   WEIGHT_SHARE_CAPACITY_TOOLTIP,
   adjustableSchedulerWeight,
+  formatGpuCount,
   schedulingTotalsWithEdits,
   roundGpuQuota,
   toSchedulingCapabilities,
@@ -298,7 +299,7 @@ function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefine
   if (assignedTotal == null || !Number.isFinite(assignedTotal)) return;
   const finiteTotal = roundGpuQuota(assignedTotal);
   if (finiteTotal <= roundGpuQuota(ceiling)) return;
-  return `Projects' quota totals ${finiteTotal} GPUs, above the department's quota of ${ceiling} GPUs. Reduce projects' quota to save.`;
+  return `Projects' quota totals ${formatGpuCount(finiteTotal)}, above the department's quota of ${formatGpuCount(ceiling)}. Reduce projects' quota to save.`;
 }
 
 const poolFields = computed(() => toSchedulingCapabilities(draft.value));
