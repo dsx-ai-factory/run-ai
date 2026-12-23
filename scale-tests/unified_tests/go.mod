@@ -158,7 +158,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-clients => ../../runai-clients
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants => ../../runai-cluster/cluster/common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions => ../../runai-cluster/cluster/common/extensions
-	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic => ../../runai-cluster/cluster/common/runaipublic
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/topology => ../../runai-cluster/cluster/common/topology
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils => ../../runai-cluster/cluster/common/utils
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../../runai-cluster/cluster/sdk

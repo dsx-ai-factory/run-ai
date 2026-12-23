@@ -7,7 +7,6 @@ package runaipublic
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -19,10 +18,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var (
-	FrameworkNotFound = errors.New("framework not found")
-)
-
 const (
 	ErrorMissingDependencies    = "runai-public config, is missing \"Dependencies\" field"
 	ErrorMissingOptional        = "runai-public config, is missing \"Optional\" field"
@@ -31,7 +26,6 @@ const (
 	ErrorParsingRunAIPublic     = "failed to parse runai-public, %v"
 	ErrorFailedToGetClusterData = "failed to get cluster %s, data"
 	KnativeKey                  = "knative"
-	LwsKey                      = "lws"
 	SnapshotKey                 = "snapshot"
 )
 
@@ -95,28 +89,6 @@ func (h *Handler) IsKnativeAvailable() (bool, string, error) {
 	return jobAvailable, knativeAvailableStatus.Reason, nil
 }
 
-func (h *Handler) IsLwsAvailable() (bool, string, error) {
-	if h.runaiPublic == nil {
-		err := h.getRunaiPublicConfigMap()
-		if err != nil {
-			return false, "", fmt.Errorf("Invalid workload: %s", err.Error())
-		}
-	}
-
-	if h.runaiPublic.Dependencies == nil {
-		return false, "", fmt.Errorf(ErrorMissingDependencies)
-	}
-	if h.runaiPublic.Dependencies.Optional == nil {
-		return false, "", fmt.Errorf(ErrorMissingOptional)
-	}
-
-	lwsAvailableStatus := h.runaiPublic.Dependencies.Optional[LwsKey]
-	jobAvailable := ptr.Deref(lwsAvailableStatus.Available, false)
-
-	return jobAvailable, lwsAvailableStatus.Reason, nil
-}
-
-// IsSnapshotCRDInstalled reports whether the NVIDIA Snapshot CRDs are in the cluster.
 func (h *Handler) IsSnapshotCRDInstalled() (bool, string, error) {
 	if h.runaiPublic == nil {
 		err := h.getRunaiPublicConfigMap()
@@ -137,7 +109,6 @@ func (h *Handler) IsSnapshotCRDInstalled() (bool, string, error) {
 	return ptr.Deref(crdStatus.Available, false), crdStatus.Reason, nil
 }
 
-// SnapshotAgentNodeSelector is the node selector on the Snapshot agent DaemonSet.
 func (h *Handler) SnapshotAgentNodeSelector() (string, error) {
 	if h.runaiPublic == nil {
 		err := h.getRunaiPublicConfigMap()
@@ -151,34 +122,4 @@ func (h *Handler) SnapshotAgentNodeSelector() (string, error) {
 	}
 
 	return ptr.Deref(h.runaiPublic.Configuration.SnapshotAgentNodeSelector, ""), nil
-}
-
-func (h *Handler) IsDistributedJobAvailable(jobType string) (bool, string, bool, error) {
-	if h.runaiPublic == nil {
-		err := h.getRunaiPublicConfigMap()
-		if err != nil {
-			return false, "", false, fmt.Errorf("invalid workload: %w", err)
-		}
-	}
-
-	if h.runaiPublic.Dependencies == nil {
-		return false, "", false, fmt.Errorf(ErrorMissingDependencies)
-	}
-	if h.runaiPublic.Dependencies.Optional == nil {
-		return false, "", false, fmt.Errorf(ErrorMissingOptional)
-	}
-	jobAvailableStatus, ok := h.runaiPublic.Dependencies.Optional[jobType]
-	if !ok {
-		return false, "", false, fmt.Errorf("job type %s is not supported, %w", jobType, FrameworkNotFound)
-	}
-
-	jobAvailable := ptr.Deref(jobAvailableStatus.Available, false)
-
-	jobSuspendable := false
-	if suspendComponent, ok := jobAvailableStatus.Components["suspend"]; ok {
-		jobSuspendable = ptr.Deref(suspendComponent.Available, false)
-	}
-
-	return jobAvailable, jobAvailableStatus.Reason, jobSuspendable, nil
-
 }
