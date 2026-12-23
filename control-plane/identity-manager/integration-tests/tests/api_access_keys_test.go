@@ -100,7 +100,7 @@ func TestAccessKey_Token_SupplementaryGroupsClaimIsInts(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, httpResp.StatusCode)
 
-	tokenCtx := TestStepsClient.SetFakeHostHeader(newTestContext(), OpenapiClient, realm)
+	tokenCtx := TestStepsClient.SetFakeHostHeader(context.Background(), OpenapiClient, realm)
 	tokenResp, _, err := OpenapiClient.TokensAPI.GrantToken(tokenCtx).TokenRequest(openapi.TokenRequest{
 		GrantType:    ptr.To(openapi.TOKENREQUESTGRANTTYPEENUM_CLIENT_CREDENTIALS),
 		ClientID:     ptr.To(resp.ClientId),
