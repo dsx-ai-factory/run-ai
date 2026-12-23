@@ -129,6 +129,7 @@ func (w *WorkloadsV2Handler) Handle() error {
 		syncFailedWorkloads = agentConfig.WorkloadsSyncFailed
 	}
 	if syncFailedWorkloads {
+		log.Info().Msgf("%s is set, this sync also retries the workloads that failed to sync", configmaps.WorkloadsSyncFailed)
 		// The control plane pages a retry by the reported batch, so a batch of a normal
 		// sync is reported on its own. The response is dropped: the retry returns it again.
 		if syncReport.numWorkloads > 0 {
@@ -262,7 +263,9 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 	}
 
 	for i := 0; i < numWorkers; i++ {
-		wg.Add(1)
+		// ProcessWorkloads releases one count when it returns. The worker holds the other one
+		// until its report entries are written, so the report is complete when wg.Wait returns.
+		wg.Add(2)
 		// Calculate the start and end indices for each worker's chunk
 		start := i * chunkSize
 		end := (i + 1) * chunkSize
@@ -274,6 +277,7 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 
 		log.Debug().Msgf("Worker %d: start processing, start: %v, end: %v", i, start, end)
 		go func() {
+			defer wg.Done()
 			perWorkloadError, innerErr := w.ProcessWorkloads(workloads.Workloads[start:end], &wg)
 			if innerErr != nil {
 				err = multierror.Append(err, innerErr)
