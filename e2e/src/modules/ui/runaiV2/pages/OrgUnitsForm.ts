@@ -6,7 +6,7 @@
 import { Locator, Page } from 'playwright';
 import { BaseV2Page } from './BaseV2Page';
 import { RoleDisplayName } from '../../../../modules/helpers/config/roleMapping';
-import { logger, waitUtils } from '../../../helpers';
+import { config, logger, waitUtils } from '../../../helpers';
 import { expect } from '@playwright/test';
 import { QTable } from '../components/QTable';
 
@@ -162,6 +162,45 @@ export class OrgUnitsForm extends BaseV2Page {
         await this.page.locator(this.clusterAndNameStepDiv).click();
         await this.page.waitForLoadState('networkidle');
         await this.page.waitForTimeout(500);
+    }
+
+    async openEditStep(
+        kind: 'departments' | 'projects',
+        entity: { id: string; clusterId: string },
+        stepName: string
+    ): Promise<void> {
+        const url = new URL(`/${kind}/edit/${encodeURIComponent(entity.id)}`, config.tenantUrl);
+        url.searchParams.set('clusterId', entity.clusterId);
+        url.searchParams.set('stepName', stepName);
+        await this.page.goto(url.href);
+        await expect(this.page.locator(`[aid="wizard-step-item-${stepName}"]`)).toHaveAttribute(
+            'aria-current',
+            'step'
+        );
+    }
+
+    async moveNodePoolToFirst(poolName: string): Promise<boolean> {
+        const priority = this.page.locator(`[aid="node-pools-priority-list-item-number-${poolName}"]`);
+        const moveUp = this.page.getByRole('button', { name: `Move ${poolName} up`, exact: true });
+        await expect(priority).toHaveText(/^[1-9]\d*$/);
+        const position = Number(await priority.innerText());
+        for (let current = position; current > 1; current--) {
+            await moveUp.click();
+            await expect(priority).toHaveText(String(current - 1));
+        }
+        return position > 1;
+    }
+
+    async selectAdministrator(email: string, role: RoleDisplayName): Promise<void> {
+        await this.page.locator('[aid="add-administrator"]').click();
+        const userEmail = this.page.getByRole('combobox', { name: 'User(s) email', exact: true });
+        await userEmail.fill(email);
+        await this.page.getByRole('option').filter({ has: this.page.getByText(email, { exact: true }) }).click();
+        const select = this.page.locator('[aid="administrator-role"]').getByRole('combobox');
+        if ((await select.inputValue()) !== role) {
+            await select.click();
+            await this.page.getByRole('option', { name: role, exact: true }).click();
+        }
     }
 
     async navigateToGpuQuotaStep(): Promise<void> {

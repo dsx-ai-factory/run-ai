@@ -17,4 +17,4 @@ const bashCli = new BashCli();
 function setKubeCli(clusterName: string): void {
     kubeCli = new KubeCli(config.kubeconfigPath, clusterName);
 }
-export { kubeCli, bashCli, runaiCliV2, Md5FileHasher, setKubeCli, distributedInferenceHelpers };
+export { kubeCli, bashCli, runaiCliV2, RunaiCliV2, Md5FileHasher, setKubeCli, distributedInferenceHelpers };

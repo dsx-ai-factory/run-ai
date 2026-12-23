@@ -56,10 +56,10 @@ export class RunaiCliV2 {
 
     bashCli: BashCli;
 
-    constructor(installerPath?: string) {
+    constructor(installerPath?: string, configPath?: string) {
         const defaultPath = path.join(os.tmpdir(), `runaiCliV2-${process.pid}-${randomUUID()}`);
         this.installerPath = installerPath ? installerPath : defaultPath;
-        this.bashCli = new BashCli();
+        this.bashCli = new BashCli(configPath ? { RUNAI_CLI_CONFIG_PATH: configPath } : undefined);
         const runaiDefaultPath = '/.runai/bin/runai';
         this.cliPath = process.env.RUNAI_CLI_V2_PATH || (os.homedir() + runaiDefaultPath);
     }
@@ -459,8 +459,11 @@ export class RunaiCliV2 {
         password: string,
         throwOnErr = true
     ): child_process.SpawnSyncReturns<string> {
-        const loginCommand = `${this.cliPath} login user --user ${username} --password ${password}`;
-        const cmdOutput = this.bashCli.execWithOutput(loginCommand, throwOnErr);
+        const cmdOutput = this.bashCli.execWithOutput(
+            [this.cliPath, 'login', 'user', '--user', username, '--password', password],
+            throwOnErr,
+            'runai login user'
+        );
         logger.debug(`successfully logged in to runai CLI, with username ${username}`);
         return cmdOutput;
     }

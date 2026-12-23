@@ -88,7 +88,9 @@ export enum preemptibilityOptions {
 
 export enum ConfigFlags {
     setControlPlane = '--cp-url',
-    setAuthServer = '--auth-url'
+    setAuthServer = '--auth-url',
+    setAutoUpdate = '--auto-update',
+    setInteractive = '--interactive'
 }
 
 export enum LogsFlags {

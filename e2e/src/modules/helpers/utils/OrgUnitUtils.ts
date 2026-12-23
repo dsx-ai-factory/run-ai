@@ -275,7 +275,7 @@ export class OrgUnitUtils {
         try {
             const project = await this.getProject(unit.id);
             unit.parentId = project.parentId ?? unit.parentId;
-            unit.namespace = project.status?.namespace ?? unit.namespace;
+            unit.namespace = project.status?.namespace || unit.namespace;
 
             if (project.status?.phase !== ProjectPhase.Deleting) {
                 await this.deleteProject(unit.id);
@@ -287,7 +287,7 @@ export class OrgUnitUtils {
         }
 
         await waitUtils.waitForSchedulingProjectDeletion(unit, { includeNamespace: false });
-        const namespace = unit.namespace ?? Utils.namespaceFromProjectName(unit.name);
+        const namespace = unit.namespace || Utils.namespaceFromProjectName(unit.name);
 
         try {
             await kubeCli.CoreV1Api.deleteNamespace({ name: namespace });
@@ -693,16 +693,18 @@ export class OrgUnitUtils {
     async getProjectsByClusterId(
         clusterId?: string,
         accessToken?: string,
-        options: { allPages?: boolean } = {}
+        options: { allPages?: boolean; name?: string } = {}
     ): Promise<Project[]> {
         const token = accessToken ?? flowRootState.users.system_administrator.accessToken;
+        const filters = ['clusterId==' + (clusterId ?? flowRootState.cluster.uuid)];
+        if (options.name !== undefined) filters.push('name==' + options.name);
         const projects: Project[] = [];
         let offset: number | undefined;
 
         do {
             orgUnitService.projectApi.accessToken = token;
             const { body } = await orgUnitService.projectApi.getProjects(
-                ['clusterId==' + (clusterId ?? flowRootState.cluster.uuid)],
+                filters,
                 undefined,
                 undefined,
                 offset
@@ -716,16 +718,18 @@ export class OrgUnitUtils {
 
     async getDepartments(
         accessToken?: string,
-        options: { allPages?: boolean } = {}
+        options: { allPages?: boolean; name?: string } = {}
     ): Promise<DepartmentForList[]> {
         const token = accessToken ?? flowRootState.users.system_administrator.accessToken;
+        const filters = ['clusterId==' + flowRootState.cluster.uuid];
+        if (options.name !== undefined) filters.push('name==' + options.name);
         const departments: DepartmentForList[] = [];
         let offset: number | undefined;
 
         do {
             orgUnitService.departmentApi.accessToken = token;
             const { body } = await orgUnitService.departmentApi.getDepartments(
-                ['clusterId==' + flowRootState.cluster.uuid],
+                filters,
                 undefined,
                 undefined,
                 undefined,

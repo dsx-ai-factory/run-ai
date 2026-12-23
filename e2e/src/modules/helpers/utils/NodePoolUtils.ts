@@ -1135,15 +1135,20 @@ export class NodePoolUtils {
 
     async getAllNodePoolsByClusterAndValidate(
         accessToken = flowRootState.users.system_administrator.accessToken,
-        clusterId = flowRootState.cluster.uuid
+        clusterId = flowRootState.cluster.uuid,
+        additionalFilters: string[] = []
     ): Promise<Array<Nodepool>> {
         clusterApi.nodepoolsApi.accessToken = accessToken;
-        const getResponse = await clusterApi.nodepoolsApi.getNodepools(['clusterId==' + clusterId]);
+        const getResponse = await clusterApi.nodepoolsApi.getNodepools([
+            'clusterId==' + clusterId,
+            ...additionalFilters
+        ]);
         expect(getResponse.response.statusCode.valueOf()).equal(StatusCodes.OK);
         return getResponse.body.nodepools ?? [];
     }
 
-    async getDefaultNodePoolFromCluster(): Promise<Nodepool> {
+    async getDefaultNodePoolFromCluster(accessToken?: string): Promise<Nodepool> {
+        if (accessToken !== undefined) clusterApi.nodepoolsApi.accessToken = accessToken;
         const nodePools = await clusterApi.nodepoolsApi.getNodepools([
             'clusterId==' + flowRootState.cluster.uuid,
             'name==default'
