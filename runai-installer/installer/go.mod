@@ -25,8 +25,8 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-installer/clients v0.0.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/go-containerregistry v0.22.1
-	github.com/onsi/ginkgo/v2 v2.40.1
-	github.com/onsi/gomega v1.47.3
+	github.com/onsi/ginkgo/v2 v2.40.2
+	github.com/onsi/gomega v1.47.4
 	github.com/pkg/errors v0.9.1
 	github.com/pterm/pterm v0.12.85
 	github.com/sirupsen/logrus v1.10.2
