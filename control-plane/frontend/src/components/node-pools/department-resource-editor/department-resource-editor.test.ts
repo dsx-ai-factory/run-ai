@@ -256,23 +256,15 @@ describe("department resource editor", () => {
     expect(navigation.defaultPrevented).toBe(false);
     wrapper.unmount();
   });
-  it("shows Max GPU allocation once in the wizard and retains the accessible input name", () => {
+  it.each([true, false])("shows Max GPU allocation once with nodePoolWizard=%s", (nodePoolWizard) => {
     const wrapper = mount(Editor, {
-      props: { nodePoolWizard: true, id: "a", kind: EResourceEditorKind.Limit, value: -1 },
+      props: { nodePoolWizard, id: "a", kind: EResourceEditorKind.Limit, value: -1 },
       global: { plugins: [Quasar], stubs: { QMenu: { template: "<div><slot /></div>" } } },
     });
     expect(wrapper.get(".resource-editor-title").text()).toBe("Max GPU allocation");
     expect(wrapper.find(".q-field__label").exists()).toBe(false);
     expect(wrapper.get("input").attributes("aria-label")).toBe("Max GPU allocation");
     expect(wrapper.get("input").attributes("placeholder")).toBe("Unlimited");
-    wrapper.unmount();
-  });
-  it("shows the maximum-allocation input label as well as its popup title", () => {
-    const wrapper = mount(Editor, {
-      props: { id: "a", kind: EResourceEditorKind.Limit, value: -1 },
-      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
-    });
-    expect(wrapper.get(".q-field__label").text()).toBe("Max GPU allocation");
     wrapper.unmount();
   });
   it("uses a supplied non-preemptible usage floor in quota recommendations", () => {

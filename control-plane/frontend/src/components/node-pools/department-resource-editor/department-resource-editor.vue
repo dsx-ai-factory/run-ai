@@ -58,9 +58,7 @@
           @beforeinput="numericBeforeInput($event, kind === EResourceEditorKind.Weight)"
           @input.capture="updateNativeValidity"
           min="0"
-          :dense="!showLimitLabel"
-          :label="showLimitLabel ? editorTitle : undefined"
-          :stack-label="showLimitLabel"
+          dense
           :hide-bottom-space="wizardQuota"
           :aria-label="editorTitle"
           :max="kind === EResourceEditorKind.Weight ? 20 : undefined"
@@ -70,7 +68,6 @@
           :color="!validation.errors.length && validation.warnings.length ? 'warning' : 'primary'"
           :class="{
             'resource-input-warning': !validation.errors.length && validation.warnings.length,
-            'resource-limit-input': showLimitLabel,
           }"
           :error-message="errorMessage"
           no-error-icon
@@ -137,7 +134,6 @@ const props = defineProps<{
   nodePoolWizard?: boolean;
 }>();
 const wizardQuota = computed(() => props.nodePoolWizard && props.kind === EResourceEditorKind.Quota);
-const showLimitLabel = computed(() => !props.nodePoolWizard && props.kind === EResourceEditorKind.Limit);
 const isProject = computed(() => props.entity === EOrgUnitSchedulingEntity.Project);
 const entityName = computed(() => (isProject.value ? "project" : "department"));
 const capacityLabel = computed(() => (isProject.value ? "Department’s quota" : "Node pool’s total"));
@@ -433,13 +429,6 @@ p {
 .scheduling-resource-popup .q-field__control {
   height: 38px;
 }
-.scheduling-resource-popup .resource-limit-input .q-field__control {
-  height: 53px;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__native {
-  padding-top: 19.5px;
-  line-height: 19.5px;
-}
 .scheduling-resource-popup.wizard-quota {
   .resource-editor-title {
     display: flex;
@@ -478,33 +467,5 @@ p {
 .scheduling-resource-popup .q-field__bottom {
   padding-left: 0;
   padding-right: 0;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .resource-editor-title {
-  line-height: 17px;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .popup-card > .q-card__section:nth-child(2) {
-  padding-top: 6px;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .popup-card > .q-card__section:last-child {
-  padding-bottom: 10px;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__label {
-  top: 0;
-  left: 0;
-  width: 100%;
-  max-width: none;
-  height: 17px;
-  font-size: 12px;
-  line-height: 16.8px;
-  transform: none;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__bottom {
-  padding-top: 7px;
-}
-.scheduling-resource-popup .resource-limit-input.q-field--error .q-field__label {
-  color: var(--feedback-error);
-}
-.scheduling-resource-popup .resource-limit-input.q-field--error .q-field__control::after {
-  height: 1px;
 }
 </style>
