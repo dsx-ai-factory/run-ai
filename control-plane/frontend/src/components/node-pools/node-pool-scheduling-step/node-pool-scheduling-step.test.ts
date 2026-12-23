@@ -784,11 +784,11 @@ describe("node pool scheduling step", () => {
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("4 GPUs");
     wrapper.unmount();
   });
-  it("shows Empty for missing GPU data and preserves measured zero on populated pools", async () => {
+  it("shows Unknown for missing GPU data and preserves measured zero on populated pools", async () => {
     const wrapper = render();
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Unknown");
     await wrapper.setProps({ resources: { nodes: 2 } });
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Empty");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("Unknown");
     expect(wrapper.getComponent(Table).props("capacity")).toBeUndefined();
     await wrapper.setProps({ resources: { nodes: 2, gpus: 8 } });
     expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("8 GPUs");

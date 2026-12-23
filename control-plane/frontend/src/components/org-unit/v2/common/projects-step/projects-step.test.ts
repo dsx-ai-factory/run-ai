@@ -182,6 +182,13 @@ describe("ProjectsStep", () => {
     expect(table().props("quotaCeiling")).toBe(30);
   });
 
+  it("keeps the department quota visible when pool capacity is unavailable", async () => {
+    setData({ resources: ref(undefined) });
+    await mountStep();
+
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/Unknown");
+  });
+
   it("keeps the capacity loading until the department's quota arrives, instead of showing it as unknown", async () => {
     let resolveQuota: (value: unknown) => void = () => undefined;
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockReturnValue(

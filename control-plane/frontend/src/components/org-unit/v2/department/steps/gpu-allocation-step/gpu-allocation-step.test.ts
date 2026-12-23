@@ -173,11 +173,11 @@ describe("GpuAllocationStep", () => {
     expect(table().props("rows")?.[0]).toMatchObject({ orgUnitId: DEPARTMENT_ID });
   });
 
-  it("shows Unlimited when the pool's total is unknown, and drops 'in this node pool' for the only pool", async () => {
+  it("shows Unknown when the pool's total is unavailable, and drops 'in this node pool' for the only pool", async () => {
     setData({ resources: ref(undefined) });
     await mountStep({ isOnlyNodePool: true });
 
-    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("Unlimited");
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("Unknown");
     expect(wrapper.text()).toContain("Set how GPU capacity is split between departments");
     expect(wrapper.text()).not.toContain("in this node pool");
   });
@@ -209,12 +209,12 @@ describe("GpuAllocationStep", () => {
     });
   });
 
-  it("shows a placeholder, not Unlimited, while the pool's capacity loads", async () => {
+  it("shows a placeholder, not Unknown, while the pool's capacity loads", async () => {
     setData({ resources: ref(undefined), loading: ref(true) });
     await mountStep();
 
     expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
-    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unknown");
   });
 
   it("shows the known capacity, while the department's row loads", async () => {

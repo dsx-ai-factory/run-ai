@@ -8,7 +8,7 @@
     <capacity-overview
       aid="pool-gpu-capacity"
       :title="ECapacityHeaderTitle.Pool"
-      :value="capacityLabel"
+      :value="String(resources?.gpus ?? 'Unknown')"
       :loading="isCapacityLoading"
       loading-label="Loading node pool capacity"
     />
@@ -154,13 +154,7 @@ const {
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
 
-// A missing capacity reads as Unlimited and a missing department row as Unknown, so show neither while they load.
 const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
-// Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
-const capacityLabel = computed(() => {
-  if (resources.value?.gpus != null) return String(resources.value.gpus);
-  return loadError.value ? "Unknown" : "Unlimited";
-});
 const description = computed(() =>
   props.isOnlyNodePool
     ? "Set how GPU capacity is split between departments"
