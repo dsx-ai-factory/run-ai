@@ -178,7 +178,7 @@ it("explains how weight within rank allocates unused GPUs when automatic weights
     expect(weightHeader.text()).toContain("proportional share of the over-quota resources within its rank");
     expect(weightHeader.text()).toContain("Unused capacity flows down to the next rank");
     expect(weightHeader.text()).toContain(
-      "A department with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other departments in its rank leave capacity unused.",
+      "A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused.",
     );
   } finally {
     wrapper.unmount();
@@ -253,7 +253,7 @@ describe("header tooltips", () => {
     const wrapper = mountHeaders(ESchedulingMode.Proportional, EOrgUnitSchedulingEntity.Project);
     try {
       expect(wrapper.get("th.column-weight").text()).toContain(
-        "A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when others leave them unused.",
+        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.",
       );
     } finally {
       wrapper.unmount();
@@ -264,7 +264,7 @@ describe("header tooltips", () => {
     const wrapper = mountHeaders(ESchedulingMode.Ranked, EOrgUnitSchedulingEntity.Project);
     try {
       expect(wrapper.get("th.column-weight").text()).toContain(
-        "A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other projects in its rank leave capacity unused.",
+        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1% share) and receives resources only when higher ranks or other projects in its rank leave capacity unused.",
       );
     } finally {
       wrapper.unmount();
@@ -1068,7 +1068,6 @@ describe("scheduling department table", () => {
       try {
         const editor = wrapper.findAllComponents(DepartmentResourceEditor).find((e) => e.props("kind") === "weight");
         expect(editor?.props("displayValue")).toBe(display);
-        expect(wrapper.get("th.column-weight").text()).not.toContain("<0.1%");
         expect(wrapper.findAll(".result-tooltip-description").map((item) => item.text())).toContain(
           `Weight within rank ${display}`,
         );
