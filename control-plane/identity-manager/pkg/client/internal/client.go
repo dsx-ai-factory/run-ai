@@ -47,6 +47,20 @@ func (client *IdmClient) GetInstallerServiceAccount(ctx context.Context) (*opena
 func (client *IdmClient) MintInstallerBootstrapToken(ctx context.Context, tenantId string, clusterId string) (string, error) {
 	jwt, _ := ctx.Value(middlewares.ContextJwtToken).(string)
 	ctx = context.WithValue(ctx, openapi.ContextAccessToken, jwt)
+
+	token, status, pathErr := client.mintInstallerBootstrapTokenByPath(ctx, tenantId, clusterId)
+	if pathErr == nil {
+		return token, nil
+	}
+	if !isRouteMissing(status) {
+		return "", fmt.Errorf("failed to mint installer bootstrap token: %w", pathErr)
+	}
+
+	// An identity-manager that predates the path route answers 404; fall back to
+	// the query-string route the generated client knows (see
+	// dual_route_installer_bootstrap.go).
+	logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf(
+		"Installer bootstrap path route not found on identity-manager, falling back to the query-string route for cluster %s", clusterId)
 	req := client.ApiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx)
 	if tenantId != "" {
 		req = req.TenantId(tenantId)
@@ -54,7 +68,7 @@ func (client *IdmClient) MintInstallerBootstrapToken(ctx context.Context, tenant
 	req = req.ClusterId(clusterId)
 	resp, _, err := client.ApiClient.ServiceAccountsAPI.MintInstallerBootstrapTokenExecute(req)
 	if err != nil {
-		return "", fmt.Errorf("failed to mint installer bootstrap token: %w", err)
+		return "", fmt.Errorf("failed to mint installer bootstrap token: path route: %v; query-string route: %w", pathErr, err)
 	}
 	return resp.Token, nil
 }
