@@ -28,12 +28,14 @@ import { TolerationsRules } from './tolerationsRules';
 * Defines the pod specification for the leader. Must always be provided, regardless of the number of workers.
 */
 export class DistributedInferenceLeaderRulesFieldsLeader {
+    'accelerator'?: ArbitraryRules | null;
     'annotations'?: InstancesRules | null;
     'args'?: StringRules | null;
     'command'?: StringRules | null;
     'compute'?: SupersetRulesAllOfCompute | null;
     'createHomeDir'?: BooleanRules | null;
     'environmentVariables'?: InstancesRules | null;
+    'gpuType'?: StringRules | null;
     'image'?: StringRules | null;
     'imagePullPolicy'?: ImagePullPolicyRules | null;
     'imagePullSecrets'?: ImagePullSecretsRules | null;
@@ -50,6 +52,11 @@ export class DistributedInferenceLeaderRulesFieldsLeader {
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
+        {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "ArbitraryRules"
+        },
         {
             "name": "annotations",
             "baseName": "annotations",
@@ -79,6 +86,11 @@ export class DistributedInferenceLeaderRulesFieldsLeader {
             "name": "environmentVariables",
             "baseName": "environmentVariables",
             "type": "InstancesRules"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "StringRules"
         },
         {
             "name": "image",

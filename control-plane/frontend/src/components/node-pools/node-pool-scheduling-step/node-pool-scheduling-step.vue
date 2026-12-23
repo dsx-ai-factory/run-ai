@@ -39,12 +39,6 @@
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
                 <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
-                <span
-                  v-else-if="resources?.nodes || (!resources && pool.status?.nodes?.length)"
-                  class="capacity-number"
-                  aria-label="GPU capacity unavailable"
-                  >—</span
-                >
                 <span v-else class="capacity-number">Empty</span>
               </div>
               <div class="mode-selector">
@@ -536,12 +530,12 @@ const saver = useNodePoolSchedulingSave(() => props.pool);
 function usesWeightsWithoutQuota(capabilities?: SchedulingCapabilitiesNullable): boolean {
   return capabilities?.adjustableWeights === true && capabilities.quota === false;
 }
-const validationError = computed(() => {
-  if (
+const modeRestricted = computed(
+  () =>
     !ENABLE_NON_QUOTA_SCHEDULING_MODES &&
-    (draft.value.mode === ESchedulingMode.Proportional || draft.value.mode === ESchedulingMode.Ranked)
-  )
-    return "Select Guaranteed quota to save scheduling changes.";
+    (draft.value.mode === ESchedulingMode.Proportional || draft.value.mode === ESchedulingMode.Ranked),
+);
+const validationError = computed(() => {
   try {
     buildSchedulingSave(props.pool, draft.value);
     const capabilities = toSchedulingCapabilities(draft.value);
@@ -568,6 +562,7 @@ const validationError = computed(() => {
     return error instanceof Error ? error.message : ErrorAlert.failedToValidateMessage("scheduling settings");
   }
 });
+const canSaveDraft = computed(() => !modeRestricted.value && !validationError.value);
 watch(
   draft,
   () => {
@@ -591,7 +586,7 @@ const saveDisabled = computed(
     props.loading ||
     departmentsReadOnly.value ||
     editedRowsPending.value ||
-    !!validationError.value,
+    !canSaveDraft.value,
 );
 const {
   dialogOpen,
@@ -601,7 +596,7 @@ const {
   cancelChanges,
 } = useNodePoolStepGuard("scheduling", {
   isDirty: () => hasChanges.value,
-  validate: () => !hasChanges.value || !validationError.value,
+  validate: () => !hasChanges.value || canSaveDraft.value,
   save: async () => {
     if (saveDisabled.value) {
       await notifySaveBlocked();

@@ -24,10 +24,10 @@ var dummyTaskRetry = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// TaskRetry - When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again.
+// TaskRetry - When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again, and a retry of the leader restarts the whole group, in new pods. In a group of several tasks without a leader, a retry of any task restarts the whole group, in new pods.
 type TaskRetry struct {
 
-	// The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
+	// The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks' limits, whichever task asks to be retried.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Limit *int32 `json:"limit,omitempty"`
 	Limit *int32 `json:"limit,omitempty" gorm:""`
