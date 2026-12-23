@@ -8,8 +8,8 @@
 # plain Node base instead of mcr.microsoft.com/playwright (~1.2GB of chromium
 # that is never executed and carries most of that image's CVE findings).
 #
-# Use the same Alpine release for the Node binary, the native node-pty
-# addon and the runtime. Only the production dependency tree, CLI binaries
+# Build node-pty with the same Node binary and a glibc version compatible
+# with the Ubuntu runtime. Only the production dependency tree, CLI binaries
 # and report generator are copied from build stages.
 #
 # The suite comes from the build context. This file lives in the repository it
@@ -35,7 +35,7 @@ ARG X_NET_VERSION=0.64.0
 # ---------------------------------------------------------------------------
 # Build native dependencies with the same Node binary as the runtime.
 # ---------------------------------------------------------------------------
-FROM node:24.24.0-alpine3.25 AS node
+FROM node:24.24.0-bookworm AS node
 
 # ---------------------------------------------------------------------------
 # kubectl: built from source rather than copied from registry.k8s.io/kubectl.
@@ -164,7 +164,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # architectures like process.arch (x64, arm64), TARGETARCH like Go (amd64).
 #
 # Keep this build-platform image in sync with the target Node stage.
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25 AS deps-js
+FROM --platform=$BUILDPLATFORM node:24.24.0-bookworm AS deps-js
 ARG TARGETARCH
 
 # Keep browser binaries out of the image: this kit runs API-only tests, and
@@ -189,10 +189,8 @@ COPY . .
 # deps: compile node-pty for the target platform. Throwaway stage -- only
 # /app/e2e is promoted into the final image.
 # ---------------------------------------------------------------------------
-# Compile the native addon against the same Node ABI and musl libc used
-# at runtime. The CLI module imports it even during test discovery.
+# The CLI module imports the native addon even during test discovery.
 FROM node AS deps
-RUN apk add --no-cache python3 make g++
 
 COPY --from=deps-js /app/e2e /app/e2e
 WORKDIR /app/e2e
@@ -203,8 +201,8 @@ RUN npm rebuild node-pty && \
 # Allure is platform independent. Install the CLI once on the build
 # platform and use the target's headless JRE to render reports.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25 AS tools
-RUN apk add --no-cache coreutils curl findutils sed && npm install -g allure-commandline@2.46.2
+FROM --platform=$BUILDPLATFORM node:24.24.0-bookworm AS tools
+RUN npm install -g allure-commandline@2.46.2
 
 # allure-commandline (2.46.1 and earlier) bundles jackson-databind and
 # jackson-core 2.22.2 in dist/lib and in the jira/xray plugins' lib dirs, which
@@ -221,8 +219,9 @@ RUN set -eu; \
       jackson-databind:556db5439e206114346043f68d200497dc96a0bca62a360a81784092ebd0e0a9 \
       jackson-core:8a501126a385b25841915d839508f8a66e2a0dbc8a6709d055ef3b3e852b094c; do \
       artifact="${spec%%:*}"; sha256="${spec#*:}"; \
-      curl -fsSLo "/tmp/${artifact}.jar" \
-        "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/${artifact}/${JACKSON_VERSION}/${artifact}-${JACKSON_VERSION}.jar"; \
+      jar="com/fasterxml/jackson/core/${artifact}/${JACKSON_VERSION}/${artifact}-${JACKSON_VERSION}.jar"; \
+      curl -fsSLo "/tmp/${artifact}.jar" "https://repo1.maven.org/maven2/$jar" || \
+        curl -fsSLo "/tmp/${artifact}.jar" "https://maven-central.storage-download.googleapis.com/maven2/$jar"; \
       printf '%s  %s\n' "$sha256" "/tmp/${artifact}.jar" | sha256sum --check -; \
       for old in $(find "$ALLURE_DIST" -name "${artifact}-*.jar"); do \
         rm -f "$old"; \
@@ -237,18 +236,19 @@ RUN set -eu; \
     done
 
 # ---------------------------------------------------------------------------
-# Use the same musl environment for the addon and the final image.
-# The entrypoints require Bash. Oils supplies /bin/sh for the CLI installer
-# and Allure, uutils supplies base64 and stat, and bsdtar handles archives.
-# Keep APK metadata so every runtime package remains identifiable.
+# Pin each platform manifest because the Ubuntu tag can be republished.
+# Use the JRE selected by the target architecture for Allure.
 # ---------------------------------------------------------------------------
-FROM alpine:3.25
-RUN apk add --no-cache bash ca-certificates curl findutils gawk grep gzip \
-      libarchive-tools libstdc++ openjdk17-jre-headless sed unzip \
-      uutils-coreutils which zip \
-    && apk add --no-cache oils-for-unix-binsh \
-    && apk del busybox \
-    && ln -s /usr/bin/bsdtar /usr/local/bin/tar \
+FROM nvcr.io/nvidia/base/ubuntu@sha256:fdfe3e69644d4c52ccdf2195413d1037e17b0b2bc8ff000806c548cafdc686b6 AS ubuntu-amd64
+FROM nvcr.io/nvidia/base/ubuntu@sha256:f659db60ee772d4187d336881b4e59518eaaa53dda42908809580be1e4022706 AS ubuntu-arm64
+FROM ubuntu-${TARGETARCH}
+ARG TARGETARCH
+RUN --mount=type=cache,id=kit-apt-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
+    export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates curl findutils gawk libstdc++6 openjdk-17-jre-headless unzip zip \
     && test -s /etc/ssl/certs/ca-certificates.crt \
     && test "$(printf ok | base64 -w 0)" = b2s=
 SHELL ["/bin/bash", "-c"]
@@ -267,8 +267,6 @@ RUN ln -s ../lib/node_modules/allure-commandline/bin/allure /usr/local/bin/allur
 # Set environment variables
 ENV HOME=/home/runai
 ENV KUBECONFIG=/home/runai/.kube/config
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-ENV PATH="$JAVA_HOME/bin:$PATH"
 # Allow legacy OpenSSL algorithms if needed (for Node.js 18+)
 ENV NODE_OPTIONS="--openssl-legacy-provider"
 # Keep browser binaries out of the image (see the deps stage).
@@ -290,6 +288,7 @@ WORKDIR /app/e2e
 # dependency.
 RUN curl --version && \
     node --version && \
+    node -e "require('node-pty')" && \
     java -version && \
     kubectl version --client && \
     test -x /usr/local/bin/kit-helm-values && \
