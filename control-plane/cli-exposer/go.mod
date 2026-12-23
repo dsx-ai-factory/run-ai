@@ -16,8 +16,8 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/joho/godotenv v1.5.1
-	github.com/onsi/ginkgo/v2 v2.40.0
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/ginkgo/v2 v2.40.1
+	github.com/onsi/gomega v1.47.3
 	github.com/russross/blackfriday/v2 v2.1.0
 	golang.org/x/mod v0.44.0
 	gorm.io/gorm v1.31.2

@@ -184,7 +184,7 @@ func startWatchClients(kubeConfig *rest.Config, scheme *apiruntime.Scheme, ctx c
 	zap.S().Debug("Created runai watch Client")
 	kubeClient, err := kubernetes.NewForConfig(kubeConfig)
 	if err != nil {
-		zap.S().Fatal("Failed to create kube client: %v", err)
+		zap.S().Fatalf("Failed to create kube client: %v", err)
 	}
 
 	//A channel that will make main goroutine wait for controllers, and allows for a means to stop the program
