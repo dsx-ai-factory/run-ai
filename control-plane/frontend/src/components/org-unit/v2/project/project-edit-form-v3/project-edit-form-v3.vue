@@ -81,7 +81,7 @@
         v-else-if="isNodePoolStep"
         v-model="guardedSelectedNodePool"
         class="node-pool-step"
-        :node-pools="projectNodePools"
+        :node-pools="orderedNodePools"
         :disabled-node-pools="disabledNodePools"
         :disabled-node-pool-tooltip="cpuQuotaDisabledTooltip"
         :always-show="!isSingleNodePool"
@@ -215,6 +215,7 @@ import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-c
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import { useOrgUnitResourcesSync } from "@/composables/org-unit/use-org-unit-resources-sync.composable";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
+import { useOrgUnitNodePools } from "@/composables/org-unit/use-org-unit-node-pools.composable";
 import { useOrgUnitAdministrators } from "@/composables/org-unit/use-org-unit-administrators.composable";
 import type {
   Department,
@@ -244,7 +245,6 @@ import {
 import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
 import { filterProjectFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
-import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { PROJECT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
 
 export interface Props {
@@ -297,20 +297,6 @@ const isScopeNameDirty = computed(
     localProject.value.description !== initialScopeDescription.value,
 );
 
-const initialNodePoolOrder = ref<string[]>([...(props.project.defaultNodePools ?? [])]);
-// The backend never adds pools created after the project was saved, so they follow the saved order.
-function withClusterPools(saved: string[]): string[] {
-  const savedNames = new Set(saved);
-  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
-  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
-}
-
-const isNodePoolOrderDirty = computed(
-  () =>
-    withClusterPools(localProject.value.defaultNodePools ?? []).join() !==
-    withClusterPools(initialNodePoolOrder.value).join(),
-);
-
 const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields> | null>(null);
 const {
   accessRulesCount,
@@ -336,10 +322,7 @@ const {
 const submittingAction = ref<SubmittingAction>(null);
 const showWarningDialog = ref(false);
 
-const cpuQuotaPoolNames = computed(
-  () => new Set(props.nodePoolsMinimal.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.name)),
-);
-const hasCpuQuotaPool = computed(() => cpuQuotaPoolNames.value.size > 0);
+const hasCpuQuotaPool = computed(() => props.nodePoolsMinimal.some((pool) => pool.schedulingCapabilities?.cpuQuota));
 const isSingleNodePool = computed(() => props.nodePoolsMinimal.length === 1);
 const cpuQuotaDisabledTooltip = computed(() =>
   permissionStore.hasPermission(ResourceType.Nodepools, Action.Update)
@@ -380,29 +363,38 @@ const wizardSteps = computed<IRunaiWizardLayoutStep[]>(() =>
 const isNodePoolStep = computed(() => NODE_POOL_STEPS.includes(currentStep.value?.name ?? ""));
 const isReorderStep = computed(() => currentStep.value?.name === EStepNames.GpuQuota);
 
-const projectNodePools = computed<string[]>(() => withClusterPools(localProject.value.defaultNodePools ?? []));
+const {
+  resourcesSavedVersion,
+  savedResourcesStale,
+  savedResourcesLoadFailed,
+  syncSavedResources,
+  handleCpuAllocationSaved,
+} = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Project, localProject);
 
-// The CPU step lists every pool, so the order matches the GPU step, but only CPU quota pools can be opened.
-const disabledNodePools = computed<string[]>(() =>
-  currentStep.value?.name === EStepNames.CPUQuota
-    ? projectNodePools.value.filter((name) => !cpuQuotaPoolNames.value.has(name))
-    : [],
-);
-const selectableNodePools = computed<string[]>(() =>
-  projectNodePools.value.filter((name) => !disabledNodePools.value.includes(name)),
-);
+const {
+  orderedNodePools,
+  disabledNodePools,
+  selectedNodePool,
+  selectedNodePoolMinimal,
+  selectedNodePoolId,
+  isNodePoolOrderDirty,
+  handleNodePoolsReorder,
+  saveNodePoolOrder,
+  discardNodePoolOrder,
+  resetNodePoolOrder,
+} = useOrgUnitNodePools({
+  orgUnit: localProject,
+  nodePools: () => props.nodePoolsMinimal,
+  stepName: () => currentStep.value?.name,
+  syncSavedResources,
+  onSave: (payload) => emit("on-save", { project: localProject.value, ...payload }),
+});
 
-const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof ProjectsStep>>();
 const cpuAllocationRef = ref<InstanceType<typeof CpuAllocationStep>>();
 
 const MAX_GPU_LOADING_ROWS = 10;
 const gpuTableRows = ref(5);
-
-const selectedNodePoolMinimal = computed(() =>
-  props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value),
-);
-const selectedNodePoolId = computed(() => selectedNodePoolMinimal.value?.id ?? "");
 
 // Switching pools drops the step's edits, so it goes through the same unsaved-changes dialog as leaving the step.
 const guardedSelectedNodePool = computed({
@@ -432,7 +424,7 @@ const setProjectValues = (nodePoolName: string, values: IDepartmentPoolValues | 
 };
 
 const summaryNodePoolResources = computed(() =>
-  projectNodePools.value.map((name) => {
+  orderedNodePools.value.map((name) => {
     const capabilities = props.nodePoolsMinimal.find((nodePool) => nodePool.name === name)?.schedulingCapabilities;
     const saved = localProject.value.resources?.find((resource) => resource.nodePool?.name === name);
     const values = projectValuesByNodePool.value.get(name) ?? {
@@ -443,16 +435,6 @@ const summaryNodePoolResources = computed(() =>
     };
     return { name, details: departmentPoolSummary(getGpuSchedulingFields(capabilities), values) };
   }),
-);
-
-watch(
-  selectableNodePools,
-  (nodePools) => {
-    if (!nodePools.includes(selectedNodePool.value)) {
-      selectedNodePool.value = nodePools[0] ?? "";
-    }
-  },
-  { immediate: true },
 );
 
 // Steps that render their own save buttons when there's a single node pool would otherwise show two footers.
@@ -494,43 +476,6 @@ const validate = async (): Promise<boolean> => (await formWrapperRef.value?.vali
 // By the time a step is left, the guard has saved or discarded a node pool step's edits. Its saved values can break
 // a rule that changed since (for example the over-subscription setting), which mustn't trap the user on the step.
 const validateBeforeLeaving = async (): Promise<boolean> => isNodePoolStep.value || (await validate());
-
-// Reordering happens only in the GPU allocation step, which lists every pool.
-// The list also shows cluster pools that aren't saved, so a drag back to the start would otherwise leave them in
-// the copy, unseen by the dirty check, and the next save would store them.
-const handleNodePoolsReorder = (reordered: string[]): void => {
-  const isInitialOrder = reordered.join() === withClusterPools(initialNodePoolOrder.value).join();
-  localProject.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
-};
-
-const {
-  resourcesSavedVersion,
-  savedResourcesStale,
-  savedResourcesLoadFailed,
-  syncSavedResources,
-  handleCpuAllocationSaved,
-} = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Project, localProject);
-
-// Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
-const saveNodePoolOrder = async (): Promise<void> => {
-  const savedOrder = [...(localProject.value.defaultNodePools ?? [])];
-  await syncSavedResources({ latest: true });
-  return new Promise((resolve, reject) => {
-    emit("on-save", {
-      project: localProject.value,
-      action: ESaveOrgUnitAction.Save,
-      onComplete: () => {
-        initialNodePoolOrder.value = savedOrder;
-        resolve();
-      },
-      onError: () => reject(new Error("The node pool order wasn't saved")),
-    });
-  });
-};
-
-const discardNodePoolOrder = (): void => {
-  localProject.value.defaultNodePools = [...initialNodePoolOrder.value];
-};
 
 const saveGpuAllocationStep = async (): Promise<void> => {
   await gpuAllocationRef.value?.save();
@@ -761,7 +706,7 @@ watch(
       initialScopeName.value = localProject.value.name;
       initialScopeDescription.value = localProject.value.description;
     }
-    initialNodePoolOrder.value = [...(localProject.value.defaultNodePools ?? [])];
+    resetNodePoolOrder();
   },
 );
 

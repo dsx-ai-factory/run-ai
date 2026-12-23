@@ -87,7 +87,7 @@
         v-else-if="isNodePoolStep"
         v-model="guardedSelectedNodePool"
         class="node-pool-step"
-        :node-pools="departmentNodePools"
+        :node-pools="orderedNodePools"
         :disabled-node-pools="disabledNodePools"
         :disabled-node-pool-tooltip="EOrgUnitFormTooltip.NodePoolCpuQuotaDisabled"
         :always-show="!isSingleNodePool"
@@ -247,6 +247,7 @@ import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-c
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import { useOrgUnitResourcesSync } from "@/composables/org-unit/use-org-unit-resources-sync.composable";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
+import { useOrgUnitNodePools } from "@/composables/org-unit/use-org-unit-node-pools.composable";
 import { useOrgUnitAdministrators } from "@/composables/org-unit/use-org-unit-administrators.composable";
 import {
   ProjectFilterSortFields,
@@ -278,7 +279,6 @@ import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
 import { filterDepartmentFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
-import { resourceUtil } from "@/utils/resource.util/resource.util";
 import { DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW } from "@/common/storage.constant";
 import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
@@ -330,20 +330,6 @@ const isScopeNameDirty = computed(
     localDepartment.value.description !== initialScopeDescription.value,
 );
 
-const initialNodePoolOrder = ref<string[]>([...(props.department.defaultNodePools ?? [])]);
-// The backend never adds pools created after the department was saved, so they follow the saved order.
-function withClusterPools(saved: string[]): string[] {
-  const savedNames = new Set(saved);
-  const added = props.nodePoolsMinimal.map(({ name }) => name).filter((name) => name && !savedNames.has(name));
-  return [...saved, ...resourceUtil.sortNodePoolNames(added)];
-}
-
-const isNodePoolOrderDirty = computed(
-  () =>
-    withClusterPools(localDepartment.value.defaultNodePools ?? []).join() !==
-    withClusterPools(initialNodePoolOrder.value).join(),
-);
-
 const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields> | null>(null);
 const {
   accessRulesCount,
@@ -374,11 +360,7 @@ const clusterName = computed(() =>
 const submittingAction = ref<SubmittingAction>(null);
 const showWarningDialog = ref(false);
 
-const cpuQuotaPoolNames = computed(
-  () => new Set(props.nodePoolsMinimal.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.name)),
-);
-const hasCpuQuotaPool = computed(() => cpuQuotaPoolNames.value.size > 0);
-
+const hasCpuQuotaPool = computed(() => props.nodePoolsMinimal.some((pool) => pool.schedulingCapabilities?.cpuQuota));
 const isSingleNodePool = computed(() => props.nodePoolsMinimal.length === 1);
 
 const getInitialSteps = (): IRunaiWizardLayoutStep[] =>
@@ -421,19 +403,34 @@ provide(
   computed(() => !!isDepartmentViewOnly?.value && currentStep.value?.name !== EStepNames.AccessRules),
 );
 
-const departmentNodePools = computed<string[]>(() => withClusterPools(localDepartment.value.defaultNodePools ?? []));
+const {
+  resourcesSavedVersion,
+  savedResourcesStale,
+  savedResourcesLoadFailed,
+  applySavedResources,
+  syncSavedResources,
+  handleCpuAllocationSaved,
+} = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Department, localDepartment);
 
-// The CPU step lists every pool, so the order matches the other steps, but only CPU quota pools can be opened.
-const disabledNodePools = computed<string[]>(() =>
-  currentStep.value?.name === EStepNames.CPUQuota
-    ? departmentNodePools.value.filter((name) => !cpuQuotaPoolNames.value.has(name))
-    : [],
-);
-const selectableNodePools = computed<string[]>(() =>
-  departmentNodePools.value.filter((name) => !disabledNodePools.value.includes(name)),
-);
+const {
+  orderedNodePools,
+  disabledNodePools,
+  selectedNodePool,
+  selectedNodePoolMinimal,
+  selectedNodePoolId,
+  isNodePoolOrderDirty,
+  handleNodePoolsReorder,
+  saveNodePoolOrder,
+  discardNodePoolOrder,
+  resetNodePoolOrder,
+} = useOrgUnitNodePools({
+  orgUnit: localDepartment,
+  nodePools: () => props.nodePoolsMinimal,
+  stepName: () => currentStep.value?.name,
+  syncSavedResources,
+  onSave: (payload) => emit("on-save", { department: localDepartment.value, ...payload }),
+});
 
-const selectedNodePool = ref("");
 const gpuAllocationRef = ref<InstanceType<typeof GpuAllocationStep>>();
 const cpuAllocationRef = ref<InstanceType<typeof CpuAllocationStep>>();
 const projectsStepRef = ref<InstanceType<typeof ProjectsStep>>();
@@ -441,12 +438,6 @@ const projectsCount = ref<number | undefined>(props.isNewDepartment ? 0 : undefi
 
 const MAX_GPU_LOADING_ROWS = 10;
 const gpuTableRows = ref(5);
-
-const selectedNodePoolMinimal = computed(() =>
-  props.nodePoolsMinimal.find((nodePool) => nodePool.name === selectedNodePool.value),
-);
-
-const selectedNodePoolId = computed(() => selectedNodePoolMinimal.value?.id ?? "");
 
 // Switching pools drops the table's edits, so it goes through the same unsaved-changes dialog as leaving the step.
 const guardedSelectedNodePool = computed({
@@ -477,7 +468,7 @@ const setDepartmentValues = (nodePoolName: string, values: IDepartmentPoolValues
 };
 
 const summaryNodePoolResources = computed(() =>
-  departmentNodePools.value.map((name) => {
+  orderedNodePools.value.map((name) => {
     const capabilities = props.nodePoolsMinimal.find((nodePool) => nodePool.name === name)?.schedulingCapabilities;
     const saved = localDepartment.value.resources?.find((resource) => resource.nodePool?.name === name);
     const values = departmentValuesByNodePool.value[name] ?? {
@@ -488,16 +479,6 @@ const summaryNodePoolResources = computed(() =>
     };
     return { name, details: departmentPoolSummary(getGpuSchedulingFields(capabilities), values) };
   }),
-);
-
-watch(
-  selectableNodePools,
-  (nodePools) => {
-    if (!nodePools.includes(selectedNodePool.value)) {
-      selectedNodePool.value = nodePools[0] ?? "";
-    }
-  },
-  { immediate: true },
 );
 
 // Steps that render their own save buttons when there's a single node pool would otherwise show two footers.
@@ -545,44 +526,6 @@ const validateBeforeLeaving = async (): Promise<boolean> => isNodePoolStep.value
 const handleScopeUpdate = (scope: { clusterId: string }): void => {
   localDepartment.value.clusterId = scope.clusterId;
   emit("update-scope", scope);
-};
-
-// Reordering happens only in the GPU allocation step, which lists every pool.
-// The list also shows cluster pools that aren't saved, so a drag back to the start would otherwise leave them in
-// the copy, unseen by the dirty check, and the next save would store them.
-const handleNodePoolsReorder = (reordered: string[]): void => {
-  const isInitialOrder = reordered.join() === withClusterPools(initialNodePoolOrder.value).join();
-  localDepartment.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
-};
-
-const {
-  resourcesSavedVersion,
-  savedResourcesStale,
-  savedResourcesLoadFailed,
-  applySavedResources,
-  syncSavedResources,
-  handleCpuAllocationSaved,
-} = useOrgUnitResourcesSync(EOrgUnitSchedulingEntity.Department, localDepartment);
-
-// Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
-const saveNodePoolOrder = async (): Promise<void> => {
-  const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
-  await syncSavedResources({ latest: true });
-  return new Promise((resolve, reject) => {
-    emit("on-save", {
-      department: localDepartment.value,
-      action: ESaveOrgUnitAction.Save,
-      onComplete: () => {
-        initialNodePoolOrder.value = savedOrder;
-        resolve();
-      },
-      onError: () => reject(new Error("The node pool order wasn't saved")),
-    });
-  });
-};
-
-const discardNodePoolOrder = (): void => {
-  localDepartment.value.defaultNodePools = [...initialNodePoolOrder.value];
 };
 
 // A new department saves its order on create, so only an existing one is guarded.
@@ -872,7 +815,7 @@ watch(
       initialScopeName.value = localDepartment.value.name;
       initialScopeDescription.value = localDepartment.value.description;
     }
-    initialNodePoolOrder.value = [...(localDepartment.value.defaultNodePools ?? [])];
+    resetNodePoolOrder();
   },
 );
 
