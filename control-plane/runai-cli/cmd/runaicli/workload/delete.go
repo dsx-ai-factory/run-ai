@@ -35,6 +35,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/cmdtxn"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/consts"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/transaction/reporter"
 
 	"github.com/spf13/cobra"
 )
@@ -141,7 +142,11 @@ var Delete = &cobra.Command{
 				for _, f := range res.Failed {
 					cmd.Println(fmt.Sprintf("ID: %s, Code:%d, Message:%s", f.Id, f.Code, f.Message))
 				}
-				return nil
+				// failures are already printed above; reporting must not replace the error, so the process exits non-zero
+				//nolint:staticcheck // user facing message
+				deleteErr := errors.New(FailedToBulkDeleteSomeWorkloads)
+				_ = reporter.ReportCmd(cmd, deleteErr)
+				return deleteErr
 			}
 		}
 		sp.Stop()
