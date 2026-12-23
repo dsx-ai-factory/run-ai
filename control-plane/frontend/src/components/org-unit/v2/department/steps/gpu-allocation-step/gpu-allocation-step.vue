@@ -59,8 +59,8 @@
           @close="showSettings = false"
       /></template>
     </node-pool-department-table>
-    <div v-if="showSaveButton" class="gpu-allocation-actions row items-center justify-end no-wrap">
-      <p v-if="message" class="gpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+    <div v-if="showSaveButton" class="allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
       <runai-btn
         aid="save-gpu-allocation"
         flat
@@ -71,7 +71,7 @@
         @click="saveFromCard"
       />
     </div>
-    <p v-else-if="message" class="gpu-allocation-message text-negative" role="alert">{{ message }}</p>
+    <p v-else-if="message" class="allocation-message text-negative" role="alert">{{ message }}</p>
   </div>
 </template>
 
@@ -301,35 +301,4 @@ async function saveFromCard(): Promise<void> {
 defineExpose({ save, discard, isDirty, savesInFooter });
 </script>
 
-<style scoped lang="scss">
-.gpu-allocation-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-
-  // The node pool flow keeps space under the table for its own footer; here the Save row follows directly.
-  :deep(.department-table-content) {
-    padding-bottom: 0;
-  }
-}
-
-.capacity-description {
-  padding: 0 17px;
-}
-
-.gpu-allocation-actions {
-  gap: var(--space-m);
-  height: 60px;
-  margin-top: calc(-1 * var(--space-m));
-  padding: 0 var(--space-m);
-}
-
-.gpu-allocation-message {
-  margin: 0;
-  padding: 0 var(--space-m) var(--space-m);
-}
-
-.gpu-allocation-actions .gpu-allocation-message {
-  padding: 0;
-}
-</style>
+<style scoped lang="scss" src="../../../common/gpu-allocation-step.scss"></style>
