@@ -223,8 +223,13 @@ describe("popover placement", () => {
     ["right", "center", "center right", "center left"],
     ["right", "end", "bottom right", "bottom left"],
     ["left", "start", "top left", "top right"],
+    ["left", "center", "center left", "center right"],
     ["left", "end", "bottom left", "bottom right"],
     ["top", "start", "top left", "bottom left"],
+    ["top", "center", "top middle", "bottom middle"],
+    ["top", "end", "top right", "bottom right"],
+    ["bottom", "start", "bottom left", "top left"],
+    ["bottom", "end", "bottom right", "top right"],
     ["bottom", "center", "bottom middle", "top middle"],
   ] as const)("places a %s/%s popover at %s of its target", (side, align, anchor, self) => {
     expect(guidedTourService.mapSideToAnchor(side, align)).toBe(anchor);

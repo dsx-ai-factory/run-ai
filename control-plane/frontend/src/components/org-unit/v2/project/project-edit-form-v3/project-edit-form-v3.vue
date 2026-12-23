@@ -718,6 +718,8 @@ const saveScopeStep = async (
           await saveAdministrators(saved, { refreshCounts });
         } catch (error) {
           isAdministratorsFailed = true;
+          // The project exists, but the form stays on Scope for an administrator retry.
+          if (guidedTourStore.isProjectTourActive && guidedTourStore.isFirstStep) guidedTourStore.destroy();
           throw error;
         }
         if (action === ESaveOrgUnitAction.Close) leaveApproved.value = true;
@@ -879,7 +881,7 @@ const markTourSeen = (): void => {
 const startTour = (): void => {
   markTourSeen();
   guidedTourStore.openProjectV3GuidedTour(() => ({
-    hasMultipleNodePools: !isSingleNodePool.value,
+    hasMultipleNodePools: props.nodePoolsMinimal.length > 1,
     hasCpuQuota: hasCpuQuotaPool.value,
   }));
 };

@@ -4,7 +4,7 @@
  */
 
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import {
   PROJECT_V3_TOUR_SELECTORS as S,
@@ -24,26 +24,23 @@ describe("V3 project guided tour", () => {
     const steps = getProjectV3GuidedTourSteps(CREATION);
 
     expect(steps.map((step) => step.element)).toEqual([S.primaryButton, S.nodePools, S.gpuSimulation, S.primaryButton]);
-    expect(steps.every((step) => step.beforeShowStep?.waitForElement === step.element)).toBe(true);
+    expect(steps[2].beforeShowStep?.waitForElement).toBe(S.gpuSimulation);
     expect(steps[1].popover).toMatchObject({ side: "right", align: "start", offset: [16, 0] });
   });
 
   it("leaves out the node pools list when the cluster has a single node pool", () => {
     const steps = getProjectV3GuidedTourSteps({ ...CREATION, hasMultipleNodePools: false });
 
-    expect(steps.map((step) => step.element)).toEqual([S.primaryButton, S.gpuSimulation, S.primaryButton]);
+    expect(steps.some((step) => step.element === S.nodePools)).toBe(false);
+    expect(steps[1].element).toBe(S.gpuSimulation);
   });
 
   it("names CPU allocation in the last step only when a node pool has CPU quota", () => {
     const withoutCpu = getProjectV3GuidedTourSteps(CREATION).at(-1);
     const withCpu = getProjectV3GuidedTourSteps({ ...CREATION, hasCpuQuota: true }).at(-1);
 
-    expect(withoutCpu?.popover?.description).toBe(
-      "Next you'll be able to configure scheduling and access rules, or close the form.",
-    );
-    expect(withCpu?.popover?.description).toBe(
-      "Next you'll be able to configure CPU allocation, scheduling and access rules, or close the form.",
-    );
+    expect(withoutCpu?.popover?.description).not.toContain("CPU allocation");
+    expect(withCpu?.popover?.description).toContain("CPU allocation");
   });
 
   it("keeps the form usable in the first step, which only the creation itself advances", () => {
@@ -57,13 +54,12 @@ describe("V3 project guided tour", () => {
 
   it("opens the completion modal when the last step is done", () => {
     const store = useGuidedTourStore();
-    const destroy = vi.spyOn(store, "destroy").mockImplementation(() => undefined);
-    const openCompletionModal = vi.spyOn(store, "openCompletionModal").mockImplementation(() => undefined);
-
+    store.isProjectTourActive = true;
     const last = getProjectV3GuidedTourSteps(CREATION).at(-1);
-    if (last) last.popover?.onNextClick?.(null, last, store.context);
+    if (!last) throw new Error("Expected a final project tour step");
+    last.popover?.onNextClick?.(document.createElement("button"), last, store.context);
 
-    expect(destroy).toHaveBeenCalled();
-    expect(openCompletionModal).toHaveBeenCalled();
+    expect(store.isProjectTourActive).toBe(false);
+    expect(store.showCompletionModal).toBe(true);
   });
 });

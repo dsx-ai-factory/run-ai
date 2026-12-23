@@ -15,7 +15,7 @@
 
     <template #body>
       <div>You're ready to go!</div>
-      <div>To revisit the guide later on, go to Help - > Guided steps</div>
+      <div>To revisit the guide later on, go to Help &gt; Guided steps</div>
     </template>
 
     <template #footer>

@@ -305,9 +305,12 @@ describe("ProjectEditFormV3", () => {
       expect(activeStepName(wrapper)).toBe(EStepNames.GpuQuota);
     });
 
-    it("stays on Step 1 when an administrator couldn't be saved", async () => {
+    it("ends the creation tour but stays on Step 1 when an administrator couldn't be saved", async () => {
       administrators.save.mockRejectedValue(new Error("failed"));
       const wrapper = mountForm();
+      const store = useGuidedTourStore();
+      store.isProjectTourActive = true;
+      store.tourState.activeIndex = 0;
       await flushPromises();
 
       wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
@@ -318,6 +321,8 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(activeStepName(wrapper)).toBe(EStepNames.ScopeName);
+      expect(store.destroy).toHaveBeenCalledOnce();
+      expect(store.continueProjectTourAfterCreate).not.toHaveBeenCalled();
     });
 
     it("warns before creating and closing a project with nothing allocated", async () => {
@@ -797,6 +802,25 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(useGuidedTourStore().continueProjectTourAfterCreate).toHaveBeenCalled();
+    });
+
+    it("skips the pool list until multiple pools are available", async () => {
+      const wrapper = mountForm({ nodePoolsMinimal: [] });
+      await flushPromises();
+      exploreDialog(wrapper).vm.$emit("start-tour");
+      const [options] = vi.mocked(useGuidedTourStore().openProjectV3GuidedTour).mock.calls[0];
+      expect(options().hasMultipleNodePools).toBe(false);
+      await wrapper.setProps({ nodePoolsMinimal: [mockCpuEnabledNodePool, mockCpuDisabledNodePool] });
+      expect(options().hasMultipleNodePools).toBe(true);
+    });
+
+    it("leaves other tours alone when the form closes", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      const store = useGuidedTourStore();
+      store.isDepartmentTourActive = true;
+      wrapper.unmount();
+      expect(store.destroy).not.toHaveBeenCalled();
     });
 
     it("ends the tour when the form closes", async () => {
