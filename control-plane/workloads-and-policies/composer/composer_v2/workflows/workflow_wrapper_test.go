@@ -59,6 +59,45 @@ var _ = Describe("workflow wrapper", func() {
 		Expect(template.InitContainers[0].SecurityContext.RunAsUser).To(BeNil())
 	})
 
+	It("runs the init container as root to prepare the task's inputs, with the volumes of their folders", func() {
+		inputsMount := corev1.VolumeMount{Name: s3InputsPrefix + "0", MountPath: "/mnt/in"}
+		logsMount := corev1.VolumeMount{Name: s3InputsPrefix + "1", MountPath: "/mnt/logs-in"}
+		template := &wfv1.Template{
+			Container: &corev1.Container{
+				Command: []string{"train"},
+				VolumeMounts: []corev1.VolumeMount{
+					{Name: s3OutputsPrefix + "0", MountPath: "/mnt/out"},
+					inputsMount,
+					logsMount,
+				},
+			},
+			Inputs: wfv1.Inputs{Artifacts: wfv1.Artifacts{
+				{Name: "s3-in-0-0", Path: "/mnt/in/prepare"},
+				{Name: "s3-in-0-1", Path: "/mnt/in/train"},
+				{Name: "s3-in-1-0", Path: "/mnt/logs-in/train"},
+			}},
+		}
+		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, template, nil)
+		Expect(err).To(BeNil())
+		Expect(template.InitContainers).To(HaveLen(1))
+		initContainer := template.InitContainers[0]
+		Expect(initContainer.Args).To(Equal([]string{
+			"--install", wrapperPath, "--require-command-handover",
+			"--input", "/mnt/in/prepare",
+			"--input", "/mnt/in/train",
+			"--input", "/mnt/logs-in/train",
+		}))
+		Expect(initContainer.VolumeMounts).To(Equal([]corev1.VolumeMount{
+			{Name: wrapperVolume, MountPath: wrapperMountPath},
+			inputsMount,
+			logsMount,
+		}))
+		Expect(initContainer.SecurityContext.RunAsNonRoot).To(BeNil())
+		Expect(*initContainer.SecurityContext.RunAsUser).To(BeZero())
+		Expect(*initContainer.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+		Expect(initContainer.SecurityContext.Capabilities.Drop).To(Equal([]corev1.Capability{"ALL"}))
+	})
+
 	DescribeTable("rejects invalid setter targets without panicking", func(target any) {
 		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, target, nil)
 		Expect(err).NotTo(BeNil())

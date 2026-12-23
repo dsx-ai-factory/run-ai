@@ -22,6 +22,15 @@ application supplied as `-- <command> <args...>`. The installer creates the dest
 parent directory and makes the installed file executable with mode `0755`,
 including when it replaces an existing file.
 
+With `--input <path>`, once for each of the task's inputs, the installer then
+prepares the inputs. It creates the folder of each input, which Argo doesn't
+create when the input's task wrote nothing. It then makes the inputs readable
+by all users, as `chmod -R a+rX` does, since Argo downloads them readable only
+by root. Only read permission is added, and execute permission to folders and to
+files that a user can already execute, so the inputs stay read-only. Symbolic
+links aren't followed, and each input is opened as an `os.Root`, so nothing
+outside of the inputs changes.
+
 Native workflow submission installs the cluster-reported wrapper into each
 application task's shared volume and invokes it with the task's command and
 arguments. The wrapper runs the application as a child process with the same
@@ -171,7 +180,9 @@ does not change the normal CI publishing destination.
 | `make validate` | Check Go formatting and whitespace, plus the shared client/package import, replacement and development-version rules. |
 
 Installer tests compare the copied executable's contents and permissions for
-both a new destination and an existing non-executable file. Process tests check
+both a new destination and an existing non-executable file. Input tests check
+the folder of a missing input, the modes of folders and files that only their
+owner could read, and a symbolic link that isn't followed. Process tests check
 the greeting without a command, application output and arguments, exit status,
 an application killed by a signal, the actions and exit markers of exit codes,
 signals forwarded from the wrapper's process group, a stop signal as
@@ -210,7 +221,7 @@ Its command-line interface is:
 | --- | --- |
 | No arguments | Print hello with the platform and Go version to standard output, then exit with code 0. |
 | `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] [--retries <n>] [--group-port <port> [--group-peers <names>] [--sync-timeout <seconds>] [--stop-group]] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. `--retries` runs the command again on a `RESCHEDULE` exit code, up to `<n>` times (see [Overview](#overview)). The group options require `--group-port` (see [Groups](#groups)). Lookup or start errors, and a group port that can't be listened on, are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
-| `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
+| `--install <destination> [--require-command-handover] [--input <path> ...]` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Each `--input` takes an absolute path, whose folder the installer then creates and makes readable by all users (see [Overview](#overview)). Invalid arguments, installation errors and errors preparing an input exit with code 1. |
 
 ### Deployment image contract
 
@@ -259,7 +270,12 @@ tasks have a retry, also get `--group-port` with the group's `groupPort`, or
 `--stop-group`. Those tasks also get `RUNAI_ARGO_NODE_NAME`.
 The installer runs as the image's
 non-root user, since the `emptyDir` is writable by all users; the application's
-configured security context is preserved.
+configured security context is preserved. A task with S3 inputs also passes
+`--input` with the path of each input, and its `runai-init` mounts the volumes
+of the inputs' folders and runs as root (user 0), still without capabilities,
+to change the files that Argo's init container downloaded as root. Argo's init
+container always runs first. A cluster that forbids root containers rejects the
+pod of such a task.
 Submission returns 503 if the cluster has not reported a wrapper image. There
 is no control-plane image fallback.
 
