@@ -12,7 +12,6 @@ import (
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"k8s.io/utils/ptr"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	project_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/project-controller"
 )
@@ -53,12 +52,12 @@ func convertProjectController(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess 
 		Profiling: projectControllerProfiling(config),
 		Args: &kaiv1alpha1.ProjectControllerArgs{
 			Debug:                          projectControllerDebug(config),
-			ProjectNamePrefix:              ptr.To(clustercommonconstants.NamespaceRunAi),
-			ProjectIDLabelKey:              ptr.To(clustercommonconstants.ProjectIdLabel),
-			QueueDepartmentNameLabelKey:    ptr.To(clustercommonconstants.QueueDepartmentNameLabel),
-			NamespaceVersionLabelKey:       ptr.To(clustercommonconstants.RunaiNamespaceVersionLabel),
-			ResourceManualOverrideLabelKey: ptr.To(clustercommonconstants.RunaiResourceManualOverrideLabel),
-			LimitRangeName:                 ptr.To(clustercommonconstants.RunaiLimitRangeName),
+			ProjectNamePrefix:              ptr.To(NamespaceRunAi),
+			ProjectIDLabelKey:              ptr.To(ProjectIdLabel),
+			QueueDepartmentNameLabelKey:    ptr.To(QueueDepartmentNameLabel),
+			NamespaceVersionLabelKey:       ptr.To(RunaiNamespaceVersionLabel),
+			ResourceManualOverrideLabelKey: ptr.To(RunaiResourceManualOverrideLabel),
+			LimitRangeName:                 ptr.To(RunaiLimitRangeName),
 		},
 		// No extra args: every flag the operand passed is either modelled above or
 		// already passed by KRM's operator from the CR.

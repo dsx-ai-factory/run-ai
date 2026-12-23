@@ -10,7 +10,6 @@ import (
 	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
 	"k8s.io/utils/ptr"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/binder"
 )
@@ -28,8 +27,8 @@ func convertBinderConfig(runaiConfig *runaiv1.RunaiConfig) *kaibinder.Binder {
 		ResourceReservation: &kaibinder.ResourceReservation{
 			Image:              convertBinderResourceReservationImage(binderConfig),
 			Namespace:          ptr.To(runaiv1.ReservationNamespace),
-			ServiceAccountName: ptr.To(clustercommonconstants.ResourceReservationServiceAccountName),
-			AppLabel:           ptr.To(clustercommonconstants.ResourceReservationAppLabelValue),
+			ServiceAccountName: ptr.To(ResourceReservationServiceAccountName),
+			AppLabel:           ptr.To(ResourceReservationAppLabelValue),
 			RuntimeClassName:   ptr.To(""),
 		},
 		MaxConcurrentReconciles:     binderArgsMaxConcurrentReconciles(binderConfig),

@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	osecrets "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/secrets"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	v1 "k8s.io/api/core/v1"
@@ -39,14 +38,14 @@ func (s *SecretResource) Object(ctx context.Context) (client.Object, error) {
 		return nil, err
 	}
 
-	password := string(secret.Data[constants.WorkloadAuthRedisPasswordKey])
+	password := string(secret.Data[WorkloadAuthRedisPasswordKey])
 	if password == "" {
 		workloadsAuthSecret := &v1.Secret{}
-		err = s.k8sReader.Get(ctx, types.NamespacedName{Name: constants.WorkloadAuthSecretName, Namespace: namespace}, workloadsAuthSecret)
+		err = s.k8sReader.Get(ctx, types.NamespacedName{Name: WorkloadAuthSecretName, Namespace: namespace}, workloadsAuthSecret)
 		if err != nil && !errors.IsNotFound(err) {
 			return nil, err
 		}
-		password = string(workloadsAuthSecret.Data[constants.WorkloadAuthRedisPasswordKey])
+		password = string(workloadsAuthSecret.Data[WorkloadAuthRedisPasswordKey])
 	}
 	if password == "" {
 		password, err = osecrets.GeneratePassword()
@@ -66,7 +65,7 @@ func (s *SecretResource) Object(ctx context.Context) (client.Object, error) {
 	if secret.Data == nil {
 		secret.Data = map[string][]byte{}
 	}
-	secret.Data[constants.WorkloadAuthRedisPasswordKey] = []byte(password)
+	secret.Data[WorkloadAuthRedisPasswordKey] = []byte(password)
 	secret.Data[valkeyConfFileName] = []byte(fmt.Sprintf(`requirepass "%s"`, password))
 
 	return secret, nil

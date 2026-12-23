@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
 	runaipublic "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
@@ -306,18 +304,18 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 			Value: strconv.Itoa(*config.MaxMutationRounds),
 		},
 		{
-			Name: constants.RunaiAdsEncryptionKeyEnvVar,
+			Name: RunaiAdsEncryptionKeyEnvVar,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
 					LocalObjectReference: v1.LocalObjectReference{
-						Name: constants.RunaiAdsSecretName,
+						Name: RunaiAdsSecretName,
 					},
-					Key: constants.RunaiAdsEncryptionKeyName,
+					Key: RunaiAdsEncryptionKeyName,
 				},
 			},
 		},
 		{
-			Name: constants.ArgoSetupSigningKeyEnv,
+			Name: ArgoSetupSigningKeyEnv,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
 					LocalObjectReference: v1.LocalObjectReference{Name: argoSetupSecretName},
@@ -331,14 +329,14 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 		},
 	}
 
-	if trustedController := os.Getenv(constants.ArgoSetupTrustedControllerEnv); trustedController != "" {
-		envVars = append(envVars, v1.EnvVar{Name: constants.ArgoSetupTrustedControllerEnv, Value: trustedController})
+	if trustedController := os.Getenv(ArgoSetupTrustedControllerEnv); trustedController != "" {
+		envVars = append(envVars, v1.EnvVar{Name: ArgoSetupTrustedControllerEnv, Value: trustedController})
 	}
 
 	// The agent and runtime-rules also update runners while restart ownership is active.
 	var allowedServiceAccounts []string
 	agentServiceAccount := outils.GetNMCServiceAccountNameOrDefault(d.runaiConfig, operands.RunaiAgentName)
-	for _, name := range []string{d.operandName, agentServiceAccount, constants.RuntimeRulesOperandName} {
+	for _, name := range []string{d.operandName, agentServiceAccount, RuntimeRulesOperandName} {
 		allowedServiceAccounts = append(allowedServiceAccounts, fmt.Sprintf("system:serviceaccount:%s:%s", d.runaiConfig.GetNamespace(), name))
 	}
 	for _, username := range outils.GetNMCAllowedServiceAccountUsernames(d.runaiConfig) {
@@ -365,7 +363,7 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 		})
 	}
 	envVars = append(envVars, v1.EnvVar{
-		Name:  oauth2proxy.TemplatesEnabledEnvVar,
+		Name:  TemplatesEnabledEnvVar,
 		Value: "true",
 	})
 

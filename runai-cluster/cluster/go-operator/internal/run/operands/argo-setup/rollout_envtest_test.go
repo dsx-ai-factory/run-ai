@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	anyworkloadcontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/anyworkload-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
@@ -98,14 +97,14 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ca, resources[1].Object.(*registrationv1.MutatingWebhookConfiguration).Webhooks[1].ClientConfig.CABundle)
 
-	role := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: constants.ArgoWorkflowRole}}
+	role := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: ArgoWorkflowRole}}
 	require.NoError(t, workload.Create(ctx, role))
-	binding := grantBinding(constants.ArgoWorkflowRole, constants.ArgoWorkflowRole, "default")
+	binding := grantBinding(ArgoWorkflowRole, ArgoWorkflowRole, "default")
 	binding.Finalizers = []string{"run.ai/test-hold"}
 	require.NoError(t, workload.Create(ctx, binding))
 	template := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{Name: "project-controller-rolebindings-plugin", Namespace: config.Namespace},
-		Data:       map[string]string{constants.ArgoWorkflowRole + ".yaml": "test binding"},
+		Data:       map[string]string{ArgoWorkflowRole + ".yaml": "test binding"},
 	}
 	require.NoError(t, workload.Create(ctx, template))
 	config.Spec.AnyworkloadController.Enabled = ptr.To(false)
@@ -123,7 +122,7 @@ func TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return errors.IsNotFound(workload.Get(ctx, client.ObjectKeyFromObject(binding), binding))
 	}, 5*time.Second, 100*time.Millisecond)
-	require.NoError(t, workload.Create(ctx, grantBinding(constants.ArgoWorkflowRole, "unrelated", "dedicated")))
+	require.NoError(t, workload.Create(ctx, grantBinding(ArgoWorkflowRole, "unrelated", "dedicated")))
 	resources = assertResourcesEnabled(t, workload, config, false)
 	require.NoError(t, workload.Delete(ctx, resources[0].Object))
 	require.True(t, anyworkloadcontroller.Operand(ctx, workloadClient, config).Enabled())
@@ -150,7 +149,7 @@ func TestArgoResourceWebhookPreservesIndependentRBAC(t *testing.T) {
 	ctx := context.Background()
 	admin, config := testCluster(t)
 	require.NoError(t, admin.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-		Name: projectNamespace, Labels: map[string]string{constants.RunaiQueueLabel: "test-queue"},
+		Name: projectNamespace, Labels: map[string]string{RunaiQueueLabel: "test-queue"},
 	}}))
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var review admissionv1.AdmissionReview
@@ -190,8 +189,8 @@ func TestArgoResourceWebhookPreservesIndependentRBAC(t *testing.T) {
 	var lastError error
 	require.Eventually(t, func() bool { lastError = createService(); return lastError == nil }, 10*time.Second, 100*time.Millisecond)
 	marker := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{Name: constants.ArgoWorkflowRole},
-		Rules:      []rbacv1.PolicyRule{{APIGroups: []string{"run.ai"}, Resources: []string{constants.ArgoSetupPermissionResource}, Verbs: []string{"use"}}},
+		ObjectMeta: metav1.ObjectMeta{Name: ArgoWorkflowRole},
+		Rules:      []rbacv1.PolicyRule{{APIGroups: []string{"run.ai"}, Resources: []string{ArgoSetupPermissionResource}, Verbs: []string{"use"}}},
 	}
 	require.NoError(t, admin.Create(ctx, marker))
 	binding := grantBinding(marker.Name, marker.Name, "default")

@@ -8,8 +8,6 @@ package resources
 import (
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 )
 
 // runaiDeletionBlockers is the runai-specific set of project-deletion blockers,
@@ -34,9 +32,9 @@ func runaiDeletionBlockers() []kaiv1alpha1.DeleteBlocker {
 	// projectScopeExpressions excludes department / cluster-wide / tenant-wide scoped
 	// resources, matching common.getProjectScopeLabelSelector in project-controller.
 	projectScopeExpressions := []metav1.LabelSelectorRequirement{
-		{Key: clustercommonconstants.DepartmentScopeLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
-		{Key: clustercommonconstants.ClusterWideResourceLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
-		{Key: clustercommonconstants.TenantScopeLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
+		{Key: DepartmentScopeLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
+		{Key: ClusterWideResourceLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
+		{Key: TenantScopeLabel, Operator: metav1.LabelSelectorOpDoesNotExist},
 	}
 
 	projectScopeWithType := func(typeLabel string) *metav1.LabelSelector {
@@ -57,9 +55,9 @@ func runaiDeletionBlockers() []kaiv1alpha1.DeleteBlocker {
 		{DisplayName: workloads, Group: runaiGroup, Version: v1alpha1, Kind: "WorkloadRunner"},
 		{DisplayName: "DataVolumes", Group: runaiGroup, Version: v1alpha1, Kind: "DataVolume"},
 		{DisplayName: "Secrets", Group: "", Version: "v1", Kind: "Secret",
-			LabelSelector: projectScopeWithType(clustercommonconstants.RunaiResourceLabel)},
+			LabelSelector: projectScopeWithType(RunaiResourceLabel)},
 		{DisplayName: "Secrets", Group: "", Version: "v1", Kind: "Secret",
-			LabelSelector: projectScopeWithType(clustercommonconstants.RunaiAssetLabel)},
+			LabelSelector: projectScopeWithType(RunaiAssetLabel)},
 		{DisplayName: "Pvcs", Group: "", Version: "v1", Kind: "PersistentVolumeClaim",
 			LabelSelector: &metav1.LabelSelector{MatchExpressions: projectScopeExpressions}},
 	}

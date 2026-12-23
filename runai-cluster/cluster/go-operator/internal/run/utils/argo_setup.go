@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
@@ -30,7 +29,7 @@ func ArgoSetupEnabled(config *runaiv1.RunaiConfig) bool {
 func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespace string) (bool, error) {
 	reader = argoSetupAPIReader(reader)
 	validators := &admissionv1.ValidatingWebhookConfiguration{}
-	if err := reader.Get(ctx, client.ObjectKey{Name: constants.ArgoSetupValidationName}, validators); err != nil {
+	if err := reader.Get(ctx, client.ObjectKey{Name: ArgoSetupValidationName}, validators); err != nil {
 		if errors.IsNotFound(err) {
 			return false, nil
 		}
@@ -39,14 +38,14 @@ func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespac
 	podValidation, resourceValidation := false, false
 	for _, webhook := range validators.Webhooks {
 		config := webhook.ClientConfig
-		podValidation = podValidation || argoWebhookReady(config, webhook.FailurePolicy, namespace, constants.ArgoSetupPodValidationPath)
-		resourceValidation = resourceValidation || argoWebhookReady(config, webhook.FailurePolicy, namespace, constants.ArgoSetupResourceValidationPath)
+		podValidation = podValidation || argoWebhookReady(config, webhook.FailurePolicy, namespace, ArgoSetupPodValidationPath)
+		resourceValidation = resourceValidation || argoWebhookReady(config, webhook.FailurePolicy, namespace, ArgoSetupResourceValidationPath)
 	}
 	if !podValidation || !resourceValidation {
 		return false, nil
 	}
 	mutators := &admissionv1.MutatingWebhookConfiguration{}
-	if err := reader.Get(ctx, client.ObjectKey{Name: constants.ArgoSetupMutationName}, mutators); err != nil {
+	if err := reader.Get(ctx, client.ObjectKey{Name: ArgoSetupMutationName}, mutators); err != nil {
 		if errors.IsNotFound(err) {
 			return false, nil
 		}
@@ -54,15 +53,15 @@ func ArgoSetupAdmissionReady(ctx context.Context, reader client.Reader, namespac
 	}
 	podMutation, serviceMutation := false, false
 	for _, webhook := range mutators.Webhooks {
-		podMutation = podMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, constants.ArgoSetupPodMutationPath)
-		serviceMutation = serviceMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, constants.ArgoSetupServiceMutationPath)
+		podMutation = podMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, ArgoSetupPodMutationPath)
+		serviceMutation = serviceMutation || argoWebhookReady(webhook.ClientConfig, webhook.FailurePolicy, namespace, ArgoSetupServiceMutationPath)
 	}
 	return podMutation && serviceMutation, nil
 }
 
 func argoWebhookReady(config admissionv1.WebhookClientConfig, policy *admissionv1.FailurePolicyType, namespace, path string) bool {
 	return len(config.CABundle) > 0 && ptr.Deref(policy, admissionv1.Ignore) == admissionv1.Fail &&
-		config.Service != nil && config.Service.Namespace == namespace && config.Service.Name == constants.RunaiAnyworkloadControllerName &&
+		config.Service != nil && config.Service.Namespace == namespace && config.Service.Name == RunaiAnyworkloadControllerName &&
 		ptr.Deref(config.Service.Path, "") == path
 }
 
@@ -74,15 +73,15 @@ func ArgoSetupBindingsPending(ctx context.Context, reader client.Reader, namespa
 	if err := reader.Get(ctx, key, template); err != nil && !errors.IsNotFound(err) {
 		return false, fmt.Errorf("get KRM project role binding templates: %w", err)
 	}
-	if _, present := template.Data[constants.ArgoWorkflowRole+".yaml"]; present {
+	if _, present := template.Data[ArgoWorkflowRole+".yaml"]; present {
 		return true, nil
 	}
 	bindings := &rbacv1.RoleBindingList{}
-	if err := reader.List(ctx, bindings, client.MatchingFields{"metadata.name": constants.ArgoWorkflowRole}); err != nil {
+	if err := reader.List(ctx, bindings, client.MatchingFields{"metadata.name": ArgoWorkflowRole}); err != nil {
 		return false, fmt.Errorf("list Argo project role bindings: %w", err)
 	}
 	for _, binding := range bindings.Items {
-		if binding.RoleRef.APIGroup != rbacv1.GroupName || binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != constants.ArgoWorkflowRole {
+		if binding.RoleRef.APIGroup != rbacv1.GroupName || binding.RoleRef.Kind != "ClusterRole" || binding.RoleRef.Name != ArgoWorkflowRole {
 			continue
 		}
 		for _, subject := range binding.Subjects {
@@ -99,9 +98,9 @@ func ArgoSetupBindingsPending(ctx context.Context, reader client.Reader, namespa
 func ArgoSetupAdmissionInstalled(ctx context.Context, reader client.Reader) (bool, error) {
 	reader = argoSetupAPIReader(reader)
 	for _, object := range []client.Object{&admissionv1.ValidatingWebhookConfiguration{}, &admissionv1.MutatingWebhookConfiguration{}} {
-		name := constants.ArgoSetupValidationName
+		name := ArgoSetupValidationName
 		if _, mutating := object.(*admissionv1.MutatingWebhookConfiguration); mutating {
-			name = constants.ArgoSetupMutationName
+			name = ArgoSetupMutationName
 		}
 		err := reader.Get(ctx, client.ObjectKey{Name: name}, object)
 		if err == nil {

@@ -21,7 +21,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runaicommon "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
@@ -61,16 +60,16 @@ func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admi
 		}
 	}
 	return &admissionv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupValidationName},
+		ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupValidationName},
 		Webhooks: []admissionv1.ValidatingWebhook{
-			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
 		},
 	}, &admissionv1.MutatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
+		ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupMutationName},
 		Webhooks: []admissionv1.MutatingWebhook{
-			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
 		},
 	}
 }
@@ -87,15 +86,15 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 		global := krmConfigFor(defaultRunaiConfig()).Spec.Global
 		Expect(global).NotTo(BeNil())
 
-		Expect(global.SchedulerName).To(Equal(ptr.To(clustercommonconstants.RunaiScheduler)))
-		Expect(global.QueueLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiQueueLabel)))
-		Expect(global.NodePoolLabelKey).To(Equal(ptr.To(clustercommonconstants.NodePoolNameLabel)))
+		Expect(global.SchedulerName).To(Equal(ptr.To(RunaiScheduler)))
+		Expect(global.QueueLabelKey).To(Equal(ptr.To(RunaiQueueLabel)))
+		Expect(global.NodePoolLabelKey).To(Equal(ptr.To(NodePoolNameLabel)))
 		// Deliberately the same key as QueueLabelKey.
-		Expect(global.NamespaceProjectLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiQueueLabel)))
-		Expect(global.ProjectLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiProjectLabel)))
-		Expect(global.FinalizerDomain).To(Equal(ptr.To(clustercommonconstants.RunaiOrgDomain)))
+		Expect(global.NamespaceProjectLabelKey).To(Equal(ptr.To(RunaiQueueLabel)))
+		Expect(global.ProjectLabelKey).To(Equal(ptr.To(RunaiProjectLabel)))
+		Expect(global.FinalizerDomain).To(Equal(ptr.To(RunaiOrgDomain)))
 		Expect(global.EnforceSchedulerAnnotationKey).
-			To(Equal(ptr.To(clustercommonconstants.EnforceSchedulerAnnotationName)))
+			To(Equal(ptr.To(EnforceSchedulerAnnotationName)))
 	})
 
 	// The mode reaches KRM only through this CR: the chart renders no KRMConfig
@@ -215,11 +214,11 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 
 		It("carries the runai label vocabulary", func() {
 			args := krmConfigFor(defaultRunaiConfig()).Spec.ProjectController.Args
-			Expect(args.ProjectNamePrefix).To(Equal(ptr.To(clustercommonconstants.NamespaceRunAi)))
-			Expect(args.ProjectIDLabelKey).To(Equal(ptr.To(clustercommonconstants.ProjectIdLabel)))
+			Expect(args.ProjectNamePrefix).To(Equal(ptr.To(NamespaceRunAi)))
+			Expect(args.ProjectIDLabelKey).To(Equal(ptr.To(ProjectIdLabel)))
 			Expect(args.QueueDepartmentNameLabelKey).
-				To(Equal(ptr.To(clustercommonconstants.QueueDepartmentNameLabel)))
-			Expect(args.LimitRangeName).To(Equal(ptr.To(clustercommonconstants.RunaiLimitRangeName)))
+				To(Equal(ptr.To(QueueDepartmentNameLabel)))
+			Expect(args.LimitRangeName).To(Equal(ptr.To(RunaiLimitRangeName)))
 		})
 
 		It("translates verbosity into the debug flag", func() {
@@ -365,10 +364,10 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 
 		It("carries the runai vocabulary the binary does not default to", func() {
 			args := krmConfigFor(defaultRunaiConfig()).Spec.NodePoolController.Args
-			Expect(args.MetricsNamespace).To(Equal(ptr.To(clustercommonconstants.NamespaceRunAi)))
-			Expect(args.ExcludedNodepoolName).To(Equal(ptr.To(clustercommonconstants.ExcludedNodepoolName)))
-			Expect(args.ManagedNodesConfigName).To(Equal(ptr.To(clustercommonconstants.ManagedNodesConfigName)))
-			Expect(args.ToExcludeLabel).To(Equal(ptr.To(clustercommonconstants.ShouldBeExcludedLabelKey)))
+			Expect(args.MetricsNamespace).To(Equal(ptr.To(NamespaceRunAi)))
+			Expect(args.ExcludedNodepoolName).To(Equal(ptr.To(ExcludedNodepoolName)))
+			Expect(args.ManagedNodesConfigName).To(Equal(ptr.To(ManagedNodesConfigName)))
+			Expect(args.ToExcludeLabel).To(Equal(ptr.To(ShouldBeExcludedLabelKey)))
 			Expect(args.SchedulingShardArgs).NotTo(BeNil())
 		})
 

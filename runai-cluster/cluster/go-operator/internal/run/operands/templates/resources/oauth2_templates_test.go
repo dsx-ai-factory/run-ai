@@ -10,8 +10,6 @@ import (
 	"errors"
 	"fmt"
 
-	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/templates"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/templates/resources/configmaps"
 	cu "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/controller-utils"
@@ -72,11 +70,11 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 		obj, err := registered.Object(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		configMap := obj.(*corev1.ConfigMap)
-		Expect(configMap.Name).To(Equal(oauth2proxy.ConfigMapName))
+		Expect(configMap.Name).To(Equal(ConfigMapName))
 		Expect(configMap.Namespace).To(Equal(runaiConfig.Namespace))
-		Expect(configMap.Labels).To(HaveKeyWithValue(commonconstants.ClusterWideResourceLabel, "true"))
+		Expect(configMap.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
 		Expect(configMap.Data).To(HaveLen(1))
-		Expect(configMap.Data[oauth2proxy.TemplateKey]).To(ContainSubstring("Sorry, we can't let you see this page."))
+		Expect(configMap.Data[TemplateKey]).To(ContainSubstring("Sorry, we can't let you see this page."))
 	})
 
 	It("repairs template content and the replication label while preserving metadata", func() {
@@ -85,10 +83,10 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 		expectedData := obj.(*corev1.ConfigMap).Data
 		existing := obj.(*corev1.ConfigMap).DeepCopy()
 		existing.UID = "existing-configmap"
-		existing.Labels = map[string]string{"custom-label": "preserved", commonconstants.ClusterWideResourceLabel: "false"}
+		existing.Labels = map[string]string{"custom-label": "preserved", ClusterWideResourceLabel: "false"}
 		existing.Annotations = map[string]string{"custom-annotation": "preserved"}
 		existing.OwnerReferences = []metav1.OwnerReference{controllerReference()}
-		existing.BinaryData = map[string][]byte{oauth2proxy.TemplateKey: []byte("outdated page")}
+		existing.BinaryData = map[string][]byte{TemplateKey: []byte("outdated page")}
 		existing.Data = nil
 		Expect(k8s.Create(ctx, existing)).To(Succeed())
 
@@ -97,7 +95,7 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 		actual := obj.(*corev1.ConfigMap)
 		Expect(actual.Data).To(Equal(expectedData))
 		Expect(actual.BinaryData).To(BeNil())
-		Expect(actual.Labels).To(HaveKeyWithValue(commonconstants.ClusterWideResourceLabel, "true"))
+		Expect(actual.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
 		Expect(actual.Labels).To(HaveKeyWithValue("custom-label", "preserved"))
 		Expect(actual.Annotations).To(Equal(existing.Annotations))
 		Expect(actual.OwnerReferences).To(Equal(existing.OwnerReferences))
@@ -110,11 +108,11 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 			DescribeTable("leaves a foreign ConfigMap unchanged", func(change func(*corev1.ConfigMap)) {
 				existing := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: oauth2proxy.ConfigMapName, Namespace: runaiConfig.Namespace,
+						Name: ConfigMapName, Namespace: runaiConfig.Namespace,
 						Labels: map[string]string{"custom-label": "preserved"},
 					},
 					Data:       map[string]string{"legacy": "preserved"},
-					BinaryData: map[string][]byte{oauth2proxy.TemplateKey: []byte("existing page")},
+					BinaryData: map[string][]byte{TemplateKey: []byte("existing page")},
 				}
 				change(existing)
 				Expect(k8s.Create(ctx, existing)).To(Succeed())
@@ -153,8 +151,8 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 				existing := obj.(*corev1.ConfigMap)
 				expectedData := existing.Data
 				existing.Data = nil
-				existing.BinaryData = map[string][]byte{oauth2proxy.TemplateKey: []byte("outdated page")}
-				existing.Labels = map[string]string{commonconstants.ClusterWideResourceLabel: "false"}
+				existing.BinaryData = map[string][]byte{TemplateKey: []byte("outdated page")}
+				existing.Labels = map[string]string{ClusterWideResourceLabel: "false"}
 				change(existing)
 				Expect(k8s.Create(ctx, existing)).To(Succeed())
 
@@ -164,7 +162,7 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 				Expect(k8s.Get(ctx, client.ObjectKeyFromObject(existing), actual)).To(Succeed())
 				Expect(actual.Data).To(Equal(expectedData))
 				Expect(actual.BinaryData).To(BeNil())
-				Expect(actual.Labels).To(HaveKeyWithValue(commonconstants.ClusterWideResourceLabel, "true"))
+				Expect(actual.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
 				Expect(resource.Status(ctx)).To(Succeed())
 			},
 				Entry("unowned legacy source", func(*corev1.ConfigMap) {}),
@@ -201,7 +199,7 @@ var _ = Describe("OAuth2 templates ConfigMap", func() {
 		}
 	},
 		Entry("current template and replication label", func(*corev1.ConfigMap) {}, true),
-		Entry("outdated template", func(cm *corev1.ConfigMap) { cm.Data[oauth2proxy.TemplateKey] = "old page" }, false),
+		Entry("outdated template", func(cm *corev1.ConfigMap) { cm.Data[TemplateKey] = "old page" }, false),
 		Entry("missing template", func(cm *corev1.ConfigMap) { cm.Data = nil }, false),
 		Entry("missing replication label", func(cm *corev1.ConfigMap) { cm.Labels = nil }, false),
 	)
