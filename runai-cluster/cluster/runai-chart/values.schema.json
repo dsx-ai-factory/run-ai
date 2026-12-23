@@ -97,6 +97,9 @@
         },
         "affinity": {
           "$ref": "#/$defs/Affinity"
+        },
+        "useDebugLogLevel": {
+          "type": "boolean"
         }
       },
       "type": "object"

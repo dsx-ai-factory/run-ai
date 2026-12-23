@@ -701,6 +701,11 @@ spec:
                           admission controller to write HTTP responses
                         type: integer
                     type: object
+                  useDebugLogLevel:
+                    description: |-
+                      UseDebugLogLevel states whether to use debug log level in the admission controller's logs.
+                      When enabled, the full body of every admission request and response is logged
+                    type: boolean
                 type: object
               advice-restart-controller:
                 description: AdviceRestartController specifies configuration for the
