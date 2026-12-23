@@ -7,6 +7,7 @@ package services_crud
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -259,6 +260,75 @@ func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSp
 // reject it instead of persisting a setting it ignores.
 func dinfRolloutStrategyRequested(strategy *workloadsApi.DistributedInferenceRolloutStrategy) bool {
 	return strategy != nil && (strategy.MaxUnavailable.Get() != nil || strategy.MaxSurge.Get() != nil)
+}
+
+const (
+	rolloutStrategyField            = "rolloutStrategy"
+	rolloutMaxUnavailableField      = "maxUnavailable"
+	rolloutMaxSurgeField            = "maxSurge"
+	lwsDefaultRolloutMaxUnavailable = int32(1)
+	lwsDefaultRolloutMaxSurge       = int32(0)
+)
+
+// rolloutStrategyDefault returns the value applied for an omitted rollout field: the policy
+// default when there is one, otherwise the LeaderWorkerSet default the composer would use.
+func rolloutStrategyDefault(policyDefaults map[string]interface{}, field string) int32 {
+	// The defaults come from JSON in more than one representation, so decode them through JSON
+	// rather than asserting concrete map and number types.
+	var policyStrategy workloadsApi.DistributedInferenceRolloutStrategy
+	if raw, err := json.Marshal(policyDefaults[rolloutStrategyField]); err == nil && json.Unmarshal(raw, &policyStrategy) == nil {
+		policyValue := policyStrategy.MaxSurge.Get()
+		if field == rolloutMaxUnavailableField {
+			policyValue = policyStrategy.MaxUnavailable.Get()
+		}
+		if policyValue != nil {
+			return *policyValue
+		}
+	}
+	if field == rolloutMaxUnavailableField {
+		return lwsDefaultRolloutMaxUnavailable
+	}
+	return lwsDefaultRolloutMaxSurge
+}
+
+// fillRolloutStrategyDefaultsInSpec makes a partially set rollout strategy explicit, so policy
+// validation checks the values that are actually applied rather than skipping the omitted one.
+// An unset or fully set strategy is left as is.
+func fillRolloutStrategyDefaultsInSpec(spec map[string]interface{}, policyDefaults map[string]interface{}) {
+	block, ok := spec[rolloutStrategyField].(map[string]interface{})
+	if !ok {
+		return
+	}
+	hasMaxUnavailable := block[rolloutMaxUnavailableField] != nil
+	hasMaxSurge := block[rolloutMaxSurgeField] != nil
+	if hasMaxUnavailable == hasMaxSurge {
+		return
+	}
+	if !hasMaxUnavailable {
+		block[rolloutMaxUnavailableField] = rolloutStrategyDefault(policyDefaults, rolloutMaxUnavailableField)
+	}
+	if !hasMaxSurge {
+		block[rolloutMaxSurgeField] = rolloutStrategyDefault(policyDefaults, rolloutMaxSurgeField)
+	}
+}
+
+// fillRolloutStrategyDefaults is fillRolloutStrategyDefaultsInSpec for a typed spec.
+func fillRolloutStrategyDefaults(spec *workloadsApi.SupersetSpec, policyDefaults map[string]interface{}) {
+	strategy := spec.RolloutStrategy.Get()
+	if strategy == nil {
+		return
+	}
+	hasMaxUnavailable := strategy.MaxUnavailable.Get() != nil
+	hasMaxSurge := strategy.MaxSurge.Get() != nil
+	if hasMaxUnavailable == hasMaxSurge {
+		return
+	}
+	if !hasMaxUnavailable {
+		strategy.SetMaxUnavailable(rolloutStrategyDefault(policyDefaults, rolloutMaxUnavailableField))
+	}
+	if !hasMaxSurge {
+		strategy.SetMaxSurge(rolloutStrategyDefault(policyDefaults, rolloutMaxSurgeField))
+	}
 }
 
 // loadAwareRoutingSettings are the keys that only apply while routing is enabled.

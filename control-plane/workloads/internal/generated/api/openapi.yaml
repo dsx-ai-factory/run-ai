@@ -32357,8 +32357,11 @@ components:
       description: |
         Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image
         or the model. Each replica is a group of one leader pod and its worker pods.
-        For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the
-        serving capacity does not drop during the update.
+        For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped.
+        Whether serving capacity is maintained during the update depends on the installed LeaderWorkerSet version: older
+        versions can reduce capacity or stall the rollout, especially with a single replica.
+        A surge-based rollout (maxSurge greater than 0) needs enough additional quota and GPU capacity for the extra replicas;
+        until they can be scheduled, the existing replicas keep serving and the rollout waits.
         maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.
         If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.
       example:

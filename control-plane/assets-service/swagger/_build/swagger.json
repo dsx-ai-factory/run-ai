@@ -12942,7 +12942,7 @@
         "default": "RecreateGroupOnPodRestart"
       },
       "DistributedInferenceRolloutStrategy": {
-        "description": "Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image\nor the model. Each replica is a group of one leader pod and its worker pods.\nFor example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped, so the\nserving capacity does not drop during the update.\nmaxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.\nIf omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.\n",
+        "description": "Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image\nor the model. Each replica is a group of one leader pod and its worker pods.\nFor example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped.\nWhether serving capacity is maintained during the update depends on the installed LeaderWorkerSet version: older\nversions can reduce capacity or stall the rollout, especially with a single replica.\nA surge-based rollout (maxSurge greater than 0) needs enough additional quota and GPU capacity for the extra replicas;\nuntil they can be scheduled, the existing replicas keep serving and the rollout waits.\nmaxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.\nIf omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.\n",
         "type": "object",
         "nullable": true,
         "properties": {

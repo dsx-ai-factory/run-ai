@@ -191,6 +191,7 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
 			return routingErr
 		}
+		fillRolloutStrategyDefaultsInSpec(mutatedSpec, effectivePolicy.DefaultsV2)
 	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.

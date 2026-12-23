@@ -862,14 +862,17 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 		)
 
 		DescribeTable("validates the merged rollout strategy against the project policy",
-			func(update api.DistributedInferenceRolloutStrategy, expectedCode int) {
+			func(rulesJSON, defaultsJSON, storedJSON string, update api.DistributedInferenceRolloutStrategy, expectedCode int, wantMaxUnavailable, wantMaxSurge int32) {
 				var rules policyService.DistributedInferenceRulesV2
-				Expect(json.Unmarshal([]byte(`{"rolloutStrategy":{"maxSurge":{"max":0}}}`), &rules)).To(Succeed())
+				Expect(json.Unmarshal([]byte(rulesJSON), &rules)).To(Succeed())
+				var defaults policyService.DistributedInferenceDefaultsV2
+				Expect(json.Unmarshal([]byte(defaultsJSON), &defaults)).To(Succeed())
 				policies.SetMock(policies.SimpleMockClientFactory{
 					SimpleMockClient: policies.SimpleMockClient{
 						EffectiveUpdatedAt: time.Now(),
 						EffectiveDistributedInferencePolicyV2: &policyService.DistributedInferencePolicyDefaultsAndRulesV2{
-							Rules: *policyService.NewNullableDistributedInferenceRulesV2(&rules),
+							Rules:    *policyService.NewNullableDistributedInferenceRulesV2(&rules),
+							Defaults: *policyService.NewNullableDistributedInferenceDefaultsV2(&defaults),
 						},
 					},
 				})
@@ -892,6 +895,11 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				servingPort.SetPort(8080)
 				servingPort.SetContainer(8080)
 				spec.SetServingPort(*servingPort)
+				if storedJSON != "" {
+					var stored workloadsApi.DistributedInferenceRolloutStrategy
+					Expect(json.Unmarshal([]byte(storedJSON), &stored)).To(Succeed())
+					spec.SetRolloutStrategy(stored)
+				}
 
 				snapshot := workloadV2SnapshotForTest(workloadID, api.WORKLOADTYPE_DISTRIBUTED_INFERENCE, randoms)
 				snapshot.Name = "distributed-inference-rollout-policy"
@@ -919,17 +927,62 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				Expect(dbErr).To(BeNil())
 				if expectedCode != http.StatusAccepted {
 					Expect(mgr.updateRequest).To(BeNil())
-					Expect(saved.Spec.RolloutStrategy.Get()).To(BeNil())
+					if storedJSON == "" {
+						Expect(saved.Spec.RolloutStrategy.Get()).To(BeNil())
+						return
+					}
+					raw, marshalErr := json.Marshal(saved.Spec.RolloutStrategy.Get())
+					Expect(marshalErr).NotTo(HaveOccurred())
+					Expect(raw).To(MatchJSON(storedJSON))
 					return
 				}
 				Expect(mgr.updateRequest).NotTo(BeNil())
-				Expect(saved.Spec.RolloutStrategy.Get()).NotTo(BeNil())
-				Expect(saved.Spec.RolloutStrategy.Get().MaxSurge.Get()).To(Equal(update.MaxSurge))
+				strategy := saved.Spec.RolloutStrategy.Get()
+				Expect(strategy).NotTo(BeNil())
+				Expect(strategy.MaxUnavailable.Get()).To(Equal(convutils.Ref(wantMaxUnavailable)))
+				Expect(strategy.MaxSurge.Get()).To(Equal(convutils.Ref(wantMaxSurge)))
 			},
 			Entry("maxSurge above the policy max is rejected",
-				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusBadRequest),
+				`{"rolloutStrategy":{"maxSurge":{"max":0}}}`, `{}`, "",
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusBadRequest, int32(0), int32(0)),
 			Entry("maxSurge within the policy max is accepted",
-				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(0)), MaxUnavailable: convutils.Ref(int32(1))}, http.StatusAccepted),
+				`{"rolloutStrategy":{"maxSurge":{"max":0}}}`, `{}`, "",
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(0)), MaxUnavailable: convutils.Ref(int32(1))}, http.StatusAccepted, int32(1), int32(0)),
+			Entry("locked maxUnavailable: sending the policy value is accepted",
+				`{"rolloutStrategy":{"maxUnavailable":{"canEdit":false}}}`, `{"rolloutStrategy":{"maxUnavailable":0}}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(0))}, http.StatusAccepted, int32(0), int32(1)),
+			Entry("locked maxUnavailable: changing it is rejected",
+				`{"rolloutStrategy":{"maxUnavailable":{"canEdit":false}}}`, `{"rolloutStrategy":{"maxUnavailable":0}}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1)), MaxUnavailable: convutils.Ref(int32(1))}, http.StatusBadRequest, int32(0), int32(0)),
+			Entry("locked maxUnavailable: omitting it keeps the policy default instead of the LWS default",
+				`{"rolloutStrategy":{"maxUnavailable":{"canEdit":false}}}`, `{"rolloutStrategy":{"maxUnavailable":0}}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusAccepted, int32(0), int32(1)),
+			Entry("omitted maxUnavailable is checked as the LWS default when the policy has no default",
+				`{"rolloutStrategy":{"maxUnavailable":{"max":0}}}`, `{}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusBadRequest, int32(0), int32(0)),
+		)
+
+		DescribeTable("fills the omitted rollout strategy field before policy validation",
+			func(specJSON, policyDefaultsJSON, expectedJSON string) {
+				var spec, policyDefaults map[string]interface{}
+				Expect(json.Unmarshal([]byte(specJSON), &spec)).To(Succeed())
+				Expect(json.Unmarshal([]byte(policyDefaultsJSON), &policyDefaults)).To(Succeed())
+
+				fillRolloutStrategyDefaultsInSpec(spec, policyDefaults)
+
+				raw, marshalErr := json.Marshal(spec)
+				Expect(marshalErr).NotTo(HaveOccurred())
+				Expect(raw).To(MatchJSON(expectedJSON))
+			},
+			Entry("unset stays unset", `{"replicas":2}`, `{}`, `{"replicas":2}`),
+			Entry("fully set is unchanged", `{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`, `{"rolloutStrategy":{"maxUnavailable":1}}`,
+				`{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`),
+			Entry("omitted maxUnavailable takes the LWS default", `{"rolloutStrategy":{"maxSurge":1}}`, `{}`,
+				`{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":1}}`),
+			Entry("omitted maxUnavailable takes the policy default", `{"rolloutStrategy":{"maxSurge":1}}`, `{"rolloutStrategy":{"maxUnavailable":0}}`,
+				`{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`),
+			Entry("omitted maxSurge takes the LWS default", `{"rolloutStrategy":{"maxUnavailable":2}}`, `{}`,
+				`{"rolloutStrategy":{"maxSurge":0,"maxUnavailable":2}}`),
 		)
 
 		It("rejects rollout strategy when updating a natively submitted workload", func() {
