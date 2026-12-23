@@ -285,8 +285,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils => .
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions => ./../../runai-cluster/cluster/common/extensions
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic => ./../../runai-cluster/cluster/common/runaipublic
-
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/topology => ./../../runai-cluster/cluster/common/topology
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ./../../runai-cluster/common/cert-utils

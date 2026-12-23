@@ -192,8 +192,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../..
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common => ../workload-common
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic => ../common/runaipublic
-
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions => ../common/extensions
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/topology => ../common/topology
