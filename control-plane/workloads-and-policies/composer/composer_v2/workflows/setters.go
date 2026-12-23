@@ -294,8 +294,7 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 // inputsToInitContainer makes the init container also prepare the task's inputs: create the folder of each input, which
 // Argo skips when its task wrote nothing, and make the inputs readable by all users, since Argo downloads them readable
 // only by root. Argo's own init container, which downloads the inputs, always runs first. The init container mounts the
-// volumes of the inputs' folders, which Argo downloads the inputs into, and runs as root to change the files that Argo
-// downloaded as root.
+// volumes of the inputs' folders, which Argo downloads the inputs into.
 func inputsToInitContainer(template *wfv1.Template, initContainer *corev1.Container) {
 	if len(template.Inputs.Artifacts) == 0 {
 		return
@@ -309,6 +308,9 @@ func inputsToInitContainer(template *wfv1.Template, initContainer *corev1.Contai
 			}
 		}
 	}
+	// Argo downloads the inputs as root, so the init container runs as root to change them. As the files' owner, root
+	// needs none of the dropped capabilities. runAsNonRoot is removed, because the kubelet rejects it with user 0, and
+	// the pod's security sets none for the init container to inherit.
 	initContainer.SecurityContext.RunAsNonRoot = nil
 	initContainer.SecurityContext.RunAsUser = convutils.Ref(int64(0))
 }
