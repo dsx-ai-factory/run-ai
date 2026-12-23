@@ -2,6 +2,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 ALTER TABLE workloads_action_history
-    DROP CONSTRAINT workloads_action_history_action_check,
+    DROP CONSTRAINT IF EXISTS workloads_action_history_action_check,
     ADD CONSTRAINT workloads_action_history_action_check
         CHECK (action IN ('create', 'update', 'delete', 'suspend', 'resume', 'cancel'));
