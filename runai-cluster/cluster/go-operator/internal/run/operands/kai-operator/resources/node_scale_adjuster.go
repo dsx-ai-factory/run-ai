@@ -6,8 +6,8 @@
 package resources
 
 import (
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
-	kainsa "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/node_scale_adjuster"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
+	kainsa "github.com/kai-scheduler/api/kai/v1/node_scale_adjuster"
 	"k8s.io/utils/ptr"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"

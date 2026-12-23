@@ -17,7 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/metrics_exporter/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
-	kaiconstants "github.com/kai-scheduler/KAI-scheduler/pkg/common/constants"
+	kaiconstants "github.com/kai-scheduler/api/constants"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
