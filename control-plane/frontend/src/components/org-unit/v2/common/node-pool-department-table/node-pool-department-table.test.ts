@@ -166,7 +166,7 @@ it("explains how weight within rank allocates unused GPUs when automatic weights
     expect(weightHeader.text()).toContain("proportional share of the over-quota resources within its rank");
     expect(weightHeader.text()).toContain("Unused capacity flows down to the next rank");
     expect(weightHeader.text()).toContain(
-      "A department with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when higher ranks or other departments in its rank leave capacity unused.",
+      "A department with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other departments in its rank leave capacity unused.",
     );
   } finally {
     wrapper.unmount();
@@ -241,7 +241,7 @@ describe("header tooltips", () => {
     const wrapper = mountHeaders(ESchedulingMode.Proportional, EOrgUnitSchedulingEntity.Project);
     try {
       expect(wrapper.get("th.column-weight").text()).toContain(
-        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.",
+        "A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when others leave them unused.",
       );
     } finally {
       wrapper.unmount();
@@ -252,7 +252,7 @@ describe("header tooltips", () => {
     const wrapper = mountHeaders(ESchedulingMode.Ranked, EOrgUnitSchedulingEntity.Project);
     try {
       expect(wrapper.get("th.column-weight").text()).toContain(
-        "A project with 0 guaranteed GPUs gets the minimum weight (<0.1% share) and receives resources only when higher ranks or other projects in its rank leave capacity unused.",
+        "A project with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other projects in its rank leave capacity unused.",
       );
     } finally {
       wrapper.unmount();
@@ -1030,7 +1030,7 @@ describe("scheduling department table", () => {
     { value: 4.996, automatic: true, display: "49.96%", marker: "49.96%" },
     { value: 4.996, automatic: false, display: "49.96%", marker: "49.96%" },
   ])(
-    "formats wizard weight $value with automatic=$automatic without rounding geometry",
+    "formats scheduling weight $value with automatic=$automatic without rounding geometry",
     async ({ value, automatic, display, marker }) => {
       const tiny = { ...rows[0], resources: { gpu: { deserved: value, overQuotaWeight: value } } };
       const wrapper = mount(Table, {
@@ -1066,7 +1066,7 @@ describe("scheduling department table", () => {
         );
         if (parseFloat(marker) < 0.1) {
           await wrapper.setProps({ nodePoolWizard: false });
-          expect(editor?.props("displayValue")).toBe("<0.1%");
+          expect(editor?.props("displayValue")).toBe(display);
         }
       } finally {
         wrapper.unmount();
