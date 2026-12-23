@@ -61,6 +61,7 @@
     </node-pool-department-table>
     <div v-if="showSaveButton" class="allocation-actions row items-center justify-end no-wrap">
       <p v-if="message" class="allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <!-- By design, Save stays enabled without edits. The save handler skips unchanged data. -->
       <runai-btn
         aid="save-gpu-allocation"
         flat

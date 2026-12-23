@@ -35,6 +35,7 @@
     </div>
     <div v-if="showSaveButton" class="cpu-allocation-actions row items-center justify-end no-wrap">
       <p v-if="message" class="cpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <!-- By design, Save stays enabled without edits. The save handler skips unchanged data. -->
       <runai-btn
         aid="save-cpu-allocation"
         flat

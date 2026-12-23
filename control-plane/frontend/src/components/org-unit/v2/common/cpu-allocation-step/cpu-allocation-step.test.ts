@@ -121,6 +121,16 @@ describe("CpuAllocationStep", () => {
     expect(memoryInput().props()).toMatchObject({ modelValue: null, unit: Units.Gb });
   });
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-cpu-allocation"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    await flushPromises();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+    expect(wrapper.emitted("saved")).toBeUndefined();
+  });
+
   it("saves the CPU and memory quotas with unlimited limits while GPU over-quota is on", async () => {
     await mountStep();
     await setCpu(6);
