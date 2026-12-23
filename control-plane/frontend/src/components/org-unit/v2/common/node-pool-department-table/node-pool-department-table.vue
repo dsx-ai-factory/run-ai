@@ -1393,14 +1393,11 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   padding: 0 15px;
   font-size: 14px;
   border-radius: 3px;
+  border-color: var(--border-default);
 }
-.scheduling-table :deep(.cell--disabled .cell-trigger) {
-  color: var(--text-disabled);
-  border-color: var(--interactive-secondary-disabled-border);
-}
+.scheduling-table :deep(.cell--disabled .cell-trigger),
 .scheduling-table :deep(.unlimited-allocation .cell-trigger) {
   color: var(--text-disabled);
-  border-color: var(--interactive-secondary-disabled-border);
 }
 .department-section--view-only {
   :deep([aid="new-department"]:disabled) {
