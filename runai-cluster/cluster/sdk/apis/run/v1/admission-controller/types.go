@@ -45,6 +45,11 @@ type AdmissionController struct {
 	// +kubebuilder:validation:Type=object
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Affinity *v1.Affinity `json:"affinity,omitempty"`
+
+	// UseDebugLogLevel states whether to use debug log level in the admission controller's logs.
+	// When enabled, the full body of every admission request and response is logged
+	// +kubebuilder:validation:Optional
+	UseDebugLogLevel *bool `json:"useDebugLogLevel,omitempty"`
 }
 
 // SetDefaultsWhereNeeded sets default for unset fields
@@ -77,6 +82,10 @@ func (a *AdmissionController) SetDefaultsWhereNeeded(globalRegistry string, glob
 		a.Resources = &Resources{}
 	}
 	a.Resources.SetDefaultsWhereNeeded()
+
+	if a.UseDebugLogLevel == nil {
+		a.UseDebugLogLevel = ptr.To(false)
+	}
 }
 
 // Server specifies configuration for the admission controller.

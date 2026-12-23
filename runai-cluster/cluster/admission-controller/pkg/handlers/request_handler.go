@@ -10,13 +10,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 
 	"k8s.io/api/admission/v1beta1"
 	"k8s.io/client-go/kubernetes"
 
+	"github.com/rs/zerolog/log"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 
 	kube_client2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/kube-client"
@@ -113,7 +113,7 @@ func extractAdmissionReviewFromRequest(w http.ResponseWriter, r *http.Request) (
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {
-			log.Println(err)
+			log.Error().Msgf(err.Error())
 		}
 	}(r.Body)
 	if err != nil {
@@ -123,12 +123,14 @@ func extractAdmissionReviewFromRequest(w http.ResponseWriter, r *http.Request) (
 		return v1beta1.AdmissionReview{}, err
 	}
 
-	log.Printf("%s\n", utils.IndentJSONString("recv -> ", body))
+	// The full body is large (hundreds of log lines per review) and holds the complete pod spec,
+	// so it is logged only at debug level
+	log.Debug().Msgf(string(utils.IndentJSONString("recv -> ", body)))
 
 	// unmarshal request into AdmissionReview struct
 	admReview := v1beta1.AdmissionReview{}
 	if err := json.Unmarshal(body, &admReview); err != nil {
-		log.Println(err)
+		log.Error().Msgf(err.Error())
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintf(w, "%s", err)
 		return v1beta1.AdmissionReview{}, err
@@ -141,7 +143,7 @@ func runHandlerWithAdmissionReview(w http.ResponseWriter, handler Handler,
 	// validate the request
 	response, err := handler(admReview)
 	if err != nil {
-		log.Println(err)
+		log.Error().Msgf(err.Error())
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintf(w, "%s", err)
 		return nil, err
@@ -151,7 +153,7 @@ func runHandlerWithAdmissionReview(w http.ResponseWriter, handler Handler,
 }
 
 func applyAdmissionResultToResponse(w http.ResponseWriter, result []byte) {
-	log.Printf("%s\n", utils.IndentJSONString("resp -> ", result))
+	log.Debug().Msgf(string(utils.IndentJSONString("resp -> ", result)))
 	// and write it back
 	w.WriteHeader(http.StatusOK)
 	_, err := w.Write(result)
