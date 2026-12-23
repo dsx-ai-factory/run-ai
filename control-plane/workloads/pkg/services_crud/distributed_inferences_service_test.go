@@ -232,6 +232,37 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			Entry("not set keeps native submission", "rollout-native-unset", nil, http.StatusAccepted),
 		)
 
+		It("accepts a native create when only the policy sets a rollout strategy default", func() {
+			var defaults policyService.DistributedInferenceDefaultsV2
+			Expect(json.Unmarshal([]byte(`{"rolloutStrategy":{"maxUnavailable":0,"maxSurge":1}}`), &defaults)).To(Succeed())
+			policies.SetMock(policies.SimpleMockClientFactory{
+				SimpleMockClient: policies.SimpleMockClient{
+					EffectiveUpdatedAt: time.Now(),
+					EffectiveDistributedInferencePolicyV2: &policyService.DistributedInferencePolicyDefaultsAndRulesV2{
+						Defaults: *policyService.NewNullableDistributedInferenceDefaultsV2(&defaults),
+					},
+				},
+			})
+
+			response, err := distributedInferencesService.CreateDistributedInference(ctx, api.DistributedInferenceCreationRequest{
+				Name:      "rollout-native-policy-default",
+				ProjectId: randoms.ProjectIdStr,
+				ClusterId: randoms.ClusterId,
+				Spec: api.DistributedInferenceSpecSpec{
+					ServingPort: &api.DistributedInferenceServingPort{
+						Port:     convutils.Ref(int32(8080)),
+						Protocol: convutils.Ref(api.DISTRIBUTEDINFERENCESERVINGPORTPROTOCOL_HTTP),
+					},
+					Workers:  convutils.Ref(int32(1)),
+					Replicas: convutils.Ref(int32(2)),
+					Leader:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("leader-image")},
+					Worker:   &api.DistributedInferenceLeaderWorkerSpec{Image: convutils.Ref("worker-image")},
+				},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusAccepted), "%v", response.Body)
+		})
+
 		It("should create distributed inference with security fields (hostIpc, hostNetwork) on leader and worker", func() {
 			request := api.DistributedInferenceCreationRequest{
 				Name:      "dist-inf-security",
@@ -957,6 +988,12 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 			Entry("locked maxUnavailable: omitting it keeps the policy default instead of the LWS default",
 				`{"rolloutStrategy":{"maxUnavailable":{"canEdit":false}}}`, `{"rolloutStrategy":{"maxUnavailable":0}}`, `{"maxSurge":1,"maxUnavailable":0}`,
 				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusAccepted, int32(0), int32(1)),
+			Entry("locked maxUnavailable: an empty rollout strategy keeps the policy defaults",
+				`{"rolloutStrategy":{"maxUnavailable":{"canEdit":false}}}`, `{"rolloutStrategy":{"maxUnavailable":0,"maxSurge":1}}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{}, http.StatusAccepted, int32(0), int32(1)),
+			Entry("an empty rollout strategy without a policy takes the LWS defaults",
+				`{}`, `{}`, `{"maxSurge":1,"maxUnavailable":0}`,
+				api.DistributedInferenceRolloutStrategy{}, http.StatusAccepted, int32(1), int32(0)),
 			Entry("omitted maxUnavailable is checked as the LWS default when the policy has no default",
 				`{"rolloutStrategy":{"maxUnavailable":{"max":0}}}`, `{}`, `{"maxSurge":1,"maxUnavailable":0}`,
 				api.DistributedInferenceRolloutStrategy{MaxSurge: convutils.Ref(int32(1))}, http.StatusBadRequest, int32(0), int32(0)),
@@ -983,6 +1020,10 @@ var _ = Describe("distributed inference service validations", Ordered, func() {
 				`{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`),
 			Entry("omitted maxSurge takes the LWS default", `{"rolloutStrategy":{"maxUnavailable":2}}`, `{}`,
 				`{"rolloutStrategy":{"maxSurge":0,"maxUnavailable":2}}`),
+			Entry("empty takes the LWS defaults", `{"rolloutStrategy":{}}`, `{}`,
+				`{"rolloutStrategy":{"maxSurge":0,"maxUnavailable":1}}`),
+			Entry("empty takes the policy defaults", `{"rolloutStrategy":{}}`, `{"rolloutStrategy":{"maxUnavailable":0,"maxSurge":1}}`,
+				`{"rolloutStrategy":{"maxSurge":1,"maxUnavailable":0}}`),
 		)
 
 		It("rejects rollout strategy when updating a natively submitted workload", func() {

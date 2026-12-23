@@ -255,11 +255,13 @@ func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSp
 	return convutils.Deref(loadAwareRouting.Enabled.Get(), false)
 }
 
-// dinfRolloutStrategyRequested reports whether the spec sets a rolling update
-// value. Only the LeaderWorkerSet composer applies it, so the native path must
-// reject it instead of persisting a setting it ignores.
-func dinfRolloutStrategyRequested(strategy *workloadsApi.DistributedInferenceRolloutStrategy) bool {
-	return strategy != nil && (strategy.MaxUnavailable.Get() != nil || strategy.MaxSurge.Get() != nil)
+// sentRolloutStrategy reports whether the request itself sets a rolling update value. Only the
+// LeaderWorkerSet composer applies it, so the native path must reject it instead of persisting a
+// setting it ignores. It must read the request before policy defaults are merged in, so that a
+// policy default alone does not make native submissions fail.
+func sentRolloutStrategy(spec map[string]interface{}) bool {
+	block, ok := spec[rolloutStrategyField].(map[string]interface{})
+	return ok && (block[rolloutMaxUnavailableField] != nil || block[rolloutMaxSurgeField] != nil)
 }
 
 const (
@@ -291,9 +293,9 @@ func rolloutStrategyDefault(policyDefaults map[string]interface{}, field string)
 	return lwsDefaultRolloutMaxSurge
 }
 
-// fillRolloutStrategyDefaultsInSpec makes a partially set rollout strategy explicit, so policy
-// validation checks the values that are actually applied rather than skipping the omitted one.
-// An unset or fully set strategy is left as is.
+// fillRolloutStrategyDefaultsInSpec makes every omitted field of a present rollout strategy
+// explicit, including an empty one, so policy validation checks the values that are actually
+// applied rather than skipping the omitted ones. An absent or fully set strategy is left as is.
 func fillRolloutStrategyDefaultsInSpec(spec map[string]interface{}, policyDefaults map[string]interface{}) {
 	block, ok := spec[rolloutStrategyField].(map[string]interface{})
 	if !ok {
@@ -301,7 +303,7 @@ func fillRolloutStrategyDefaultsInSpec(spec map[string]interface{}, policyDefaul
 	}
 	hasMaxUnavailable := block[rolloutMaxUnavailableField] != nil
 	hasMaxSurge := block[rolloutMaxSurgeField] != nil
-	if hasMaxUnavailable == hasMaxSurge {
+	if hasMaxUnavailable && hasMaxSurge {
 		return
 	}
 	if !hasMaxUnavailable {
@@ -320,7 +322,7 @@ func fillRolloutStrategyDefaults(spec *workloadsApi.SupersetSpec, policyDefaults
 	}
 	hasMaxUnavailable := strategy.MaxUnavailable.Get() != nil
 	hasMaxSurge := strategy.MaxSurge.Get() != nil
-	if hasMaxUnavailable == hasMaxSurge {
+	if hasMaxUnavailable && hasMaxSurge {
 		return
 	}
 	if !hasMaxUnavailable {

@@ -181,6 +181,7 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	sentRoutingSettings := sentLoadAwareRoutingSettings(params.Spec)
+	rolloutStrategySent := sentRolloutStrategy(params.Spec)
 
 	// Mutate the workload (apply template + assets + policy defaults)
 	mutatedSpec, mutateErr := MutateWorkload(params.Spec, effectivePolicy.DefaultsV2, masterSameAsWorker, templateSpec, assetsSpec)
@@ -445,7 +446,7 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		if dinfLoadAwareRoutingRequested(wc.distributedInferenceSpec) {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingUnavailableMessage)
 		}
-		if wc.distributedInferenceSpec != nil && dinfRolloutStrategyRequested(wc.distributedInferenceSpec.RolloutStrategy.Get()) {
+		if wc.distributedInferenceSpec != nil && rolloutStrategySent {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, rolloutStrategyUnavailableMessage)
 		}
 		var nativeErr *workloadsApi.SubmissionErrorV2

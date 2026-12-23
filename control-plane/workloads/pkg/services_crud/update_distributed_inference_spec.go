@@ -270,13 +270,13 @@ func writeBackDistributedInferenceSnapshot(
 	return nil
 }
 
-// fillRolloutStrategyPolicyDefaults fills the omitted field of a partially set rollout strategy with the
-// project's policy default, or the LeaderWorkerSet default when the policy has none. The update replaces
-// the stored strategy as a whole, so without this the omitted field would fall back to the
-// LeaderWorkerSet default without being checked against the policy.
+// fillRolloutStrategyPolicyDefaults fills the omitted fields of a rollout strategy, including an empty
+// one, with the project's policy defaults, or the LeaderWorkerSet defaults when the policy has none.
+// The update replaces the stored strategy as a whole, so without this an omitted field would fall
+// back to the LeaderWorkerSet default without being checked against the policy.
 func fillRolloutStrategyPolicyDefaults(ctx context.Context, workload *models_crud.Workload) *workloadsApi.SubmissionErrorV2 {
 	strategy := workload.Spec.RolloutStrategy.Get()
-	if strategy == nil || (strategy.MaxUnavailable.Get() == nil) == (strategy.MaxSurge.Get() == nil) {
+	if strategy == nil || (strategy.MaxUnavailable.Get() != nil && strategy.MaxSurge.Get() != nil) {
 		return nil
 	}
 	effectivePolicy, getErr := policyCompliance.GetEffectivePolicyOfProject(ctx, policies.Get().Client(), workload.ProjectId, workloadsApi.WorkloadType(workload.WorkloadType))
