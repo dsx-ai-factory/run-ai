@@ -1,5 +1,9 @@
 type: string
 description: The action to apply
+x-enum-internal:
+  - WEIGHTS_TO_DEFAULT
+  - WEIGHTS_TO_DESERVED
+  - LIMITS_TO_DEFAULT
 enum:
   - QUOTAS_TO_DEFAULT
   - RANKS_TO_DEFAULT
