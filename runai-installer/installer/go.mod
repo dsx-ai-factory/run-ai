@@ -25,8 +25,8 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-installer/clients v0.0.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/go-containerregistry v0.22.1
-	github.com/onsi/ginkgo/v2 v2.40.0
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/ginkgo/v2 v2.40.1
+	github.com/onsi/gomega v1.47.3
 	github.com/pkg/errors v0.9.1
 	github.com/pterm/pterm v0.12.85
 	github.com/sirupsen/logrus v1.10.2
@@ -139,7 +139,7 @@ require (
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-localereader v0.0.1 // indirect
-	github.com/mattn/go-runewidth v0.0.33 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
 	github.com/mitchellh/mapstructure v1.5.0 // indirect

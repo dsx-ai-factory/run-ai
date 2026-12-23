@@ -84,14 +84,15 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 		}
 		podMetrics.GPUs = gpus
 		if draMemoryMb > 0 {
-			podMetrics.GpuMemory = int64(draMemoryMb)
+			totalMemoryMb := draMemoryMb
 			if specGpus := GetGpuRequest(pod); specGpus > 0 && len(pod.Spec.ResourceClaims) > 0 {
 				singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
 				if err != nil {
 					return err
 				}
-				podMetrics.GpuMemory += int64(singleGpuMemory) * int64(specGpus)
+				totalMemoryMb += singleGpuMemory * specGpus
 			}
+			podMetrics.GpuMemory = int64(totalMemoryMb)
 			return nil
 		}
 		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
