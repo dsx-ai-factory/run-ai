@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/validator"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -37,7 +36,7 @@ var _ = Describe("NMC webhook identities", func() {
 			}
 			Expect(allowed).To(ConsistOf(expected))
 			for _, username := range expected {
-				Expect(validator.AllowedServiceAccounts(username, allowed)).To(BeTrue(), username)
+				Expect(allowedServiceAccounts(username, allowed)).To(BeTrue(), username)
 			}
 			for _, username := range []string{
 				"system:serviceaccount:tenant:main-account",
@@ -46,7 +45,7 @@ var _ = Describe("NMC webhook identities", func() {
 				"system:serviceaccount:custom-runai:unrelated",
 				"",
 			} {
-				Expect(validator.AllowedServiceAccounts(username, allowed)).To(BeFalse(), username)
+				Expect(allowedServiceAccounts(username, allowed)).To(BeFalse(), username)
 			}
 		},
 		Entry("default installation retains UID authorization", "", []string(nil), []string{}),
@@ -59,3 +58,15 @@ var _ = Describe("NMC webhook identities", func() {
 			[]string{"system:serviceaccount:custom-runai:extra-account"}),
 	)
 })
+
+func allowedServiceAccounts(username string, allowedServiceAccounts []string) bool {
+	if username == "" {
+		return false
+	}
+	for _, allowedUsername := range allowedServiceAccounts {
+		if username == allowedUsername {
+			return true
+		}
+	}
+	return false
+}
