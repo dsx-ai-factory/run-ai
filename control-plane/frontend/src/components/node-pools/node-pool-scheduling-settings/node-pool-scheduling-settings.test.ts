@@ -233,6 +233,8 @@ describe("scheduling settings draft interactions", () => {
     expect(wrapper.emitted("patch")).toEqual([[{ automaticWeights: false }]]);
     await wrapper.setProps({ readonly: true });
     expect(options.props("disable")).toBe(true);
+    const help = options.findAllComponents({ name: "runai-tooltip" });
+    expect(help.map((tooltip) => tooltip.props("interactive"))).toEqual([true, true]);
     options.vm.$emit("update:model-value", "automatic");
     expect(wrapper.emitted("patch")).toHaveLength(1);
     wrapper.unmount();

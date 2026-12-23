@@ -35,7 +35,7 @@
           </template>
         </scheduling-section-title>
         <div>
-          <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
+          <q-tooltip v-if="inheritedHelp && !weightHelpOpen">{{ inheritedHelp }}</q-tooltip>
           <q-option-group
             class="weight-options runai-option-group"
             :model-value="draft.automaticWeights ? 'automatic' : 'custom'"
@@ -52,6 +52,9 @@
                   :tooltip-text="option.toolTip"
                   width="374px"
                   popup-class="node-pool-settings-option-help"
+                  interactive
+                  @revealed="weightHelpOpen = true"
+                  @hidden="weightHelpOpen = false"
                   @click.stop
                 />
               </div>
@@ -310,6 +313,7 @@ const inheritedHelp = computed(() => {
 const $q = useQuasar();
 const closeButton = ref<QBtn>();
 onMounted(() => closeButton.value?.$el.focus({ preventScroll: true }));
+const weightHelpOpen = ref(false);
 const weightOptions = [
   {
     label: "Automatic",
