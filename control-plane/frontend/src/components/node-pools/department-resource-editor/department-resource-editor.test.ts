@@ -493,6 +493,9 @@ describe("department resource editor", () => {
     await wrapper.get("input").setValue("4");
     menu.vm.$emit("apply");
     expect(wrapper.emitted("apply")).toHaveLength(1);
+    await wrapper.setProps({ quota: 1 });
+    await wrapper.get("input").setValue("0");
+    expect(wrapper.text()).toContain("equal to or above 1 GPU.");
     await wrapper.get("input").setValue("5.5");
     menu.vm.$emit("apply");
     expect(wrapper.emitted("apply")?.[1]).toEqual([5.5]);

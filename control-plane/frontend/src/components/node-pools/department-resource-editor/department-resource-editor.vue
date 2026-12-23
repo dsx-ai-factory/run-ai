@@ -85,8 +85,8 @@
           >.<br
         /></template>
         Non-preemptible workload usage:
-        {{ context.nonPreemptibleUsage == null ? "Unknown" : `${context.nonPreemptibleUsage} GPUs` }}.<br />
-        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ context.capacity }} GPUs.</template>
+        {{ formatGpuCount(context.nonPreemptibleUsage) }}.<br />
+        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}.</template>
       </p>
       <q-spinner v-if="loading" color="primary" size="20px" role="progressbar" aria-label="Loading project quotas" />
       <template v-if="!validation.errors.length">
@@ -106,6 +106,7 @@ import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-t
 import { EditableCellPopup } from "@/components/common/runai-table/runai-custom-table-columns/editable-cell-popup/index";
 import {
   DEFAULT_DEPARTMENT_SCHEDULING_WEIGHT,
+  formatGpuCount,
   recommendedDepartmentQuotaMinimum,
   departmentQuotaBudget,
   validateDepartmentEdit,
@@ -204,25 +205,25 @@ const errorMessage = computed(() =>
     .join(" "),
 );
 function limitBelowQuotaMessage() {
-  return `The ${entityName.value}’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below ${props.limit} GPUs.`;
+  return `The ${entityName.value}’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below ${formatGpuCount(props.limit)}.`;
 }
 function childQuotaMessage() {
-  return `The department’s quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above ${context.value.childQuotaSum} GPUs.`;
+  return `The department’s quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above ${formatGpuCount(context.value.childQuotaSum)}.`;
 }
 function nonPreemptibleMessage() {
-  return `The project’s quota is below the GPUs its non-preemptible workloads use. To remain within the limit, enter a number equal to or above ${context.value.nonPreemptibleUsage} GPUs.`;
+  return `The project’s quota is below the GPUs its non-preemptible workloads use. To remain within the limit, enter a number equal to or above ${formatGpuCount(context.value.nonPreemptibleUsage)}.`;
 }
 function capacityMessage() {
   if (isProject.value)
     return quotaBudget.value
-      ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${quotaBudget.value.available} GPUs.`
+      ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${formatGpuCount(quotaBudget.value.available)}.`
       : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
   // Unlimited peers do not reserve a fixed GPU count. Only the wizard warning uses this upper bound.
   const budget = wizardQuota.value
     ? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true })
     : quotaBudget.value;
   return budget
-    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${budget.available} GPUs.`
+    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${formatGpuCount(budget.available)}.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
 }
 function warningMessage(message: string) {
@@ -267,7 +268,7 @@ const validation = computed(() => {
   );
   if (props.kind === EResourceEditorKind.Limit && isDepartmentLimitBelowQuota(value, props.quota))
     result.errors.push(
-      `The ${entityName.value}’s max GPU allocation is below its quota. To stay above the quota, enter a number equal to or above ${props.quota} GPUs.`,
+      `The ${entityName.value}’s max GPU allocation is below its quota. To stay above the quota, enter a number equal to or above ${formatGpuCount(props.quota)}.`,
     );
   if (loadError.value) result.errors.push(loadError.value);
   return result;

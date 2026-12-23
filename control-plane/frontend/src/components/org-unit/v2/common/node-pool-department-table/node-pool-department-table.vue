@@ -375,7 +375,7 @@
                     min="0"
                     :max="maximumDemand"
                     :value="sliderDemand(row)"
-                    :aria-valuetext="demandText(row)"
+                    :aria-valuetext="formatGpuCount(sliderDemand(row))"
                     :disabled="!canView || simulationCapacity == null"
                     :aria-label="`Simulated GPU demand for ${row.name}`"
                     class="demand-slider"
@@ -386,8 +386,7 @@
                     class="demand-chip"
                     :style="{ '--demand-fraction': capacity ? sliderDemand(row) / capacity : 0 }"
                   >
-                    <strong>{{ sliderDemand(row) }}</strong
-                    >{{ sliderDemand(row) === 1 ? " GPU" : " GPUs" }}
+                    <strong>{{ sliderDemand(row) }}</strong> {{ gpuUnit(sliderDemand(row)) }}
                   </q-chip>
                 </scheduling-result-hover>
               </q-td>
@@ -487,6 +486,8 @@ import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-se
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import {
   DEPARTMENT_PAGE_SIZE,
+  formatGpuCount,
+  gpuUnit,
   schedulingTotalsWithEdits,
   effectiveDepartmentEdit,
   adjustableSchedulerWeight,
@@ -1068,10 +1069,6 @@ function sliderDemand({ id }: IDepartmentSchedulingEdit) {
       serverResults.value?.[id]?.demand ??
       defaultSimulationDemand(props.capacity ?? 0),
   );
-}
-function demandText(row: IDepartmentSchedulingEdit) {
-  const value = sliderDemand(row);
-  return `${value} ${value === 1 ? "GPU" : "GPUs"}`;
 }
 function previewDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
