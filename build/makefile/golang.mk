@@ -18,7 +18,7 @@ GOLANG_LINTER_CONFIG_PATH?=../infra/lint/.golangci.yaml
 # GO_VERSION_DEFAULT; services that need to pin a different value (e.g.
 # traefik, which has no service-level go.mod) can still override GO_VERSION
 # in their own Makefile.
-GO_VERSION_DEFAULT?=1.27.3
+GO_VERSION_DEFAULT?=1.27.5
 
 GO_VERSION_BASE?=$(or $(strip $(if $(wildcard go.mod),$(shell awk '$$1=="go"{print $$2;exit}' go.mod),)), $(GO_VERSION_DEFAULT))
 # Use the default tagged version which should be ubuntu-based
@@ -124,6 +124,11 @@ GO_ACC_COMMAND=go install github.com/ory/go-acc@v0.2.8 && \
 	grep -v zz_ < /tmp/coverage.out | grep -v "/generated/pkg" > cover.out
 
 GO_LDFLAGS=''
+
+# Comma-separated key:value list read by runai-common-packages/config.
+# Appended to GO_LDFLAGS so a service that sets its own GO_LDFLAGS keeps both.
+BUILD_FLAGS=
+BUILD_FLAGS_LDFLAG=$(if ${BUILD_FLAGS},' -X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=${BUILD_FLAGS}')
 
 # Build tags for lint-go.
 GO_BUILD_TAGS?=
@@ -283,13 +288,13 @@ build-go: build-go-amd build-go-arm
 
 build-go-amd: git-config-command format-go gocache
 	@ ${ECHO_COMMAND} ${GREEN_CONSOLE} "${CONSOLE_PREFIX} Building ${SERVICE_NAME}, GOOS: ${OS}, GOARCH ${ARCH}" ${BASE_CONSOLE}
-	${DOCKER_GO_COMMAND} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS} -o ${BUILD_OUT_PATH_AMD} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
+	${DOCKER_GO_COMMAND} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS}${BUILD_FLAGS_LDFLAG} -o ${BUILD_OUT_PATH_AMD} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
 	${SUCCESS_MESSAGE_HANDLER}
 .PHONY: build-go
 
 build-go-arm: git-config-command format-go gocache
 	@ ${ECHO_COMMAND} ${GREEN_CONSOLE} "${CONSOLE_PREFIX} Building ${SERVICE_NAME}, GOOS: linux, GOARCH arm64" ${BASE_CONSOLE}
-	${DOCKER_GO_COMMAND_ARM} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS} -o ${BUILD_OUT_PATH_ARM} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
+	${DOCKER_GO_COMMAND_ARM} env GOFIPS140=v1.0.0 go build -ldflags ${GO_LDFLAGS}${BUILD_FLAGS_LDFLAG} -o ${BUILD_OUT_PATH_ARM} ${BUILD_IN_PATH} || ${FAILURE_MESSAGE_HANDLER}
 	${SUCCESS_MESSAGE_HANDLER}
 .PHONY: build-go
 

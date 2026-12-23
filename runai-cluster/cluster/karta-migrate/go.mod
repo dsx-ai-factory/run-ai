@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/karta-migrate
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk v0.0.0-20250428095855-d1862558c98a
@@ -116,7 +116,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/node-pool-utils => ../../common/node-pool-utils
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads => ../../common/supported-workloads
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
 

@@ -1314,8 +1314,8 @@ func main() {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
 **ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
-**workloadId** | **string** | The  Universally Unique Identifier (UUID) of the workload. |
-**updateCount** | **int64** | Queue count assigned to the archived configuration. |
+**workloadId** | **string** | The  Universally Unique Identifier (UUID) of the workload. | 
+**updateCount** | **int64** | Queue count assigned to the archived configuration. | 
 
 ### Other Parameters
 

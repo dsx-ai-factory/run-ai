@@ -4,12 +4,12 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**RunnerUid** | **string** |  |
-**UpdateCount** | **int64** |  |
-**ObservedGeneration** | Pointer to **NullableInt64** | Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered. | [optional]
-**State** | [**WorkloadUpdateReportState**](WorkloadUpdateReportState.md) |  |
-**Reason** | Pointer to **string** |  | [optional]
-**Message** | Pointer to **string** |  | [optional]
+**RunnerUid** | **string** |  | 
+**UpdateCount** | **int64** |  | 
+**ObservedGeneration** | Pointer to **NullableInt64** | Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered. | [optional] 
+**State** | [**WorkloadUpdateReportState**](WorkloadUpdateReportState.md) |  | 
+**Reason** | Pointer to **string** |  | [optional] 
+**Message** | Pointer to **string** |  | [optional] 
 
 ## Methods
 
@@ -177,3 +177,5 @@ HasMessage returns a boolean if a field has been set.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+

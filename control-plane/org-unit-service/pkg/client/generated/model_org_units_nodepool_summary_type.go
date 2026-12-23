@@ -18,7 +18,7 @@ import (
 	"fmt"
 )
 
-// OrgUnitsNodepoolSummaryType the model 'OrgUnitsNodepoolSummaryType'
+// OrgUnitsNodepoolSummaryType HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank. SCHEDULING returns aggregate scheduling flags for migration and an empty unit list. Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values.
 type OrgUnitsNodepoolSummaryType string
 
 // List of OrgUnitsNodepoolSummaryType
@@ -26,6 +26,7 @@ const (
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_QUOTA        OrgUnitsNodepoolSummaryType = "HAS_QUOTA"
 	ORGUNITSNODEPOOLSUMMARYTYPE_NON_DEFAULT_RANK OrgUnitsNodepoolSummaryType = "NON_DEFAULT_RANK"
 	ORGUNITSNODEPOOLSUMMARYTYPE_HAS_LIMIT        OrgUnitsNodepoolSummaryType = "HAS_LIMIT"
+	ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING       OrgUnitsNodepoolSummaryType = "SCHEDULING"
 )
 
 // All allowed values of OrgUnitsNodepoolSummaryType enum
@@ -33,6 +34,7 @@ var AllowedOrgUnitsNodepoolSummaryTypeEnumValues = []OrgUnitsNodepoolSummaryType
 	"HAS_QUOTA",
 	"NON_DEFAULT_RANK",
 	"HAS_LIMIT",
+	"SCHEDULING",
 }
 
 func (v *OrgUnitsNodepoolSummaryType) UnmarshalJSON(src []byte) error {

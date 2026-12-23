@@ -40,6 +40,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - train.py
@@ -92,7 +94,15 @@ Workflow:
           run.ai/workflow-group: train
           run.ai/workflow-task: train
       name: task-0-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostIPC":true,"hostNetwork":true,"dnsPolicy":"ClusterFirstWithHostNet","terminationGracePeriodSeconds":30}'
       securityContext:
         fsGroup: 2000
@@ -104,6 +114,8 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - ./runheadless.sh
         command:
@@ -146,7 +158,15 @@ Workflow:
           run.ai/workflow-group: sim
           run.ai/workflow-task: sim
       name: task-1-sim
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

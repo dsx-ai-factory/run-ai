@@ -11,7 +11,6 @@ groups:
     - name: ngc-pull
 - name: hil
   dependsOn: [prepare]
-  leader: train
   tasks:
   - name: train
     image: nvcr.io/nvidia/pytorch:25.01-py3

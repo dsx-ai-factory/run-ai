@@ -15,7 +15,8 @@ import { createTestingPinia } from "@pinia/testing";
 import { computeResourceService } from "@/services/control-plane/compute-resource.service/compute-resource.service";
 import { workloadCreationDrawerMock } from "./workload-creation-drawer.mock";
 import { dataSourceService } from "@/services/control-plane/data-source.service/data-source.service";
-import { AssetKind } from "@/swagger-models/assets-service-client";
+import { AssetKind, type ComputeAssetSpec } from "@/swagger-models/assets-service-client";
+import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 
 vi.mock("@/services/control-plane/compute-resource.service/compute-resource.service");
 
@@ -101,5 +102,57 @@ describe("workload-creation-drawer.vue", () => {
     wrapper.vm.onSelection({ id: "item2", name: "Item 2", kind: AssetKind.Git });
     wrapper.vm.onMultiSelection();
     expect(wrapper.emitted()["select-multiple"]).toBeTruthy();
+  });
+});
+
+describe("saved compute resource subtitles", () => {
+  const asset = workloadCreationDrawerMock.computeList[1];
+  it("shows a concise GPU model under the name and keeps the full type and description in details", () => {
+    const gpuType = "NVIDIA-A100-SXM4-40GB";
+    const [typed, untyped] = workloadHybridUtil.computeListToDrawerItems([
+      { ...asset, meta: { ...asset.meta, description: "Training" }, spec: { ...asset.spec, gpuType } },
+      asset,
+    ]);
+    expect(typed.description).toBe("2 A100 GPUs, 0.2 cores, 200 MB");
+    expect(typed.details).toContainEqual({ title: "GPU type", content: [gpuType] });
+    expect(typed.details).toContainEqual({ title: "Description", content: ["Training"] });
+    expect(untyped.details.some((detail) => detail.title === "GPU type")).toBe(false);
+  });
+
+  it.each<[ComputeAssetSpec, string]>([
+    [{ gpuDevicesRequest: 0, gpuType: "L4", cpuCoreRequest: 0.1, cpuMemoryRequest: "100M" }, "L4, 0.1 cores, 100 MB"],
+    [{ gpuDevicesRequest: 1, gpuType: "any" }, "1 GPU"],
+    [{ gpuDevicesRequest: 2, gpuType: null }, "2 GPUs"],
+    [{ gpuDevicesRequest: 1, gpuRequestType: "portion", gpuPortionRequest: 0.2 }, "1 GPU 20% per device"],
+    [
+      {
+        gpuDevicesRequest: 2,
+        gpuType: "H100",
+        gpuRequestType: "portion",
+        gpuMemoryPortionRequest: 0.5,
+        cpuMemoryRequest: "0.1G",
+      },
+      "2 H100 GPUs 50% per device, 100 MB",
+    ],
+    [
+      {
+        gpuDevicesRequest: 1,
+        gpuRequestType: "memory",
+        gpuMemoryRequest: "500M",
+        cpuCoreRequest: 1,
+        cpuMemoryRequest: "1000M",
+      },
+      "1 GPU 500 MB per device, 1 core, 1 GB",
+    ],
+    [
+      { gpuDevicesRequest: 2, gpuType: "A100", cpuCoreRequest: 4, cpuMemoryRequest: "16G" },
+      "2 A100 GPUs, 4 cores, 16 GB",
+    ],
+    [{ gpuDevicesRequest: 0, gpuPortionRequest: 0.5, cpuCoreRequest: 0, cpuMemoryRequest: "0M" }, ""],
+    [{ cpuCoreRequest: 1, cpuMemoryRequest: "unknown" }, "1 core"],
+  ])("formats the requested resources in %j", (spec, expected) => {
+    const [item] = workloadHybridUtil.computeListToDrawerItems([{ ...asset, spec }]);
+    expect(item.description).toBe(expected);
+    expect(item.recommendation).toBeFalsy();
   });
 });

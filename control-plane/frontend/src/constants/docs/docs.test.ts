@@ -84,6 +84,17 @@ describe("documentation URL resolution", () => {
     );
   });
 
+  it("resolves the dynamic GPU memory fractions guide for each catalog", () => {
+    bootConfigState.docsBaseUrl = "/docs";
+    expect(getDocsLink("dynamicFractions")).toBe(
+      "/docs/platform-management/runai-scheduler/resource-optimization/dynamic-fractions",
+    );
+    bootConfigState.catalogVersion = "v2";
+    expect(getDocsLink("dynamicFractions")).toBe(
+      "/docs/documentation/platform-management/runai-scheduler/resource-optimization/gpu-fractions/dynamic-memory-fractions",
+    );
+  });
+
   it("preserves the configured root and complete updates URL", () => {
     expect(DOCS.ROOT).toBe("https://docs.example.test/product/2.26");
     expect(DOCS.WHATS_NEW).toEqual({ URL: "https://updates.example.test/configured", LABEL: "Product updates" });

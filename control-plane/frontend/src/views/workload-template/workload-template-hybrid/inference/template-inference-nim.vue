@@ -404,7 +404,10 @@ const TemplateInferenceNim = defineComponent({
         this.submitting = true;
         const inferenceModelCopy = deepCopy(this.inference);
         this.inference.spec = policyUtil.cleanupFlatItemizeBeforeSubmission(this.inference.spec);
-        const workloadCreationRequest = inferenceWorkloadUtil.prepareInferenceTemplateFlatRequest(inferenceModelCopy);
+        const workloadCreationRequest = inferenceWorkloadUtil.prepareInferenceTemplateFlatRequest(
+          inferenceModelCopy,
+          this.linkedEntitiesIds,
+        );
         const createdTemplate = await workloadTemplateService.createInferenceTemplateFlat(workloadCreationRequest);
         this.$q.notify(alertUtil.getSuccess(`Template ${createdTemplate.meta.name} created`));
         this.clearFormState();

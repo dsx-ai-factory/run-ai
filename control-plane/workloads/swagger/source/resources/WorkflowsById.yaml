@@ -3,7 +3,6 @@ delete:
   operationId: delete_workflow
   description: Delete a workflow using a workflow id.
   x-service: workloads
-  x-internal: true
   x-test-coverage:
     - control-plane/workloads/pkg/services_crud/workflows_service_test.go
   x-authorize:
@@ -32,7 +31,6 @@ get:
   operationId: get_workflow
   description: Retrieve workflow details using a workflow id.
   x-service: workloads
-  x-internal: true
   x-test-coverage:
     - control-plane/workloads/pkg/services_crud/workflows_service_test.go
   x-authorize:

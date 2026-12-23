@@ -182,6 +182,11 @@ var (
 		Version: resourcev1.SchemeGroupVersion.Version,
 		Kind:    "DeviceClass",
 	}
+	ResourceSliceType = SupportedType{
+		Group:   resourcev1.SchemeGroupVersion.Group,
+		Version: resourcev1.SchemeGroupVersion.Version,
+		Kind:    "ResourceSlice",
+	}
 	ResourceClaimTemplateType = SupportedType{
 		Group:   resourcev1.SchemeGroupVersion.Group,
 		Version: resourcev1.SchemeGroupVersion.Version,
@@ -269,6 +274,7 @@ var (
 		InteractiveWorkloadType,
 		StorageClassType,
 		DeviceClassType,
+		ResourceSliceType,
 		ResourceClaimTemplateType,
 		ExternalWorkloadType,
 		InteractivePolicyType,
@@ -340,6 +346,7 @@ func isOptionalInformer(gvk SupportedType) bool {
 		gvk == RevisionType ||
 		gvk == NodeResourceTopologyType ||
 		gvk == DeviceClassType ||
+		gvk == ResourceSliceType ||
 		gvk == ResourceClaimTemplateType ||
 		gvk == WorkflowType ||
 		isLegacyWorkloadType(gvk) ||

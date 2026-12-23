@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/OneOfOne/xxhash v1.2.8
@@ -18,6 +18,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0
+	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/getters v0.0.0-00010101000000-000000000000
@@ -241,6 +242,8 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
+replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra => ../common/dra
+
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init => ../common/scheme-init
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../sdk
@@ -250,8 +253,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controll
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common => ../workload-common
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/node-pool-utils => ../../common/node-pool-utils
 

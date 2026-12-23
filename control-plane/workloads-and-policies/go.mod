@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/NVIDIA/k8s-nim-operator v0.0.0-20260601160319-679627a97be7
@@ -290,8 +290,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipubli
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/topology => ./../../runai-cluster/cluster/common/topology
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ./../../runai-cluster/common/cert-utils
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ./../../runai-cluster/common/profiling
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ./../../runai-cluster/common/utils
 

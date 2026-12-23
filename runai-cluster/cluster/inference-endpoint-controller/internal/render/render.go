@@ -130,6 +130,9 @@ type Input struct {
 	EppImage string
 	// Scorers and their weights. Empty means DefaultScorers.
 	Scorers []Scorer
+	// MetricsEngine is the GIE engine whose metric names the EPP reads, for
+	// example "sglang". Empty means the GIE default, vllm.
+	MetricsEngine string
 	// AuthProxy, when set, makes the endpoint protected: the route sends every
 	// request to the auth proxy Service, and the EPP Pod gets an Envoy container
 	// on EnvoyPort that only the auth proxy Pods may reach.

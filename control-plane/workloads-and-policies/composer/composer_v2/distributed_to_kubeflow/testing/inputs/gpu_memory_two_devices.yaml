@@ -1,0 +1,5 @@
+image: ubuntu
+compute:
+  gpuDevicesRequest: 2
+  gpuRequestType: memory
+  gpuMemoryRequest: 9G

@@ -8,7 +8,10 @@ package workflows
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/argoproj/argo-workflows/v4/pkg/apis/workflow"
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
@@ -173,8 +176,8 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 
 			groupTask := wfv1.DAGTask{Name: mainDAGTaskNames[groupName(group)], Dependencies: groupDependencies(group, mainDAGTaskNames)}
 			// The integrator parses the group and the task from Argo's node name, which is the path of DAG tasks to the
-			// task: a single task is its own group, <workflow>.<task>, and only a group of several tasks gets a DAG
-			// template, whose tasks are <workflow>.<group>.<task>.
+			// task: a single task is its own group, <workflow>.<task>(<retry>), and only a group of several tasks gets a
+			// DAG template, whose tasks are <workflow>.<group>(<retry>).<task>.
 			if len(tasksTemplates) == 1 {
 				groupTask.Template = tasksTemplates[0].Name
 			} else {
@@ -204,10 +207,21 @@ func (wc *WorkflowComposer) composeTemplates(src *workloadsApi.WorkflowSpecSpec,
 
 				groupTemplate := wfv1.Template{Name: groupTemplatePrefix + groupName(group), DAG: &wfv1.DAGTemplate{}}
 				for taskIndex := range group.Tasks {
-					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, wfv1.DAGTask{
-						Name:     taskName(group, &group.Tasks[taskIndex]),
+					task := &group.Tasks[taskIndex]
+					dagTask := wfv1.DAGTask{
+						Name:     taskName(group, task),
 						Template: tasksTemplates[taskIndex].Name,
-					})
+					}
+					// The group ends with its leader's result, whatever the results of its other tasks.
+					if followsLeader(group, task) {
+						dagTask.ContinueOn = &wfv1.ContinueOn{Failed: true, Error: true}
+					}
+					groupTemplate.DAG.Tasks = append(groupTemplate.DAG.Tasks, dagTask)
+				}
+				// Argo restarts the group as a whole, once all its tasks end.
+				runner.Run(wc.composeTaskRetry(wholeGroupRetry(group), &groupTemplate, taskRetryToTemplate, nil))
+				if err := runner.Error(); err != nil {
+					return err
 				}
 				groupTask.Template = groupTemplate.Name
 				groupsTemplates = append(groupsTemplates, groupTemplate)
@@ -252,6 +266,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 			wc.fc.ComposeHomeDirEnvVar(task.CreateHomeDir.Get(), &container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.composeWorkflowIdEnvVar(&container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.composeGroupHostsEnvVars(group, name, &container.Env, composer.EnvVarsToK8sEnv, nil),
+			wc.composeArgoNodeNameEnvVar(group, &container.Env, composer.EnvVarsToK8sEnv, nil),
 			wc.composeGroupHostname(group, name, &patch),
 			wc.fc.CopyString(task.WorkingDir.Get(), &container.WorkingDir, composer.StringToString, nil),
 			wc.fc.CopyBoolean(task.Stdin.Get(), &container.Stdin, composer.BoolToBool, nil),
@@ -276,9 +291,20 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 		runner.Batch(
 			wc.composeTaskStorage(task.Storage.Get(), task.CreateHomeDir.Get(), template),
 			wc.composeStorageRefs(group, task, profiles, template),
-			wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil),
+			wc.fc.ComposeWorkflowWrapper(append(wrapperExitCodeOptions(group, task), wc.wrapperGroupOptions(group, name)...),
+				template, workflowWrapperToTemplate, nil),
 			wc.composePodSpecPatch(&patch, &template.PodSpecPatch, podSpecPatchToString, nil),
 		)
+		// A group of several tasks restarts as a whole, by its retry, so only the task of a single-task group retries on
+		// its own. The wrapper retries the leader's other tasks, in their containers.
+		if len(group.Tasks) == 1 {
+			runner.Run(wc.composeTaskRetry(task.Retry.Get(), template, taskRetryToTemplate, nil))
+		}
+		// Argo stops a daemon once the tasks of its DAG that aren't daemons end, which in a group with a leader is the
+		// leader.
+		if followsLeader(group, task) {
+			runner.Run(wc.fc.CopyBoolean(convutils.Ref(true), &template.Daemon, composer.BoolToBool, nil))
+		}
 		if err := runner.Error(); err != nil {
 			return workloadsApi.NewError(err.Code, fmt.Sprintf("group '%s', task '%s': %s", groupName(group), name, err.Message))
 		}
@@ -297,6 +323,38 @@ func (wc *WorkflowComposer) composeWorkflowIdEnvVar(target any, setter composer.
 			ValueFrom: fmt.Sprintf("metadata.labels['%s']", commonconstants.TopOwnerWorkloadIdLabel),
 		}}, target, cookie)
 	}
+}
+
+// composeTaskRetry composes the task's retry. A task without a retry, or with a limit of 0, isn't retried.
+func (wc *WorkflowComposer) composeTaskRetry(src *workloadsApi.TaskRetry, target any, setter fnTaskRetrySetter, cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if src == nil || src.GetLimit() == 0 {
+			return nil
+		}
+		return setter(src, target, cookie)
+	}
+}
+
+// wholeGroupRetry is the retry with which Argo restarts a group of several tasks as a whole. A group with a leader
+// restarts by its leader's limit. A group without a leader restarts up to the sum of its tasks' limits, the closest to
+// OSMO, which counts each task's restarts against its own limit.
+func wholeGroupRetry(group *workloadsApi.WorkflowGroupsInner) *workloadsApi.TaskRetry {
+	leader := convutils.Deref(group.Leader.Get(), "")
+	var limit int64
+	for index := range group.Tasks {
+		task := &group.Tasks[index]
+		if leader == "" || leader == taskName(group, task) {
+			retry := task.GetRetry()
+			limit += int64(retry.GetLimit())
+		}
+	}
+	if limit > math.MaxInt32 {
+		limit = math.MaxInt32
+	}
+	retry := &workloadsApi.TaskRetry{}
+	retry.SetLimit(int32(limit))
+	return retry
 }
 
 // composePodSpecPatch composes the fields of the task's pod that the template has no field for, which Argo merges into
@@ -345,4 +403,38 @@ func groupDependencies(group *workloadsApi.WorkflowGroupsInner, mainDAGTaskNames
 		}
 	}
 	return dependencies
+}
+
+// wrapperExitCodeOptions are the wrapper's options for the task's exit codes: those that end the task as succeeded, and
+// those that retry it. The wrapper retries the leader's other tasks itself, in their containers, since Argo doesn't
+// retry a daemon, so they also get their number of retries, 0 without a retry.
+func wrapperExitCodeOptions(group *workloadsApi.WorkflowGroupsInner, task *workloadsApi.WorkflowTask) []string {
+	var options []string
+	retry := task.GetRetry()
+	if len(task.SuccessExitCodes) > 0 {
+		options = append(options, "--complete", exitCodeRanges(task.SuccessExitCodes))
+	}
+	if len(retry.OnExitCodes) > 0 {
+		options = append(options, "--reschedule", exitCodeRanges(retry.OnExitCodes))
+	}
+	if followsLeader(group, task) {
+		options = append(options, "--retries", strconv.Itoa(int(retry.GetLimit())))
+	}
+	return options
+}
+
+// followsLeader is whether the task is one of the other tasks of a group with a leader, which end once the leader ends:
+// Argo's daemons, whose results don't change the group's.
+func followsLeader(group *workloadsApi.WorkflowGroupsInner, task *workloadsApi.WorkflowTask) bool {
+	leader := convutils.Deref(group.Leader.Get(), "")
+	return leader != "" && leader != taskName(group, task)
+}
+
+// exitCodeRanges are the ranges as the wrapper takes them, separated by commas, such as "0-2,5-5".
+func exitCodeRanges(ranges []workloadsApi.TaskExitCodeRange) string {
+	items := make([]string, len(ranges))
+	for index := range ranges {
+		items[index] = fmt.Sprintf("%d-%d", ranges[index].GetFrom(), ranges[index].GetTo())
+	}
+	return strings.Join(items, ",")
 }

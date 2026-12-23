@@ -5,11 +5,11 @@ package workflows
 
 import (
 	"net/http"
+	"slices"
 
 	wfv1 "github.com/argoproj/argo-workflows/v4/pkg/apis/workflow/v1alpha1"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -36,9 +36,18 @@ var _ = Describe("workflow wrapper", func() {
 		original := template.Container.DeepCopy()
 		wc := NewWorkflowComposer("Workflow", "wf", "test", "runai-test", "tester", nil, composer.FieldsComposerOptions{}, nil).
 			WithClusterStorageConfig(workflowWrapperTestConfig())
-		Expect(wc.fc.ComposeWorkflowWrapperImage(template, workflowWrapperImageToTemplate, nil)()).To(BeNil())
+		exitCodeOptions := []string{"--complete", "1-2", "--reschedule", "5-7"}
+		Expect(wc.fc.ComposeWorkflowWrapper(exitCodeOptions, template, workflowWrapperToTemplate, nil)()).To(BeNil())
 		Expect(template.Container.Command).To(Equal([]string{wrapperPath}))
-		Expect(template.Container.Args).To(Equal(append(append([]string{"--"}, original.Command...), original.Args...)))
+		wrapperArgs := append(slices.Clone(exitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
+		Expect(template.Container.Args).To(Equal(append(append(wrapperArgs, original.Command...), original.Args...)))
+		Expect(template.Outputs.Parameters).To(HaveLen(2))
+		Expect(template.Outputs.Parameters[0].Name).To(Equal(exitCodeParameter))
+		Expect(template.Outputs.Parameters[0].ValueFrom.Path).To(Equal(wrapperMountPath + "/exit-code"))
+		Expect(template.Outputs.Parameters[0].ValueFrom.Default).NotTo(BeNil())
+		Expect(template.Outputs.Parameters[1].Name).To(Equal(dontRescheduleParameter))
+		Expect(template.Outputs.Parameters[1].ValueFrom.Path).To(Equal(wrapperMountPath + "/dont-reschedule"))
+		Expect(template.Outputs.Parameters[1].ValueFrom.Default).To(BeNil())
 		Expect(template.Container.VolumeMounts).To(ContainElement(original.VolumeMounts[0]))
 		Expect(template.Container.VolumeMounts).To(ContainElement(corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath}))
 		Expect(template.Volumes).To(HaveLen(1))
@@ -51,7 +60,7 @@ var _ = Describe("workflow wrapper", func() {
 	})
 
 	DescribeTable("rejects invalid setter targets without panicking", func(target any) {
-		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), target, nil)
+		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, target, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
 	},
@@ -61,8 +70,8 @@ var _ = Describe("workflow wrapper", func() {
 		Entry("a template without a container", &wfv1.Template{}),
 	)
 
-	It("rejects a missing image at the setter boundary", func() {
-		err := workflowWrapperImageToTemplate(nil, &wfv1.Template{Container: &corev1.Container{}}, nil)
+	It("rejects missing wrapper info at the setter boundary", func() {
+		err := workflowWrapperToTemplate(nil, &wfv1.Template{Container: &corev1.Container{}}, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusInternalServerError)))
 	})
@@ -71,9 +80,12 @@ var _ = Describe("workflow wrapper", func() {
 		template := &wfv1.Template{Container: &corev1.Container{
 			VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: path}},
 		}}
-		err := workflowWrapperImageToTemplate(convutils.Ref(testWrapperImage), template, nil)
+		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, template, nil)
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
 	}, Entry("the shared directory", "/runai"), Entry("the binary directory", "/runai/bin"),
-		Entry("the binary", wrapperPath), Entry("a normalized conflicting path", "/runai/data/../bin"))
+		Entry("the binary", wrapperPath), Entry("a normalized conflicting path", "/runai/data/../bin"),
+		Entry("the exit code marker", "/runai/exit-code"), Entry("the dont-reschedule marker", "/runai/dont-reschedule/"),
+		Entry("a path under the binary directory", "/runai/bin/tools"), Entry("a path under the exit code marker", "/runai/exit-code/sub"),
+		Entry("a path under the dont-reschedule marker", "/runai/dont-reschedule/sub"))
 })

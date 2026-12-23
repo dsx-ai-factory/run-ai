@@ -127,6 +127,24 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "security",
 			expectedFname: "security",
 		}),
+		Entry("exit codes that the wrapper maps, and a retry only with a limit", composerTest{
+			specFname:     "exit-codes",
+			expectedFname: "exit-codes",
+		}),
+		Entry("a leader, whose group's other tasks are daemons that the wrapper retries", composerTest{
+			specFname:     "leader",
+			expectedFname: "leader",
+		}),
+		Entry("a synchronized start of a group that restarts by its leader's retry, on the group's port, and of a single "+
+			"task, which has no other task to wait for", composerTest{
+			specFname:     "synchronized-start",
+			expectedFname: "synchronized-start",
+		}),
+		Entry("a group without a leader that restarts up to the sum of its tasks' retries, whose tasks stop each other, "+
+			"with the default port and timeout", composerTest{
+			specFname:     "group-stop",
+			expectedFname: "group-stop",
+		}),
 	)
 
 	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
@@ -225,6 +243,14 @@ var _ = Describe("workflow composer", func() {
 			"unknown-leader",
 			"group 'hil': leader 'boss' is not a task of the group",
 		),
+		Entry("a leader of a group of a single task",
+			"leader-of-single-task",
+			"group 'prepare': a group of a single task can't have a leader",
+		),
+		Entry("the host network in a group whose tasks stop each other on the group's port, which would be the node's",
+			"host-network-in-group-stop",
+			"group 'hil', task 'sim': hostNetwork is not supported yet in a group of several tasks without a leader whose tasks have a retry",
+		),
 		Entry("an Argo template tag in a user's string",
 			"argo-tag",
 			"group 'prepare', task 'prepare': args can't contain '{{'",
@@ -276,6 +302,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("an invalid field of a task",
 			"environment-variable-without-name",
 			"group 'prepare', task 'prepare': environmentVariables: name is required",
+		),
+		Entry("a readiness probe of a task other than the leader of its group, which Argo stops only once it's ready",
+			"readiness-probe-of-non-leader",
+			"group 'hil', task 'sim': probes.readiness is not supported yet for a task other than the leader of the group",
 		),
 		Entry("a readiness probe without a port",
 			"readiness-probe-without-port",
@@ -433,6 +463,28 @@ var _ = Describe("workflow composer", func() {
 		Entry("an input from a task without an output in the storage",
 			"input-from-task-without-outputs",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
+		),
+		Entry("an input from a task other than the leader of a group, whose output is uploaded only after the group ends, "+
+			"while the input of the leader's output is valid",
+			"input-from-non-leader",
+			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[1]: reading the output of task 'monitor' is not supported yet, "+
+				"since it isn't the leader of group 'hil'",
+		),
+		Entry("a range of exit codes without its last code",
+			"exit-code-range-without-to",
+			"group 'prepare', task 'prepare': successExitCodes[0]: values for 'from' and 'to' must be provided",
+		),
+		Entry("a range of exit codes whose first code is greater than its last",
+			"reversed-exit-code-range",
+			"group 'prepare', task 'prepare': retry.onExitCodes[0]: 'from' 7 can't be greater than 'to' 5",
+		),
+		Entry("a retry on exit code 0",
+			"retry-on-zero-exit-code",
+			"group 'prepare', task 'prepare': retry.onExitCodes can't include 0, which always ends the task as succeeded",
+		),
+		Entry("an exit code that both succeeds and retries",
+			"overlapping-exit-codes",
+			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
 		),
 	)
 })

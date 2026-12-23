@@ -14,8 +14,8 @@ This example shows how to add a new limitation to the GPU usage for workloads of
         "compute": {
         "gpuDevicesRequest": 1,
         "gpuRequestType": "portion",
-        "gpuPortionRequest": 0.5,
-        "gpuPortionLimit": 0.5,
+        "gpuMemoryPortionRequest": 0.5,
+        "gpuMemoryPortionLimit": 0.5,
         "gpuMemoryRequest": "10M",
         "gpuMemoryLimit": "10M",
         "migProfile": "1g.5gb",
@@ -162,7 +162,7 @@ compute:
       max: 8G
     migProfile:
       canEdit: false
-    gpuPortionRequest:
+    gpuMemoryPortionRequest:
       min: 0
       max: 1
     gpuMemoryRequest:

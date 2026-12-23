@@ -36,7 +36,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/installation/util"
 
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling"
 
 	_ "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/metrics"
 	appsv1 "k8s.io/api/apps/v1"
@@ -51,9 +50,6 @@ var (
 func main() {
 	opts := util.SetOptions()
 
-	if opts.EnableProfiler {
-		go profiling.RegisterProfiler(opts.ProfilerApiPort)
-	}
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts.ZapOptions)))
 
 	signalHandlerContext := ctrl.SetupSignalHandler()

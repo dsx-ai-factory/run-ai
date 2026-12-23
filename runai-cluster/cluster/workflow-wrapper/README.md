@@ -26,12 +26,69 @@ Native workflow submission installs the cluster-reported wrapper into each
 application task's shared volume and invokes it with the task's command and
 arguments. The wrapper runs the application as a child process with the same
 standard streams, environment and working directory, and keeps running until the
-application ends. Argo's emissary sends each signal to the wrapper's process
-group, so the application gets the signal directly; the wrapper catches the
-signals only to outlive the application. The wrapper exits with the
-application's exit code, or 128 plus the signal number when a signal killed the
-application. It implements no synchronization barrier, retry handling, exit-code
-mapping or S3 logic.
+application ends. Like Argo's emissary, it runs the application in a process
+group of its own, catches every signal and forwards each one, except `SIGCHLD`
+and `SIGURG`, to the application's group. Under a terminal, the application
+stays in the wrapper's group, which gets each signal directly.
+
+The wrapper maps the application's exit code to an action: `COMPLETE` for 0 or
+a code in `--complete`, `RESCHEDULE` for a code in `--reschedule`, and `FAIL`
+for any other code. A stop signal (`SIGTERM`, `SIGINT`, `SIGHUP` or `SIGQUIT`)
+received while the application runs makes the action `RESCHEDULE`, whatever the
+exit code. With `--exit-markers-dir`, the wrapper writes its exit markers to
+that folder: `<code>:<action>[:<tasks>[:<cause>]]` to `exit-code`, and an empty
+`dont-reschedule` for every action but `RESCHEDULE`. The code is empty when the
+application didn't run, and a task that its group rescheduled also gets the
+tasks that caused it (see [Groups](#groups)).
+It exits with the application's exit code on `FAIL`, and with 0 otherwise. The
+exit code is 128 plus the signal number when a signal killed the application.
+
+With `--retries <n>`, the wrapper retries the task itself, rather than Argo.
+On a `RESCHEDULE` exit code, it runs the application again in the same
+container, up to `<n>` times, and logs each run to standard error, in the
+format of Argo's lines in the container's log, marked with `runai=true`. Once it runs
+out of retries, the action is `FAIL`, and the wrapper adds the number of retries
+to the container's termination message, which Argo adds to the task's message,
+as in `Error (exit code 5): after 3 retries`. A stop signal never runs the application
+again; it is still a `RESCHEDULE`, but the wrapper exits with 0 and writes
+`dont-reschedule` for every action, since Argo doesn't retry the task.
+It implements no S3 logic.
+
+### Groups
+
+With `--group-port <port>`, the wrappers of a group's tasks reach each other on
+that port, and `--group-peers` are the DNS names of the group's other tasks,
+separated by commas. The composer passes them only to the tasks of a group of
+several tasks that has a synchronized start, or that has no leader and whose
+tasks have a retry. The wrapper first listens on the port, on every address,
+and fails the task with `the group's port <port> is already in use` when
+another container of the pod holds it. Every message carries the group's
+attempt, Argo's node name up to its last dot, such as `wf.hil(1)`, so that a
+task's pod of the group's previous attempt, which can still be stopping, doesn't
+pass for the task. A message of another attempt gets `NO`.
+
+With `--sync-timeout <seconds>`, the wrapper holds back the application's first
+run until it knows that every other task of the group is up: the task answered
+its `HELLO <attempt> <task>`, or sent its own. It says `HELLO` about every second
+to each address of every task that it doesn't know yet. Once the timeout passes,
+it reschedules the task without running the application, with
+`:RESCHEDULE:<tasks>:timeout`, where `<tasks>` are the tasks that didn't answer,
+separated by commas. A stop signal at the barrier reschedules the task with
+`:RESCHEDULE`.
+
+With `--stop-group`, the group's tasks stop each other, so that Argo restarts the
+group right away rather than once its other tasks end. Once the task is
+rescheduled, or gets a stop signal, the wrapper sends `STOP <attempt> <task>
+<reason>` to every address of every other task, with the reason `rescheduled` or
+`stopped`, and waits up to 5 seconds for the answers. A `STOP` stops the
+application with `SIGTERM`, and kills it with `SIGKILL` once the pod's
+termination grace period passes. The task is then rescheduled with
+`<code>:RESCHEDULE:<task>`, followed by `:stopped` for the reason `stopped`,
+where `<task>` is the task that sent the `STOP`; a `STOP` at the barrier gives
+the same record with an empty code. A task that is already ending, since it got
+a `STOP` or a stop signal, was rescheduled, or its application ended, ignores a
+`STOP`, so a `STOP` is never forwarded. Without `--stop-group`, a `STOP` gets
+`NO`.
 
 ## Repository layout
 
@@ -39,13 +96,16 @@ mapping or S3 logic.
 workflow-wrapper/
 ├── cmd/
 │   ├── main.go                 # Installer and application runner
-│   └── main_test.go            # Installer and command-line tests
+│   ├── main_test.go            # Installer and command-line tests
+│   ├── group.go                # Group port, synchronized start and group stop
+│   └── group_test.go           # Group tests between wrapper processes
 ├── bin/                       # Generated Linux binaries; ignored by Git
 ├── licenses/                  # Apache and Go license notices
 ├── artifact-metadata.json     # CI artifact registration and owning team
 ├── Dockerfile                 # Scratch image with the selected binary
 ├── Makefile                   # Service targets and shared includes
-├── go.mod                     # Go version; standard-library-only module
+├── go.mod                     # Go version and dependencies
+├── go.sum                     # Dependency checksums
 ├── NOTICE                     # Image attribution
 ├── CLAUDE.md                  # Agent build guidance
 ├── .dockerignore              # Container build context exclusions
@@ -113,9 +173,15 @@ does not change the normal CI publishing destination.
 Installer tests compare the copied executable's contents and permissions for
 both a new destination and an existing non-executable file. Process tests check
 the greeting without a command, application output and arguments, exit status,
-an application killed by a signal, a stop signal sent to the wrapper's process
-group, inherited environment and working directory, and invalid installer arguments. These tests need no Kubernetes cluster or
-backing services.
+an application killed by a signal, the actions and exit markers of exit codes,
+signals forwarded from the wrapper's process group, a stop signal as
+`RESCHEDULE`, the runs and the exit markers of `--retries`, an application
+that signals its own group, inherited environment
+and working directory, and invalid options and installer arguments. Group tests
+run several wrappers on loopback addresses, IPv4 and IPv6, and check the
+barrier, its timeout, messages of another attempt, the `STOP`s that the wrapper
+sends and gets, the kill once the grace period passes, and a port in use. These
+tests need no Kubernetes cluster or backing services.
 
 The normal service checks are:
 
@@ -130,13 +196,20 @@ workflow injection.
 
 ## Configuration
 
-The executable reads no service-specific environment variables or configuration
-file. Its command-line interface is:
+The executable reads no configuration file. With `--group-port`, it reads these
+environment variables:
+
+| Variable | Source | When it is read | Default |
+| --- | --- | --- | --- |
+| `RUNAI_ARGO_NODE_NAME` | Argo's node name of the task's pod, such as `wf.hil(1).sim`. The composer sets it from the pod's `workflows.argoproj.io/node-name` annotation. | At start, before the wrapper listens on the group's port. | None. When it is unset, or isn't a group's attempt and a task separated by a dot, the task is a `FAIL` with code 1. |
+| `ARGO_TERMINATION_GRACE_PERIOD_SECONDS` | The pod's termination grace period. Argo sets it on the pod's containers when the pod has one. | When a `STOP` stops the application, to time the `SIGKILL` that follows the `SIGTERM`. | 30 seconds, Kubernetes' default, when it is unset or isn't a whole number of 0 or more. |
+
+Its command-line interface is:
 
 | Invocation | Behavior |
 | --- | --- |
-| No arguments | Print hello with the platform and Go version, then exit with code 0. |
-| `-- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, and exit with its exit code, or 128 plus the signal number when a signal killed it. Lookup or start errors exit with code 1. |
+| No arguments | Print hello with the platform and Go version to standard output, then exit with code 0. |
+| `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] [--retries <n>] [--group-port <port> [--group-peers <names>] [--sync-timeout <seconds>] [--stop-group]] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. `--retries` runs the command again on a `RESCHEDULE` exit code, up to `<n>` times (see [Overview](#overview)). The group options require `--group-port` (see [Groups](#groups)). Lookup or start errors, and a group port that can't be listened on, are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
 | `--install <destination>` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Invalid arguments or installation errors exit with code 1. |
 
 ### Deployment image contract
@@ -170,8 +243,21 @@ reported configuration is stored in the existing JSONB status.
 
 Native workflow composition uses this getter for a `runai-init` container in
 each application task. It copies the wrapper into an `emptyDir` mounted at
-`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with `--`,
-the original command and its arguments. The installer runs as the image's
+`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with the
+task's `successExitCodes` as `--complete`, its `retry.onExitCodes` as
+`--reschedule`, `--exit-markers-dir /runai`, `--`, the original command and its
+arguments. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
+read the exit markers, and a single-task group with a `retry.limit` above 0
+retries its task with `retryPolicy: OnError`. A group of several tasks retries
+as a whole instead, with the leader's `retry.limit`, or the sum of its tasks'
+limits without a leader. In a group with a leader, each other task also gets
+`--retries` with its `retry.limit`, or 0 without one. The tasks of a group of
+several tasks that has a synchronized start, or that has no leader and whose
+tasks have a retry, also get `--group-port` with the group's `groupPort`, or
+9900, and `--group-peers`; with a synchronized start, `--sync-timeout` with its
+`timeoutSeconds`, or 600; and without a leader, when its tasks have a retry,
+`--stop-group`. Those tasks also get `RUNAI_ARGO_NODE_NAME`.
+The installer runs as the image's
 non-root user, since the `emptyDir` is writable by all users; the application's
 configured security context is preserved.
 Submission returns 503 if the cluster has not reported a wrapper image. There

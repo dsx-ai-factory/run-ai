@@ -124,31 +124,47 @@ GPU memory limit is disabled by default. If unavailable, your administrator must
 
 **Provide your own settings**
 
-Manually configure the settings below as needed. The changes will apply to this workspace only.
+Manually configure the settings below as needed. The changes will apply to this workspace only. The [Compute Summary](#compute-summary) panel shows how these settings affect the project quota.
 
 **Configure compute resources**
 
-1. Set the number of **GPU devices** per pod (physical GPUs).
-2. Enable **GPU fractioning** to set the GPU memory per device using either a fraction of a GPU device’s memory **(% of device)** or a GPU memory unit **(MB/GB)**:
+1. Select the **GPU type** to run the workspace on a specific GPU model, for example H100. The list shows the GPU models in the node pools available to the project. Leave it set to **Any** to let the Scheduler place the workspace on any GPU model.
+2. Set the number of **GPU devices** per pod (physical GPUs).
+3. Enable **GPU fractioning** to set the GPU memory fractions per device using either a fraction of a GPU device’s memory **(% of device)** or a GPU memory unit **(MB/GB)**. For more information, see [GPU memory fractions](../../platform-management/runai-scheduler/resource-optimization/memory-fractions.md) and [dynamic GPU memory fractions](../../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md):
    * **Request** - The minimum GPU memory allocated per device. Each pod in the workspace receives at least this amount per device it uses.
    * **Limit** - The maximum GPU memory allocated per device. Each pod in the workspace receives **at most** this amount of GPU memory for each device(s) the pod utilizes. This is disabled by default, to enable see the above note.
-3. Set the **CPU resources**
+4. Select how workloads share the GPU. The GPU memory fraction determines how much GPU memory each workload receives, and the GPU compute mode determines how the workloads sharing a GPU divide the GPU compute between them. For more information, see [GPU compute modes](../../platform-management/runai-scheduler/resource-optimization/compute-modes.md):
+   * **Time-slicing** - Workloads take turns using the GPU, and each turn gives one workload exclusive use of the GPU compute. Each workload is its own error domain, so a fault in one workload does not affect the others. This is the default.
+   * **SM sharing** - Workloads run at the same time, with the GPU streaming multiprocessors (SMs) divided between them. The workloads share a context, so a fatal fault affects every workload sharing the GPU.
+5. Set the **order of priority** for the **node pools** on which the Scheduler tries to run the workspace. When a workspace is created, the Scheduler will try to run it on the first node pool on the list. If the node pool doesn't have free resources, the Scheduler will move on to the next one until it finds one that is available:
+   * The table shows the **GPU type** and the number of GPU devices in each node pool. If a node pool has more than two GPU types, click **+N more** to see all of them.
+   * If the GPU type is set to **Any**, the table lists all the node pools available to the project.
+   * If you selected a specific GPU type, the table lists only the node pools that have that GPU type, and any node pool you add with **+NODE POOL**. The selected GPU type appears first in each node pool.
+   * Drag and drop them to change the order, remove unwanted ones, or reset to the default order defined in the project.
+   * Click **+NODE POOL** to add a new node pool from the list of node pools that were defined on the cluster. To configure a new node pool and for additional information, see [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md).
+6. Set the **CPU resources**
    * Set **CPU compute resources** per pod by choosing the unit (**cores** or **millicores**):
      * **Request** - The minimum amount of CPU compute provisioned per pod. Each running pod receives this amount of CPU compute.
      * **Limit** - The maximum amount of CPU compute a pod can use. Each pod receives **at most** this amount of CPU compute. By default, the limit is set to **Auto** which means that the pod may consume up to the node's maximum available CPU compute resources.
    * Set the **CPU memory per pod** by selecting the unit (**MB** or **GB**):
      * **Request** - The minimum amount of CPU memory provisioned per pod. Each running pod receives this amount of CPU memory.
      * **Limit** - The maximum amount of CPU memory a pod can use. Each pod receives at most this amount of CPU memory. By default, the limit is set to **Auto** which means that the pod may consume up to the node's maximum available CPU memory resources.
-4. Set **extended resource(s)**
+7. Set **extended resource(s)**
    * Enable **Increase shared memory size** to allow the shared memory size available to the pod to increase from the default 64MB to the node's total available memory or the CPU memory limit, if set above.
    * Click **+EXTENDED RESOURCES** to add resource/quantity pairs. For more information on how to set extended resources, see the [Extended resources](https://kubernetes.io/docs/tasks/configure-pod-container/extended-resource/) and [Quantity](https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/) guides.
-5. Set the **order of priority** for the **node pools** on which the Scheduler tries to run the workspace. When a workspace is created, the Scheduler will try to run it on the first node pool on the list. If the node pool doesn't have free resources, the Scheduler will move on to the next one until it finds one that is available:
-   * Drag and drop them to change the order, remove unwanted ones, or reset to the default order defined in the project.
-   * Click **+NODE POOL** to add a new node pool from the list of node pools that were defined on the cluster. To configure a new node pool and for additional information, see [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md).
-6. Select a **node affinity** to schedule the workspace on a specific node type. If the administrator added a ‘[node type (affinity)](../../platform-management/policies/scheduling-rules.md#node-type-affinity)’ scheduling rule to the project/department, then this field is mandatory. Otherwise, entering a node type (affinity) is optional. [Nodes must be tagged](../../platform-management/policies/scheduling-rules.md#labelling-nodes-for-node-types-grouping) with a label that matches the node type key and value.
-7. Click **+TOLERATION** to allow the workspace to be scheduled on a node with a matching taint. Select the **operator** and the **effect**:
+8. Select a **node affinity** to schedule the workspace on a specific node type. If the administrator added a ‘[node type (affinity)](../../platform-management/policies/scheduling-rules.md#node-type-affinity)’ scheduling rule to the project/department, then this field is mandatory. Otherwise, entering a node type (affinity) is optional. [Nodes must be tagged](../../platform-management/policies/scheduling-rules.md#labelling-nodes-for-node-types-grouping) with a label that matches the node type key and value.
+9. Click **+TOLERATION** to allow the workspace to be scheduled on a node with a matching taint. Select the **operator** and the **effect**:
    * If you select **Exists**, the effect will be applied if the key exists on the node.
    * If you select **Equals**, the effect will be applied if the key and the value set match the value on the node.
+
+#### Compute Summary
+
+While you configure compute resources, the **Compute summary** panel stays visible and updates when you change the GPU type, GPU devices, GPU memory, or node pool priorities. Use it to check the request against the project quota before you submit:
+
+* **Total requested GPU** - The GPU the workspace requests, based on the current settings.
+* **Project Quota** - The GPU in use by the project plus this request, compared with the project's guaranteed quota. Only node pools in which the project has guaranteed quota count toward it. When the GPU type is **Any**, the panel uses the highest estimate across the matching GPU models.
+
+The panel shows a warning when the request exceeds the project quota, or when the project has no guaranteed quota in the selected node pools. The warning states whether the workspace will remain pending or may be pending or preempted, depending on its preemptibility, and suggests a change that fits the quota. If a GPU or CPU memory limit is higher than its request, the panel also warns that the workspace may be preempted. Warnings are informational and do not block submission.
 
 ### Setting Up Data & Storage
 

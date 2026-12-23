@@ -13,6 +13,7 @@ import (
 	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -148,7 +149,25 @@ func (m *Mutator) restore(ctx context.Context, pod *corev1.Pod, key string) (*co
 		return nil, err
 	}
 
+	// Without what its profile adds the replica would never resume, so it
+	// starts cold.
+	if err := enrichRestoreByProfile(restored, target, snapshot.Annotations); err != nil {
+		return nil, err
+	}
+
 	return restored, nil
+}
+
+// enrichRestoreByProfile adds to a restore pod what the profile that captured
+// its snapshot needs. recorded are the snapshot's annotations, where the
+// capture named its profile.
+func enrichRestoreByProfile(pod *corev1.Pod, target string, recorded map[string]string) error {
+	named, known := profiles.Lookup(recorded[profiles.Annotation])
+	if !known {
+		// Captured before a capture recorded its profile, when none added anything.
+		return nil
+	}
+	return named.EnrichRestore(pod, target, recorded)
 }
 
 // hasOwnStartupProbe reports whether the target brings a probe the restore

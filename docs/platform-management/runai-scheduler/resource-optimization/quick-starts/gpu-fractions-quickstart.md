@@ -69,7 +69,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 9. Under **Compute resources**, click the **load** icon. A side pane appears, displaying a list of available compute resources. Select the **‘small-fraction’** compute resource for your workspace.
    * If ‘small-fraction’ is not displayed in the gallery, follow the below steps to create a one-time compute resource configuration:
      * Set **GPU devices** per pod - 1
-     * Enable **GPU fractioning** to set the GPU memory per device:
+     * Enable **GPU fractioning** to set the GPU memory fractions per device:
        * Select **% (of device)** - Fraction of a GPU device’s memory
        * Set the memory **Request** - 10 (the workload will allocate 10% of the GPU memory)
      * Optional: set the **CPU compute per pod** - 0.1 cores (default)
@@ -85,7 +85,8 @@ Copy the following command to your terminal. Make sure to update the below with 
 ```sh
 runai project set "project-name"
 runai workspace submit "workload-name" --image jupyter/scipy-notebook \
---gpu-devices-request 0.1 --command --external-url container=8888 \
+--gpu-devices-request 1 --gpu-request-type portion \
+--gpu-memory-portion-request 0.1 --command --external-url container=8888 \
 --name-prefix jupyter --command -- start-notebook.sh \
 --NotebookApp.token=
 ```
@@ -111,7 +112,7 @@ curl -L 'https://<COMPANY-URL>/api/v1/workloads/workspaces' \
         "compute": {
             "gpuDevicesRequest": 1,
             "gpuRequestType": "portion",
-            "gpuPortionRequest": 0.1
+            "gpuMemoryPortionRequest": 0.1
 
         },
         "exposedUrls" : [

@@ -4,26 +4,26 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Path** | **string** | The name of the entry&#39;s group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt&#39;s index starts at 0. A group&#39;s path is its name, and a task that has no attempt yet has no index in its path, such as train.worker.  | 
+**Path** | **string** | The name of the entry&#39;s group, then the number of an attempt in parentheses, then the name of a task after a dot. A group&#39;s path is its name, such as train. An attempt&#39;s path adds the attempt&#39;s number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt&#39;s entry has. A task&#39;s path adds the task&#39;s name to its attempt&#39;s path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.  | 
 **Type** | [**WorkflowProgressEntryType**](WorkflowProgressEntryType.md) |  | 
 **Name** | **string** | The name of the group or the task. An attempt has the name of its group. | 
 **ParentPath** | Pointer to **NullableString** | The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.  | [optional] 
 **DependsOn** | Pointer to **[]string** | The paths of the groups that a group depends on, which are the groups&#39; names. | [optional] 
 **Attempt** | Pointer to **NullableInt32** | The number of an attempt, starting at 1. | [optional] 
-**Status** | **string** | The status of the entry. | 
+**Status** | [**WorkflowProgressEntryStatus**](WorkflowProgressEntryStatus.md) |  | 
 **Message** | Pointer to **NullableString** | The reason for the status, if any. | [optional] 
 **StartedAt** | Pointer to **NullableTime** | The time that the entry started. | [optional] 
 **FinishedAt** | Pointer to **NullableTime** | The time that the entry ended. | [optional] 
-**PodId** | Pointer to **NullableString** | The ID of the pod of a task. | [optional] 
+**PodId** | Pointer to **NullableString** | The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.  | [optional] 
 **NodeName** | Pointer to **NullableString** | The name of the node that the pod of a task runs on. | [optional] 
 **ExitCode** | Pointer to **NullableInt32** | The exit code of a task&#39;s command. | [optional] 
-**Action** | Pointer to **NullableString** | The action that a task&#39;s exit code asks for, such as COMPLETE, FAIL or RESCHEDULE. | [optional] 
+**Action** | Pointer to **NullableString** | The action that a task&#39;s exit code asks for. COMPLETE - the exit code is 0 or one of the task&#39;s successExitCodes. RESCHEDULE - the exit code is one of the task&#39;s retry.onExitCodes, or the task was stopped, such as when it was preempted, so it&#39;s retried while it has retries left. FAIL - any other exit code.  | [optional] 
 
 ## Methods
 
 ### NewWorkflowProgressEntry
 
-`func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status string, ) *WorkflowProgressEntry`
+`func NewWorkflowProgressEntry(path string, type_ WorkflowProgressEntryType, name string, status WorkflowProgressEntryStatus, ) *WorkflowProgressEntry`
 
 NewWorkflowProgressEntry instantiates a new WorkflowProgressEntry object
 This constructor will assign default values to properties that have it defined,
@@ -205,20 +205,20 @@ HasAttempt returns a boolean if a field has been set.
 UnsetAttempt ensures that no value is present for Attempt, not even an explicit nil
 ### GetStatus
 
-`func (o *WorkflowProgressEntry) GetStatus() string`
+`func (o *WorkflowProgressEntry) GetStatus() WorkflowProgressEntryStatus`
 
 GetStatus returns the Status field if non-nil, zero value otherwise.
 
 ### GetStatusOk
 
-`func (o *WorkflowProgressEntry) GetStatusOk() (*string, bool)`
+`func (o *WorkflowProgressEntry) GetStatusOk() (*WorkflowProgressEntryStatus, bool)`
 
 GetStatusOk returns a tuple with the Status field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetStatus
 
-`func (o *WorkflowProgressEntry) SetStatus(v string)`
+`func (o *WorkflowProgressEntry) SetStatus(v WorkflowProgressEntryStatus)`
 
 SetStatus sets Status field to given value.
 

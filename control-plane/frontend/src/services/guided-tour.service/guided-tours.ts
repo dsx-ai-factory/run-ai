@@ -7,9 +7,6 @@ import type { TourStep } from "@/components/common/guided-tour-popup/guided-tour
 import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { guidedTourService } from "./guided-tour.service";
 
-// Re-export project and department tours
-export { getProjectGuidedTourSteps, type ProjectTourOptions } from "./tours";
-export { getDepartmentGuidedTourSteps, type DepartmentTourOptions } from "./tours";
 export { getNodePoolGuidedTourSteps, type INodePoolTourOptions } from "./tours";
 export {
   getDepartmentV3GuidedTourSteps,

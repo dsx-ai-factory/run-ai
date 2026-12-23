@@ -1,7 +1,9 @@
 type: string
 description: >
-  The name of the entry's group, then the index of its attempt in parentheses, then the name of its task after a dot,
-  such as train(1).worker, where an attempt's index starts at 0. A group's path is its name, and a task that has no
-  attempt yet has no index in its path, such as train.worker.
+  The name of the entry's group, then the number of an attempt in parentheses, then the name of a task after a dot.
+  A group's path is its name, such as train. An attempt's path adds the attempt's number, which starts at 1, such as
+  train(1), and is the same as the attempt field, which only an attempt's entry has. A task's path adds the task's
+  name to its attempt's path, such as train(1).worker, and a task that has no attempt yet has no number in its path,
+  such as train.worker.
 example: train(1).worker
 maxLength: 512

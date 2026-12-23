@@ -6,6 +6,7 @@
 package gvk_compliance
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -43,11 +44,12 @@ func selectorParamsKey(selectorName string, params map[string]any) string {
 }
 
 // CollectDependencies extracts spec selector dependencies from the breakdown for selectors
-// that are used by rules with SET or DEFAULT enforcements. Each unique (selector, params)
+// that are used by rules with an applicable SET or DEFAULT. Each unique (selector, params)
 // combination is collected separately to ensure paths are created for all param variations.
 // This function recursively collects the entire dependency chain - if X depends on Y and
 // Y depends on Z, all three are collected.
 func CollectDependencies(
+	ctx context.Context,
 	rules []ResolvedRule,
 	specSelectors map[string]policyApi.BreakdownSpecSelector,
 ) []SpecSelectorDependency {
@@ -55,8 +57,10 @@ func CollectDependencies(
 	seen := datastructs.NewSet[string]()
 	var deps []SpecSelectorDependency
 
-	for _, rule := range rules {
-		if !hasSetOrDefaultEnforcement(rule.rule.Enforcements) {
+	for i := range rules {
+		rule := &rules[i]
+		selector := specSelectors[rule.rule.SpecSelector]
+		if !selector.HasDependency() || !hasApplicableValueEnforcement(ctx, rule) {
 			continue
 		}
 
@@ -230,12 +234,15 @@ func ensurePath(parent map[string]any, pathSegments []string) {
 	}
 }
 
-// hasSetOrDefaultEnforcement returns true if any enforcement is a SET or DEFAULT.
-func hasSetOrDefaultEnforcement(enforcements []policyApi.PolicyRuleEnforcement) bool {
-	for _, enforcement := range enforcements {
-		if enforcement.PolicyEnforcementSet != nil || enforcement.PolicyEnforcementDefault != nil {
-			return true
+// hasApplicableValueEnforcement returns true if any SET or DEFAULT can write a value.
+func hasApplicableValueEnforcement(ctx context.Context, rule *ResolvedRule) bool {
+	hasValue := false
+	for _, enforcement := range enforcementsOfCycle(CycleSetValues, *rule) {
+		action, err := newEnforcement(ctx, rule, enforcement)
+		if err != nil {
+			return false
 		}
+		hasValue = hasValue || action != nil
 	}
-	return false
+	return hasValue
 }

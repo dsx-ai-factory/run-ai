@@ -240,6 +240,23 @@ describe("distributed-hybrid.vue", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the recovery page when cluster priorities fail to load", async () => {
+    await flushPromises();
+    wrapper.unmount();
+    vi.mocked(workloadService.getDefaultWorkloadPriorityByType).mockClear();
+    const failure = new Error("Priorities unavailable");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(workloadService.getWorkloadClusterPriorities).mockRejectedValueOnce(failure);
+    vi.mocked(useClusterStore(pinia).isClusterVersionSufficient).mockReturnValue(true);
+
+    factory({ ...defaultQuery, clusterId: "test-cluster-id" });
+    await flushPromises();
+
+    expect(errorSpy).toHaveBeenCalledWith(expect.any(String), failure);
+    expect(useAppStore(pinia).isFallback).toBe(true);
+    expect(workloadService.getDefaultWorkloadPriorityByType).not.toHaveBeenCalled();
+  });
+
   it("should render correctly", () => {
     expect(wrapper.html()).toContain("distributed-hybrid");
   });
@@ -476,6 +493,116 @@ describe("distributed-hybrid.vue", () => {
       const onContinueToSetupSpy = vi.spyOn(wrapper.vm, "onContinueToSetup");
       wrapper.vm.handleNextStep();
       expect(onContinueToSetupSpy).toHaveBeenCalled();
+    });
+
+    it.each(["PyTorch", "TF", "XGBoost", "MPI"] as const)(
+      "keeps %s master edits in the submitted workload after revisiting the worker step",
+      async (framework) => {
+        await flushPromises();
+        const vm = wrapper.vm;
+        const worker = vm.workerContext.hybridWorkloadModel.value;
+        worker.spec = {
+          ...worker.spec,
+          distributedFramework: framework,
+          image: "worker-image",
+          numWorkers: 3,
+          nodePools: ["worker-pool"],
+          gpuType: "A100",
+          compute: { gpuDevicesRequest: 1, gpuRequestType: "portion", gpuPortionRequest: 0.25 },
+        };
+        vm.handleNextStep();
+        const master = vm.masterContext.hybridWorkloadModel.value;
+        vm.updateMasterSpec({
+          ...master.spec,
+          image: "master-image",
+          nodePools: ["master-pool", "fallback"],
+          gpuType: "H100",
+          compute: { gpuDevicesRequest: 2, gpuRequestType: "portion", gpuPortionRequest: 0.13 },
+        });
+
+        vm.onMasterContinue();
+        vm.onSetupBack();
+        vm.onBack();
+        vm.handleNextStep();
+        vm.onMasterContinue();
+        await vm.onSubmit();
+
+        const request = vi.mocked(trainingService.createDistributedFlat).mock.calls[0][0];
+        expect(request.spec).toMatchObject({ image: "worker-image", gpuType: "A100", numWorkers: 3 });
+        expect(request.masterSpec).toMatchObject({ image: "master-image", nodePools: ["master-pool", "fallback"] });
+        if (framework === "MPI") {
+          expect(request.masterSpec?.gpuType).toBeUndefined();
+          expect(request.masterSpec?.compute?.gpuDevicesRequest).toBeUndefined();
+        } else {
+          expect(request.masterSpec).toMatchObject({
+            gpuType: "H100",
+            compute: { gpuDevicesRequest: 2, gpuPortionRequest: 0.13 },
+          });
+        }
+      },
+    );
+
+    it("refreshes untouched defaults but keeps independent master settings when workers change", async () => {
+      await flushPromises();
+      const vm = wrapper.vm;
+      const worker = vm.workerContext.hybridWorkloadModel.value;
+      const master = vm.masterContext.hybridWorkloadModel.value;
+      worker.spec.image = "first";
+      vm.handleNextStep();
+      expect(master.spec.image).toBe("first");
+      vm.onBack();
+      worker.spec.image = "second";
+      vm.handleNextStep();
+      expect(master.spec.image).toBe("second");
+
+      master.spec.image = "custom";
+      vm.onBack();
+      worker.spec.image = "third";
+      worker.spec.backoffLimit = 4;
+      vm.handleNextStep();
+      expect(master.spec).toMatchObject({ image: "custom", backoffLimit: 4 });
+    });
+
+    it("starts a new framework with fresh worker defaults after leaving a customized master", async () => {
+      await flushPromises();
+      wrapper.vm.handleNextStep();
+      wrapper.vm.masterContext.hybridWorkloadModel.value.spec.image = "old-master";
+      wrapper.vm.onBack();
+      wrapper.vm.backToCreateNew();
+
+      factory({ distFramework: "TF" }, false);
+      await flushPromises();
+      wrapper.vm.workerContext.hybridWorkloadModel.value.spec.image = "new-worker";
+      wrapper.vm.handleNextStep();
+
+      expect(wrapper.vm.masterContext.hybridWorkloadModel.value.spec.image).toBe("new-worker");
+    });
+
+    it("retains the selected master asset even when its values match the worker defaults", async () => {
+      await flushPromises();
+      const vm = wrapper.vm;
+      vm.handleNextStep();
+      const environment = vm.masterContext.selectedTemplates.value.environment;
+      environment.id = "master-asset";
+      vm.onBack();
+      vm.handleNextStep();
+      expect(environment.id).toBe("master-asset");
+    });
+
+    it("applies distinct master policy defaults only on the first visit", async () => {
+      await flushPromises();
+      const vm = wrapper.vm;
+      vm.distPolicy = { worker: { rules: {} }, master: { rules: { image: { canEdit: true } } } };
+      vm.workerContext.hybridWorkloadModel.value.spec.image = "worker";
+      vm.handleNextStep();
+      const master = vm.masterContext.hybridWorkloadModel.value;
+      expect(master.spec.image).not.toBe("worker");
+
+      master.spec.image = "custom";
+      vm.onBack();
+      vm.workerContext.hybridWorkloadModel.value.spec.terminationGracePeriodSeconds = 45;
+      vm.handleNextStep();
+      expect(master.spec).toMatchObject({ image: "custom", terminationGracePeriodSeconds: 45 });
     });
 
     it("initMasterModel - should set masterSpecSameAsWorker to undefined", async () => {

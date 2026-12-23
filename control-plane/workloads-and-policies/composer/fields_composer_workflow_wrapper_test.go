@@ -20,27 +20,28 @@ func workflowWrapperConfig(image string) ClusterStorageConfig {
 	return NewClusterStorageConfigFromCluster(ClusterWithConfig(reported))
 }
 
-var _ = Describe("ComposeWorkflowWrapperImage", func() {
-	It("passes the reported image and routing cookie to the selected setter", func() {
+var _ = Describe("ComposeWorkflowWrapper", func() {
+	It("passes the reported image and the options to the setter", func() {
 		image := "registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 		fc := &FieldsComposer{ClusterStorageConfig: workflowWrapperConfig(image)}
-		var target string
-		setter := func(src *string, value any, cookie any) *workloadsApi.Error {
-			Expect(cookie).To(Equal("routing-key"))
-			return StringToString(src, value, nil)
+		options := []string{"--complete", "1-2"}
+		var received *WorkflowWrapperInfo
+		setter := func(src *WorkflowWrapperInfo, _ any, _ any) *workloadsApi.Error {
+			received = src
+			return nil
 		}
-		Expect(fc.ComposeWorkflowWrapperImage(&target, setter, "routing-key")()).To(BeNil())
-		Expect(target).To(Equal(image))
+		Expect(fc.ComposeWorkflowWrapper(options, nil, setter, nil)()).To(BeNil())
+		Expect(received).To(Equal(&WorkflowWrapperInfo{Image: image, Options: options}))
 	})
 
 	DescribeTable("rejects missing cluster images before invoking the setter", func(config ClusterStorageConfig) {
 		fc := &FieldsComposer{ClusterStorageConfig: config}
 		called := false
-		setter := func(_ *string, _ any, _ any) *workloadsApi.Error {
+		setter := func(_ *WorkflowWrapperInfo, _ any, _ any) *workloadsApi.Error {
 			called = true
 			return nil
 		}
-		err := fc.ComposeWorkflowWrapperImage(nil, setter, nil)()
+		err := fc.ComposeWorkflowWrapper(nil, nil, setter, nil)()
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusServiceUnavailable)))
 		Expect(err.Message).To(Equal(ErrClusterValueMissing("workflowWrapperImage").Message))

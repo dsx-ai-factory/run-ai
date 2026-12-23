@@ -14,10 +14,6 @@
       loading-label="Loading node pool capacity"
     />
     <runai-section-title flat class="capacity-description" :title="description" />
-    <q-banner v-if="loadError" class="text-negative" role="alert"
-      >{{ loadError
-      }}<template #action><runai-btn aid="retry-gpu-allocation" flat label="Retry" @click="refresh" /></template
-    ></q-banner>
     <node-pool-department-table
       :pool-id="nodePoolId"
       :department-pages="departmentPages"
@@ -31,13 +27,13 @@
       :readonly="readOnly || saving"
       :can-view="permissions.view"
       :settings-open="showSettings"
-      :can-discard="isDirty"
       :totals-complete="totalsComplete"
       :raw-weights-available="capabilities?.adjustableWeights === true"
       :saved-capabilities="capabilities"
       :can-edit-department="canEditDepartment"
       :loading="loading"
       :has-error="!!loadError"
+      :show-error-state="showsErrorState"
       :search-term="search"
       :rank-filter="rank"
       :load-quota-context="loadQuotaContext"
@@ -87,7 +83,7 @@ import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-po
 import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
 import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
 import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
-import { CapacityOverview } from "@/components/org-unit/v2/department/steps/capacity-overview";
+import { CapacityOverview } from "@/components/org-unit/v2/common/capacity-overview";
 import {
   ECapacityHeaderTitle,
   adjustableSchedulerWeight,
@@ -162,8 +158,11 @@ const {
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
 
-// Unknown capacity reads as Unlimited, so don't show that while the pool is still loading it.
-const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
+// A missing capacity reads as Unlimited and a missing department row as Unknown, so show neither while they load.
+const isCapacityLoading = computed(
+  () =>
+    (loading.value && (resources.value?.gpus == null || !currentDepartmentValues.value)) || isCurrentRowLoading.value,
+);
 // Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
 const capacityLabel = computed(() => {
   if (resources.value?.gpus != null) return String(resources.value.gpus);
@@ -227,16 +226,21 @@ const savedDraft = computed<SchedulingDraft>(() =>
 // Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
 // access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
+const isCurrentRowLoading = ref(false);
+const hasCurrentRowError = ref(false);
 let currentRowRequest = 0;
 watch(
   [pool, loading],
   async ([loadedPool, isLoading]) => {
     if (isLoading) return;
     const request = ++currentRowRequest;
+    hasCurrentRowError.value = false;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
+      isCurrentRowLoading.value = false;
       return;
     }
+    isCurrentRowLoading.value = true;
     try {
       const page = await orgUnitService.getDepartmentNodePoolResources(
         [
@@ -249,13 +253,22 @@ watch(
         0,
         1,
       );
-      if (request === currentRowRequest) currentRow.value = page.nodePoolResources[0];
+      // Every department has a row in each of its cluster's node pools, so an empty result is a failed lookup.
+      const row = page.nodePoolResources[0];
+      if (!row) throw new Error("The department's row is missing");
+      if (request === currentRowRequest) currentRow.value = row;
     } catch {
-      if (request === currentRowRequest) currentRow.value = undefined;
+      if (request !== currentRowRequest) return;
+      currentRow.value = undefined;
+      hasCurrentRowError.value = true;
+    } finally {
+      if (request === currentRowRequest) isCurrentRowLoading.value = false;
     }
   },
   { immediate: true },
 );
+// Other departments without the one being edited would read as if it had no allocation in this node pool.
+const showsErrorState = computed(() => !!loadError.value || hasCurrentRowError.value);
 // The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
 const rows = computed(() =>
   currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)

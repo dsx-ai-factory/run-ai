@@ -49,6 +49,10 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return targetErr
 	}
 
+	if versionErr := services_utils.ValidateClusterSupportsCapability(ctx, params.Response.ClusterId, checker.MinVersionOfWorkflows); versionErr != nil {
+		return versionErr
+	}
+
 	if identityErr := assignWorkloadIdentity(ctx, params, target); identityErr != nil {
 		return identityErr
 	}

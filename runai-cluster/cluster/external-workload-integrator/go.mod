@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/NVIDIA/k8s-nim-operator v1.0.0
@@ -231,8 +231,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/node-pool-utils => ../../common/node-pool-utils
 
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
-
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads => ../../common/supported-workloads
 

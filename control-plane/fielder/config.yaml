@@ -2636,8 +2636,7 @@ fields:
     variants:
       - spec: inferences/LoadAwareRouting.yaml
         defaults: inferences/LoadAwareRouting.yaml
-        rules: ../policy_rules/BooleanRules.yaml
-        internal: true
+        rules: inferences/LoadAwareRoutingRules.yaml
         targets:
           - DinfCommonSpec
           - DinfCommonDefaults
@@ -2674,6 +2673,13 @@ fields:
     name: leader
     variants:
       - spec: workflows/GroupLeader.yaml
+        targets:
+          - WorkflowGroupFieldsSpec
+
+  groupPort:
+    name: groupPort
+    variants:
+      - spec: workflows/GroupPort.yaml
         targets:
           - WorkflowGroupFieldsSpec
 

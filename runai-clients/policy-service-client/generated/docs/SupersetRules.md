@@ -9,7 +9,7 @@ Name | Type | Description | Notes
 **Leader** | Pointer to [**NullableDistributedInferenceLeaderWorkerRulesV2**](DistributedInferenceLeaderWorkerRulesV2.md) | Defines the pod specification for the leader. Must always be provided, regardless of the number of workers. | [optional] 
 **Worker** | Pointer to [**NullableDistributedInferenceLeaderWorkerRulesV2**](DistributedInferenceLeaderWorkerRulesV2.md) | Defines the pod specification for the workers. Required only if the number of workers is greater than 0. | [optional] 
 **Category** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
-**LoadAwareRouting** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRoutingRules**](LoadAwareRoutingRules.md) |  | [optional] 
 **NodePools** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **Preemptibility** | Pointer to [**NullablePreemptibilityRules**](PreemptibilityRules.md) |  | [optional] 
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
@@ -254,20 +254,20 @@ HasCategory returns a boolean if a field has been set.
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
 ### GetLoadAwareRouting
 
-`func (o *SupersetRules) GetLoadAwareRouting() BooleanRules`
+`func (o *SupersetRules) GetLoadAwareRouting() LoadAwareRoutingRules`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *SupersetRules) GetLoadAwareRoutingOk() (*BooleanRules, bool)`
+`func (o *SupersetRules) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *SupersetRules) SetLoadAwareRouting(v BooleanRules)`
+`func (o *SupersetRules) SetLoadAwareRouting(v LoadAwareRoutingRules)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 

@@ -3,8 +3,8 @@ module github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.38
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39
 	github.com/stretchr/testify v1.12.1
 )
 

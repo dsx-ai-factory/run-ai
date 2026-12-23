@@ -5,7 +5,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { execSync } from 'child_process';
 import { logger } from '../../logger/logger';
 import { kubeCli } from '../../../cli';
@@ -59,7 +59,7 @@ export async function getPodLogsAndZip(): Promise<void> {
 
         logger.debug('Zipping logs...');
         const output = fs.createWriteStream(zipFileName);
-        const archive = archiver('zip', { zlib: { level: 9 } });
+        const archive = new ZipArchive({ zlib: { level: 9 } });
 
         output.on('close', () => {
             logger.debug(`Logs zipped into: ${zipFileName} (${archive.pointer()} bytes)`);

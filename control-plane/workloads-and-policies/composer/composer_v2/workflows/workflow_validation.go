@@ -162,8 +162,25 @@ func validateGroup(groupIndex int, group *workloadsApi.WorkflowGroupsInner, prof
 		taskNames.Add(name)
 	}
 
-	if leader := convutils.Deref(group.Leader.Get(), ""); leader != "" && !taskNames.Has(leader) {
-		return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, leader))
+	if leader := group.Leader.Get(); leader != nil {
+		if len(group.Tasks) == 1 {
+			return badRequest(location + ": a group of a single task can't have a leader")
+		}
+		if !taskNames.Has(*leader) {
+			return badRequest(fmt.Sprintf("%s: leader '%s' is not a task of the group", location, *leader))
+		}
+	}
+	// With the host network, the group's port is the node's port, so two tasks of the group that the scheduler places on
+	// one node would collide on it. The user doesn't turn the group stop on, so the failure would depend only on the
+	// placement.
+	if stopsGroup(group) {
+		for taskIndex := range group.Tasks {
+			task := &group.Tasks[taskIndex]
+			if security := task.Security.Get(); security != nil && convutils.Deref(security.HostNetwork.Get(), false) {
+				return badRequest(taskLocation(group, taskIndex, task) +
+					": hostNetwork is not supported yet in a group of several tasks without a leader whose tasks have a retry")
+			}
+		}
 	}
 	return validateNoArgoTags(location, group, "tasks")
 }
@@ -200,8 +217,54 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if err := validateReservedMetadata(location, task); err != nil {
 		return err
 	}
+	// Argo stops the leader's other tasks, and ends the group, only once these tasks are ready, so a readiness probe that
+	// never passes would keep the group running after the leader ended.
+	if probes := task.Probes.Get(); probes != nil && probes.Readiness.Get() != nil && followsLeader(group, task) {
+		return badRequest(location + ": probes.readiness is not supported yet for a task other than the leader of the group")
+	}
+	if err := validateExitCodes(location, task); err != nil {
+		return err
+	}
 
 	return validateNoArgoTags(location, task)
+}
+
+// validateExitCodes verifies the ranges of the task's exit codes. Each exit code maps to a single action, so the codes
+// that end the task as succeeded and those that retry it can't overlap, and 0, which always succeeds, can't retry it.
+func validateExitCodes(location string, task *workloadsApi.WorkflowTask) *workloadsApi.Error {
+	retry := task.GetRetry()
+	if err := validateExitCodeRanges(location+": successExitCodes", task.SuccessExitCodes); err != nil {
+		return err
+	}
+	if err := validateExitCodeRanges(location+": retry.onExitCodes", retry.OnExitCodes); err != nil {
+		return err
+	}
+	for _, onExitCode := range retry.OnExitCodes {
+		if onExitCode.GetFrom() == 0 {
+			return badRequest(location + ": retry.onExitCodes can't include 0, which always ends the task as succeeded")
+		}
+		for _, successExitCode := range task.SuccessExitCodes {
+			if onExitCode.GetFrom() <= successExitCode.GetTo() && successExitCode.GetFrom() <= onExitCode.GetTo() {
+				return badRequest(fmt.Sprintf("%s: the exit codes %d-%d of retry.onExitCodes and %d-%d of successExitCodes overlap",
+					location, onExitCode.GetFrom(), onExitCode.GetTo(), successExitCode.GetFrom(), successExitCode.GetTo()))
+			}
+		}
+	}
+	return nil
+}
+
+func validateExitCodeRanges(location string, ranges []workloadsApi.TaskExitCodeRange) *workloadsApi.Error {
+	for index := range ranges {
+		exitCodes := &ranges[index]
+		if exitCodes.From.Get() == nil || exitCodes.To.Get() == nil {
+			return badRequest(fmt.Sprintf("%s[%d]: values for 'from' and 'to' must be provided", location, index))
+		}
+		if exitCodes.GetFrom() > exitCodes.GetTo() {
+			return badRequest(fmt.Sprintf("%s[%d]: 'from' %d can't be greater than 'to' %d", location, index,
+				exitCodes.GetFrom(), exitCodes.GetTo()))
+		}
+	}
+	return nil
 }
 
 // validateReservedMetadata verifies that the task's labels and annotations don't replace those that identify the pod's
@@ -374,6 +437,12 @@ func validateStorageInput(location, storage string, input *workloadsApi.Workflow
 		}
 		for refIndex := range task.StorageRef {
 			if task.StorageRef[refIndex].GetName() == storage && task.StorageRef[refIndex].Output.Get() != nil {
+				// Argo ends a group with a leader once the leader ends, and only then stops the group's other tasks and
+				// uploads their outputs, so the groups that depend on it could start before these outputs exist.
+				if followsLeader(inputGroup, task) {
+					return badRequest(fmt.Sprintf("%s: reading the output of task '%s' is not supported yet, since it isn't the leader "+
+						"of group '%s'", location, inputTask, inputGroupName))
+				}
 				return nil
 			}
 		}

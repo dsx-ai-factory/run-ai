@@ -13,7 +13,7 @@ Name | Type | Description | Notes
 **ImagePullPolicy** | Pointer to [**NullableImagePullPolicy**](ImagePullPolicy.md) |  | [optional] 
 **ImagePullSecrets** | Pointer to [**NullableImagePullSecretsDefaults**](ImagePullSecretsDefaults.md) |  | [optional] 
 **Labels** | Pointer to [**NullableLabelsDefaults**](LabelsDefaults.md) |  | [optional] 
-**LoadAwareRouting** | Pointer to **NullableBool** | Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster. | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRouting**](LoadAwareRouting.md) |  | [optional] 
 **ModelStore** | Pointer to [**NullableNimServiceDefaultsAllOfModelStore**](NimServiceDefaultsAllOfModelStore.md) |  | [optional] 
 **MultiNode** | Pointer to [**NullableNimServiceMultiNode**](NimServiceMultiNode.md) |  | [optional] 
 **NgcAuthSecret** | Pointer to **NullableString** | The name of a Kubernetes secret containing the NGC access credentials. The secret must contain a key named NGC_API_KEY with the API key as the value. | [optional] 
@@ -362,20 +362,20 @@ HasLabels returns a boolean if a field has been set.
 UnsetLabels ensures that no value is present for Labels, not even an explicit nil
 ### GetLoadAwareRouting
 
-`func (o *NimServiceDefaults) GetLoadAwareRouting() bool`
+`func (o *NimServiceDefaults) GetLoadAwareRouting() LoadAwareRouting`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *NimServiceDefaults) GetLoadAwareRoutingOk() (*bool, bool)`
+`func (o *NimServiceDefaults) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *NimServiceDefaults) SetLoadAwareRouting(v bool)`
+`func (o *NimServiceDefaults) SetLoadAwareRouting(v LoadAwareRouting)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 

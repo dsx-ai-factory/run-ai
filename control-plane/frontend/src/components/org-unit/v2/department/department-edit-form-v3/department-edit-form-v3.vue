@@ -7,9 +7,7 @@
   <runai-form-wrapper
     ref="formWrapperRef"
     :form-state="{}"
-    :init-dirty="
-      unsavedGuard.isAnyStepDirty.value || isScopeNameDirty || isNodePoolOrderDirty || hasUnsavedAdministrators
-    "
+    :init-dirty="hasUnsavedEdits"
     full-width
     class="department-edit-form-v3"
     @leave-page="leaveApproved = true"
@@ -144,7 +142,7 @@
             v-else-if="currentStep?.name === EStepNames.CPUQuota && currentDepartmentId() && selectedNodePoolId"
             ref="cpuAllocationRef"
             :key="selectedNodePoolId"
-            :department-id="currentDepartmentId() ?? ''"
+            :org-unit-id="currentDepartmentId() ?? ''"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"
             :resources="localDepartment.resources ?? []"
@@ -156,7 +154,6 @@
             :resources-pending="savedResourcesStale && !savedResourcesLoadFailed"
             :resources-load-failed="savedResourcesStale && savedResourcesLoadFailed"
             @saved="handleCpuAllocationSaved"
-            @retry-resources="retrySavedResources"
           />
           <div v-else class="step-placeholder" :aid="`department-step-${currentStep?.name}-${selectedNodePool}`" />
         </runai-expansion-item>
@@ -206,9 +203,7 @@
         <org-unit-wizard-summary-v3
           :entity-type="EQuotaEntity.department"
           :cluster-name="clusterName"
-          :administrators-count="
-            isAdministratorsCountKnown ? savedAdministrators.length + pendingAdministratorsCount : undefined
-          "
+          :administrators-count="administratorsCount"
           :scheduling-rules="localDepartment.schedulingRules"
           :access-rules-count="accessRulesCount"
           :projects-count="projectsCount"
@@ -241,8 +236,8 @@ import { STORAGE_KEYS } from "@/models/storage.model";
 import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import { NodePoolsPriorityList } from "@/components/org-unit/v2/common/node-pools-priority-list";
 import { GpuAllocationStep } from "@/components/org-unit/v2/department/steps/gpu-allocation-step";
-import { ProjectsStep } from "@/components/org-unit/v2/department/steps/projects-step";
-import { CpuAllocationStep } from "@/components/org-unit/v2/department/steps/cpu-allocation-step";
+import { ProjectsStep } from "@/components/org-unit/v2/common/projects-step";
+import { CpuAllocationStep } from "@/components/org-unit/v2/common/cpu-allocation-step";
 import { SchedulingRulesStep } from "@/components/org-unit/v2/common/scheduling-rules-step";
 import { AccessRulesStep } from "@/components/org-unit/v2/common/access-rules-step";
 import { ScopeNameStep } from "@/components/org-unit/v2/department/steps/scope-name-step";
@@ -250,7 +245,7 @@ import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org
 import { useWizardLayout } from "@/composables/use-wizard-layout.composable";
 import { provideUnsavedChangesGuard } from "@/composables/org-unit/use-unsaved-changes-guard.composable";
 import { provideWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
-import { isOrgUnitAdministratorRole } from "@/composables/org-unit/use-access-rule-roles.composable";
+import { useOrgUnitAdministrators } from "@/composables/org-unit/use-org-unit-administrators.composable";
 import {
   ProjectFilterSortFields,
   type Department,
@@ -259,15 +254,7 @@ import {
   type SchedulingRules,
 } from "@/swagger-models/org-unit-service-client";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
-import {
-  AccessRulesSortFilterFields,
-  Action,
-  ResourceType,
-  ScopeType,
-  type AccessRule,
-  type AccessRulesBatchCreateResponse,
-  type Role,
-} from "@/swagger-models/authorization-client";
+import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-client";
 import { EQuotaEntity } from "@/models/resource.model";
 import { EAccessRuleModalPage } from "@/models/access-rule.model";
 import {
@@ -279,18 +266,15 @@ import {
   type ISaveOrgUnitPayload,
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
-import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
 import {
   departmentPoolSummary,
   type IDepartmentPoolValues,
 } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
-import { rolesService } from "@/services/control-plane/rbac/roles.service/roles.service";
 import { deepCopy } from "@/utils/common.util";
 import { storageUtil } from "@/utils/storage.util";
 import { filterUtil } from "@/utils/filter.util/filter.util";
-import { ErrorAlert } from "@/utils/error-alert.util";
 import { alertUtil } from "@/utils/alert.util/alert.util";
 import { filterDepartmentFormV3Steps } from "@/utils/wizard-steps.util/wizard-steps.util";
 import { resourceUtil } from "@/utils/resource.util/resource.util";
@@ -359,12 +343,28 @@ const isNodePoolOrderDirty = computed(
     withClusterPools(initialNodePoolOrder.value).join(),
 );
 
-const accessRulesCount = ref(0);
 const administratorsRef = ref<InstanceType<typeof OrgUnitAdministratorsFields> | null>(null);
-const savedAdministrators = ref<AccessRule[]>([]);
-const pendingAdministratorsCount = ref(0);
-const hasUnsavedAdministrators = ref(false);
-const isAdministratorsCountKnown = ref(props.isNewDepartment);
+const {
+  accessRulesCount,
+  savedAdministrators,
+  pendingAdministratorsCount,
+  hasUnsavedAdministrators,
+  administratorsCount,
+  reloadCounts,
+  saveAdministrators,
+  isAdministratorsValid,
+  deleteAdministrator,
+  handleAccessRulesCreated,
+  handleAccessRuleDeleted,
+} = useOrgUnitAdministrators({
+  scopeType: ScopeType.Department,
+  administratorRole: DEPARTMENT_ADMINISTRATOR_ROLE,
+  administratorsRef,
+  currentId: () => currentDepartmentId(),
+  isNew: props.isNewDepartment,
+  isReadOnly: () => props.readOnly,
+  isSubmitting: () => !!props.isDepartmentSubmitting,
+});
 const clusterName = computed(() =>
   localDepartment.value.clusterId
     ? (clusterStore.getClusterById(localDepartment.value.clusterId)?.name ?? localDepartment.value.clusterId)
@@ -547,8 +547,11 @@ const handleScopeUpdate = (scope: { clusterId: string }): void => {
 };
 
 // Reordering happens only in the GPU allocation step, which lists every pool.
+// The list also shows cluster pools that aren't saved, so a drag back to the start would otherwise leave them in
+// the copy, unseen by the dirty check, and the next save would store them.
 const handleNodePoolsReorder = (reordered: string[]): void => {
-  localDepartment.value.defaultNodePools = [...reordered];
+  const isInitialOrder = reordered.join() === withClusterPools(initialNodePoolOrder.value).join();
+  localDepartment.value.defaultNodePools = isInitialOrder ? [...initialNodePoolOrder.value] : [...reordered];
 };
 
 // The GPU and CPU allocation steps save their values on their own, but every department update sends all pools'
@@ -562,7 +565,7 @@ const savedResourcesStale = computed(() => resourcesSyncedVersion.value < resour
 const savedResourcesLoadFailed = ref(false);
 // Loads can resolve out of order, so a response older than the applied one, or for another department, is dropped.
 const applySavedResources = (saved: Department, id: string, version: number): void => {
-  if (version <= resourcesSyncedVersion.value || currentDepartmentId() !== id) return;
+  if (version < resourcesSyncedVersion.value || currentDepartmentId() !== id) return;
   const savedByPool = new Map(saved.resources.map((resource) => [resource.nodePool?.id, resource]));
   localDepartment.value.resources = localDepartment.value.resources?.map((resource) => {
     const savedResource = savedByPool.get(resource.nodePool?.id);
@@ -579,10 +582,13 @@ const applySavedResources = (saved: Department, id: string, version: number): vo
   resourcesSyncedVersion.value = version;
   savedResourcesLoadFailed.value = false;
 };
-const syncSavedResources = async ({ notifyFailure = true } = {}): Promise<void> => {
+// A department update sends every pool's values, and another tab may have saved some since they loaded, so an update
+// asks for the latest ones, once this tab's own allocation writes are done.
+const syncSavedResources = async ({ notifyFailure = true, latest = false } = {}): Promise<void> => {
+  if (latest) await orgUnitService.nodePoolResourcesWritesSettled();
   const version = resourcesSavedVersion.value;
   const id = currentDepartmentId();
-  if (!id || resourcesSyncedVersion.value >= version) return;
+  if (!id || (!latest && resourcesSyncedVersion.value >= version)) return;
   try {
     applySavedResources(await orgUnitService.getDepartment(id), id, version);
   } catch (error) {
@@ -599,15 +605,11 @@ const handleCpuAllocationSaved = async (): Promise<void> => {
   resourcesSavedVersion.value++;
   await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
 };
-const retrySavedResources = async (): Promise<void> => {
-  savedResourcesLoadFailed.value = false;
-  await syncSavedResources({ notifyFailure: false }).catch(() => undefined);
-};
 
 // Resolves only once the update succeeds, so a failed save keeps the order unsaved and the user on the step.
 const saveNodePoolOrder = async (): Promise<void> => {
   const savedOrder = [...(localDepartment.value.defaultNodePools ?? [])];
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     emit("on-save", {
       department: localDepartment.value,
@@ -696,19 +698,6 @@ watch(
 );
 const cpuValidationSource = computed(() => cpuValidationDepartment.value ?? (props.department as Department));
 
-// The Access rules step can add or remove administrator rules too, so the summary reloads them.
-const handleAccessRulesCreated = (createdAccessRules: AccessRulesBatchCreateResponse): void => {
-  accessRulesCount.value += createdAccessRules?.succeeded?.length ?? 0;
-  const id = currentDepartmentId();
-  if (id) loadAdministrators(id);
-};
-
-const handleAccessRuleDeleted = (): void => {
-  accessRulesCount.value = Math.max(0, accessRulesCount.value - 1);
-  const id = currentDepartmentId();
-  if (id) loadAdministrators(id);
-};
-
 const completeStepAndContinue = (): void => {
   wizard.markStepComplete(activeStep.value);
   nextStep();
@@ -725,7 +714,7 @@ const handleSaveSchedulingRules = async (payload: {
   if (!(await validate())) return payload.onFailed?.();
 
   try {
-    await syncSavedResources();
+    await syncSavedResources({ latest: true });
   } catch {
     return payload.onFailed?.();
   }
@@ -736,10 +725,12 @@ const handleSaveSchedulingRules = async (payload: {
   emit("on-save", {
     department: { ...localDepartment.value, schedulingRules, nodeTypes },
     action: closesForm ? ESaveOrgUnitAction.Close : ESaveOrgUnitAction.Save,
+    onSaved: async () => {
+      if (closesForm) leaveApproved.value = true;
+    },
     onComplete: () => {
       localDepartment.value.schedulingRules = schedulingRules;
       localDepartment.value.nodeTypes = nodeTypes;
-      if (closesForm) leaveApproved.value = true;
       payload.onSaved?.();
       if (payload.navigateAfterSave && !closesForm) completeStepAndContinue();
     },
@@ -781,36 +772,12 @@ const handleNext = async (): Promise<void> => {
   });
 };
 
-const reloadCounts = async (scopeId: string): Promise<void> => {
-  await Promise.all([loadAccessRulesCount(scopeId), loadAdministrators(scopeId)]);
-};
-
-// Rejects when some administrators couldn't be saved, which keeps the page open on Step 1 for a retry.
-const saveAdministrators = async (
-  saved: Department | DepartmentCreationRequest,
-  { refreshCounts }: { refreshCounts: boolean },
-): Promise<void> => {
-  if (!administratorsRef.value?.hasPendingAdministrators) return;
-  const scopeId = (saved as Department).id;
-  try {
-    await administratorsRef.value.save({ scopeId, scopeType: ScopeType.Department, clusterId: saved.clusterId });
-    $q.notify(alertUtil.getSuccess("Administrator saved"));
-  } catch (error) {
-    $q.notify(alertUtil.getError("Administrator couldn't be saved"));
-    await reloadCounts(scopeId);
-    throw error;
-  }
-  if (refreshCounts) await reloadCounts(scopeId);
-};
-
-const isAdministratorsValid = (): boolean => administratorsRef.value?.validate().valid ?? true;
-
 // Resolves only when the department and its new administrators are all saved.
 const saveScopeStep = async (
   action: ESaveOrgUnitAction,
   { refreshCounts }: { refreshCounts: boolean },
 ): Promise<void> => {
-  await syncSavedResources();
+  await syncSavedResources({ latest: true });
   return new Promise((resolve, reject) => {
     let isAdministratorsFailed = false;
     emit("on-save", {
@@ -823,6 +790,7 @@ const saveScopeStep = async (
           isAdministratorsFailed = true;
           throw error;
         }
+        if (action === ESaveOrgUnitAction.Close) leaveApproved.value = true;
       },
       onComplete: () => (isAdministratorsFailed ? reject(new Error("Some administrators weren't saved")) : resolve()),
       onError: () => reject(new Error("The department wasn't saved")),
@@ -832,10 +800,7 @@ const saveScopeStep = async (
 
 const proceedWithSaveAndClose = async (): Promise<void> => {
   submittingAction.value = "close";
-  leaveApproved.value = true;
-  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => {
-    leaveApproved.value = false;
-  });
+  await saveScopeStep(ESaveOrgUnitAction.Close, { refreshCounts: false }).catch(() => undefined);
   submittingAction.value = null;
 };
 
@@ -907,8 +872,6 @@ unsavedGuard.registerStepGuard(EStepNames.ScopeName, {
   },
 });
 
-const canReadAccessRules = (): boolean => permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
-
 let projectsCountRequest = 0;
 const loadProjectsCount = async (departmentId: string): Promise<void> => {
   const request = ++projectsCountRequest;
@@ -924,86 +887,6 @@ const loadProjectsCount = async (departmentId: string): Promise<void> => {
 const reloadProjectsCount = async (): Promise<void> => {
   const id = currentDepartmentId();
   if (id) await loadProjectsCount(id);
-};
-
-const loadAccessRulesCount = async (departmentId: string): Promise<void> => {
-  if (!canReadAccessRules()) return;
-  try {
-    const filterBy = [filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, departmentId)];
-    accessRulesCount.value = await accessRuleService.getAccessRulesCount(filterBy);
-  } catch (error) {
-    if (!props.readOnly) {
-      $q.notify(new ErrorAlert({ generalMessage: "Failed to fetch access rules count" }).getNotification(error));
-    }
-    accessRulesCount.value = 0;
-  }
-};
-
-// Loads can overlap (mount, then quick rule changes), so only the latest response is applied.
-let administratorsRequest = 0;
-// Read from the API rather than the role store, which can hold a search-filtered subset from the Roles page.
-let allRolesRequest: Promise<Role[]> | null = null;
-
-const loadAllRoles = (): Promise<Role[]> => {
-  allRolesRequest ??= rolesService.list().catch((error) => {
-    allRolesRequest = null;
-    throw error;
-  });
-  return allRolesRequest;
-};
-
-const loadAdministrators = async (id: string): Promise<void> => {
-  const request = ++administratorsRequest;
-  if (!canReadAccessRules()) {
-    savedAdministrators.value = [];
-    isAdministratorsCountKnown.value = false;
-    return;
-  }
-  const filterBy = [
-    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeType, ScopeType.Department),
-    filterUtil.getEqualsFilterString(AccessRulesSortFilterFields.ScopeId, id),
-  ];
-  const canReadRoles = permissionStore.hasPermission(ResourceType.Roles, Action.Read);
-  try {
-    const [roles, rules] = await Promise.all([
-      canReadRoles ? loadAllRoles().catch(() => null) : null,
-      accessRuleService.getAllAccessRules(filterBy),
-    ]);
-    if (request !== administratorsRequest) return;
-    const administratorRoleIds = new Set(
-      (roles ?? [])
-        .filter((role) => isOrgUnitAdministratorRole(role, DEPARTMENT_ADMINISTRATOR_ROLE))
-        .map(({ id }) => id),
-    );
-    savedAdministrators.value = rules.filter(
-      (rule) => rule.roleName === DEPARTMENT_ADMINISTRATOR_ROLE || administratorRoleIds.has(rule.roleId),
-    );
-    // Without the roles, custom administrator roles can't be told apart, so the count isn't reliable.
-    isAdministratorsCountKnown.value = roles !== null;
-  } catch {
-    if (request !== administratorsRequest) return;
-    savedAdministrators.value = [];
-    isAdministratorsCountKnown.value = false;
-  }
-};
-
-const deletingAdministrators = new Set<number>();
-
-const deleteAdministrator = async (rule: AccessRule): Promise<void> => {
-  const id = currentDepartmentId();
-  if (!id || props.isDepartmentSubmitting || deletingAdministrators.has(rule.id)) return;
-  deletingAdministrators.add(rule.id);
-  try {
-    await accessRuleService.deleteAccessRule(rule.id);
-    $q.notify(alertUtil.getSuccess("Access rule deleted"));
-    savedAdministrators.value = savedAdministrators.value.filter(({ id: ruleId }) => ruleId !== rule.id);
-  } catch (error) {
-    $q.notify(new ErrorAlert({ generalMessage: "Failed to delete access rule" }).getNotification(error));
-    return;
-  } finally {
-    deletingAdministrators.delete(rule.id);
-  }
-  await reloadCounts(id);
 };
 
 watch(
@@ -1026,21 +909,27 @@ watch(
     // The backend may not return nodeTypes names, so the local copy is kept.
     localDepartment.value = { ...updatedDepartment, nodeTypes: localDepartment.value.nodeTypes };
 
-    initialScopeName.value = localDepartment.value.name;
-    initialScopeDescription.value = localDepartment.value.description;
+    // What the user typed for a new department is kept above and isn't saved yet, so it stays an unsaved draft.
+    if (!props.isNewDepartment) {
+      initialScopeName.value = localDepartment.value.name;
+      initialScopeDescription.value = localDepartment.value.description;
+    }
     initialNodePoolOrder.value = [...(localDepartment.value.defaultNodePools ?? [])];
   },
 );
 
 watch(hasCpuQuotaPool, () => setSteps(getInitialSteps()));
 
-// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again.
+// Set once the user confirmed leaving or the form saved and closes, so the route guard doesn't ask again. A save
+// that closes sets it only when all of it is saved, right before the page navigates.
 const leaveApproved = ref(false);
-const hasUnsavedEdits = (): boolean =>
-  unsavedGuard.isAnyStepDirty.value ||
-  isScopeNameDirty.value ||
-  isNodePoolOrderDirty.value ||
-  hasUnsavedAdministrators.value;
+const hasUnsavedEdits = computed(
+  () =>
+    unsavedGuard.isAnyStepDirty.value ||
+    isScopeNameDirty.value ||
+    isNodePoolOrderDirty.value ||
+    hasUnsavedAdministrators.value,
+);
 const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
   (to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT || to.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW) &&
   !!currentDepartmentId() &&
@@ -1049,12 +938,14 @@ const isSameDepartmentRoute = (to: RouteLocationNormalized): boolean =>
 // Browser back and in-app links bypass the header's close button, which is the only other place that asks.
 onBeforeRouteLeave(async (to) => {
   if (leaveApproved.value || props.readOnly || isSameDepartmentRoute(to)) return true;
+  // Leaving unmounts the form, and the administrators that a pending save still has to store would be dropped.
+  if (submittingAction.value || props.isDepartmentSubmitting) return false;
   return await requestToLeave();
 });
 // Starting a guide changes only the `t` query, which remounts the form and would drop a new department's draft.
 onBeforeRouteUpdate(async (to, from) => {
   const isSameForm = to.params.id === from.params.id && to.query.t === from.query.t;
-  if (isSameForm || leaveApproved.value || props.readOnly || !hasUnsavedEdits()) return true;
+  if (isSameForm || leaveApproved.value || props.readOnly || !hasUnsavedEdits.value) return true;
   return await requestToLeave();
 });
 
@@ -1127,7 +1018,7 @@ onMounted(async () => {
 
   const id = currentDepartmentId();
   if (id) {
-    await Promise.all([loadAccessRulesCount(id), loadAdministrators(id), loadProjectsCount(id)]);
+    await Promise.all([reloadCounts(id), loadProjectsCount(id)]);
   }
 });
 </script>

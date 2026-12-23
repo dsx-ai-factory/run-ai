@@ -65,6 +65,7 @@ func (h *PodTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 
 	if h.IsSeparateWorkload(pod) {
 		setWorkflowTaskFields(pod, externalWorkload)
+		setWorkflowTaskStatus(pod, false, &externalWorkload.Status.ObservedStatus)
 		// the workload id labels of such a pod belong to its top owner's workload; they're set when it's handled as owned
 		return nil
 	}
@@ -81,6 +82,26 @@ func (h *PodTopOwnerHandler) IsSeparateWorkload(object client.Object) bool {
 		}
 	}
 	return false
+}
+
+// GetOwnerReferences makes the owners of a pod that is a separate workload, such as an attempt of a workflow's task,
+// the owners of its ExternalWorkload, so that the attempt stays listed after its pod is deleted, until its workflow is.
+// They're copied without Controller and BlockOwnerDeletion, like the default owner reference: the workflow doesn't
+// control the ExternalWorkload, and blocking its deletion needs permission to update its finalizers.
+func (h *PodTopOwnerHandler) GetOwnerReferences(object client.Object) []metav1.OwnerReference {
+	if !h.IsSeparateWorkload(object) {
+		return nil
+	}
+	ownerReferences := []metav1.OwnerReference{}
+	for _, owner := range object.GetOwnerReferences() {
+		ownerReferences = append(ownerReferences, metav1.OwnerReference{
+			APIVersion: owner.APIVersion,
+			Kind:       owner.Kind,
+			Name:       owner.Name,
+			UID:        owner.UID,
+		})
+	}
+	return ownerReferences
 }
 
 func setPodObservedStatus(podStatus *corev1.PodStatus,

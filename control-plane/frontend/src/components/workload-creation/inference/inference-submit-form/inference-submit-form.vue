@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <section class="inference-submit-form column items-center q-pt-md">
+  <compute-summary-layout
+    class="inference-submit-form"
+    :spec="modelValue.spec"
+    :template-mode="uiState.isWorkloadTemplate"
+    :cluster-id="modelValue.clusterId"
+    :project="project"
+  >
     <workload-form-wrapper
       ref="formWrapperRef"
       :form-state="modelValue"
@@ -164,6 +170,7 @@
             :support-tolerations="supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
             @reset="
@@ -227,10 +234,11 @@
       @create-new="handleDrawerAction({ action: EInferenceSubmitFormDrawerActionType.CreateNew, createNewData: $event })"
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType, type DefineComponent } from "vue";
 
 // components
@@ -336,6 +344,7 @@ function applyItemModificationsAfterLoaded(
 const InferenceSubmitForm = defineComponent({
   name: "inference-submit-form",
   components: {
+    ComputeSummaryLayout,
     TitleAndBackSection,
     WorkloadFormWrapper,
     WorkloadNameSection,

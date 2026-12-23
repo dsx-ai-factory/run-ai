@@ -347,6 +347,17 @@ pkg/api/model_list_applications_200_response.go
 pkg/api/model_list_categories_200_response.go
 pkg/api/model_list_pods_200_response.go
 pkg/api/model_list_workload_types_200_response.go
+pkg/api/model_load_aware_routing.go
+pkg/api/model_load_aware_routing_model_server.go
+pkg/api/model_load_aware_routing_model_server_options.go
+pkg/api/model_load_aware_routing_model_server_options_options_inner.go
+pkg/api/model_load_aware_routing_model_server_rules.go
+pkg/api/model_load_aware_routing_profile.go
+pkg/api/model_load_aware_routing_profile_options.go
+pkg/api/model_load_aware_routing_profile_options_options_inner.go
+pkg/api/model_load_aware_routing_profile_rules.go
+pkg/api/model_load_aware_routing_rules.go
+pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_manifest_snapshot_request.go
 pkg/api/model_manifest_snapshot_response.go
 pkg/api/model_master_spec.go
@@ -592,6 +603,7 @@ pkg/api/model_workflow_group_fields.go
 pkg/api/model_workflow_groups_inner.go
 pkg/api/model_workflow_placement_profile.go
 pkg/api/model_workflow_progress_entry.go
+pkg/api/model_workflow_progress_entry_status.go
 pkg/api/model_workflow_progress_entry_type.go
 pkg/api/model_workflow_progress_response.go
 pkg/api/model_workflow_progress_sync_request.go

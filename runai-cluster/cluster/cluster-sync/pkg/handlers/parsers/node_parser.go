@@ -9,12 +9,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
 
 	"go.uber.org/zap"
@@ -107,7 +107,8 @@ var (
 )
 
 type NodeParser struct {
-	cachedReader client.Reader
+	cachedReader      client.Reader
+	nodeGpuInfoReader NodeGpuInfoReader
 
 	nodeLabelNvidiaContainerToolkit string
 	nodeLabelNvidiaDcgmExporter     string
@@ -136,11 +137,12 @@ func (state *gpuFractioningSupportState) set(supported bool) bool {
 	return changed
 }
 
-func NewNodeParser(cachedReader client.Reader) *NodeParser {
+func NewNodeParser(cachedReader client.Reader, kubeClient kubernetes.Interface) *NodeParser {
 	// Defaults to unsupported: nothing has confirmed fractions work yet, and assuming they do
 	// would flash the cluster-wide reason onto every node. The ConfigMap informer seeds the real
 	// verdict before the first full sync, which is what establishes the reported state.
 	nodeParser := &NodeParser{
+		nodeGpuInfoReader:               NewNodeGpuInfoReader(cachedReader, kubeClient),
 		cachedReader:                    cachedReader,
 		nodeLabelNvidiaContainerToolkit: config.Config().NodeLabelNvidiaContainerToolkit,
 		nodeLabelNvidiaDcgmExporter:     config.Config().NodeLabelNvidiaDcgmExporter,
@@ -217,7 +219,7 @@ func (nodeParser *NodeParser) ParseNodeToServerScheme(node *corev1.Node) swagger
 		nodeInfo.Numa.Set(&numaInfo)
 	}
 
-	gpuInfo := getGpuInfo(node.Labels, node.Name)
+	gpuInfo := nodeParser.nodeGpuInfoReader.GpuInfo(node)
 	if gpuInfo != nil {
 		nodeInfo.GpuInfo = *swagger.NewNullableGpuInfo(gpuInfo)
 	}
@@ -588,111 +590,4 @@ func parseTaints(taints []corev1.Taint) []swagger.NodeTaint {
 		})
 	}
 	return result
-}
-
-func getGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	nvidiaGpuInfo := getNvidiaGpuInfo(nodeLabels, nodeName)
-	if nvidiaGpuInfo != nil {
-		return nvidiaGpuInfo
-	}
-
-	amdGpuInfo := getAmdGpuInfo(nodeLabels, nodeName)
-	if amdGpuInfo != nil {
-		return amdGpuInfo
-	}
-
-	return nil
-}
-
-func getNvidiaGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	nvidiaGpuType, found := nodeLabels[NvidiaGpuTypeLabelKey]
-	if !found {
-		return nil
-	}
-
-	result := &swagger.GpuInfo{
-		GpuType:        nvidiaGpuType,
-		GpuMemoryBytes: getNvidiaGpuMemoryBytes(nodeLabels, nodeName),
-	}
-
-	nvidiaGpuCountStr, countFound := nodeLabels[NvidiaGpuCountLabelKey]
-	if !countFound {
-		zap.S().Warnf("Found nvidia gpu type <%s> on node <%s>, but can't find gpu count",
-			nvidiaGpuType, nodeName)
-		return result
-	}
-
-	nvidiaGpuCount, err := strconv.Atoi(nvidiaGpuCountStr)
-	if err != nil {
-		zap.S().Errorf("Failed to parse nvidia gpu count label value: <%s> for node <%s>, error: %s",
-			nvidiaGpuCountStr, nodeName, err.Error())
-		return result
-	}
-
-	result.GpuCount = int32(nvidiaGpuCount)
-	return result
-}
-
-// Returns nil when the label is missing or unusable, so a node still reports its GPU type
-// and count when only the memory is unknown.
-func getNvidiaGpuMemoryBytes(nodeLabels map[string]string, nodeName string) *int64 {
-	gpuMemoryStr, found := nodeLabels[NvidiaGpuMemoryLabelKey]
-	if !found {
-		return nil
-	}
-
-	gpuMemory, err := strconv.Atoi(gpuMemoryStr)
-	if err != nil {
-		zap.S().Errorf("Failed to parse nvidia gpu memory label value: <%s> for node <%s>, error: %s",
-			gpuMemoryStr, nodeName, err.Error())
-		return nil
-	}
-
-	if gpuMemory <= 0 {
-		zap.S().Warnf("Found non-positive nvidia gpu memory <%d> on node <%s>", gpuMemory, nodeName)
-		return nil
-	}
-
-	if gpuMemory > maxPlausibleGpuMemoryMib {
-		return ptr.To(int64(gpuMemory))
-	}
-
-	return ptr.To(int64(gpuMemory) * bytesInMib)
-}
-
-func getAmdGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	for key, value := range nodeLabels {
-		if !strings.HasPrefix(key, AmdGpuTypeLabelPrefix) {
-			continue
-		}
-
-		parts := strings.Split(key, AmdGpuTypeLabelPrefix)
-		if len(parts) != 2 {
-			zap.S().Errorf("Failed to parse amd gpu family label key: <%s> for node <%s>",
-				key, nodeName)
-			return nil
-		}
-		amdGpuFamilyAcronym := parts[1]
-
-		amdGpuFamily, familyFound := amdGpuFamilies[amdGpuFamilyAcronym]
-		if !familyFound {
-			amdGpuFamily = amdGpuFamilyAcronym
-		}
-
-		result := &swagger.GpuInfo{
-			GpuType: amdGpuFamily,
-		}
-
-		amdGpuCount, err := strconv.Atoi(value)
-		if err != nil {
-			zap.S().Errorf("Failed to parse amd gpu count label value: <%s> for node <%s>, error: %s",
-				value, nodeName, err.Error())
-			return result
-		}
-
-		result.GpuCount = int32(amdGpuCount)
-		return result
-	}
-
-	return nil
 }

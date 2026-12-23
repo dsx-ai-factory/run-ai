@@ -401,6 +401,14 @@
                   "properties": {
                     "orgUnitsNodepoolSummary": {
                       "$ref": "#/components/schemas/OrgUnitsNodepoolSummary"
+                    },
+                    "scheduling": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/NodePoolSchedulingSummary"
+                        }
+                      ]
                     }
                   }
                 }
@@ -3319,11 +3327,12 @@
       }
     },
     "/api/v1/org-unit/projects/resources/reset": {
-      "x-internal": true,
       "post": {
-        "summary": "Reset resources of a specific nodepool for all projects in the cluster.",
+        "summary": "Reset project resources for selected node pools",
+        "description": "Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
         "operationId": "projects_reset_resources",
         "x-service": "org-unit-service",
+        "x-runai-team": "Suricata",
         "x-test-coverage": [
           "control-plane/org-unit-service/pkg/test/reset_resources_test.go"
         ],
@@ -3367,11 +3376,12 @@
       }
     },
     "/api/v1/org-unit/departments/resources/reset": {
-      "x-internal": true,
       "post": {
-        "summary": "Reset resources of a specific nodepool for all departments in the cluster.",
+        "summary": "Reset department resources for selected node pools",
+        "description": "Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.",
         "operationId": "departments_reset_resources",
         "x-service": "org-unit-service",
+        "x-runai-team": "Suricata",
         "x-test-coverage": [
           "control-plane/org-unit-service/pkg/test/reset_resources_test.go"
         ],
@@ -5562,10 +5572,12 @@
       },
       "OrgUnitsNodepoolSummaryType": {
         "type": "string",
+        "description": "HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory.\nNON_DEFAULT_RANK lists units with a stored non-default rank.\nSCHEDULING returns aggregate scheduling flags for migration and an empty unit list.\nUse the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values.\n",
         "enum": [
           "HAS_QUOTA",
           "NON_DEFAULT_RANK",
-          "HAS_LIMIT"
+          "HAS_LIMIT",
+          "SCHEDULING"
         ]
       },
       "OrgUnitsNodepoolSummary": {
@@ -5588,6 +5600,37 @@
                 "project"
               ]
             }
+          }
+        }
+      },
+      "NodePoolSchedulingSummary": {
+        "type": "object",
+        "description": "Scheduling signals across all active projects and departments in the node pool.",
+        "properties": {
+          "hasQuota": {
+            "type": "boolean",
+            "x-go-pointer": true,
+            "description": "A resource matches HAS_QUOTA, including CPU or memory quota or limits."
+          },
+          "hasGpuQuota": {
+            "type": "boolean",
+            "x-go-pointer": true,
+            "description": "A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled."
+          },
+          "hasLimit": {
+            "type": "boolean",
+            "x-go-pointer": true,
+            "description": "A resource matches HAS_LIMIT across GPU, CPU and memory."
+          },
+          "hasGpuLimit": {
+            "type": "boolean",
+            "x-go-pointer": true,
+            "description": "A GPU limit is set, including zero. Use when CPU quota is disabled."
+          },
+          "hasNonDefaultRank": {
+            "type": "boolean",
+            "x-go-pointer": true,
+            "description": "A rank recognized by the scheduler differs from the default rank."
           }
         }
       },
@@ -7771,6 +7814,11 @@
       "ResourcesResetAction": {
         "type": "string",
         "description": "The action to apply",
+        "x-enum-internal": [
+          "WEIGHTS_TO_DEFAULT",
+          "WEIGHTS_TO_DESERVED",
+          "LIMITS_TO_DEFAULT"
+        ],
         "enum": [
           "QUOTAS_TO_DEFAULT",
           "RANKS_TO_DEFAULT",
@@ -7815,7 +7863,7 @@
               "parentId": {
                 "type": "string",
                 "description": "apply only to projects under the specified department id",
-                "example": 15
+                "example": "15"
               }
             }
           }

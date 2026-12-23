@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <runai-tooltip-wrapper :display-tooltip="displayTooltip" :tooltip-text="disabledTooltipText">
+  <runai-tooltip-wrapper :display-tooltip="displayTooltip" :tooltip-text="disabledTooltipText" follow-pointer>
     <runai-select
       v-bind="$attrs"
       label="Cluster"

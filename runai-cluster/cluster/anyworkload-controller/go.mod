@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller
 
-go 1.27.3
+go 1.27.5
 
 require (
 	cel.dev/expr v0.25.2 // indirect
@@ -160,8 +160,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common =
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
 

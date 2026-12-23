@@ -66,6 +66,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - bash
         - -c
@@ -109,7 +111,15 @@ Workflow:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
@@ -212,6 +222,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - bash
         - -c
@@ -271,13 +283,23 @@ Workflow:
           run.ai/workflow-task: train
           team: robotics
       name: task-1-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"train","subdomain":"multiple-groups-hil"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - ./sim.sh
         - --port
@@ -336,13 +358,23 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: sim
       name: task-1-sim
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"sim","subdomain":"multiple-groups-hil"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - ./ctrl.sh
         - --sim
@@ -394,13 +426,23 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: robot
       name: task-1-robot
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"robot","subdomain":"multiple-groups-hil"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - evaluate.py
@@ -444,7 +486,15 @@ Workflow:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

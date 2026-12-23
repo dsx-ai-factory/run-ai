@@ -57,6 +57,14 @@ func (s *stubDRAResolver) ResolvePodRequestedGpuCount(_ context.Context, _ *v1.P
 	return s.gpus, nil
 }
 
+func (s *stubDRAResolver) GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	count, err := s.ResolvePodRequestedGpuCount(ctx, pod)
+	if err != nil || count <= 0 {
+		return nil, err
+	}
+	return []dra.GpuInventory{{Count: int32(count)}}, nil
+}
+
 func draTestClaimRef(name string) v1.PodResourceClaim {
 	claimName := name
 	return v1.PodResourceClaim{Name: name, ResourceClaimName: &claimName}
@@ -131,6 +139,19 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 			wantResolves: 1,
 		},
 		{
+			name: "One GPU in the pod spec and a two-GPU claim: reports three GPUs and 51539 MB",
+			pod: func() *v1.Pod {
+				p := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
+				gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
+				p.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: gpu, Limits: gpu}
+				return p
+			}(),
+			draGpus:      2,
+			wantGpus:     3,
+			wantMemory:   draTestMemoryOfThreeGpusMb,
+			wantResolves: 1,
+		},
+		{
 			name:         "Bound pod that is not running yet: reports one GPU and 17179 MB",
 			pod:          draTestPod(v1.PodPending, receivedTypeRegular, draTestTemplateRef("template")),
 			draGpus:      1,
@@ -149,19 +170,6 @@ func TestCalcPodGpuResourcesDRA(t *testing.T) {
 			draGpus:      4,
 			wantGpus:     4,
 			wantMemory:   draTestMemoryOfFourGpusMb,
-			wantResolves: 1,
-		},
-		{
-			name: "One GPU in the pod spec and a two-GPU claim: reports three GPUs and 51539 MB",
-			pod: func() *v1.Pod {
-				p := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("claim"))
-				gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
-				p.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: gpu, Limits: gpu}
-				return p
-			}(),
-			draGpus:      2,
-			wantGpus:     3,
-			wantMemory:   draTestMemoryOfThreeGpusMb,
 			wantResolves: 1,
 		},
 		{
@@ -280,6 +288,55 @@ func TestCalcPodGpuResourcesDRANodeWithoutGpuMemoryLabel(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, float64(2), podMetrics.GPUs)
 	require.Zero(t, podMetrics.GpuMemory)
+}
+
+// A scheduled pod with one GPU in its spec and an allocated two-GPU claim: the claim's memory comes from the
+// ResourceSlice, and the spec GPU adds the node's per-GPU memory, so the total is three GPUs' memory.
+func TestCalcPodGpuResourcesDRAAllocatedClaimAddsSpecGpuMemory(t *testing.T) {
+	nodeName := draTestNode
+	allocated := &resourcev1.ResourceClaim{
+		ObjectMeta: metav1.ObjectMeta{Name: "allocated", Namespace: draTestNamespace},
+		Spec:       draTestClaimSpec(draTestGpuDeviceClass, 2),
+		Status: resourcev1.ResourceClaimStatus{Allocation: &resourcev1.AllocationResult{
+			Devices: resourcev1.DeviceAllocationResult{Results: []resourcev1.DeviceRequestAllocationResult{
+				{Request: "gpu", Driver: draTestGpuDeviceClass, Pool: draTestNode, Device: "gpu-0"},
+				{Request: "gpu", Driver: draTestGpuDeviceClass, Pool: draTestNode, Device: "gpu-1"},
+			}},
+		}},
+	}
+	slice := &resourcev1.ResourceSlice{
+		ObjectMeta: metav1.ObjectMeta{Name: "slice"},
+		Spec: resourcev1.ResourceSliceSpec{
+			Driver:   draTestGpuDeviceClass,
+			Pool:     resourcev1.ResourcePool{Name: draTestNode, Generation: 1, ResourceSliceCount: 1},
+			NodeName: &nodeName,
+			Devices:  []resourcev1.Device{draTestAllocatedGpu("gpu-0"), draTestAllocatedGpu("gpu-1")},
+		},
+	}
+	parser, kubeClient := newRealDRAParser(allocated, slice)
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular, draTestClaimRef("allocated"))
+	gpu := map[v1.ResourceName]resource.Quantity{gpuResourceName: resource.MustParse("1")}
+	pod.Spec.Containers[0].Resources = v1.ResourceRequirements{Requests: gpu, Limits: gpu}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, parser)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(3), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfThreeGpusMb, podMetrics.GpuMemory)
+}
+
+func draTestAllocatedGpu(name string) resourcev1.Device {
+	gpuType, product := "gpu", "Tesla-T4"
+	return resourcev1.Device{
+		Name: name,
+		Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
+			"type":        {StringValue: &gpuType},
+			"productName": {StringValue: &product},
+		},
+		Capacity: map[resourcev1.QualifiedName]resourcev1.DeviceCapacity{
+			"memory": {Value: resource.MustParse("16Gi")},
+		},
+	}
 }
 
 // The tests below use the real DRA parser over a fake cache, to cover how claims and templates are read.

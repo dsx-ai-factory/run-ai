@@ -173,7 +173,7 @@
             @click="submit(ENodePoolFormDestination.Continue)"
           >
             <q-spinner v-if="continuing" size="18px" class="q-mr-sm" aria-hidden="true" />
-            {{ retryDiscovery ? "Retry" : "Create node pool & continue" }}
+            Create node pool &amp; continue
           </runai-btn>
         </div>
       </template>
@@ -244,7 +244,6 @@ const $q = useQuasar();
 const form = ref<InstanceType<typeof RunaiFormWrapper>>();
 const nameConflictRule = computed(() => (nameConflict.value ? () => errorMessages.NAME_ALREADY_EXIST : () => true));
 const validating = ref(false);
-const retryDiscovery = ref(false);
 const destination = ref<ENodePoolFormDestination>();
 const closing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Close);
 const continuing = computed(() => submitting.value && destination.value === ENodePoolFormDestination.Continue);
@@ -385,16 +384,10 @@ function uniqueName(value: string) {
   return !pools.value.some((p) => p.name === value) || errorMessages.NAME_ALREADY_EXIST;
 }
 let completed = false;
-let dismissWarning: (() => void) | undefined;
-function clearWarning() {
-  dismissWarning?.();
-  dismissWarning = undefined;
-}
 function completeCreation(pool: Nodepool, target?: ENodePoolFormDestination) {
   if (completed) return;
   completed = true;
   cancelDiscovery();
-  clearWarning();
   $q.notify(alertUtil.getSuccess(`Node pool ${draft.name} created`));
   markStepComplete("identity");
   if (target) emit("created", pool, deepCopy(draft), target);
@@ -410,7 +403,6 @@ function close() {
 }
 async function submit(target?: ENodePoolFormDestination) {
   if (busy.value || completed) return;
-  clearWarning();
   destination.value = target;
   if (!created.value) {
     validating.value = true;
@@ -429,14 +421,7 @@ async function submit(target?: ENodePoolFormDestination) {
   const result = await create({ waitForDiscovery: target === ENodePoolFormDestination.Continue });
   if (!form.value || completed) return;
   if (!result) {
-    if (created.value) {
-      retryDiscovery.value = true;
-      dismissWarning = $q.notify(
-        alertUtil.getWarning(
-          `Node pool ${draft.name} was created, but its nodes couldn't be confirmed. Retry or close.`,
-        ),
-      );
-    } else if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
+    if (submitError.value) $q.notify(alertUtil.getError(`Node pool ${draft.name} couldn't be created`));
     return;
   }
   completeCreation(result, target);

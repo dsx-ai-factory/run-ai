@@ -112,6 +112,7 @@
             :support-tolerations="supportTolerations"
             :hide-specific-sections="hideSpecificSections?.computeResource"
             :is-linked="!!hybridContext.selectedTemplates.value['compute-resource'].isLinked"
+            :linked-gpu-type="hybridContext.selectedTemplates.value['compute-resource'].defaultData?.gpuType"
             :support-linking="isTemplate"
             @load-section-templates="hybridContext.displayComputesList"
             @update="updateModelSpec"

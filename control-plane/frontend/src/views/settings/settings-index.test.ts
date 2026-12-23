@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { flushPromises, mount } from "@vue/test-utils";
+import { Notify, Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
 import SettingsIndex from "./settings-index.vue";
 import { usePermissionStore } from "@/stores/permissions.store";
@@ -45,9 +45,15 @@ interface CreateOptions {
   permissions?: Permission[];
   clusterSupportsNgc?: boolean;
   routeQuery?: Record<string, string>;
+  nodePoolSettingsLoad?: boolean;
 }
 
-function createWrapper({ permissions = [], clusterSupportsNgc = false, routeQuery = {} }: CreateOptions = {}) {
+function createWrapper({
+  permissions = [],
+  clusterSupportsNgc = false,
+  routeQuery = {},
+  nodePoolSettingsLoad = true,
+}: CreateOptions = {}) {
   const pinia = createTestingPinia({ createSpy: vi.fn, stubActions: false });
 
   const permissionStore = usePermissionStore(pinia);
@@ -56,6 +62,7 @@ function createWrapper({ permissions = [], clusterSupportsNgc = false, routeQuer
   const settingStore = useSettingStore(pinia);
   settingStore.settings = buildSettingsMap();
   settingStore.getBffSettingAsOldFormat = vi.fn().mockReturnValue(undefined);
+  settingStore.loadNodePoolServiceSettings = vi.fn().mockResolvedValue(nodePoolSettingsLoad);
 
   const clusterStore = useClusterStore(pinia);
   clusterStore.isAtleastOneClusterSufficientForVersion = vi.fn().mockReturnValue(clusterSupportsNgc);
@@ -65,11 +72,15 @@ function createWrapper({ permissions = [], clusterSupportsNgc = false, routeQuer
 
   const wrapper = mount(SettingsIndex, {
     global: {
-      plugins: [Quasar, pinia],
+      plugins: [[Quasar, { plugins: { Notify } }], pinia],
       mocks: { $route: { query: routeQuery } },
       stubs: {
         AnalyticsSection: { name: "AnalyticsSection", template: "<div data-test='analytics'></div>" },
-        ResourcesSection: { name: "ResourcesSection", template: "<div data-test='resources'></div>" },
+        ResourcesSection: {
+          name: "ResourcesSection",
+          props: ["resourceSettings"],
+          template: "<div data-test='resources'></div>",
+        },
         WorkloadsSection: { name: "WorkloadsSection", template: "<div data-test='workloads'></div>" },
         SecuritySection: {
           name: "SecuritySection",
@@ -310,5 +321,46 @@ describe("settings-index.vue - security section deep link", () => {
 
   it("unrelated section query → security section stays collapsed", () => {
     expect(securityDefaultOpened({ section: "notifications" })).toBe(false);
+  });
+});
+
+describe("settings-index.vue - node pool settings", () => {
+  const nodePoolSetting = (key: string): Setting => ({ key, value: "true" });
+  const resourceSettings = (wrapper: ReturnType<typeof createWrapper>["wrapper"]) =>
+    wrapper.findComponent({ name: "ResourcesSection" }).props("resourceSettings");
+
+  it("loads the node pool settings when the page opens and shows their toggles once loaded", async () => {
+    const { wrapper, settingStore } = createWrapper({ permissions: [permission(ResourceType.Settings, ALL_CRUD)] });
+    settingStore.getBffSettingAsOldFormat = vi.fn(nodePoolSetting);
+
+    expect(settingStore.loadNodePoolServiceSettings).toHaveBeenCalledTimes(1);
+    expect(resourceSettings(wrapper).cpuOverQuota).toBeUndefined();
+    expect(resourceSettings(wrapper).overQuotaPriority).toBeUndefined();
+
+    await flushPromises();
+    expect(resourceSettings(wrapper).cpuOverQuota).toEqual(nodePoolSetting(SettingKeys.CPUResourcesQuota));
+    expect(resourceSettings(wrapper).overQuotaPriority).toEqual(nodePoolSetting(SettingKeys.ProjectManualOverQuota));
+  });
+
+  it("keeps the node pool toggles hidden when the load fails", async () => {
+    const { wrapper, settingStore } = createWrapper({
+      permissions: [permission(ResourceType.Settings, ALL_CRUD)],
+      nodePoolSettingsLoad: false,
+    });
+    const notify = vi.spyOn(wrapper.vm.$q, "notify");
+    settingStore.getBffSettingAsOldFormat = vi.fn(nodePoolSetting);
+    await flushPromises();
+
+    expect(resourceSettings(wrapper).cpuOverQuota).toBeUndefined();
+    expect(resourceSettings(wrapper).overQuotaPriority).toBeUndefined();
+    expect(resourceSettings(wrapper).projectsOverDepartmentQuota).toBeDefined();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
+  });
+
+  it("doesn't load the node pool settings for a user who can't see the general settings", async () => {
+    const { settingStore } = createWrapper({ permissions: [permission(ResourceType.SecuritySettings, ALL_CRUD)] });
+    await flushPromises();
+
+    expect(settingStore.loadNodePoolServiceSettings).not.toHaveBeenCalled();
   });
 });

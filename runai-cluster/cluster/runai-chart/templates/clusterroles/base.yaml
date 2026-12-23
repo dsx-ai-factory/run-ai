@@ -127,6 +127,13 @@ rules:
       - get
       - list
   - apiGroups:
+      - nvidia.com
+    resources:
+      - gpuclusters
+    verbs:
+      - get
+      - list
+  - apiGroups:
     - node.k8s.io
     resources:
       - runtimeclasses
