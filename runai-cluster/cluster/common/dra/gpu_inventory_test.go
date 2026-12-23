@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
 	resourcev1beta1 "k8s.io/api/resource/v1beta1"
 	resourcev1beta2 "k8s.io/api/resource/v1beta2"
@@ -38,24 +39,24 @@ const (
 func TestNodeGpuInventoriesCountsFullGpusAndReadsProductAndMemory(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(2)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(2)})
 }
 
 func TestNodeGpuInventoriesSkipsMigAndVfioDevices(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1,
 		t4Device("gpu-0"), gpuDevice("mig-0", "mig", "Tesla T4", "5Gi"), gpuDevice("vfio-0", "vfio", "Tesla T4", "15Gi"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesANodeWithNoFullGpuIsAbsent(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("mig-0", "mig", "Tesla T4", "5Gi"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{})
+	wantInventories(t, slices, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesNoSlicesAtAll(t *testing.T) {
-	wantInventories(t, nil, map[string]NodeGpuInventory{})
+	wantInventories(t, nil, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesOnlyTheHighestGenerationOfAPoolCounts(t *testing.T) {
@@ -64,7 +65,7 @@ func TestNodeGpuInventoriesOnlyTheHighestGenerationOfAPoolCounts(t *testing.T) {
 		nodeSlice("new", testNode, 2, t4Device("gpu-0")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesEverySliceOfTheHighestGenerationCounts(t *testing.T) {
@@ -74,7 +75,7 @@ func TestNodeGpuInventoriesEverySliceOfTheHighestGenerationCounts(t *testing.T) 
 		nodeSlice("part-b", testNode, 2, t4Device("gpu-1")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(2)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(2)})
 }
 
 func TestNodeGpuInventoriesGenerationsAreComparedPerPool(t *testing.T) {
@@ -83,29 +84,29 @@ func TestNodeGpuInventoriesGenerationsAreComparedPerPool(t *testing.T) {
 		nodeSlice("b", testNode2, 1, t4Device("gpu-0")),
 	}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesMatchesANodeThroughPerDeviceNodeSelection(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{perDeviceSlice()}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1), testNode2: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesADeviceNodeNameWithoutPerDeviceNodeSelectionIsIgnored(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{perDeviceWithoutFlagSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{perDeviceWithoutFlagSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesIgnoresSlicesThatAreNotTiedToANode(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{allNodesSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{allNodesSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesIgnoresOtherDraDrivers(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{otherDriverSlice()}, map[string]NodeGpuInventory{})
+	wantInventories(t, []resourcev1.ResourceSlice{otherDriverSlice()}, map[string]GpuInventory{})
 }
 
 func TestNodeGpuInventoriesReadsDriverQualifiedAttributeAndCapacityNames(t *testing.T) {
-	wantInventories(t, []resourcev1.ResourceSlice{qualifiedNamesSlice()}, map[string]NodeGpuInventory{
+	wantInventories(t, []resourcev1.ResourceSlice{qualifiedNamesSlice()}, map[string]GpuInventory{
 		testNode: {Count: 1, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 	})
 }
@@ -113,26 +114,26 @@ func TestNodeGpuInventoriesReadsDriverQualifiedAttributeAndCapacityNames(t *test
 func TestNodeGpuInventoriesAMissingMemoryStillReportsCountAndProduct(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("gpu-0", "gpu", "Tesla T4", ""))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
 }
 
 func TestNodeGpuInventoriesAZeroMemoryIsTreatedAsMissing(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, gpuDevice("gpu-0", "gpu", "Tesla T4", "0"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: {Count: 1, Product: "Tesla-T4"}})
 }
 
 func TestNodeGpuInventoriesADeviceWithoutATypeAttributeIsNotAGpu(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, resourcev1.Device{Name: "unknown-0"}, t4Device("gpu-0"))}
 
-	wantInventories(t, slices, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, slices, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestNodeGpuInventoriesATaintedGpuIsStillCounted(t *testing.T) {
 	tainted := t4Device("gpu-0")
 	tainted.Taints = []resourcev1.DeviceTaint{{Key: "gpu.nvidia.com/unhealthy", Effect: resourcev1.DeviceTaintEffectNoSchedule}}
 
-	wantInventories(t, []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, tainted)}, map[string]NodeGpuInventory{testNode: t4Inventory(1)})
+	wantInventories(t, []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, tainted)}, map[string]GpuInventory{testNode: t4Inventory(1)})
 }
 
 func TestSanitizeProductNameReplacesSpacesWithDashes(t *testing.T) {
@@ -178,7 +179,7 @@ func TestNodeGpuInventoryReaderNegotiatesTheV1beta1APIVersion(t *testing.T) {
 }
 
 func TestNodeGpuInventoryReaderWithoutDRAIsNotAnError(t *testing.T) {
-	inventories, err := NewNodeGpuInventoryReader(servedOnly("none")).GetNodeGpuInventory(context.Background(), testNode)
+	inventories, err := NewDRAParser(servedOnly("none"), nil).GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err, "a cluster without DRA must not be an error")
 	require.Empty(t, inventories)
@@ -187,7 +188,7 @@ func TestNodeGpuInventoryReaderWithoutDRAIsNotAnError(t *testing.T) {
 func TestNodeGpuInventoryReaderOfANodeWithoutGpusIsEmpty(t *testing.T) {
 	slice := nodeSlice("s", testNode, 1, t4Device("gpu-0"))
 
-	inventories, err := NewNodeGpuInventoryReader(servedOnly("v1", &slice)).GetNodeGpuInventory(context.Background(), testNode2)
+	inventories, err := NewDRAParser(servedOnly("v1", &slice), nil).GetNodeGpuInventory(context.Background(), testNode2)
 
 	require.NoError(t, err)
 	require.Empty(t, inventories)
@@ -196,7 +197,7 @@ func TestNodeGpuInventoryReaderOfANodeWithoutGpusIsEmpty(t *testing.T) {
 func TestNodeGpuInventoriesPerModelGroupsByDeviceNameAndSanitizesTheProduct(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, a100Device("gpu-0"), t4Device("gpu-1"), t4Device("gpu-2"))}
 
-	require.Equal(t, map[string]NodeGpuInventory{
+	require.Equal(t, map[string]GpuInventory{
 		"NVIDIA A100": {Count: 1, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 		"Tesla T4":    t4Inventory(2),
 	}, nodeGpuInventories(slices, testNode))
@@ -208,7 +209,7 @@ func TestNodeGpuInventoriesPerModelKeepsOnlyTheRequestedNode(t *testing.T) {
 		nodeSlice("b", testNode2, 1, a100Device("gpu-0"), a100Device("gpu-1")),
 	}
 
-	require.Equal(t, map[string]NodeGpuInventory{
+	require.Equal(t, map[string]GpuInventory{
 		"NVIDIA A100": {Count: 2, Product: "NVIDIA-A100", MemoryBytes: ptr.To(gib80)},
 	}, nodeGpuInventories(slices, testNode2))
 }
@@ -223,7 +224,7 @@ func TestNodeGpuInventoriesPerModelANodeWithoutAFullGpuHasNoModels(t *testing.T)
 func TestNodeGpuInventoriesPerModelADeviceWithoutMemoryLeavesTheEarlierMemory(t *testing.T) {
 	slices := []resourcev1.ResourceSlice{nodeSlice("s", testNode, 1, t4Device("gpu-0"), gpuDevice("gpu-1", "gpu", "Tesla T4", ""))}
 
-	require.Equal(t, map[string]NodeGpuInventory{"Tesla T4": t4Inventory(2)}, nodeGpuInventories(slices, testNode))
+	require.Equal(t, map[string]GpuInventory{"Tesla T4": t4Inventory(2)}, nodeGpuInventories(slices, testNode))
 }
 
 func TestNodeGpuInventoriesPerModelMemoryIsPerGpuNotASum(t *testing.T) {
@@ -249,7 +250,7 @@ func TestListSlicesWaitsForTheRestOfAPool(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, inventories, "want all 8 GPUs of both slices")
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, inventories, "want all 8 GPUs of both slices")
 	require.Equal(t, 4, *reads, "want 3 reads that saw half of the pool and a 4th that saw all of it")
 }
 
@@ -261,7 +262,7 @@ func TestListSlicesWaitsForTheNewGenerationOfAPool(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(6)}, inventories, "want the 6 GPUs of the complete generation 2, not 3 of its first slice")
+	require.Equal(t, []GpuInventory{t4Inventory(6)}, inventories, "want the 6 GPUs of the complete generation 2, not 3 of its first slice")
 }
 
 func TestListSlicesFailsWhenAPoolStaysIncomplete(t *testing.T) {
@@ -313,8 +314,8 @@ func TestListSlicesWaitsForTheIncompletePoolAmongManyNodes(t *testing.T) {
 
 	require.NoError(t, firstErr)
 	require.NoError(t, secondErr)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, first)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(4)}, second)
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, first)
+	require.Equal(t, []GpuInventory{t4Inventory(4)}, second)
 }
 
 func TestListSlicesIgnoresAnIncompletePoolOfAnotherNode(t *testing.T) {
@@ -324,7 +325,7 @@ func TestListSlicesIgnoresAnIncompletePoolOfAnotherNode(t *testing.T) {
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(8)}, inventories, "want the node's 8 GPUs although another node's pool is incomplete")
+	require.Equal(t, []GpuInventory{t4Inventory(8)}, inventories, "want the node's 8 GPUs although another node's pool is incomplete")
 	require.Equal(t, 1, *reads, "want one read, as no pool of this node is missing a slice")
 }
 
@@ -441,7 +442,7 @@ func TestNodeGpuInventoriesAModelWhoseDevicesPublishNoMemoryHasNone(t *testing.T
 func TestGetNodeGpuInventoryListsTheModelsInProductOrder(t *testing.T) {
 	slice := nodeSlice("s", testNode, 1,
 		t4Device("gpu-0"), gpuDevice("gpu-1", "gpu", "NVIDIA H100", "80Gi"), a100Device("gpu-2"))
-	reader := NewNodeGpuInventoryReader(servedOnly("v1", &slice))
+	reader := NewDRAParser(servedOnly("v1", &slice), nil)
 
 	for run := 0; run < 20; run++ {
 		inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
@@ -455,7 +456,7 @@ func TestGetNodeGpuInventoryListsTheModelsInProductOrder(t *testing.T) {
 }
 
 func TestGetNodeGpuInventoryOfANodeWithoutGpusIsAnEmptyListWithNoError(t *testing.T) {
-	reader := NewNodeGpuInventoryReader(servedOnly("v1"))
+	reader := NewDRAParser(servedOnly("v1"), nil)
 
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode)
 
@@ -494,7 +495,7 @@ func TestListSlicesReadsANodeOnceTheSliceOfAPerDevicePoolThatHoldsItsDevicesArri
 	inventories, err := reader.GetNodeGpuInventory(context.Background(), testNode2)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(2)}, inventories, "want the node's 2 GPUs from the late slice, not no GPUs")
+	require.Equal(t, []GpuInventory{t4Inventory(2)}, inventories, "want the node's 2 GPUs from the late slice, not no GPUs")
 	require.Equal(t, 4, *reads, "want 3 reads that waited for the pool and a 4th that saw it complete")
 }
 
@@ -588,7 +589,7 @@ func servedOnly(version string, objects ...client.Object) client.Reader {
 // readerThatLatesSlices returns a reader over `slices` whose cache has not received the slices named
 // in `late` during its first `lateReads` reads, the way the cache fills as the driver writes a pool.
 // It reads again almost at once, and gives up after `wait`.
-func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bool, slices ...*resourcev1.ResourceSlice) (*NodeGpuInventoryReader, *int) {
+func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bool, slices ...*resourcev1.ResourceSlice) (*DRAParser, *int) {
 	reads := 0
 	objects := make([]client.Object, 0, len(slices))
 	for _, slice := range slices {
@@ -619,7 +620,7 @@ func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bo
 			},
 		}).Build()
 
-	reader := NewNodeGpuInventoryReader(cache)
+	reader := NewDRAParser(cache, nil)
 	reader.completePoolsWait = wait
 	reader.completePoolsPollInterval = time.Millisecond
 	return reader, &reads
@@ -627,7 +628,7 @@ func readerThatLatesSlices(wait time.Duration, lateReads int, late map[string]bo
 
 // wantInventories checks the inventories of both test nodes: a node that is not in `want` has no GPUs,
 // and one that is has exactly one GPU model, equal to the wanted one.
-func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[string]NodeGpuInventory) {
+func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[string]GpuInventory) {
 	t.Helper()
 	for _, node := range []string{testNode, testNode2} {
 		models := nodeGpuInventories(slices, node)
@@ -644,8 +645,8 @@ func wantInventories(t *testing.T, slices []resourcev1.ResourceSlice, want map[s
 	}
 }
 
-func t4Inventory(count int32) NodeGpuInventory {
-	return NodeGpuInventory{Count: count, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}
+func t4Inventory(count int32) GpuInventory {
+	return GpuInventory{Count: count, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}
 }
 
 func otherDriverSlice() resourcev1.ResourceSlice {
@@ -745,20 +746,20 @@ func v1beta1T4Slice() *resourcev1beta1.ResourceSlice {
 
 func wantOneT4ThroughReader(t *testing.T, reader client.Reader) {
 	t.Helper()
-	inventories, err := NewNodeGpuInventoryReader(reader).GetNodeGpuInventory(context.Background(), testNode)
+	inventories, err := NewDRAParser(reader, nil).GetNodeGpuInventory(context.Background(), testNode)
 
 	require.NoError(t, err)
-	require.Equal(t, []NodeGpuInventory{t4Inventory(1)}, inventories)
+	require.Equal(t, []GpuInventory{t4Inventory(1)}, inventories)
 }
 
-func failingListReader(cause error) *NodeGpuInventoryReader {
+func failingListReader(cause error) *DRAParser {
 	failing := fake.NewClientBuilder().WithScheme(testScheme()).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
 				return cause
 			},
 		}).Build()
-	return NewNodeGpuInventoryReader(failing)
+	return NewDRAParser(failing, nil)
 }
 
 // poolSlice is a slice of a pool of the node "n", for the tests of incompletePools.
@@ -795,4 +796,259 @@ func deviceOnNode(name, node string) resourcev1.Device {
 	device := t4Device(name)
 	device.NodeName = ptr.To(node)
 	return device
+}
+
+func newAllocatedClaim(name string, results ...resourcev1.DeviceRequestAllocationResult) *resourcev1.ResourceClaim {
+	return &resourcev1.ResourceClaim{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Status: resourcev1.ResourceClaimStatus{
+			Allocation: &resourcev1.AllocationResult{
+				Devices: resourcev1.DeviceAllocationResult{Results: results},
+			},
+		},
+	}
+}
+
+func newExactDeviceRequest(class string, count int64, mode resourcev1.DeviceAllocationMode, celExpr string) resourcev1.DeviceRequest {
+	req := resourcev1.DeviceRequest{
+		Name: "gpu",
+		Exactly: &resourcev1.ExactDeviceRequest{
+			DeviceClassName: class,
+			Count:           count,
+			AllocationMode:  mode,
+		},
+	}
+	if celExpr != "" {
+		req.Exactly.Selectors = []resourcev1.DeviceSelector{{CEL: &resourcev1.CELDeviceSelector{Expression: celExpr}}}
+	}
+	return req
+}
+
+func TestGetAllocatedGpuResourceClaims_PodWithoutResourceClaims(t *testing.T) {
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}, Spec: corev1.PodSpec{NodeName: testNode}}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_TwoAllocatedGpusOfSameModelSumCountAndKeepPerGpuMemory(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_MixedGpuModelsAcrossClaims(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1,
+		t4Device("gpu-0"),
+		gpuDevice("gpu-2", "gpu", "NVIDIA H100 80GB", "80Gi"),
+	)
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
+			},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
+		newAllocatedClaim("claim-2", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-2"}),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []GpuInventory{
+		{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)},
+		{Count: 1, Product: "NVIDIA-H100-80GB", MemoryBytes: ptr.To(gib80)},
+	}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_MissingMemoryOnOneDeviceClearsMemoryBytes(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		ptr.To(nodeSlice("slice-partial-mem", testNode, 1,
+			t4Device("gpu-0"),
+			gpuDevice("gpu-1", "gpu", "Tesla T4", ""),
+		)),
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2, Product: "Tesla-T4", MemoryBytes: nil}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_PartiallyAllocatedClaimsReturnsNil(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-2")},
+			},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1", resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"}),
+		&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-2", Namespace: "default"}},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_DuplicateClaimRefAndNonNvidiaDriverIgnored(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"), t4Device("gpu-1"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName: testNode,
+			ResourceClaims: []corev1.PodResourceClaim{
+				{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+				{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
+			},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		newAllocatedClaim("claim-1",
+			resourcev1.DeviceRequestAllocationResult{Driver: nvidiaGpuDeviceClassName, Pool: testNode, Device: "gpu-0"},
+			resourcev1.DeviceRequestAllocationResult{Driver: "other.driver", Pool: testNode, Device: "gpu-1"},
+		),
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 1, Product: "Tesla-T4", MemoryBytes: ptr.To(gib15)}}, got)
+}
+
+func TestGetAllocatedGpuResourceClaims_UnallocatedClaimReturnsNil(t *testing.T) {
+	t4Slice := nodeSlice("slice-1", testNode, 1, t4Device("gpu-0"))
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			NodeName:       testNode,
+			ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}},
+		},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&t4Slice,
+		&resourcev1.ResourceClaim{ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"}},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetAllocatedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetRequestedGpuResourceClaims_PodWithoutResourceClaims(t *testing.T) {
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"}}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Nil(t, got)
+}
+
+func TestGetRequestedGpuResourceClaims_PendingPodWithClaimAndNoProductSelector(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimName: ptr.To("claim-1")}}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaim{
+			ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimSpec{
+				Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{newExactDeviceRequest(nvidiaGpuDeviceClassName, 2, "", "")}},
+			},
+		},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 2}}, got)
+}
+
+func TestGetRequestedGpuResourceClaims_TemplateWithSingleQuotedCelProductSelector(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec:       corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{{Name: "c1", ResourceClaimTemplateName: ptr.To("tmpl-1")}}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaimTemplate{
+			ObjectMeta: metav1.ObjectMeta{Name: "tmpl-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimTemplateSpec{
+				Spec: resourcev1.ResourceClaimSpec{
+					Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
+						newExactDeviceRequest(nvidiaGpuDeviceClassName, 4, resourcev1.DeviceAllocationModeExactCount, "device.attributes['gpu.nvidia.com'].productName == 'NVIDIA H100 80GB HBM3'"),
+					}},
+				},
+			},
+		},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 4, Product: "NVIDIA-H100-80GB-HBM3"}}, got)
+}
+
+func TestGetRequestedGpuResourceClaims_DoubleQuotedCelSelectorAndSkippedRequests(t *testing.T) {
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "default"},
+		Spec: corev1.PodSpec{ResourceClaims: []corev1.PodResourceClaim{
+			{Name: "c1", ResourceClaimName: ptr.To("claim-1")},
+			{Name: "c2", ResourceClaimName: ptr.To("claim-1")},
+		}},
+	}
+	reader := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(
+		&resourcev1.ResourceClaim{
+			ObjectMeta: metav1.ObjectMeta{Name: "claim-1", Namespace: "default"},
+			Spec: resourcev1.ResourceClaimSpec{
+				Devices: resourcev1.DeviceClaim{Requests: []resourcev1.DeviceRequest{
+					newExactDeviceRequest(nvidiaGpuDeviceClassName, 1, "", `device.attributes["gpu.nvidia.com"].productName == "Tesla T4"`),
+					newExactDeviceRequest("other.driver", 3, "", ""),
+					newExactDeviceRequest(nvidiaGpuDeviceClassName, 2, resourcev1.DeviceAllocationModeAll, ""),
+					{Name: "fallback", FirstAvailable: []resourcev1.DeviceSubRequest{{Name: "sub"}}},
+				}},
+			},
+		},
+	).Build()
+
+	got, err := NewDRAParser(reader, nil).GetRequestedGpuResourceClaims(context.Background(), pod)
+	require.NoError(t, err)
+	require.Equal(t, []GpuInventory{{Count: 1, Product: "Tesla-T4"}}, got)
 }

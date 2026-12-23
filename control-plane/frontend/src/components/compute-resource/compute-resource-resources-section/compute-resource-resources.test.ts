@@ -90,6 +90,40 @@ describe("compute-resource-resources-section.vue", () => {
     expect(options()).toEqual(["any", "H100"]);
   });
 
+  test("validates an asset against all pools in its selected scope", async () => {
+    vi.spyOn(clusterService, "getNodepoolsMinimal").mockResolvedValue([
+      {
+        id: "1",
+        name: "small",
+        clusterId: "cluster",
+        gpuTypes: [{ type: "A100", totalDevices: 4, gpuMemoryBytes: 40e9 }],
+      },
+      {
+        id: "2",
+        name: "large",
+        clusterId: "cluster",
+        gpuTypes: [{ type: "H100", totalDevices: 4, gpuMemoryBytes: 80e9 }],
+      },
+    ]);
+    vi.spyOn(orgUnitService, "getProject").mockResolvedValue({
+      id: "project",
+      clusterId: "cluster",
+      resources: [{ nodePool: { id: "1" } }],
+    } as Project);
+    const resourcesModel = {
+      ...computeResourceCmp.props("resourcesModel"),
+      gpuRequestType: GpuRequestType.Memory,
+      gpuMemoryRequest: "60G",
+    };
+    await computeResourceCmp.setProps({ clusterId: "cluster", resourcesModel });
+    await flushPromises();
+    const request = computeResourceCmp.get(".gpu-memory-section .policy-quantity-input");
+    expect(request.get("input").attributes("max")).toBe("80");
+    await computeResourceCmp.setProps({ projectId: "project" });
+    await flushPromises();
+    expect(request.text()).toContain("Enter a value over 0, up to 40");
+  });
+
   test("component will emit the correct data when receiving new data from the shm-toggle component", async () => {
     const shmToggleCmp = computeResourceCmp.findComponent<DefineComponent>("[aid=shm-toggle]");
     shmToggleCmp.trigger("click");

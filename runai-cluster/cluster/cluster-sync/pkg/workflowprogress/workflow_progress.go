@@ -78,10 +78,34 @@ const (
 // action, such as "6:RESCHEDULE".
 const exitCodeParameter = "runai-exit-code"
 
+// The indexes of the fields of the wrapper's report, <code>:<action>[:<tasks>[:<cause>]].
+const (
+	exitFieldCode = iota
+	exitFieldAction
+	exitFieldTasks
+	exitFieldCause
+	// exitFields is the number of fields of the wrapper's report, so it stays last.
+	exitFields
+)
+
+// The causes that follow the group's tasks in the wrapper's report of a task that it rescheduled for its group.
+const (
+	causeStopped = "stopped"
+	causeTimeout = "timeout"
+)
+
 // msgRescheduled replaces Argo's message of an attempt that the wrapper rescheduled, which is the failure of Argo's
 // wait container on the missing dont-reschedule. The wrapper reschedules a command that a stop signal ended as well,
 // so the exit code is all that tells why.
 const msgRescheduled = "Rescheduled: the command exited with code %d."
+
+// The messages of an attempt that the wrapper rescheduled for its group, or before its command started.
+const (
+	msgStoppedForRestart              = "Stopped for the group's restart, when %s asked to be rescheduled."
+	msgStoppedForRestartOfStoppedTask = "Stopped for the group's restart, when %s was stopped."
+	msgSyncStartTimeout               = "Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: %s."
+	msgRescheduledBeforeCommand       = "Rescheduled before the command started."
+)
 
 // The messages of a task of a group with a leader other than the leader, which ended without its command ending on its
 // own.
@@ -312,7 +336,7 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		return
 	}
 	taskNode := b.nodes[taskNodeId]
-	exitCode, action, _ := taskExit(taskNode)
+	exit := taskExit(taskNode)
 	entry := ProgressEntry{
 		Path:       string(attemptPath.task(task)),
 		Type:       EntryTask,
@@ -320,28 +344,69 @@ func (b *progressBuilder) addTask(attemptPath progressPath, taskNodeId, template
 		ParentPath: string(attemptPath),
 		PodUID:     b.podUIDs[taskNodeId],
 		NodeName:   taskNode.HostNodeName,
-		ExitCode:   exitCode,
-		Action:     action,
+		ExitCode:   exit.exitCode,
+		Action:     exit.action,
 	}
 	b.add(taskNodeId, entry)
 }
 
-// taskExit returns the exit code of the task's command and its action, as the wrapper reports them, and whether it
-// reported them. A task without the wrapper's report, such as one whose wrapper was killed, gets its container's exit
-// code and an action derived from Argo's phase.
-func taskExit(node workflow.NodeStatus) (*int32, string, bool) {
+// taskExitReport is how a task exited: the exit code of its command, which is nil when the command didn't run, and its
+// action. A task that the wrapper rescheduled for its group also has the group's tasks that caused it, and the cause:
+// the task whose STOP stopped it, with causeStopped when that task got a stop signal, or the tasks that didn't answer at
+// the synchronized start's barrier, with causeTimeout.
+type taskExitReport struct {
+	exitCode *int32
+	action   string
+	tasks    []string
+	cause    string
+	// reported is whether the wrapper reported it.
+	reported bool
+}
+
+// taskExit returns how the task exited, as the wrapper reports it. A task without the wrapper's report, such as one
+// whose wrapper was killed, gets its container's exit code and an action derived from Argo's phase.
+func taskExit(node workflow.NodeStatus) taskExitReport {
 	if node.Outputs != nil {
 		for _, parameter := range node.Outputs.Parameters {
 			if parameter.Name != exitCodeParameter {
 				continue
 			}
-			code, action, found := strings.Cut(parameter.Value, ":")
-			if parsed, err := strconv.ParseInt(code, 10, 32); found && err == nil && action != "" {
-				return ptr.To(int32(parsed)), action, true
+			if exit, parsed := parseTaskExit(parameter.Value); parsed {
+				return exit
 			}
 		}
 	}
-	return exitCode(node), taskExitAction(node.Phase), false
+	return taskExitReport{
+		exitCode: exitCode(node),
+		action:   taskExitAction(node.Phase),
+	}
+}
+
+// parseTaskExit parses the wrapper's report, <code>:<action>[:<tasks>[:<cause>]], whose code is empty when the command
+// didn't run, and whose tasks are separated by commas. A pod created before an upgrade reports only the first two.
+func parseTaskExit(value string) (taskExitReport, bool) {
+	fields := strings.SplitN(value, ":", exitFields)
+	if len(fields) <= exitFieldAction || fields[exitFieldAction] == "" {
+		return taskExitReport{}, false
+	}
+	exit := taskExitReport{
+		action:   fields[exitFieldAction],
+		reported: true,
+	}
+	if fields[exitFieldCode] != "" {
+		code, err := strconv.ParseInt(fields[exitFieldCode], 10, 32)
+		if err != nil {
+			return taskExitReport{}, false
+		}
+		exit.exitCode = ptr.To(int32(code))
+	}
+	if len(fields) > exitFieldTasks && fields[exitFieldTasks] != "" {
+		exit.tasks = strings.Split(fields[exitFieldTasks], ",")
+	}
+	if len(fields) > exitFieldCause {
+		exit.cause = fields[exitFieldCause]
+	}
+	return exit, true
 }
 
 // add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
@@ -400,10 +465,11 @@ func podEndedAt(pod *corev1.Pod) metav1.Time {
 // setLeaderFollowerStatus sets the status of a task of a group with a leader other than the leader, which Argo runs as a
 // daemon. Argo ends a daemon as Succeeded only when it stops it, once the leader ended, and as Failed or Error when it
 // ends on its own, even when its command succeeded, or when its pod is deleted. Its status then comes from the action
-// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container. Without
-// the wrapper's report, Argo's message tells why the task ended.
+// that the wrapper reported. The wrapper retries the task itself, so its RESCHEDULE is only a stopped container, unless
+// the group's other tasks didn't answer at the synchronized start's barrier, which keeps its message. Without the
+// wrapper's report, Argo's message tells why the task ended.
 func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
-	_, _, reported := taskExit(node)
+	exit := taskExit(node)
 	switch {
 	case node.Phase == workflow.NodeSucceeded:
 		// The command didn't end on its own, and Argo records no exit code of a daemon that it stopped.
@@ -411,7 +477,7 @@ func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
 	case node.Phase != workflow.NodeFailed && node.Phase != workflow.NodeError:
 	case entry.Action == exitActionComplete:
 		entry.Status, entry.Message = progressCompleted, ""
-	case entry.Action == exitActionReschedule && reported:
+	case entry.Action == exitActionReschedule && exit.reported && len(exit.tasks) == 0:
 		entry.Message = msgPodDeleted
 	}
 }
@@ -420,11 +486,28 @@ func setLeaderFollowerStatus(entry *ProgressEntry, node workflow.NodeStatus) {
 // the attempt and the group of a single task are the pod's node too.
 func nodeMessage(node workflow.NodeStatus) string {
 	if node.Type == workflow.NodeTypePod {
-		if exitCode, action, reported := taskExit(node); reported && action == exitActionReschedule {
-			return fmt.Sprintf(msgRescheduled, *exitCode)
+		if exit := taskExit(node); exit.reported && exit.action == exitActionReschedule {
+			return rescheduledMessage(exit)
 		}
 	}
 	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
+}
+
+// rescheduledMessage tells why the wrapper rescheduled the task: for its group, by its command's exit code, or by a stop
+// signal before its command started.
+func rescheduledMessage(exit taskExitReport) string {
+	switch {
+	case len(exit.tasks) > 0 && exit.cause == causeTimeout:
+		return fmt.Sprintf(msgSyncStartTimeout, strings.Join(exit.tasks, ", "))
+	case len(exit.tasks) > 0 && exit.cause == causeStopped:
+		return fmt.Sprintf(msgStoppedForRestartOfStoppedTask, exit.tasks[0])
+	case len(exit.tasks) > 0 && exit.cause == "":
+		return fmt.Sprintf(msgStoppedForRestart, exit.tasks[0])
+	case exit.exitCode != nil:
+		return fmt.Sprintf(msgRescheduled, *exit.exitCode)
+	default:
+		return msgRescheduledBeforeCommand
+	}
 }
 
 func progressStatus(phase workflow.NodePhase) string {

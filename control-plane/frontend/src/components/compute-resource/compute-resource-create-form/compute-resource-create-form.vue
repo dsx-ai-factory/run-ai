@@ -7,6 +7,7 @@
   <compute-summary-layout
     class="compute-resource-create-form"
     asset
+    :asset-pools="isScopeSelected ? gpuPools : undefined"
     :spec="{ compute: computeModel.spec }"
     :cluster-id="parentClusterId || undefined"
     :project-id="scopeModel.projectId?.toString()"
@@ -48,6 +49,7 @@
             :extended-resources="computeModel.spec.extendedResources || []"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :support-gpu-limit="supportGpuLimit"
+            @inventory-pools="gpuPools = $event"
             @inventory-loading="gpuTypesLoading = $event"
             @update-resources-model="updateResourceSectionModel"
             @update-shm-request="updateShmRequest"
@@ -76,7 +78,7 @@
               color="primary"
               aid="form-create-compute-btn"
               @click="save"
-              :loading="validating || submitting || checkingGpuType"
+              :loading="validating || submitting || waitingForGpuInventory"
               :label="`${isEditMode ? 'save' : 'create'} compute resource`"
             />
           </div>
@@ -97,6 +99,7 @@ import { RunaiScopeSection } from "@/components/common/runai-scope-section";
 import { RunaiBtn } from "@/components/common/runai-btn";
 // Models
 import type { IResourcesSectionModel, IUIComputeResourceCreation } from "@/models/compute-resource.model";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { PermittedScopes } from "@/swagger-models/authorization-client";
 import {
   type ComputeCreationRequestSpec,
@@ -169,14 +172,22 @@ export default defineComponent({
       validating: false as boolean,
       recheckGpuType: false,
       gpuTypesLoading: false,
+      gpuPools: [] as NodepoolMinimal[],
     };
   },
   mounted() {
     this.computeForm = this.$refs.elComputeResourceForm as HTMLFormElement;
   },
   computed: {
-    checkingGpuType(): boolean {
-      return !this.isEditMode && this.gpuTypesLoading && !!this.computeModel.spec.gpuType;
+    memoryValidationInputs() {
+      const { gpuRequestType, gpuType, gpuDevicesRequest, gpuMemoryRequest } = this.computeModel.spec;
+      if (!gpuDevicesRequest || gpuRequestType !== GpuRequestType.Memory) return undefined;
+      return { scope: this.scopeModel, pools: this.gpuPools, gpuType, gpuDevicesRequest, gpuMemoryRequest };
+    },
+    waitingForGpuInventory(): boolean {
+      return (
+        this.gpuTypesLoading && (!!this.memoryValidationInputs || (!this.isEditMode && !!this.computeModel.spec.gpuType))
+      );
     },
     isTenantScope(): boolean {
       return this.scopeModel.scope === Scope.Tenant;
@@ -269,6 +280,10 @@ export default defineComponent({
       this.$emit("cancel");
     },
     async save(): Promise<void> {
+      // Enter and the submit button share this path. Wait for the current scope's child props first.
+      await this.$nextTick();
+      if (this.waitingForGpuInventory) return;
+      const memoryInputs = this.memoryValidationInputs;
       try {
         this.validating = true;
         this.displayFormHint = false;
@@ -277,7 +292,8 @@ export default defineComponent({
           this.showHint();
           return;
         }
-        if (this.checkingGpuType) return;
+        // Vue invalidates the cached inputs if the request or inventory changes during async validation.
+        if (this.waitingForGpuInventory || memoryInputs !== this.memoryValidationInputs) return;
         this.prepareModelForRequest();
         this.$emit("submit", this.computeModel);
       } catch (error) {

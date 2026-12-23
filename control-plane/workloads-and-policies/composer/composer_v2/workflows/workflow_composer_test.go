@@ -135,6 +135,16 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "leader",
 			expectedFname: "leader",
 		}),
+		Entry("a synchronized start of a group that restarts by its leader's retry, on the group's port, and of a single "+
+			"task, which has no other task to wait for", composerTest{
+			specFname:     "synchronized-start",
+			expectedFname: "synchronized-start",
+		}),
+		Entry("a group without a leader that restarts up to the sum of its tasks' retries, whose tasks stop each other, "+
+			"with the default port and timeout", composerTest{
+			specFname:     "group-stop",
+			expectedFname: "group-stop",
+		}),
 	)
 
 	DescribeTable("requires the GPU optimization setting", func(specFname string, required bool) {
@@ -237,9 +247,9 @@ var _ = Describe("workflow composer", func() {
 			"leader-of-single-task",
 			"group 'prepare': a group of a single task can't have a leader",
 		),
-		Entry("a synchronized start, which isn't supported yet",
-			"synchronized-start",
-			"group 'hil': synchronizedStart is not supported yet",
+		Entry("the host network in a group whose tasks stop each other on the group's port, which would be the node's",
+			"host-network-in-group-stop",
+			"group 'hil', task 'sim': hostNetwork is not supported yet in a group of several tasks without a leader whose tasks have a retry",
 		),
 		Entry("an Argo template tag in a user's string",
 			"argo-tag",
@@ -475,14 +485,6 @@ var _ = Describe("workflow composer", func() {
 		Entry("an exit code that both succeeds and retries",
 			"overlapping-exit-codes",
 			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
-		),
-		Entry("a retry of a task in a group of several tasks without a leader",
-			"retry-in-group",
-			"group 'hil', task 'robot': retry is not supported yet in a group of several tasks without a leader",
-		),
-		Entry("a retry of the leader of a group of several tasks",
-			"retry-of-leader",
-			"group 'hil', task 'robot': retry is not supported yet for the leader of a group of several tasks",
 		),
 	)
 })
