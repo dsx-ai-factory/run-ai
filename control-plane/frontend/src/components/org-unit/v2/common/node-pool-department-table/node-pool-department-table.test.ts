@@ -1007,7 +1007,7 @@ describe("scheduling department table", () => {
       expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(5);
       expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
       await wrapper.setProps({ nodePoolWizard: false });
-      expect(wrapper.text()).toContain("Expected guaranteed GPU allocation 1");
+      expect(wrapper.text()).not.toContain("Expected guaranteed GPU allocation");
       expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(false);
       expect(wrapper.find(".allocation-marker").exists()).toBe(false);
       expect(wrapper.find(".weight-marker").exists()).toBe(true);

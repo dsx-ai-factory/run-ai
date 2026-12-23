@@ -967,7 +967,7 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    if (hasQuota.value && !(props.nodePoolWizard && guaranteedMode.value))
+    if (hasQuota.value && !guaranteedMode.value)
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
