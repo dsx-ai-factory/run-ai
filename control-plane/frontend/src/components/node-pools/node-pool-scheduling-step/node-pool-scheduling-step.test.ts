@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import type { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
@@ -69,7 +70,7 @@ describe("temporarily restricted scheduling modes", () => {
     return () => flag.mockRestore();
   });
   it("defaults new pools to Guaranteed quota when other modes are disabled", () => {
-    expect(createNodePoolDraft("cluster").schedulingCapabilities?.quota).toBe(true);
+    expect(createNodePoolDraft("cluster").schedulingCapabilities).toEqual(GUARANTEED_QUOTA_CAPABILITIES);
   });
   it("limits the loading placeholders to the department rows and respects view access", async () => {
     const wrapper = render();
@@ -245,6 +246,21 @@ describe("temporarily restricted scheduling modes", () => {
   });
 });
 describe("scheduling step with all modes enabled", () => {
+  it("keeps a saved Guaranteed quota pool locked even for editors", async () => {
+    const wrapper = render({ ...pool, schedulingCapabilities: { ...GUARANTEED_QUOTA_CAPABILITIES, limits: true } });
+    try {
+      await wrapper.setProps({ canSavePool: true, canEditDepartments: true });
+      for (const mode of ["proportional", "ranked"]) {
+        const option = wrapper.get('[aid="mode-' + mode + '"]');
+        expect(option.attributes("disabled")).toBeDefined();
+        await option.trigger("click");
+        expect(wrapper.get('[aid="mode-guaranteed"]').attributes("aria-checked")).toBe("true");
+      }
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it.each(["canEditDepartments", "canViewDepartments"] as const)(
     "finishes a pending department request when %s is revoked",
     async (permission) => {
