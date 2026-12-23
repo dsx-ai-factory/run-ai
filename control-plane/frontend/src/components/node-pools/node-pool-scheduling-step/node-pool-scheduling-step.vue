@@ -227,7 +227,6 @@
 
 <script setup lang="ts">
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
-import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
 import {
@@ -365,17 +364,9 @@ const modePermissionTooltip = computed(() =>
       ? "You do not have permission to edit departments."
       : undefined,
 );
-const nonQuotaModesDisabled = computed(
-  () => !ENABLE_NON_QUOTA_SCHEDULING_MODES || props.pool.schedulingCapabilities?.quota === true,
-);
+const nonQuotaModesDisabled = computed(() => props.pool.schedulingCapabilities?.quota === true);
 const nonQuotaModeTooltip = computed(
-  () =>
-    modePermissionTooltip.value ??
-    (props.pool.schedulingCapabilities?.quota
-      ? NODE_POOL_IMMUTABLE_TOOLTIP
-      : !ENABLE_NON_QUOTA_SCHEDULING_MODES
-        ? "Only Guaranteed quota is currently available."
-        : undefined),
+  () => modePermissionTooltip.value ?? (nonQuotaModesDisabled.value ? NODE_POOL_IMMUTABLE_TOOLTIP : undefined),
 );
 const options = computed(() => [
   {
@@ -530,11 +521,6 @@ const saver = useNodePoolSchedulingSave(() => props.pool);
 function usesWeightsWithoutQuota(capabilities?: SchedulingCapabilitiesNullable): boolean {
   return capabilities?.adjustableWeights === true && capabilities.quota === false;
 }
-const modeRestricted = computed(
-  () =>
-    !ENABLE_NON_QUOTA_SCHEDULING_MODES &&
-    (draft.value.mode === ESchedulingMode.Proportional || draft.value.mode === ESchedulingMode.Ranked),
-);
 const validationError = computed(() => {
   try {
     buildSchedulingSave(props.pool, draft.value);
@@ -562,7 +548,6 @@ const validationError = computed(() => {
     return error instanceof Error ? error.message : ErrorAlert.failedToValidateMessage("scheduling settings");
   }
 });
-const canSaveDraft = computed(() => !modeRestricted.value && !validationError.value);
 watch(
   draft,
   () => {
@@ -586,7 +571,7 @@ const saveDisabled = computed(
     props.loading ||
     departmentsReadOnly.value ||
     editedRowsPending.value ||
-    !canSaveDraft.value,
+    !!validationError.value,
 );
 const {
   dialogOpen,
@@ -596,7 +581,7 @@ const {
   cancelChanges,
 } = useNodePoolStepGuard("scheduling", {
   isDirty: () => hasChanges.value,
-  validate: () => !hasChanges.value || canSaveDraft.value,
+  validate: () => !hasChanges.value || !validationError.value,
   save: async () => {
     if (saveDisabled.value) {
       await notifySaveBlocked();
