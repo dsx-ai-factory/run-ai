@@ -500,11 +500,75 @@ func TestCalcPodGpuResourcesExtendedResourceClaimDoesNotAddNodeLabelMemory(t *te
 	require.Equal(t, draTestMemoryOfTwoGpusMb, podMetrics.GpuMemory)
 }
 
+func TestCalcPodGpuResourcesExtendedResourceClaimAddsNonDRASpecGpuMemory(t *testing.T) {
+	// Two NVIDIA GPUs come from the extended resource claim and one AMD GPU comes from the device plugin:
+	// only the non-DRA GPU adds node-label memory, without double-counting the NVIDIA claim GPUs.
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject(draTestNodeGpuMemoryMiB)).Build()
+	resolver := &stubAllocatedResolver{allocated: []dra.GpuInventory{
+		{Count: 2, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+	}}
+	pod := draTestExtendedResourcePod("2")
+	amdQty := resource.MustParse("1")
+	pod.Spec.Containers[0].Resources.Requests[amdGpuResourceName] = amdQty
+	pod.Spec.Containers[0].Resources.Limits[amdGpuResourceName] = amdQty
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(3), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfThreeGpusMb, podMetrics.GpuMemory)
+}
+
 func TestCalcPodGpuResourcesExtendedResourceClaimWithoutMemoryFallsBackToNodeLabel(t *testing.T) {
 	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject(draTestNodeGpuMemoryMiB)).Build()
 	resolver := &stubAllocatedResolver{allocated: []dra.GpuInventory{{Count: 1, Product: "NVIDIA-A10G"}}}
 
 	podMetrics, err := calcDraTestMetrics(t, draTestExtendedResourcePod("1"), kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(1), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfOneGpuMb, podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimWithoutSpecGpuReportsZero(t *testing.T) {
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := &stubAllocatedResolver{allocated: []dra.GpuInventory{
+		{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+	}}
+	pod := draTestPod(v1.PodRunning, receivedTypeRegular)
+	pod.Status.ExtendedResourceClaimStatus = &v1.PodExtendedResourceClaimStatus{ResourceClaimName: "extended-resources-claim"}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Zero(t, podMetrics.GPUs)
+	require.Zero(t, podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimWithRealParserReportsOneGpuAndSliceMemory(t *testing.T) {
+	nodeName := draTestNode
+	allocated := &resourcev1.ResourceClaim{
+		ObjectMeta: metav1.ObjectMeta{Name: "extended-resources-claim", Namespace: draTestNamespace},
+		Spec:       draTestClaimSpec(draTestGpuDeviceClass, 1),
+		Status: resourcev1.ResourceClaimStatus{Allocation: &resourcev1.AllocationResult{
+			Devices: resourcev1.DeviceAllocationResult{Results: []resourcev1.DeviceRequestAllocationResult{
+				{Request: "gpu", Driver: draTestGpuDeviceClass, Pool: draTestNode, Device: "gpu-0"},
+			}},
+		}},
+	}
+	slice := &resourcev1.ResourceSlice{
+		ObjectMeta: metav1.ObjectMeta{Name: "slice"},
+		Spec: resourcev1.ResourceSliceSpec{
+			Driver:   draTestGpuDeviceClass,
+			Pool:     resourcev1.ResourcePool{Name: draTestNode, Generation: 1, ResourceSliceCount: 1},
+			NodeName: &nodeName,
+			Devices:  []resourcev1.Device{draTestAllocatedGpu("gpu-0")},
+		},
+	}
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject(""), allocated, slice).Build()
+	parser := dra.NewDRAParser(kubeClient, kubefake.NewClientset())
+
+	podMetrics, err := calcDraTestMetrics(t, draTestExtendedResourcePod("1"), kubeClient, parser)
 
 	require.NoError(t, err)
 	require.Equal(t, float64(1), podMetrics.GPUs)
