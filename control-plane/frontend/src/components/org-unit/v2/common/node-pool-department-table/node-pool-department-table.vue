@@ -54,9 +54,18 @@
           :disable="readonly"
           @click="emit('new-org-unit')"
       /></template>
-      <template #selected-rows-actions
-        ><runai-action-button btn-action="moveToRank" :aid="`move-${entityName}s`" @click="showMove = true"
-      /></template>
+      <template #selected-rows-actions>
+        <runai-action-button
+          btn-action="moveToRank"
+          :aid="`move-${entityName}s`"
+          :disable="moveUnsupported"
+          @click="showMove = true"
+        >
+          <q-tooltip v-if="moveUnsupported">
+            This action is supported for clusters version {{ MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK }} or higher.
+          </q-tooltip>
+        </runai-action-button>
+      </template>
       <template #right-actions>
         <q-btn
           v-if="showToolbarActions"
@@ -439,6 +448,9 @@ import {
 import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
+import { MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK } from "@/common/version.constant";
+import { useClusterStore } from "@/stores/cluster.store";
+import { isNewerVersion } from "@/utils/version.util";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import SchedulingResultHover from "./scheduling-result-hover.vue";
@@ -591,6 +603,13 @@ const baseline = computed(() => {
 const selected = ref(new Set<string>());
 const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
+const clusterStore = useClusterStore();
+const moveUnsupported = computed(() => {
+  const clusterId = (props.baselineRows ?? props.rows)[0]?.clusterId;
+  if (props.nodePoolWizard || !clusterId) return false;
+  const version = clusterStore.getClusterVersion(clusterId);
+  return !!version && !isNewerVersion(version, MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK);
+});
 // A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
 // the table shows weights only.
 const gpuFields = computed<IGpuSchedulingFields>(() => {

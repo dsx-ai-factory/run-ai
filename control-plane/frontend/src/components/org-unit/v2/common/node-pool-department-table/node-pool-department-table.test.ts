@@ -6,6 +6,7 @@ import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { useClusterStore } from "@/stores/cluster.store";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
@@ -132,6 +133,16 @@ function renderSimulation(capacity?: number, attachTo?: HTMLElement) {
     },
   });
 }
+
+it.each(["2.19.0", "2.20.0"])("checks the cluster version %s for Move to Rank", async (version) => {
+  const wrapper = renderSimulation();
+  onTestFinished(() => wrapper.unmount());
+  vi.mocked(useClusterStore().getClusterVersion).mockReturnValue(version);
+  await wrapper.setProps({ readonly: false, ranks: ["MediumLow"], draft: { ...draft, mode: ESchedulingMode.Ranked } });
+  wrapper.getComponent(QCheckbox).vm.$emit("update:modelValue", true);
+  await nextTick();
+  expect(wrapper.get<HTMLButtonElement>('[aid="move-departments"]').element.disabled).toBe(version === "2.19.0");
+});
 
 it("keeps department search available without a hover tooltip in the node pool wizard", async () => {
   const wrapper = renderSimulation(16);
