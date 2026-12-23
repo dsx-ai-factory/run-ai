@@ -243,21 +243,40 @@ export class WorkflowUtils {
 
     buildPeerHttpScript(selfName: string, port: number, peers: Array<[string, number]>): string {
         return [
-            'import os, threading, time, urllib.request, http.server, socketserver',
+            'import os, socket, threading, time, urllib.request, http.server, socketserver',
             'os.makedirs("/tmp/www", exist_ok=True); os.chdir("/tmp/www")',
             `open("id", "w").write("${selfName}")`,
+            'hits = 0; lock = threading.Lock()',
             'class H(http.server.SimpleHTTPRequestHandler):',
+            '    def do_GET(self):',
+            '        global hits',
+            '        with lock: hits += 1',
+            '        super().do_GET()',
             '    def log_message(self, *a): pass',
-            `threading.Thread(target=lambda: socketserver.TCPServer(("0.0.0.0", ${port}), H).serve_forever(), daemon=True).start()`,
-            `for p_env, p_port in ${JSON.stringify(peers)}:`,
+            'try:',
+            '    class S6(socketserver.ThreadingMixIn, http.server.HTTPServer):',
+            '        address_family = socket.AF_INET6',
+            '        def server_bind(self):',
+            '            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)',
+            '            super().server_bind()',
+            `    srv = S6(("::", ${port}), H)`,
+            'except OSError:',
+            '    class S4(socketserver.ThreadingMixIn, http.server.HTTPServer): pass',
+            `    srv = S4(("0.0.0.0", ${port}), H)`,
+            'threading.Thread(target=srv.serve_forever, daemon=True).start()',
+            `peers = ${JSON.stringify(peers)}`,
+            'for p_env, p_port in peers:',
             '    host = os.environ[p_env]',
+            '    if ":" in host and not host.startswith("["): host = f"[{host}]"',
             '    for _ in range(60):',
             '        try:',
             '            urllib.request.urlopen(f"http://{host}:{p_port}/id", timeout=2).read()',
             '            break',
             '        except Exception: time.sleep(1)',
             '    else: raise RuntimeError(f"Failed to reach {p_env}")',
-            'time.sleep(3)'
+            'for _ in range(30):',
+            '    if hits >= len(peers): break',
+            '    time.sleep(1)'
         ].join('\n');
     }
 

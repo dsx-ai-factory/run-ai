@@ -422,7 +422,18 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     wfId = track(wfFail.workloadId);
                 });
 
-                await test.step('Verify worker-b completes before group reports Failed', async () => {
+                await test.step('Verify group waits for worker-b while worker-a fails early', async () => {
+                    await workflowUtils.waitForWorkflowProgress(
+                        wfId,
+                        (list) =>
+                            list.find((e) => e.path === 'g1(1).worker-a')?.status ===
+                            WorkflowProgressEntryStatus.Failed,
+                        'Wait for worker-a to fail while worker-b is still running in /progress',
+                        90
+                    );
+                    const { body: midWf } = await workflowUtils.getWorkflow(wfId);
+                    expect(midWf.actualPhase).not.toBe(Phase.Failed);
+
                     await workflowUtils.waitForWorkflowPhase(wfId, [Phase.Failed], PHASE_TIMEOUT_SEC);
                     const entries = await workflowUtils.waitForWorkflowProgress(
                         wfId,

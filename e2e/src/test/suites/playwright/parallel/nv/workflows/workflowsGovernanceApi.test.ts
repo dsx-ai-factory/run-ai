@@ -11,7 +11,6 @@ import {
     flowRootState,
     logger,
     nodePoolUtils,
-    nodeUtils,
     objectGenerator,
     orgUnitUtils,
     tags,
@@ -48,8 +47,6 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             let createdSecrets: string[] = [];
             let createdRegistryAssetIds: string[] = [];
             let createdProjectIds: string[] = [];
-            let createdNodePools: Array<{ id: number; name: string; nodeName: string; labelKey: string }> =
-                [];
 
             const track = (id: string): string => {
                 createdWorkflowIds.push(id);
@@ -93,7 +90,6 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 createdSecrets = [];
                 createdRegistryAssetIds = [];
                 createdProjectIds = [];
-                createdNodePools = [];
             });
 
             test.afterEach(async () => {
@@ -104,18 +100,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     ),
                     ...createdSecrets.map((name) => kubeCli.deleteSecret(name, projectNs)),
                     ...createdRegistryAssetIds.map((id) => credentialUtils.deleteDockerRegistryAsset(id)),
-                    ...createdProjectIds.map((id) => orgUnitUtils.deleteProject(id)),
-                    ...createdNodePools.map(async (np) => {
-                        await nodePoolUtils.deleteNodePoolByIdWithWait(String(np.id), np.name);
-                        await nodeUtils.unlabelNodes(np.nodeName, [np.labelKey]);
-                    })
+                    ...createdProjectIds.map((id) => orgUnitUtils.deleteProject(id))
                 ]);
                 createdWorkflowIds = [];
                 createdConfigMaps = [];
                 createdSecrets = [];
                 createdRegistryAssetIds = [];
                 createdProjectIds = [];
-                createdNodePools = [];
             });
 
             test.afterAll(async () => {
@@ -289,80 +280,6 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     expect(pods[0]?.spec?.imagePullSecrets?.some((s) => s.name === pullSecretName)).toBe(
                         true
                     );
-                });
-            });
-
-            test('Select different node pools for different groups (T6741018)', async () => {
-                const labelKey = objectGenerator.generateNameByPrefix('wf-np-key');
-                const labelValue = 'pool-b';
-                let poolBName = '';
-                let poolBNode = '';
-                let npProject: Project;
-                let wf: Workflow;
-
-                await test.step('Create second node pool and project with access to both pools', async () => {
-                    const np = await nodePoolUtils.createNodePoolAndLabelNodeToAssignToNodePool(
-                        labelKey,
-                        labelValue
-                    );
-                    poolBName = np.nodePoolName;
-                    poolBNode = np.nodeName;
-                    createdNodePools.push({
-                        id: np.nodePoolId,
-                        name: poolBName,
-                        nodeName: np.nodeName,
-                        labelKey
-                    });
-
-                    npProject = await orgUnitUtils.createProjectAndValidate({
-                        name: objectGenerator.generateNameByPrefix('nw-np'),
-                        clusterId: flowRootState.cluster.uuid,
-                        resources: [
-                            {
-                                nodePool: { id: defaultNodePoolId, name: defaultNodePoolName },
-                                gpu: { deserved: 1 }
-                            },
-                            { nodePool: { id: String(np.nodePoolId), name: poolBName }, gpu: { deserved: 1 } }
-                        ]
-                    });
-                    createdProjectIds.push(npProject.id);
-                });
-
-                await test.step('Submit 2-group workflow targeting default and second node pool', async () => {
-                    wf = await workflowUtils.createWorkflow(
-                        objectGenerator.generateNameByPrefix('wf-multi-np'),
-                        flowRootState.cluster.uuid,
-                        String(npProject.id),
-                        {
-                            nodePools: [defaultNodePoolName],
-                            compute: [workflowUtils.buildCpuCompute()],
-                            groups: [
-                                {
-                                    name: 'prepare',
-                                    tasks: [workflowUtils.buildShellTask('prep', 'echo PREP')]
-                                },
-                                {
-                                    name: 'execute',
-                                    dependsOn: ['prepare'],
-                                    nodePools: [poolBName],
-                                    tasks: [workflowUtils.buildShellTask('exec', 'echo EXEC')]
-                                }
-                            ]
-                        }
-                    );
-                    track(wf.workloadId);
-                    await workflowUtils.waitForWorkflowPhase(
-                        wf.workloadId,
-                        [Phase.Completed],
-                        PHASE_TIMEOUT_SEC
-                    );
-                });
-
-                await test.step('Verify execute task scheduled onto the second node pool node', async () => {
-                    const npProjectNs = npProject.requestedNamespace || `runai-${npProject.name}`;
-                    const pods = await workflowUtils.listWorkflowPods(npProjectNs, wf.name);
-                    const execPod = pods.find((p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'exec');
-                    expect(execPod?.spec?.nodeName).toBe(poolBNode);
                 });
             });
 

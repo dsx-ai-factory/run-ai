@@ -190,6 +190,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
             test('Read a multi-page progress response without losing entries (T6741020)', async () => {
                 await test.step('Fetch /progress with limit=3 and verify union matches limit=200', async () => {
+                    const { body: firstPage } = await workflowUtils.getWorkflowProgress(
+                        sharedFourStageWf.workloadId,
+                        0,
+                        3
+                    );
+                    expect(firstPage.next).toBeDefined();
+
                     const { body: full } = await workflowUtils.getWorkflowProgress(
                         sharedFourStageWf.workloadId,
                         0,
@@ -209,12 +216,14 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         ['type==Workflow', `projectId==${project.id}`],
                         sharedRetryWf.name
                     );
+                    expect(wfList.every((w) => w.type === 'Workflow')).toBe(true);
                     expect(wfList.some((w) => w.id === sharedRetryWf.workloadId)).toBe(true);
 
                     const taskList = await workflowUtils.listWorkloads(
                         ['type==Task', `projectId==${project.id}`],
                         sharedRetryWf.name
                     );
+                    expect(taskList.every((w) => w.type === 'Task')).toBe(true);
                     expect(taskList.length).toBeGreaterThanOrEqual(2);
                 });
             });
