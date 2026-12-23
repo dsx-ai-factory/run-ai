@@ -140,7 +140,7 @@ func NewGPUClusterNodeLabelsReader(dcgmExporterDraLabel string) *GPUClusterNodeL
 	return &GPUClusterNodeLabelsReader{
 		components: map[string]nvidiaComponentSpec{
 			nvidiaComponentContainerToolkit: {
-				podSelectors: appLabelSelectors("nvidia-dra-driver-kubelet-plugin", "nvidia-dra-driver", "nvidia-dra-driver-gpu"),
+				podSelectors: appLabelSelectors("nvidia-dra-driver-kubelet-plugin"),
 				podName:      "nvidia-dra-driver-kubelet-plugin",
 			},
 			nvidiaComponentDcgmExporter: {

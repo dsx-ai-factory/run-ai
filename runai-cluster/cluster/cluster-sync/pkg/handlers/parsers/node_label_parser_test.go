@@ -151,10 +151,11 @@ func TestPodSelectorsGPUClusterMode(t *testing.T) {
 
 	t.Run("dra driver kubelet plugin", func(t *testing.T) {
 		selectors := reader.PodSelectors(node, toolkit)
-		require.Len(t, selectors, 6, "3 app values x 2 label keys")
+		require.Len(t, selectors, 2, "1 app value x 2 label keys")
 		require.True(t, hasSelector(selectors, "app", "nvidia-dra-driver-kubelet-plugin"))
-		require.True(t, hasSelector(selectors, "app.kubernetes.io/name", "nvidia-dra-driver"))
-		require.True(t, hasSelector(selectors, "app.kubernetes.io/name", "nvidia-dra-driver-gpu"))
+		require.True(t, hasSelector(selectors, "app.kubernetes.io/name", "nvidia-dra-driver-kubelet-plugin"))
+		require.False(t, hasSelector(selectors, "app.kubernetes.io/name", "nvidia-dra-driver"))
+		require.False(t, hasSelector(selectors, "app.kubernetes.io/name", "nvidia-dra-driver-gpu"))
 		require.False(t, hasSelector(selectors, "app", "nvidia-container-toolkit"))
 	})
 

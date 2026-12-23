@@ -853,13 +853,31 @@ var _ = Describe("Parsers", Ordered, func() {
 			Entry("kubelet plugin app label",
 				map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"},
 				map[string]string{"app": "nvidia-dcgm-exporter-dra"}),
-			Entry("kubelet plugin name label nvidia-dra-driver",
-				map[string]string{"app.kubernetes.io/name": "nvidia-dra-driver"},
+			Entry("kubelet plugin name label",
+				map[string]string{"app.kubernetes.io/name": "nvidia-dra-driver-kubelet-plugin"},
 				map[string]string{"app": "dcgm-exporter-dra"}),
-			Entry("kubelet plugin name label nvidia-dra-driver-gpu",
-				map[string]string{"app.kubernetes.io/name": "nvidia-dra-driver-gpu"},
+			Entry("exporter name label",
+				map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"},
 				map[string]string{"app.kubernetes.io/name": "nvidia-dcgm-exporter-dra"}),
 		)
+
+		It("Parse Node To Update Info Request - GPUCluster mode - DRA controller pod does not satisfy kubelet plugin check", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.dcgm-exporter-dra"] = "true"
+
+			parsedNodeInfo := parseWithPods(
+				draPod("dra-controller", map[string]string{"app": "nvidia-dra-driver-controller", "app.kubernetes.io/name": "nvidia-dra-driver"}),
+			)
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaContainerToolkit,
+					Reason:  parsers.MissingNvidiaContainerToolkit,
+					Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+				},
+			))
+		})
 
 		It("Parse Node To Update Info Request - GPUCluster mode - exporter deploy label is enough, kubelet plugin pod is still required", func() {
 			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
