@@ -12,23 +12,24 @@ import (
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/httputils"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 )
-
-type WorkflowCreationRequest struct {
-	Name                 string          `json:"name"`
-	ProjectID            string          `json:"projectId"`
-	ClusterID            string          `json:"clusterId"`
-	UseGivenNameAsPrefix bool            `json:"useGivenNameAsPrefix"`
-	Spec                 json.RawMessage `json:"spec"`
-}
 
 type WorkflowSubmission struct {
 	Name       string `json:"name"`
 	WorkloadID string `json:"workloadId"`
 }
 
-func (bsc *BackendWorkloadServiceClient) CreateWorkflow(ctx context.Context, request WorkflowCreationRequest) (*WorkflowSubmission, error) {
-	body, err := json.Marshal(request)
+func (bsc *BackendWorkloadServiceClient) CreateWorkflow(ctx context.Context, name, projectID, clusterID string, spec json.RawMessage) (*WorkflowSubmission, error) {
+	request := openapi.NewWorkflowCreationRequest(name, projectID, clusterID)
+	request.SetUseGivenNameAsPrefix(false)
+	fields, err := request.ToMap()
+	if err != nil {
+		return nil, fmt.Errorf("encode workflow request: %w", err)
+	}
+
+	fields["spec"] = spec
+	body, err := json.Marshal(fields)
 	if err != nil {
 		return nil, fmt.Errorf("encode workflow request: %w", err)
 	}

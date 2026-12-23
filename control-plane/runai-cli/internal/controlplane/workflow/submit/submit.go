@@ -40,11 +40,5 @@ func Submit(instance *config.Instance, workflowName, projectName, manifestPath s
 	if err != nil {
 		return nil, err
 	}
-	return workloadsClient.CreateWorkflow(txn.GetCtx(), client.WorkflowCreationRequest{
-		Name:                 workflowName,
-		ProjectID:            projectID,
-		ClusterID:            clusterID,
-		UseGivenNameAsPrefix: false,
-		Spec:                 workflowSpec,
-	})
+	return workloadsClient.CreateWorkflow(txn.GetCtx(), workflowName, projectID, clusterID, workflowSpec)
 }
