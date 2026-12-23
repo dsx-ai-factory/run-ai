@@ -19033,7 +19033,7 @@ THE SOFTWARE.
 Copyright Naoya Inada <naoina@kuune.org> - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/go-openapi/runtime/middleware/denco v0.35.0
+  github.com/go-openapi/runtime/middleware/denco v0.35.1
 
 Copyright (c) 2014 Naoya Inada <naoina@kuune.org>
 
@@ -19847,13 +19847,13 @@ Components:
   github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.40.0
+  github.com/onsi/ginkgo/v2 v2.40.1
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.47.2
+  github.com/onsi/gomega v1.47.3
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -22986,7 +22986,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261218192819-6a30ce59cd3e
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261222144206-8d5b9cda9fb9
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -23917,10 +23917,10 @@ Components:
   github.com/go-openapi/jsonreference v1.0.3
   github.com/go-openapi/jsonreference v1.0.4
   github.com/go-openapi/loads v0.27.0
-  github.com/go-openapi/runtime v0.35.0
-  github.com/go-openapi/runtime/server-middleware v0.35.0
+  github.com/go-openapi/runtime v0.35.1
+  github.com/go-openapi/runtime/server-middleware v0.35.1
   github.com/go-openapi/spec v1.0.4
-  github.com/go-openapi/strfmt v0.28.1
+  github.com/go-openapi/strfmt v0.28.2
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
@@ -33103,7 +33103,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/runtime
 Components:
-  github.com/go-openapi/runtime v0.35.0
+  github.com/go-openapi/runtime v0.35.1
 
 Copyright 2015-2025 go-swagger maintainers
 
