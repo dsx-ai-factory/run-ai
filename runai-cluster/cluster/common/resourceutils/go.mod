@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
-	github.com/kai-scheduler/api v0.4.0-rc1
+	github.com/kai-scheduler/api v0.4.0
 	github.com/rs/zerolog v1.31.0
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.27.1

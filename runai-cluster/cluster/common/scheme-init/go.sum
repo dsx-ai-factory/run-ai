@@ -108,8 +108,8 @@ github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnrnM=
 github.com/json-iterator/go v1.1.12/go.mod h1:e30LSqwooZae/UwlEbR2852Gd8hjQvJoHmT4TnhNGBo=
-github.com/kai-scheduler/api v0.4.0-rc1 h1:IRzBKUZsEIk7h7JsbPbpmgjdrn/A/Q/8couSDs/xlqA=
-github.com/kai-scheduler/api v0.4.0-rc1/go.mod h1:qkCfsYSXkpKyL2MktCk1OOf+VFnr7X0dJzk5OlEmLCA=
+github.com/kai-scheduler/api v0.4.0 h1:OaFUG8nojwRi8b0+yM9mbcX0A9NvgecAQ0zK8H9shlA=
+github.com/kai-scheduler/api v0.4.0/go.mod h1:qkCfsYSXkpKyL2MktCk1OOf+VFnr7X0dJzk5OlEmLCA=
 github.com/kai-scheduler/kai-resource-management-api v0.1.10 h1:O2ipMWO//Op1qNZ/KQAxG5daSX9ypmeCwnbO4rUBV4s=
 github.com/kai-scheduler/kai-resource-management-api v0.1.10/go.mod h1:LSKiJLk2HRN4W+q1Ajaol6Fqn/RtPrK8PctgLv4W7Dc=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=

@@ -6,7 +6,7 @@ require (
 	github.com/cert-manager/cert-manager v1.20.3
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1 v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk v0.0.0-00010101000000-000000000000
-	github.com/kai-scheduler/api v0.4.0-rc1
+	github.com/kai-scheduler/api v0.4.0
 	github.com/kai-scheduler/kai-resource-management-api v0.1.10
 	github.com/openshift/api v0.0.0-20260605005319-1194f4c62539
 	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.88.0

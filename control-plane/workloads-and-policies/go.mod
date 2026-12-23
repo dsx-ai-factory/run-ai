@@ -35,7 +35,7 @@ require (
 	github.com/ghodss/yaml v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/itchyny/gojq v0.12.19
-	github.com/kai-scheduler/api v0.4.0-rc1
+	github.com/kai-scheduler/api v0.4.0
 	github.com/kubeflow/training-operator v1.9.3
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee
 	github.com/onsi/ginkgo/v2 v2.33.0

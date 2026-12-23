@@ -26,7 +26,7 @@ require (
 	github.com/go-logr/zerologr v1.2.3
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-multierror v1.1.1
-	github.com/kai-scheduler/api v0.4.0-rc1
+	github.com/kai-scheduler/api v0.4.0
 	github.com/kai-scheduler/kai-resource-management-api v0.1.10
 	github.com/kubeflow/mpi-operator v0.6.0
 	github.com/kubeflow/training-operator v1.9.3

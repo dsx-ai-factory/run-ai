@@ -7,7 +7,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20240218110754-50eb0f24b960
 	github.com/hashicorp/go-multierror v1.1.1
-	github.com/kai-scheduler/api v0.4.0-rc1
+	github.com/kai-scheduler/api v0.4.0
 	github.com/kai-scheduler/kai-resource-management-api v0.1.10
 	github.com/rs/zerolog v1.32.0
 	k8s.io/api v0.36.2

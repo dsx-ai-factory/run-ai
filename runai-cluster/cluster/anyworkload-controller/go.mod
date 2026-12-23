@@ -49,7 +49,7 @@ require (
 	github.com/itchyny/gojq v0.12.19 // indirect
 	github.com/itchyny/timefmt-go v0.1.8 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
-	github.com/kai-scheduler/api v0.4.0-rc1 // indirect
+	github.com/kai-scheduler/api v0.4.0 // indirect
 	github.com/kai-scheduler/kai-resource-management-api v0.1.10 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.15 // indirect
