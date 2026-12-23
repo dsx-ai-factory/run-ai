@@ -1023,41 +1023,4 @@ onMounted(async () => {
 });
 </script>
 
-<style scoped lang="scss">
-.department-edit-form-v3 {
-  padding: 0 var(--space-l) var(--space-xl);
-
-  // The design's collapsed layout puts the stepper at the screen edge, with 4px on the right (no token for 4px).
-  &--compact {
-    padding-inline: 0 4px;
-  }
-}
-
-.node-pool-step {
-  background: var(--bg-primary-default);
-  box-shadow: var(--shadow-s);
-
-  :deep(.runai-expansion-item.q-expansion-item--popup) {
-    padding: 0;
-
-    > .q-expansion-item__container {
-      border: 0;
-      box-shadow: none;
-    }
-
-    .runai-expansion-header {
-      height: 47px;
-      min-height: 47px;
-      padding: 0 var(--space-m);
-    }
-  }
-}
-
-:deep(.wizard-content-footer) .org-unit-form-footer {
-  padding-top: 30px;
-}
-
-.step-placeholder {
-  min-height: 480px;
-}
-</style>
+<style scoped lang="scss" src="../../common/org-unit-edit-form-v3.scss"></style>

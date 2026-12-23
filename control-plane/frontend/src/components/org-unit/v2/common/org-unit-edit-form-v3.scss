@@ -1,0 +1,46 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.department-edit-form-v3,
+.project-edit-form-v3 {
+  padding: 0 var(--space-l) var(--space-xl);
+
+  // The design's collapsed layout puts the stepper at the screen edge, with 4px on the right (no token for 4px).
+  &--compact {
+    padding-inline: 0 4px;
+  }
+}
+
+.runai-expansion-item.prevent-top-padding.q-expansion-item--popup:last-child {
+  padding-bottom: 0;
+}
+
+.node-pool-step {
+  background: var(--bg-primary-default);
+  box-shadow: var(--shadow-s);
+
+  :deep(.runai-expansion-item.q-expansion-item--popup) {
+    padding: 0;
+
+    > .q-expansion-item__container {
+      border: 0;
+      box-shadow: none;
+    }
+
+    .runai-expansion-header {
+      height: 47px;
+      min-height: 47px;
+      padding: 0 var(--space-m);
+    }
+  }
+}
+
+:deep(.wizard-content-footer) .org-unit-form-footer {
+  padding-top: 30px;
+}
+
+.step-placeholder {
+  min-height: 480px;
+}
