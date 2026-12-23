@@ -55517,8 +55517,9 @@ components:
       pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
     SynchronizedStartTimeout:
+      default: 600
       description: "How long, in seconds, each task waits for the group's other tasks.\
-        \ (mandatory when enabled)"
+        \ The default is 600."
       example: 600
       format: int32
       minimum: 1
@@ -55541,8 +55542,9 @@ components:
           nullable: true
           type: boolean
         timeoutSeconds:
+          default: 600
           description: "How long, in seconds, each task waits for the group's other\
-            \ tasks. (mandatory when enabled)"
+            \ tasks. The default is 600."
           example: 600
           format: int32
           minimum: 1
@@ -55635,7 +55637,8 @@ components:
         \ with one of `onExitCodes`. The task of a group with a single task is also\
         \ retried when it's preempted, and after an infrastructure error such as a\
         \ lost node. 0 means that the task isn't retried, and fails on its first failure\
-        \ or preemption."
+        \ or preemption. In a group of several tasks without a leader, the group restarts\
+        \ up to the sum of its tasks' limits, whichever task asks to be retried."
       example: 3
       format: int32
       minimum: 0
@@ -55685,7 +55688,9 @@ components:
       description: "When and how many times the task is retried. The task of a group\
         \ with a single task is retried as a new attempt, in a new pod. In a group\
         \ with a leader, each task other than the leader is retried in its own container,\
-        \ which runs the task's command again."
+        \ which runs the task's command again, and a retry of the leader restarts\
+        \ the whole group, in new pods. In a group of several tasks without a leader,\
+        \ a retry of any task restarts the whole group, in new pods."
       example:
         onExitCodes:
         - from: 5
@@ -55706,7 +55711,9 @@ components:
             \ ends with one of `onExitCodes`. The task of a group with a single task\
             \ is also retried when it's preempted, and after an infrastructure error\
             \ such as a lost node. 0 means that the task isn't retried, and fails\
-            \ on its first failure or preemption."
+            \ on its first failure or preemption. In a group of several tasks without\
+            \ a leader, the group restarts up to the sum of its tasks' limits, whichever\
+            \ task asks to be retried."
           example: 3
           format: int32
           minimum: 0

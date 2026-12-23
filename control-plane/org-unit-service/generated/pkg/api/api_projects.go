@@ -2230,7 +2230,7 @@ func (c *ProjectsAPIController) GetProjectsRanking(w http.ResponseWriter, r *htt
 
 }
 
-// ProjectsResetResources - Reset resources of a specific nodepool for all projects in the cluster.
+// ProjectsResetResources - Reset project resources for selected node pools
 func (c *ProjectsAPIController) ProjectsResetResources(w http.ResponseWriter, r *http.Request) {
 	var projectsResourcesResetRequestParam ProjectsResourcesResetRequest
 	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
