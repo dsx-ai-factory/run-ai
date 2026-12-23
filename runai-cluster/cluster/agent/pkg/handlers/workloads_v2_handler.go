@@ -76,7 +76,6 @@ func NewWorkloadsV2Handler(runaiBackendClient *runaiBackendClient.BackendClient,
 	return &WorkloadsV2Handler{
 		CommonHandler: commonHandler,
 		updateCount:   updateCount,
-		initialSync:   true,
 		metricLabel:   "workloads_v2",
 	}, nil
 }
@@ -113,7 +112,6 @@ type WorkloadsV2Handler struct {
 	*CommonHandler
 
 	updateCount int64
-	initialSync bool
 	metricLabel string
 }
 
@@ -123,11 +121,19 @@ func (w *WorkloadsV2Handler) MetricLabel() string {
 
 func (w *WorkloadsV2Handler) Handle() error {
 	var err error
+	syncFailedWorkloads := false
+	agentConfig, cmErr := configmaps.GetAgentConfig(w.cachedClient)
+	if cmErr != nil {
+		log.Warn().Msgf("read agent config for workload sync failed, not syncing failed workloads: %v", cmErr)
+	} else {
+		syncFailedWorkloads = agentConfig.WorkloadsSyncFailed
+	}
+
 	var prevHighestUpdate int64
 	numWorkers := maxNumWorkloadsV2Workers
 
 	for {
-		backendWorkloads, innerErr := w.getBackendWorkloads(w.updateCount)
+		backendWorkloads, innerErr := w.getBackendWorkloads(w.updateCount, syncFailedWorkloads)
 		if innerErr != nil {
 			log.Error().Msgf("Had an error while requesting workloads from backend, update count > %d, error: %s", w.updateCount, innerErr.Error())
 			return innerErr
@@ -181,7 +187,11 @@ func (w *WorkloadsV2Handler) Handle() error {
 		}
 	}
 
-	w.initialSync = false
+	if syncFailedWorkloads {
+		if resetErr := configmaps.ResetWorkloadsSyncFailed(w.runaiClient); resetErr != nil {
+			err = multierror.Append(err, fmt.Errorf("reset %s: %w", configmaps.WorkloadsSyncFailed, resetErr))
+		}
+	}
 	if err != nil {
 		log.Error().Msgf("Failed to handle some of cluster workloads v2 (create or update), error: %s", err.Error())
 		return err
@@ -191,7 +201,7 @@ func (w *WorkloadsV2Handler) Handle() error {
 	return nil
 }
 
-func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*workloadsManagerApi.WorkloadsV2Updates, error) {
+func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64, syncFailedWorkloads bool) (*workloadsManagerApi.WorkloadsV2Updates, error) {
 	var syncResponse *workloadsManagerApi.WorkloadsV2Updates
 	var res *http.Response
 	var err error
@@ -200,9 +210,9 @@ func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*work
 	request = request.ClusterId(config.Config().ClusterUuid)
 	request = request.UpdatesAfter(prevHighestUpdate)
 
-	if w.initialSync || syncReport.numWorkloads > 0 {
+	if syncFailedWorkloads || syncReport.numWorkloads > 0 {
 		report := syncReport.theReport
-		if w.initialSync {
+		if syncFailedWorkloads {
 			report.SetSyncFailedWorkloads(true)
 		}
 		request = request.ClusterSyncReport(report)

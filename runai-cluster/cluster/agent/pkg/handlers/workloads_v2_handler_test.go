@@ -41,45 +41,94 @@ import (
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
-	It("requests failed workloads only during startup without rewinding the saved counter", func() {
-		server := ghttp.NewServer()
-		DeferCleanup(server.Close)
-		DeferCleanup(func() { syncReport = WorkloadsV2SyncReport{} })
-		scheme := runtime.NewScheme()
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
-		cm := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
-			Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
-		}
-		k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
-		backend := &runaiBackendClient.BackendClient{
-			WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
-		}
-		resource, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
-		Expect(err).NotTo(HaveOccurred())
-		handler := resource.(*WorkloadsV2Handler)
+	Describe("workloads-sync-failed", func() {
+		var handler *WorkloadsV2Handler
+		var server *ghttp.Server
+		var k8sClient client.Client
 
-		empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
-		server.AppendHandlers(
-			ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWith(http.StatusServiceUnavailable, "")),
-			ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true,"updates":[{"id":"retry","updateCount":2}]}`), empty),
-			ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
-		)
+		agentConfig := func() *corev1.ConfigMap {
+			cm, err := configmaps.GetAgentConfigData(k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			return cm
+		}
+		requestRetry := func() {
+			cm := agentConfig()
+			cm.Data[configmaps.WorkloadsSyncFailed] = "true"
+			Expect(k8sClient.Update(context.Background(), cm)).To(Succeed())
+		}
 
-		Expect(handler.Handle()).To(HaveOccurred())
-		Expect(handler.setSyncCounter(2)).To(Succeed())
-		syncReport.numWorkloads = 1
-		syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
-			{Id: convutils.Ref("retry"), UpdateCount: convutils.Ref(int64(2))},
-		}
-		Expect(handler.Handle()).To(Succeed())
-		Expect(handler.Handle()).To(Succeed())
-		Expect(server.ReceivedRequests()).To(HaveLen(3))
-		for _, req := range server.ReceivedRequests() {
-			Expect(req.URL.Query().Get("updatesAfter")).To(Equal("42"))
-			Expect(req.URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
-		}
+		BeforeEach(func() {
+			server = ghttp.NewServer()
+			DeferCleanup(server.Close)
+			DeferCleanup(func() { syncReport = WorkloadsV2SyncReport{} })
+			scheme := runtime.NewScheme()
+			Expect(corev1.AddToScheme(scheme)).To(Succeed())
+			Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
+			cm := &corev1.ConfigMap{
+				ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
+				Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
+			}
+			k8sClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
+			backend := &runaiBackendClient.BackendClient{
+				WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
+			}
+			resource, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			handler = resource.(*WorkloadsV2Handler)
+		})
+
+		It("picks up a one-time request while running and leaves older ConfigMaps unchanged", func() {
+			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+			)
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data).NotTo(HaveKey(configmaps.WorkloadsSyncFailed))
+			requestRetry()
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data).To(HaveKeyWithValue(configmaps.WorkloadsSyncFailed, "false"))
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(3))
+			for _, req := range server.ReceivedRequests() {
+				Expect(req.URL.Query().Get("updatesAfter")).To(Equal("42"))
+				Expect(req.URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
+			}
+		})
+
+		It("keeps the request pending if the control plane cannot serve it", func() {
+			requestRetry()
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWith(http.StatusServiceUnavailable, "")),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})),
+			)
+
+			Expect(handler.Handle()).To(HaveOccurred())
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("true"))
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
+		})
+
+		It("reports the last normal batch separately so older failures are eligible", func() {
+			requestRetry()
+			syncReport.numWorkloads = 1
+			syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
+				{Id: convutils.Ref("previous"), UpdateCount: convutils.Ref(int64(42))},
+			}
+			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"updates":[{"id":"previous","updateCount":42}]}`), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
+			)
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(2))
+			Expect(handler.setSyncCounter(2)).To(Succeed())
+			Expect(agentConfig().Data[configmaps.WorkloadsV2SyncCounter]).To(Equal("42"))
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
+		})
 	})
 
 	Describe("initialWorkloadsV2SyncCounter", func() {
