@@ -119,6 +119,7 @@ func TestAccessKey_Token_SupplementaryGroupsClaimIsInts(t *testing.T) {
 func setUserAttribute(t *testing.T, ctx context.Context, realm, username, attribute string, values []string) {
 	t.Helper()
 	kc := gocloak.NewClient(iamHost)
+	kc.RestyClient().BaseURL = iamHost
 	adminToken, err := kc.LoginAdmin(ctx, iamUsername, iamPassword, MasterRealmName)
 	require.NoError(t, err)
 	users, err := kc.GetUsers(ctx, adminToken.AccessToken, realm, gocloak.GetUsersParams{Username: &username, Exact: gocloak.BoolP(true)})
