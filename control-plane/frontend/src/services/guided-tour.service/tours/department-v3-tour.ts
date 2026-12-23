@@ -24,7 +24,7 @@ export interface IDepartmentV3TourOptions {
 
 export const DEPARTMENT_V3_TOUR_SELECTORS = {
   primaryButton: "[aid='wizard-primary-btn']",
-  nodePools: "[aid='node-pools-priority-list']",
+  nodePools: "[aid='node-pools-priority-list'] .priority-list-item:first-child",
   gpuSimulation: ".gpu-allocation-step [aid='simulate-demand']",
   projectsTable: ".projects-step .department-section",
   projectsSimulation: ".projects-step [aid='simulate-demand']",
@@ -90,7 +90,7 @@ export const getDepartmentV3GuidedTourSteps = (options: IDepartmentV3TourOptions
       "Arrange node pools in the order workloads should use them. Set the department's GPU allocation in each node pool. The table changes depending on the pool's scheduling mode.",
       "start",
     );
-    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right" } });
+    steps.push({ ...nodePools, popover: { ...nodePools.popover, side: "right", offset: [10, 0] } });
   }
 
   const gpuSimulation = popoverStep(DEPARTMENT_V3_TOUR_SELECTORS.gpuSimulation, SIMULATION_DESCRIPTION);
