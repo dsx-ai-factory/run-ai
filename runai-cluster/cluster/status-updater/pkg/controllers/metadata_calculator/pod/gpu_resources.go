@@ -168,21 +168,36 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, float64, error) {
 	specGpus := GetGpuRequest(pod)
 	hasSpecClaims := len(pod.Spec.ResourceClaims) > 0
-	if draResolver == nil || (!hasSpecClaims && (pod.Status.ExtendedResourceClaimStatus == nil || specGpus == 0)) {
+	hasExtendedClaim := pod.Status.ExtendedResourceClaimStatus != nil && specGpus > 0
+	if draResolver == nil || (!hasSpecClaims && !hasExtendedClaim) {
 		return specGpus, specGpus, 0, nil
 	}
 
-	inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+	var claimGpus, nonDraGpus, memoryBytes = int64(0), specGpus, float64(0)
+	if hasSpecClaims {
+		inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+		if err != nil {
+			return specGpus, specGpus, 0, err
+		}
+		claimGpus, memoryBytes = sumGpuInventory(inventories)
+	}
+	if !hasExtendedClaim {
+		return specGpus + float64(claimGpus), nonDraGpus, memoryBytes / ByteToMb, nil
+	}
+	// The claim Kubernetes created for the nvidia.com/gpu request is read apart from the spec claims, which a pod
+	// can have next to it (e.g. the MNNVL compute-domain claim). Its GPUs are already counted by the request, so
+	// only its memory is new.
+	extendedOnly := *pod
+	extendedOnly.Spec.ResourceClaims = nil
+	inventories, err := draResolver.GetPodGpuInventories(ctx, &extendedOnly)
 	if err != nil {
 		return specGpus, specGpus, 0, err
 	}
-
-	draGpus, draMemoryBytes := sumGpuInventory(inventories)
-	if !hasSpecClaims {
-		// The extended resource claim holds the GPUs that the spec request already counts: only its memory is new.
-		return specGpus, specGpus - float64(draGpus), draMemoryBytes / ByteToMb, nil
+	if extendedGpus, extendedMemoryBytes := sumGpuInventory(inventories); extendedMemoryBytes > 0 {
+		nonDraGpus -= float64(extendedGpus)
+		memoryBytes += extendedMemoryBytes
 	}
-	return specGpus + float64(draGpus), specGpus, draMemoryBytes / ByteToMb, nil
+	return specGpus + float64(claimGpus), nonDraGpus, memoryBytes / ByteToMb, nil
 }
 
 func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {

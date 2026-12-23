@@ -575,6 +575,84 @@ func TestCalcPodGpuResourcesExtendedResourceClaimWithRealParserReportsOneGpuAndS
 	require.Equal(t, draTestMemoryOfOneGpuMb, podMetrics.GpuMemory)
 }
 
+// specAndExtendedResolver returns the spec claims' inventory for a pod with spec claims, and the extended resource
+// claim's inventory for a pod without.
+type specAndExtendedResolver struct {
+	spec, extended []dra.GpuInventory
+}
+
+func (s specAndExtendedResolver) GetPodGpuInventories(_ context.Context, pod *v1.Pod) ([]dra.GpuInventory, error) {
+	if len(pod.Spec.ResourceClaims) > 0 {
+		return s.spec, nil
+	}
+	return s.extended, nil
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimNextToANonGpuSpecClaimReportsDRAMemory(t *testing.T) {
+	// An MNNVL pod: a compute-domain claim in spec.resourceClaims, and its GPUs through the extended resource claim.
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	resolver := specAndExtendedResolver{extended: []dra.GpuInventory{
+		{Count: 2, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+	}}
+	pod := draTestExtendedResourcePod("2")
+	pod.Spec.ResourceClaims = []v1.PodResourceClaim{draTestTemplateRef("compute-domain")}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(2), podMetrics.GPUs, "the GPUs of the extended resource claim must not be counted twice")
+	require.Equal(t, draTestMemoryOfTwoGpusMb, podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimOfMixedModelsNextToANonGpuSpecClaimSumsEachModelMemory(t *testing.T) {
+	// An MNNVL pod whose node has two GPU models with different memory: each model adds its own memory.
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	const a10gBytes, h100Bytes = int64(24) * 1000 * 1000 * 1000, int64(80) * 1000 * 1000 * 1000
+	resolver := specAndExtendedResolver{extended: []dra.GpuInventory{
+		{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(a10gBytes)},
+		{Count: 2, Product: "NVIDIA-H100", MemoryBytes: ptr.To(h100Bytes)},
+	}}
+	pod := draTestExtendedResourcePod("3")
+	pod.Spec.ResourceClaims = []v1.PodResourceClaim{draTestTemplateRef("compute-domain")}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(3), podMetrics.GPUs)
+	require.Equal(t, int64(184000), podMetrics.GpuMemory, "24 GB + 2 x 80 GB")
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimOfMixedModelsWithoutOneModelMemoryFallsBackToNodeLabel(t *testing.T) {
+	// One model has no memory in its ResourceSlice: the claim's memory is unknown, so every GPU uses the node label.
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject(draTestNodeGpuMemoryMiB)).Build()
+	resolver := specAndExtendedResolver{extended: []dra.GpuInventory{
+		{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)},
+		{Count: 2, Product: "NVIDIA-H100"},
+	}}
+	pod := draTestExtendedResourcePod("3")
+	pod.Spec.ResourceClaims = []v1.PodResourceClaim{draTestTemplateRef("compute-domain")}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, resolver)
+
+	require.NoError(t, err)
+	require.Equal(t, float64(3), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfThreeGpusMb, podMetrics.GpuMemory)
+}
+
+func TestCalcPodGpuResourcesExtendedResourceClaimNextToAGpuSpecClaimAddsBoth(t *testing.T) {
+	// One GPU through nvidia.com/gpu and one through a spec claim: both count, and both add their memory.
+	kubeClient := fake.NewClientBuilder().WithObjects(draTestNodeObject("")).Build()
+	gpu := []dra.GpuInventory{{Count: 1, Product: "NVIDIA-A10G", MemoryBytes: ptr.To(draTestSixteenGibBytes)}}
+	pod := draTestExtendedResourcePod("1")
+	pod.Spec.ResourceClaims = []v1.PodResourceClaim{draTestClaimRef("gpu-claim")}
+
+	podMetrics, err := calcDraTestMetrics(t, pod, kubeClient, specAndExtendedResolver{spec: gpu, extended: gpu})
+
+	require.NoError(t, err)
+	require.Equal(t, float64(2), podMetrics.GPUs)
+	require.Equal(t, draTestMemoryOfTwoGpusMb, podMetrics.GpuMemory)
+}
+
 func TestCalcPodGpuResourcesWithoutClaimsKeepsNodeLabelMemory(t *testing.T) {
 	// A pod with neither spec claims nor an extended resource claim, for example on a node with the device plugin,
 	// does not read DRA at all.
