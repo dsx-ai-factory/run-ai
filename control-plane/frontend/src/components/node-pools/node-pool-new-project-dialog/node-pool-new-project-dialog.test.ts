@@ -13,7 +13,14 @@ import { RunaiSelect } from "@/components/common/runai-select/index";
 import { SubjectAddableMultiSelect } from "@/components/rbac/common/subject-addable-multi-select/index";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { accessRuleService } from "@/services/control-plane/rbac/access-rule.service/access-rule.service";
-const authMocks = vi.hoisted(() => ({ loadUserOrgUnits: vi.fn() }));
+const authMocks = vi.hoisted(() => ({
+  loadUserOrgUnits: vi.fn(),
+  orgUnitList: [
+    { id: "t", type: "tenant", name: "runai" },
+    { id: "cluster", type: "cluster", name: "Tokyo", parentType: "tenant", parentId: "t" },
+    { id: "dep-1", type: "department", name: "research", parentType: "cluster", parentId: "cluster" },
+  ],
+}));
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
     isProjectNameUnique: vi.fn().mockResolvedValue(true),
@@ -71,6 +78,13 @@ const create = async () => {
   await flushPromises();
 };
 describe("new project creation", () => {
+  it("shows the current department path as a read-only scope", async () => {
+    await render();
+    const scope = document.querySelector<HTMLInputElement>('input[aria-label="Scope"]');
+    expect(scope?.value).toBe("runai/Tokyo/research");
+    expect(scope?.readOnly).toBe(true);
+  });
+
   it("checks the name among the cluster's projects", async () => {
     vi.mocked(orgUnitService.isProjectNameUnique).mockResolvedValue(false);
     const name = await render();
