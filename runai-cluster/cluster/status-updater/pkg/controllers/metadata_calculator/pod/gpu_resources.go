@@ -193,7 +193,9 @@ func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuReso
 	if err != nil {
 		return specGpus, specGpus, 0, err
 	}
-	if extendedGpus, extendedMemoryBytes := sumGpuInventory(inventories); extendedMemoryBytes > 0 {
+	// Spec-claim GPUs without memory need the node-label fallback, which a positive total would suppress.
+	specMemoryUnknown := claimGpus > 0 && memoryBytes == 0
+	if extendedGpus, extendedMemoryBytes := sumGpuInventory(inventories); extendedMemoryBytes > 0 && !specMemoryUnknown {
 		nonDraGpus -= float64(extendedGpus)
 		memoryBytes += extendedMemoryBytes
 	}
