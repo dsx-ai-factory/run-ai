@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"sort"
@@ -195,7 +196,7 @@ func getMetricsFromExporterService(svc *v1.Service) (string, error) {
 		return "", err
 	}
 
-	url := "http://" + svc.Spec.ClusterIP + ":" + strconv.Itoa(int(port.Port)) + "/metrics"
+	url := "http://" + net.JoinHostPort(svc.Spec.ClusterIP, strconv.Itoa(int(port.Port))) + "/metrics"
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to build dcgm-exporter metrics request: %w", err)

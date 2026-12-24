@@ -14,11 +14,11 @@ import { RequestFile } from './models';
 import { TaskExitCodeRange } from './taskExitCodeRange';
 
 /**
-* When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group\'s result restarts the whole group.
+* When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again.
 */
 export class TaskRetry {
     /**
-    * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+    * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
     */
     'limit'?: number | null;
     /**

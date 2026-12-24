@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+type: object
+description: The IDs and action to perform on up to 100 native workflows.
+required:
+  - ids
+  - action
+properties:
+  ids:
+    type: array
+    minItems: 1
+    maxItems: 100
+    items:
+      type: string
+      format: uuid
+  action:
+    $ref: './WorkflowBatchAction.yaml'

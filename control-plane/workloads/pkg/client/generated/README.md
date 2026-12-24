@@ -149,10 +149,12 @@ Class | Method | HTTP request | Description
 *TrainingsAPI* | [**ResumeTraining**](docs/TrainingsAPI.md#resumetraining) | **Post** /api/v1/workloads/trainings/{workloadId}/resume | Resume a training.
 *TrainingsAPI* | [**SuspendTraining**](docs/TrainingsAPI.md#suspendtraining) | **Post** /api/v1/workloads/trainings/{workloadId}/suspend | Suspend a training.
 *UnifiedAPI* | [**GetUnifiedWorkload**](docs/UnifiedAPI.md#getunifiedworkload) | **Post** /api/v1/workloads/unified | Request unified workload information (internal for UI purposes)
+*WorkflowsAPI* | [**BatchWorkflows**](docs/WorkflowsAPI.md#batchworkflows) | **Post** /api/v1/workflows/batch | Workflow batch operations.
 *WorkflowsAPI* | [**CreateWorkflow**](docs/WorkflowsAPI.md#createworkflow) | **Post** /api/v1/workflows | Create a workflow.
 *WorkflowsAPI* | [**DeleteWorkflow**](docs/WorkflowsAPI.md#deleteworkflow) | **Delete** /api/v1/workflows/{workloadId} | Delete a workflow.
 *WorkflowsAPI* | [**GetWorkflow**](docs/WorkflowsAPI.md#getworkflow) | **Get** /api/v1/workflows/{workloadId} | Get workflow data.
 *WorkflowsAPI* | [**GetWorkflowProgress**](docs/WorkflowsAPI.md#getworkflowprogress) | **Get** /api/v1/workflows/{workloadId}/progress | Get the progress of a workflow.
+*WorkflowsAPI* | [**SetWorkflowRunState**](docs/WorkflowsAPI.md#setworkflowrunstate) | **Patch** /api/v1/workflows/{workloadId}/runState | Set the run state of a workflow.
 *WorkflowsAPI* | [**SyncWorkflowProgress**](docs/WorkflowsAPI.md#syncworkflowprogress) | **Post** /api/v1/workflows/progress-sync | Sync the progress of workflows from the cluster.
 *WorkflowsAPI* | [**UpdateWorkflowProgress**](docs/WorkflowsAPI.md#updateworkflowprogress) | **Patch** /api/v1/workloads/{workloadId}/workflow-progress | Update entries of a workflow&#39;s progress from the cluster.
 *WorkloadActionsAPI* | [**GetWorkloadActionsHistory**](docs/WorkloadActionsAPI.md#getworkloadactionshistory) | **Get** /api/v1/workloads/{workloadId}/actions | Get workload action history.
@@ -223,6 +225,7 @@ Class | Method | HTTP request | Description
 *WorkloadsAPI* | [**GetWorkloadsTelemetry**](docs/WorkloadsAPI.md#getworkloadstelemetry) | **Get** /api/v1/workloads/telemetry | Get the workloads telemetry.
 *WorkloadsAPI* | [**InternalCreateWorkload**](docs/WorkloadsAPI.md#internalcreateworkload) | **Post** /internal/workloads | Create a workload by the control plane.
 *WorkloadsAPI* | [**InternalEnrichOrgUnitRanking**](docs/WorkloadsAPI.md#internalenrichorgunitranking) | **Post** /internal/workloads/enrich-ranking | Enrich org unit ranking with workload counts (Internal API).
+*WorkloadsAPI* | [**InternalGetManifestSnapshot**](docs/WorkloadsAPI.md#internalgetmanifestsnapshot) | **Get** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Get the archived YAML configuration for a workload and queue count.
 *WorkloadsAPI* | [**InternalGetResourceClaimTemplateWorkloads**](docs/WorkloadsAPI.md#internalgetresourceclaimtemplateworkloads) | **Post** /internal/workloads/resource-claim-templates/workloads | List the workloads referencing a resource claim template (Internal API).
 *WorkloadsAPI* | [**InternalPatchWorkloadPhase**](docs/WorkloadsAPI.md#internalpatchworkloadphase) | **Patch** /internal/workloads/{workloadId} | patch the workload phase from the client.
 *WorkloadsAPI* | [**InternalSaveManifestSnapshot**](docs/WorkloadsAPI.md#internalsavemanifestsnapshot) | **Put** /internal/workloads/{workloadId}/manifest-snapshots/{updateCount} | Save the outgoing YAML configuration before its queue row is replaced.
@@ -546,7 +549,19 @@ Class | Method | HTTP request | Description
  - [ListCategories200Response](docs/ListCategories200Response.md)
  - [ListPods200Response](docs/ListPods200Response.md)
  - [ListWorkloadTypes200Response](docs/ListWorkloadTypes200Response.md)
+ - [LoadAwareRouting](docs/LoadAwareRouting.md)
+ - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
+ - [LoadAwareRoutingModelServerOptions](docs/LoadAwareRoutingModelServerOptions.md)
+ - [LoadAwareRoutingModelServerOptionsOptionsInner](docs/LoadAwareRoutingModelServerOptionsOptionsInner.md)
+ - [LoadAwareRoutingModelServerRules](docs/LoadAwareRoutingModelServerRules.md)
+ - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
+ - [LoadAwareRoutingProfileOptions](docs/LoadAwareRoutingProfileOptions.md)
+ - [LoadAwareRoutingProfileOptionsOptionsInner](docs/LoadAwareRoutingProfileOptionsOptionsInner.md)
+ - [LoadAwareRoutingProfileRules](docs/LoadAwareRoutingProfileRules.md)
+ - [LoadAwareRoutingRules](docs/LoadAwareRoutingRules.md)
+ - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [ManifestSnapshotRequest](docs/ManifestSnapshotRequest.md)
+ - [ManifestSnapshotResponse](docs/ManifestSnapshotResponse.md)
  - [MasterSpec](docs/MasterSpec.md)
  - [MasterTemplateSpec](docs/MasterTemplateSpec.md)
  - [MatchExpression](docs/MatchExpression.md)
@@ -783,6 +798,8 @@ Class | Method | HTTP request | Description
  - [UpdateSpecSpec](docs/UpdateSpecSpec.md)
  - [UpdateWorkloadsSettingByKeyRequest](docs/UpdateWorkloadsSettingByKeyRequest.md)
  - [Workflow](docs/Workflow.md)
+ - [WorkflowBatch](docs/WorkflowBatch.md)
+ - [WorkflowBatchAction](docs/WorkflowBatchAction.md)
  - [WorkflowComputeProfile](docs/WorkflowComputeProfile.md)
  - [WorkflowCreationRequest](docs/WorkflowCreationRequest.md)
  - [WorkflowFields](docs/WorkflowFields.md)
@@ -790,11 +807,14 @@ Class | Method | HTTP request | Description
  - [WorkflowGroupsInner](docs/WorkflowGroupsInner.md)
  - [WorkflowPlacementProfile](docs/WorkflowPlacementProfile.md)
  - [WorkflowProgressEntry](docs/WorkflowProgressEntry.md)
+ - [WorkflowProgressEntryStatus](docs/WorkflowProgressEntryStatus.md)
  - [WorkflowProgressEntryType](docs/WorkflowProgressEntryType.md)
  - [WorkflowProgressResponse](docs/WorkflowProgressResponse.md)
  - [WorkflowProgressSyncRequest](docs/WorkflowProgressSyncRequest.md)
  - [WorkflowProgressSyncResponse](docs/WorkflowProgressSyncResponse.md)
  - [WorkflowProgressUpdateRequest](docs/WorkflowProgressUpdateRequest.md)
+ - [WorkflowRunState](docs/WorkflowRunState.md)
+ - [WorkflowRunStateRequest](docs/WorkflowRunStateRequest.md)
  - [WorkflowS3Common](docs/WorkflowS3Common.md)
  - [WorkflowS3Instance](docs/WorkflowS3Instance.md)
  - [WorkflowS3StorageRef](docs/WorkflowS3StorageRef.md)
@@ -863,6 +883,8 @@ Class | Method | HTTP request | Description
  - [WorkloadTypeStatusFields](docs/WorkloadTypeStatusFields.md)
  - [WorkloadTypeUpdateFields](docs/WorkloadTypeUpdateFields.md)
  - [WorkloadTypesForSync](docs/WorkloadTypesForSync.md)
+ - [WorkloadUpdateReport](docs/WorkloadUpdateReport.md)
+ - [WorkloadUpdateReportState](docs/WorkloadUpdateReportState.md)
  - [WorkloadsExtendedResource](docs/WorkloadsExtendedResource.md)
  - [WorkloadsSettingsGetResponse](docs/WorkloadsSettingsGetResponse.md)
  - [WorkloadsSettingsKeyEnum](docs/WorkloadsSettingsKeyEnum.md)

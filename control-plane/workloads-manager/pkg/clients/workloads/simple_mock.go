@@ -43,6 +43,10 @@ func (*SimpleMock) SaveManifestSnapshot(_ context.Context, _ string, _ int64, _ 
 	return nil
 }
 
+func (*SimpleMock) GetManifestSnapshot(_ context.Context, _ string, _ int64) (*workloadsApi.ManifestSnapshotResponse, *workloadsApi.Error) {
+	return nil, workloadsApi.NewError(http.StatusNotFound, "manifest snapshot not found")
+}
+
 func NewSimpleMock() *SimpleMock {
 	return &SimpleMock{
 		WorkloadTypes:                make([]workloadsApi.WorkloadTypeConfig, 0),

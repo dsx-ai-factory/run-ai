@@ -208,6 +208,57 @@ describe("training-new.vue", () => {
     expect(trainingNewCmp.vm.$router).toEqual([]);
   });
 
+  test.each(["standard first", "distributed first"])(
+    "keeps the active gallery and its new selection when requests overlap (%s)",
+    async (order) => {
+      await flushPromises();
+      const projectId = Number(projectsMockData[0].id);
+      const meta = {
+        name: "standard-template",
+        id: "old-template",
+        createdAt: "2026-01-01",
+        createdBy: "user",
+        scopeId: String(projectId),
+        scopeType: ScopeType.Project,
+        workloadType: WorkloadType.Training,
+      };
+      let finishStandard!: () => void;
+      let finishDistributed!: () => void;
+      const standard = new Promise<void>((resolve) => (finishStandard = resolve));
+      const distributed = new Promise<void>((resolve) => (finishDistributed = resolve));
+      vi.mocked(workloadTemplateService.trainingTemplatesList).mockImplementationOnce(async () => {
+        await standard;
+        return { entries: [{ meta, spec: {} }], pagination: { limit: 5 } };
+      });
+      vi.mocked(workloadTemplateService.distributedTemplatesList).mockImplementationOnce(async () => {
+        await distributed;
+        return { entries: [], pagination: { limit: 5 } };
+      });
+
+      const loadProject = trainingNewCmp.vm.onSelectedProject(projectId);
+      await flushPromises();
+      trainingNewCmp.vm.onSelectedTemplate("old-template");
+      trainingNewCmp.vm.setDistributedDetails(true);
+      expect(trainingNewCmp.vm.selectedTemplateId).toBeNull();
+      await flushPromises();
+      trainingNewCmp.vm.onSelectedTemplate("-1");
+      if (order === "standard first") {
+        finishStandard();
+        await loadProject;
+        expect(trainingNewCmp.vm.loadingTemplate).toBe(true);
+        finishDistributed();
+      } else {
+        finishDistributed();
+        await flushPromises();
+        finishStandard();
+      }
+      await flushPromises();
+      expect(trainingNewCmp.vm.flatTemplates).toEqual([]);
+      expect(trainingNewCmp.vm.selectedTemplateId).toBe("-1");
+      expect(trainingNewCmp.vm.loadingTemplate).toBe(false);
+    },
+  );
+
   test("opens the flexible training form from scratch", async () => {
     await flushPromises();
     const project = projectsMockData[0];

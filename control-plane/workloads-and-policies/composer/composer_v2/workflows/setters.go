@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 
@@ -19,9 +20,25 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
+	"github.com/ghodss/yaml"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
+const (
+	wrapperVolume      = "runai-wrapper"
+	wrapperMountPath   = "/runai"
+	wrapperPath        = wrapperMountPath + "/bin/runai-wrapper"
+	exitCodePath       = wrapperMountPath + "/exit-code"
+	dontReschedulePath = wrapperMountPath + "/dont-reschedule"
+
+	// The task's outputs read the wrapper's exit markers: the command's exit code with its action, and dont-reschedule,
+	// which the wrapper writes for every action but RESCHEDULE.
+	exitCodeParameter       = "runai-exit-code"
+	dontRescheduleParameter = "runai-dont-reschedule"
+)
+
+type fnTaskRetrySetter func(*workloadsApi.TaskRetry, any, any) *workloadsApi.Error
 type fnS3BucketSetter func(*s3BucketInfo, any, any) *workloadsApi.Error
 type fnS3OutputSetter func(*s3ArtifactInfo, any, any) *workloadsApi.Error
 type fnS3InputsSetter func(*s3InputsInfo, any, any) *workloadsApi.Error
@@ -39,6 +56,8 @@ type podSpecPatch struct {
 	HostIPC                       bool             `json:"hostIPC,omitempty"`
 	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
 	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
+	Hostname                      string           `json:"hostname,omitempty"`
+	Subdomain                     string           `json:"subdomain,omitempty"`
 	TerminationGracePeriodSeconds *int64           `json:"terminationGracePeriodSeconds,omitempty"`
 }
 
@@ -136,7 +155,7 @@ func s3OutputToTemplate(src *s3ArtifactInfo, target any, _ any) *workloadsApi.Er
 			fmt.Sprintf("s3OutputToTemplate: target type %T is not a non-nil *wfv1.Template with a container", target))
 	}
 
-	addEmptyDirVolume(template, src.Name, src.Path)
+	addEmptyDirVolume(template, corev1.VolumeMount{Name: src.Name, MountPath: src.Path})
 	template.Outputs.Artifacts = append(template.Outputs.Artifacts, wfv1.Artifact{
 		Name: src.Name,
 		Path: src.Path,
@@ -156,15 +175,15 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 	}
 
 	for _, folder := range src.Folders {
-		addEmptyDirVolume(template, folder.VolumeName, folder.Path)
+		addEmptyDirVolume(template, corev1.VolumeMount{Name: folder.VolumeName, MountPath: folder.Path})
 	}
 	for _, input := range src.Artifacts {
 		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
 			Name: input.Name,
 			Path: input.Path,
 			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
-			// creating its folder. The Run:ai init container will create the folder (mkdir -p), so that the input is an
-			// empty folder.
+			// creating its folder. The Run:ai init container creates the folder (mkdir -p), so that the input is an empty
+			// folder.
 			Optional:         true,
 			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
 		})
@@ -187,7 +206,130 @@ func podSpecPatchToString(src *podSpecPatch, target any, _ any) *workloadsApi.Er
 	return nil
 }
 
-func addEmptyDirVolume(template *wfv1.Template, name, mountPath string) {
-	template.Volumes = append(template.Volumes, corev1.Volume{Name: name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
-	template.Container.VolumeMounts = append(template.Container.VolumeMounts, corev1.VolumeMount{Name: name, MountPath: mountPath})
+// resourceToTemplate makes the template a resource task that creates the object.
+func resourceToTemplate(src any, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("resourceToTemplate: target type %T is not a non-nil *wfv1.Template", target))
+	}
+
+	manifest, err := yaml.Marshal(src)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("resourceToTemplate: %v", err))
+	}
+	template.Resource = &wfv1.ResourceTemplate{
+		Action:   "create",
+		Manifest: string(manifest),
+	}
+	return nil
+}
+
+func addEmptyDirVolume(template *wfv1.Template, mount corev1.VolumeMount) {
+	template.Volumes = append(template.Volumes, corev1.Volume{Name: mount.Name, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
+	template.Container.VolumeMounts = append(template.Container.VolumeMounts, mount)
+}
+
+// workflowWrapperToTemplate runs the task's command under the wrapper, with the wrapper's options for the task's exit
+// codes before the command.
+func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil || template.Container == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("workflowWrapperToTemplate: target type %T is not a container template", target))
+	}
+	if src == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, "workflowWrapperToTemplate: wrapper info cannot be nil")
+	}
+	// A mount on the wrapper's paths, or under them, would hide the wrapper or the exit markers that the task's outputs
+	// read, or turn a marker into a directory. Other mounts under the shared directory leave them in place.
+	wrapperPaths := []string{path.Dir(wrapperPath), wrapperPath, exitCodePath, dontReschedulePath}
+	for _, mount := range template.Container.VolumeMounts {
+		mountPath := path.Clean(mount.MountPath)
+		underWrapperPath := slices.ContainsFunc(wrapperPaths, func(reserved string) bool {
+			return mountPath == reserved || strings.HasPrefix(mountPath, reserved+"/")
+		})
+		if mountPath == wrapperMountPath || underWrapperPath {
+			return badRequest(fmt.Sprintf("mount path '%s' conflicts with the workflow wrapper", mount.MountPath))
+		}
+	}
+	container := template.Container
+	args := append(slices.Clone(src.Options), "--exit-markers-dir", wrapperMountPath, "--")
+	args = append(args, container.Command...)
+	args = append(args, container.Args...)
+	container.Command = []string{wrapperPath}
+	container.Args = args
+	// Writable, since the wrapper writes its exit markers to the volume, for the template's outputs.
+	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath})
+	// Argo saves the outputs in order, and stops at the first one that is missing. The exit code comes first, so that
+	// it's saved also on a RESCHEDULE, when dont-reschedule is missing, and has a default for when the wrapper was killed
+	// before writing it.
+	template.Outputs.Parameters = append(template.Outputs.Parameters,
+		wfv1.Parameter{
+			Name:      exitCodeParameter,
+			ValueFrom: &wfv1.ValueFrom{Path: exitCodePath, Default: wfv1.AnyStringPtr("none")},
+		},
+		wfv1.Parameter{
+			Name:      dontRescheduleParameter,
+			ValueFrom: &wfv1.ValueFrom{Path: dontReschedulePath},
+		},
+	)
+	initContainer := corev1.Container{
+		Name: "runai-init", Image: src.Image,
+		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},
+		// The emptyDir is writable by all users, so the image's non-root user installs the wrapper. The user is left
+		// unset, so that a cluster that assigns users to pods, such as OpenShift, can assign one.
+		SecurityContext: &corev1.SecurityContext{
+			RunAsNonRoot:             convutils.Ref(true),
+			AllowPrivilegeEscalation: convutils.Ref(false),
+			Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+		},
+		VolumeMounts: []corev1.VolumeMount{{Name: wrapperVolume, MountPath: wrapperMountPath}},
+	}
+	inputsToInitContainer(template, &initContainer)
+	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: initContainer})
+	return nil
+}
+
+// inputsToInitContainer makes the init container also prepare the task's inputs: create the folder of each input, which
+// Argo skips when its task wrote nothing, and make the inputs readable by all users, since Argo downloads them readable
+// only by root. Argo's own init container, which downloads the inputs, always runs first. The init container mounts the
+// volumes of the inputs' folders, which Argo downloads the inputs into.
+func inputsToInitContainer(template *wfv1.Template, initContainer *corev1.Container) {
+	if len(template.Inputs.Artifacts) == 0 {
+		return
+	}
+	for _, input := range template.Inputs.Artifacts {
+		initContainer.Args = append(initContainer.Args, "--input", input.Path)
+		folder := path.Dir(input.Path)
+		for _, mount := range template.Container.VolumeMounts {
+			if path.Clean(mount.MountPath) == folder && !mountsPath(initContainer, folder) {
+				initContainer.VolumeMounts = append(initContainer.VolumeMounts, mount)
+			}
+		}
+	}
+	// Argo downloads the inputs as root, so the init container runs as root to change them. As the files' owner, root
+	// needs none of the dropped capabilities. runAsNonRoot is removed, because the kubelet rejects it with user 0, and
+	// the pod's security sets none for the init container to inherit.
+	initContainer.SecurityContext.RunAsNonRoot = nil
+	initContainer.SecurityContext.RunAsUser = convutils.Ref(int64(0))
+}
+
+// taskRetryToTemplate retries the task's attempts that ended as Error: a RESCHEDULE, which the wrapper ends as Error, or
+// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried. The template of a
+// group of several tasks gets it as well, so that Argo restarts the group once all its tasks end, when its DAG ended as
+// Error.
+func taskRetryToTemplate(src *workloadsApi.TaskRetry, target any, _ any) *workloadsApi.Error {
+	template, ok := target.(*wfv1.Template)
+	if !ok || template == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("taskRetryToTemplate: target type %T is not a non-nil *wfv1.Template", target))
+	}
+
+	limit := intstr.FromInt32(src.GetLimit())
+	template.RetryStrategy = &wfv1.RetryStrategy{
+		Limit:       &limit,
+		RetryPolicy: wfv1.RetryPolicyOnError,
+	}
+	return nil
 }

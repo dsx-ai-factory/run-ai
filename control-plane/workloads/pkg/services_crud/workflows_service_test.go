@@ -10,8 +10,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"time"
 
+	authClient "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
+	authApi "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
+	"github.com/go-chi/chi/v5"
+
+	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	clientsclusterservice "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/workloads/mocks/pkg/clients/backend"
@@ -77,6 +85,7 @@ var _ = Describe("workflows service validations", func() {
 	var randoms *testutils.RandomValues
 	var managerMock *workloadsMgrMock
 	var managerWorkloadId string
+	var reportedCluster *clusterApi.DisplayedCluster
 
 	mockTenantSettingsClient := &bc_mocks.TenantSettingsClient{}
 
@@ -88,6 +97,20 @@ var _ = Describe("workflows service validations", func() {
 		Expect(runaidb.DB().Model(&models.WorkloadActionHistory{}).
 			Where(fmt.Sprintf("%s = ?", dao.TenantIdColumn), randoms.TenantId).Count(&count)).To(Succeed())
 		return count
+	}
+
+	checkCancellationHistory := func(ids ...string) {
+		for _, id := range ids {
+			var actions []models.WorkloadActionHistory
+			Expect(runaidb.DB().Where(&models.WorkloadActionHistory{
+				WorkloadActionScope: models.WorkloadActionScope{TenantID: randoms.TenantId},
+				WorkloadID:          uuid.MustParse(id),
+			}).Find(&actions)).To(Succeed())
+			Expect(actions).To(ConsistOf(
+				HaveField("Action", string(api.WORKLOADACTIONTYPE_CREATE)),
+				HaveField("Action", string(api.WORKLOADACTIONTYPE_CANCEL)),
+			))
+		}
 	}
 
 	// submitWorkflow submits the workflow, and creates its workloads row as workloads-manager does.
@@ -108,12 +131,18 @@ var _ = Describe("workflows service validations", func() {
 		authMock.AllowedProjectsToContext(&ctx)
 
 		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
-			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionNativeSubmission, nil)))
+			WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, nil)))
 		checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
 
 		org_unit.SetMock(org_unit.NewSimpleMock().WithProject(randoms.ProjectIdStr, GetProjectResponse(*randoms)))
 
-		clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId))
+		reportedConfig := clusterApi.ClusterReportedConfig{}
+		reportedConfig.SetWorkflowWrapperImage("registry.example.com/workflow-wrapper:test")
+		reportedStatus := clusterApi.ClusterDisplayedStatus{}
+		reportedStatus.SetConfig(reportedConfig)
+		reportedCluster = &clusterApi.DisplayedCluster{}
+		reportedCluster.Status.Set(&reportedStatus)
+		clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithCluster(randoms.ClusterId, reportedCluster))
 
 		originalManager := workloadsMgrClient.Get()
 		DeferCleanup(func() { workloadsMgrClient.SetMock(originalManager) })
@@ -155,6 +184,35 @@ var _ = Describe("workflows service validations", func() {
 			Expect(*metadata.Category.Get()).To(Equal(workflowDefaultCategory))
 			Expect(*metadata.Priority.Get()).To(Equal(workflowDefaultPriority))
 			Expect(managerMock.createRequest.Manifest).NotTo(HaveKey("status"))
+			manifest, marshalErr := json.Marshal(managerMock.createRequest.Manifest)
+			Expect(marshalErr).NotTo(HaveOccurred())
+			Expect(string(manifest)).To(ContainSubstring("registry.example.com/workflow-wrapper:test"))
+			Expect(string(manifest)).To(ContainSubstring(`"command":["/runai/bin/runai-wrapper"]`))
+			Expect(string(manifest)).To(ContainSubstring(`"args":["--exit-markers-dir","/runai","--","echo"]`))
+		})
+
+		It("rejects a cluster that has not reported a wrapper image before queueing", func() {
+			reportedCluster.Status.Get().Config.Get().SetWorkflowWrapperImage("")
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("rejects a cluster older than 3.1 before queueing", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, "3.0.99", nil)))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(managerMock.createRequest).To(BeNil())
+		})
+
+		It("does not queue a workflow when fetching the cluster configuration fails", func() {
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId))
+			response, _ := workflowsService.CreateWorkflow(ctx, *createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
+			Expect(managerMock.createRequest).To(BeNil())
 		})
 
 		It("generates the name from the requested prefix", func() {
@@ -236,7 +294,8 @@ var _ = Describe("workflows service validations", func() {
 		})
 
 		It("places a group's tasks in the group's node pools", func() {
-			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).WithNodePools(randoms.ClusterId, "robotics"))
+			clusterservice.SetMock(clientsclusterservice.NewSimpleMock().WithDefaultNodePool(randoms.ClusterId).
+				WithNodePools(randoms.ClusterId, "robotics").WithCluster(randoms.ClusterId, reportedCluster))
 			request := createWorkflowRequest("wf-1", randoms.ProjectIdStr, randoms.ClusterId, "", "")
 			request.Spec.Groups[0].NodePools = &[]string{"robotics"}
 
@@ -361,6 +420,299 @@ var _ = Describe("workflows service validations", func() {
 			response, _ := workflowsService.CreateWorkflow(ctx, *request)
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
 			Expect(managerMock.createRequest).To(BeNil())
+		})
+	})
+
+	Context("run state", func() {
+		requestStop := func(requestCtx context.Context, id, body string) *httptest.ResponseRecorder {
+			router := chi.NewRouter()
+			router.Patch("/api/v1/workflows/{workloadId}/runState", api.NewWorkflowsAPIController(workflowsService).SetWorkflowRunState)
+			request := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/v1/workflows/%s/runState", id), strings.NewReader(body)).WithContext(requestCtx)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			return response
+		}
+
+		DescribeTable("enforces ownership protection before cancellation", func(protection, owner bool, want int) {
+			id := submitWorkflow(createWorkflowRequest("wf-ownership", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			if !owner {
+				_, err := runaidb.DB().Table("workloads_v2_snapshots").Where("id = ?", id).Update("created_by", "other-user")
+				Expect(err).NotTo(HaveOccurred())
+			}
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, convutils.Ref(protection))))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+			authClient.SetMockAuthorizationClient(&workflowPermissionMock{scopes: authApi.PermittedScopes{Projects: []string{randoms.ProjectIdStr}}})
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(want), response.Body.String())
+			if want == http.StatusForbidden {
+				Expect(managerMock.lastIds).To(BeEmpty())
+			} else {
+				Expect(managerMock.lastIds).To(ConsistOf(id))
+			}
+		},
+			Entry("owner may cancel a protected workflow", true, true, http.StatusAccepted),
+			Entry("another project user cannot cancel a protected workflow", true, false, http.StatusForbidden),
+			Entry("disabled ownership protection permits cancellation", false, false, http.StatusAccepted),
+		)
+
+		It("accepts stop through the workflow endpoint and delegates cancellation once", func() {
+			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			actionsBefore := countActions()
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
+			Expect(countActions()).To(Equal(actionsBefore+1), "the workflow endpoint records cancellation once")
+			checkCancellationHistory(id)
+		})
+
+		DescribeTable("rejects invalid run state requests before contacting the manager", func(body string) {
+			response := requestStop(ctx, uuid.NewString(), body)
+			Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
+			Expect(managerMock.lastIds).To(BeEmpty())
+		},
+			Entry("old stop action", `{"value":"stop"}`),
+			Entry("resume", `{"value":"resume"}`),
+			Entry("suspend", `{"value":"suspend"}`),
+			Entry("missing value", `{}`),
+			Entry("unknown field", `{"value":"cancel","other":true}`),
+			Entry("malformed JSON", `{`),
+		)
+
+		It("does not stop an ordinary YAML workflow", func() {
+			id := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, true)
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
+			Expect(managerMock.lastIds).To(BeEmpty())
+		})
+
+		It("does not stop another tenant's workflow", func() {
+			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			otherCtx := testing.SetContext(fmt.Sprint(randoms.TenantId+1), testing.TestUser, nil)
+			response := requestStop(otherCtx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
+			Expect(managerMock.lastIds).To(BeEmpty())
+		})
+
+		It("does not stop a workflow outside the permitted projects", func() {
+			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			restrictedCtx := ctx
+			testing_crud.NewRandomsBasedAuthMockClient().With(testutils.NewRandomValues()).AllowedProjectsToContext(&restrictedCtx)
+			response := requestStop(restrictedCtx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
+			Expect(managerMock.lastIds).To(BeEmpty())
+		})
+
+		It("preserves internal batch failures without recording cancellation", func() {
+			id := submitWorkflow(createWorkflowRequest("wf-batch-failure", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			actionsBefore := countActions()
+			managerMock.batchResponse = &workloads_mgr_api.BatchResponse{Failed: []workloads_mgr_api.BatchResponseFailureItem{{Id: id, Code: http.StatusConflict, Message: "concurrent cancellation"}}}
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
+			Expect(countActions()).To(Equal(actionsBefore))
+		})
+
+		It("requires explicit cancellation acknowledgement from the internal batch", func() {
+			id := submitWorkflow(createWorkflowRequest("wf-no-ack", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			actionsBefore := countActions()
+			managerMock.batchResponse = &workloads_mgr_api.BatchResponse{}
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(http.StatusServiceUnavailable), response.Body.String())
+			Expect(countActions()).To(Equal(actionsBefore))
+		})
+
+		DescribeTable("preserves manager errors", func(code int) {
+			id := submitWorkflow(createWorkflowRequest("wf-stop", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+			managerMock.returnErr = workloads_mgr_api.NewError(int32(code), "stop rejected")
+			response := requestStop(ctx, id, `{"value":"cancel"}`)
+			Expect(response.Code).To(Equal(code), response.Body.String())
+			Expect(response.Body.String()).To(ContainSubstring("stop rejected"))
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+		},
+			Entry("deletion or phase rejection", http.StatusBadRequest),
+			Entry("concurrent update", http.StatusConflict),
+			Entry("manager unavailable", http.StatusServiceUnavailable),
+		)
+	})
+
+	Context("batch cancellation", func() {
+		requestBatch := func(requestCtx context.Context, body string) *httptest.ResponseRecorder {
+			router := chi.NewRouter()
+			router.Post("/api/v1/workflows/batch", api.NewWorkflowsAPIController(workflowsService).BatchWorkflows)
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/batch", strings.NewReader(body)).WithContext(requestCtx)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			return response
+		}
+		cancelBatch := func(requestCtx context.Context, ids ...string) workloadsApi.BatchResponse {
+			body, err := json.Marshal(api.WorkflowBatch{Ids: ids, Action: api.WORKFLOWBATCHACTION_CANCEL})
+			Expect(err).NotTo(HaveOccurred())
+			response := requestBatch(requestCtx, string(body))
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+			var result workloadsApi.BatchResponse
+			Expect(json.Unmarshal(response.Body.Bytes(), &result)).To(Succeed())
+			Expect(uuid.Validate(result.Id)).To(Succeed())
+			return result
+		}
+		newWorkflow := func(name string) string {
+			return submitWorkflow(createWorkflowRequest(name, randoms.ProjectIdStr, randoms.ClusterId, "", ""))
+		}
+
+		It("delegates eligible workflows in one batch and records each accepted action once", func() {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(ConsistOf(first, second))
+			Expect(result.Failed).To(BeEmpty())
+			Expect(managerMock.batchCalls).To(Equal(1))
+			Expect(managerMock.lastIds).To(Equal([]string{first, second}))
+			Expect(managerMock.lastAction).To(Equal(workloads_mgr_api.WORKLOADSV2BATCHACTION_SUSPEND))
+			Expect(countActions()).To(Equal(actionsBefore + 2))
+			checkCancellationHistory(first, second)
+		})
+
+		DescribeTable("rejects invalid batch requests without manager calls", func(body string) {
+			response := requestBatch(ctx, body)
+			Expect(response.Code).To(Equal(http.StatusBadRequest), response.Body.String())
+			Expect(managerMock.batchCalls).To(BeZero())
+		},
+			Entry("empty IDs", `{"ids":[],"action":"cancel"}`),
+			Entry("missing IDs", `{"action":"cancel"}`),
+			Entry("missing action", `{"ids":["11111111-1111-4111-8111-111111111111"]}`),
+			Entry("resume", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"resume"}`),
+			Entry("suspend", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"suspend"}`),
+			Entry("delete", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"delete"}`),
+			Entry("unknown field", `{"ids":["11111111-1111-4111-8111-111111111111"],"action":"cancel","other":true}`),
+			Entry("malformed JSON", `{`),
+		)
+
+		It("accepts the 100-ID limit and rejects larger requests", func() {
+			ids := make([]string, 100)
+			for i := range ids {
+				ids[i] = uuid.NewString()
+			}
+			result := cancelBatch(ctx, ids...)
+			Expect(result.Failed).To(HaveLen(100))
+			ids = append(ids, uuid.NewString())
+			body, err := json.Marshal(api.WorkflowBatch{Ids: ids, Action: api.WORKFLOWBATCHACTION_CANCEL})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(requestBatch(ctx, string(body)).Code).To(Equal(http.StatusBadRequest))
+			Expect(managerMock.batchCalls).To(BeZero())
+		})
+
+		It("returns single-item failures as HTTP errors like the workloads batch API", func() {
+			id := uuid.NewString()
+			response := requestBatch(ctx, fmt.Sprintf(`{"ids":[%q],"action":"cancel"}`, id))
+			Expect(response.Code).To(Equal(http.StatusNotFound), response.Body.String())
+			Expect(managerMock.batchCalls).To(BeZero())
+		})
+
+		It("does not forward YAML or missing workflows while accepting eligible native workflows", func() {
+			id := newWorkflow("wf-native")
+			yamlID := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, true)
+			missingID := uuid.NewString()
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, yamlID, id, missingID)
+			Expect(result.Succeeded).To(Equal([]string{id}))
+			Expect(result.Failed).To(ConsistOf(
+				HaveField("Id", yamlID), HaveField("Id", missingID),
+			))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusNotFound)))
+			}
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(id)
+		})
+
+		DescribeTable("hides workflows outside the caller's tenant or project scopes", func(otherTenant bool) {
+			id := newWorkflow("wf-hidden")
+			restrictedCtx := ctx
+			if otherTenant {
+				restrictedCtx = testing.SetContext(fmt.Sprint(randoms.TenantId+1), testing.TestUser, nil)
+			} else {
+				testing_crud.NewRandomsBasedAuthMockClient().With(testutils.NewRandomValues()).AllowedProjectsToContext(&restrictedCtx)
+			}
+			result := cancelBatch(restrictedCtx, id, uuid.NewString())
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusNotFound)))
+			}
+			Expect(managerMock.batchCalls).To(BeZero())
+		}, Entry("another tenant", true), Entry("another project", false))
+
+		It("enforces ownership for every item and cancels only the caller's workflow", func() {
+			ownID, otherID := newWorkflow("wf-owned"), newWorkflow("wf-other-owner")
+			_, err := runaidb.DB().Table("workloads_v2_snapshots").Where("id = ?", otherID).Update("created_by", "other-user")
+			Expect(err).NotTo(HaveOccurred())
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, testing.TestClusterVersionWorkflows, convutils.Ref(true))))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+			authClient.SetMockAuthorizationClient(&workflowPermissionMock{scopes: authApi.PermittedScopes{Projects: []string{randoms.ProjectIdStr}}})
+			DeferCleanup(func() { authClient.SetMockAuthorizationClient(auth.SimpleMockAuthService{}) })
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, ownID, otherID)
+			Expect(result.Succeeded).To(Equal([]string{ownID}))
+			Expect(result.Failed).To(ConsistOf(And(HaveField("Id", otherID), HaveField("Code", int32(http.StatusForbidden)))))
+			Expect(managerMock.lastIds).To(Equal([]string{ownID}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(ownID)
+		})
+
+		It("preserves partial manager failures and fails closed on unacknowledged items", func() {
+			first, rejected, missing := newWorkflow("wf-success"), newWorkflow("wf-rejected"), newWorkflow("wf-unacknowledged")
+			managerMock.batchResponse = &workloads_mgr_api.BatchResponse{
+				Succeeded: []string{first, rejected, uuid.NewString()},
+				Failed:    []workloads_mgr_api.BatchResponseFailureItem{{Id: rejected, Code: http.StatusConflict, Message: "concurrent cancellation"}},
+			}
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, rejected, missing)
+			Expect(result.Succeeded).To(Equal([]string{first}))
+			Expect(result.Failed).To(ConsistOf(
+				And(HaveField("Id", rejected), HaveField("Code", int32(http.StatusConflict)), HaveField("Message", "concurrent cancellation")),
+				And(HaveField("Id", missing), HaveField("Code", int32(http.StatusServiceUnavailable))),
+			))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(first)
+		})
+
+		DescribeTable("preserves request-wide manager failures for each item", func(code int) {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			managerMock.returnErr = workloads_mgr_api.NewError(int32(code), "manager rejected cancellation")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(code)))
+				Expect(failure.Message).To(Equal("manager rejected cancellation"))
+			}
+			Expect(countActions()).To(Equal(actionsBefore))
+		}, Entry("bad request", http.StatusBadRequest), Entry("conflict", http.StatusConflict), Entry("unavailable", http.StatusServiceUnavailable))
+
+		It("requires a manager response before recording cancellation", func() {
+			first, second := newWorkflow("wf-first"), newWorkflow("wf-second")
+			managerMock.returnNilBatchResult = true
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, first, second)
+			Expect(result.Succeeded).To(BeEmpty())
+			Expect(result.Failed).To(HaveLen(2))
+			for _, failure := range result.Failed {
+				Expect(failure.Code).To(Equal(int32(http.StatusServiceUnavailable)))
+			}
+			Expect(countActions()).To(Equal(actionsBefore))
+		})
+
+		It("does not cancel or record the same workflow twice when IDs repeat", func() {
+			id := newWorkflow("wf-repeated")
+			actionsBefore := countActions()
+			result := cancelBatch(ctx, id, id)
+			Expect(result.Succeeded).To(Equal([]string{id}))
+			Expect(result.Failed).To(BeEmpty())
+			Expect(managerMock.lastIds).To(Equal([]string{id}))
+			Expect(countActions()).To(Equal(actionsBefore + 1))
+			checkCancellationHistory(id)
 		})
 	})
 
@@ -547,7 +899,7 @@ var _ = Describe("workflows service validations", func() {
 					StartedAt: &startedAt,
 				},
 				{
-					Path:       "prepare(0)",
+					Path:       "prepare(1)",
 					Type:       api.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT,
 					Name:       "prepare",
 					ParentPath: convutils.Ref("prepare"),
@@ -556,10 +908,10 @@ var _ = Describe("workflows service validations", func() {
 					StartedAt:  &startedAt,
 				},
 				{
-					Path:       "prepare(0).prepare",
+					Path:       "prepare(1).prepare",
 					Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
 					Name:       "prepare",
-					ParentPath: convutils.Ref("prepare(0)"),
+					ParentPath: convutils.Ref("prepare(1)"),
 					Status:     "Running",
 					StartedAt:  &startedAt,
 					PodId:      convutils.Ref(podId),
@@ -594,13 +946,13 @@ var _ = Describe("workflows service validations", func() {
 
 			entries := getProgress(workloadId, 0, 50).Entries
 			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare.prepare", "train", "train.leader", "train.worker"}))
-			Expect(entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
+			Expect(entries).To(HaveEach(HaveField("Status", api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)))
 			Expect(entries[1]).To(Equal(api.WorkflowProgressEntry{
 				Path:       "prepare.prepare",
 				Type:       api.WORKFLOWPROGRESSENTRYTYPE_TASK,
 				Name:       "prepare",
 				ParentPath: convutils.Ref("prepare"),
-				Status:     workflowProgressNotStarted,
+				Status:     api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED,
 			}))
 			Expect(entries[2].DependsOn).To(HaveValue(Equal([]string{"prepare"})))
 		})
@@ -610,11 +962,11 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
 			Expect(entries[1].Attempt).To(HaveValue(Equal(int32(1))))
 			task := entries[2]
 			Expect(task.Type).To(Equal(api.WORKFLOWPROGRESSENTRYTYPE_TASK))
-			Expect(task.ParentPath).To(HaveValue(Equal("prepare(0)")))
+			Expect(task.ParentPath).To(HaveValue(Equal("prepare(1)")))
 			Expect(task.StartedAt).To(HaveValue(BeTemporally("==", startedAt)))
 			Expect(task.PodId).To(HaveValue(Equal(podId)))
 			Expect(task.NodeName).To(HaveValue(Equal("node-1")))
@@ -631,9 +983,9 @@ var _ = Describe("workflows service validations", func() {
 			Expect(updateProgress(workloadId, []api.WorkflowProgressEntry{completed})).To(Equal(http.StatusNoContent))
 
 			entries := getProgress(workloadId, 0, 50).Entries
-			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
-			Expect(entries[0].Status).To(Equal("Running"))
-			Expect(entries[2].Status).To(Equal("Completed"))
+			Expect(paths(entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
+			Expect(entries[0].Status).To(Equal(api.WORKFLOWPROGRESSENTRYSTATUS_RUNNING))
+			Expect(entries[2].Status).To(Equal(api.WORKFLOWPROGRESSENTRYSTATUS_COMPLETED))
 			Expect(entries[2].ExitCode).To(HaveValue(Equal(int32(0))))
 			Expect(entries[2].NodeName).To(BeNil())
 		})
@@ -642,7 +994,7 @@ var _ = Describe("workflows service validations", func() {
 			workloadId := insertV2Workload(randoms.TenantId, randoms.ClusterId, randoms.ProjectIdStr, false)
 			Expect(updateProgress(workloadId, preparing())).To(Equal(http.StatusNoContent))
 
-			Expect(paths(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare"}))
+			Expect(paths(getProgress(workloadId, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare"}))
 		})
 
 		It("pages the entries", func() {
@@ -706,7 +1058,7 @@ var _ = Describe("workflows service validations", func() {
 			Expect(response.Code).To(Equal(http.StatusNoContent))
 
 			Expect(paths(getProgress(first, 0, 50).Entries)).To(Equal([]string{"prepare", "train", "train.leader", "train.worker"}))
-			Expect(paths(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(0)", "prepare(0).prepare", "train", "train.leader", "train.worker"}))
+			Expect(paths(getProgress(second, 0, 50).Entries)).To(Equal([]string{"prepare", "prepare(1)", "prepare(1).prepare", "train", "train.leader", "train.worker"}))
 		})
 
 		It("syncs the other workflows when one fails", func() {
@@ -739,7 +1091,7 @@ var _ = Describe("workflows service validations", func() {
 				{WorkloadId: "not-a-uuid", Entries: preparing()},
 			})
 			Expect(response.Code).To(Equal(http.StatusBadRequest))
-			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveEach(HaveField("Status", workflowProgressNotStarted)))
+			Expect(getProgress(workloadId, 0, 50).Entries).To(HaveEach(HaveField("Status", api.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)))
 		})
 	})
 })

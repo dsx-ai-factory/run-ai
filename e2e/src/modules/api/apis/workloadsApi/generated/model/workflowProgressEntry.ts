@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { WorkflowProgressEntryStatus } from './workflowProgressEntryStatus';
 import { WorkflowProgressEntryType } from './workflowProgressEntryType';
 
 /**
@@ -18,7 +19,7 @@ import { WorkflowProgressEntryType } from './workflowProgressEntryType';
 */
 export class WorkflowProgressEntry {
     /**
-    * The name of the entry\'s group, then the index of its attempt in parentheses, then the name of its task after a dot, such as train(1).worker, where an attempt\'s index starts at 0. A group\'s path is its name, and a task that has no attempt yet has no index in its path, such as train.worker. 
+    * The name of the entry\'s group, then the number of an attempt in parentheses, then the name of a task after a dot. A group\'s path is its name, such as train. An attempt\'s path adds the attempt\'s number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt\'s entry has. A task\'s path adds the task\'s name to its attempt\'s path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker. 
     */
     'path': string;
     'type': WorkflowProgressEntryType;
@@ -38,10 +39,7 @@ export class WorkflowProgressEntry {
     * The number of an attempt, starting at 1.
     */
     'attempt'?: number | null;
-    /**
-    * The status of the entry.
-    */
-    'status': string;
+    'status': WorkflowProgressEntryStatus;
     /**
     * The reason for the status, if any.
     */
@@ -55,7 +53,7 @@ export class WorkflowProgressEntry {
     */
     'finishedAt'?: Date | null;
     /**
-    * The ID of the pod of a task.
+    * The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod. 
     */
     'podId'?: string | null;
     /**
@@ -67,7 +65,7 @@ export class WorkflowProgressEntry {
     */
     'exitCode'?: number | null;
     /**
-    * The action that a task\'s exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+    * The action that a task\'s exit code asks for. COMPLETE - the exit code is 0 or one of the task\'s successExitCodes. RESCHEDULE - the exit code is one of the task\'s retry.onExitCodes, or the task was stopped, such as when it was preempted, so it\'s retried while it has retries left. FAIL - any other exit code. 
     */
     'action'?: string | null;
 
@@ -107,7 +105,7 @@ export class WorkflowProgressEntry {
         {
             "name": "status",
             "baseName": "status",
-            "type": "string"
+            "type": "WorkflowProgressEntryStatus"
         },
         {
             "name": "message",

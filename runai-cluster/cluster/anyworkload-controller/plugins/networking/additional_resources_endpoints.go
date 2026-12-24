@@ -277,10 +277,9 @@ func (p *Plugin) createOrUpdateEndpointAuthProxy(
 	owner client.Object,
 	k8sClient client.Client,
 ) error {
-	externalHost, externalPath := getEndpointExternalHostAndPath(endpoint)
-
 	deployment, err := p.buildEndpointAuthProxyDeployment(
-		runner, svc, authProxyName, upstreamURL, upstreamTimeoutSeconds, externalHost, externalPath,
+		runner, svc, authProxyName, upstreamURL, upstreamTimeoutSeconds,
+		endpointAuthProxyExternalURL(runner, endpoint, authProxyName),
 	)
 	if err != nil {
 		return fmt.Errorf("build auth proxy deployment: %w", err)

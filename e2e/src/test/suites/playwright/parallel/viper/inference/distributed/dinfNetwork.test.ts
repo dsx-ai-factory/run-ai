@@ -19,7 +19,6 @@ import { Project } from '../../../../../../../modules/api/apis/orgUnitApi';
 import { isLwsInstalled } from '../../../../../../../modules/helpers/utils/IsInstalledUtils';
 import { Phase } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { test } from '@playwright/test';
-import { skipPlaywrightTest } from '../../../../../../../modules/helpers/utils/SkippedTestUtils';
 import { DistributedInferenceSpecSpec } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/distributedInferenceSpecSpec';
 import { DistributedInferenceServingPortAccessAuthorizationTypeEnum } from '../../../../../../../modules/api/apis/workloadsApi/generated/model/distributedInferenceServingPortAccessAuthorizationTypeEnum';
 import { distributedInferenceUtils, inferenceUtils } from '../../../../../../../modules/helpers';
@@ -28,9 +27,6 @@ import {
     supportedFrom,
     SupportedVersions
 } from '../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
-
-const authProxySkipReason =
-    'Auth proxy stays Pending. Re-enable after https://github.com/dsx-ai-factory/run-ai/pull/6230 merges.';
 
 supportedFrom(SupportedVersions.V2_23)(function () {
     test.describe(
@@ -153,8 +149,7 @@ supportedFrom(SupportedVersions.V2_23)(function () {
                 await inferenceUtils.sendInferenceRequestExternalUrl(url);
             });
 
-            test('creates a workload with authorizationType of authenticatedUsers', async function ({}, testInfo) {
-                skipPlaywrightTest(test, testInfo, authProxySkipReason);
+            test('creates a workload with authorizationType of authenticatedUsers', async function () {
                 workloadSpec.servingPort.authorizationType =
                     DistributedInferenceServingPortAccessAuthorizationTypeEnum.AuthenticatedUsers;
 
@@ -176,8 +171,7 @@ supportedFrom(SupportedVersions.V2_23)(function () {
                 );
             });
 
-            test('creates a workload with authorizationType of authorizedUsers', async function ({}, testInfo) {
-                skipPlaywrightTest(test, testInfo, authProxySkipReason);
+            test('creates a workload with authorizationType of authorizedUsers', async function () {
                 workloadSpec.servingPort.authorizationType =
                     DistributedInferenceServingPortAccessAuthorizationTypeEnum.AuthorizedUsers;
                 workloadSpec.servingPort.authorizedUsers = [flowRootState.users.ml_engineer.email];

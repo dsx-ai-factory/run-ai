@@ -36,9 +36,8 @@ type NimServiceSpec struct {
 	// A list of references to Kubernetes secrets in the same namespace used for pulling container images.
 	ImagePullSecrets []ImagePullSecret `json:"imagePullSecrets,omitempty"`
 	// Set of labels to populate into the container running the workload.
-	Labels []Label `json:"labels,omitempty"`
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool                          `json:"loadAwareRouting,omitempty"`
+	Labels           []Label                               `json:"labels,omitempty"`
+	LoadAwareRouting NullableLoadAwareRouting              `json:"loadAwareRouting,omitempty"`
 	ModelStore       NullableNimServiceSpecAllOfModelStore `json:"modelStore,omitempty"`
 	MultiNode        NullableNimServiceMultiNode           `json:"multiNode,omitempty"`
 	// The name of a Kubernetes secret containing the NGC access credentials. The secret must contain a key named NGC_API_KEY with the API key as the value.
@@ -426,9 +425,9 @@ func (o *NimServiceSpec) SetLabels(v []Label) {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NimServiceSpec) GetLoadAwareRouting() bool {
+func (o *NimServiceSpec) GetLoadAwareRouting() LoadAwareRouting {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
+		var ret LoadAwareRouting
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -437,7 +436,7 @@ func (o *NimServiceSpec) GetLoadAwareRouting() bool {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NimServiceSpec) GetLoadAwareRoutingOk() (*bool, bool) {
+func (o *NimServiceSpec) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -453,8 +452,8 @@ func (o *NimServiceSpec) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *NimServiceSpec) SetLoadAwareRouting(v bool) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *NimServiceSpec) SetLoadAwareRouting(v LoadAwareRouting) {
 	o.LoadAwareRouting.Set(&v)
 }
 

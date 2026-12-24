@@ -78,6 +78,9 @@ func run() error {
 		)
 	}
 
+	// Before the plugin checks a workload: a profile is refused on a Snapshot too old for it.
+	snapshots.InstalledSnapshot = cfg.SnapshotVersion
+
 	// Registered with or without Snapshot: the pod labels it stamps depend only on
 	// the workload's opt-in, so installing or removing Snapshot never rolls a workload.
 	snapshotIntegration := snapshots.NewIntegration(cfg.SnapshotEnabled, cfg.AgentNodeSelector())
@@ -89,11 +92,12 @@ func run() error {
 	if cfg.SnapshotEnabled {
 		log.Info().
 			Str("agentNodeSelector", cfg.SnapshotAgentNodeSelector).
+			Bool("seccompProfileApplied", cfg.SnapshotSeccompProfileApplied).
 			Msg("snapshot integration enabled")
 		options = append(options,
 			// Before the plugin builds its watches on Snapshot's kinds; manager setups run later.
 			app.WithSchemeBuilders(snapshotv1alpha1.AddToScheme),
-			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector())),
+			app.WithManagerSetup(snapshotrestore.NewSetup(cfg.AgentNodeSelector(), cfg.SnapshotSeccompProfileApplied)),
 			app.WithManagerSetup(snapshotIntegration.NewSetup()),
 		)
 	} else {

@@ -70,6 +70,39 @@ func fullInstallSpec() *spec.Spec {
 	}
 }
 
+func TestClusterFlow_MonitoringCAOnlyOnOpenShiftWithCA(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		distribution string
+		caPath       string
+		want         bool
+	}{
+		{name: "OpenShift custom CA", distribution: pkgvalidation.KubernetesDistributionOpenShift, caPath: "/ca.crt", want: true},
+		{name: "OpenShift public CA", distribution: pkgvalidation.KubernetesDistributionOpenShift},
+		{name: "Kubernetes custom CA", caPath: "/ca.crt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := fullInstallSpec()
+			s.KubernetesDistribution = tc.distribution
+			s.Cluster.TLS.CAChainPath = tc.caPath
+			flow := buildClusterFlow(s, orchestrator2.Deps{})
+
+			if !tc.want {
+				assert.NotContains(t, stepNames(flow), "install-monitoring-ca")
+				return
+			}
+
+			action, ok := actionForStep(t, flow, "install-monitoring-ca").(actions.CASecret)
+			require.True(t, ok)
+			assert.Equal(t, "openshift-monitoring", action.Namespace)
+			assert.Equal(t, "runai-ca-cert", action.SecretName)
+			assert.Equal(t, tc.caPath, action.CACertPath)
+			assert.Empty(t, action.HelmRelease)
+			assert.Empty(t, action.Labels)
+		})
+	}
+}
+
 func TestResolve_Install_ControlPlaneAndCluster(t *testing.T) {
 	pf, inst, err := Resolve(fullInstallSpec(), orchestrator2.Deps{})
 	require.NoError(t, err)

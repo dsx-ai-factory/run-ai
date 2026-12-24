@@ -60,7 +60,7 @@ var _ = Describe("workflow composer", func() {
 		var spec workloadsApi.WorkflowSpecSpec
 		Expect(yaml.Unmarshal(specYaml, &spec)).To(Succeed())
 
-		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools)
+		workflowComposer := NewWorkflowComposer("Workflow", specFname, "test", "runai-test", "tester", assetsMapping, options, actualNodePools).WithClusterStorageConfig(workflowWrapperTestConfig())
 		target := &WorkflowTarget{}
 		return workflowComposer, target, workflowComposer.Compose(&spec, target)()
 	}
@@ -115,7 +115,11 @@ var _ = Describe("workflow composer", func() {
 			specFname:     "storage",
 			expectedFname: "storage",
 		}),
-		Entry("a task's own storage", composerTest{
+		Entry("outputs in storages of the same bucket, on endpoints that differ by their port", composerTest{
+			specFname:     "outputs-to-different-endpoints",
+			expectedFname: "outputs-to-different-endpoints",
+		}),
+		Entry("a task's own storage, also under the wrapper's folder, where it hides none of the wrapper's paths", composerTest{
 			specFname:     "task-storage",
 			expectedFname: "task-storage",
 		}),
@@ -126,6 +130,24 @@ var _ = Describe("workflow composer", func() {
 		Entry("a task's security", composerTest{
 			specFname:     "security",
 			expectedFname: "security",
+		}),
+		Entry("exit codes that the wrapper maps, and a retry only with a limit", composerTest{
+			specFname:     "exit-codes",
+			expectedFname: "exit-codes",
+		}),
+		Entry("a leader, whose group's other tasks are daemons that the wrapper retries", composerTest{
+			specFname:     "leader",
+			expectedFname: "leader",
+		}),
+		Entry("a synchronized start of a group that restarts by its leader's retry, on the group's port, and of a single "+
+			"task, which has no other task to wait for", composerTest{
+			specFname:     "synchronized-start",
+			expectedFname: "synchronized-start",
+		}),
+		Entry("a group without a leader that restarts up to the sum of its tasks' retries, whose tasks stop each other, "+
+			"with the default port and timeout", composerTest{
+			specFname:     "group-stop",
+			expectedFname: "group-stop",
 		}),
 	)
 
@@ -184,6 +206,19 @@ var _ = Describe("workflow composer", func() {
 			"duplicate-task",
 			"group 'hil': task 'train' is defined more than once",
 		),
+		Entry("a group name with the prefix of the tasks that Run:ai adds",
+			"reserved-group-name",
+			"group 'runai-prepare': the name can't begin with 'runai-', which is reserved for the tasks that Run:ai adds to the workflow",
+		),
+		Entry("a task name with the prefix of the tasks that Run:ai adds",
+			"reserved-task-name",
+			"group 'hil', task 'runai-train': the name can't begin with 'runai-', which is reserved for the tasks that Run:ai adds to the workflow",
+		),
+		Entry("a group of several tasks whose name, with the workflow's, is too long for its PodGroup and Service",
+			"long-group-name",
+			"group 'hardware-in-the-loop-simulation-with-the-robot-arm': the workflow's name and the group's name, joined by '-', "+
+				"must be at most 63 characters long, since they name the PodGroup and the Service of a group of several tasks",
+		),
 		Entry("a task without an image",
 			"missing-image",
 			"group 'prepare', task 'prepare': value for 'image' must be provided",
@@ -212,7 +247,15 @@ var _ = Describe("workflow composer", func() {
 			"unknown-leader",
 			"group 'hil': leader 'boss' is not a task of the group",
 		),
-		Entry("an Argo template tag in a user's string",
+		Entry("a leader of a group of a single task",
+			"leader-of-single-task",
+			"group 'prepare': a group of a single task can't have a leader",
+		),
+		Entry("the host network in a group whose tasks stop each other on the group's port, which would be the node's",
+			"host-network-in-group-stop",
+			"group 'hil', task 'sim': hostNetwork is not supported yet in a group of several tasks without a leader whose tasks have a retry",
+		),
+		Entry("Argo template tags in two of a user's strings, of which the first in sorted order is reported",
 			"argo-tag",
 			"group 'prepare', task 'prepare': args can't contain '{{'",
 		),
@@ -252,6 +295,42 @@ var _ = Describe("workflow composer", func() {
 			"argo-tag-in-storage",
 			"group 'prepare', task 'prepare': storage.hostPath[0].mountPath can't contain '{{'",
 		),
+		Entry("a mount on the wrapper's folder",
+			"wrapper-mount-shared-dir",
+			"group 'prepare', task 'prepare': mount path '/runai' conflicts with the workflow wrapper",
+		),
+		Entry("a mount on the wrapper's binary folder",
+			"wrapper-mount-binary-dir",
+			"group 'prepare', task 'prepare': mount path '/runai/bin' conflicts with the workflow wrapper",
+		),
+		Entry("a mount on the wrapper's binary",
+			"wrapper-mount-binary",
+			"group 'prepare', task 'prepare': mount path '/runai/bin/runai-wrapper' conflicts with the workflow wrapper",
+		),
+		Entry("a mount on the wrapper's binary folder, through '..'",
+			"wrapper-mount-normalized",
+			"group 'prepare', task 'prepare': mount path '/runai/data/../bin' conflicts with the workflow wrapper",
+		),
+		Entry("a mount on the exit code marker",
+			"wrapper-mount-exit-code",
+			"group 'prepare', task 'prepare': mount path '/runai/exit-code' conflicts with the workflow wrapper",
+		),
+		Entry("a mount on the dont-reschedule marker, with a trailing '/'",
+			"wrapper-mount-dont-reschedule",
+			"group 'prepare', task 'prepare': mount path '/runai/dont-reschedule/' conflicts with the workflow wrapper",
+		),
+		Entry("a mount under the wrapper's binary folder",
+			"wrapper-mount-under-binary-dir",
+			"group 'prepare', task 'prepare': mount path '/runai/bin/tools' conflicts with the workflow wrapper",
+		),
+		Entry("a mount under the exit code marker",
+			"wrapper-mount-under-exit-code",
+			"group 'prepare', task 'prepare': mount path '/runai/exit-code/sub' conflicts with the workflow wrapper",
+		),
+		Entry("a mount under the dont-reschedule marker",
+			"wrapper-mount-under-dont-reschedule",
+			"group 'prepare', task 'prepare': mount path '/runai/dont-reschedule/sub' conflicts with the workflow wrapper",
+		),
 		Entry("an Argo template tag in a group's field",
 			"argo-tag-in-group",
 			"group 'prepare': nodePools[0] can't contain '{{'",
@@ -263,6 +342,10 @@ var _ = Describe("workflow composer", func() {
 		Entry("an invalid field of a task",
 			"environment-variable-without-name",
 			"group 'prepare', task 'prepare': environmentVariables: name is required",
+		),
+		Entry("a readiness probe of a task other than the leader of its group, which Argo stops only once it's ready",
+			"readiness-probe-of-non-leader",
+			"group 'hil', task 'sim': probes.readiness is not supported yet for a task other than the leader of the group",
 		),
 		Entry("a readiness probe without a port",
 			"readiness-probe-without-port",
@@ -342,8 +425,24 @@ var _ = Describe("workflow composer", func() {
 			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
 				"because they are the same bucket",
 		),
-		Entry("a task with outputs in two storages of the same bucket, whose urls spell the host differently",
+		Entry("a task with outputs in two storages of the same bucket, whose urls spell the host in another case and with the "+
+			"default https port",
 			"outputs-to-same-bucket-spelled-differently",
+			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
+				"because they are the same bucket",
+		),
+		Entry("a task with outputs in two storages of the same bucket, one of whose urls has the default http port",
+			"outputs-to-same-bucket-default-http-port",
+			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
+				"because they are the same bucket",
+		),
+		Entry("a task with outputs in two storages of the same bucket, one of whose urls has an empty port",
+			"outputs-to-same-bucket-empty-port",
+			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
+				"because they are the same bucket",
+		),
+		Entry("a task with outputs in two storages of the same bucket on an IPv6 host, one of whose urls has the default https port",
+			"outputs-to-same-bucket-ipv6",
 			"group 'prepare', task 'prepare': storageRef: the task can't have an output in both storage 'data' and storage 'team-data', "+
 				"because they are the same bucket",
 		),
@@ -420,6 +519,28 @@ var _ = Describe("workflow composer", func() {
 		Entry("an input from a task without an output in the storage",
 			"input-from-task-without-outputs",
 			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[0]: task 'monitor' of group 'hil' has no output in storage 'data'",
+		),
+		Entry("an input from a task other than the leader of a group, whose output is uploaded only after the group ends, "+
+			"while the input of the leader's output is valid",
+			"input-from-non-leader",
+			"group 'evaluate', task 'evaluate': storageRef 'data': inputs[1]: reading the output of task 'monitor' is not supported yet, "+
+				"since it isn't the leader of group 'hil'",
+		),
+		Entry("a range of exit codes without its last code",
+			"exit-code-range-without-to",
+			"group 'prepare', task 'prepare': successExitCodes[0]: values for 'from' and 'to' must be provided",
+		),
+		Entry("a range of exit codes whose first code is greater than its last",
+			"reversed-exit-code-range",
+			"group 'prepare', task 'prepare': retry.onExitCodes[0]: 'from' 7 can't be greater than 'to' 5",
+		),
+		Entry("a retry on exit code 0",
+			"retry-on-zero-exit-code",
+			"group 'prepare', task 'prepare': retry.onExitCodes can't include 0, which always ends the task as succeeded",
+		),
+		Entry("an exit code that both succeeds and retries",
+			"overlapping-exit-codes",
+			"group 'prepare', task 'prepare': the exit codes 5-7 of retry.onExitCodes and 1-5 of successExitCodes overlap",
 		),
 	)
 })

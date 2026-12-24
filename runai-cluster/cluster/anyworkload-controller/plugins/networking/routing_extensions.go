@@ -186,6 +186,8 @@ func allowedRoutingAnnotation(object client.Object, key, value string, constrain
 			return value == "nonroot" || value == "anyuid" || value == "hostmount-anyuid"
 		case "nvidia.com/parent-spec-hash", "nvidia.com/last-applied-hash":
 			return annotationHash.MatchString(value)
+		case "nvidia.com/last-applied-generation":
+			return annotationInteger.MatchString(value)
 		case "gpu-memory", "gpu-fraction", "gpu-fraction-num-devices":
 			return annotationNumber.MatchString(value)
 		case "deployment.kubernetes.io/revision":

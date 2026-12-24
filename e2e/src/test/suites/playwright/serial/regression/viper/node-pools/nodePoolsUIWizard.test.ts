@@ -32,7 +32,7 @@ test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodep
         await name.fill('unsaved-wizard-draft');
         const exit = page.getByRole('button', { name: 'Leave this page', exact: true });
         await exit.click();
-        await page.getByRole('button', { name: 'Stay On Page', exact: true }).click();
+        await page.getByRole('button', { name: 'Stay on page', exact: true }).click();
         await expect(name).toHaveValue('unsaved-wizard-draft');
         await exit.click();
         await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -46,7 +46,10 @@ test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodep
         const id = await createPool(page, poolName, 'continue');
         await expect(page).toHaveURL(
             (url) =>
-                url.pathname === '/node-pools/edit/' + id && url.searchParams.get('stepName') === 'scheduling'
+                url.pathname === '/node-pools/edit/' + id &&
+                url.searchParams.get('stepName') === 'scheduling',
+            // The wizard waits up to 30 seconds for node discovery before navigating.
+            { timeout: 35_000 }
         );
         await expect(page.getByTestId('mode-proportional')).toBeDisabled();
         await expect(page.getByTestId('mode-ranked')).toBeDisabled();

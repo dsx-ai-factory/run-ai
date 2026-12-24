@@ -516,25 +516,29 @@ var _ = Describe("getGpuStackStatus", func() {
 		Expect(status.Reason).To(BeEmpty())
 	})
 
-	It("reports unavailable with the gpu-fractioning reason when only gpu-fractioning readiness fails", func() {
+	It("keeps the stack available and reports the gpu-fractioning component unavailable when only gpu-fractioning readiness fails", func() {
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 			newDCGMExporterService(),
 			newGpuFractioningConfigWithReadyCondition("False", "NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
-		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(Equal("NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"))
+		Expect(*status.Available).To(BeTrue())
+		Expect(status.Reason).To(BeEmpty())
+
+		fractioning := status.Components["gpu-fractioning"]
+		Expect(*fractioning.Available).To(BeFalse())
+		Expect(fractioning.Reason).To(Equal("NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"))
 	})
 
-	It("prefers the gpu-fractioning reason when both sub-checks fail", func() {
+	It("reports the nvidia reason when both sub-checks fail", func() {
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 			newGpuFractioningConfigWithReadyCondition("False", "gpu-fractioning failure reason"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
 		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(Equal("gpu-fractioning failure reason"))
+		Expect(status.Reason).To(ContainSubstring("dcgm-exporter service not found"))
 
 		nvidiaStatus := status.Components["nvidia"]
 		Expect(*nvidiaStatus.Available).To(BeFalse())

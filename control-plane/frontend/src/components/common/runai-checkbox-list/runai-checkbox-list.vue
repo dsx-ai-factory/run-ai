@@ -118,5 +118,17 @@ export default defineComponent({
       this.$emit("changed", this.selectedItems);
     },
   },
+  watch: {
+    // The parent can change the selection while the list is shown, e.g. when a saved option becomes available.
+    selected(selected: Array<string> | null) {
+      if (
+        !selected ||
+        (selected.length === this.selectedItems.length && selected.every((item) => this.selectedItems.includes(item)))
+      )
+        return;
+      this.selectedItems = [...selected];
+      this.updateAllSelected();
+    },
+  },
 });
 </script>

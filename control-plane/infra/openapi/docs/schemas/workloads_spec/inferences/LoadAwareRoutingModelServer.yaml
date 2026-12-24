@@ -1,0 +1,11 @@
+type: string
+enum:
+  - vllm
+  - sglang
+description: |
+  The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+  Possible values:
+  - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+  - `sglang`: SGLang, run with --enable-metrics.
+nullable: true

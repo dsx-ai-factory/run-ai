@@ -44,6 +44,7 @@ pkg/api/model_cluster_full_config_data.go
 pkg/api/model_cluster_history.go
 pkg/api/model_cluster_info_sync_request.go
 pkg/api/model_cluster_installation_info_response.go
+pkg/api/model_cluster_installation_type_enum.go
 pkg/api/model_cluster_liveness_sync_request.go
 pkg/api/model_cluster_notification.go
 pkg/api/model_cluster_reported_config.go

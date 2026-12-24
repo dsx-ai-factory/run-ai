@@ -31,6 +31,7 @@ spec:
 
   epp: # Required.
     profile: gie-v1.5 # Required. Pins the GIE v1.5.0 image, configuration, ports and startup flags.
+    modelServer: vllm # Optional: vllm (default) or sglang. The EPP reads the load and cache metrics under this engine's names.
     scheduling: # Optional. Config changes replace EPP Pods (Recreate strategy).
       scorers: # Omitted/empty = defaults below; a nonempty list selects exactly these scorers.
       - type: queue # Required. Prefers Pods with fewer queued requests.

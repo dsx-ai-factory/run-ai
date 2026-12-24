@@ -5,7 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Id** | **string** | A unique ID of the workload. | 
-**UpdateCount** | Pointer to **int64** | Queue count assigned when workloads-manager saves a typed workload submitted through the internal create or update endpoint. | [optional] 
+**UpdateCount** | Pointer to **int64** | Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads. | [optional]
 **Gvk** | [**GVK**](GVK.md) |  | 
 **ProjectName** | **string** | The name of the project | 
 **ClusterId** | **string** | The id of the cluster. | 

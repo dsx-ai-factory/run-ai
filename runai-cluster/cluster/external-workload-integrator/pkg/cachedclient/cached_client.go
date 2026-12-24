@@ -7,8 +7,11 @@ package cachedclient
 
 import (
 	"context"
+	"slices"
 	"sync"
+	"time"
 
+	dynamov1beta1 "github.com/ai-dynamo/dynamo/deploy/operator/api/v1beta1"
 	"github.com/rs/zerolog/log"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
@@ -25,11 +28,14 @@ import (
 	"k8s.io/apimachinery/pkg/fields"
 	apiruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/rest"
 	clientgocache "k8s.io/client-go/tools/cache"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+const unsyncedInformersLogInterval = 30 * time.Second
 
 // kindsToDrop - if trying to get an object of this type, return a dedicated error that means we need to drop
 // and not proceed with external workload handler (those objects don't need externalworkloads created for them).
@@ -97,6 +103,8 @@ type ExternalWorkloadsCachedClient struct {
 	// gvks that should be supported, but do not exist in the k8s API server
 	unexistingGvks sync.Map       // map[schema.GroupVersionKind]bool
 	crdInformer    CachedInformer //nolint:unused // reserved for future use
+
+	trackedInformers sync.Map // map[schema.GroupVersionKind]CachedInformer
 }
 
 func NewCachedClient(ctx context.Context, writerClient client.Client,
@@ -140,6 +148,7 @@ func NewCachedClient(ctx context.Context, writerClient client.Client,
 	for gk := range supportedGroupKinds {
 		ewc.supportedGroupKinds.Store(gk, true)
 	}
+	ewc.trackIndexedExternalWorkload(ctx)
 	return ewc
 }
 
@@ -187,10 +196,21 @@ func (c *ExternalWorkloadsCachedClient) SetInformers(ctx context.Context, suppor
 	RemoveDuplicateInformers(&c.objectInformers, &c.unexistingGvks)
 }
 
+func (c *ExternalWorkloadsCachedClient) workloadInformer(ctx context.Context, gvk schema.GroupVersionKind) (cache.Informer, error) {
+	if gvk == dynamov1beta1.GroupVersion.WithKind("DynamoGraphDeployment") {
+		// The beta handler reads unstructured objects to preserve role templates. A typed
+		// watch can fire before that separate cache sees the final Ready update.
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		return c.cachedClient.GetInformer(ctx, obj)
+	}
+	return c.cachedClient.GetInformerForKind(ctx, gvk)
+}
+
 func (c *ExternalWorkloadsCachedClient) setInformer(ctx context.Context,
 	gvk schema.GroupVersionKind,
 ) {
-	objectInformer, err := c.cachedClient.GetInformerForKind(ctx, gvk)
+	objectInformer, err := c.workloadInformer(ctx, gvk)
 	if err != nil {
 		if meta.IsNoMatchError(err) {
 			log.Warn().Msgf("Type <%s> doesn't exist in the k8s api server, skipping informer creation...",
@@ -203,12 +223,14 @@ func (c *ExternalWorkloadsCachedClient) setInformer(ctx context.Context,
 		return
 	}
 
+	// Track the informer first so concurrent removal can clear its diagnostic entry.
+	c.trackedInformers.Store(gvk, objectInformer)
 	c.objectInformers.Store(gvk, objectInformer)
 	c.supportedGroupKinds.Store(gvk.GroupKind(), true)
 }
 
 func (c *ExternalWorkloadsCachedClient) RemoveInformer(ctx context.Context, gvk schema.GroupVersionKind) error {
-	if _, ok := c.objectInformers.Load(gvk); ok {
+	if removedInformer, ok := c.objectInformers.Load(gvk); ok {
 		obj := &unstructured.Unstructured{}
 		obj.SetGroupVersionKind(gvk)
 		err := c.cachedClient.RemoveInformer(ctx, obj)
@@ -216,6 +238,7 @@ func (c *ExternalWorkloadsCachedClient) RemoveInformer(ctx context.Context, gvk 
 			return err
 		}
 		c.objectInformers.Delete(gvk)
+		c.trackedInformers.CompareAndDelete(gvk, removedInformer)
 	}
 
 	c.unexistingGvks.Delete(gvk)
@@ -321,17 +344,43 @@ func (c *ExternalWorkloadsCachedClient) StartInformers(ctx context.Context) {
 }
 
 func (c *ExternalWorkloadsCachedClient) WaitForCachesToSync(ctx context.Context, stopCh <-chan struct{}) {
-	if !c.cachedClient.WaitForCacheSync(ctx) {
-		log.Fatal().Msgf("failed waiting for cache to sync")
-	}
+	// Cancel the cache wait when stopCh closes.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stopForwarding := context.AfterFunc(wait.ContextForChannel(stopCh), cancel)
+	defer stopForwarding()
 
-	objectInformers := c.GetObjectInformers()
-	for gvk := range objectInformers {
-		objectInformer := objectInformers[gvk]
-		if !clientgocache.WaitForNamedCacheSync(gvk.String(), stopCh, objectInformer.HasSynced) {
-			log.Fatal().Msgf("failed waiting for %s cache to sync", gvk.String())
+	lastUnsyncedLog := time.Now()
+	// Retry with a fresh snapshot if a removed informer prevents sync.
+	for ctx.Err() == nil {
+		// This timeout ends the wait attempt. Informers keep syncing.
+		syncCtx, cancelAttempt := context.WithTimeout(ctx, 250*time.Millisecond)
+		synced := c.cachedClient.WaitForCacheSync(syncCtx)
+		cancelAttempt()
+
+		if synced && ctx.Err() == nil {
+			return
+		}
+		if ctx.Err() == nil && time.Since(lastUnsyncedLog) >= unsyncedInformersLogInterval {
+			log.Warn().Strs("unsyncedTrackedInformers", c.unsyncedStartupInformers()).
+				Msg("Still waiting for EWI caches to sync")
+			lastUnsyncedLog = time.Now()
 		}
 	}
+	log.Fatal().Msg("failed waiting for cache to sync")
+}
+
+// unsyncedStartupInformers returns sorted GVK strings for tracked informers that have yet to sync.
+func (c *ExternalWorkloadsCachedClient) unsyncedStartupInformers() []string {
+	var unsynced []string
+	c.trackedInformers.Range(func(gvk, informer any) bool {
+		if !informer.(CachedInformer).HasSynced() {
+			unsynced = append(unsynced, gvk.(schema.GroupVersionKind).String())
+		}
+		return true
+	})
+	slices.Sort(unsynced)
+	return unsynced
 }
 
 func (c *ExternalWorkloadsCachedClient) GetObjectInformers() map[schema.GroupVersionKind]CachedInformer {
@@ -363,6 +412,7 @@ func (c *ExternalWorkloadsCachedClient) SetInformerForKind(ctx context.Context, 
 		return nil, err
 	}
 	c.supportedGroupKinds.Store(gvk.GroupKind(), true)
+	c.trackedInformers.Store(gvk, informer)
 	return informer, nil
 }
 
@@ -407,6 +457,16 @@ func addIndexers(ctx context.Context, cachedClient cache.Cache) {
 		log.Fatal().Msgf("Failed indexing externalWorkload field: %s, err: %s",
 			constants.ExternalWorkloadByOriginalUIDIndexerName, err.Error())
 	}
+}
+
+func (c *ExternalWorkloadsCachedClient) trackIndexedExternalWorkload(ctx context.Context) {
+	// IndexField has already registered this informer by the time the client is constructed.
+	informer, err := c.cachedClient.GetInformer(ctx, &v1alpha1.ExternalWorkload{})
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to track the ExternalWorkload informer for startup diagnostics")
+		return
+	}
+	c.trackedInformers.Store(v1alpha1.GroupVersion.WithKind(v1alpha1.ExternalWorkloadKind), informer)
 }
 
 func ExternalWorkloadByOriginalWorkloadUIDIndexer(obj client.Object) []string {

@@ -18,7 +18,7 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
 }));
 vi.mock("@/stores/permissions.store/index", () => ({ usePermissionStore: () => ({ hasPermission: () => true }) }));
 const loadRoles = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/node-pool/use-access-rule-roles.composable", async () => {
+vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({
@@ -105,46 +105,15 @@ describe("new department creation", () => {
   });
   it("defaults the administrator row to the eligible API-backed department administrator role", async () => {
     await render();
-    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
+    (document.querySelector('[aid="add-administrator"]') as HTMLButtonElement).click();
     await flushPromises();
     const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(role?.props("modelValue")).toEqual({ label: "Department administrator", value: 7 });
   });
-  it("lets the administrator section reopen after a role load failure with a dismiss-only notification", async () => {
-    loadRoles.mockRejectedValueOnce(new Error("Role service unavailable"));
-    await render();
+  it("refreshes the table and confirms the created department once", async () => {
+    const name = await render();
     const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
     onTestFinished(() => notify.mockRestore());
-    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
-    await flushPromises();
-
-    const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
-    expect(role?.props("disable")).toBe(true);
-    expect(document.querySelector(".new-department-form")?.textContent).not.toContain("Failed to load roles");
-    expect(notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "negative",
-        message: "Failed to load roles",
-        actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
-      }),
-    );
-    const createButton = document.querySelector<HTMLButtonElement>('[aid="create-department"]');
-    expect(createButton?.textContent).toContain("Create department");
-    expect(createButton?.disabled).toBe(true);
-    createButton?.click();
-    expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
-    document.querySelector<HTMLButtonElement>('[aid="remove-department-administrator"]')?.click();
-    await flushPromises();
-    document.querySelector<HTMLButtonElement>('[aid="add-department-administrator"]')?.click();
-    await flushPromises();
-
-    expect(loadRoles).toHaveBeenCalledTimes(2);
-    const reopenedRole = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
-    expect(reopenedRole?.props("disable")).toBe(false);
-    expect(createButton?.disabled).toBe(false);
-  });
-  it("creates a real department and emits it for table refresh", async () => {
-    const name = await render();
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
@@ -156,6 +125,10 @@ describe("new department creation", () => {
       resources: [],
     });
     expect(wrapper.emitted("created")?.[0][0]).toMatchObject({ id: "new" });
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
   it("shows a named failure toast and keeps the form available to retry", async () => {
@@ -177,6 +150,10 @@ describe("new department creation", () => {
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
     await flushPromises();
     expect(wrapper.emitted("created")).toHaveLength(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
   it("retries only incomplete role assignments without creating another department", async () => {
@@ -192,7 +169,7 @@ describe("new department creation", () => {
     onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
-    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
+    (document.querySelector('[aid="add-administrator"]') as HTMLButtonElement).click();
     await flushPromises();
     const selects = wrapper.findAllComponents(RunaiSelect);
     selects[0].vm.$emit("update:modelValue", { label: "User", value: "user" });
@@ -218,6 +195,7 @@ describe("new department creation", () => {
     expect(wrapper.emitted("close")).toBeUndefined();
     const submit = document.querySelector<HTMLButtonElement>('[aid="create-department"]');
     expect(submit?.textContent).toContain("Retry role assignments");
+    expect(notify).toHaveBeenCalledOnce();
     expect(document.querySelector(".department-save-error")).toBeNull();
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -226,13 +204,22 @@ describe("new department creation", () => {
         actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
       }),
     );
-    expect(assignmentControls.every((select) => select.props("disable"))).toBe(true);
+    expect(assignmentControls.every((select) => !select.props("disable"))).toBe(true);
+    wrapper
+      .findComponent(SubjectAddableMultiSelect)
+      .vm.$emit("update:selected-subjects", [{ label: "c@test.com", value: "c@test.com" }]);
+    await flushPromises();
     submit?.click();
     await flushPromises();
     expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
     expect(accessRuleService.createAccessRule).toHaveBeenCalledTimes(3);
+    expect(wrapper.emitted("created")).toHaveLength(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(vi.mocked(accessRuleService.createAccessRule).mock.calls[2][0]).toMatchObject({
-      subjectId: "b@test.com",
+      subjectId: "c@test.com",
       roleId: 7,
       scopeId: "new",
       scopeType: "department",

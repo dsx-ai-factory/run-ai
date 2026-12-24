@@ -99,6 +99,19 @@ test.describe(`CLI V2 Submit with Environment Asset Negative Tests, ${tags.teams
         workloadName = objectGenerator.generateNameByPrefix('wl-neg');
     });
 
+    test('reject KEY=VALUE passed to --environment and suggest --environment-variable', () => {
+        const submitFlags = {
+            [SubmitFlagsMerged.project]: project.name,
+            [SubmitFlagsMerged.image]: 'ubuntu',
+            [SubmitFlagsMerged.environment]: 'MY_VAR=my_value'
+        } as Partial<typeof SubmitFlagsMerged>;
+
+        assert.throw(
+            () => runaiCliV2.submit(submitFlags, workloadName, cliV2WorkloadType.training),
+            'use --environment-variable KEY=VALUE'
+        );
+    });
+
     test('fail when environment asset does not exist', () => {
         const nonExistentEnv = 'non-existent-env-12345';
 

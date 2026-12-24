@@ -8,12 +8,14 @@ package snapshotrestore
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	jsonpatch "github.com/evanphx/json-patch/v5"
@@ -99,7 +101,7 @@ func request(t *testing.T, operation admissionv1.Operation, pod *corev1.Pod) adm
 func stampedKey(t *testing.T, pod *corev1.Pod) (string, bool) {
 	t.Helper()
 
-	response := NewMutator(emptyReader(t), nil).Handle(context.Background(), request(t, admissionv1.Create, pod))
+	response := NewMutator(emptyReader(t), nil, true).Handle(context.Background(), request(t, admissionv1.Create, pod))
 	if !response.Allowed {
 		t.Fatalf("pod not admitted: %v", response.Result)
 	}
@@ -199,7 +201,7 @@ func TestMutatorAdmitsUnchangedOnFailure(t *testing.T) {
 
 	for name, req := range tests {
 		t.Run(name, func(t *testing.T) {
-			response := NewMutator(emptyReader(t), nil).Handle(context.Background(), req)
+			response := NewMutator(emptyReader(t), nil, true).Handle(context.Background(), req)
 
 			if !response.Allowed {
 				t.Fatalf("pod not admitted: %v", response.Result)
@@ -258,12 +260,18 @@ func failed() metav1.Condition {
 func restoredPod(t *testing.T, pod *corev1.Pod, reader client.Reader,
 	agentNodeSelector map[string]string) *corev1.Pod {
 	t.Helper()
+	return admittedPod(t, NewMutator(reader, agentNodeSelector, true), pod)
+}
+
+// admittedPod runs the given handler and returns the pod as it was admitted.
+func admittedPod(t *testing.T, mutator *Mutator, pod *corev1.Pod) *corev1.Pod {
+	t.Helper()
 
 	raw, err := json.Marshal(pod)
 	if err != nil {
 		t.Fatalf("marshal pod: %v", err)
 	}
-	response := NewMutator(reader, agentNodeSelector).Handle(context.Background(),
+	response := mutator.Handle(context.Background(),
 		admission.Request{AdmissionRequest: admissionv1.AdmissionRequest{
 			Operation: admissionv1.Create,
 			Object:    runtime.RawExtension{Raw: raw},
@@ -309,6 +317,129 @@ func TestReadySnapshotProducesARestorePod(t *testing.T) {
 	}
 	if admitted.Labels[constants.SnapshotKeyLabel] == "" {
 		t.Error("the key label was not stamped")
+	}
+	if len(admitted.Spec.Containers) != 1 {
+		t.Errorf("the restore pod has %d containers, want 1: only an SGLang snapshot adds a container",
+			len(admitted.Spec.Containers))
+	}
+}
+
+// sglangSnapshot is a ready PodSnapshot of the pod's key that the sglang
+// profile captured: it records the admin key's Secret and the engine's port.
+func sglangSnapshot(t *testing.T, pod *corev1.Pod) *snapshotv1alpha1.PodSnapshot {
+	t.Helper()
+	snapshot := readySnapshot(t, pod, ready())
+	snapshot.Annotations = map[string]string{
+		profiles.Annotation:               "sglang",
+		profiles.AdminKeySecretAnnotation: "sglang-admin",
+		profiles.SignalPortAnnotation:     "8000",
+	}
+	return snapshot
+}
+
+// sglangMutator restores the pod from an SGLang snapshot, with the sglang
+// profile adding what its engine needs.
+func sglangMutator(t *testing.T, pod *corev1.Pod) *Mutator {
+	t.Helper()
+	return NewMutator(snapshotReader(t, sglangSnapshot(t, pod)),
+		map[string]string{"nvidia.com/gpu.present": "true"}, true)
+}
+
+// SGLang resumes only on a call that carries its admin key, which Snapshot's
+// own call cannot. A replica restored from an SGLang snapshot gets the
+// container that makes that call; a cold replica never does.
+func TestReplicaRestoredFromAnSglangSnapshotGetsTheResumeContainer(t *testing.T) {
+	pod := optedInPod("replica-0")
+
+	admitted := admittedPod(t, sglangMutator(t, pod), pod)
+
+	if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; !ok {
+		t.Fatalf("no %s annotation; the pod was not built as a restore pod", podcontract.RestoreFromAnnotation)
+	}
+	if len(admitted.Spec.Containers) != 2 {
+		t.Fatalf("%d containers, want the engine and the resume container", len(admitted.Spec.Containers))
+	}
+	resume := admitted.Spec.Containers[1]
+	if resume.Image != pod.Spec.Containers[0].Image {
+		t.Errorf("resume container runs %q, want the engine's image %q", resume.Image, pod.Spec.Containers[0].Image)
+	}
+	var keySecret string
+	for _, env := range resume.Env {
+		if env.ValueFrom != nil && env.ValueFrom.SecretKeyRef != nil {
+			keySecret = env.ValueFrom.SecretKeyRef.Name
+		}
+	}
+	if keySecret != "sglang-admin" {
+		t.Errorf("resume container reads its key from Secret %q, want the one the snapshot recorded", keySecret)
+	}
+}
+
+// A resume container that cannot be added would leave a restored engine
+// paused for good, so the replica cold-starts instead.
+func TestReplicaWhoseResumeContainerCannotBeAddedColdStarts(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		init bool
+	}{
+		{name: "regular container"},
+		{name: "init container", init: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pod := optedInPod("replica-0")
+			container := corev1.Container{Name: "snapshot-resume", Image: "busybox"}
+			if tc.init {
+				pod.Spec.InitContainers = []corev1.Container{container}
+			} else {
+				pod.Spec.Containers = append(pod.Spec.Containers, container)
+			}
+
+			admitted := admittedPod(t, sglangMutator(t, pod), pod)
+
+			if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; ok {
+				t.Error("restored a replica that nothing would resume")
+			}
+			if !reflect.DeepEqual(admitted.Spec.Containers, pod.Spec.Containers) ||
+				!reflect.DeepEqual(admitted.Spec.InitContainers, pod.Spec.InitContainers) {
+				t.Error("cold-start fallback changed the pod's containers")
+			}
+			if admitted.Labels[constants.SnapshotKeyLabel] == "" {
+				t.Error("the key label was not stamped")
+			}
+		})
+	}
+}
+
+// A restore pod names Snapshot's seccomp profile only when Snapshot sets it on
+// capture pods. Where it does not, the profile may be missing from the nodes or
+// refused at admission, and a restore pod naming it would never run.
+func TestRestorePodNamesTheSeccompProfileOnlyWhenApplied(t *testing.T) {
+	for name, applied := range map[string]bool{"applied": true, "not applied": false} {
+		t.Run(name, func(t *testing.T) {
+			pod := optedInPod("replica-0")
+			mutator := NewMutator(snapshotReader(t, readySnapshot(t, pod, ready())),
+				map[string]string{"nvidia.com/gpu.present": "true"}, applied)
+
+			admitted := admittedPod(t, mutator, pod)
+
+			if _, ok := admitted.Annotations[podcontract.RestoreFromAnnotation]; !ok {
+				t.Fatalf("no %s annotation; the pod was not built as a restore pod", podcontract.RestoreFromAnnotation)
+			}
+
+			var profile *corev1.SeccompProfile
+			if securityContext := admitted.Spec.Containers[0].SecurityContext; securityContext != nil {
+				profile = securityContext.SeccompProfile
+			}
+			if !applied {
+				if profile != nil {
+					t.Errorf("named seccomp profile %v, which capture pods do not get", profile)
+				}
+				return
+			}
+			if profile == nil || profile.Type != corev1.SeccompProfileTypeLocalhost ||
+				ptr.Deref(profile.LocalhostProfile, "") != podcontract.DefaultSeccompLocalhostProfile {
+				t.Errorf("seccomp profile = %v, want Localhost %s", profile, podcontract.DefaultSeccompLocalhostProfile)
+			}
+		})
 	}
 }
 

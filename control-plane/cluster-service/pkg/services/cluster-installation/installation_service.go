@@ -6,51 +6,43 @@
 package cluster_installation
 
 import (
-	"bytes"
 	"context"
 	"slices"
 	"sync"
-	"text/template"
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
 
 const (
-	runaiRepoIdentifier                 = "runai"
-	minVersionForDisplayingIngressClass = "2.24.0"
-	defaultIngressClass                 = "haproxy"
+	defaultIngressClass             = "haproxy"
+	MinVersionForGuidedInstallation = "3.0.0"
 )
 
-var installationTemplate, _ = template.New("InstallationStr").Parse(`helm repo add {{.RepositoryName}} {{.RepoURL}}{{if .HelmRegistryUsername}} \
---username='{{.HelmRegistryUsername}}' --password='{{.PasswordPlaceholder}}'{{end}} --force-update
-helm repo update
-helm upgrade -i runai-cluster {{.RepositoryName }}/runai-cluster -n runai \
---set controlPlane.url={{.Host}} \
---set controlPlane.bootstrapToken={{.BootstrapToken}} \
---set cluster.uid={{.Uuid}} \
---set cluster.url={{.RemoteClusterUrl}} --version="{{.Version}}" --create-namespace{{.IngressClassFlag}}{{.FipsModeFlag}}{{.CustomCAFlag}}`)
-
 type InstallationData struct {
-	RepositoryName       string
-	RepoURL              string
-	HelmRegistryUsername string
-	PasswordPlaceholder  string
-	Host                 string
-	BootstrapToken       string
-	Uuid                 string
-	RemoteClusterUrl     string
-	Version              string
-	IngressClass         *string
-	IngressClassFlag     string
-	FipsMode             string
-	FipsModeFlag         string
-	CustomCAEnabled      bool
-	CustomCAFlag         string
-	LastLiveness         *time.Time
+	RepositoryName           string
+	RepoURL                  string
+	HelmRegistryUsername     string
+	PasswordPlaceholder      string
+	Host                     string
+	BootstrapToken           string
+	Uuid                     string
+	ClusterName              string
+	CurrentVersion           string
+	RemoteClusterUrl         string
+	Version                  string
+	IngressClass             *string
+	IngressClassFlag         string
+	ControlPlaneIngressClass string
+	FipsMode                 string
+	FipsModeFlag             string
+	CustomCAEnabled          bool
+	CustomCAFlag             string
+	LastLiveness             *time.Time
 }
 
 // repoLookupTimeout bounds every repository index lookup (both the step-1 version list and the install repo
@@ -80,7 +72,7 @@ func privateHelmRepo(installationConfig *config.Installation) HelmRepo {
 
 type ClusterInstallService interface {
 	GetClusterSupportedVersions(ctx context.Context, config *config.Installation) (map[string]string, error)
-	GetInstallationString(data *InstallationData) string
+	GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *InstallationData) (string, error)
 	// GetHelmRepoForVersion returns the repository whose chart should be installed for the given cluster version.
 	GetHelmRepoForVersion(ctx context.Context, config *config.Installation, version string) HelmRepo
 }
@@ -95,60 +87,12 @@ func NewClusterInstallService(helmAction HelmActions) ClusterInstallService {
 	}
 }
 
-func (v *ClusterInstallServiceImpl) GetInstallationString(data *InstallationData) string {
-	data.RepositoryName = runaiRepoIdentifier
-	data.IngressClassFlag = buildIngressClassFlag(data.IngressClass, data.LastLiveness, data.Version)
-	data.FipsModeFlag = buildFipsModeFlag(data.FipsMode)
-	data.CustomCAFlag = buildCustomCAFlag(data.CustomCAEnabled)
-	var buf bytes.Buffer
-	_ = installationTemplate.Execute(&buf, data)
-	return buf.String()
-}
-
-func buildFipsModeFlag(fipsMode string) string {
-	if fipsMode == "" {
-		return ""
-	}
-	return " \\\n--set global.fipsMode=" + fipsMode
-}
-
-func buildCustomCAFlag(customCAEnabled bool) string {
-	if !customCAEnabled {
-		return ""
-	}
-	return " \\\n--set global.customCA.enabled=true"
-}
-
-func buildIngressClassFlag(reportedIngressClass *string, lastLiveness *time.Time, desiredVersion string) string {
-	isClusterAlreadyInstalled := lastLiveness != nil
-
-	if isClusterAlreadyInstalled {
-		if reportedIngressClass != nil && *reportedIngressClass != "" {
-			return " \\\n--set clusterConfig.global.ingress.ingressClass=" + *reportedIngressClass
-		}
-		return ""
-	}
-
-	if shouldAddIngressClassFlag(desiredVersion) {
-		return " \\\n--set clusterConfig.global.ingress.ingressClass=" + defaultIngressClass
-	}
-	return ""
-}
-
-func shouldAddIngressClassFlag(desiredVersion string) bool {
-	minVer, err := semver.NewVersion(minVersionForDisplayingIngressClass)
+func (v *ClusterInstallServiceImpl) GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *InstallationData) (string, error) {
+	installer, err := NewInstallerFactory(installationType)
 	if err != nil {
-		logging.Errorf("Failed to parse min version for haproxy ingress class: %s", err.Error())
-		return false
+		return "", err
 	}
-
-	ver, err := semver.NewVersion(desiredVersion)
-	if err != nil {
-		logging.Errorf("Failed to parse desired version: %s", err.Error())
-		return false
-	}
-
-	return ver.GreaterThan(minVer) || ver.Equal(minVer)
+	return installer.Render(data), nil
 }
 
 func (v *ClusterInstallServiceImpl) GetClusterSupportedVersions(ctx context.Context, installationConfig *config.Installation) (map[string]string, error) {

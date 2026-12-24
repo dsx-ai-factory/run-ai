@@ -15,10 +15,13 @@
       :model-value="clusterFormModel.version"
       @update:model-value="updateVersion"
       :allowed-versions="versions"
+      :show-installation-type="isGuidedSupported"
+      :installation-type="clusterFormModel.installationType"
+      @update:installation-type="updateInstallationType"
     />
 
     <cluster-prerequisites-section
-      v-if="clusterFormModel.version"
+      v-if="clusterFormModel.version && showSettings"
       :is-higher-cluster-version="isHigherClusterVersion"
       :is-multi-tenant="isMultiTenant"
       :prerequisites="clusterFormModel.prerequisites"
@@ -34,9 +37,11 @@ import { ClusterVersionSection } from "@/components/cluster/cluster-version-sect
 import { ClusterPrerequisitesSection } from "@/components/cluster/cluster-prerequisites-section";
 // utils
 import { isNewerVersion } from "@/utils/version.util";
+import { getDefaultInstallationType } from "@/utils/cluster-install.util";
 // type
 import {
   EClusterDistIds,
+  EClusterInstallVariant,
   EClusterLocations,
   type IClusterInstalltionModel,
   type IPrerequisites,
@@ -44,6 +49,7 @@ import {
   clusterK8SDistributionOptions,
   clusterNewInstallerThreshold,
 } from "@/models/cluster.model";
+import type { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
 import type { PropType } from "vue";
 import { defineComponent } from "vue";
 
@@ -76,6 +82,10 @@ export default defineComponent({
       type: Boolean as PropType<boolean>,
       required: true,
     },
+    installVariant: {
+      type: String as PropType<EClusterInstallVariant>,
+      required: true,
+    },
   },
   data() {
     return {
@@ -83,7 +93,18 @@ export default defineComponent({
       clusterForm: null as HTMLFormElement | null,
     };
   },
+  computed: {
+    isGuidedSupported(): boolean {
+      return this.installVariant !== EClusterInstallVariant.LEGACY_HELM;
+    },
+    showSettings(): boolean {
+      return this.installVariant !== EClusterInstallVariant.GUIDED;
+    },
+  },
   methods: {
+    updateInstallationType(installationType: ClusterInstallationTypeEnum): void {
+      this.updateFormModel({ ...this.clusterFormModel, installationType });
+    },
     updateClusterName(name: string): void {
       const newModel: IClusterInstalltionModel = { ...this.clusterFormModel, name: name };
       this.updateFormModel(newModel);
@@ -92,6 +113,7 @@ export default defineComponent({
       const newModel: IClusterInstalltionModel = {
         ...this.clusterFormModel,
         version: val,
+        installationType: getDefaultInstallationType(val, this.isMultiTenant, this.clusterFormModel.installationType),
         prerequisites: this.resetModelPrerequisites(val),
       };
       this.updateFormModel(newModel);

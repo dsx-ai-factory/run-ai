@@ -25,6 +25,8 @@ const (
 	PodAllocatedGpuMemory              = "runai-allocated-gpu-memory"
 	PodAllocatedMigGPUs                = "runai-allocated-mig-gpus"
 	PodGroupNameAnnotation             = "pod-group-name"
+	// ArgoNodeIdAnnotationKey is Argo's annotation of a pod with the ID of its node in the Workflow's status.
+	ArgoNodeIdAnnotationKey = "workflows.argoproj.io/node-id"
 )
 
 const MigResourcePrefix = "nvidia.com/mig-"

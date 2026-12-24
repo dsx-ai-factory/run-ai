@@ -20,7 +20,11 @@
 
     <section class="main-section">
       <nim-info-box v-if="showInfoBox" @close="hideInfoBox" />
-      <model-source-selector v-model="selectedModelSource" class="q-mb-lg" @update:model-value="onModelSourceChanged" />
+      <model-source-selector
+        :model-value="selectedModelSource"
+        class="q-mb-lg"
+        @update:model-value="onModelSourceChanged"
+      />
       <nim-model-and-access
         v-if="selectedModelSource === nimSourceValue"
         :model-value="nimModelAndAccessModel"
@@ -48,7 +52,7 @@
         />
 
         <nim-image-pull-credential-selector
-          v-if="supportingNgcApiKey && showImagePullCredentials && hfModelName"
+          v-if="supportingNgcApiKey && showImagePullCredentials && modelSelection.name"
           :cluster-id="clusterId"
           :show-create-new-credential-btn="showCreateNewPersonalCredentialsBtn"
           :scope-model="scopeModel"
@@ -56,7 +60,7 @@
           @update:model-value="onNimImagePullCredentialChanged"
         />
         <docker-registry-selector
-          v-if="!supportingNgcApiKey && showImagePullCredentials && hfModelName"
+          v-if="!supportingNgcApiKey && showImagePullCredentials && modelSelection.name"
           :model-value="dockerRegistrySelectorModel"
           :cluster-id="clusterId"
           :scope-model="scopeModel"
@@ -64,7 +68,7 @@
         />
       </template>
 
-      <section v-if="isModelNameFilled" class="serving-port-section q-mt-md">
+      <section v-if="modelSelection.name" class="serving-port-section q-mt-md">
         <serving-endpoint-section
           title="Set who can access the serving endpoint"
           :model-value="servingPortModel"
@@ -229,7 +233,6 @@ export default defineComponent({
       isProfileValid: true as boolean,
       showInfoBox: true as boolean,
       ENimModelEvents,
-      selectedModelSource: EModelSource.Nim as EModelSource | "",
       nimSourceValue: EModelSource.Nim,
       huggingFaceSourceValue: EModelSource.HuggingFace,
     };
@@ -240,18 +243,13 @@ export default defineComponent({
     } else {
       this.showInfoBox = !storageUtil.get<boolean>(STORAGE_KEYS.NIM_INFO_BOX_CLOSED);
     }
-    const savedSource = this.uiState?.selectedModelSource;
-    if (savedSource === EModelSource.Nim || savedSource === EModelSource.HuggingFace) {
-      this.selectedModelSource = savedSource;
-    }
   },
   computed: {
-    isModelNameFilled(): boolean {
-      const nimFilled = !!this.nimModelName;
-      const hfFilled = !!this.hfModelName;
-      if (this.selectedModelSource === this.nimSourceValue) return nimFilled;
-      if (this.selectedModelSource === this.huggingFaceSourceValue) return hfFilled;
-      return false;
+    modelSelection() {
+      return inferenceWorkloadUtil.getNimModelSelection(this.workloadSpec, this.uiState?.selectedModelSource);
+    },
+    selectedModelSource(): EModelSource | "" {
+      return this.modelSelection.source;
     },
     supportingNgcApiKey(): boolean {
       return this.clusterStore.isClusterVersionSufficient(this.clusterId, MIN_CLUSTER_VERSION_FOR_NGC_API_KEY);
@@ -272,14 +270,11 @@ export default defineComponent({
       return { credentialType, credentialName };
     },
     summary(): string {
-      if (this.selectedModelSource === this.huggingFaceSourceValue) {
-        return this.hfModelName || "None";
-      }
-      return this.nimModelName || "None";
+      return this.modelSelection.name || "None";
     },
     hfSpec(): IHuggingFaceModelAndAccessModel {
       const envVars = this.workloadSpec.environmentVariables ?? [];
-      const modelName = this.hfModelName;
+      const modelName = this.modelSelection.name;
       const hfTokenEnv = envVars.find((e) => e.name === EHuggingFaceEnvVariableNames.HF_TOKEN);
       let token: string | undefined;
       let selectedCredentials: string | undefined;
@@ -301,16 +296,6 @@ export default defineComponent({
         selectedTokenProvisionMethod,
         accessFromStorage: this.uiState?.accessFromStorage ?? false,
       };
-    },
-    nimModelName(): string {
-      return (this.workloadSpec.image || "").replace(`${NIM_IMAGE_PREFIX}/`, "");
-    },
-    hfModelName(): string {
-      const rawModelName = inferenceWorkloadUtil.getEnvironmentVariableValue(
-        ENimEnvVariableNames.NimModelName,
-        this.workloadSpec.environmentVariables ?? [],
-      );
-      return rawModelName?.startsWith("hf://") ? rawModelName.slice(5) : rawModelName || "";
     },
     servingPortModel(): IServingEndpointAccessData {
       return {
@@ -353,14 +338,14 @@ export default defineComponent({
     },
     nimModelAndAccessModel(): INimModelAndAccessModel {
       return {
-        modelName: this.nimModelName,
+        modelName: this.modelSelection.name,
         profileNameOrHash: this.profileNameOrHashModelValue,
         accessModel: this.accessModel,
       };
     },
   },
   methods: {
-    onModelSourceChanged(selectedSource: EModelSource): void {
+    onModelSourceChanged(selectedSource: EModelSource | null): void {
       const servingPort = this.workloadSpec.servingPort?.container ?? SERVING_PORT_SERVER_PORT;
       if (selectedSource === this.huggingFaceSourceValue) {
         let envVars = inferenceWorkloadUtil.excludeEnvironmentVariablesByName(
@@ -396,9 +381,9 @@ export default defineComponent({
           ENimEnvVariableNames.NimServerPort,
           String(servingPort),
         );
-        this.emitModelData({ ...this.workloadSpec, environmentVariables, imagePullSecrets: undefined });
+        this.emitModelData({ ...this.workloadSpec, image: "", environmentVariables, imagePullSecrets: undefined });
       }
-      this.$emit(ENimModelEvents.UpdateUIState, { ...this.uiState, selectedModelSource: selectedSource });
+      this.$emit(ENimModelEvents.UpdateUIState, { ...this.uiState, selectedModelSource: selectedSource ?? "" });
     },
     onHfUpdate(payload: IHuggingFaceModelAndAccessModel): void {
       let envVars = this.workloadSpec.environmentVariables ?? [];

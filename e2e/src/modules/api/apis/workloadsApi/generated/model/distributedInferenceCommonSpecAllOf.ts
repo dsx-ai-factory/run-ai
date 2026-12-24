@@ -13,6 +13,7 @@
 import { RequestFile } from './models';
 import { DistributedInferenceRestartPolicy } from './distributedInferenceRestartPolicy';
 import { DistributedInferenceServingPort } from './distributedInferenceServingPort';
+import { LoadAwareRouting } from './loadAwareRouting';
 import { Preemptibility } from './preemptibility';
 
 export class DistributedInferenceCommonSpecAllOf {
@@ -20,7 +21,7 @@ export class DistributedInferenceCommonSpecAllOf {
     * Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
     */
     'category'?: string | null;
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
     */
@@ -44,7 +45,7 @@ export class DistributedInferenceCommonSpecAllOf {
         {
             "name": "loadAwareRouting",
             "baseName": "loadAwareRouting",
-            "type": "boolean"
+            "type": "LoadAwareRouting"
         },
         {
             "name": "nodePools",

@@ -44,36 +44,6 @@ Some supported workload types require additional installation or cluster prepara
 ## Workload Priority and Preemption
 By default, supported workload types are assigned a priority and preemptibility based on their workload type. These defaults determine how workloads are scheduled relative to others within the same project, whether they can use over-quota resources, and whether they may be interrupted once running. You can override the defaults by configuring priority and preemptibility. For more details on the default values per workload type, see [Workload types default](workload-types/supported-workload-types.md#workload-types-defaults).
 
-## Setting GPU Fractions
-
-To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#setting-gpu-memory-fractions-via-yaml).
-
-GPU fractions can be assigned to only one container in the pod. By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set the `gpu-fraction-container-name` annotation to specify which container should consume the fractional GPU resources. The specified container can be the main container, a sidecar, or an init container, any container other than the default first container.
-
-| Variable | Input Format | Where to Set |
-| --- | --- | --- |
-| `gpu-fraction` | A portion of GPU memory as a double-precision floating-point number. Example: `0.25`, `0.75`. | Pod annotation (`metadata.annotations`) |
-| `gpu-memory` | Memory size in MiB. Example: `2500,` `4096`. The `gpu-memory` values are always in MiB. | Pod annotation (`metadata.annotations`) |
-| `gpu-fraction-num-devices` | The number of GPU devices to allocate using the specified `gpu-fraction` or `gpu-memory` value. Set this annotation only if you want to request multiple GPU devices. | Pod annotation (`metadata.annotations`) |
-| `gpu-fraction-container-name` | By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set this annotation to specify a different container to receive the GPU allocation. | Pod annotation (`metadata.annotations`) |
-| `nvidia.com/container.<container-name>.gpu-memory.request` | Memory size in Kubernetes resource quantity format. Example: `40G`. This is the official NVIDIA alternative to `gpu-memory`, and names the container directly instead of relying on `gpu-fraction-container-name`. | Pod annotation (`metadata.annotations`) |
-
-## Setting DRA Resource Claims
-
-To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
-
-## Setting Stale Gang Eviction Timeout
-
-For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
-
-```yaml
-metadata:
-  annotations:
-    kai.scheduler/staleness-grace-period: "1m"
-```
-
-The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
-
 ## Creating a New Workload
 
 1. To create a workload, go to Workload manager → Workloads.
@@ -117,6 +87,151 @@ The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), 
     For more information, see [Using GB200 NVL72 and Multi-Node NVLink Domains](../platform-management/aiinitiatives/resources/using-gb200.md).
 9. Click **CREATE WORKLOAD**
 
+## Configuring Scheduling and Resources
+
+The following scheduling and resource options can be defined in the YAML manifest of a supported workload type.
+
+### GPU Fractions
+
+To enable GPU fractions for workloads submitted via YAML, use the following annotations to define the GPU fraction configuration. You can configure `gpu-fraction`, `gpu-memory`, or the NVIDIA-native `nvidia.com/container.<container-name>.gpu-memory.request` alternative. For concept details, deployment considerations, and a full example, see [GPU Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#setting-gpu-memory-fractions-via-yaml).
+
+GPU fractions can be assigned to only one container in the pod. By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set the `gpu-fraction-container-name` annotation to specify which container should consume the fractional GPU resources. The specified container can be the main container, a sidecar, or an init container, any container other than the default first container.
+
+| Variable | Input Format | Where to Set |
+| --- | --- | --- |
+| `gpu-fraction` | A portion of GPU memory as a double-precision floating-point number. Example: `0.25`, `0.75`. | Pod annotation (`metadata.annotations`) |
+| `gpu-memory` | Memory size in MiB. Example: `2500,` `4096`. The `gpu-memory` values are always in MiB. | Pod annotation (`metadata.annotations`) |
+| `gpu-fraction-num-devices` | The number of GPU devices to allocate using the specified `gpu-fraction` or `gpu-memory` value. Set this annotation only if you want to request multiple GPU devices. | Pod annotation (`metadata.annotations`) |
+| `gpu-fraction-container-name` | By default, GPU fraction allocation is applied to the first container (index 0) in the pod. Set this annotation to specify a different container to receive the GPU allocation. | Pod annotation (`metadata.annotations`) |
+| `nvidia.com/container.<container-name>.gpu-memory.request` | Memory size in Kubernetes resource quantity format. Example: `40G`. This is the official NVIDIA alternative to `gpu-memory`, and names the container directly instead of relying on `gpu-fraction-container-name`. | Pod annotation (`metadata.annotations`) |
+
+To set a memory Limit or a GPU compute mode, use the annotations described in [Dynamic GPU Memory Fractions](../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md#setting-dynamic-gpu-memory-fractions-via-yaml) and [GPU Compute Modes](../platform-management/runai-scheduler/resource-optimization/compute-modes.md#setting-the-gpu-compute-mode). The following examples combine them:
+
+* Requests a portion of GPU memory with a Limit, SM-sharing, and two node pools:
+
+  ```yaml
+  metadata:
+    annotations:
+      runai-nodepools: "pool-a pool-b"
+      gpu-fraction: "0.5"
+      gpu-fraction-num-devices: "1"
+      gpu-fraction-container-name: "main"
+      kai.scheduler/container.main.gpu-memory.portion.limit: "0.8"
+      nvidia.com/container.main.gpu-compute.mode: "sm-sharing"
+  ```
+
+* Requests an absolute amount of GPU memory with a Limit and time-slicing:
+
+  ```yaml
+  metadata:
+    annotations:
+      nvidia.com/container.main.gpu-memory.request: "40G"
+      nvidia.com/container.main.gpu-memory.limit: "60G"
+      nvidia.com/container.main.gpu-compute.mode: "time-slicing"
+  ```
+
+### Node Pools
+
+To run the workload on specific [node pools](../platform-management/aiinitiatives/resources/node-pools.md), set the `runai-nodepools` annotation on the pod. The value is a list of node pool names separated by a single space. The first node pool in the list has the highest priority. If the annotation is not set, the workload uses the default node pools of its project, or the default node pool if the project has none.
+
+```yaml
+metadata:
+  annotations:
+    runai-nodepools: "pool-a pool-b"
+```
+
+### GPU Type
+
+To run the workload on a specific GPU model, set a required node affinity on the `nvidia.com/gpu.product` label. The value must be the exact GPU model string of the node, for example `NVIDIA-H100-80GB-HBM3`.
+
+```yaml
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: nvidia.com/gpu.product
+                operator: In
+                values:
+                  - NVIDIA-H100-80GB-HBM3
+```
+
+### DRA Resource Claims
+
+To request hardware managed via Kubernetes [Dynamic Resource Allocation (DRA)](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#dynamic-resource-allocation-dra), reference a `ResourceClaim` or `ResourceClaimTemplate` in the pod spec. For the field reference and a full example, see the Kubernetes documentation on [scheduling DRA resources](https://kubernetes.io/docs/tasks/configure-pod-container/assign-resources/allocate-devices-dra/).
+
+To use a `ResourceClaimTemplate` that is managed by NVIDIA Run:ai:
+
+1. Create the template at the scope of the project, or at a higher scope. For details, see [Resource Claim Templates](workload-assets/resource-claim-templates.md).
+2. In the pod spec of the workload, set `resourceClaimTemplateName` to the name of the template, and list the claim under `resources.claims` of each container that uses it.
+
+```yaml
+spec:
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: single-gpu
+  containers:
+    - name: main
+      resources:
+        claims:
+          - name: gpu
+```
+
+The template must exist in the namespace of the project that the workload is submitted to. A template that is created at the project scope or above is created in that namespace.
+
+### Stale Gang Eviction Timeout
+
+For gang-scheduled workloads (for example, distributed training or distributed inference), set the `kai.scheduler/staleness-grace-period` annotation to override the cluster-wide default grace period before the Scheduler evicts a stale pod group. For concept details, see [Stale Gang Eviction](../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#stale-gang-eviction).
+
+```yaml
+metadata:
+  annotations:
+    kai.scheduler/staleness-grace-period: "1m"
+```
+
+The value is a duration string, a number followed by a unit (`s`, `m`, or `h`), for example `30s`, `5m`, or `1h`. An invalid value is ignored, and the cluster-wide default applies. A negative value disables stale gang eviction for that pod group entirely.
+
+## Rolling Updates
+
+After you submit a workload via YAML, you may need to change its configuration without deleting and resubmitting it. Rolling updates allow you to submit changes to an existing workload, so it keeps its identity and history.
+
+To update a workload, select the workload and click **UPDATE**.
+
+### Supported Updates
+
+You can update various aspects of the workload specification, for example:
+
+* **Container image** - Deploy a new version.
+* **Configuration parameters** - Modify command arguments and environment variables.
+* **Compute resources** - Adjust resources to optimize performance.
+* **Replica count** - Adapt to changing workload demands.
+* **Framework-specific fields** - Change any other field in the manifest that the workload type allows to change.
+
+Keep `apiVersion`, `kind`, `metadata.name`, and `metadata.namespace` unchanged. A request that changes the name or namespace is rejected.
+
+### Update Process
+
+1. Go to Workload manager → Workloads.
+2. Select the workload and click **UPDATE**. The YAML editor opens with the latest requested manifest. **Cluster**, **Project**, and **General** are read-only.
+3. Edit the YAML, or click **UPLOAD YAML FILE** to replace it.
+4. Click **UPDATE WORKLOAD**. When the request is accepted, you return to the Workloads table.
+
+When a workload is updated:
+
+* The updated manifest is applied to the workload's resource in the cluster. The resource is not deleted and recreated.
+* How running pods are affected, for example whether they are replaced, depends on the workload type and its controller. Changes that Kubernetes treats as immutable, such as the selector of a Deployment, are rejected.
+* Only one update can be pending at a time. **UPDATE** is disabled while a previous update is pending. If another update becomes pending after you open the editor, the request is rejected and your edits stay in the editor, so you can submit them again.
+* If an update fails, the editor opens with the latest requested manifest, so you can correct the change and submit it again.
+
+<Note>
+
+**Note**
+
+NVIDIA Run:ai submits the updated manifest to the framework running the workload. Whether the framework accepts the change and how it applies it depend on the framework’s capabilities and behavior.
+
+</Note>
+
 ## Managing and Monitoring
 
 After the workload is created, it is added to the [Workloads](workloads.md) table, where it can be managed and monitored.
@@ -153,6 +268,8 @@ spec:
 
 For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
 
+To restrict who can call a workload endpoint, see [Exposing a Workload Endpoint with Authorization](../tutorials/inference-tutorials/workload-endpoint-authorization.md).
+
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 
 **Using an endpoint:**
@@ -173,7 +290,7 @@ To view the available actions, see the [CLI v2 reference](../reference/cli/runai
 
 ## Using API
 
-To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference.
+To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference. To update a workload, use the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API.
 
 ## Troubleshooting
 

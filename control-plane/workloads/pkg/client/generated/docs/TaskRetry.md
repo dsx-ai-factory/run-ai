@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**Limit** | Pointer to **NullableInt32** | The maximum number of retries. The task is retried when it ends with one of &#x60;onExitCodes&#x60;, when it&#39;s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn&#39;t retried, and fails on its first failure or preemption. | [optional] 
+**Limit** | Pointer to **NullableInt32** | The maximum number of retries. The task is retried when it ends with one of &#x60;onExitCodes&#x60;. The task of a group with a single task is also retried when it&#39;s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn&#39;t retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks&#39; limits, whichever task asks to be retried. | [optional] 
 **OnExitCodes** | Pointer to [**[]TaskExitCodeRange**](TaskExitCodeRange.md) | Ranges of exit codes that retry the task. | [optional] 
 
 ## Methods

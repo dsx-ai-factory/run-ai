@@ -25,6 +25,7 @@ const (
 	kaiGroup          = "kai-scheduler"
 	krmGroup          = "kai-resource-management"
 	kartaGroup        = "karta"
+	gpuFractionGroup  = "gpu-fractioning"
 
 	// ControlPlaneValuesFile is the generated control-plane values filename.
 	ControlPlaneValuesFile = "control-plane-airgap-values.yaml"
@@ -59,6 +60,13 @@ func Cluster(registry string, images []Image, chartValues map[string]any) (map[s
 	for _, image := range images {
 		if image.Group == kartaGroup && image.Name == "operator" {
 			setFullReferenceImage(v, "karta.image", artifacts.RegistryPrefix(registry, kartaGroup), image)
+		}
+		// The gpu-fractioning subchart nested in kai-scheduler names each image by
+		// a full repository and ignores KAI's global.registry, so it needs its own
+		// override per image.
+		if image.Group == gpuFractionGroup {
+			setFullReferenceImage(v, "kai-resource-management.kai-scheduler.gpu-fractioning.images."+image.Name,
+				artifacts.RegistryPrefix(registry, gpuFractionGroup), image)
 		}
 	}
 	if err := applyThirdParty(v, chartValues, clusterGroup, registry, images); err != nil {

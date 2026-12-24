@@ -2,9 +2,9 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PROPORTIONAL_CAPABILITIES, isProportional } from "@/models/scheduling-mode.model";
 import { describe, expect, it } from "vitest";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
-import { isProportional, PROPORTIONAL_CAPABILITIES } from "@/models/node-pool.model";
 
 describe("node pool creation fields", () => {
   it("initializes independent drafts without sending omitted version-gated defaults", () => {
@@ -13,8 +13,8 @@ describe("node pool creation fields", () => {
     expect(first.gpuNetworkAccelerationDetection).toBeUndefined();
     expect(first.schedulingConfiguration?.numaAwareScheduling).toBeUndefined();
     expect(first.schedulingConfiguration?.gpuPodsPlacementStrategy?.device).toBeUndefined();
-    if (first.schedulingCapabilities) first.schedulingCapabilities.quota = false;
-    expect(second.schedulingCapabilities).toMatchObject({ quota: true, ranks: true, adjustableWeights: false });
+    if (first.schedulingCapabilities) first.schedulingCapabilities.quota = true;
+    expect(second.schedulingCapabilities).toEqual(PROPORTIONAL_CAPABILITIES);
   });
   it("matches the backend UTF-8 description limit", () => {
     expect(nodePoolUtil.validateDescription("")).toBe(true);

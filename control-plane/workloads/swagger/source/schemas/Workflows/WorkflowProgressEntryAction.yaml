@@ -1,5 +1,8 @@
 type: string
 nullable: true
-description: The action that a task's exit code asks for, such as COMPLETE, FAIL or RESCHEDULE.
+description: >
+  The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes.
+  RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was
+  preempted, so it's retried while it has retries left. FAIL - any other exit code.
 example: FAIL
 maxLength: 63

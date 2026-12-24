@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { ENodePoolSchedulingMode as ESchedulingMode } from "@/models/node-pool.model";
+import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { Notify, QInput, QOptionGroup, Quasar } from "quasar";
@@ -190,6 +190,18 @@ describe("scheduling settings draft interactions", () => {
     expect(wrapper.findComponent(RunaiBaseDialog).exists()).toBe(false);
     expect(wrapper.emitted("patch")).toBeUndefined();
     wrapper.unmount();
+  });
+  it("uses question marks for settings and weight options, including expanded fairshare", () => {
+    const wrapper = mount(Settings, {
+      props: { draft: { ...draft, timeFairshare: true } },
+      global: { plugins: [Quasar] },
+    });
+    try {
+      expect(wrapper.findAll(".settings-body .ph-question")).toHaveLength(9);
+      expect(wrapper.find(".settings-body .ph-info").exists()).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
   });
   it("changes custom weights through the local radio group and prevents readonly patches", async () => {
     const wrapper = mount(Settings, {

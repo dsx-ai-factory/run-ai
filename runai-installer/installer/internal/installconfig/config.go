@@ -140,6 +140,7 @@ type Cluster struct {
 	Inference               *Inference               `yaml:"inference,omitempty"`
 	ControlPlaneURL         string                   `yaml:"controlPlaneUrl,omitempty"`
 	UID                     string                   `yaml:"uid,omitempty"`
+	BootstrapToken          string                   `yaml:"bootstrapToken,omitempty"`
 	BootstrapTokenPath      string                   `yaml:"bootstrapTokenPath,omitempty"`
 	ClientSecretPath        string                   `yaml:"clientSecretPath,omitempty"`
 	ControlPlaneCredentials *ControlPlaneCredentials `yaml:"controlPlaneCredentials,omitempty"`

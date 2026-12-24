@@ -12,17 +12,17 @@
 
 import { RequestFile } from './models';
 import { ArrayRules } from './arrayRules';
-import { BooleanRules } from './booleanRules';
 import { DistributedInferenceRestartPolicyRules } from './distributedInferenceRestartPolicyRules';
 import { DistributedInferenceServingPortRules } from './distributedInferenceServingPortRules';
 import { DistributedInferenceStartupPolicyFieldRulesStartupPolicy } from './distributedInferenceStartupPolicyFieldRulesStartupPolicy';
 import { IntegerRules } from './integerRules';
+import { LoadAwareRoutingRules } from './loadAwareRoutingRules';
 import { PreemptibilityRules } from './preemptibilityRules';
 import { StringRules } from './stringRules';
 
 export class DistributedInferenceCommonRulesV2 {
     'category'?: StringRules | null;
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     'nodePools'?: ArrayRules | null;
     'preemptibility'?: PreemptibilityRules | null;
     'priorityClass'?: StringRules | null;
@@ -43,7 +43,7 @@ export class DistributedInferenceCommonRulesV2 {
         {
             "name": "loadAwareRouting",
             "baseName": "loadAwareRouting",
-            "type": "BooleanRules"
+            "type": "LoadAwareRoutingRules"
         },
         {
             "name": "nodePools",

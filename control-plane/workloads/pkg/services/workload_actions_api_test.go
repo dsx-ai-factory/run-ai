@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -148,7 +149,20 @@ var _ = Describe("Workload action history", func() {
 			Entry("delete", api.WORKLOADACTIONTYPE_DELETE),
 			Entry("suspend", api.WORKLOADACTIONTYPE_SUSPEND),
 			Entry("resume", api.WORKLOADACTIONTYPE_RESUME),
+			Entry("cancel", api.WORKLOADACTIONTYPE_CANCEL),
 		)
+		It("keeps cancellation and suspension distinct when filtering history", func() {
+			for i, action := range []api.WorkloadActionType{api.WORKLOADACTIONTYPE_CANCEL, api.WORKLOADACTIONTYPE_SUSPEND} {
+				_, err := runaidb.DB().Model(&models.WorkloadActionHistory{}).Where("id = ?", records[i].ID).
+					Updates(map[string]interface{}{"action": string(action)})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			for _, action := range []api.WorkloadActionType{api.WORKLOADACTIONTYPE_CANCEL, api.WORKLOADACTIONTYPE_SUSPEND} {
+				filtered := read(fmt.Sprintf("filterBy=%s", url.QueryEscape(fmt.Sprintf("action==%s", action))))
+				Expect(filtered.Actions).To(HaveLen(1))
+				Expect(filtered.Actions[0].Action).To(Equal(action))
+			}
+		})
 		It("does not translate display labels and keeps the event filter independent", func() {
 			_, err := runaidb.DB().Model(&models.WorkloadActionHistory{}).Where("id = ?", records[0].ID).
 				Updates(map[string]interface{}{"action": "suspend"})

@@ -251,18 +251,20 @@ func (c *WorkloadRunnerController) setPrerequisitesPassedCondition(
 	reason, message string,
 ) {
 	meta.SetStatusCondition(&runner.Status.Conditions, metav1.Condition{
-		Type:    dromosv1alpha1.ConditionTypePrerequisitesPassed,
-		Status:  metav1.ConditionFalse,
-		Reason:  reason,
-		Message: message,
+		Type:               dromosv1alpha1.ConditionTypePrerequisitesPassed,
+		Status:             metav1.ConditionFalse,
+		Reason:             reason,
+		Message:            message,
+		ObservedGeneration: runner.Generation,
 	})
 }
 
 func (c *WorkloadRunnerController) setKartaReadyCondition(runner *dromosv1alpha1.WorkloadRunner) {
 	meta.SetStatusCondition(&runner.Status.Conditions, metav1.Condition{
-		Type:    dromosv1alpha1.ConditionTypePrerequisitesPassed,
-		Status:  metav1.ConditionTrue,
-		Reason:  "KartaReady",
-		Message: "Karta is ready",
+		Type:               dromosv1alpha1.ConditionTypePrerequisitesPassed,
+		Status:             metav1.ConditionTrue,
+		Reason:             "KartaReady",
+		Message:            "Karta is ready",
+		ObservedGeneration: runner.Generation,
 	})
 }

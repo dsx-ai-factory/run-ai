@@ -136,6 +136,35 @@ func authProxyArgs(k8sClient client.Client) []string {
 	return containers[0].Args
 }
 
+// expectedOAuth2ProxyArgs is the complete argument list of an auth proxy for
+// authenticated users. externalURL ends with "/".
+func expectedOAuth2ProxyArgs(upstreamURL, externalURL, externalHost, cookieName string) []string {
+	return []string{
+		"--provider=keycloak-oidc",
+		"--upstream=" + upstreamURL,
+		"--redirect-url=" + externalURL + "oauth2/callback",
+		"--oidc-issuer-url=https://auth.example.com",
+		"--scope=openid",
+		"--http-address=0.0.0.0:4180",
+		"--proxy-prefix=/oauth2",
+		"--reverse-proxy=true",
+		"--skip-provider-button=true",
+		"--whitelist-domain=" + externalHost,
+		"--cookie-domain=" + externalHost,
+		"--cookie-httponly=true",
+		"--cookie-secure=true",
+		"--code-challenge-method=S256",
+		"--cookie-refresh=10m",
+		"--cookie-samesite=lax",
+		"--skip-jwt-bearer-tokens=true",
+		"--extra-jwt-issuers=https://auth.example.com=runai",
+		"--custom-templates-dir=/usr/share/oauth2-proxy",
+		"--pass-authorization-header=false",
+		"--cookie-name=" + cookieName,
+		"--email-domain=*",
+	}
+}
+
 var _ = Describe("HandleAdditionalResources (endpoints path)", func() {
 	var (
 		ctx       context.Context
@@ -213,6 +242,72 @@ var _ = Describe("HandleAdditionalResources (endpoints path)", func() {
 		Expect(ingressList.Items).To(HaveLen(1))
 		backend := ingressList.Items[0].Spec.Rules[0].HTTP.Paths[0].Backend.Service
 		Expect(backend.Name).To(Equal(expectedAuthProxyName))
+	})
+
+	It("keeps the external host and https in the auth proxy arguments of an endpoint with external access", func() {
+		runner := runnerFromEndpoints(&endpoints.Config{
+			Endpoints: []endpoints.Endpoint{{
+				Services: []endpoints.Service{{
+					Create: newTestService("jupyter", 8888),
+					Auth: &endpoints.AuthConfig{
+						AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
+					},
+				}},
+				ExternalAccess: &endpoints.ExternalAccess{
+					Ingress: newTestIngress("jupyter-ing", "jupyter.example.com", "/"),
+				},
+			}},
+		})
+
+		Expect(plugin.HandleAdditionalResources(ctx, runner, nil, nil, k8sClient, state)).To(Succeed())
+
+		Expect(authProxyArgs(k8sClient)).To(Equal(expectedOAuth2ProxyArgs(
+			"http://jupyter.runai-test.svc.cluster.local:8888",
+			"https://jupyter.example.com/",
+			"jupyter.example.com",
+			"jupyter-auth-proxy",
+		)))
+	})
+
+	It("reconciles an internal-only endpoint with auth; the auth proxy uses its own cluster-local address over http", func() {
+		serviceName := "dinfw-model-sp-0"
+		expectedAuthProxyName := serviceName + "-auth-proxy"
+		runner := runnerFromEndpoints(&endpoints.Config{
+			Endpoints: []endpoints.Endpoint{{
+				Services: []endpoints.Service{{
+					Create: newTestService(serviceName, 80),
+					Auth: &endpoints.AuthConfig{
+						AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
+					},
+				}},
+			}},
+		})
+
+		Expect(plugin.HandleAdditionalResources(ctx, runner, nil, nil, k8sClient, state)).To(Succeed())
+
+		deployList := &appsv1.DeploymentList{}
+		Expect(k8sClient.List(ctx, deployList)).To(Succeed())
+		Expect(deployList.Items).To(HaveLen(1))
+		Expect(deployList.Items[0].Name).To(Equal(expectedAuthProxyName))
+
+		svcList := &corev1.ServiceList{}
+		Expect(k8sClient.List(ctx, svcList)).To(Succeed())
+		servicePorts := map[string]int32{}
+		for _, s := range svcList.Items {
+			servicePorts[s.Name] = s.Spec.Ports[0].Port
+		}
+		Expect(servicePorts).To(Equal(map[string]int32{serviceName: 80, expectedAuthProxyName: 80}))
+
+		ingressList := &networkingv1.IngressList{}
+		Expect(k8sClient.List(ctx, ingressList)).To(Succeed())
+		Expect(ingressList.Items).To(BeEmpty())
+
+		Expect(authProxyArgs(k8sClient)).To(Equal(expectedOAuth2ProxyArgs(
+			"http://dinfw-model-sp-0.runai-test.svc.cluster.local:80",
+			"http://dinfw-model-sp-0-auth-proxy.runai-test.svc.cluster.local/",
+			"dinfw-model-sp-0-auth-proxy.runai-test.svc.cluster.local",
+			expectedAuthProxyName,
+		)))
 	})
 
 	It("reconciles the authenticated inference endpoint whose generated Service name is at the Kubernetes limit", func() {

@@ -17,11 +17,11 @@ import { RequestFile } from './models';
 */
 export class WorkflowStorageRefInput {
     /**
-    * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+    * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. (mandatory)
     */
     'group'?: string | null;
     /**
-    * The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group\'s name.
+    * The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
     */
     'task'?: string | null;
     /**

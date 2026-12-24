@@ -7,6 +7,7 @@ package networking
 
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	endpoints "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 
 	openshiftv1 "github.com/openshift/api/route/v1"
@@ -21,8 +22,17 @@ import (
 
 const (
 	OAuth2ProxyContainerName = "oauth2-proxy"
-	AuthProxyServicePort     = 80
+	AuthProxyServicePort     = endpoints.AuthProxyServicePort
 )
+
+// authProxyExternalURL is the address callers use to reach an auth proxy.
+// oauth2-proxy derives its redirect URL, whitelist domain and cookie domain from it.
+type authProxyExternalURL struct {
+	// An empty scheme keeps the oauth2-proxy default, https.
+	scheme string
+	host   string
+	path   string
+}
 
 func (p *Plugin) buildAuthProxyDeployment(
 	runner *dromosv1alpha1.WorkloadRunner,
@@ -123,14 +133,15 @@ func (p *Plugin) buildOAuth2ProxyContainer(
 		}
 	}
 	return buildOAuth2ProxyContainerFromAuth(
-		upstreamURL, cookiePrefix, externalHost, externalPath,
+		upstreamURL, cookiePrefix, authProxyExternalURL{host: externalHost, path: externalPath},
 		authorizedUsers, authorizedGroups, forceJsonResponse, 0,
 	)
 }
 
 // upstreamTimeoutSeconds 0 keeps the oauth2-proxy default (30 s).
 func buildOAuth2ProxyContainerFromAuth(
-	upstreamURL, cookiePrefix, externalHost, externalPath string,
+	upstreamURL, cookiePrefix string,
+	externalURL authProxyExternalURL,
 	authorizedUsers, authorizedGroups *string,
 	forceJsonResponse bool,
 	upstreamTimeoutSeconds int,
@@ -138,8 +149,9 @@ func buildOAuth2ProxyContainerFromAuth(
 	cfg := OAuth2ProxyConfig{
 		ContainerName:              OAuth2ProxyContainerName,
 		UpstreamURL:                upstreamURL,
-		ExternalHost:               externalHost,
-		ExternalPath:               externalPath,
+		ExternalScheme:             externalURL.scheme,
+		ExternalHost:               externalURL.host,
+		ExternalPath:               externalURL.path,
 		ProxyPrefix:                "/oauth2",
 		Port:                       constants.ExternalUrlAuthContainerDefaultPort,
 		CookiePrefix:               cookiePrefix,

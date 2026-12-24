@@ -84,6 +84,17 @@ describe("documentation URL resolution", () => {
     );
   });
 
+  it("resolves the dynamic GPU memory fractions guide for each catalog", () => {
+    bootConfigState.docsBaseUrl = "/docs";
+    expect(getDocsLink("dynamicFractions")).toBe(
+      "/docs/platform-management/runai-scheduler/resource-optimization/dynamic-fractions",
+    );
+    bootConfigState.catalogVersion = "v2";
+    expect(getDocsLink("dynamicFractions")).toBe(
+      "/docs/documentation/platform-management/runai-scheduler/resource-optimization/gpu-fractions/dynamic-memory-fractions",
+    );
+  });
+
   it("preserves the configured root and complete updates URL", () => {
     expect(DOCS.ROOT).toBe("https://docs.example.test/product/2.26");
     expect(DOCS.WHATS_NEW).toEqual({ URL: "https://updates.example.test/configured", LABEL: "Product updates" });
@@ -98,14 +109,11 @@ describe("documentation URL resolution", () => {
     }
   });
 
-  it.each(["networkRequirements", "customInstallation"] as const)(
-    "leaves unconfirmed v2 destination %s unavailable",
-    (key) => {
-      expect(getDocsLink(key)).toBeTruthy();
-      bootConfigState.catalogVersion = "v2";
-      expect(getDocsLink(key)).toBeUndefined();
-    },
-  );
+  it.each(["customInstallation"] as const)("leaves unconfirmed v2 destination %s unavailable", (key) => {
+    expect(getDocsLink(key)).toBeTruthy();
+    bootConfigState.catalogVersion = "v2";
+    expect(getDocsLink(key)).toBeUndefined();
+  });
 });
 
 describe("embedded documentation references", () => {
@@ -129,7 +137,7 @@ describe("embedded documentation references", () => {
     expect(anchor.attributes).toHaveLength(1);
   });
 
-  it.each(["missing", "constructor", "__proto__", "networkRequirements"])(
+  it.each(["missing", "constructor", "__proto__", "customInstallation"])(
     "removes stale href values for unavailable key %s",
     (key) => {
       const anchor = resolvedAnchor(`<a href="/stale" data-doc-key="${key}">Guide</a>`);

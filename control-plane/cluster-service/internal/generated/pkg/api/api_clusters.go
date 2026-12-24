@@ -1742,7 +1742,14 @@ func (c *ClustersAPIController) GetClusterInstallInfoByUuid(w http.ResponseWrite
 		remoteClusterUrlParam = param
 	} else {
 	}
-	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam)
+	var installationTypeParam ClusterInstallationTypeEnum
+	if query.Has("installationType") {
+		param := ClusterInstallationTypeEnum(query.Get("installationType"))
+
+		installationTypeParam = param
+	} else {
+	}
+	result, err := c.service.GetClusterInstallInfoByUuid(r.Context(), clusterUuidParam, versionParam, remoteClusterUrlParam, installationTypeParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

@@ -70,6 +70,11 @@ properties:
     $ref: "./Source.yaml"
   conditions:
     $ref: "../Common/Conditions.yaml"
+  updateResult:
+    writeOnly: true
+    nullable: true
+    allOf:
+      - $ref: "../../../../../workloads-manager/swagger/source/schemas/WorkloadsV2/WorkloadUpdateReport.yaml"
   phaseMessage:
     type: string
     example : 'Not enough resources in the requested nodepool'

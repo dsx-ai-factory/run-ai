@@ -149,6 +149,7 @@ const WorkspaceNew = defineComponent({
 
       loadingProject: false as boolean,
       loadingTemplate: false as boolean,
+      templateLoadId: 0,
       submitting: false as boolean,
 
       displayFormHint: false as boolean,
@@ -256,20 +257,25 @@ const WorkspaceNew = defineComponent({
       }
     },
     async loadTemplates(applyOffset = false, amountRequired?: number): Promise<void> {
+      const projectId = this.selectedProjectId;
+      const loadId = ++this.templateLoadId;
+      const isCurrent = () => loadId === this.templateLoadId && projectId === this.selectedProjectId;
+      if (!applyOffset) this.selectedTemplateId = null;
       try {
         this.loadingTemplate = true;
-        if (!this.selectedProjectId) return;
+        if (!projectId || projectId < 0) return;
 
-        await this.list(WorkloadType.Workspace, this.selectedProjectId.toString(), applyOffset, amountRequired);
-        if (!applyOffset) this.selectedTemplateId = null;
-        if (this.flatTemplates.length === 0 && !this.selectedTemplateId) {
+        await this.list(WorkloadType.Workspace, projectId.toString(), applyOffset, amountRequired, isCurrent);
+        if (isCurrent() && this.flatTemplates.length === 0 && !this.selectedTemplateId) {
           this.selectedTemplateId = "-1";
         }
       } catch (error: unknown) {
-        this.setTemplates([]);
-        console.error(error);
+        if (isCurrent()) {
+          this.setTemplates([]);
+          console.error(error);
+        }
       } finally {
-        this.loadingTemplate = false;
+        if (isCurrent()) this.loadingTemplate = false;
       }
     },
     onSelectedTemplate(templateId: string | null): void {

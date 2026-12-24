@@ -22,8 +22,7 @@ var _ MappedNullable = &WorkloadV2ConfigurationInferenceRouting{}
 
 // WorkloadV2ConfigurationInferenceRouting Inference routing fields from the policy-validated workload spec. Set only by the workloads service on the internal create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference on the serving endpoint.
 type WorkloadV2ConfigurationInferenceRouting struct {
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting NullableLoadAwareRouting `json:"loadAwareRouting,omitempty"`
 }
 
 // NewWorkloadV2ConfigurationInferenceRouting instantiates a new WorkloadV2ConfigurationInferenceRouting object
@@ -32,8 +31,6 @@ type WorkloadV2ConfigurationInferenceRouting struct {
 // will change when the set of required properties is changed
 func NewWorkloadV2ConfigurationInferenceRouting() *WorkloadV2ConfigurationInferenceRouting {
 	this := WorkloadV2ConfigurationInferenceRouting{}
-	var loadAwareRouting bool = false
-	this.LoadAwareRouting = *NewNullableBool(&loadAwareRouting)
 	return &this
 }
 
@@ -42,15 +39,13 @@ func NewWorkloadV2ConfigurationInferenceRouting() *WorkloadV2ConfigurationInfere
 // but it doesn't guarantee that properties required by API are set
 func NewWorkloadV2ConfigurationInferenceRoutingWithDefaults() *WorkloadV2ConfigurationInferenceRouting {
 	this := WorkloadV2ConfigurationInferenceRouting{}
-	var loadAwareRouting bool = false
-	this.LoadAwareRouting = *NewNullableBool(&loadAwareRouting)
 	return &this
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() bool {
+func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() LoadAwareRouting {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
+		var ret LoadAwareRouting
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -59,7 +54,7 @@ func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() bool {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*bool, bool) {
+func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -75,8 +70,8 @@ func (o *WorkloadV2ConfigurationInferenceRouting) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v bool) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v LoadAwareRouting) {
 	o.LoadAwareRouting.Set(&v)
 }
 

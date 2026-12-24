@@ -212,6 +212,26 @@ func TestResolveClusterCredentials(t *testing.T) {
 	assert.Equal(t, "bootstrap-token", cfg.Cluster.bootstrapToken)
 }
 
+func TestResolveClusterCredentials_InlineBootstrapToken(t *testing.T) {
+	cfg := &Config{Cluster: &Cluster{BootstrapToken: "  inline-token\n"}}
+
+	require.NoError(t, ResolveClusterCredentials(cfg))
+	assert.Equal(t, "inline-token", cfg.Cluster.bootstrapToken)
+}
+
+func TestResolveClusterCredentials_InlineBootstrapTokenWinsOverPath(t *testing.T) {
+	cfg := &Config{Cluster: &Cluster{BootstrapToken: "inline-token", BootstrapTokenPath: "/missing-file"}}
+
+	require.NoError(t, ResolveClusterCredentials(cfg))
+	assert.Equal(t, "inline-token", cfg.Cluster.bootstrapToken)
+}
+
+func TestResolveClusterCredentials_RejectsInlineBootstrapTokenWithClientSecret(t *testing.T) {
+	cfg := &Config{Cluster: &Cluster{BootstrapToken: "inline-token", ClientSecretPath: "/client-secret"}}
+
+	require.ErrorContains(t, ResolveClusterCredentials(cfg), "mutually exclusive")
+}
+
 func TestResolveClusterCredentials_ClientSecret(t *testing.T) {
 	secretPath := writeToken(t, "client-secret")
 	cfg := &Config{Cluster: &Cluster{ClientSecretPath: secretPath}}

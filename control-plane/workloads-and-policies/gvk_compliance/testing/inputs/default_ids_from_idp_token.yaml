@@ -1,0 +1,50 @@
+policy:
+  effectiveRules:
+    - field: runAsUser
+      specSelector: allContainers
+      enforcements:
+        - default: {fromIdpToken: uid}
+    - field: runAsGroup
+      specSelector: allContainers
+      enforcements:
+        - default: {fromIdpToken: gid}
+    - field: supplementalGroups
+      specSelector: podSpec
+      enforcements:
+        - default: {fromIdpToken: supplementalGroups}
+    - field: supplementalGroups
+      specSelector: optionalPodSpec
+      enforcements:
+        - default: {fromIdpToken: supplementalGroups}
+  breakdown:
+    specSelectors:
+      allContainers:
+        query: .spec.containers[]
+      podSpec:
+        query: .spec
+      optionalPodSpec:
+        query: .spec.optionalPodSpec
+        dependency: {path: spec.optionalPodSpec}
+    fields:
+      runAsUser:
+        - specSelectors: [allContainers]
+          specRef: securityContext.runAsUser
+          formatter: {builtin: KeyValue}
+      runAsGroup:
+        - specSelectors: [allContainers]
+          specRef: securityContext.runAsGroup
+          formatter: {builtin: KeyValue}
+      supplementalGroups:
+        - specSelectors: [podSpec, optionalPodSpec]
+          specRef: securityContext.supplementalGroups
+          formatter: {builtin: KeyValue}
+workload:
+  apiVersion: v1
+  kind: Pod
+  spec:
+    securityContext:
+      supplementalGroups: []
+    containers:
+      - name: explicit
+        securityContext: {runAsUser: 0, runAsGroup: 0}
+      - name: unset

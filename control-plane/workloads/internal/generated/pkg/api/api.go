@@ -188,6 +188,8 @@ type UnifiedAPIRouter interface {
 type WorkflowsAPIRouter interface {
 	UpdateWorkflowProgress(http.ResponseWriter, *http.Request)
 	CreateWorkflow(http.ResponseWriter, *http.Request)
+	BatchWorkflows(http.ResponseWriter, *http.Request)
+	SetWorkflowRunState(http.ResponseWriter, *http.Request)
 	GetWorkflow(http.ResponseWriter, *http.Request)
 	DeleteWorkflow(http.ResponseWriter, *http.Request)
 	GetWorkflowProgress(http.ResponseWriter, *http.Request)
@@ -280,6 +282,7 @@ type WorkloadsAPIRouter interface {
 	DeleteWorkload(http.ResponseWriter, *http.Request)
 	PatchWorkloadPhase(http.ResponseWriter, *http.Request)
 	InternalPatchWorkloadPhase(http.ResponseWriter, *http.Request)
+	InternalGetManifestSnapshot(http.ResponseWriter, *http.Request)
 	InternalSaveManifestSnapshot(http.ResponseWriter, *http.Request)
 	CountWorkloads(http.ResponseWriter, *http.Request)
 	GetWorkloadsTelemetry(http.ResponseWriter, *http.Request)
@@ -493,6 +496,8 @@ type UnifiedAPIServicer interface {
 type WorkflowsAPIServicer interface {
 	UpdateWorkflowProgress(context.Context, string, WorkflowProgressUpdateRequest) (ImplResponse, error)
 	CreateWorkflow(context.Context, WorkflowCreationRequest) (ImplResponse, error)
+	BatchWorkflows(context.Context, WorkflowBatch) (ImplResponse, error)
+	SetWorkflowRunState(context.Context, string, WorkflowRunStateRequest) (ImplResponse, error)
 	GetWorkflow(context.Context, string) (ImplResponse, error)
 	DeleteWorkflow(context.Context, string) (ImplResponse, error)
 	GetWorkflowProgress(context.Context, string, int32, int32) (ImplResponse, error)
@@ -589,6 +594,7 @@ type WorkloadsAPIServicer interface {
 	DeleteWorkload(context.Context, string) (ImplResponse, error)
 	PatchWorkloadPhase(context.Context, string, WorkloadPatchFields) (ImplResponse, error)
 	InternalPatchWorkloadPhase(context.Context, string, WorkloadPatchFields) (ImplResponse, error)
+	InternalGetManifestSnapshot(context.Context, string, int64) (ImplResponse, error)
 	InternalSaveManifestSnapshot(context.Context, string, int64, ManifestSnapshotRequest) (ImplResponse, error)
 	CountWorkloads(context.Context, bool, []string, string, bool) (ImplResponse, error)
 	GetWorkloadsTelemetry(context.Context, WorkloadTelemetryType, string, string, string, string, []string, []Phase, []string) (ImplResponse, error)

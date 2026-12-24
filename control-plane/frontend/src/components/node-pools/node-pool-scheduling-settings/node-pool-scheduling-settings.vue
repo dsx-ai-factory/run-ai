@@ -23,7 +23,6 @@
         <scheduling-section-title
           title="Weight within rank"
           interactive-tooltip
-          tooltip-icon="ph-bold ph-info"
           tooltip-text="For more information, see The NVIDIA Run:ai Scheduler: Concepts and Principles guide"
         >
           <template #tooltip-content>
@@ -58,7 +57,7 @@
         </q-option-group>
       </section>
       <section v-if="isSupportedSchedulingMode(draft.mode)" class="toggle-section">
-        <scheduling-section-title title="Max GPU allocation" tooltip-icon="ph-bold ph-info" :tooltip-text="maxHelp">
+        <scheduling-section-title title="Max GPU allocation" :tooltip-text="maxHelp">
           <template #tooltip-content>
             <span class="node-pool-settings-help node-pool-settings-help--standard">{{ maxHelp }}</span>
           </template>
@@ -75,7 +74,6 @@
           <scheduling-section-title
             title="Time-based fairshare"
             interactive-tooltip
-            tooltip-icon="ph-bold ph-info"
             width="427px"
             tooltip-text="When enabled, the Scheduler adjusts fairshare scores based on each project's weight and historical usage records. To use this feature, persistent data must be enabled. When disabled, the Scheduler uses the default fairshare, with scheduling fairness based on the current project's weight and resource usage. For more information, see the Time-based fairshare guide."
           >
@@ -180,11 +178,7 @@
         </div>
       </section>
       <section class="runtime-section">
-        <scheduling-section-title
-          title="Set the minimum guaranteed runtime"
-          tooltip-icon="ph-bold ph-info"
-          :tooltip-text="runtimeHelp"
-        >
+        <scheduling-section-title title="Set the minimum guaranteed runtime" :tooltip-text="runtimeHelp">
           <template #tooltip-content>
             <span class="node-pool-settings-help node-pool-settings-help--standard">{{ runtimeHelp }}</span>
           </template>
@@ -217,7 +211,6 @@
           <scheduling-section-title
             title="CPU quota"
             interactive-tooltip
-            tooltip-icon="ph-bold ph-info"
             tooltip-text="When enabled, CPU resources can be set per department or project. For more information, see the Departments guide and Projects guide."
           >
             <template #tooltip-content>
@@ -274,8 +267,7 @@
   </aside>
 </template>
 <script setup lang="ts">
-import { ENodePoolSchedulingMode as ESchedulingMode, isSupportedSchedulingMode } from "@/models/node-pool.model";
-
+import { ESchedulingMode, isSupportedSchedulingMode } from "@/models/scheduling-mode.model";
 import { numericKeydown, numericPaste, numericBeforeInput } from "@/utils/numeric-input.util/numeric-input.util";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { QBtn, useQuasar } from "quasar";

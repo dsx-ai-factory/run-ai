@@ -317,8 +317,11 @@ func (w *WorkloadsV2Impl) validateSameGVK(manifest map[string]interface{}, resou
 		return api.NewValidationError(fmt.Sprintf("failed to extract resource info: %v", err))
 	}
 
-	if resourceInfo.Group != resourceGroup || resourceInfo.Version != resourceVersion || resourceInfo.Kind != resourceKind {
-		return api.NewValidationError(fmt.Sprintf("manifest GVK does not match the original workload: %v", err))
+	if resourceInfo.Group != resourceGroup || resourceInfo.Version != resourceVersion {
+		return api.NewValidationError("manifest apiVersion cannot be changed")
+	}
+	if resourceInfo.Kind != resourceKind {
+		return api.NewValidationError("manifest kind cannot be changed")
 	}
 
 	return nil

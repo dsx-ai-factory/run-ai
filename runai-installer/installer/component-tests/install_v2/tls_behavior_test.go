@@ -104,6 +104,7 @@ func TestConnectedInstall_TrustOnlyTLSUsesExistingServingCertificate(t *testing.
 	assert.False(t, appliedObject(k8s, "runai", "runai-cluster-domain-tls-secret"))
 	requireCASecret(t, k8s, "runai-backend", caPath)
 	requireCASecret(t, k8s, "runai", caPath)
+	assert.False(t, appliedObject(k8s, "openshift-monitoring", "runai-ca-cert"))
 	require.NotEmpty(t, apiClient.ProviderCalls)
 	for _, call := range apiClient.ProviderCalls {
 		assert.Equal(t, caPath, call.CACertPath)

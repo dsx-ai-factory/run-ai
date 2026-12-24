@@ -175,6 +175,8 @@ export default defineComponent({
       resizeTimeout: null as ReturnType<typeof setTimeout> | null,
       positionDetectionTimeout: null as ReturnType<typeof setTimeout> | null,
       isClosing: false,
+      layoutObserver: null as ResizeObserver | null,
+      repositionFrame: null as number | null,
     };
   },
   mounted() {
@@ -183,6 +185,9 @@ export default defineComponent({
 
     // Add keydown listener for ESC key to close popup
     document.addEventListener("keydown", this.handleKeydown);
+
+    // The manager mounts the popup already open, so the showPopover watcher doesn't run for the first show.
+    if (this.showPopover) this.$nextTick(() => this.observeLayout());
   },
   computed: {
     showPopover: {
@@ -231,10 +236,8 @@ export default defineComponent({
       return arrowSide ? `q-menu--arrow-${arrowSide}` : "";
     },
     actualArrowClass(): string {
-      // Use detected position if available, otherwise fall back to intended position
-      const arrowClass = this.actualPosition || this.arrowClass;
-
-      return arrowClass;
+      // An empty detected position means the arrow can't point at the target, so it stays hidden.
+      return this.actualPosition ?? this.arrowClass;
     },
     showDebugButton(): boolean {
       return false;
@@ -261,12 +264,49 @@ export default defineComponent({
       this.$emit("close");
     },
     handleKeydown(event: KeyboardEvent): void {
-      // Close popup when ESC key is pressed
-      if (event.key === "Escape" && this.showPopover) {
+      // An open dropdown or menu in the page owns Escape; closing the guide over it would strand the list.
+      if (event.key === "Escape" && this.showPopover && !this.isOtherMenuOpen()) {
         event.preventDefault();
         event.stopPropagation();
         this.handleClose();
       }
+    },
+    isOtherMenuOpen(): boolean {
+      const ownMenu = this.getPopupDomEl();
+      return Array.from(document.querySelectorAll(".q-menu")).some((menu) => menu !== ownMenu);
+    },
+    getTargetElement(): Element | null {
+      return this.target && typeof this.target === "string" ? document.querySelector(this.target) : null;
+    },
+    // Content around the target can grow (a new form row) without a window resize, which would leave the popup
+    // and its arrow where the target used to be.
+    observeLayout(): void {
+      this.stopObservingLayout();
+      const target = this.getTargetElement();
+      if (!target || typeof ResizeObserver === "undefined") return;
+      this.layoutObserver = new ResizeObserver(() => this.scheduleReposition());
+      for (let el: Element | null = target; el && el !== document.documentElement; el = el.parentElement) {
+        this.layoutObserver.observe(el);
+      }
+      window.addEventListener("scroll", this.scheduleReposition, { capture: true, passive: true });
+    },
+    stopObservingLayout(): void {
+      this.layoutObserver?.disconnect();
+      this.layoutObserver = null;
+      window.removeEventListener("scroll", this.scheduleReposition, { capture: true });
+      if (this.repositionFrame !== null) {
+        cancelAnimationFrame(this.repositionFrame);
+        this.repositionFrame = null;
+      }
+    },
+    scheduleReposition(): void {
+      if (this.repositionFrame !== null) return;
+      this.repositionFrame = requestAnimationFrame(() => {
+        this.repositionFrame = null;
+        if (!this.showPopover || this.isClosing) return;
+        (this.$refs.popupMenu as { updatePosition?: () => void } | undefined)?.updatePosition?.();
+        this.$nextTick(() => this.detectActualPosition());
+      });
     },
     // Note to dev: the following methods and watchers are used to detect the actual position of the popup and to show the directional arrow correctly
     // Due to quasar's implementation, the popup is not always positioned correctly, so we need to detect the actual position of the popup and show the directional arrow correctly
@@ -361,11 +401,7 @@ export default defineComponent({
           return;
         }
 
-        // Get the target element if available
-        let targetElement: Element | null = null;
-        if (this.target && typeof this.target === "string") {
-          targetElement = document.querySelector(this.target);
-        }
+        const targetElement = this.getTargetElement();
 
         if (!targetElement) {
           console.warn("[Guided Tour] Target element not found:", this.target);
@@ -397,11 +433,33 @@ export default defineComponent({
           }
         }
 
-        // Update the actual arrow class
-        this.actualPosition = arrowSide ? `q-menu--arrow-${arrowSide}` : "";
+        this.actualPosition = this.placeArrow(popupElement, popupRect, targetRect, arrowSide);
       } catch (error) {
         console.error("[Guided Tour] Error detecting position:", error);
       }
+    },
+    // The popup can be start- or end-aligned to its target, so a centered arrow may point at a neighbour. Returns
+    // an empty class, hiding the arrow, when the target is offscreen or outside the popup's span.
+    placeArrow(popupElement: HTMLElement, popupRect: DOMRect, targetRect: DOMRect, arrowSide: string): string {
+      const ARROW_INSET = 16;
+      const offscreen =
+        targetRect.bottom <= 0 ||
+        targetRect.top >= window.innerHeight ||
+        targetRect.right <= 0 ||
+        targetRect.left >= window.innerWidth;
+      if (!arrowSide || offscreen) return "";
+
+      const horizontal = arrowSide === "up" || arrowSide === "down";
+      const targetCenter = horizontal
+        ? (Math.max(targetRect.left, 0) + Math.min(targetRect.right, window.innerWidth)) / 2
+        : (Math.max(targetRect.top, 0) + Math.min(targetRect.bottom, window.innerHeight)) / 2;
+      const start = horizontal ? popupRect.left : popupRect.top;
+      const length = horizontal ? popupRect.width : popupRect.height;
+      const position = targetCenter - start;
+      if (position < ARROW_INSET || position > length - ARROW_INSET) return "";
+
+      popupElement.style.setProperty("--guided-tour-arrow-offset", `${Math.round(position)}px`);
+      return `q-menu--arrow-${arrowSide}`;
     },
     debugArrowPosition(): void {
       console.log("[Guided Tour] Debugging arrow position...");
@@ -426,6 +484,7 @@ export default defineComponent({
       if (newValue) {
         // Reset closing flag when popup becomes visible
         this.isClosing = false;
+        this.$nextTick(() => this.observeLayout());
 
         // When popup becomes visible, detect position after a delay
         this.$nextTick(() => {
@@ -438,7 +497,11 @@ export default defineComponent({
       } else {
         // Reset position when hiding
         this.actualPosition = null;
+        this.stopObservingLayout();
       }
+    },
+    target() {
+      if (this.showPopover) this.$nextTick(() => this.observeLayout());
     },
   },
   beforeUnmount() {
@@ -447,6 +510,7 @@ export default defineComponent({
 
     // Clean up keydown listener
     document.removeEventListener("keydown", this.handleKeydown);
+    this.stopObservingLayout();
 
     // Clean up timeouts
     if (this.resizeTimeout) {

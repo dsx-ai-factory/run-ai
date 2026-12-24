@@ -410,6 +410,67 @@ var _ = Describe("RulesValidator", func() {
 		})
 	})
 
+	Context("IdP token validation", func() {
+		const uidPath = "securityContext.runAsUser"
+		const gidPath = "securityContext.runAsGroup"
+		const groupsPath = "securityContext.supplementalGroups"
+		integer := api.MAPPINGFIELDTYPE_INTEGER
+		integers := api.MAPPINGFIELDTYPE_INTEGERS
+
+		for _, enforcementName := range []string{EnforcementSet, EnforcementDefault} {
+			Context(enforcementName, func() {
+				expectValidation := func(values map[string]any, fieldType api.MappingFieldType, specRef string, formatter api.BreakdownFormatter, expectedError string) {
+					field := strings.TrimPrefix(specRef, "securityContext.")
+					bd := mkBreakdown(field, fieldType, formatter, nil)
+					bd.Fields[field][0].SpecRef = specRef
+					enforcement := api.PolicyRuleEnforcement{Set: values}
+					if enforcementName == EnforcementDefault {
+						enforcement = api.PolicyRuleEnforcement{Default: values}
+					}
+					rules := mkRule(field, "sel1", enforcement)
+					err := pa.validateRules(nil, bd, rules, newRuleIssues(0)).toError()
+					if expectedError == "" {
+						Expect(err).To(BeNil())
+						return
+					}
+					Expect(err).To(HaveField("Message", ContainSubstring(expectedError)))
+				}
+
+				DescribeTable("checks the source and target field",
+					func(values map[string]any, fieldType api.MappingFieldType, specRef, expectedError string) {
+						expectValidation(values, fieldType, specRef, builtinFormatter, expectedError)
+					},
+					Entry("accepts UID", map[string]any{"fromIdpToken": "uid"}, integer, uidPath, ""),
+					Entry("accepts GID", map[string]any{"fromIdpToken": "gid"}, integer, gidPath, ""),
+					Entry("accepts supplemental groups", map[string]any{"fromIdpToken": "supplementalGroups"}, integers, groupsPath, ""),
+					Entry("rejects token and literal values together", map[string]any{"fromIdpToken": "uid", "value": 42}, integer, uidPath, "exactly one"),
+					Entry("rejects token and null literal values together", map[string]any{"fromIdpToken": "uid", "value": nil}, integer, uidPath, "exactly one"),
+					Entry("rejects an unknown attribute", map[string]any{"fromIdpToken": "username"}, integer, uidPath, "must be uid, gid or supplementalGroups"),
+					Entry("rejects a null attribute", map[string]any{"fromIdpToken": nil}, integer, uidPath, "must be uid, gid or supplementalGroups"),
+					Entry("rejects extra arguments", map[string]any{"fromIdpToken": "uid", "key": "extra"}, integer, uidPath, "cannot be combined"),
+					Entry("rejects groups for a scalar field", map[string]any{"fromIdpToken": "supplementalGroups"}, integer, groupsPath, "requires field type"),
+					Entry("rejects UID for a GID field", map[string]any{"fromIdpToken": "uid"}, integer, gidPath, uidPath),
+					Entry("rejects UID for Deployment replicas", map[string]any{"fromIdpToken": "uid"}, integer, "replicas", uidPath),
+					Entry("rejects UID relative to a pod template", map[string]any{"fromIdpToken": "uid"}, integer, "spec."+uidPath, uidPath),
+					Entry("rejects groups relative to a pod template", map[string]any{"fromIdpToken": "supplementalGroups"}, integers, "spec."+groupsPath, groupsPath),
+				)
+
+				It("rejects token values for keyed arrays", func() {
+					formatter := builtinFormatter
+					formatter.ArrayKey = &api.FormatterArrayKey{ArgName: "name"}
+					expectValidation(map[string]any{"fromIdpToken": "uid"}, integer, uidPath, formatter, "does not support keyed arrays")
+				})
+
+				It("accepts fromIdpToken as a literal argument in a custom formatter", func() {
+					expectValidation(map[string]any{"fromIdpToken": 42}, integer, uidPath, api.BreakdownFormatter{
+						SetExpr:  convutils.Ref(`{securityContext: {runAsUser: $ARGS.named.fromIdpToken}}`),
+						ArgsInfo: map[string]api.MappingFieldType{"fromIdpToken": integer},
+					}, "")
+				})
+			})
+		}
+	})
+
 	Context("custom formatter set/default validation", func() {
 		bd := mkBreakdown("fld", api.MAPPINGFIELDTYPE_STRING, customFormatter, nil)
 

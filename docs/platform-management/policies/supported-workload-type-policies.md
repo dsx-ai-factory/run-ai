@@ -28,7 +28,7 @@ The Workload policies table consists of the following columns:
 | Policy              | The policy name which is a combination of the policy scope and the policy type                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Type                | The policy type is per NVIDIA Run:ai workload type. This allows administrators to set different policies for each [workload type](../../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md).                                                                                                                                                                                                                                                                                          |
 | Policy architecture | Indicates whether the policy targets a **Standard** workload or a **Distributed** workload.                                                                                                                                                                                                                                                                                                                                                                                     |
-| Status              | <p>The current state of the policy. Possible values: </p><ul><li><strong>Ready</strong> - the policy is active and enforcing workloads.</li><li><strong>Degraded</strong> - one or more elements referenced in the policy no longer exist in the workload type mapping (for example, because the mapping was changed after the policy was created). The policy remains in place but may not enforce correctly until the mapping is restored or the policy is updated.</li></ul> |
+| Status              | The current state of the policy: **Ready**, **Issues found**, or **Updating...**. Hover over the information icon next to the status to see details. See [Policy statuses](#policy-statuses). |
 | Scope               | The scope the policy affects. Click the name of the scope to view the organizational tree diagram. You can only view the parts of the organizational tree for which you have permission to view.                                                                                                                                                                                                                                                                                |
 | Created by          | The user who created the policy                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Creation time       | The timestamp for when the policy was created                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -41,6 +41,18 @@ The Workload policies table consists of the following columns:
 * Sort - Click each column header to sort by
 * Column selection - Click COLUMNS and select the columns to display in the table
 * Refresh - Click REFRESH to update the table with the latest data
+
+### Policy Statuses
+
+The **Status** column shows whether a policy is fully applied. A policy can have one of the following statuses:
+
+* **Ready** - The policy is active and enforcing workloads.
+* **Issues found** - One or more elements that the policy uses no longer exist in the workload type mapping, for example because a field group was removed from the mapping after the policy was created. The policy remains in place but may not enforce correctly. Hover over the information icon next to the status to see the list of all open issues for the policy. To resolve the issues, restore the removed elements in the workload type mapping, or edit the policy to remove the rules that use them.
+* **Updating...** - The policy is being updated. Hover over the information icon next to the status to see the reason:
+  * After a change to the mapping of the workload type, the policy stays in this status until you open or edit it. The status then changes to **Ready** or **Issues found**.
+  * After the policy is created or edited, the hover text shows **Applying changes** while the changes are applied to the cluster.
+
+**Example:** A policy for a workload type sets a rule on a field group. An administrator later removes that field group from the workload type mapping. The policy status changes to **Updating...** and stays that way until someone opens or edits the policy, and then changes to **Issues found**. The tooltip lists the rule that refers to the removed field group. To resolve it, restore the field group in the mapping, or edit the policy and remove the rule. See [Workload types policy mapping](workload-type-policy-mapping.md).
 
 ## Policy Structure
 
@@ -69,6 +81,14 @@ Each enforcement defines how the selected field is controlled during workload su
 | Options          | Limits input to a predefined choice list.                                                                                                                                                                                          |
 | Range            | Restricts numeric values by minimum, maximum, and step increment.                                                                                                                                                                  |
 | Quantity         | Enforces a Kubernetes resource quantity to fall within the inclusive range \[min, max], optionally restricted to increments of step starting from min. All bounds must be valid Kubernetes quantities such as 100m, 1Gi, or 500Mi. |
+
+<Note>
+
+**Note**
+
+In an SSO-enabled installation, the `set` and `default` enforcements can take the value of the `runAsUser`, `runAsGroup` and `supplementalGroups` fields from the IdP token of the user who submits the workload. In the YAML editor, use `fromIdpToken: uid`, `gid` or `supplementalGroups` in place of `value`. Use the attribute that matches the field, and do not combine it with `value`. This option is not available in the Rule builder. For an example, see [Policy YAML examples](policy-yaml-examples-supported.md#deployment-run-each-workload-as-its-submitter).
+
+</Note>
 
 ## Adding a Policy
 

@@ -9,7 +9,9 @@ const TOUR_SEEN_KEYS = [
     'workload-tour-seen',
     'overview-tour-seen',
     'project-tour-seen',
-    'department-tour-seen'
+    'department-tour-seen',
+    'node-pool-tour-seen',
+    'department-v3-tour-seen'
 ];
 
 async function closeWorkloadTour(page: Page): Promise<void> {

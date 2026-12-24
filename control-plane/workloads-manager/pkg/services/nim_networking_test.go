@@ -870,9 +870,17 @@ var _ = Describe("NIM load-aware routing", func() {
 			Expect(nimInferenceRouting(spec)).To(Equal(expected))
 		},
 		Entry("no routing fields", api.NimServiceSpec{}, nil),
-		Entry("loadAwareRouting false", api.NimServiceSpec{LoadAwareRouting: convutils.Ref(false)}, nil),
-		Entry("loadAwareRouting true", api.NimServiceSpec{LoadAwareRouting: convutils.Ref(true)},
-			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: convutils.Ref(true)}),
+		Entry("enabled false", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(false)}}, nil),
+		Entry("enabled true defaults the engine to vllm", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)}},
+			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_VLLM),
+			}}),
+		Entry("enabled true keeps sglang", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{
+			Enabled: convutils.Ref(true), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG),
+		}},
+			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG),
+			}}),
 	)
 
 	DescribeTable("accepts an HTTP serving port that is exposed externally, public or protected",

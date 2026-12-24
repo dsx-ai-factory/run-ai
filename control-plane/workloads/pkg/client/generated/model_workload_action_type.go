@@ -28,6 +28,7 @@ const (
 	WORKLOADACTIONTYPE_DELETE  WorkloadActionType = "delete"
 	WORKLOADACTIONTYPE_SUSPEND WorkloadActionType = "suspend"
 	WORKLOADACTIONTYPE_RESUME  WorkloadActionType = "resume"
+	WORKLOADACTIONTYPE_CANCEL  WorkloadActionType = "cancel"
 )
 
 // All allowed values of WorkloadActionType enum
@@ -37,6 +38,7 @@ var AllowedWorkloadActionTypeEnumValues = []WorkloadActionType{
 	"delete",
 	"suspend",
 	"resume",
+	"cancel",
 }
 
 func (v *WorkloadActionType) UnmarshalJSON(src []byte) error {

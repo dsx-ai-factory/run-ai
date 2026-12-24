@@ -14,10 +14,13 @@ import { setActivePinia } from "pinia";
 import { projectsMock } from "@/components/project/project-modal/project-modal.mock";
 import { useClusterStore } from "@/stores/cluster.store";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 
 const pinia: TestingPinia = createTestingPinia({ createSpy: vi.fn });
 setActivePinia(pinia);
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service");
+vi.mock("@/services/control-plane/cluster.service/cluster.service");
 
 describe("project-modal component", () => {
   let wrapper: VueWrapper<InstanceType<typeof ProjectModal>>;
@@ -34,6 +37,11 @@ describe("project-modal component", () => {
     ],
   });
   const mockGetProjects = orgUnitService.getProjects as MockedFunction<typeof orgUnitService.getProjects>;
+  const mockGetNodePools = clusterService.getAllNodepoolsMinimal as MockedFunction<
+    typeof clusterService.getAllNodepoolsMinimal
+  >;
+  const nodePoolsWithCpuQuota = (cpuQuota: boolean): NodepoolMinimal[] =>
+    [{ id: "100000", schedulingCapabilities: { cpuQuota, quota: true } }] as NodepoolMinimal[];
   const createComponent = (props: { modalOptions: IProjectsModalOptions }): void => {
     wrapper = mount(ProjectModal, {
       global: {
@@ -49,6 +57,7 @@ describe("project-modal component", () => {
 
   beforeEach(async () => {
     mockGetProjects.mockResolvedValue(projectsMock);
+    mockGetNodePools.mockResolvedValue(nodePoolsWithCpuQuota(false));
 
     createComponent({
       modalOptions: {
@@ -89,5 +98,24 @@ describe("project-modal component", () => {
     const modalEl = unitTestUtil.getModalElement();
     await modalEl.find("[aid=runai-list-modal-search]").setValue("not-found-project");
     expect(modalEl.find(".empty-state-message").exists()).toBe(true);
+  });
+
+  test("shows the CPU columns only when the cluster has a node pool with CPU quota", async () => {
+    const cpuColumnShown = () => wrapper.vm.columns.some((column) => column.name === "allocated-cpu");
+    expect(mockGetNodePools).toHaveBeenCalledWith(["clusterId==1c16fffa-fd84-4bff-a148-798e305b8d60"]);
+    expect(cpuColumnShown()).toBe(false);
+
+    wrapper.unmount();
+    mockGetNodePools.mockResolvedValue(nodePoolsWithCpuQuota(true));
+    createComponent({
+      modalOptions: {
+        parentId: "1",
+        entityName: "rnd",
+        entityType: EProjectModalEntity.Department,
+        clusterId: "another-cluster",
+      },
+    });
+    await flushPromises();
+    expect(cpuColumnShown()).toBe(true);
   });
 });

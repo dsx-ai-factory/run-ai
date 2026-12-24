@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller
 
-go 1.27.3
+go 1.27.5
 
 require (
 	cel.dev/expr v0.25.2 // indirect
@@ -157,11 +157,7 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../sdk
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common => ../workload-common
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
-
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
 
@@ -175,7 +171,7 @@ replace k8s.io/apimachinery => k8s.io/apimachinery v0.36.4
 
 require (
 	github.com/NVIDIA/k8s-dra-driver-gpu v0.0.0-20260329235847-c657396bd619
-	github.com/ai-dynamo/snapshot/api v0.2.0
+	github.com/ai-dynamo/snapshot/api v0.3.0
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.4
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/endpoints v0.0.0-00010101000000-000000000000
@@ -201,8 +197,8 @@ require (
 	gomodules.xyz/jsonpatch/v2 v2.5.0
 	k8s.io/api v0.37.0
 	k8s.io/apiextensions-apiserver v0.36.4
-	k8s.io/apiserver v0.36.4
 	k8s.io/apimachinery v0.37.0
+	k8s.io/apiserver v0.36.4
 	k8s.io/client-go v1.5.2
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd
 	knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f

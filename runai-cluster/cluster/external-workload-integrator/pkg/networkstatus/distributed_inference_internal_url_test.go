@@ -30,6 +30,7 @@ const (
 	testDistributedInferenceRunner    = "model-runner"
 	testDistributedInferenceService   = "dinfw-model-sp-0"
 	testDistributedInferenceURL       = "http://dinfw-model-sp-0.runai-team-a.svc.cluster.local"
+	testDistributedInferenceProxyURL  = "http://dinfw-model-sp-0-auth-proxy.runai-team-a.svc.cluster.local"
 )
 
 func distributedInferenceExternalWorkload(urls ...string) *v1alpha1.ExternalWorkload {
@@ -50,8 +51,22 @@ func distributedInferenceExternalWorkload(urls ...string) *v1alpha1.ExternalWork
 }
 
 func distributedInferenceEndpointWorkloadRunner(externalAccess bool) *dromosv1alpha1.WorkloadRunner {
+	return distributedInferenceEndpointWorkloadRunnerWithAuth(externalAccess, nil)
+}
+
+func protectedDistributedInferenceEndpointWorkloadRunner(externalAccess bool) *dromosv1alpha1.WorkloadRunner {
+	return distributedInferenceEndpointWorkloadRunnerWithAuth(externalAccess, &endpoints.AuthConfig{
+		AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
+	})
+}
+
+func distributedInferenceEndpointWorkloadRunnerWithAuth(
+	externalAccess bool,
+	auth *endpoints.AuthConfig,
+) *dromosv1alpha1.WorkloadRunner {
 	endpoint := endpoints.Endpoint{Services: []endpoints.Service{{
 		Create: &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: testDistributedInferenceService}},
+		Auth:   auth,
 	}}}
 	if externalAccess {
 		endpoint.ExternalAccess = &endpoints.ExternalAccess{}
@@ -201,6 +216,37 @@ var _ = Describe("distributed inference internal URL", func() {
 		Expect(actual.Spec.Urls).To(Equal([]string{testDistributedInferenceURL}))
 		Expect(actual.Status.NetworkStatus.ExternalEndpoints).To(HaveLen(1))
 		Expect(actual.Status.NetworkStatus.ExternalEndpoints[0].Url).To(Equal(testDistributedInferenceURL))
+	})
+
+	It("publishes the auth proxy URL instead of the model Service URL for a protected internal-only endpoint", func() {
+		scheme := testScheme()
+		ew := distributedInferenceExternalWorkload()
+		fc := newFakeClientWithIndex(scheme, ew,
+			protectedDistributedInferenceEndpointWorkloadRunner(false), distributedInferenceService(8080))
+		updater := NewNetworkStatusUpdater(fc)
+
+		Expect(updater.recomputeExternalWorkloadEndpoints(context.Background(), ew, []corev1.Pod{distributedInferencePod()})).To(Succeed())
+
+		actual := &v1alpha1.ExternalWorkload{}
+		Expect(fc.Get(context.Background(), types.NamespacedName{Name: ew.Name, Namespace: ew.Namespace}, actual)).To(Succeed())
+		Expect(actual.Spec.Urls).To(Equal([]string{testDistributedInferenceProxyURL}))
+		Expect(actual.Status.NetworkStatus.ExternalEndpoints).To(HaveLen(1))
+		Expect(actual.Status.NetworkStatus.ExternalEndpoints[0].Url).To(Equal(testDistributedInferenceProxyURL))
+	})
+
+	It("removes only the managed internal URLs when a protected endpoint has external access", func() {
+		scheme := testScheme()
+		externalURL := "https://model.example.com"
+		ew := distributedInferenceExternalWorkload(testDistributedInferenceURL, testDistributedInferenceProxyURL, externalURL)
+		fc := newFakeClientWithIndex(scheme, ew,
+			protectedDistributedInferenceEndpointWorkloadRunner(true), distributedInferenceService(80))
+		updater := NewNetworkStatusUpdater(fc)
+
+		Expect(updater.reconcileDistributedInferenceInternalURL(context.Background(), ew)).To(Succeed())
+
+		actual := &v1alpha1.ExternalWorkload{}
+		Expect(fc.Get(context.Background(), types.NamespacedName{Name: ew.Name, Namespace: ew.Namespace}, actual)).To(Succeed())
+		Expect(actual.Spec.Urls).To(Equal([]string{externalURL}))
 	})
 
 	It("removes only the managed internal URL when external access is configured", func() {

@@ -101,6 +101,25 @@ describe("use-unsaved-changes-guard", () => {
     expect(discard).toHaveBeenCalledTimes(1);
   });
 
+  it("ignores a discard chosen while the save is still running", async () => {
+    let finishSave!: () => void;
+    const save = vi.fn(() => new Promise<void>((resolve) => (finishSave = resolve)));
+    const discard = vi.fn();
+    const onProceed = vi.fn();
+    guard.registerStepGuard("cpu", { isDirty: () => true, save, discard });
+
+    const pending = guard.requestAction({ stepName: "cpu", onProceed });
+    await flushGuardQueue();
+    const saving = guard.confirmAction("save");
+    await guard.confirmAction("discard");
+    finishSave();
+    await saving;
+
+    expect(await pending).toBe(true);
+    expect(discard).not.toHaveBeenCalled();
+    expect(onProceed).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves false when cancelPending is called", async () => {
     guard.registerStepGuard("cpu", {
       isDirty: () => true,

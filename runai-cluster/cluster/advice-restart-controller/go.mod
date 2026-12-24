@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/advice-restart-controller
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/nvidia-recovery/advice-operator v0.0.0-20261022230236-295f5e2d16c3
@@ -175,10 +175,6 @@ require (
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init => ../common/scheme-init
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../sdk
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants => ../common/constants
 

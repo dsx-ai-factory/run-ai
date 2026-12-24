@@ -24,6 +24,7 @@ import { ExposedUrlsDefaults } from './exposedUrlsDefaults';
 import { ImagePullPolicy } from './imagePullPolicy';
 import { ImagePullSecretsDefaults } from './imagePullSecretsDefaults';
 import { LabelsDefaults } from './labelsDefaults';
+import { LoadAwareRouting } from './loadAwareRouting';
 import { MpiLauncherCreationPolicy } from './mpiLauncherCreationPolicy';
 import { NodeAffinityRequired } from './nodeAffinityRequired';
 import { PodAffinity } from './podAffinity';
@@ -47,7 +48,7 @@ export class UnifiedPolicyInfoPerReplicaTypeDefaults {
     * Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
     */
     'category'?: string | null;
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
     * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
     */
@@ -199,7 +200,7 @@ export class UnifiedPolicyInfoPerReplicaTypeDefaults {
         {
             "name": "loadAwareRouting",
             "baseName": "loadAwareRouting",
-            "type": "boolean"
+            "type": "LoadAwareRouting"
         },
         {
             "name": "nodePools",

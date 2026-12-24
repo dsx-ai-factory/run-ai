@@ -352,7 +352,19 @@ model/listApplications200Response.ts
 model/listCategories200Response.ts
 model/listPods200Response.ts
 model/listWorkloadTypes200Response.ts
+model/loadAwareRouting.ts
+model/loadAwareRoutingModelServer.ts
+model/loadAwareRoutingModelServerOptions.ts
+model/loadAwareRoutingModelServerOptionsOptionsInner.ts
+model/loadAwareRoutingModelServerRules.ts
+model/loadAwareRoutingProfile.ts
+model/loadAwareRoutingProfileOptions.ts
+model/loadAwareRoutingProfileOptionsOptionsInner.ts
+model/loadAwareRoutingProfileRules.ts
+model/loadAwareRoutingRules.ts
+model/loadAwareRoutingWeights.ts
 model/manifestSnapshotRequest.ts
+model/manifestSnapshotResponse.ts
 model/masterSpec.ts
 model/masterSpecSecurity.ts
 model/masterSpecStorage.ts
@@ -618,6 +630,7 @@ model/workflowGroupsInner.ts
 model/workflowGroupsInnerAllOf.ts
 model/workflowPlacementProfile.ts
 model/workflowProgressEntry.ts
+model/workflowProgressEntryStatus.ts
 model/workflowProgressEntryType.ts
 model/workflowProgressResponse.ts
 model/workflowProgressSyncRequest.ts
@@ -679,6 +692,7 @@ model/workloadSortFilterFields.ts
 model/workloadSubmissionV2EnabledSetting.ts
 model/workloadSyncFields.ts
 model/workloadSyncFieldsTopology.ts
+model/workloadSyncFieldsUpdateResult.ts
 model/workloadTelemetryType.ts
 model/workloadTopology.ts
 model/workloadTopologyActualPlacement.ts
@@ -701,6 +715,8 @@ model/workloadTypeStatusFields.ts
 model/workloadTypeUpdateFields.ts
 model/workloadTypeUpdateFieldsAllOf.ts
 model/workloadTypesForSync.ts
+model/workloadUpdateReport.ts
+model/workloadUpdateReportState.ts
 model/workloadsExtendedResource.ts
 model/workloadsSettingsGetResponse.ts
 model/workloadsSettingsKeyEnum.ts

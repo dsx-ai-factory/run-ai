@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/constants"
@@ -256,7 +257,7 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 		enableNetworkingOwnershipContract(&dryRunRecord.Configuration)
 		// Run the same serving topology checks as submission, before the ownership
 		// binding adds the workload ID to the serving Service selector.
-		if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, dryRunRecord.EffectiveManifest, dryRunRecord.Configuration, name); routingErr != nil {
+		if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, inferenceRouting, dryRunRecord.EffectiveManifest, dryRunRecord.Configuration, name); routingErr != nil {
 			validationErrors.Add(routingErr)
 		}
 		if bindingErr := applyNetworkingOwnershipBinding(ctx, dryRunRecord, workloadType); bindingErr != nil {
@@ -303,7 +304,7 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 
 	// Build the intent from the effective manifest, before the ownership binding
 	// adds the workload ID to the serving Service selector.
-	if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, effectiveManifest, configuration, name); routingErr != nil {
+	if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, inferenceRouting, effectiveManifest, configuration, name); routingErr != nil {
 		return nil, SingleError(routingErr)
 	}
 
@@ -444,9 +445,10 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.TranslatedFromV1 {
+	if options.TranslatedFromV1 || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.TranslatedFromV1 {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -686,28 +688,69 @@ func (w *WorkloadsV2Impl) GetWorkloadV2ById(ctx context.Context, workloadId stri
 		permittedScopes = nil
 	}
 
-	qRecord, dbErr := dao.DbGetWorkload(ctx, workloadId, permittedScopes)
-	if dbErr != nil {
-		return nil, dbErr
-	}
-
-	response := qRecord.ToGetResponse()
-	redactWorkloadV2GetResponseSensitiveValues(&response)
-
-	statusRecord, dbErr := dao.DbGetSyncStatus(ctx, workloadId)
-	if dbErr != nil {
-		if dbErr.Code != http.StatusNotFound {
+	var missingCount int64
+	for {
+		workload, status, dbErr := dao.DbGetWorkloadWithSyncStatus(ctx, workloadId, permittedScopes)
+		if dbErr != nil {
 			return nil, dbErr
 		}
-
-		response.SyncInfo = api.WorkloadV2SyncInfo{
-			Status: api.WORKLOADV2SYNCSTATUS_QUEUED,
+		response := workload.ToGetResponse()
+		redactWorkloadV2GetResponseSensitiveValues(&response)
+		response.SyncInfo.Status = api.WORKLOADV2SYNCSTATUS_QUEUED
+		if status == nil {
+			return &response, nil
 		}
-	} else {
-		response.SyncInfo = statusRecord.ToSyncInfo(qRecord.UpdateCount)
+		response.SyncInfo = status.ToSyncInfo(workload.UpdateCount)
+		if status.LatestRequestedUpdateCount == 0 {
+			return &response, nil
+		}
+		response.Workload.Metadata.UpdateCount = status.LatestRequestedUpdateCount
+		supported, capErr := clusterSupportsWorkloadUpdateResults(ctx, workload.ClusterId)
+		if capErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Omitting updateInfo for workload %s: could not check update result support for cluster %s: %s",
+				workloadId, workload.ClusterId, capErr.Details)
+			return &response, nil
+		}
+		if !supported {
+			return &response, nil
+		}
+		response.UpdateInfo = &api.WorkloadUpdateInfo{UpdateStatus: status.ToUpdateStatus(time.Since(workload.UpdatedAt))}
+		switch count := status.LastAcceptedUpdateCount; count {
+		case 0:
+			return &response, nil
+		case status.LatestRequestedUpdateCount:
+			response.UpdateInfo.AcceptedManifest = &api.WorkloadConfigurationSnapshot{
+				UpdateCount: count, RawManifest: response.Workload.RawManifest, WorkloadManifest: response.Workload.WorkloadManifest,
+				Configuration: response.Workload.Metadata.Configuration,
+			}
+		default:
+			if count == missingCount {
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Accepted manifest for workload %s at update count %d is missing", workload.ID, count)
+				return &response, nil
+			}
+			snapshot, err := getManifestSnapshot(ctx, workload.ID, workload.Name, count)
+			if err != nil {
+				// Acceptance can advance and the old snapshot can be pruned between the two service reads.
+				if err.Code == http.StatusNotFound && missingCount == 0 {
+					missingCount = count
+					continue
+				}
+				logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Could not load accepted manifest for workload %s at update count %d (HTTP %d): %s",
+					workload.ID, count, err.Code, err.Message)
+				return &response, nil
+			}
+			response.UpdateInfo.AcceptedManifest = snapshot
+		}
+		return &response, nil
 	}
+}
 
-	return &response, nil
+func clusterSupportsWorkloadUpdateResults(ctx context.Context, clusterId string) (bool, *api.Error) {
+	supported, err := checker.NewClusterCapabilitiesChecker(clusterId).ValidateClusterCapability(ctx, checker.MinVersionWorkloadUpdateResults)
+	if err != nil {
+		return false, api.NewError(http.StatusServiceUnavailable, "could not check cluster support for workload update results", err)
+	}
+	return supported, nil
 }
 
 type RecordModifier func(record *models.WorkloadsQueueRecord)
@@ -729,7 +772,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("manifest validation failed: %v", err), nil)
 	}
 	// Only the internal update path may carry the field; it is resolved with the configuration below.
-	if routingErr := validateInferenceRoutingOrigin(request.Metadata.Configuration, options.translatedFromNative); routingErr != nil {
+	if routingErr := validateInferenceRoutingOrigin((*api.WorkloadV2Configuration)(request.Metadata.Configuration), options.translatedFromNative); routingErr != nil {
 		return nil, SubmissionErrorToApiError(routingErr)
 	}
 
@@ -753,6 +796,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	if dbErr != nil {
 		return nil, dbErr
 	}
+	expectedUpdateCount := qRecord.UpdateCount
 	if restoreErr := restoreRedactedSensitiveManifestValues(manifest, qRecord.RawManifest); restoreErr != nil {
 		return nil, api.NewError(http.StatusBadRequest, restoreErr.Error(), nil)
 	}
@@ -773,6 +817,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	err = w.validateSameGVK(manifest, qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
 	if err != nil {
 		return nil, err
+	}
+
+	if isNativeArgoWorkflow(qRecord) && qRecord.DesiredPhase == string(api.DESIREDPHASE_STOPPED) {
+		return nil, api.NewError(http.StatusConflict, "canceled workflows cannot be updated", nil)
 	}
 
 	// Reject updates to v1-cast-to-v2 workloads whose type was immutable in v1.
@@ -815,12 +863,24 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	var outgoing *models.WorkloadsQueueRecord
-	if !options.translatedFromNative && isPublicYAMLSubmission(qRecord) {
+	var blockIfUpdatePending bool
+	isPublicYAMLUpdate := !options.translatedFromNative && qRecord.IsPublicYAMLSubmission()
+	if isPublicYAMLUpdate {
 		if qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid {
 			return nil, api.NewError(http.StatusConflict, "workload is being deleted", nil)
 		}
 		if err := validateSubmittedManifestIdentity(manifest, qRecord.RawManifest, qRecord.EffectiveManifest); err != nil {
 			return nil, err
+		}
+		var capErr *api.Error
+		blockIfUpdatePending, capErr = clusterSupportsWorkloadUpdateResults(ctx, qRecord.ClusterId)
+		if capErr != nil {
+			return nil, capErr
+		}
+		if blockIfUpdatePending {
+			if pendingErr := dao.DbCheckPendingWorkloadUpdate(ctx, qRecord); pendingErr != nil {
+				return nil, pendingErr
+			}
 		}
 		// Keep the outgoing audit fields while constructing the replacement. The
 		// archive reads the original JSONB directly from this version of the row.
@@ -839,6 +899,8 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	// Override with new values if provided
 	if request.Metadata.Priority != nil {
 		mergedMetadata.Priority = request.Metadata.Priority
+	} else if isPublicYAMLUpdate && qRecord.Preemptibility != nil {
+		mergedMetadata.Preemptibility = convutils.Ref(api.Preemptibility(*qRecord.Preemptibility))
 	}
 	if request.Metadata.Category != nil {
 		mergedMetadata.Category = request.Metadata.Category
@@ -898,14 +960,17 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	qRecord.RawManifest = manifest
 	qRecord.EffectiveManifest = effectiveManifest
 
-	// Recompute configuration only when the caller sent it; a priority/category- or manifest-only
-	// update (configuration omitted) leaves the create-time configuration untouched. When the caller
-	// does send configuration, it fully replaces the previous one, so an explicit empty configuration
-	// clears networking/MNNVL/credentials/PVCs.
+	// Omitted configuration leaves the stored configuration untouched. A supplied configuration
+	// replaces it, except public YAML updates preserve networking when that field is omitted:
+	// networking is not part of their published update schema. Native updates still replace it.
 	if request.Metadata.Configuration != nil {
-		configuration, configErr := w.buildConfiguration(ctx, *request.Metadata.Configuration, project, workloadType, manifestResourceInfo, qRecord.Name, networkingSubmissionProfileForRecord(qRecord))
+		configParams := api.WorkloadV2Configuration(*request.Metadata.Configuration)
+		configuration, configErr := w.buildConfiguration(ctx, configParams, project, workloadType, manifestResourceInfo, qRecord.Name, networkingSubmissionProfileForRecord(qRecord))
 		if configErr != nil {
 			return nil, SubmissionErrorToApiError(configErr)
+		}
+		if isPublicYAMLUpdate && configParams.Networking == nil && qRecord.Configuration != nil {
+			configuration.Networking = cloneNetworkingConfig((*[]api.NetworkingEndpoint)(qRecord.Configuration.Networking))
 		}
 		// The routing path is fixed at creation, so the replaced configuration keeps
 		// externalAccess.inference exactly when the existing workload has it.
@@ -919,9 +984,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
-		if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, effectiveManifest, configuration, qRecord.Name); routingErr != nil {
+		if routingErr := applyInferenceRouting(routingAdapter, inferenceDefaults, inferenceRouting, effectiveManifest, configuration, qRecord.Name); routingErr != nil {
 			return nil, SubmissionErrorToApiError(routingErr)
 		}
+		keepCreationRouting(qRecord.Configuration, configuration)
 		qRecord.Configuration = configuration
 	}
 
@@ -976,7 +1042,9 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 		if archiveErr := archiveWorkloadManifest(ctx, outgoing); archiveErr != nil {
 			return nil, archiveErr
 		}
-		dbErr = dao.DbReplaceWorkloadConfiguration(ctx, qRecord, outgoing.UpdateCount)
+		dbErr = dao.DbUpdateWorkloadQueueRecord(ctx, qRecord, outgoing, blockIfUpdatePending)
+	} else if isNativeArgoWorkflow(qRecord) {
+		dbErr = dao.DbUpdateWorkloadAtCount(ctx, qRecord, expectedUpdateCount)
 	} else {
 		dbErr = dao.DbUpsertWorkload(ctx, qRecord)
 	}
@@ -988,9 +1056,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	}
 
 	responsePayload := qRecord.ToWorkloadV2()
-	if options.translatedFromNative {
+	if options.translatedFromNative || qRecord.IsPublicYAMLSubmission() {
 		responsePayload.Metadata.UpdateCount = qRecord.UpdateCount
-	} else {
+	}
+	if !options.translatedFromNative {
 		redactWorkloadV2SensitiveValues(&responsePayload)
 	}
 
@@ -1096,7 +1165,7 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 		}
 
 		for _, id := range batch.Ids {
-			_, runStateErr := w.setWorkloadRunState(ctx, id, api.WorkloadRunStateRequest{Value: runState}, dontRecordAction)
+			_, runStateErr := w.setWorkloadRunState(ctx, id, api.WorkloadRunStateRequest{Value: runState}, dontRecordAction, true)
 			if runStateErr != nil {
 				response.Failed = append(response.Failed, api.BatchResponseFailureItem{
 					Id:      id,
@@ -1115,6 +1184,50 @@ func (w *WorkloadsV2Impl) ProcessBatch(ctx context.Context, batch api.WorkloadsV
 	}
 
 	return &response, nil
+}
+
+func (w *WorkloadsV2Impl) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []api.WorkloadUpdateReportEntry) *api.Error {
+	// The generated handler checks required fields on array items. Validate their
+	// constraints before saving any reports from the request.
+	if reports == nil {
+		return api.NewError(http.StatusBadRequest, "expected an array of workload update reports", nil)
+	}
+	for i := range reports {
+		report := &reports[i]
+		if err := uuid.Validate(report.WorkloadId); err != nil {
+			return api.NewError(http.StatusBadRequest, "workloadId must be a UUID", nil)
+		}
+		if len(report.WorkloadId) != 36 {
+			// PostgreSQL needs the plain UUID for forms such as urn:uuid:...
+			report.WorkloadId = uuid.MustParse(report.WorkloadId).String()
+		}
+		if err := api.AssertWorkloadUpdateReportEntryConstraints(*report); err != nil {
+			return api.NewError(http.StatusBadRequest, err.Error(), nil)
+		}
+	}
+	scopes, err := authClient.ParsePermittedScopes(ctx)
+	if err != nil || scopes == nil {
+		return permissionError
+	}
+	tenantId, err := runaictx.ParseTenantId(ctx)
+	if err != nil || tenantId == "" {
+		return permissionError
+	}
+	if !scopes.GetSystem() && !slices.Contains(scopes.Tenants, tenantId) && !slices.Contains(scopes.Clusters, clusterId) {
+		return permissionError
+	}
+	var failed bool
+	for i := range reports {
+		entry := &reports[i]
+		if rowErr := dao.DbApplyWorkloadUpdateReport(ctx, clusterId, entry.WorkloadId, &entry.Result); rowErr != nil {
+			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to save update result for workload %s in cluster %s: %s", entry.WorkloadId, clusterId, rowErr.Details)
+			failed = true
+		}
+	}
+	if failed {
+		return api.NewError(http.StatusServiceUnavailable, "could not save workload update results", nil)
+	}
+	return nil
 }
 
 func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId string, syncAfter int64, limit int32,
@@ -1705,11 +1818,22 @@ var unstoppablePhases = map[workloadsApi.Phase]bool{
 	workloadsApi.PHASE_TERMINATING: true,
 }
 
+func isNativeArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
+	return record.TranslatedFromV1 && record.ResourceGroup == commonconstants.ArgoWorkflowGroup && record.ResourceKind == commonconstants.ArgoWorkflowKind
+}
+
 // validateSuspendAllowed gates suspend on the actual cluster phase when it is known, and falls back to
 // the stored DesiredPhase otherwise. The actual-phase branch is intentionally kept identical to the
-// workloads service (pkg/services_crud/change_desired_phase.go).
+// workloads service (pkg/services_crud/change_desired_phase.go), except that native Argo workflows can be
+// canceled before their first task starts.
 func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase workloadsApi.Phase) *api.Error {
+	if isNativeArgoWorkflow(qRecord) && (qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid) {
+		return api.NewError(http.StatusBadRequest, "cannot suspend workload marked for deletion", nil)
+	}
 	if actualPhase != "" {
+		if actualPhase == workloadsApi.PHASE_CREATING && isNativeArgoWorkflow(qRecord) {
+			return nil
+		}
 		if unstoppablePhases[actualPhase] {
 			return api.NewError(http.StatusBadRequest,
 				fmt.Sprintf("suspend request is not permitted for %s workloads", actualPhase), nil)
@@ -1745,10 +1869,10 @@ func validateResumeAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase wor
 // SetWorkloadRunState records accepted suspend/resume actions from the public v2 API.
 // ProcessBatch calls setWorkloadRunState with recording disabled because workloads records the original v1 action.
 func (w *WorkloadsV2Impl) SetWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest) (*api.WorkloadV2, *api.Error) {
-	return w.setWorkloadRunState(ctx, workloadId, request, recordAction)
+	return w.setWorkloadRunState(ctx, workloadId, request, recordAction, false)
 }
 
-func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest, recordAction bool) (*api.WorkloadV2, *api.Error) {
+func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId string, request api.WorkloadRunStateRequest, recordAction bool, allowNativeWorkflow bool) (*api.WorkloadV2, *api.Error) {
 	permittedScopes, _ := authClient.ParsePermittedScopes(ctx)
 
 	subjectId, apiErr := runaictx.ParseSubjectId(ctx)
@@ -1760,6 +1884,15 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	if dbErr != nil {
 		return nil, dbErr
 	}
+	if isNativeArgoWorkflow(qRecord) && request.Value == api.RUNSTATE_RESUME {
+		return nil, api.NewError(http.StatusBadRequest, "workflows cannot be resumed after cancellation", nil)
+	}
+
+	// Native cancellation must enter through workloads' workflow authorization and ownership checks.
+	if isNativeArgoWorkflow(qRecord) && !allowNativeWorkflow {
+		return nil, api.NewError(http.StatusBadRequest, "native workflows must be canceled through the workflows API", nil)
+	}
+
 	// The stored DesiredPhase only reflects run-state changes made through this API. It does not
 	// capture cluster-driven transitions (e.g. a workload suspended by the runtime-rules or one
 	// that has failed). We therefore consult the actual phase from the workloads service and gate
@@ -1782,38 +1915,42 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 		return nil, api.NewError(http.StatusBadRequest, fmt.Sprintf("unknown run state %q", request.Value), nil)
 	}
 
-	capChecker := checker.NewClusterCapabilitiesChecker(qRecord.ClusterId)
-	clusterSupported, capErr := capChecker.ValidateClusterCapability(ctx, checker.MinVersionOfAnyWorkloadSuspendResume)
-	if capErr != nil {
-		return nil, api.NewError(http.StatusInternalServerError, fmt.Sprintf("cluster capability check: %v", capErr), nil)
-	}
-	if !clusterSupported {
-		return nil, api.NewError(http.StatusBadRequest,
-			"suspend/resume is supported for cluster version 2.26 and above", nil)
-	}
-
-	componentDef, clientErr := w.getComponentDefinition(ctx,
-		qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
-	if clientErr != nil {
-		return nil, api.NewError(http.StatusServiceUnavailable,
-			fmt.Sprintf("failed to fetch component definition: %s", clientErr.Message), nil)
-	}
-	if componentDef == nil || componentDef.SuspendDefinition == nil {
-		return nil, api.NewError(http.StatusBadRequest,
-			"workload type does not support suspend/resume", nil)
-	}
-
 	suspend := request.Value == api.RUNSTATE_SUSPEND
-	updatedRaw, patchErr := patchManifestSuspendActions(ctx, qRecord.RawManifest, *componentDef, suspend)
+	patchManifest := patchWorkflowCancel
+	if !isNativeArgoWorkflow(qRecord) {
+		capChecker := checker.NewClusterCapabilitiesChecker(qRecord.ClusterId)
+		clusterSupported, capErr := capChecker.ValidateClusterCapability(ctx, checker.MinVersionOfAnyWorkloadSuspendResume)
+		if capErr != nil {
+			return nil, api.NewError(http.StatusInternalServerError, fmt.Sprintf("cluster capability check: %v", capErr), nil)
+		}
+		if !clusterSupported {
+			return nil, api.NewError(http.StatusBadRequest,
+				"suspend/resume is supported for cluster version 2.26 and above", nil)
+		}
+
+		componentDef, clientErr := w.getComponentDefinition(ctx,
+			qRecord.ResourceGroup, qRecord.ResourceVersion, qRecord.ResourceKind)
+		if clientErr != nil {
+			return nil, api.NewError(http.StatusServiceUnavailable,
+				fmt.Sprintf("failed to fetch component definition: %s", clientErr.Message), nil)
+		}
+		if componentDef == nil || componentDef.SuspendDefinition == nil {
+			return nil, api.NewError(http.StatusBadRequest, "workload type does not support suspend/resume", nil)
+		}
+		patchManifest = func(manifest dbmodels.JsonBMap) (dbmodels.JsonBMap, *api.Error) {
+			return patchManifestSuspendActions(ctx, manifest, *componentDef, suspend)
+		}
+	}
+	updatedRaw, patchErr := patchManifest(qRecord.RawManifest)
 	if patchErr != nil {
 		return nil, patchErr
 	}
-	updatedEffective, patchErr := patchManifestSuspendActions(ctx, qRecord.EffectiveManifest, *componentDef, suspend)
+	updatedEffective, patchErr := patchManifest(qRecord.EffectiveManifest)
 	if patchErr != nil {
 		return nil, patchErr
 	}
 
-	if isPublicYAMLSubmission(qRecord) {
+	if qRecord.IsPublicYAMLSubmission() {
 		if archiveErr := archiveWorkloadManifest(ctx, qRecord); archiveErr != nil {
 			return nil, archiveErr
 		}
@@ -1846,6 +1983,20 @@ func (w *WorkloadsV2Impl) setWorkloadRunState(ctx context.Context, workloadId st
 	responsePayload := qRecord.ToWorkloadV2()
 	redactWorkloadV2SensitiveValues(&responsePayload)
 	return &responsePayload, nil
+}
+
+// patchWorkflowCancel changes only the shutdown strategy, preserving the queued configuration.
+func patchWorkflowCancel(manifest dbmodels.JsonBMap) (dbmodels.JsonBMap, *api.Error) {
+	if manifest == nil {
+		return nil, api.NewError(http.StatusBadRequest, "workflow manifest is missing", nil)
+	}
+	patched := manifest.Clone()
+	spec, ok := patched["spec"].(map[string]interface{})
+	if !ok {
+		return nil, api.NewError(http.StatusBadRequest, "workflow spec must be an object", nil)
+	}
+	spec["shutdown"] = "Terminate"
+	return patched, nil
 }
 
 // patchManifestSuspendActions applies karta suspend/resume actions to a manifest clone via the karta accessor.

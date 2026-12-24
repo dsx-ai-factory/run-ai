@@ -112,6 +112,7 @@ import { RunaiTooltipWrapper } from "@/components/common/runai-tooltip-wrapper";
 import { ToolsSelect } from "@/components/tools/tools-select";
 //model
 import { Phase, type Workload, type Connection, Source } from "@/swagger-models/workloads-client";
+import { WorkloadUpdateState } from "@/swagger-models/workloads-manager-client";
 import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { EWorkloadAction, EWorkloadEntity, EWorkloadErrorMessage, EWorkloadType } from "@/models/workload.model";
 import type { IToolItem } from "@/models/workload.model";
@@ -139,6 +140,10 @@ export default defineComponent({
   components: { RunaiTooltipWrapper, RunaiActionButton, ToolsSelect },
   emits: ["action"],
   props: {
+    yamlUpdateState: {
+      type: String as PropType<WorkloadUpdateState | null>,
+      default: null,
+    },
     selectedWorkloads: {
       type: Array as PropType<Array<Workload>>,
       required: true,
@@ -214,13 +219,28 @@ export default defineComponent({
       );
     },
     isUpdateWorkloadDisabled(): boolean {
-      if (this.isMultipleWorkloadsSelected) return true;
       return (
-        this.isSubmittedByWorkloadV2 ||
+        this.isMultipleWorkloadsSelected ||
         !this.isRunaiWorkload ||
         !this.isClusterConnected ||
-        !this.canCreateWorkload ||
         !this.isSelectedWorkloadProjectExists ||
+        (this.isYamlUpdateCandidate ? this.isYamlUpdateDisabled : this.isInferenceUpdateDisabled)
+      );
+    },
+    isYamlUpdateCandidate(): boolean {
+      return workloadUtil.isYamlUpdateCandidate(this.workload);
+    },
+    isYamlUpdateDisabled(): boolean {
+      return (
+        this.isWorkloadPhaseDeleting ||
+        this.workload.phase === Phase.Terminating ||
+        !this.yamlUpdateState ||
+        this.yamlUpdateState === WorkloadUpdateState.Pending
+      );
+    },
+    isInferenceUpdateDisabled(): boolean {
+      return (
+        !this.canCreateWorkload ||
         !this.isInferenceWorkload ||
         !this.isFlatWorkload ||
         !this.isWorkloadPhaseSupportingUpdate ||
@@ -262,6 +282,10 @@ export default defineComponent({
         return `A workload whose project no longer exists cannot be activated.`;
       }
 
+      if (workloadUtil.isNativeWorkflow(this.workload)) {
+        return "Workflows cannot be resumed after cancellation.";
+      }
+
       if (!this.workload.actionsSupport?.suspend) {
         return EWorkloadErrorMessage.RunActionNotAuthorized;
       }
@@ -281,15 +305,19 @@ export default defineComponent({
         return EClusterErrorMessage.NotConnected;
       }
 
-      if (!this.isSelectedWorkloadProjectExists) {
+      if (!this.isMultipleWorkloadsSelected && !this.isSelectedWorkloadProjectExists) {
         return `A workload whose project no longer exists cannot be stopped.`;
       }
 
-      if (!this.workload.actionsSupport?.suspend) {
+      if (!this.canCreateWorkload || !this.workload.actionsSupport?.suspend) {
         return EWorkloadErrorMessage.StopActionNotAuthorized;
       }
 
-      if (this.isInferenceWorkload || this.isDistributedInferenceWorkload || this.isSubmittedByWorkloadV2) {
+      if (
+        this.isInferenceWorkload ||
+        this.isDistributedInferenceWorkload ||
+        (this.isSubmittedByWorkloadV2 && !workloadUtil.isNativeWorkflow(this.workload))
+      ) {
         return EWorkloadErrorMessage.ActionNotSupported;
       }
 
@@ -467,6 +495,13 @@ export default defineComponent({
         return EWorkloadErrorMessage.ProjectNoLongerExists;
       }
 
+      if (this.isYamlUpdateCandidate) {
+        if (this.isWorkloadPhaseDeleting) return EWorkloadErrorMessage.WorkloadDeletingCantBeUpdated;
+        if (this.workload.phase === Phase.Terminating) return EWorkloadErrorMessage.WorkloadTerminatingCantBeUpdated;
+        if (this.yamlUpdateState === WorkloadUpdateState.Pending) return EWorkloadErrorMessage.WorkloadUpdatePending;
+        return EWorkloadErrorMessage.ActionNotSupported;
+      }
+
       if (!this.isInferenceWorkload || !this.isFlatWorkload || !this.isClusterSupported) {
         return EWorkloadErrorMessage.WorkloadsCreatedUsingTheFlexibleAndSpecificCluster;
       }
@@ -505,7 +540,7 @@ export default defineComponent({
     selectedStoppableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          this.isWorkloadStoppable(workload) &&
+          workloadUtil.isWorkloadStoppable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -513,25 +548,13 @@ export default defineComponent({
     selectedRunnableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          workload.phase === Phase.Stopped &&
+          workloadUtil.isWorkloadResumable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
     },
   },
   methods: {
-    isWorkloadStoppable(workload: Workload): boolean {
-      const nonStoppablePhases: Phase[] = [
-        Phase.Creating,
-        Phase.Stopping,
-        Phase.Deleting,
-        Phase.Stopped,
-        Phase.Failed,
-        Phase.Completed,
-        Phase.Terminating,
-      ];
-      return !nonStoppablePhases.includes(workload?.phase);
-    },
     isWorkloadSupportSuspend(workload: Workload): boolean {
       return !!workload.actionsSupport?.suspend;
     },

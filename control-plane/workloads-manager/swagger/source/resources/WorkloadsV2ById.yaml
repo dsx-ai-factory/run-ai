@@ -67,6 +67,7 @@ put:
     Update the specification of an existing workload. For workloads submitted through the public YAML API,
     omit the manifest's metadata.name and metadata.namespace or keep their existing values.
     Changing either field returns HTTP 400.
+    On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
   x-service: workloads-manager
   x-test-coverage:
     - control-plane/workloads-manager/pkg/services/services_test.go

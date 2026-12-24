@@ -328,7 +328,19 @@ export * from './listApplications200Response';
 export * from './listCategories200Response';
 export * from './listPods200Response';
 export * from './listWorkloadTypes200Response';
+export * from './loadAwareRouting';
+export * from './loadAwareRoutingModelServer';
+export * from './loadAwareRoutingModelServerOptions';
+export * from './loadAwareRoutingModelServerOptionsOptionsInner';
+export * from './loadAwareRoutingModelServerRules';
+export * from './loadAwareRoutingProfile';
+export * from './loadAwareRoutingProfileOptions';
+export * from './loadAwareRoutingProfileOptionsOptionsInner';
+export * from './loadAwareRoutingProfileRules';
+export * from './loadAwareRoutingRules';
+export * from './loadAwareRoutingWeights';
 export * from './manifestSnapshotRequest';
+export * from './manifestSnapshotResponse';
 export * from './masterSpec';
 export * from './masterSpecSecurity';
 export * from './masterSpecStorage';
@@ -593,6 +605,7 @@ export * from './workflowGroupsInner';
 export * from './workflowGroupsInnerAllOf';
 export * from './workflowPlacementProfile';
 export * from './workflowProgressEntry';
+export * from './workflowProgressEntryStatus';
 export * from './workflowProgressEntryType';
 export * from './workflowProgressResponse';
 export * from './workflowProgressSyncRequest';
@@ -654,6 +667,7 @@ export * from './workloadSortFilterFields';
 export * from './workloadSubmissionV2EnabledSetting';
 export * from './workloadSyncFields';
 export * from './workloadSyncFieldsTopology';
+export * from './workloadSyncFieldsUpdateResult';
 export * from './workloadTelemetryType';
 export * from './workloadTopology';
 export * from './workloadTopologyActualPlacement';
@@ -676,6 +690,8 @@ export * from './workloadTypeStatusFields';
 export * from './workloadTypeUpdateFields';
 export * from './workloadTypeUpdateFieldsAllOf';
 export * from './workloadTypesForSync';
+export * from './workloadUpdateReport';
+export * from './workloadUpdateReportState';
 export * from './workloadsExtendedResource';
 export * from './workloadsSettingsGetResponse';
 export * from './workloadsSettingsKeyEnum';
@@ -1042,7 +1058,19 @@ import { ListApplications200Response } from './listApplications200Response';
 import { ListCategories200Response } from './listCategories200Response';
 import { ListPods200Response } from './listPods200Response';
 import { ListWorkloadTypes200Response } from './listWorkloadTypes200Response';
+import { LoadAwareRouting } from './loadAwareRouting';
+import { LoadAwareRoutingModelServer } from './loadAwareRoutingModelServer';
+import { LoadAwareRoutingModelServerOptions } from './loadAwareRoutingModelServerOptions';
+import { LoadAwareRoutingModelServerOptionsOptionsInner } from './loadAwareRoutingModelServerOptionsOptionsInner';
+import { LoadAwareRoutingModelServerRules } from './loadAwareRoutingModelServerRules';
+import { LoadAwareRoutingProfile } from './loadAwareRoutingProfile';
+import { LoadAwareRoutingProfileOptions } from './loadAwareRoutingProfileOptions';
+import { LoadAwareRoutingProfileOptionsOptionsInner } from './loadAwareRoutingProfileOptionsOptionsInner';
+import { LoadAwareRoutingProfileRules } from './loadAwareRoutingProfileRules';
+import { LoadAwareRoutingRules } from './loadAwareRoutingRules';
+import { LoadAwareRoutingWeights } from './loadAwareRoutingWeights';
 import { ManifestSnapshotRequest } from './manifestSnapshotRequest';
+import { ManifestSnapshotResponse } from './manifestSnapshotResponse';
 import { MasterSpec } from './masterSpec';
 import { MasterSpecSecurity } from './masterSpecSecurity';
 import { MasterSpecStorage } from './masterSpecStorage';
@@ -1307,6 +1335,7 @@ import { WorkflowGroupsInner } from './workflowGroupsInner';
 import { WorkflowGroupsInnerAllOf } from './workflowGroupsInnerAllOf';
 import { WorkflowPlacementProfile } from './workflowPlacementProfile';
 import { WorkflowProgressEntry } from './workflowProgressEntry';
+import { WorkflowProgressEntryStatus } from './workflowProgressEntryStatus';
 import { WorkflowProgressEntryType } from './workflowProgressEntryType';
 import { WorkflowProgressResponse } from './workflowProgressResponse';
 import { WorkflowProgressSyncRequest } from './workflowProgressSyncRequest';
@@ -1368,6 +1397,7 @@ import { WorkloadSortFilterFields } from './workloadSortFilterFields';
 import { WorkloadSubmissionV2EnabledSetting } from './workloadSubmissionV2EnabledSetting';
 import { WorkloadSyncFields } from './workloadSyncFields';
 import { WorkloadSyncFieldsTopology } from './workloadSyncFieldsTopology';
+import { WorkloadSyncFieldsUpdateResult } from './workloadSyncFieldsUpdateResult';
 import { WorkloadTelemetryType } from './workloadTelemetryType';
 import { WorkloadTopology } from './workloadTopology';
 import { WorkloadTopologyActualPlacement } from './workloadTopologyActualPlacement';
@@ -1390,6 +1420,8 @@ import { WorkloadTypeStatusFields } from './workloadTypeStatusFields';
 import { WorkloadTypeUpdateFields } from './workloadTypeUpdateFields';
 import { WorkloadTypeUpdateFieldsAllOf } from './workloadTypeUpdateFieldsAllOf';
 import { WorkloadTypesForSync } from './workloadTypesForSync';
+import { WorkloadUpdateReport } from './workloadUpdateReport';
+import { WorkloadUpdateReportState } from './workloadUpdateReportState';
 import { WorkloadsExtendedResource } from './workloadsExtendedResource';
 import { WorkloadsSettingsGetResponse } from './workloadsSettingsGetResponse';
 import { WorkloadsSettingsKeyEnum } from './workloadsSettingsKeyEnum';
@@ -1453,6 +1485,8 @@ let enumsMap: {[index: string]: any} = {
         "InferencePodMetricType": InferencePodMetricType,
         "InferenceWorkloadMetricType": InferenceWorkloadMetricType,
         "InternalEnrichOrgUnitRankingRequest.OrgUnitTypeEnum": InternalEnrichOrgUnitRankingRequest.OrgUnitTypeEnum,
+        "LoadAwareRoutingModelServer": LoadAwareRoutingModelServer,
+        "LoadAwareRoutingProfile": LoadAwareRoutingProfile,
         "MatchExpressionOperator": MatchExpressionOperator,
         "MpiLauncherCreationPolicy": MpiLauncherCreationPolicy,
         "OrgType": OrgType,
@@ -1479,6 +1513,7 @@ let enumsMap: {[index: string]: any} = {
         "TolerationEffect": TolerationEffect,
         "TolerationOperator": TolerationOperator,
         "UidGidSource": UidGidSource,
+        "WorkflowProgressEntryStatus": WorkflowProgressEntryStatus,
         "WorkflowProgressEntryType": WorkflowProgressEntryType,
         "WorkflowStorageType": WorkflowStorageType,
         "WorkloadActionType": WorkloadActionType,
@@ -1488,6 +1523,7 @@ let enumsMap: {[index: string]: any} = {
         "WorkloadTelemetryType": WorkloadTelemetryType,
         "WorkloadType": WorkloadType,
         "WorkloadTypePreemptibility": WorkloadTypePreemptibility,
+        "WorkloadUpdateReportState": WorkloadUpdateReportState,
         "WorkloadsSettingsKeyEnum": WorkloadsSettingsKeyEnum,
 }
 
@@ -1797,7 +1833,17 @@ let typeMap: {[index: string]: any} = {
     "ListCategories200Response": ListCategories200Response,
     "ListPods200Response": ListPods200Response,
     "ListWorkloadTypes200Response": ListWorkloadTypes200Response,
+    "LoadAwareRouting": LoadAwareRouting,
+    "LoadAwareRoutingModelServerOptions": LoadAwareRoutingModelServerOptions,
+    "LoadAwareRoutingModelServerOptionsOptionsInner": LoadAwareRoutingModelServerOptionsOptionsInner,
+    "LoadAwareRoutingModelServerRules": LoadAwareRoutingModelServerRules,
+    "LoadAwareRoutingProfileOptions": LoadAwareRoutingProfileOptions,
+    "LoadAwareRoutingProfileOptionsOptionsInner": LoadAwareRoutingProfileOptionsOptionsInner,
+    "LoadAwareRoutingProfileRules": LoadAwareRoutingProfileRules,
+    "LoadAwareRoutingRules": LoadAwareRoutingRules,
+    "LoadAwareRoutingWeights": LoadAwareRoutingWeights,
     "ManifestSnapshotRequest": ManifestSnapshotRequest,
+    "ManifestSnapshotResponse": ManifestSnapshotResponse,
     "MasterSpec": MasterSpec,
     "MasterSpecSecurity": MasterSpecSecurity,
     "MasterSpecStorage": MasterSpecStorage,
@@ -2091,6 +2137,7 @@ let typeMap: {[index: string]: any} = {
     "WorkloadSubmissionV2EnabledSetting": WorkloadSubmissionV2EnabledSetting,
     "WorkloadSyncFields": WorkloadSyncFields,
     "WorkloadSyncFieldsTopology": WorkloadSyncFieldsTopology,
+    "WorkloadSyncFieldsUpdateResult": WorkloadSyncFieldsUpdateResult,
     "WorkloadTopology": WorkloadTopology,
     "WorkloadTopologyActualPlacement": WorkloadTopologyActualPlacement,
     "WorkloadTypeAdditionalCreateFields": WorkloadTypeAdditionalCreateFields,
@@ -2110,6 +2157,7 @@ let typeMap: {[index: string]: any} = {
     "WorkloadTypeUpdateFields": WorkloadTypeUpdateFields,
     "WorkloadTypeUpdateFieldsAllOf": WorkloadTypeUpdateFieldsAllOf,
     "WorkloadTypesForSync": WorkloadTypesForSync,
+    "WorkloadUpdateReport": WorkloadUpdateReport,
     "WorkloadsExtendedResource": WorkloadsExtendedResource,
     "WorkloadsSettingsGetResponse": WorkloadsSettingsGetResponse,
     "WorkloadsSyncInfo": WorkloadsSyncInfo,

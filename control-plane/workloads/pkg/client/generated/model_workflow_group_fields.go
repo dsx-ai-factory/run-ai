@@ -24,6 +24,8 @@ var _ MappedNullable = &WorkflowGroupFields{}
 type WorkflowGroupFields struct {
 	// The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn't start.
 	DependsOn []*string `json:"dependsOn,omitempty"`
+	// The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
+	GroupPort NullableInt32 `json:"groupPort,omitempty"`
 	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
 	Leader NullableString `json:"leader,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
@@ -39,6 +41,8 @@ type WorkflowGroupFields struct {
 // will change when the set of required properties is changed
 func NewWorkflowGroupFields() *WorkflowGroupFields {
 	this := WorkflowGroupFields{}
+	var groupPort int32 = 9900
+	this.GroupPort = *NewNullableInt32(&groupPort)
 	return &this
 }
 
@@ -47,6 +51,8 @@ func NewWorkflowGroupFields() *WorkflowGroupFields {
 // but it doesn't guarantee that properties required by API are set
 func NewWorkflowGroupFieldsWithDefaults() *WorkflowGroupFields {
 	this := WorkflowGroupFields{}
+	var groupPort int32 = 9900
+	this.GroupPort = *NewNullableInt32(&groupPort)
 	return &this
 }
 
@@ -81,6 +87,49 @@ func (o *WorkflowGroupFields) HasDependsOn() bool {
 // SetDependsOn gets a reference to the given []*string and assigns it to the DependsOn field.
 func (o *WorkflowGroupFields) SetDependsOn(v []*string) {
 	o.DependsOn = v
+}
+
+// GetGroupPort returns the GroupPort field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkflowGroupFields) GetGroupPort() int32 {
+	if o == nil || IsNil(o.GroupPort.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.GroupPort.Get()
+}
+
+// GetGroupPortOk returns a tuple with the GroupPort field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkflowGroupFields) GetGroupPortOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.GroupPort.Get(), o.GroupPort.IsSet()
+}
+
+// HasGroupPort returns a boolean if a field has been set.
+func (o *WorkflowGroupFields) HasGroupPort() bool {
+	if o != nil && o.GroupPort.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetGroupPort gets a reference to the given NullableInt32 and assigns it to the GroupPort field.
+func (o *WorkflowGroupFields) SetGroupPort(v int32) {
+	o.GroupPort.Set(&v)
+}
+
+// SetGroupPortNil sets the value for GroupPort to be an explicit nil
+func (o *WorkflowGroupFields) SetGroupPortNil() {
+	o.GroupPort.Set(nil)
+}
+
+// UnsetGroupPort ensures that no value is present for GroupPort, not even an explicit nil
+func (o *WorkflowGroupFields) UnsetGroupPort() {
+	o.GroupPort.Unset()
 }
 
 // GetLeader returns the Leader field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -257,6 +306,9 @@ func (o WorkflowGroupFields) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.DependsOn != nil {
 		toSerialize["dependsOn"] = o.DependsOn
+	}
+	if o.GroupPort.IsSet() {
+		toSerialize["groupPort"] = o.GroupPort.Get()
 	}
 	if o.Leader.IsSet() {
 		toSerialize["leader"] = o.Leader.Get()

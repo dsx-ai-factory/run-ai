@@ -177,6 +177,7 @@
 </template>
 
 <script lang="ts">
+import { useComputeSummary } from "@/components/workload-creation/compute-summary/compute-summary-key";
 import { defineComponent, type PropType } from "vue";
 
 // Components
@@ -350,6 +351,9 @@ export default defineComponent({
       EDistributedReplicaType,
     };
   },
+  setup() {
+    return { hasComputeSummary: useComputeSummary() };
+  },
   computed: {
     isSinglePodWorkload(): boolean {
       return (
@@ -455,6 +459,7 @@ export default defineComponent({
       return this.showAutoDeletionSection && this.workloadFormType !== EWorkloadFormType.Inference;
     },
     shouldShowQuotaWarning(): boolean {
+      if (this.hasComputeSummary) return false;
       // Only check if priority class is supported
       if (!this.workloadPriorityData?.supportPriorityClass) return false;
 

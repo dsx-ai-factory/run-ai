@@ -8,6 +8,8 @@ Workflow:
     labels:
       app: workflow
       createdBy: Workflow
+      kai.scheduler/preemptibility: preemptible
+      priorityClassName: train
       project: test
       release: multiple-groups
       run.ai/control-plane-managed: "true"
@@ -26,6 +28,8 @@ Workflow:
       annotations:
         run.ai/submitted-by: tester
       labels:
+        kai.scheduler/preemptibility: preemptible
+        priorityClassName: train
         run.ai/workflow: multiple-groups
     schedulerName: runai-scheduler
     templates:
@@ -37,6 +41,18 @@ Workflow:
         - arguments: {}
           dependencies:
           - prepare
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - prepare
+          - runai-podgroup-hil
+          - runai-service-hil
           name: hil
           template: group-hil
         - arguments: {}
@@ -50,10 +66,14 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - python prepare.py --out /mnt/out/dataset.hdf5
-        command:
+        - --exit-markers-dir
+        - /runai
+        - --
         - bash
         - -c
+        - python prepare.py --out /mnt/out/dataset.hdf5
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -62,14 +82,129 @@ Workflow:
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
         workingDir: /workspace
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
       outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              kai.scheduler/preemptibility: preemptible
+              priorityClassName: train
+              project: test
+              release: multiple-groups
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: multiple-groups
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: multiple-groups
+            name: multiple-groups-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: multiple-groups
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 3
+            preemptibility: preemptible
+            priorityClassName: train
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              kai.scheduler/preemptibility: preemptible
+              priorityClassName: train
+              project: test
+              release: multiple-groups
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: multiple-groups
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: multiple-groups
+            name: multiple-groups-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: multiple-groups
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: multiple-groups
+          status:
+            loadBalancer: {}
     - dag:
         tasks:
         - arguments: {}
@@ -87,10 +222,14 @@ Workflow:
       outputs: {}
     - container:
         args:
-        - python train.py --robot $RUNAI_HOST_ROBOT:9000 --data /mnt/in/prepare/dataset.hdf5
-        command:
+        - --exit-markers-dir
+        - /runai
+        - --
         - bash
         - -c
+        - python train.py --robot $RUNAI_HOST_ROBOT:9000 --data /mnt/in/prepare/dataset.hdf5
+        command:
+        - /runai/bin/runai-wrapper
         env:
         - name: EPOCHS
           value: "10"
@@ -103,26 +242,70 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_SIM
+          value: sim.multiple-groups-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.multiple-groups-hil
         image: nvcr.io/nvidia/pytorch:25.01-py3
         imagePullPolicy: IfNotPresent
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         annotations:
+          kai.scheduler/skip-podgrouper: "true"
           owner: alice
+          pod-group-name: multiple-groups-hil
         labels:
           run.ai/workflow-group: hil
           run.ai/workflow-task: train
           team: robotics
       name: task-1-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"train","subdomain":"multiple-groups-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./sim.sh
         - --port
         - "9100"
         command:
-        - ./sim.sh
+        - /runai/bin/runai-wrapper
         env:
         - name: NODE_NAME
           valueFrom:
@@ -137,46 +320,136 @@ Workflow:
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.multiple-groups-hil
+        - name: RUNAI_HOST_ROBOT
+          value: robot.multiple-groups-hil
         image: nvcr.io/nvidia/isaac-sim:5.0.0
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: multiple-groups-hil
         labels:
           run.ai/workflow-group: hil
           run.ai/workflow-task: sim
       name: task-1-sim
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"sim","subdomain":"multiple-groups-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./ctrl.sh
         - --sim
         - $RUNAI_HOST_SIM:9100
         - --port
         - "9000"
         command:
-        - ./ctrl.sh
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
             fieldRef:
               fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_TRAIN
+          value: train.multiple-groups-hil
+        - name: RUNAI_HOST_SIM
+          value: sim.multiple-groups-hil
         image: my-robot:latest
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: multiple-groups-hil
         labels:
           run.ai/workflow-group: hil
           run.ai/workflow-task: robot
       name: task-1-robot
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"robot","subdomain":"multiple-groups-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - python
         - evaluate.py
         - --policy
         - /mnt/in/train/policy.pt
         command:
-        - python
+        - /runai/bin/runai-wrapper
         env:
         - name: RUNAI_WORKFLOW_ID
           valueFrom:
@@ -185,13 +458,46 @@ Workflow:
         image: nvcr.io/nvidia/pytorch:25.01-py3
         name: main
         resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
       inputs: {}
       metadata:
         labels:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
   status:
     finishedAt: null
     startedAt: null

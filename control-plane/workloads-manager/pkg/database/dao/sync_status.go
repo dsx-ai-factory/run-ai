@@ -7,6 +7,7 @@ package dao
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -21,6 +22,10 @@ import (
 )
 
 func DbGetSyncStatus(ctx context.Context, workloadId string) (*models.SyncStatusRecord, *api.Error) {
+	return getSyncStatus(ctx, runaidb.DB().WithContext(ctx), workloadId)
+}
+
+func getSyncStatus(ctx context.Context, db orm.DB, workloadId string) (*models.SyncStatusRecord, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get sync status for: %s", workloadId), nil)
 
 	var record models.SyncStatusRecord
@@ -30,7 +35,10 @@ func DbGetSyncStatus(ctx context.Context, workloadId string) (*models.SyncStatus
 		TenantId:   auth.TenantIdOf(ctx),
 	}
 
-	if err := runaidb.DB().WithContext(ctx).Model(record).Unscoped().Where(&filters).First(&record); err != nil {
+	if err := db.Model(record).Unscoped().Where(&filters).First(&record); err != nil {
+		if errors.Is(err, orm.ErrRecordNotFound) {
+			return nil, api.NewError(http.StatusNotFound, fmt.Sprintf("sync status for workload %s not found", workloadId), nil)
+		}
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s: %v", dbErr.Message, err)
 		return nil, dbErr.WithDetails(err)
 	}

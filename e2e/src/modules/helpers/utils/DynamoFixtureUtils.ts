@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { V1CustomResourceDefinition, V1JSONSchemaProps } from '@kubernetes/client-node';
+import type { AppsV1Api, V1CustomResourceDefinition, V1JSONSchemaProps } from '@kubernetes/client-node';
 
 /** Older Dynamo CRDs reject this field instead of accepting a runtime override. */
 export function supportsDynamoRuntimeVersionOverride(
@@ -16,6 +16,21 @@ export function supportsDynamoRuntimeVersionOverride(
     const componentSchema = schema?.components?.items as V1JSONSchemaProps | undefined;
     const runtimeSchema = version === 'v1alpha1' ? serviceSchema : componentSchema;
     return runtimeSchema?.properties?.runtimeVersionOverride?.type === 'string';
+}
+
+/** Images of the Dynamo operator deployments running on the cluster. */
+export async function getDynamoOperatorImages(appsApi: AppsV1Api): Promise<string[]> {
+    const deployments = await appsApi.listDeploymentForAllNamespaces();
+    return deployments.items.flatMap((deployment) =>
+        deployment.spec.template.spec.containers
+            .filter(
+                (container) =>
+                    container.image.includes('/ai-dynamo/kubernetes-operator:') ||
+                    (deployment.metadata.labels?.['app.kubernetes.io/name'] === 'dynamo-operator' &&
+                        container.name === 'manager')
+            )
+            .map((container) => container.image)
+    );
 }
 
 /**

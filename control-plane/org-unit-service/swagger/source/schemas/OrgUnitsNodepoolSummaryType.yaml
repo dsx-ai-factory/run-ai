@@ -1,5 +1,11 @@
 type: string
+description: |
+  HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory.
+  NON_DEFAULT_RANK lists units with a stored non-default rank.
+  SCHEDULING returns aggregate scheduling flags for migration and an empty unit list.
+  Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values.
 enum:
   - HAS_QUOTA
   - NON_DEFAULT_RANK
   - HAS_LIMIT
+  - SCHEDULING

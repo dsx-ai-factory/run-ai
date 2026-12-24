@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="toleration-box bg-grey-3 q-my-md q-pa-md row justify-between">
+  <section class="toleration-box q-my-md q-pa-md row justify-between">
     <div class="row items-center">
       <policy-string-field
         aid="toleration-key-input"
@@ -69,6 +69,7 @@
 
       <q-btn
         aid="remove-toleration-btn"
+        class="remove-toleration"
         icon="ph-bold ph-x"
         flat
         round
@@ -210,3 +211,13 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="scss">
+.toleration-box {
+  background-color: $body-background-color;
+}
+
+.remove-toleration :deep(.q-btn__content) {
+  font-size: 12px;
+}
+</style>

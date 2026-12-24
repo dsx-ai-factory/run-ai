@@ -23,15 +23,19 @@ var dummyWorkloadV2ConfigurationInferenceRouting = runaihttp.AssertPattern
 // WorkloadV2ConfigurationInferenceRouting - Inference routing fields from the policy-validated workload spec. Set only by the workloads service on the internal create API; rejected in public workload submissions. Workloads Manager resolves them into externalAccess.inference on the serving endpoint.
 type WorkloadV2ConfigurationInferenceRouting struct {
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertWorkloadV2ConfigurationInferenceRoutingRequired checks if the required fields are not zero-ed
 func AssertWorkloadV2ConfigurationInferenceRoutingRequired(obj WorkloadV2ConfigurationInferenceRouting) error {
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -42,5 +46,10 @@ func AssertWorkloadV2ConfigurationInferenceRoutingConstraints(obj WorkloadV2Conf
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	return nil
 }

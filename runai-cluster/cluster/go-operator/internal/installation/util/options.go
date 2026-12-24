@@ -13,8 +13,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 )
 
-const defaultProfilerApiPort = "8182"
-
 type Options struct {
 	MetricsAddr                              string
 	RemoteClusterManagerMetricsAddr          string
@@ -23,8 +21,6 @@ type Options struct {
 	ProbeAddr                                string
 	RemoteClusterManagerProbeAddr            string
 	PreDelete                                bool
-	EnableProfiler                           bool
-	ProfilerApiPort                          string
 	ZapOptions                               zap.Options
 	Verbosity                                int
 	EnableNMC                                bool
@@ -56,10 +52,6 @@ func (opts *Options) parseCommandLineArgs(flagSet *flag.FlagSet) {
 
 	flagSet.IntVar(&opts.Verbosity, "log-level", 0,
 		"User specified logging level, set to 3 for all debug logs")
-
-	flagSet.BoolVar(&opts.EnableProfiler, "enable-profiler", false, "Enable profiler")
-
-	flagSet.StringVar(&opts.ProfilerApiPort, "profiler-port", defaultProfilerApiPort, "The port to listen for profiler api requests")
 
 	flagSet.StringVar(&opts.RemoteClusterManagerMetricsAddr, "remote-cluster-manager-metrics-bind-address", ":9082", "The address the remote cluster metrics endpoint binds to")
 

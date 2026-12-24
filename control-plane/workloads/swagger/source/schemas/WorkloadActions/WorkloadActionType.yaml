@@ -1,2 +1,2 @@
 type: string
-enum: [create, update, delete, suspend, resume]
+enum: [create, update, delete, suspend, resume, cancel]

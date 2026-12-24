@@ -16,7 +16,7 @@
         no-error-icon
         emit-value
         :options="selectedNodesAffinityOptions"
-        label="Node type (Affinity)"
+        label="Node type (affinity)"
         :rules="[isSelected]"
         :disable="disabled"
         :policy-rules="policyRules"
@@ -29,7 +29,7 @@
         @update:model-value="updateNodeAffinity"
         class="col-5"
         :debounce="300"
-        label="Node type (Affinity)"
+        label="Node type (affinity)"
         :disable="disabled"
         :policy-rules="policyRules"
       />

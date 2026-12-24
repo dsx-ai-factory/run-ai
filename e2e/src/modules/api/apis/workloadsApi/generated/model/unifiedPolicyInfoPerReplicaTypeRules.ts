@@ -25,6 +25,7 @@ import { ImagePullPolicyRules } from './imagePullPolicyRules';
 import { ImagePullSecretsRules } from './imagePullSecretsRules';
 import { InstancesRules } from './instancesRules';
 import { IntegerRules } from './integerRules';
+import { LoadAwareRoutingRules } from './loadAwareRoutingRules';
 import { MpiLauncherCreationPolicyRules } from './mpiLauncherCreationPolicyRules';
 import { PodAffinityRules } from './podAffinityRules';
 import { PortsRules } from './portsRules';
@@ -45,7 +46,7 @@ export class UnifiedPolicyInfoPerReplicaTypeRules {
     'leader'?: DistributedInferenceLeaderRulesFieldsLeader | null;
     'worker'?: DistributedInferenceWorkerRulesFieldsWorker | null;
     'category'?: StringRules | null;
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     'nodePools'?: ArrayRules | null;
     'preemptibility'?: PreemptibilityRules | null;
     'priorityClass'?: StringRules | null;
@@ -125,7 +126,7 @@ export class UnifiedPolicyInfoPerReplicaTypeRules {
         {
             "name": "loadAwareRouting",
             "baseName": "loadAwareRouting",
-            "type": "BooleanRules"
+            "type": "LoadAwareRoutingRules"
         },
         {
             "name": "nodePools",

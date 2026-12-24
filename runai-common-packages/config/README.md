@@ -332,6 +332,28 @@ config.OnConfigChange(func(){
 })
 ```
 
+## Build-time flags
+
+A field tagged `config:"bflag"` gets its value when the binary is built. No environment variable, config file or secret can change it.
+
+```go
+type AppConfig struct {
+    UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
+}
+
+useMocks := config.Get[*AppConfig]().UseMocks
+```
+
+The value is passed through one linker variable, a comma-separated `key:value` list, where the key is the field's `mapstructure` name:
+
+```sh
+go build -ldflags "-X github.com/dsx-ai-factory/run-ai/runai-common-packages/config.BuildFlags=use_mocks:true"
+```
+
+- Supported field types are `bool` and `string`.
+- A field the build does not set holds its zero value (`false` or `""`). A value from `SetDefaults` is not used.
+- Registration returns an error for a malformed flag list or a value that does not fit the field.
+
 ## Registering a Root Configuration
 
 In cases where your configuration file uses a nested structure with the name of the struct as the root key, you can use `RegisterRoot` to register and load the configuration. For instance, given the following struct:

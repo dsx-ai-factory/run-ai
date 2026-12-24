@@ -1,0 +1,20 @@
+type: object
+description: >-
+  Reports the delivery and reconciliation status of the latest requested
+  configuration, identified by its updateCount. The controller can report
+  success before the agent acknowledges delivery, so the state can be
+  Accepted while syncInfo.status is still Applying.
+required:
+  - updateCount
+  - state
+properties:
+  updateCount:
+    $ref: "../../../../../infra/openapi/docs/schemas/sync/UpdateCount.yaml"
+  state:
+    $ref: "./WorkloadUpdateState.yaml"
+  reason:
+    type: string
+    x-go-pointer: true
+  message:
+    type: string
+    x-go-pointer: true

@@ -2487,6 +2487,21 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 			Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
 		})
 
+		DescribeTable("gets pod metrics through either workload identity", func(workloadID string) {
+			resp, err := podsService.GetWorkloadPodMetrics(ctx, workloadID, testing.TestUuid4,
+				[]api.PodMetricType{api.PODMETRICTYPE_CPU_MEMORY_USAGE_BYTES},
+				time.Now(), time.Now().Add(-time.Minute), numOfSamples)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			metrics, ok := resp.Body.(api.MetricsCompositeResponse)
+			Expect(ok).To(BeTrue())
+			Expect(metrics.Measurements).To(HaveLen(1))
+			Expect(*metrics.Measurements[0].Values).To(HaveLen(numOfSamples))
+		},
+			Entry("through its owning workload", testing.TestUuid1),
+			Entry("through its task identity", testing.TestUuid4),
+		)
+
 		It("Get multiple metrics", func() {
 			resp, err := workloadsService.GetWorkloadMetrics(ctx, testing.TestUuid1, []api.WorkloadMetricType{api.WORKLOADMETRICTYPE_GPU_UTILIZATION, api.WORKLOADMETRICTYPE_GPU_MEMORY_REQUEST_BYTES, api.WORKLOADMETRICTYPE_CPU_LIMIT_CORES, api.WORKLOADMETRICTYPE_CPU_REQUEST_CORES}, time.Now(), time.Now().Add(-5*time.Minute), 20)
 			Expect(err).To(BeNil())

@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="inference-hybrid column items-center q-pt-md">
+  <section class="inference-hybrid column items-center">
     <inference-submit-form
       v-if="isPageReady"
       :model-value="inference"
@@ -68,10 +68,10 @@ import type {
   IInferenceSubmitFormSectionTemplates,
   IInferenceSubmitFormUIState,
   IInferenceSubmitFormDrawerAction,
+  EInferenceSubmitFormNavigationSection,
 } from "@/components/workload-creation/inference/inference-submit-form/inference-submit-form.types";
 import {
   EInferenceSubmitFormNavigationActionType,
-  EInferenceSubmitFormNavigationSection,
   EInferenceSubmitFormDrawerActionType,
   EInferenceSubmitFormSectionActionType,
 } from "@/components/workload-creation/inference/inference-submit-form/inference-submit-form.types";
@@ -308,7 +308,7 @@ export default defineComponent({
         showInferenceType: this.showInferenceType,
         typeSummary: this.typeSummary,
         modelName: this.modelName || undefined,
-        canChangeModel: true,
+        canChangeModel: false,
         defaultOpenNameSection: !!this.$route.query.fromCopyId,
       };
     },
@@ -518,15 +518,6 @@ export default defineComponent({
       const query = fromSubmit ? { clusterId: this.inference.clusterId } : undefined;
       this.$router.push({ name: WORKLOAD_ROUTE_NAMES.WORKLOAD_INDEX, query });
     },
-    onBackToModel(): void {
-      if (this.inferenceStore.inferenceFormUIState.modelBasedOn === EServerType.Nim) {
-        this.$router.push({ name: INFERENCE_ROUTE_NAMES.INFERENCE_NIM_EDIT });
-      } else if (this.inferenceStore.inferenceFormUIState.modelBasedOn === EServerType.VLLM) {
-        this.$router.push({ name: INFERENCE_ROUTE_NAMES.INFERENCE_VLLM_EDIT });
-      } else {
-        console.error(`No model based on ${this.inferenceStore.inferenceFormUIState.modelBasedOn} found`);
-      }
-    },
     onCreateNew(type: string): void {
       this.saveFormState();
       this.onCreateNewSetup(type, { workloadType: EWorkloadFormType.Inference });
@@ -577,11 +568,7 @@ export default defineComponent({
     }): void {
       switch (navigationAction.action) {
         case EInferenceSubmitFormNavigationActionType.ChangeSection:
-          if (navigationAction.section === EInferenceSubmitFormNavigationSection.Model) {
-            this.onBackToModel();
-          } else {
-            this.$router.push({ name: INFERENCE_ROUTE_NAMES.INFERENCE_NEW });
-          }
+          this.$router.push({ name: INFERENCE_ROUTE_NAMES.INFERENCE_NEW });
           break;
         default:
           console.warn(`Unknown navigation action: ${navigationAction.action}`);

@@ -27,7 +27,7 @@ The following diagram shows the installer flow - from downloading the `runai-ins
 
 <img src="../../../assets/guided-installation-flow.png" alt="runai-installer flow: download the runai-installer CLI, prepare the config.yaml configuration file, run the install command, pass preflight checks, install the prerequisites, control plane, and cluster components, then verify the installation" />
 
-The installation is built from two artifacts: the `runai-installer` binary (available for AMD64 and ARM64) and a declarative `config.yaml` file - the single input that describes what to install and how. At run time, the installer writes detailed logs to a local directory and persists session state in the cluster, so an interrupted installation can be resumed without re-entering configuration values.
+The installation is built from two artifacts: the `runai-installer` binary (available for x86-64 and ARM64) and a declarative `config.yaml` file - the single input that describes what to install and how. At run time, the installer writes detailed logs to a local directory and persists session state in the cluster, so an interrupted installation can be resumed without re-entering configuration values.
 
 The installer is not a one-time step - rerunning it against an already-installed cluster with an updated `config.yaml` adds any prerequisites or features that were skipped initially, installing only what is missing and leaving the rest of the deployment untouched.
 

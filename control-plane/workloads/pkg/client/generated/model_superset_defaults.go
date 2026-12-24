@@ -29,9 +29,8 @@ type SupersetDefaults struct {
 	// Defines the pod specification for the workers. Required only if the number of workers is greater than 0.
 	Worker NullableDistributedInferenceLeaderWorkerDefaultsV2 `json:"worker,omitempty"`
 	// Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
-	Category NullableString `json:"category,omitempty" validate:"regexp=.*"`
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool `json:"loadAwareRouting,omitempty"`
+	Category         NullableString           `json:"category,omitempty" validate:"regexp=.*"`
+	LoadAwareRouting NullableLoadAwareRouting `json:"loadAwareRouting,omitempty"`
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
 	NodePools      []string               `json:"nodePools,omitempty"`
 	Preemptibility NullablePreemptibility `json:"preemptibility,omitempty"`
@@ -359,9 +358,9 @@ func (o *SupersetDefaults) UnsetCategory() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SupersetDefaults) GetLoadAwareRouting() bool {
+func (o *SupersetDefaults) GetLoadAwareRouting() LoadAwareRouting {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
+		var ret LoadAwareRouting
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -370,7 +369,7 @@ func (o *SupersetDefaults) GetLoadAwareRouting() bool {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SupersetDefaults) GetLoadAwareRoutingOk() (*bool, bool) {
+func (o *SupersetDefaults) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -386,8 +385,8 @@ func (o *SupersetDefaults) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *SupersetDefaults) SetLoadAwareRouting(v bool) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *SupersetDefaults) SetLoadAwareRouting(v LoadAwareRouting) {
 	o.LoadAwareRouting.Set(&v)
 }
 

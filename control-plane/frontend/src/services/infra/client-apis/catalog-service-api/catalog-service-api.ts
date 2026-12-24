@@ -11,6 +11,7 @@ import {
   InferencesApi,
   HelmReposApi,
   SettingsApi,
+  RightSizingApi,
 } from "@/swagger-models/catalog-service-client";
 import { authenticatedAxios } from "@/services/infra/https.service/auth-axios.service";
 
@@ -22,6 +23,7 @@ class CatalogServiceApi {
   inferencesApi: InferencesApi;
   helmReposApi: HelmReposApi;
   settingsApi: SettingsApi;
+  rightSizingApi: RightSizingApi;
 
   constructor() {
     this.configuration = new Configuration();
@@ -31,6 +33,7 @@ class CatalogServiceApi {
     this.inferencesApi = new InferencesApi(this.configuration, this.baseUrl, authenticatedAxios);
     this.helmReposApi = new HelmReposApi(this.configuration, this.baseUrl, authenticatedAxios);
     this.settingsApi = new SettingsApi(this.configuration, this.baseUrl, authenticatedAxios);
+    this.rightSizingApi = new RightSizingApi(this.configuration, this.baseUrl, authenticatedAxios);
   }
 
   get baseUrl() {

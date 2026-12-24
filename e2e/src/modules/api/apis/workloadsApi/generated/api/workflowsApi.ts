@@ -102,7 +102,7 @@ export class WorkflowsApi {
     }
 
     /**
-     * Create a workflow using container related fields.
+     * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.
      * @param workflowCreationRequest 
      */

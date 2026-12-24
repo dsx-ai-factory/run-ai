@@ -1,0 +1,8 @@
+type: object
+required: [workloadId, result]
+properties:
+  workloadId:
+    type: string
+    format: uuid
+  result:
+    $ref: './WorkloadUpdateReport.yaml'

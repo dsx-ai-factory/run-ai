@@ -517,6 +517,7 @@ func (w *WorkloadsV2Handler) convertToClusterResource(update workloadsManagerApi
 
 	// Set default annotations
 	annotations[clusterCommonConstants.AnnotationsBackendWorkloadCounter] = fmt.Sprintf("%d", update.UpdateCount)
+	annotations[clusterCommonConstants.AnnotationsBackendWorkloadBaseGeneration] = "0"
 	annotations[constants.ControlPlaneWorkloadIdAnnotationForWorkload] = update.Id
 	annotations[annotationClusterId] = config.Config().ClusterUuid
 	if update.CreatedBy != "" {
@@ -577,6 +578,29 @@ func (w UnstructuredObjectInspector) DeepCopySpec(from, to client.Object) {
 
 	// Re-apply the restart state on top of the freshly copied payload.
 	restartState.applyTo(toUnstructured)
+
+	stampBaseGeneration(toUnstructured)
+}
+
+// stampBaseGeneration records the generation of the runner read inside the update retry. The update only succeeds
+// if that read is current, so the recorded value is the generation this write replaces.
+func stampBaseGeneration(runner *unstructured.Unstructured) {
+	if runner.GetKind() != KindWorkloadRunner {
+		return
+	}
+	annotations := runner.GetAnnotations()
+	if annotations == nil {
+		annotations = make(map[string]string)
+	}
+	annotations[clusterCommonConstants.AnnotationsBackendWorkloadBaseGeneration] = strconv.FormatInt(runner.GetGeneration(), 10)
+	runner.SetAnnotations(annotations)
+}
+
+// IsRefetchedUpToDate skips a WorkloadRunner write when another writer already saved this update count or a newer
+// one, which keeps the base generation recorded with that count.
+func (w UnstructuredObjectInspector) IsRefetchedUpToDate(desired, refetched client.Object) bool {
+	runner, ok := refetched.(*unstructured.Unstructured)
+	return ok && runner.GetKind() == KindWorkloadRunner && w.IsUpToDate(desired, refetched)
 }
 
 // wlrRestartState is the restart bookkeeping the restart controller writes on a live

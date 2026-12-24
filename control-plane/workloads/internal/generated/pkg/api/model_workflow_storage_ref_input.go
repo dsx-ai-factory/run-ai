@@ -23,13 +23,13 @@ var dummyWorkflowStorageRefInput = runaihttp.AssertPattern
 // WorkflowStorageRefInput - The outputs of another task that the task reads.
 type WorkflowStorageRefInput struct {
 
-	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+	// The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Group *string `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	Group *string `json:"group,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
+	// The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Task *string `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	Task *string `json:"task,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`

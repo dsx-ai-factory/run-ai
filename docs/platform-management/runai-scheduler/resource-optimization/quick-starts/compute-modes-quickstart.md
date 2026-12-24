@@ -16,8 +16,7 @@ Before you start, make sure:
 
 **Note**
 
-* The compute mode is exclusive per GPU. The first workload placed on a GPU fixes the compute mode of that GPU, and every workload that joins afterwards must request the same mode. Starting this walkthrough on a GPU that is already running time-slicing workloads prevents the SM-sharing workspaces from being placed on it.
-* Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
+The compute mode is exclusive per GPU. The first workload placed on a GPU fixes the compute mode of that GPU, and every workload that joins afterwards must request the same mode. Starting this walkthrough on a GPU that is already running time-slicing workloads prevents the SM-sharing workspaces from being placed on it.
 
 </Note>
 
@@ -74,9 +73,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
      * Set the memory **Request** - 20GB
    * Click **CREATE COMPUTE RESOURCE**
    * Select the newly created compute resource from the side pane
-10. Open the **General** section and locate **Set annotation(s)**. Click **+ANNOTATION** and set the compute mode:
-    * **Name** - `nvidia.com/container.<container-name>.gpu-compute.mode`
-    * **Value** - `"sm-sharing"`, including the quotation marks
+10. Under **Set how workloads share the GPU**, select **SM sharing**
 11. Click **CREATE WORKSPACE**
 
 </Tab>
@@ -89,7 +86,7 @@ Copy the following command to your terminal. Make sure to update the below with 
 runai project set "project-name"
 runai workspace submit "workload-name-1" --image jupyter/scipy-notebook \
 --gpu-memory-request 20G \
---annotation nvidia.com/container.workload-name-1.gpu-compute.mode=sm-sharing \
+--gpu-compute-mode sm-sharing \
 --external-url container=8888 --name-prefix jupyter \
 --command -- start-notebook.sh \
 --NotebookApp.token=
@@ -113,16 +110,11 @@ curl -L 'https://<COMPANY-URL>/api/v1/workloads/workspaces' \
         "command" : "start-notebook.sh",
         "args" : "--NotebookApp.token=''",
         "image": "jupyter/scipy-notebook",
-        "annotations": [
-            {
-                "name": "nvidia.com/container.workload-name-1.gpu-compute.mode",
-                "value": "sm-sharing"
-            }
-        ],
         "compute": {
             "gpuDevicesRequest": 1,
             "gpuRequestType": "memory",
-            "gpuMemoryRequest": "20G"
+            "gpuMemoryRequest": "20G",
+            "gpuComputeMode": "sm-sharing"
         },
         "exposedUrls" : [
             {

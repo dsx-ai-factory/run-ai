@@ -73,10 +73,130 @@ Follow the setup and installation instructions below to get the installation ins
 
 ### Installation Instructions
 
-1. Follow the installation instructions and run the commands provided on your Kubernetes cluster. For more information, see [Install the Cluster](../installation/install-using-helm/helm-install.md).
+1. Follow the installation instructions and run the commands provided on your Kubernetes cluster. For more information, see [Install the Cluster](../installation/install-using-helm/helm-install.md). The generated command contains a bootstrap token that expires after 2 hours. For a non-interactive installation, see [Long-Lived Installation Credentials](#long-lived-installation-credentials).
 2. Click **DONE**
 
 The cluster is displayed in the table with the status **Waiting to connect**. Once installation is complete, the cluster status changes to **Connected**.
+
+## Long-Lived Installation Credentials
+
+By default, the installation command generated for a cluster contains a bootstrap token that expires 2 hours after it is generated. When the installation runs without a person in the loop, for example from an automation pipeline, use a long-lived credential instead: a dedicated service account with the predefined **Cluster installer** role.
+
+The **Cluster installer** role is a system role that you assign at cluster scope. It grants one permission, **Cluster configuration (read)**, and does not grant any permissions inside the Kubernetes cluster. The user or pipeline that runs the Helm command still needs the `cluster-admin` role, as described in [Install the Cluster](../installation/install-using-helm/helm-install.md). A service account with this role can read the control plane configuration of the cluster it is assigned to. It cannot read any other cluster, and it cannot list clusters, users, projects, or any other entity.
+
+### Prerequisites
+
+* The control plane URL, and a user that can create service accounts and access rules, such as a System administrator
+* An existing cluster in the control plane. Copy the cluster UUID from **Resources** -> **Clusters**, or from the response of `GET /api/v1/clusters`
+
+### Create the Service Account
+
+<Tabs>
+
+<Tab title="UI">
+
+1. Go to **Access** -> **Service accounts** and click **+NEW SERVICE ACCOUNT**
+2. Enter a name, for example `cluster-installer`, and click **CREATE**
+3. In the review step, copy the **Client ID** and the **Client secret**. Use the eye icon to reveal the secret
+4. Click **ADD ACCESS RULES**
+5. In the **Role** list, select **Cluster installer**
+6. Click the scope picker, select the cluster (not the tenant), click **APPLY**, and then click **SAVE RULE**
+7. Click **CLOSE**
+
+Under **Access** -> **Access rules**, the new rule shows the service account, the role **Cluster installer**, and the cluster scope.
+
+</Tab>
+
+<Tab title="API">
+
+Set the variables once:
+
+```bash
+CP_URL=<CONTROL_PLANE_URL>
+CLUSTER_UUID=<CLUSTER_UUID>
+SA_NAME=<SERVICE_ACCOUNT_NAME>
+```
+
+1. Get an access token for a user with permission to create service accounts and access rules. See the [Tokens](api:main-api:POST/api/v2/token) API reference for more details:
+
+   ```bash
+   ADMIN_TOKEN=$(curl -s -X POST $CP_URL/api/v2/token \
+     -H 'Content-Type: application/x-www-form-urlencoded' \
+     --data-urlencode 'grant_type=password' \
+     --data-urlencode 'username=<ADMIN_USERNAME>' \
+     --data-urlencode 'password=<ADMIN_PASSWORD>' \
+     | jq -r .access_token)
+   ```
+
+2. Create the service account:
+
+   ```bash
+   curl -s -X POST $CP_URL/api/v1/service-accounts \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"name\":\"$SA_NAME\"}"
+   ```
+
+   The response (201) includes the `clientId` and the `clientSecret`. The client secret is returned only once, so store it securely:
+
+   ```json
+   {"id":"<SERVICE_ACCOUNT_ID>","name":"<SERVICE_ACCOUNT_NAME>","clientId":"<CLIENT_ID>","clientSecret":"<CLIENT_SECRET>"}
+   ```
+
+3. Find the ID of the predefined **Cluster installer** role:
+
+   ```bash
+   ROLE_ID=$(curl -s "$CP_URL/api/v2/authorization/roles?filterBy=name==Cluster%20installer" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.roles[0].id')
+   ```
+
+4. Assign the role to the service account, scoped to the cluster:
+
+   ```bash
+   curl -s -X POST $CP_URL/api/v1/authorization/access-rules \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"subjectId\":\"$SA_NAME\",\"subjectType\":\"service-account\",\"roleId\":$ROLE_ID,\"scopeType\":\"cluster\",\"scopeId\":\"$CLUSTER_UUID\"}"
+   ```
+
+For the full set of actions, see the [Service accounts](api:main-api:GET/api/v1/service-accounts) and [Access rules](api:main-api:GET/api/v1/authorization/access-rules) API references.
+
+</Tab>
+
+</Tabs>
+
+### Use the Credentials to Install the Cluster
+
+Both flows produce a client ID and a client secret. Store the client secret in a Kubernetes Secret in the `runai` namespace, and reference it from the cluster Helm chart:
+
+1. Create the Secret:
+
+   ```bash
+   kubectl create namespace runai --dry-run=client -o yaml | kubectl apply -f -
+   kubectl create secret generic runai-cluster-installer -n runai \
+     --from-literal=client-secret=<CLIENT_SECRET>
+   ```
+
+2. Install the cluster chart. Use the same command as in [Install the Cluster](../installation/install-using-helm/helm-install.md), and replace the `controlPlane.bootstrapToken` flag with the following flags:
+
+   ```bash
+   helm upgrade -i runai-cluster runai/runai-cluster -n runai \
+     --set cluster.uid=<CLUSTER_UUID> \
+     --set controlPlane.url=<CONTROL_PLANE_URL> \
+     --set controlPlane.clientID=<CLIENT_ID> \
+     --set controlPlane.existingSecret=runai-cluster-installer \
+     --set controlPlane.secretKeys.clientSecret=client-secret
+   ```
+
+   * `controlPlane.clientID` - The client ID of the service account. Always set it. The chart default is the internal installer client
+   * `controlPlane.existingSecret` - The name of the Secret that holds the client secret. When set, `controlPlane.clientSecret` is ignored.
+   * `controlPlane.secretKeys.clientSecret` - The key inside that Secret. The default is `client-secret`
+
+<Note>
+
+**Note**
+
+The client secret cannot be displayed again. If it is lost, regenerate it as described in [Regenerating a Client Secret](../../platform-management/authentication/service-accounts.md#regenerating-a-client-secret). Regenerating a secret revokes the previous one.
+
+</Note>
 
 ## Managing Network Topologies
 
@@ -411,5 +531,65 @@ If you have ensured that all prerequisites are installed and the status still sh
 4. **Find Missing Prerequisites**
    1. In the output displayed, look for a section labeled `dependencies.required`
    2. This section provides detailed information about any missing resources or prerequisites. Review this information to identify what is needed
+
+</Accordion>
+
+<Accordion title="GPU fractions are not ready because the MPS daemon runs out of memory">
+
+**GPU fractions are not ready because the MPS daemon runs out of memory**
+
+**Description:** On each GPU node, the `gpu-fractioning-mpsd` DaemonSet runs the NVIDIA Multi-Process Service (MPS) control daemon that GPU fractions rely on. The memory of this daemon grows with the number of GPUs on the node. When it reaches the container memory limit, Kubernetes stops the container with `OOMKilled`. The `GpuFractioningConfig` named `default` then reports `Ready=False`, and the cluster shows Missing prerequisites with a `gpu-fractioning` reason that starts with `not ready: MpsdReady`.
+
+The gpu-fractioning operator restores the DaemonSet spec that it manages, so editing the DaemonSet does not change the limit. From gpu-fractioning v0.1.9, the default memory limit of the `mpsd` container is `1Gi` instead of `256Mi`, and you can override its requests and limits through the cluster Helm values.
+
+**Mitigation:**
+
+1. List the MPS daemon pods and look for pods that keep restarting or are in `CrashLoopBackOff`:
+
+    ```bash
+    kubectl get pods -n runai -l app.kubernetes.io/managed-by=gpu-fractioning,app.kubernetes.io/component=mpsd
+    ```
+2. Describe one of these pods and confirm that the last state of the `mpsd` container is `Terminated` with reason `OOMKilled`:
+
+    ```bash
+    kubectl describe pod <pod-name> -n runai
+    ```
+3. Check the gpu-fractioning chart version that the cluster runs. If it is earlier than v0.1.9, first upgrade NVIDIA Run:ai to version 3.0.24 or later, whose cluster chart bundles gpu-fractioning v0.1.9. Upgrade the control plane first and then the cluster, to the same version, as described in [Upgrade NVIDIA Run:ai](../upgrade/upgrade.md):
+
+    ```bash
+    kubectl get gpufractioningconfig default -o jsonpath='{.metadata.labels.helm\.sh/chart}'
+    ```
+4. Create a `values.yaml` file that sets a higher memory limit for the `mpsd` container. Refer to [Helm Chart Values](../configuration/cluster-config.md#helm-chart-values) for details. For example:
+
+    ```yaml
+    # values.yaml
+    kai-resource-management:
+      kai-scheduler:
+        gpu-fractioning:
+          mpsd:
+            resources:
+              limits:
+                memory: 2Gi
+    ```
+5. Apply the file to the `runai-cluster` release with Helm. This also applies to a cluster installed with [Guided Installation](../installation/guided-installation/README.md): the installer skips a cluster release that already exists, so changing `cluster.customHelmValues` in `config.yaml` does not update it. Set `<VERSION>` to the chart version that the cluster runs now, shown as `runai-cluster-<VERSION>` in the `CHART` column of `helm list`. `--reuse-values` keeps the values of the current release and adds the ones in `values.yaml`:
+
+    ```bash
+    helm list -n runai --filter runai-cluster
+    helm repo add runai https://helm.ngc.nvidia.com/nvidia/runai-oss --force-update
+    helm repo update
+    helm upgrade runai-cluster runai/runai-cluster -n runai \
+      --version "<VERSION>" \
+      --reuse-values \
+      -f values.yaml
+    ```
+
+    In air-gapped environments, skip `helm repo add` and `helm repo update`, replace `runai/runai-cluster` with `<WORKING_DIR>/bundle/charts/runai-cluster-<VERSION>.tgz`, where `<WORKING_DIR>` is the `workingDir` you passed to `airgap load`, and remove `--version`. If the release was installed with Helm 4, append `--server-side=false`, as described in [Helm](../upgrade/upgrade.md#helm). Releases installed with Helm 3.x do not need it. The chart writes the value to `spec.mpsDaemon.resources` of `GpuFractioningConfig/default`, and the operator applies it to the `gpu-fractioning-mpsd` DaemonSet. The upgrade restarts the MPS daemon pods on every GPU node, so plan it for a maintenance window.
+6. Verify that the value reached the `GpuFractioningConfig` and that the MPS daemon pods are running:
+
+    ```bash
+    kubectl get gpufractioningconfig default -o jsonpath='{.spec.mpsDaemon.resources}'
+    kubectl get pods -n runai -l app.kubernetes.io/managed-by=gpu-fractioning,app.kubernetes.io/component=mpsd
+    ```
+7. Keep `values.yaml` for later upgrades. The command in [Upgrade the Cluster](../upgrade/upgrade.md#upgrade-the-cluster) passes values with `--set` and without `--reuse-values`, so Helm replaces the values of the current release, and the memory limit returns to the chart default. Add `-f values.yaml` to that command to keep the limit.
 
 </Accordion>

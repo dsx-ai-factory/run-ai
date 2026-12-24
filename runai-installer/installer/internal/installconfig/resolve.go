@@ -154,11 +154,14 @@ func ResolveClusterCredentials(cfg *Config) error {
 		return nil
 	}
 	c := cfg.Cluster
-	if c.BootstrapTokenPath != "" && c.ClientSecretPath != "" {
-		return errors.New("cluster: bootstrapTokenPath and clientSecretPath are mutually exclusive")
+	if (c.BootstrapToken != "" || c.BootstrapTokenPath != "") && c.ClientSecretPath != "" {
+		return errors.New("cluster: bootstrapToken or bootstrapTokenPath and clientSecretPath are mutually exclusive")
 	}
 	var err error
-	if c.BootstrapTokenPath != "" {
+	switch {
+	case c.BootstrapToken != "":
+		c.bootstrapToken = strings.TrimSpace(c.BootstrapToken)
+	case c.BootstrapTokenPath != "":
 		if c.bootstrapToken, err = readSecretFile(c.BootstrapTokenPath, "cluster bootstrap token"); err != nil {
 			return err
 		}

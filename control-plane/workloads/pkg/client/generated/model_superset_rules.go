@@ -29,7 +29,7 @@ type SupersetRules struct {
 	// Defines the pod specification for the workers. Required only if the number of workers is greater than 0.
 	Worker                                 NullableDistributedInferenceLeaderWorkerRulesV2                  `json:"worker,omitempty"`
 	Category                               NullableStringRules                                              `json:"category,omitempty"`
-	LoadAwareRouting                       NullableBooleanRules                                             `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting                       NullableLoadAwareRoutingRules                                    `json:"loadAwareRouting,omitempty"`
 	NodePools                              NullableArrayRules                                               `json:"nodePools,omitempty"`
 	Preemptibility                         NullablePreemptibilityRules                                      `json:"preemptibility,omitempty"`
 	PriorityClass                          NullableStringRules                                              `json:"priorityClass,omitempty"`
@@ -312,9 +312,9 @@ func (o *SupersetRules) UnsetCategory() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SupersetRules) GetLoadAwareRouting() BooleanRules {
+func (o *SupersetRules) GetLoadAwareRouting() LoadAwareRoutingRules {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret BooleanRules
+		var ret LoadAwareRoutingRules
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -323,7 +323,7 @@ func (o *SupersetRules) GetLoadAwareRouting() BooleanRules {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SupersetRules) GetLoadAwareRoutingOk() (*BooleanRules, bool) {
+func (o *SupersetRules) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -339,8 +339,8 @@ func (o *SupersetRules) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBooleanRules and assigns it to the LoadAwareRouting field.
-func (o *SupersetRules) SetLoadAwareRouting(v BooleanRules) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRoutingRules and assigns it to the LoadAwareRouting field.
+func (o *SupersetRules) SetLoadAwareRouting(v LoadAwareRoutingRules) {
 	o.LoadAwareRouting.Set(&v)
 }
 

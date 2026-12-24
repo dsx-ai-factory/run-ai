@@ -101,7 +101,7 @@ const generalSectionModel: ComputedRef<IUIGeneralSectionModel> = computed(() => 
       ? props.hybridContext.hybridWorkloadModel.value.spec?.backoffLimit
       : null,
     terminationGracePeriodSeconds:
-      props.hybridContext.hybridWorkloadModel.value.spec?.terminationGracePeriodSeconds || null,
+      props.hybridContext.hybridWorkloadModel.value.spec?.terminationGracePeriodSeconds ?? null,
     cleanPodPolicy: props.hybridContext.hybridWorkloadModel.value.spec?.cleanPodPolicy || undefined,
     sshAuthMountPath: props.hybridContext.hybridWorkloadModel.value.spec?.sshAuthMountPath || undefined,
     priorityClass: props.hybridContext.hybridWorkloadModel.value.spec.priorityClass || null,

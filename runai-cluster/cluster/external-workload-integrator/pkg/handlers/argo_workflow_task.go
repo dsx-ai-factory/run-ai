@@ -21,10 +21,10 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-const (
-	workflowTaskType            = "Task"
-	workflowTaskAdditionalField = "workflowTask"
-)
+const workflowTaskAdditionalField = "workflowTask"
+
+// msgTaskPodDeleted is the message of a workflow task's attempt whose pod was deleted before it ended.
+const msgTaskPodDeleted = "The pod was deleted before it ended."
 
 var argoNodeRetryPattern = regexp.MustCompile(`^(.+)\((\d+)\)$`)
 
@@ -40,7 +40,7 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 	if pod.Labels[constants.WorkflowLabelKey] == "" {
 		return
 	}
-	externalWorkload.Spec.Type = workflowTaskType
+	externalWorkload.Spec.Type = v1alpha1.WorkflowTaskType
 	if submittedBy := pod.Annotations[commonconstants.SubmittedByAnnotation]; submittedBy != "" {
 		metav1.SetMetaDataAnnotation(&externalWorkload.ObjectMeta, commonconstants.SubmittedByAnnotation, submittedBy)
 	}
@@ -49,6 +49,23 @@ func setWorkflowTaskFields(pod *corev1.Pod, externalWorkload *v1alpha1.ExternalW
 	if nodeName := pod.Annotations[constants.ArgoNodeNameAnnotationKey]; nodeName != "" {
 		externalWorkload.Spec.OriginalWorkloadName = nodeName
 		setWorkflowTaskAdditionalFields(pod.Labels, nodeName, externalWorkload)
+	}
+}
+
+// setWorkflowTaskStatus completes the status of a workflow task's attempt, which is set from its pod. A pod that the
+// scheduler evicted gets the scheduler's message, since a workload has no phase for a preempted attempt, and fails even
+// when it succeeded: the wrapper of a task of a group with a leader, other than the leader, exits with 0 once a stop
+// signal ends its command. The attempt outlives its pod, so a deleted pod that hasn't ended ends the attempt as Failed.
+func setWorkflowTaskStatus(pod *corev1.Pod, deleted bool, observedStatus *v1alpha1.ExternalWorkloadObservedStatus) {
+	if message, evicted := schedulerEvictionMessage(pod); evicted {
+		observedStatus.Message = message
+		if observedStatus.Phase == v1alpha1.ExWCompletedPhase {
+			observedStatus.Phase = v1alpha1.ExWFailedPhase
+		}
+	}
+	if deleted && observedStatus.Phase != v1alpha1.ExWCompletedPhase && observedStatus.Phase != v1alpha1.ExWFailedPhase {
+		observedStatus.Phase = v1alpha1.ExWFailedPhase
+		observedStatus.Message = cmp.Or(observedStatus.Message, msgTaskPodDeleted)
 	}
 }
 
