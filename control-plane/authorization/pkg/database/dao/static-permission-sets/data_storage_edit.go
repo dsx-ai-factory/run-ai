@@ -10,9 +10,12 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/database/models"
 )
 
+// DataStorageEdit grants full management of data sources and storage, plus the
+// read access (device classes, minimal clusters and node pools) the matching
+// read set grants, so edit is always a superset of read.
 var DataStorageEdit = models.PermissionSet{
 	Name:        "Data & storage edit",
-	Description: "Grants full permissions to create, read, update, and delete data and storage,, and to access all related data and resources required for their management.",
+	Description: "Grants full permissions to create, read, update, and delete data and storage, and to access all related data and resources required for their management.",
 	Permissions: []models.RolePermission{
 		{
 			ResourceType: api.RESOURCETYPE_PVC_ASSETS,
@@ -29,11 +32,8 @@ var DataStorageEdit = models.PermissionSet{
 			Delete:       true,
 		},
 		{
-			ResourceType: api.RESOURCETYPE_PVC_ASSETS,
-			Create:       true,
+			ResourceType: api.RESOURCETYPE_DEVICE_CLASSES,
 			Read:         true,
-			Update:       true,
-			Delete:       true,
 		},
 		{
 			ResourceType: api.RESOURCETYPE_GIT_ASSETS,
