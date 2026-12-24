@@ -16,7 +16,7 @@ require (
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/aws/smithy-go v1.32.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
-	github.com/cenkalti/backoff/v7 v7.1.0 // indirect
+	github.com/cenkalti/backoff/v7 v7.1.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.16 // indirect
