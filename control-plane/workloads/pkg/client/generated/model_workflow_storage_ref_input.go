@@ -26,7 +26,7 @@ type WorkflowStorageRefInput struct {
 	Group NullableString `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
 	Task NullableString `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
-	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
 	Directory NullableString `json:"directory,omitempty" validate:"regexp=.*"`
 	// The path of the folder in the task's container. (mandatory)
 	MountPath NullableString `json:"mountPath,omitempty" validate:"regexp=.*"`

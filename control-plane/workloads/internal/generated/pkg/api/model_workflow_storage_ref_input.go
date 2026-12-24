@@ -35,7 +35,7 @@ type WorkflowStorageRefInput struct {
 	Task *string `json:"task,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Directory *string `json:"directory,omitempty" validate:"regexp=.*"`
 	Directory *string `json:"directory,omitempty" gorm:"" validate:"regexp=.*"`
