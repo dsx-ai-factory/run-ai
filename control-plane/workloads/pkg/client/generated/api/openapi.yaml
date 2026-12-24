@@ -32887,6 +32887,8 @@ components:
       example:
         requestTimeoutSeconds: 1
         initializationTimeoutSeconds: 1
+        responseStartTimeoutSeconds: 1
+        idleTimeoutSeconds: 1
       nullable: true
       properties:
         initializationTimeoutSeconds:
@@ -32901,6 +32903,28 @@ components:
           description: "The maximum time (in seconds) allowed to process an end-user\
             \ request. If no response is returned within this time, the request will\
             \ be ignored.Supported from Cluster version 2.22"
+          format: int32
+          minimum: 1
+          nullable: true
+          type: integer
+        responseStartTimeoutSeconds:
+          description: "The maximum time (in seconds) to wait for the first byte of\
+            \ a response after a request is received. idleTimeoutSeconds also applies\
+            \ during this wait, so if it is shorter, it ends the request first. Must\
+            \ not be larger than requestTimeoutSeconds."
+          format: int32
+          minimum: 1
+          nullable: true
+          type: integer
+        idleTimeoutSeconds:
+          description: "The maximum time (in seconds) a request may go without receiving\
+            \ any bytes from the workload. This includes the wait for the first byte,\
+            \ so it also limits responseStartTimeoutSeconds, and the gaps between\
+            \ chunks of a streamed response. If it expires before the response starts,\
+            \ the request fails with 504. If it expires during a stream, the status\
+            \ (for example 200) has already been sent and the stream ends early, so\
+            \ clients should check for the final chunk or completion marker. Must\
+            \ not be larger than requestTimeoutSeconds."
           format: int32
           minimum: 1
           nullable: true
@@ -33288,6 +33312,8 @@ components:
         servingConfiguration:
           requestTimeoutSeconds: 1
           initializationTimeoutSeconds: 1
+          responseStartTimeoutSeconds: 1
+          idleTimeoutSeconds: 1
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -36541,6 +36567,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -38524,6 +38552,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -40518,6 +40548,8 @@ components:
               servingConfiguration:
                 requestTimeoutSeconds: 1
                 initializationTimeoutSeconds: 1
+                responseStartTimeoutSeconds: 1
+                idleTimeoutSeconds: 1
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -42499,6 +42531,8 @@ components:
               servingConfiguration:
                 requestTimeoutSeconds: 1
                 initializationTimeoutSeconds: 1
+                responseStartTimeoutSeconds: 1
+                idleTimeoutSeconds: 1
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -52349,6 +52383,8 @@ components:
         servingConfiguration:
           requestTimeoutSeconds: 1
           initializationTimeoutSeconds: 1
+          responseStartTimeoutSeconds: 1
+          idleTimeoutSeconds: 1
         createHomeDir: null
         probes:
           readiness:
@@ -53320,6 +53356,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -54283,6 +54321,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -54941,6 +54981,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           environmentVariables:
           - podFieldRef:
               path: metadata.name
@@ -76811,6 +76853,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -78755,6 +78799,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -80744,6 +80790,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -82688,6 +82736,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -84656,6 +84706,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -86600,6 +86652,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -133264,6 +133318,8 @@ components:
         servingConfiguration:
           requestTimeoutSeconds: 1
           initializationTimeoutSeconds: 1
+          responseStartTimeoutSeconds: 1
+          idleTimeoutSeconds: 1
         createHomeDir: null
         probes:
           readiness:
@@ -134235,6 +134291,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -135167,6 +135225,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -136134,6 +136194,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -137066,6 +137128,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -138031,6 +138095,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             createHomeDir: null
             probes:
               readiness:
@@ -138963,6 +139029,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             createHomeDir: null
             probes:
               readiness:
@@ -139925,6 +139993,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             createHomeDir: null
             probes:
               readiness:
@@ -140857,6 +140927,8 @@ components:
             servingConfiguration:
               requestTimeoutSeconds: 1
               initializationTimeoutSeconds: 1
+              responseStartTimeoutSeconds: 1
+              idleTimeoutSeconds: 1
             createHomeDir: null
             probes:
               readiness:
@@ -141820,6 +141892,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -142770,6 +142844,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -143724,6 +143800,8 @@ components:
           servingConfiguration:
             requestTimeoutSeconds: 1
             initializationTimeoutSeconds: 1
+            responseStartTimeoutSeconds: 1
+            idleTimeoutSeconds: 1
           createHomeDir: null
           probes:
             readiness:
@@ -145790,6 +145868,10 @@ components:
         initializationTimeoutSeconds:
           $ref: '#/components/schemas/IntegerRules'
         requestTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        responseStartTimeoutSeconds:
+          $ref: '#/components/schemas/IntegerRules'
+        idleTimeoutSeconds:
           $ref: '#/components/schemas/IntegerRules'
       type: object
     InferenceFieldsRules:
@@ -155016,6 +155098,8 @@ components:
         servingConfiguration:
           requestTimeoutSeconds: 1
           initializationTimeoutSeconds: 1
+          responseStartTimeoutSeconds: 1
+          idleTimeoutSeconds: 1
         environmentVariables:
         - podFieldRef:
             path: metadata.name

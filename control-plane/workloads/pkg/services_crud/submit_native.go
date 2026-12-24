@@ -44,6 +44,9 @@ func composeNative(ctx context.Context, wc *workloadContext) (composer.WorkloadR
 	case Distributed:
 		return composeDistributedNative(ctx, wc)
 	case Inference:
+		if err := validateNativeServingTimeouts(wc.spec); err != nil {
+			return composer.WorkloadRequirements{}, err
+		}
 		return composeInferenceNative(ctx, wc)
 	default:
 		return composeInteractiveTrainingNative(ctx, wc)

@@ -307,7 +307,42 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 				Expect(ann["serving.knative.dev/progress-deadline"]).To(Equal("300s"))
 				Expect(target.Service.Spec.Template.Spec.TimeoutSeconds).NotTo(BeNil())
 				Expect(*target.Service.Spec.Template.Spec.TimeoutSeconds).To(Equal(int64(120)))
+				Expect(target.Service.Spec.Template.Spec.ResponseStartTimeoutSeconds).To(BeNil())
+				Expect(target.Service.Spec.Template.Spec.IdleTimeoutSeconds).To(BeNil())
 			},
+		}),
+
+		Entry("serving configuration response-start and idle timeouts reach the revision", composerCase{
+			specFile:     "serving_config_stream_timeouts",
+			expectedFile: "serving_config_stream_timeouts",
+			assert: func(target *KnativeServiceTarget) {
+				spec := target.Service.Spec.Template.Spec
+				Expect(spec.TimeoutSeconds).To(HaveValue(Equal(int64(600))))
+				Expect(spec.ResponseStartTimeoutSeconds).To(HaveValue(Equal(int64(60))))
+				Expect(spec.IdleTimeoutSeconds).To(HaveValue(Equal(int64(30))))
+			},
+		}),
+
+		Entry("without a request timeout the response-start and idle timeouts are copied as set", composerCase{
+			specFile: "serving_config_stream_timeouts_no_request",
+			assert: func(target *KnativeServiceTarget) {
+				spec := target.Service.Spec.Template.Spec
+				Expect(spec.TimeoutSeconds).To(BeNil())
+				Expect(spec.ResponseStartTimeoutSeconds).To(HaveValue(Equal(int64(900))))
+				Expect(spec.IdleTimeoutSeconds).To(HaveValue(Equal(int64(900))))
+			},
+		}),
+
+		Entry("a response-start timeout above the request timeout is rejected", composerCase{
+			specFile:      "serving_config_response_start_too_long",
+			expectErr:     "servingConfiguration.responseStartTimeoutSeconds (121) must not be larger than servingConfiguration.requestTimeoutSeconds (120)",
+			expectErrCode: http.StatusBadRequest,
+		}),
+
+		Entry("an idle timeout above the request timeout is rejected", composerCase{
+			specFile:      "serving_config_idle_too_long",
+			expectErr:     "servingConfiguration.idleTimeoutSeconds (300) must not be larger than servingConfiguration.requestTimeoutSeconds (120)",
+			expectErrCode: http.StatusBadRequest,
 		}),
 
 		Entry("empty fields → minimal valid Service", composerCase{

@@ -15,6 +15,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v1/runai_workloads"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/workloadutils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/utils"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
@@ -233,6 +234,12 @@ func ValidateEffectivePolicy(ctx context.Context, workloadType string, _ map[str
 		jsonErr := json.Unmarshal(gojsonq.ToBytes(rearrangedPolicy), &defaultsSpec)
 		if jsonErr != nil {
 			return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("failed to load defaults: %v", jsonErr))
+		}
+
+		// the legacy composer below ignores the response-start and idle timeouts, so compare
+		// them with the request timeout here to reject defaults no workload could be submitted with
+		if err := workloadutils.ValidateServingTimeouts(defaultsSpec.ServingConfiguration.Get()); err != nil {
+			return workloadsApi.NewError(http.StatusBadRequest, err.Error())
 		}
 
 		jobSpecComposer := runai_workloads.NewSupersetToJobSpecComposer(

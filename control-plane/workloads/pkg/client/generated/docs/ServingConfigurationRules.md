@@ -6,6 +6,8 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **InitializationTimeoutSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 **RequestTimeoutSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
+**ResponseStartTimeoutSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
+**IdleTimeoutSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 
 ## Methods
 
@@ -96,6 +98,76 @@ HasRequestTimeoutSeconds returns a boolean if a field has been set.
 `func (o *ServingConfigurationRules) UnsetRequestTimeoutSeconds()`
 
 UnsetRequestTimeoutSeconds ensures that no value is present for RequestTimeoutSeconds, not even an explicit nil
+### GetResponseStartTimeoutSeconds
+
+`func (o *ServingConfigurationRules) GetResponseStartTimeoutSeconds() IntegerRules`
+
+GetResponseStartTimeoutSeconds returns the ResponseStartTimeoutSeconds field if non-nil, zero value otherwise.
+
+### GetResponseStartTimeoutSecondsOk
+
+`func (o *ServingConfigurationRules) GetResponseStartTimeoutSecondsOk() (*IntegerRules, bool)`
+
+GetResponseStartTimeoutSecondsOk returns a tuple with the ResponseStartTimeoutSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetResponseStartTimeoutSeconds
+
+`func (o *ServingConfigurationRules) SetResponseStartTimeoutSeconds(v IntegerRules)`
+
+SetResponseStartTimeoutSeconds sets ResponseStartTimeoutSeconds field to given value.
+
+### HasResponseStartTimeoutSeconds
+
+`func (o *ServingConfigurationRules) HasResponseStartTimeoutSeconds() bool`
+
+HasResponseStartTimeoutSeconds returns a boolean if a field has been set.
+
+### SetResponseStartTimeoutSecondsNil
+
+`func (o *ServingConfigurationRules) SetResponseStartTimeoutSecondsNil(b bool)`
+
+ SetResponseStartTimeoutSecondsNil sets the value for ResponseStartTimeoutSeconds to be an explicit nil
+
+### UnsetResponseStartTimeoutSeconds
+`func (o *ServingConfigurationRules) UnsetResponseStartTimeoutSeconds()`
+
+UnsetResponseStartTimeoutSeconds ensures that no value is present for ResponseStartTimeoutSeconds, not even an explicit nil
+### GetIdleTimeoutSeconds
+
+`func (o *ServingConfigurationRules) GetIdleTimeoutSeconds() IntegerRules`
+
+GetIdleTimeoutSeconds returns the IdleTimeoutSeconds field if non-nil, zero value otherwise.
+
+### GetIdleTimeoutSecondsOk
+
+`func (o *ServingConfigurationRules) GetIdleTimeoutSecondsOk() (*IntegerRules, bool)`
+
+GetIdleTimeoutSecondsOk returns a tuple with the IdleTimeoutSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetIdleTimeoutSeconds
+
+`func (o *ServingConfigurationRules) SetIdleTimeoutSeconds(v IntegerRules)`
+
+SetIdleTimeoutSeconds sets IdleTimeoutSeconds field to given value.
+
+### HasIdleTimeoutSeconds
+
+`func (o *ServingConfigurationRules) HasIdleTimeoutSeconds() bool`
+
+HasIdleTimeoutSeconds returns a boolean if a field has been set.
+
+### SetIdleTimeoutSecondsNil
+
+`func (o *ServingConfigurationRules) SetIdleTimeoutSecondsNil(b bool)`
+
+ SetIdleTimeoutSecondsNil sets the value for IdleTimeoutSeconds to be an explicit nil
+
+### UnsetIdleTimeoutSeconds
+`func (o *ServingConfigurationRules) UnsetIdleTimeoutSeconds()`
+
+UnsetIdleTimeoutSeconds ensures that no value is present for IdleTimeoutSeconds, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 
