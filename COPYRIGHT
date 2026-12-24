@@ -22986,7 +22986,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261223190305-8eb7ea22b846
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261223222334-3b7f6ad2bc9f
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -24780,7 +24780,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.32.0
   github.com/aws/smithy-go/ptr v1.32.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.1
@@ -32805,7 +32804,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.32.0
   github.com/aws/smithy-go v1.32.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
