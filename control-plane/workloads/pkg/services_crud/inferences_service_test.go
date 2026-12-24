@@ -7,7 +7,11 @@ package services_crud
 
 import (
 	"context"
+
 	"encoding/json"
+	metrics_client "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client"
+	metricsApi "github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 	"net/http"
 	"time"
 
@@ -33,6 +37,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	workloadsMgrClient "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/workloads_mgr"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/runaimetrics"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	workloadsMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
@@ -67,6 +72,12 @@ var _ = Describe("inference service validations", Ordered, func() {
 
 	creationRequest := api.InferenceCreationRequest{}
 	updateRequest := api.InferenceUpdateRequest{}
+
+	BeforeAll(func() {
+		// The metrics client keeps the host it was first created with, so start the mock server
+		// before any spec queries metrics; specs replace its responses.
+		metrics_client.SetMockMetricsServer(map[string]metricsApi.GetMetrics200Response{})
+	})
 
 	BeforeEach(func() {
 		randoms = testutils.NewRandomValues()
@@ -807,6 +818,163 @@ var _ = Describe("inference service validations", Ordered, func() {
 				time.Now(), time.Now().Add(-4*time.Minute), 10)
 			Expect(err).To(BeNil())
 			Expect(resp.Code).To(Equal(207))
+		})
+	})
+
+	Context("Get inference latency percentiles", func() {
+		const timestampMillis = 1713358503000
+		var workloadId string
+		var podId string
+
+		requestedWorkloadMetrics := []api.InferenceWorkloadMetricType{
+			api.INFERENCEWORKLOADMETRICTYPE_THROUGHPUT,
+			api.INFERENCEWORKLOADMETRICTYPE_LATENCY,
+			api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES,
+		}
+		requestedPodMetrics := []api.InferencePodMetricType{
+			api.INFERENCEPODMETRICTYPE_THROUGHPUT,
+			api.INFERENCEPODMETRICTYPE_LATENCY,
+			api.INFERENCEPODMETRICTYPE_LATENCY_PERCENTILES,
+		}
+
+		single := func(value string) metricsApi.GetMetrics200Response {
+			return metricsApi.GetMetrics200Response{Status: "success", IsRange: true, Data: []metricsApi.Result{{
+				Measurements: []metricsApi.Measurement{{Timestamp: time.UnixMilli(timestampMillis), Value: value}},
+			}}}
+		}
+		percentiles := func(p50, p95, p99 string) metricsApi.GetMetrics200Response {
+			data := []metricsApi.Result{}
+			for _, q := range [][2]string{{"50", p50}, {"95", p95}, {"99", p99}} {
+				data = append(data, metricsApi.Result{
+					MetricLabels: map[string]string{"quantile_label": q[0]},
+					Measurements: []metricsApi.Measurement{{Timestamp: time.UnixMilli(timestampMillis), Value: q[1]}},
+				})
+			}
+			return metricsApi.GetMetrics200Response{Status: "success", IsRange: true, Data: data}
+		}
+
+		setClusterVersion := func(version string) {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, version, nil)))
+			checker.InitClusterCapabilitiesChecker("", testing.GetDefaultClustersCacheConfig(), "")
+		}
+
+		BeforeEach(func() {
+			metrics_client.SetMockMetricsServer(map[string]metricsApi.GetMetrics200Response{
+				runaimetrics.RunaiInferenceThroughputPerWorkloadMetric{}.GetName():              single("12"),
+				runaimetrics.RunaiInferenceLatencyPerWorkloadMetric{}.GetName():                 single("140"),
+				runaimetrics.RunaiInferenceLatencyBucketPercentilePerWorkloadMetric{}.GetName(): percentiles("95", "480", "1900"),
+				runaimetrics.RunaiInferenceThroughputPerPodMetric{}.GetName():                   single("6"),
+				runaimetrics.RunaiInferenceLatencyPerPodMetric{}.GetName():                      single("150"),
+				runaimetrics.RunaiInferenceLatencyBucketPercentilePerPodMetric{}.GetName():      percentiles("100", "500", "2000"),
+			})
+
+			workloadId = uuid.NewString()
+			podId = uuid.NewString()
+			workload := services.SetupBaseWorkload(workloadId, services.DefaultProjectId, randoms.ClusterId)
+			workload.Type = auth.WorkloadTypeInference
+			apiResponse, _ := workloadsService.SyncWorkloads(ctx, []string{}, api.WorkloadsSyncRequest{
+				ProjectId: services.DefaultProjectId,
+				Workloads: []api.WorkloadSyncFields{workload},
+			})
+			Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+			apiResponse, _ = podsService.InternalSyncPods(ctx, api.InternalPodsSyncRequest{
+				ClusterId: randoms.ClusterId,
+				Pods:      []api.PodSyncFields{services.SetupBasePod(podId, workloadId, services.DefaultProjectId, randoms.ClusterId)},
+			})
+			Expect(apiResponse.Code).To(Equal(http.StatusNoContent))
+		})
+
+		It("returns workload p50, p95 and p99 latency in the histogram next to THROUGHPUT and LATENCY", func() {
+			setClusterVersion("3.2.0")
+
+			resp, err := inferencesService.GetInferenceWorkloadMetrics(ctx, workloadId, requestedWorkloadMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+
+			body, ok := resp.Body.(api.MetricsCompositeResponse)
+			Expect(ok).To(BeTrue())
+			Expect(body.Measurements).To(HaveLen(2))
+			Expect(body.Measurements[0].Type).To(Equal(string(api.INFERENCEWORKLOADMETRICTYPE_THROUGHPUT)))
+			Expect((*body.Measurements[0].Values)[0].Value).To(Equal("12"))
+			Expect(body.Measurements[1].Type).To(Equal(string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY)))
+			Expect((*body.Measurements[1].Values)[0].Value).To(Equal("140"))
+			Expect(body.Histogram).NotTo(BeNil())
+			Expect(*body.Histogram).To(HaveLen(1))
+			Expect((*body.Histogram)[0].Type).To(Equal(string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES)))
+			Expect((*body.Histogram)[0].Values).To(HaveLen(1))
+			Expect((*body.Histogram)[0].Values[0].Data).To(Equal(map[string]string{"p50": "95", "p95": "480", "p99": "1900"}))
+		})
+
+		It("returns pod p50, p95 and p99 latency in the histogram next to THROUGHPUT and LATENCY", func() {
+			setClusterVersion("3.2.0")
+
+			resp, err := inferencesService.GetInferenceWorkloadPodMetrics(ctx, workloadId, podId, requestedPodMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+
+			body, ok := resp.Body.(api.MetricsCompositeResponse)
+			Expect(ok).To(BeTrue())
+			Expect(body.Measurements).To(HaveLen(2))
+			Expect((*body.Measurements[0].Values)[0].Value).To(Equal("6"))
+			Expect((*body.Measurements[1].Values)[0].Value).To(Equal("150"))
+			Expect(body.Histogram).NotTo(BeNil())
+			Expect(*body.Histogram).To(HaveLen(1))
+			Expect((*body.Histogram)[0].Type).To(Equal(string(api.INFERENCEPODMETRICTYPE_LATENCY_PERCENTILES)))
+			Expect((*body.Histogram)[0].Values[0].Data).To(Equal(map[string]string{"p50": "100", "p95": "500", "p99": "2000"}))
+		})
+
+		It("exports the percentiles as CSV columns", func() {
+			setClusterVersion("3.2.0")
+			csvCtx := testing.SetContextWithAccept(randoms.TenantIdStr, testing.TestUser, []string{}, services.CsvAccept)
+			testing_crud.NewRandomsBasedAuthMockClient().With(randoms).AllowedProjectsToContext(&csvCtx)
+
+			resp, err := inferencesService.GetInferenceWorkloadMetrics(csvCtx, workloadId, requestedWorkloadMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			csv, ok := resp.Body.(runaihttp.CsvFile)
+			Expect(ok).To(BeTrue())
+			Expect(csv.FileName).To(Equal("workload-metrics.csv"))
+			Expect(csv.Data).To(Equal([][]string{
+				{"Timestamp", "THROUGHPUT", "LATENCY", "LATENCY_PERCENTILES[p50]", "LATENCY_PERCENTILES[p95]", "LATENCY_PERCENTILES[p99]"},
+				{time.UnixMilli(timestampMillis).String(), "12", "140", "95", "480", "1900"},
+			}))
+
+			resp, err = inferencesService.GetInferenceWorkloadPodMetrics(csvCtx, workloadId, podId, requestedPodMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			csv, ok = resp.Body.(runaihttp.CsvFile)
+			Expect(ok).To(BeTrue())
+			Expect(csv.FileName).To(Equal("pods-metrics.csv"))
+			Expect(csv.Data).To(Equal([][]string{
+				{"Timestamp", "THROUGHPUT", "LATENCY", "LATENCY_PERCENTILES[p50]", "LATENCY_PERCENTILES[p95]", "LATENCY_PERCENTILES[p99]"},
+				{time.UnixMilli(timestampMillis).String(), "6", "150", "100", "500", "2000"},
+			}))
+		})
+
+		It("rejects the percentiles on a cluster without the recording rule and still serves THROUGHPUT and LATENCY", func() {
+			setClusterVersion("3.1.99")
+
+			resp, err := inferencesService.GetInferenceWorkloadMetrics(ctx, workloadId, requestedWorkloadMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.(api.Error).Message).To(ContainSubstring("LATENCY_PERCENTILES metric is not supported"))
+
+			resp, err = inferencesService.GetInferenceWorkloadPodMetrics(ctx, workloadId, podId, requestedPodMetrics, time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.(api.Error).Message).To(ContainSubstring("LATENCY_PERCENTILES metric is not supported"))
+
+			resp, err = inferencesService.GetInferenceWorkloadMetrics(ctx, workloadId, requestedWorkloadMetrics[:2], time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			Expect(resp.Body.(api.MetricsCompositeResponse).Measurements).To(HaveLen(2))
+			Expect(resp.Body.(api.MetricsCompositeResponse).Histogram).To(BeNil())
+
+			resp, err = inferencesService.GetInferenceWorkloadPodMetrics(ctx, workloadId, podId, requestedPodMetrics[:2], time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			Expect(resp.Body.(api.MetricsCompositeResponse).Measurements).To(HaveLen(2))
 		})
 	})
 

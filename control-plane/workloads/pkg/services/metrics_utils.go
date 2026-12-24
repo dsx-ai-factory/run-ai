@@ -223,7 +223,8 @@ func getHistogramMetricKind(metricType string) histogramMetricKind {
 		string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES),
 		string(api.WORKLOADMETRICTYPE_VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES),
 		string(api.WORKLOADMETRICTYPE_VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES),
-		string(api.WORKLOADMETRICTYPE_VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES):
+		string(api.WORKLOADMETRICTYPE_VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES),
+		string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES):
 		return histogramMetricPercentiles
 	case string(api.WORKLOADMETRICTYPE_NIM_TIME_TO_FIRST_TOKEN_SECONDS),
 		string(api.WORKLOADMETRICTYPE_NIM_E2_E_REQUEST_LATENCY_SECONDS),
@@ -1064,6 +1065,13 @@ func queryInferenceWorkloadMetricType(ctx context.Context, workloadId string, cl
 				WorkloadId: workloadFilter,
 			},
 		}
+	case api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES:
+		metric = runaimetrics.RunaiInferenceLatencyBucketPercentilePerWorkloadMetric{
+			Filters: runaimetrics.RunaiInferenceLatencyBucketPercentilePerWorkloadFilters{
+				ClusterId:  clusterFilter,
+				WorkloadId: workloadFilter,
+			},
+		}
 	default:
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Unknown metric type %s.", metricType)
 		return nil
@@ -1090,6 +1098,13 @@ func queryInferencePodMetricType(ctx context.Context, podId string, clusterId uu
 	case api.INFERENCEPODMETRICTYPE_LATENCY:
 		metric = runaimetrics.RunaiInferenceLatencyPerPodMetric{
 			Filters: runaimetrics.RunaiInferenceLatencyPerPodFilters{
+				ClusterId: clusterFilter,
+				PodId:     podFilter,
+			},
+		}
+	case api.INFERENCEPODMETRICTYPE_LATENCY_PERCENTILES:
+		metric = runaimetrics.RunaiInferenceLatencyBucketPercentilePerPodMetric{
+			Filters: runaimetrics.RunaiInferenceLatencyBucketPercentilePerPodFilters{
 				ClusterId: clusterFilter,
 				PodId:     podFilter,
 			},

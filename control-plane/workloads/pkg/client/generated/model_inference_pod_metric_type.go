@@ -18,19 +18,21 @@ import (
 	"fmt"
 )
 
-// InferencePodMetricType Specifies what data to request.
+// InferencePodMetricType Specifies what data to request.  - `THROUGHPUT` - Requests per second. - `LATENCY` - Average request latency in milliseconds. - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.
 type InferencePodMetricType string
 
 // List of InferencePodMetricType
 const (
-	INFERENCEPODMETRICTYPE_THROUGHPUT InferencePodMetricType = "THROUGHPUT"
-	INFERENCEPODMETRICTYPE_LATENCY    InferencePodMetricType = "LATENCY"
+	INFERENCEPODMETRICTYPE_THROUGHPUT          InferencePodMetricType = "THROUGHPUT"
+	INFERENCEPODMETRICTYPE_LATENCY             InferencePodMetricType = "LATENCY"
+	INFERENCEPODMETRICTYPE_LATENCY_PERCENTILES InferencePodMetricType = "LATENCY_PERCENTILES"
 )
 
 // All allowed values of InferencePodMetricType enum
 var AllowedInferencePodMetricTypeEnumValues = []InferencePodMetricType{
 	"THROUGHPUT",
 	"LATENCY",
+	"LATENCY_PERCENTILES",
 }
 
 func (v *InferencePodMetricType) UnmarshalJSON(src []byte) error {

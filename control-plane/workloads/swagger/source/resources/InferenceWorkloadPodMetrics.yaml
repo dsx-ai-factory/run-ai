@@ -24,14 +24,14 @@ get:
       content:
         application/json:
           schema:
-            $ref: '../../../../infra/openapi/docs/schemas/metrics/MetricsResponse.yaml'
+            $ref: '../../../../infra/openapi/docs/schemas/metrics/MetricsCompositeResponse.yaml'
         text/csv: { }
     207:
       description: Partial success.
       content:
         application/json:
           schema:
-            $ref: '../../../../infra/openapi/docs/schemas/metrics/MetricsResponse.yaml'
+            $ref: '../../../../infra/openapi/docs/schemas/metrics/MetricsCompositeResponse.yaml'
     400:
       $ref: '../../../../infra/openapi/docs/responses/400BadRequest.yaml'
     401:

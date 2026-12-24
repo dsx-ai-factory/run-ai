@@ -286,7 +286,7 @@ func fetchPodMetricBatches(ctx context.Context, client *runaiclient.Client, work
 					"get inference pod metrics for workload %q pod %q: %w", workloadID, podID, runaimcp.MapHTTPError(httpResp, err))},
 			}}
 		}
-		return []podMetricBatch{{name: metricGroupInferenceServing, metricFetchResult: mapMeasurementFetchResult(resp, httpResp)}}
+		return []podMetricBatch{{name: metricGroupInferenceServing, metricFetchResult: mapMetricFetchResult(resp, httpResp)}}
 	}
 
 	if !includeAdvancedMetrics {
