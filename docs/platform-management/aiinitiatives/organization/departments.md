@@ -130,7 +130,7 @@ To create a new Department:
     * Click **CREATE DEPARTMENT & CLOSE** to create the department without assigning resources.
     * Click **CREATE DEPARTMENT & CONTINUE** to assign resources and scheduling behavior.
 
-    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. The department's quota is set to 0, which means workloads can run only when spare GPUs are available in the node pool. The following default settings are applied:</p><ul><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among departments in the same rank. By default, the department’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If <strong>Over quota weight</strong> is enabled via <strong>General settings</strong>, the department is assigned a default weight of 2.</li></ul></li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. The department's quota is set to 0, which means workloads can run only when spare GPUs are available in the node pool. The following default settings are applied:</p><ul><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among departments in the same rank. By default, the department’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If the node pool uses <strong>Custom</strong> weights, the department is assigned a default weight of 2.</li></ul></li></ul></Note>
 
 ### Assigning GPU Quota
 
@@ -181,7 +181,7 @@ Define how workloads can consume GPUs beyond the department's assigned quota whe
        * Click **MOVE \<n> DEPARTMENTS** to confirm the change
 
        To learn more about department ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md).
-4. Assign **weights** to determine the departments' share of resources. A department’s weight determines how available over-quota GPUs are distributed between departments that have the same rank within the same node pool. Weight behavior depends on whether **Over quota weight** is enabled or disabled via **General settings**. When disabled, the department’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. When enabled, all departments within the same rank are assigned a **default weight of 2**, and the value can be adjusted per department:
+4. Assign **weights** to determine the departments' share of resources. A department’s weight determines how available over-quota GPUs are distributed between departments that have the same rank within the same node pool. With **Automatic** weights on the node pool, the department’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. With **Custom** weights, all departments within the same rank are assigned a **default weight of 2**, and the value can be adjusted per department:
    * Filter the list of departments:
      * Click **Add filter**
      * Select **Rank** to filter by rank level, or **Department** to filter by department name
@@ -191,7 +191,7 @@ Define how workloads can consume GPUs beyond the department's assigned quota whe
      * For each department, the **Weight distribution** graph shows:
        * The departments **weight**
        * The **total weight of other departments** in the same rank
-   * Edit the department's weight (when Over quota weight is enabled):
+   * Edit the department's weight (when the node pool uses **Custom** weights):
      * Click the **Weight** value for the project and enter a value
      * Click **APPLY**
 5. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
@@ -199,12 +199,12 @@ Define how workloads can consume GPUs beyond the department's assigned quota whe
 
 ### Assigning CPU Quota
 
-Assign CPU resources (cores and memory) to the project and define the maximum CPU usage per node pool. This form is displayed only if **CPU quota** is enabled via the **General settings**.
+Assign CPU resources (cores and memory) to the department and define the maximum CPU usage per node pool. This form is displayed only if **CPU quota** is enabled on the node pool.
 
 1. Set the number of **CPU (Cores)** department can use in the selected node pool. By default, CPU cores are set to **Unlimited**, allowing the department to consume any available CPU resources in the node pool. Enter a **number**.
 2.  Set the amount of **CPU memory** available to the department in the selected node pool. By default, CPU memory is set to **Unlimited**, allowing the department to consume any available CPU resources in the node pool. Enter a **number** and select a unit (**MB**, **MiB**, or **GB**)
 
-    <Note><p><strong>Note</strong></p><ul><li>When assigning a department CPU quota that exceeds the node pool’s available CPUs, or setting the CPU quota to <strong>Unlimited</strong>, the system may display warnings, but the quota is not enforced. Actual CPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</li><li>When the <strong>CPU quota</strong> feature flag is disabled, any previously set CPU quotas for a project are automatically removed.</li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>When assigning a department CPU quota that exceeds the node pool’s available CPUs, or setting the CPU quota to <strong>Unlimited</strong>, the system may display warnings, but the quota is not enforced. Actual CPU consumption is constrained by the physical capacity of the node pool or cluster, regardless of the assigned quota.</li><li>Disabling <strong>CPU quota</strong> on a node pool resets the CPU quotas for its projects and departments.</li></ul></Note>
 3. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
 4. Click **SAVE & CONTINUE**
 

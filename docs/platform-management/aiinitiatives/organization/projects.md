@@ -116,7 +116,7 @@ Click one of the values of Workload(s) column, to view the list of workloads and
     * Click **CREATE PROJECT & CLOSE** to create the project without assigning resources.
     * Click **CREATE PROJECT & CONTINUE** to set dedicated resources and scheduling guarantees.
 
-    <Note><p><strong>Note</strong></p><ul><li>The project is created and appears in the <strong>Projects</strong> grid.</li><li><p>When you select <strong>CREATE PROJECT &#x26; CLOSE</strong>, the project is created without assigned resources. The project’s quota is set to 0, which means workloads can run only when spare GPUs are available. The following default settings are applied:</p><ul><li>The project is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among projects in the same rank. By default, the project’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If <strong>Over quota weight</strong> is enabled via <strong>General settings</strong>, the project is assigned a default weight of 2.</li></ul></li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>The project is created and appears in the <strong>Projects</strong> grid.</li><li><p>When you select <strong>CREATE PROJECT &#x26; CLOSE</strong>, the project is created without assigned resources. The project’s quota is set to 0, which means workloads can run only when spare GPUs are available. The following default settings are applied:</p><ul><li>The project is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among projects in the same rank. By default, the project’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If the node pool uses <strong>Custom</strong> weights, the project is assigned a default weight of 2.</li></ul></li></ul></Note>
 
 ### Assigning GPU Quota
 
@@ -134,7 +134,7 @@ Assign GPUs to the project and define how the [Scheduler](../../runai-scheduler/
    * **Unassigned quota** - The number of GPUs still available in the node pool that are not yet assigned for any project.
    *   **Sum of other projects’ assigned quota** - The total number of GPUs already assigned to all other projects in the same node pool.
 
-       <Note><p><strong>Note</strong></p><ul><li>If the department’s quota is set to <strong>Unlimited</strong>, projects under that department can consume available GPUs up to the physical capacity of the node pool or cluster.</li><li><p>If the department’s quota is limited, project behavior depends on whether the <strong>Limit projects from exceeding department quota</strong> is enabled/disabled via <strong>General settings</strong>:</p><ul><li>If disabled, projects can be assigned a GPU quota that exceeds the department quota. In this case, the system may display warnings, but the department quota is not enforced.</li><li>If enabled, the project’s assigned GPU quota must remain within the department quota. You cannot assign more GPUs than the department has available.</li></ul></li><li>Setting a quota to 0 (GPU, CPU, or CPU memory) and disabling <strong>Over quota weight</strong> via <strong>General settings</strong>, means the project is blocked from using those resources on this node pool.</li></ul></Note>
+       <Note><p><strong>Note</strong></p><ul><li>If the department’s quota is set to <strong>Unlimited</strong>, projects under that department can consume available GPUs up to the physical capacity of the node pool or cluster.</li><li><p>If the department’s quota is limited, project behavior depends on whether the <strong>Limit projects from exceeding department quota</strong> is enabled/disabled via <strong>General settings</strong>:</p><ul><li>If disabled, projects can be assigned a GPU quota that exceeds the department quota. In this case, the system may display warnings, but the department quota is not enforced.</li><li>If enabled, the project’s assigned GPU quota must remain within the department quota. You cannot assign more GPUs than the department has available.</li></ul></li><li>Setting a quota to 0 (GPU, CPU, or CPU memory) and selecting <strong>Automatic</strong> weights on the node pool means the project is blocked from using those resources on this node pool.</li></ul></Note>
 5. You can adjust **other projects' quotas** to free up additional resources. A table lists all projects and their assigned GPU quotas. Updating these values redistributes the department’s assigned and unassigned GPU quota across projects for the selected node pool, as reflected in the **Quota distribution** graph next to each project:
    * Use the **Search** icon to find a project
    * Click the **GPU** quota value and set the number of GPUs
@@ -167,7 +167,7 @@ Define how workloads can consume GPUs beyond the project’s assigned quota when
       * Click **MOVE \<n> PROJECTS**
 
     To learn more about project ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md).
-4. Assign **weights** to determine the projects' share of resources. A project’s weight determines how available over-quota GPUs are distributed between projects that have the same rank within the same node pool. Weight behavior depends on whether **Over quota weight** is enabled or disabled via **General settings**. When disabled, the project’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. When enabled, all projects within the same rank are assigned a **default weight of 2**, and the value can be adjusted per project:
+4. Assign **weights** to determine the projects' share of resources. A project’s weight determines how available over-quota GPUs are distributed between projects that have the same rank within the same node pool. With **Automatic** weights on the node pool, the project’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. With **Custom** weights, all projects within the same rank are assigned a **default weight of 2**, and the value can be adjusted per project:
    * Filter the list of projects:
      * Click **Add filter**
      * Select **Rank** to filter by rank level, or **Project** to filter by project name
@@ -177,7 +177,7 @@ Define how workloads can consume GPUs beyond the project’s assigned quota when
      * For each project, the **Weight distribution** graph shows:
        * The project’s **weight**
        * The **total weight of other projects** in the same rank
-   * Edit the project’s weight (when Over quota weight is enabled):
+   * Edit the project’s weight (when the node pool uses **Custom** weights):
      * Click the **Weight** value for the project and enter a value
      * Click **APPLY**
 5. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
@@ -185,12 +185,12 @@ Define how workloads can consume GPUs beyond the project’s assigned quota when
 
 ### Assigning CPU Quota
 
-Assign CPU resources (cores and memory) to the project and define the maximum CPU usage per node pool. This form is displayed only if **CPU quota** is enabled via the **General settings**.
+Assign CPU resources (cores and memory) to the project and define the maximum CPU usage per node pool. This form is displayed only if **CPU quota** is enabled on the node pool.
 
 1. Set the number of **CPU (Cores)** the project can use in the selected node pool. By default, CPU cores are set to **Unlimited**, allowing the project to consume any available CPU resources in the node pool. Enter a **number**.
 2.  Set the amount of **CPU memory** available to the project in the selected node pool. By default, CPU memory is set to **Unlimited**, allowing the project to consume any available CPU resources in the node pool. Enter a **number** and select a unit (**MB**, **MiB**, or **GB**).
 
-    <Note><p><strong>Note</strong></p><ul><li><p>If the department’s quota is limited, project behavior depends on whether the <strong>Limit projects from exceeding department quota</strong> is enabled/disabled via <strong>General settings</strong>:</p><ul><li>If disabled, projects can be assigned a CPU quota that exceeds the department quota. In this case, the system may display warnings, but the department quota is not enforced.</li><li>If enabled, the project’s assigned CPU quota must remain within the department quota. You cannot assign more CPU resources than the department has available.</li></ul></li><li>When the <strong>CPU quota</strong> feature flag is disabled, any previously set CPU quotas for a project are automatically removed.</li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li><p>If the department’s quota is limited, project behavior depends on whether the <strong>Limit projects from exceeding department quota</strong> is enabled/disabled via <strong>General settings</strong>:</p><ul><li>If disabled, projects can be assigned a CPU quota that exceeds the department quota. In this case, the system may display warnings, but the department quota is not enforced.</li><li>If enabled, the project’s assigned CPU quota must remain within the department quota. You cannot assign more CPU resources than the department has available.</li></ul></li><li>Disabling <strong>CPU quota</strong> on a node pool resets the CPU quotas for its projects and departments.</li></ul></Note>
 3. These steps apply to the selected node pool. If multiple node pools are configured, repeat the process for each.
 4. Click **SAVE & CONTINUE**
 
