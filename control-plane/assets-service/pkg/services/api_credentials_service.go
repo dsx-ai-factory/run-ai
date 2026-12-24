@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 
@@ -52,6 +53,7 @@ import (
 	scope "github.com/dsx-ai-factory/run-ai/runai-application-packages/scopeinfo"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // CredentialsApiService is a service that implements the logic for the credentials service
@@ -1923,7 +1925,14 @@ func isKeyValuePairsEmptyOrNull(keyValuePairs *[]api.KeyValuePair) bool {
 	return false
 }
 
+// validateKeyValuePairs checks the pairs of a generic secret before they are stored. Every pair
+// needs a key and a value. The cluster agent copies each pair to the data of a Kubernetes Secret,
+// so a key must be a valid Secret data key, which the API server checks with IsConfigMapKey, and
+// must not repeat: the API server would reject the Secret for an invalid key, and of two pairs
+// with the same key only the last one would reach the Secret. The messages point at the pair by
+// its index and do not echo the key, which is stored encrypted and masked in responses.
 func validateKeyValuePairs(keyValuePairs *[]api.KeyValuePair) *api.Error {
+	firstIndexOfKey := make(map[string]int, len(*keyValuePairs))
 	for i := range *keyValuePairs {
 		if convutils.IsEmptyOrNull((*keyValuePairs)[i].Key) {
 			return api.NewValidationError("mandatory key property is not provided")
@@ -1931,6 +1940,16 @@ func validateKeyValuePairs(keyValuePairs *[]api.KeyValuePair) *api.Error {
 		if convutils.IsEmptyOrNull((*keyValuePairs)[i].Value) {
 			return api.NewValidationError("mandatory value property is not provided")
 		}
+
+		key := *(*keyValuePairs)[i].Key
+		if problems := validation.IsConfigMapKey(key); len(problems) > 0 {
+			return api.NewValidationError(fmt.Sprintf("keyValuePairs[%d].key is not a valid Kubernetes Secret key: %s",
+				i, strings.Join(problems, "; ")))
+		}
+		if first, repeated := firstIndexOfKey[key]; repeated {
+			return api.NewValidationError(fmt.Sprintf("keyValuePairs[%d].key repeats the key of keyValuePairs[%d]", i, first))
+		}
+		firstIndexOfKey[key] = i
 	}
 	return nil
 }
