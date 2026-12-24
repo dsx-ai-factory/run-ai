@@ -65,7 +65,7 @@ Dependencies
 | `github.com/cncf/xds/go` | v0.0.0-20261218164300-4d933fe32d2f | Apache-2.0 | https://github.com/cncf/xds/blob/4d933fe32d2f/go/LICENSE |
 | `github.com/cpuguy83/go-md2man/v2/md2man` | v2.0.7 | MIT | https://pkg.go.dev/github.com/cpuguy83/go-md2man/v2@v2.0.7?tab=licenses |
 | `github.com/dimchansky/utfbom` | v1.2.0 | Apache-2.0 | https://github.com/dimchansky/utfbom/blob/v1.2.0/LICENSE |
-| `github.com/envoyproxy/go-control-plane/envoy` | v1.40.1-0.20261218192819-6a30ce59cd3e | Apache-2.0 | https://github.com/envoyproxy/go-control-plane/blob/6a30ce59cd3e/envoy/LICENSE |
+| `github.com/envoyproxy/go-control-plane/envoy` | v1.40.1-0.20261223222334-3b7f6ad2bc9f | Apache-2.0 | https://github.com/envoyproxy/go-control-plane/blob/3b7f6ad2bc9f/envoy/LICENSE |
 | `github.com/envoyproxy/protoc-gen-validate/validate` | v1.3.4 | Apache-2.0 | https://github.com/envoyproxy/protoc-gen-validate/blob/v1.3.4/LICENSE |
 | `github.com/felixge/httpsnoop` | v1.1.0 | MIT | https://github.com/felixge/httpsnoop/blob/v1.1.0/LICENSE.txt |
 | `github.com/fsnotify/fsnotify` | v1.10.1 | BSD-3-Clause | https://github.com/fsnotify/fsnotify/blob/v1.10.1/LICENSE |
@@ -128,9 +128,9 @@ Dependencies
 | `golang.org/x/time/rate` | v0.16.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/time@v0.16.0?tab=licenses |
 | `google.golang.org/api` | v0.319.0 | BSD-3-Clause | https://pkg.go.dev/google.golang.org/api@v0.319.0?tab=licenses |
 | `google.golang.org/api/internal/third_party/uritemplates` | v0.319.0 | BSD-3-Clause | https://pkg.go.dev/google.golang.org/api@v0.319.0?tab=licenses |
-| `google.golang.org/genproto/googleapis/api` | v0.0.0-20261214173527-5f09e1c32006 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261214173527-5f09e1c32006?tab=licenses |
-| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261214173527-5f09e1c32006 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261214173527-5f09e1c32006?tab=licenses |
-| `google.golang.org/genproto/googleapis/type` | v0.0.0-20261214173527-5f09e1c32006 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto@v0.0.0-20261214173527-5f09e1c32006?tab=licenses |
+| `google.golang.org/genproto/googleapis/api` | v0.0.0-20261221170044-6871568f69e5 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261221170044-6871568f69e5?tab=licenses |
+| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261221170044-6871568f69e5 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261221170044-6871568f69e5?tab=licenses |
+| `google.golang.org/genproto/googleapis/type` | v0.0.0-20261221170044-6871568f69e5 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto@v0.0.0-20261221170044-6871568f69e5?tab=licenses |
 | `google.golang.org/grpc` | v1.86.0 | Apache-2.0 | https://pkg.go.dev/google.golang.org/grpc@v1.86.0?tab=licenses |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | https://pkg.go.dev/google.golang.org/protobuf@v1.36.12?tab=licenses |
 | `gopkg.in/ini.v1` | v1.68.0 | Apache-2.0 | https://pkg.go.dev/gopkg.in/ini.v1@v1.68.0?tab=licenses |

@@ -88,6 +88,32 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=quota-warning]").text()).toContain("exceed the project quota");
   });
 
+  it("shows memory per device independently of the number of devices and workers", async () => {
+    const hardware = { ...pool, gpuTypes: [{ type: "H100", totalDevices: 8, gpuMemoryBytes: 80e9 }] };
+    const compute = { gpuDevicesRequest: 2, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "40G" };
+    const wrapper = render(estimate({ gpuType: "H100", compute }, [hardware]));
+    expect(wrapper.get(".memory > span:last-child").text()).toBe("40 GB (50%)");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
+
+    await wrapper.setProps({ estimate: estimate({ numWorkers: 4, compute }, [hardware]) });
+    expect(wrapper.get(".memory > span:last-child").text()).toBe("40 GB (50%)");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("4");
+  });
+
+  it("shows only known per-device values for Any as pool selection changes", async () => {
+    const other = { ...pool, name: "west", gpuTypes: [{ type: "H100", totalDevices: 8, gpuMemoryBytes: 80e9 }] };
+    const compute = { gpuDevicesRequest: 2, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "500M" };
+    const wrapper = render(estimate({ compute }, [pool, other]));
+    const memory = () => wrapper.get(".memory > span:last-child").text();
+    expect(memory()).toBe("500 MB (0.625–1.25%)");
+    await wrapper.setProps({ estimate: estimate({ compute, nodePools: ["west"] }, [pool, other]) });
+    expect(memory()).toBe("500 MB (0.625%)");
+    await wrapper.setProps({ estimate: estimate({ compute }, []) });
+    expect(memory()).toBe("500 MB");
+    await wrapper.setProps({ estimate: estimate({ compute: half }, [pool, other]) });
+    expect(memory()).toBe("50%");
+  });
+
   it.each([
     ["20971M", "0.499988", false],
     ["20972M", "0.500011", true],
@@ -154,6 +180,14 @@ describe("ComputeSummary", () => {
     expect(wrapper.get("[aid=project-quota] .exceeded").text()).toBe("17");
     expect(wrapper.get("[aid=quota-warning]").text()).toContain("Requested GPUs exceed");
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(true);
+  });
+
+  it("distinguishes a request just above capacity when both round to the same GB value", () => {
+    const compute = { gpuDevicesRequest: 2, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "12583M" };
+    const gpuTypes = [{ type: "T4", totalDevices: 2, gpuMemoryBytes: 12_582_912_000 }];
+    const wrapper = render(estimate({ compute }, [{ ...pool, gpuTypes }]));
+    expect(wrapper.get(".memory > span:last-child").text()).toBe("12.583 GB / 12.582912 GB");
+    expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("—");
   });
 
   it("keeps the guarantee without inventing a fraction for oversized GPU memory", () => {

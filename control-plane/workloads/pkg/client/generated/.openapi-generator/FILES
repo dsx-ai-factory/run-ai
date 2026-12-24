@@ -588,6 +588,8 @@ docs/UpdateSpec.md
 docs/UpdateSpecSpec.md
 docs/UpdateWorkloadsSettingByKeyRequest.md
 docs/Workflow.md
+docs/WorkflowBatch.md
+docs/WorkflowBatchAction.md
 docs/WorkflowComputeProfile.md
 docs/WorkflowCreationRequest.md
 docs/WorkflowFields.md
@@ -601,6 +603,8 @@ docs/WorkflowProgressResponse.md
 docs/WorkflowProgressSyncRequest.md
 docs/WorkflowProgressSyncResponse.md
 docs/WorkflowProgressUpdateRequest.md
+docs/WorkflowRunState.md
+docs/WorkflowRunStateRequest.md
 docs/WorkflowS3Common.md
 docs/WorkflowS3Instance.md
 docs/WorkflowS3StorageRef.md
@@ -1249,6 +1253,8 @@ model_update_spec.go
 model_update_spec_spec.go
 model_update_workloads_setting_by_key_request.go
 model_workflow.go
+model_workflow_batch.go
+model_workflow_batch_action.go
 model_workflow_compute_profile.go
 model_workflow_creation_request.go
 model_workflow_fields.go
@@ -1262,6 +1268,8 @@ model_workflow_progress_response.go
 model_workflow_progress_sync_request.go
 model_workflow_progress_sync_response.go
 model_workflow_progress_update_request.go
+model_workflow_run_state.go
+model_workflow_run_state_request.go
 model_workflow_s3_common.go
 model_workflow_s3_instance.go
 model_workflow_s3_storage_ref.go

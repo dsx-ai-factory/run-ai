@@ -30,11 +30,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
-
-const workflowTypeGroup = "argoproj.io"
 
 func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
 	tenantSettingsClient clients.TenantSettingsClient,
@@ -252,7 +251,7 @@ func applyWorkflowFields(ctx context.Context, target *submissionTarget, clusterI
 	}
 
 	if !convutils.HasValue(spec.Category) || !convutils.HasValue(spec.PriorityClass) {
-		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, workflowTypeGroup)
+		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, commonconstants.ArgoWorkflowGroup)
 		if typeConfigErr != nil {
 			return ToSubmissionError(typeConfigErr)
 		}
@@ -340,6 +339,19 @@ func getWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, erro
 	sanitizeWorkflowResponse(ctx, &response)
 
 	return api.Response(http.StatusOK, response), nil
+}
+
+func setWorkflowRunState(ctx context.Context, workloadId string, request api.WorkflowRunStateRequest) (api.ImplResponse, error) {
+	if request.Value != api.WORKFLOWRUNSTATE_CANCEL {
+		return api.Response(http.StatusBadRequest, api.NewValidationError("only cancel is supported for workflows")), nil
+	}
+	result := cancelWorkflows(ctx, []string{workloadId})
+	if len(result.Failed) > 0 {
+		failure := result.Failed[0]
+		return api.Response(int(failure.Code), api.NewError(int(failure.Code), failure.Message, nil)), nil
+	}
+
+	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow cancellation request accepted."}), nil
 }
 
 func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {

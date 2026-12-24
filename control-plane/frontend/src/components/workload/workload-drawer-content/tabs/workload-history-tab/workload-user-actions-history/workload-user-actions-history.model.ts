@@ -15,6 +15,7 @@ export const actionLabels = new Map<WorkloadActionType, string>([
   [WorkloadActionType.Delete, "Deleted"],
   [WorkloadActionType.Suspend, "Stopped"],
   [WorkloadActionType.Resume, "Resumed"],
+  [WorkloadActionType.Cancel, "Canceled"],
 ]);
 
 export const workloadActivityColumns: ITableColumn[] = [

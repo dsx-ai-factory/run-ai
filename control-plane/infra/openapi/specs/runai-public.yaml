@@ -2335,6 +2335,58 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/org-unit/projects/resources/reset:
+    post:
+      summary: Reset project resources for selected node pools
+      description: Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+      operationId: projects_reset_resources
+      tags:
+        - Projects
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectsResourcesResetRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/204NoContent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/org-unit/departments/resources/reset:
+    post:
+      summary: Reset department resources for selected node pools
+      description: Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+      operationId: departments_reset_resources
+      tags:
+        - Departments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentsResourcesResetRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/204NoContent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/departments/node-pool-resources:
     get:
       summary: Get departments node pool resources
@@ -9380,6 +9432,72 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/batch:
+    post:
+      summary: Workflow batch operations.
+      description: Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+      operationId: batch_workflows
+      tags:
+        - Workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+      responses:
+        '202':
+          description: Cancellation requests accepted with a result for each workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}/runState:
+    patch:
+      summary: Set the run state of a workflow.
+      description: Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+      operationId: set_workflow_run_state
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workflows/{workloadId}:
     delete:
       summary: Delete a workflow.
@@ -16294,9 +16412,6 @@ components:
       enum:
         - QUOTAS_TO_DEFAULT
         - RANKS_TO_DEFAULT
-        - WEIGHTS_TO_DEFAULT
-        - WEIGHTS_TO_DESERVED
-        - LIMITS_TO_DEFAULT
     DepartmentsResourcesResetRequest:
       type: object
       required:
@@ -16323,7 +16438,7 @@ components:
             parentId:
               type: string
               description: apply only to projects under the specified department id
-              example: 15
+              example: '15'
     DepartmentNodePoolResourcesFilterSortFields:
       type: string
       enum:
@@ -29139,6 +29254,7 @@ components:
         - delete
         - suspend
         - resume
+        - cancel
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
       type: string
@@ -31752,6 +31868,15 @@ components:
       example:
         - prepare
       nullable: true
+    GroupPort:
+      description: The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 65535
+      default: 9900
+      example: 9900
+      nullable: true
     GroupLeader:
       description: The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
       type: string
@@ -31760,23 +31885,16 @@ components:
       example: train
       nullable: true
       pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
-    SynchronizedStartPort:
-      description: The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
-      type: integer
-      format: int32
-      minimum: 1
-      maximum: 65535
-      example: 9900
-      nullable: true
     SynchronizedStartTimeout:
-      description: How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
+      description: How long, in seconds, each task waits for the group's other tasks. The default is 600.
       type: integer
       format: int32
       minimum: 1
+      default: 600
       example: 600
       nullable: true
     SynchronizedStart:
-      description: Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+      description: Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group's groupPort.
       properties:
         enabled:
           description: Turns on the synchronized start for the group. The default is false.
@@ -31784,8 +31902,6 @@ components:
           default: false
           example: true
           nullable: true
-        port:
-          $ref: '#/components/schemas/SynchronizedStartPort'
         timeoutSeconds:
           $ref: '#/components/schemas/SynchronizedStartTimeout'
       nullable: true
@@ -31794,6 +31910,8 @@ components:
       properties:
         dependsOn:
           $ref: '#/components/schemas/GroupDependsOn'
+        groupPort:
+          $ref: '#/components/schemas/GroupPort'
         leader:
           $ref: '#/components/schemas/GroupLeader'
         name:
@@ -31820,7 +31938,7 @@ components:
       nullable: true
       pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
     TaskRetryLimit:
-      description: The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption.
+      description: The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks' limits, whichever task asks to be retried.
       type: integer
       format: int32
       minimum: 0
@@ -31852,7 +31970,7 @@ components:
       nullable: true
       type: object
     TaskRetry:
-      description: When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again.
+      description: When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again, and a retry of the leader restarts the whole group, in new pods. In a group of several tasks without a leader, a retry of any task restarts the whole group, in new pods.
       properties:
         limit:
           $ref: '#/components/schemas/TaskRetryLimit'
@@ -32172,6 +32290,39 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowBatchAction:
+      type: string
+      description: The action to perform on workflows submitted through the workflows API.
+      enum:
+        - cancel
+    WorkflowBatch:
+      type: object
+      description: The IDs and action to perform on up to 100 native workflows.
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+    WorkflowRunState:
+      type: string
+      description: Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+      enum:
+        - cancel
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
     WorkflowProgressResponse:
       type: object
       required:

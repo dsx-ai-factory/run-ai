@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { Annotation } from './annotation';
 import { DistributedInferenceLeaderWorkerSpecCompute } from './distributedInferenceLeaderWorkerSpecCompute';
 import { EnvironmentVariable } from './environmentVariable';
@@ -29,6 +30,7 @@ import { RestartPolicy } from './restartPolicy';
 import { Toleration } from './toleration';
 
 export class MasterTemplateSpec {
+    'accelerator'?: AcceleratorSelection | null;
     /**
     * Set of annotations to populate into the container running the workload.
     */
@@ -66,6 +68,10 @@ export class MasterTemplateSpec {
     * Set of container ports that the workload exposes via URLs.
     */
     'exposedUrls'?: Array<ExposedUrl> | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -131,6 +137,11 @@ export class MasterTemplateSpec {
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
+        },
+        {
             "name": "annotations",
             "baseName": "annotations",
             "type": "Array<Annotation>"
@@ -179,6 +190,11 @@ export class MasterTemplateSpec {
             "name": "exposedUrls",
             "baseName": "exposedUrls",
             "type": "Array<ExposedUrl>"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",

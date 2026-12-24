@@ -120,6 +120,7 @@ const runOn = {
     k8sFlavCertKit: '@k8s-flav-cert-kit-o',
     k8sFlavCertKitTemp: '@k8s-flav-cert-kit-temp',
     k8sFlavWorkloadsKit: '@k8s-flav-workloads-kit',
+    knativeCert: '@knative-cert',
     networkCert: '@network-cert',
     numa: '@numa',
     basicCI: '@basic-ci'

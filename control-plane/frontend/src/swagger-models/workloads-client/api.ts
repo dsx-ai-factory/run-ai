@@ -20001,7 +20001,7 @@ export interface SyncRevisions207Response {
     'failedRevisions': Array<string>;
 }
 /**
- * Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+ * Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group\'s groupPort.
  * @export
  * @interface SynchronizedStart
  */
@@ -20013,13 +20013,7 @@ export interface SynchronizedStart {
      */
     'enabled'?: boolean | null;
     /**
-     * The port that the tasks of the group use to reach each other before they start. It must be a port that the group\'s tasks don\'t use. (mandatory when enabled)
-     * @type {number}
-     * @memberof SynchronizedStart
-     */
-    'port'?: number | null;
-    /**
-     * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
+     * How long, in seconds, each task waits for the group\'s other tasks. The default is 600.
      * @type {number}
      * @memberof SynchronizedStart
      */
@@ -20058,13 +20052,13 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again.
+ * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again, and a retry of the leader restarts the whole group, in new pods. In a group of several tasks without a leader, a retry of any task restarts the whole group, in new pods.
  * @export
  * @interface TaskRetry
  */
 export interface TaskRetry {
     /**
-     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks\' limits, whichever task asks to be retried.
      * @type {number}
      * @memberof TaskRetry
      */
@@ -23615,6 +23609,38 @@ export interface Workflow {
     'spec'?: WorkflowSpecSpec;
 }
 /**
+ * The IDs and action to perform on up to 100 native workflows.
+ * @export
+ * @interface WorkflowBatch
+ */
+export interface WorkflowBatch {
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof WorkflowBatch
+     */
+    'ids': Array<string>;
+    /**
+     * 
+     * @type {WorkflowBatchAction}
+     * @memberof WorkflowBatch
+     */
+    'action': WorkflowBatchAction;
+}
+/**
+ * The action to perform on workflows submitted through the workflows API.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowBatchAction = {
+    Cancel: 'cancel'
+} as const;
+
+export type WorkflowBatchAction = typeof WorkflowBatchAction[keyof typeof WorkflowBatchAction];
+
+
+/**
  * 
  * @export
  * @interface WorkflowComputeProfile
@@ -23792,6 +23818,12 @@ export interface WorkflowGroupFields {
      */
     'dependsOn'?: Array<string> | null;
     /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupFields
+     */
+    'groupPort'?: number | null;
+    /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}
      * @memberof WorkflowGroupFields
@@ -23828,6 +23860,12 @@ export interface WorkflowGroupsInner {
      * @memberof WorkflowGroupsInner
      */
     'dependsOn'?: Array<string> | null;
+    /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupsInner
+     */
+    'groupPort'?: number | null;
     /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}
@@ -24091,6 +24129,32 @@ export interface WorkflowProgressUpdateRequest {
      * @memberof WorkflowProgressUpdateRequest
      */
     'entries': Array<WorkflowProgressEntry>;
+}
+/**
+ * Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowRunState = {
+    Cancel: 'cancel'
+} as const;
+
+export type WorkflowRunState = typeof WorkflowRunState[keyof typeof WorkflowRunState];
+
+
+/**
+ * 
+ * @export
+ * @interface WorkflowRunStateRequest
+ */
+export interface WorkflowRunStateRequest {
+    /**
+     * 
+     * @type {WorkflowRunState}
+     * @memberof WorkflowRunStateRequest
+     */
+    'value': WorkflowRunState;
 }
 /**
  * 
@@ -25012,7 +25076,8 @@ export const WorkloadActionType = {
     Update: 'update',
     Delete: 'delete',
     Suspend: 'suspend',
-    Resume: 'resume'
+    Resume: 'resume',
+    Cancel: 'cancel'
 } as const;
 
 export type WorkloadActionType = typeof WorkloadActionType[keyof typeof WorkloadActionType];
@@ -35588,6 +35653,46 @@ export class UnifiedApi extends BaseAPI {
 export const WorkflowsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows: async (workflowBatch: WorkflowBatch, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workflowBatch' is not null or undefined
+            assertParamExists('batchWorkflows', 'workflowBatch', workflowBatch)
+            const localVarPath = `/api/v1/workflows/batch`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowBatch, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
@@ -35750,6 +35855,50 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setWorkflowRunState: async (workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('setWorkflowRunState', 'workloadId', workloadId)
+            // verify required parameter 'workflowRunStateRequest' is not null or undefined
+            assertParamExists('setWorkflowRunState', 'workflowRunStateRequest', workflowRunStateRequest)
+            const localVarPath = `/api/v1/workflows/{workloadId}/runState`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowRunStateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
@@ -35844,6 +35993,17 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = WorkflowsApiAxiosParamCreator(configuration)
     return {
         /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<BatchResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.batchWorkflows(workflowBatch, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
@@ -35890,6 +36050,18 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<HttpResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.setWorkflowRunState(workloadId, workflowRunStateRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
@@ -35922,6 +36094,16 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
 export const WorkflowsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
     const localVarFp = WorkflowsApiFp(configuration)
     return {
+        /**
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows(workflowBatch: WorkflowBatch, options?: any): AxiosPromise<BatchResponse> {
+            return localVarFp.batchWorkflows(workflowBatch, options).then((request) => request(axios, basePath));
+        },
         /**
          * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
@@ -35965,6 +36147,17 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
             return localVarFp.getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(axios, basePath));
         },
         /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: any): AxiosPromise<HttpResponse> {
+            return localVarFp.setWorkflowRunState(workloadId, workflowRunStateRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
          * @summary Sync the progress of workflows from the cluster.
          * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
@@ -35995,6 +36188,18 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
  * @extends {BaseAPI}
  */
 export class WorkflowsApi extends BaseAPI {
+    /**
+     * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+     * @summary Workflow batch operations.
+     * @param {WorkflowBatch} workflowBatch 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).batchWorkflows(workflowBatch, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.
@@ -36043,6 +36248,19 @@ export class WorkflowsApi extends BaseAPI {
      */
     public getWorkflowProgress(workloadId: string, offset?: number, limit?: number, options?: AxiosRequestConfig) {
         return WorkflowsApiFp(this.configuration).getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+     * @summary Set the run state of a workflow.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).setWorkflowRunState(workloadId, workflowRunStateRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

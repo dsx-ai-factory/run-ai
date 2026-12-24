@@ -21,12 +21,11 @@
           "key": "kubernetes.io/metadata.name",
           "operator": "In",
           "values": [
-            "runai",
-            "openshift-monitoring",
-            "monitoring",
-            "kube-system",
             "dgxc-system",
-            "monitoring"
+            "kube-system",
+            "monitoring",
+            "openshift-monitoring",
+            "runai"
           ]
         }
       ]
@@ -38,12 +37,11 @@
           "key": "kubernetes.io/metadata.name",
           "operator": "In",
           "values": [
-            "runai",
-            "openshift-monitoring",
-            "monitoring",
-            "kube-system",
             "dgxc-system",
-            "monitoring"
+            "kube-system",
+            "monitoring",
+            "openshift-monitoring",
+            "runai"
           ]
         }
       ]
@@ -121,12 +119,11 @@
           "key": "kubernetes.io/metadata.name",
           "operator": "In",
           "values": [
-            "runai",
-            "openshift-monitoring",
-            "monitoring",
-            "kube-system",
             "dgxc-system",
-            "monitoring"
+            "kube-system",
+            "monitoring",
+            "openshift-monitoring",
+            "runai"
           ]
         }
       ]

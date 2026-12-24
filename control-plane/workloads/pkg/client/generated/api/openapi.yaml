@@ -7684,12 +7684,210 @@ paths:
       summary: Create a workflow.
       tags:
       - Workflows
+      x-runai-raw-request-body: true
       x-service: workloads
       x-test-coverage:
       - control-plane/workloads/pkg/services_crud/workflows_service_test.go
       x-authorize:
         resource-type: workflows
         action: create
+  /api/v1/workflows/batch:
+    post:
+      description: "Cancel workflows submitted through the workflows API, including\
+        \ while Creating. Each workflow is checked independently; failures do not\
+        \ prevent eligible workflows from being canceled. A single-item failure returns\
+        \ its HTTP error, following workload batch conventions."
+      operationId: batch_workflows
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+          description: Cancellation requests accepted with a result for each workflow.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "401":
+          content:
+            application/json:
+              example:
+                code: 401
+                message: Issuer is not familiar.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              example:
+                code: 403
+                message: You do not have sufficient permissions.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                code: 404
+                message: Resource id not found.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found
+        "409":
+          content:
+            application/json:
+              example:
+                code: 409
+                message: Resource with this name already exists
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource already exists
+        "500":
+          content:
+            application/json:
+              example:
+                code: 500
+                message: Something went wrong.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+        "503":
+          content:
+            application/json:
+              example:
+                code: 503
+                message: Please try again in few minutes.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: Workflow batch operations.
+      tags:
+      - Workflows
+      x-service: workloads
+      x-test-coverage:
+      - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: update
+  /api/v1/workflows/{workloadId}/runState:
+    patch:
+      description: "Cancel a workflow submitted through the workflows API, including\
+        \ while it is Creating. Canceling terminates its tasks and preserves workflow\
+        \ history. Resume is not supported."
+      operationId: set_workflow_run_state
+      parameters:
+      - description: The  Universally Unique Identifier (UUID) of the workload.
+        explode: false
+        in: path
+        name: workloadId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              example:
+                code: 202
+                message: Request has been accepted.
+              schema:
+                $ref: '#/components/schemas/HttpResponse'
+          description: Accepted.
+        "400":
+          content:
+            application/json:
+              example:
+                code: 400
+                message: Required parameter is missing
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Bad request.
+        "401":
+          content:
+            application/json:
+              example:
+                code: 401
+                message: Issuer is not familiar.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              example:
+                code: 403
+                message: You do not have sufficient permissions.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                code: 404
+                message: Resource id not found.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource was not found
+        "409":
+          content:
+            application/json:
+              example:
+                code: 409
+                message: Resource with this name already exists
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The specified resource already exists
+        "500":
+          content:
+            application/json:
+              example:
+                code: 500
+                message: Something went wrong.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+        "503":
+          content:
+            application/json:
+              example:
+                code: 503
+                message: Please try again in few minutes.
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: unexpected error
+      summary: Set the run state of a workflow.
+      tags:
+      - Workflows
+      x-service: workloads
+      x-test-coverage:
+      - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: update
+        resource-id: workloadId
   /api/v1/workflows/{workloadId}:
     delete:
       description: Delete a workflow using a workflow id.
@@ -15715,6 +15913,7 @@ components:
       - delete
       - suspend
       - resume
+      - cancel
       type: string
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
@@ -55492,6 +55691,19 @@ components:
       maxItems: 1000
       nullable: true
       type: array
+    GroupPort:
+      default: 9900
+      description: "The port on which the tasks of the group reach each other, to\
+        \ start their commands at the same moment (synchronizedStart), and, in a group\
+        \ without a leader, to stop the group's other tasks when one of them asks\
+        \ to be rescheduled. It must be a port that the group's tasks don't use. The\
+        \ default is 9900."
+      example: 9900
+      format: int32
+      maximum: 65535
+      minimum: 1
+      nullable: true
+      type: integer
     GroupLeader:
       description: "The name of the group's lead task. When the leader ends, the group\
         \ ends with the leader's result, and the group's other tasks are stopped.\
@@ -55503,19 +55715,10 @@ components:
       nullable: true
       pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
-    SynchronizedStartPort:
-      description: The port that the tasks of the group use to reach each other before
-        they start. It must be a port that the group's tasks don't use. (mandatory
-        when enabled)
-      example: 9900
-      format: int32
-      maximum: 65535
-      minimum: 1
-      nullable: true
-      type: integer
     SynchronizedStartTimeout:
+      default: 600
       description: "How long, in seconds, each task waits for the group's other tasks.\
-        \ (mandatory when enabled)"
+        \ The default is 600."
       example: 600
       format: int32
       minimum: 1
@@ -55523,9 +55726,9 @@ components:
       type: integer
     SynchronizedStart:
       description: "Makes all the tasks of the group start their commands at the same\
-        \ moment, once all of them are ready."
+        \ moment, once all of them are ready. The tasks reach each other on the group's\
+        \ groupPort."
       example:
-        port: 9900
         timeoutSeconds: 600
         enabled: true
       nullable: true
@@ -55537,19 +55740,10 @@ components:
           example: true
           nullable: true
           type: boolean
-        port:
-          description: The port that the tasks of the group use to reach each other
-            before they start. It must be a port that the group's tasks don't use.
-            (mandatory when enabled)
-          example: 9900
-          format: int32
-          maximum: 65535
-          minimum: 1
-          nullable: true
-          type: integer
         timeoutSeconds:
+          default: 600
           description: "How long, in seconds, each task waits for the group's other\
-            \ tasks. (mandatory when enabled)"
+            \ tasks. The default is 600."
           example: 600
           format: int32
           minimum: 1
@@ -55568,6 +55762,19 @@ components:
           maxItems: 1000
           nullable: true
           type: array
+        groupPort:
+          default: 9900
+          description: "The port on which the tasks of the group reach each other,\
+            \ to start their commands at the same moment (synchronizedStart), and,\
+            \ in a group without a leader, to stop the group's other tasks when one\
+            \ of them asks to be rescheduled. It must be a port that the group's tasks\
+            \ don't use. The default is 9900."
+          example: 9900
+          format: int32
+          maximum: 65535
+          minimum: 1
+          nullable: true
+          type: integer
         leader:
           description: "The name of the group's lead task. When the leader ends, the\
             \ group ends with the leader's result, and the group's other tasks are\
@@ -55629,7 +55836,8 @@ components:
         \ with one of `onExitCodes`. The task of a group with a single task is also\
         \ retried when it's preempted, and after an infrastructure error such as a\
         \ lost node. 0 means that the task isn't retried, and fails on its first failure\
-        \ or preemption."
+        \ or preemption. In a group of several tasks without a leader, the group restarts\
+        \ up to the sum of its tasks' limits, whichever task asks to be retried."
       example: 3
       format: int32
       minimum: 0
@@ -55679,7 +55887,9 @@ components:
       description: "When and how many times the task is retried. The task of a group\
         \ with a single task is retried as a new attempt, in a new pod. In a group\
         \ with a leader, each task other than the leader is retried in its own container,\
-        \ which runs the task's command again."
+        \ which runs the task's command again, and a retry of the leader restarts\
+        \ the whole group, in new pods. In a group of several tasks without a leader,\
+        \ a retry of any task restarts the whole group, in new pods."
       example:
         onExitCodes:
         - from: 5
@@ -55700,7 +55910,9 @@ components:
             \ ends with one of `onExitCodes`. The task of a group with a single task\
             \ is also retried when it's preempted, and after an infrastructure error\
             \ such as a lost node. 0 means that the task isn't retried, and fails\
-            \ on its first failure or preemption."
+            \ on its first failure or preemption. In a group of several tasks without\
+            \ a leader, the group restarts up to the sum of its tasks' limits, whichever\
+            \ task asks to be retried."
           example: 3
           format: int32
           minimum: 0
@@ -57104,13 +57316,13 @@ components:
           cpuCoreRequest: 0.5
         groups:
         - synchronizedStart:
-            port: 9900
             timeoutSeconds: 600
             enabled: true
           leader: train
           dependsOn:
           - prepare
           name: hil
+          groupPort: 9900
           nodePools:
           - my-node-pool-a
           - my-node-pool-b
@@ -59061,13 +59273,13 @@ components:
                 to: 7
               limit: 3
         - synchronizedStart:
-            port: 9900
             timeoutSeconds: 600
             enabled: true
           leader: train
           dependsOn:
           - prepare
           name: hil
+          groupPort: 9900
           nodePools:
           - my-node-pool-a
           - my-node-pool-b
@@ -62432,13 +62644,13 @@ components:
             cpuCoreRequest: 0.5
           groups:
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -64389,13 +64601,13 @@ components:
                   to: 7
                 limit: 3
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -67759,13 +67971,13 @@ components:
             cpuCoreRequest: 0.5
           groups:
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -69716,13 +69928,13 @@ components:
                   to: 7
                 limit: 3
           - synchronizedStart:
-              port: 9900
               timeoutSeconds: 600
               enabled: true
             leader: train
             dependsOn:
             - prepare
             name: hil
+            groupPort: 9900
             nodePools:
             - my-node-pool-a
             - my-node-pool-b
@@ -72924,6 +73136,125 @@ components:
         actualPhase: Creating
         name: my-workload-name
         projectId: "1"
+    WorkflowBatchAction:
+      description: The action to perform on workflows submitted through the workflows
+        API.
+      enum:
+      - cancel
+      type: string
+    WorkflowBatch:
+      description: The IDs and action to perform on up to 100 native workflows.
+      example:
+        ids:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        action: cancel
+      properties:
+        ids:
+          items:
+            format: uuid
+            type: string
+          maxItems: 100
+          minItems: 1
+          type: array
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+      required:
+      - action
+      - ids
+      type: object
+    BatchId:
+      description: The ID of the batch operation.
+      format: uuid
+      type: string
+    IdsList:
+      description: List of ids to perform the action on.
+      items:
+        description: Id to perform the action on.
+        format: uuid
+        type: string
+      minLength: 1
+      type: array
+    ErrorCode:
+      description: A numeric code representing the error type.
+      format: int32
+      type: integer
+    ErrorMessage:
+      description: The error message.
+      type: string
+    BatchResponseFailureItem:
+      example:
+        code: 0
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        message: message
+      properties:
+        id:
+          format: uuid
+          type: string
+        code:
+          description: A numeric code representing the error type.
+          format: int32
+          type: integer
+        message:
+          description: The error message.
+          type: string
+      required:
+      - code
+      - id
+      - message
+      type: object
+    BatchResponse:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        failed:
+        - code: 0
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          message: message
+        - code: 0
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          message: message
+        succeeded:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        id:
+          description: The ID of the batch operation.
+          format: uuid
+          type: string
+        succeeded:
+          description: List of ids to perform the action on.
+          items:
+            description: Id to perform the action on.
+            format: uuid
+            type: string
+          minLength: 1
+          type: array
+        failed:
+          description: The IDs that failed to update.
+          items:
+            $ref: '#/components/schemas/BatchResponseFailureItem'
+          type: array
+      required:
+      - id
+      type: object
+    WorkflowRunState:
+      description: Cancel terminates a workflow submitted through the workflows API.
+        Resuming a canceled workflow is not supported.
+      enum:
+      - cancel
+      type: string
+    WorkflowRunStateRequest:
+      example:
+        value: cancel
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
+      required:
+      - value
+      type: object
     WorkflowProgressResponse:
       example:
         next: 0
@@ -146693,14 +147024,6 @@ components:
         projectInfo:
           $ref: '#/components/schemas/UnifiedProjectInfo'
       type: object
-    IdsList:
-      description: List of ids to perform the action on.
-      items:
-        description: Id to perform the action on.
-        format: uuid
-        type: string
-      minLength: 1
-      type: array
     Action:
       description: The action to perform on the list of ids.
       enum:
@@ -146730,72 +147053,6 @@ components:
       required:
       - action
       - ids
-      type: object
-    BatchId:
-      description: The ID of the batch operation.
-      format: uuid
-      type: string
-    ErrorCode:
-      description: A numeric code representing the error type.
-      format: int32
-      type: integer
-    ErrorMessage:
-      description: The error message.
-      type: string
-    BatchResponseFailureItem:
-      example:
-        code: 0
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        message: message
-      properties:
-        id:
-          format: uuid
-          type: string
-        code:
-          description: A numeric code representing the error type.
-          format: int32
-          type: integer
-        message:
-          description: The error message.
-          type: string
-      required:
-      - code
-      - id
-      - message
-      type: object
-    BatchResponse:
-      example:
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        failed:
-        - code: 0
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          message: message
-        - code: 0
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          message: message
-        succeeded:
-        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          description: The ID of the batch operation.
-          format: uuid
-          type: string
-        succeeded:
-          description: List of ids to perform the action on.
-          items:
-            description: Id to perform the action on.
-            format: uuid
-            type: string
-          minLength: 1
-          type: array
-        failed:
-          description: The IDs that failed to update.
-          items:
-            $ref: '#/components/schemas/BatchResponseFailureItem'
-          type: array
-      required:
-      - id
       type: object
     WorkloadElementsResponse:
       example:
@@ -155030,13 +155287,13 @@ components:
         type: object
       example:
         synchronizedStart:
-          port: 9900
           timeoutSeconds: 600
           enabled: true
         leader: train
         dependsOn:
         - prepare
         name: hil
+        groupPort: 9900
         nodePools:
         - my-node-pool-a
         - my-node-pool-b

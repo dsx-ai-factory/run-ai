@@ -39,12 +39,6 @@
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
                 <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
-                <span
-                  v-else-if="resources?.nodes || (!resources && pool.status?.nodes?.length)"
-                  class="capacity-number"
-                  aria-label="GPU capacity unavailable"
-                  >—</span
-                >
                 <span v-else class="capacity-number">Empty</span>
               </div>
               <div class="mode-selector">
@@ -233,7 +227,6 @@
 
 <script setup lang="ts">
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
-import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import { useNodePoolTopologySupport } from "@/composables/node-pool/use-node-pool-topology-support.composable";
 import { NODE_POOL_IMMUTABLE_TOOLTIP, getNodePoolWizardSteps } from "@/models/node-pool.model";
 import {
@@ -371,17 +364,9 @@ const modePermissionTooltip = computed(() =>
       ? "You do not have permission to edit departments."
       : undefined,
 );
-const nonQuotaModesDisabled = computed(
-  () => !ENABLE_NON_QUOTA_SCHEDULING_MODES || props.pool.schedulingCapabilities?.quota === true,
-);
+const nonQuotaModesDisabled = computed(() => props.pool.schedulingCapabilities?.quota === true);
 const nonQuotaModeTooltip = computed(
-  () =>
-    modePermissionTooltip.value ??
-    (props.pool.schedulingCapabilities?.quota
-      ? NODE_POOL_IMMUTABLE_TOOLTIP
-      : !ENABLE_NON_QUOTA_SCHEDULING_MODES
-        ? "Only Guaranteed quota is currently available."
-        : undefined),
+  () => modePermissionTooltip.value ?? (nonQuotaModesDisabled.value ? NODE_POOL_IMMUTABLE_TOOLTIP : undefined),
 );
 const options = computed(() => [
   {
@@ -537,11 +522,6 @@ function usesWeightsWithoutQuota(capabilities?: SchedulingCapabilitiesNullable):
   return capabilities?.adjustableWeights === true && capabilities.quota === false;
 }
 const validationError = computed(() => {
-  if (
-    !ENABLE_NON_QUOTA_SCHEDULING_MODES &&
-    (draft.value.mode === ESchedulingMode.Proportional || draft.value.mode === ESchedulingMode.Ranked)
-  )
-    return "Select Guaranteed quota to save scheduling changes.";
   try {
     buildSchedulingSave(props.pool, draft.value);
     const capabilities = toSchedulingCapabilities(draft.value);

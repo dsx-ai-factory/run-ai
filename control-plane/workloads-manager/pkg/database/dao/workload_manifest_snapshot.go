@@ -86,6 +86,13 @@ func DbUpdateWorkloadQueueRecord(ctx context.Context, record, outgoing *models.W
 	})
 }
 
+// DbUpdateWorkloadAtCount preserves a concurrent cancellation or deletion while replacing a native configuration.
+func DbUpdateWorkloadAtCount(ctx context.Context, record *models.WorkloadsQueueRecord, expectedCount int64) *api.Error {
+	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
+		return updateQueueRecordAtCount(tx, record, expectedCount)
+	})
+}
+
 func updateQueueRecordAtCount(tx orm.DB, record *models.WorkloadsQueueRecord, expectedCount int64) *api.Error {
 	// Select includes values explicitly cleared by the caller.
 	rowsAffected, err := workloadAtUpdateCount(tx, record, expectedCount).
