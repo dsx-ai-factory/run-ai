@@ -60,6 +60,11 @@ type DistributedInferenceTemplateSpec struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty"`
+	RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ServingPort *DistributedInferenceServingPort `json:"servingPort,omitempty"`
 	ServingPort *DistributedInferenceServingPort `json:"servingPort,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -98,6 +103,11 @@ type DistributedInferenceTemplateSpec struct {
 func AssertDistributedInferenceTemplateSpecRequired(obj DistributedInferenceTemplateSpec) error {
 	if obj.LoadAwareRouting != nil {
 		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyRequired(*obj.RolloutStrategy); err != nil {
 			return err
 		}
 	}
@@ -177,6 +187,16 @@ func AssertDistributedInferenceTemplateSpecConstraints(obj DistributedInferenceT
 	}
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyConstraints(*obj.RolloutStrategy); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

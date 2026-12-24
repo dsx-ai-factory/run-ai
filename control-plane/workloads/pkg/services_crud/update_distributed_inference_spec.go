@@ -17,8 +17,10 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v1/runai_workloads"
+	policyCompliance "github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/policy_compliance"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
@@ -151,6 +153,12 @@ func UpdateDistributedInferenceSpec(ctx context.Context, workloadId string, tena
 			return api.Response(int(apiErr.Code), apiErr), nil
 		}
 
+		// The native composer has no rolling update settings, so reject them instead of persisting values it ignores.
+		if strategy := request.Spec.RolloutStrategy; strategy != nil && (strategy.MaxUnavailable != nil || strategy.MaxSurge != nil) {
+			apiErr := workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, rolloutStrategyUnavailableMessage)
+			return api.Response(int(apiErr.Code), apiErr), nil
+		}
+
 		// copy the fields from the update spec into the full spec
 		copyErr := copyDistributedInferenceUpdateSpecIntoFullSpec(ctx, nativeWorkload.Spec, &request.Spec)
 		if copyErr != nil {
@@ -200,6 +208,13 @@ func UpdateDistributedInferenceSpec(ctx context.Context, workloadId string, tena
 	if copyErr := copyDistributedInferenceUpdateSpecIntoFullSpec(ctx, mergedWorkload.Spec, &request.Spec); copyErr != nil {
 		apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 		return api.Response(int(apiErr.Code), apiErr), nil
+	}
+	if defaultsErr := fillRolloutStrategyPolicyDefaults(ctx, mergedWorkload); defaultsErr != nil {
+		return api.Response(int(defaultsErr.Code), defaultsErr), nil
+	}
+	// The merged spec is what gets applied, so the project policy must be checked against it, as in UpdateInferenceSpec.
+	if _, policyErr := validatePolicy(ctx, mergedWorkload); policyErr != nil {
+		return api.Response(int(policyErr.Code), policyErr), nil
 	}
 
 	clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(mergedWorkload.ClusterId)
@@ -252,6 +267,23 @@ func writeBackDistributedInferenceSnapshot(
 	if err := upsert(ctx, snapshot); err != nil {
 		return ToSubmissionError(err)
 	}
+	return nil
+}
+
+// fillRolloutStrategyPolicyDefaults fills the omitted fields of a rollout strategy, including an empty
+// one, with the project's policy defaults, or the LeaderWorkerSet defaults when the policy has none.
+// The update replaces the stored strategy as a whole, so without this an omitted field would fall
+// back to the LeaderWorkerSet default without being checked against the policy.
+func fillRolloutStrategyPolicyDefaults(ctx context.Context, workload *models_crud.Workload) *workloadsApi.SubmissionErrorV2 {
+	strategy := workload.Spec.RolloutStrategy.Get()
+	if strategy == nil || (strategy.MaxUnavailable.Get() != nil && strategy.MaxSurge.Get() != nil) {
+		return nil
+	}
+	effectivePolicy, getErr := policyCompliance.GetEffectivePolicyOfProject(ctx, policies.Get().Client(), workload.ProjectId, workloadsApi.WorkloadType(workload.WorkloadType))
+	if getErr != nil {
+		return workloadsApi.NewSubmissionErrorV2(getErr.Code, getErr.Message)
+	}
+	fillRolloutStrategyDefaults(workload.Spec, effectivePolicy.DefaultsV2)
 	return nil
 }
 

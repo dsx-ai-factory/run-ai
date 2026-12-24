@@ -33,10 +33,11 @@ type SupersetSpec struct {
 	NodePools      []string               `json:"nodePools,omitempty"`
 	Preemptibility NullablePreemptibility `json:"preemptibility,omitempty"`
 	// Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
-	PriorityClass NullableString                            `json:"priorityClass,omitempty" validate:"regexp=.*"`
-	RestartPolicy NullableString                            `json:"restartPolicy,omitempty" validate:"regexp=.*"`
-	ServingPort   NullableSupersetServingPort               `json:"servingPort,omitempty"`
-	StartupPolicy NullableDistributedInferenceStartupPolicy `json:"startupPolicy,omitempty"`
+	PriorityClass   NullableString                              `json:"priorityClass,omitempty" validate:"regexp=.*"`
+	RestartPolicy   NullableString                              `json:"restartPolicy,omitempty" validate:"regexp=.*"`
+	RolloutStrategy NullableDistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty"`
+	ServingPort     NullableSupersetServingPort                 `json:"servingPort,omitempty"`
+	StartupPolicy   NullableDistributedInferenceStartupPolicy   `json:"startupPolicy,omitempty"`
 	// Specifies the number of worker nodes to run. If set to 0, only the leader node will run, and no worker pods will be created. In this case, worker spec is not required.
 	Workers NullableInt32 `json:"workers,omitempty"`
 	// Specifies the number of leader-worker sets to deploy. Each replica represents a group consisting of one leader pod and multiple worker pods.  For example, setting replicas: 3 will create 3 independent groups, each with its own leader and corresponding set of workers.
@@ -484,6 +485,49 @@ func (o *SupersetSpec) SetRestartPolicyNil() {
 // UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
 func (o *SupersetSpec) UnsetRestartPolicy() {
 	o.RestartPolicy.Unset()
+}
+
+// GetRolloutStrategy returns the RolloutStrategy field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetSpec) GetRolloutStrategy() DistributedInferenceRolloutStrategy {
+	if o == nil || IsNil(o.RolloutStrategy.Get()) {
+		var ret DistributedInferenceRolloutStrategy
+		return ret
+	}
+	return *o.RolloutStrategy.Get()
+}
+
+// GetRolloutStrategyOk returns a tuple with the RolloutStrategy field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetSpec) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategy, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RolloutStrategy.Get(), o.RolloutStrategy.IsSet()
+}
+
+// HasRolloutStrategy returns a boolean if a field has been set.
+func (o *SupersetSpec) HasRolloutStrategy() bool {
+	if o != nil && o.RolloutStrategy.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRolloutStrategy gets a reference to the given NullableDistributedInferenceRolloutStrategy and assigns it to the RolloutStrategy field.
+func (o *SupersetSpec) SetRolloutStrategy(v DistributedInferenceRolloutStrategy) {
+	o.RolloutStrategy.Set(&v)
+}
+
+// SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+func (o *SupersetSpec) SetRolloutStrategyNil() {
+	o.RolloutStrategy.Set(nil)
+}
+
+// UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
+func (o *SupersetSpec) UnsetRolloutStrategy() {
+	o.RolloutStrategy.Unset()
 }
 
 // GetServingPort returns the ServingPort field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -2420,6 +2464,9 @@ func (o SupersetSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RestartPolicy.IsSet() {
 		toSerialize["restartPolicy"] = o.RestartPolicy.Get()
+	}
+	if o.RolloutStrategy.IsSet() {
+		toSerialize["rolloutStrategy"] = o.RolloutStrategy.Get()
 	}
 	if o.ServingPort.IsSet() {
 		toSerialize["servingPort"] = o.ServingPort.Get()

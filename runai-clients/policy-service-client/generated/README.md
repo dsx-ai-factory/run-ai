@@ -241,6 +241,8 @@ Class | Method | HTTP request | Description
  - [DistributedInferenceRestartPolicyOptions](docs/DistributedInferenceRestartPolicyOptions.md)
  - [DistributedInferenceRestartPolicyOptionsOptionsInner](docs/DistributedInferenceRestartPolicyOptionsOptionsInner.md)
  - [DistributedInferenceRestartPolicyRules](docs/DistributedInferenceRestartPolicyRules.md)
+ - [DistributedInferenceRolloutStrategy](docs/DistributedInferenceRolloutStrategy.md)
+ - [DistributedInferenceRolloutStrategyRules](docs/DistributedInferenceRolloutStrategyRules.md)
  - [DistributedInferenceRulesV2](docs/DistributedInferenceRulesV2.md)
  - [DistributedInferenceServingPort](docs/DistributedInferenceServingPort.md)
  - [DistributedInferenceServingPortAccess](docs/DistributedInferenceServingPortAccess.md)

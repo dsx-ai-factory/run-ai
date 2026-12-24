@@ -32552,6 +32552,43 @@ components:
       - None
       nullable: true
       type: string
+    DistributedInferenceRolloutStrategy:
+      description: |
+        Controls how replicas are replaced during a rolling update of the workload, for example after a change to the image
+        or the model. Each replica is a group of one leader pod and its worker pods.
+        For example, setting maxSurge to 1 and maxUnavailable to 0 starts a new replica before an old one is stopped.
+        Whether serving capacity is maintained during the update depends on the installed LeaderWorkerSet version: older
+        versions can reduce capacity or stall the rollout, especially with a single replica.
+        A surge-based rollout (maxSurge greater than 0) needs enough additional quota and GPU capacity for the extra replicas;
+        until they can be scheduled, the existing replicas keep serving and the rollout waits.
+        maxUnavailable and maxSurge cannot both be 0, and neither can be greater than replicas.
+        If omitted, the LeaderWorkerSet defaults apply: maxUnavailable 1 and maxSurge 0.
+      example:
+        maxSurge: 1
+        maxUnavailable: 0
+      nullable: true
+      properties:
+        maxUnavailable:
+          description: |
+            The maximum number of replicas that can be unavailable during the update. If omitted while maxSurge is set,
+            defaults to 1.
+          example: 0
+          format: int32
+          maximum: 1000
+          minimum: 0
+          nullable: true
+          type: integer
+        maxSurge:
+          description: |
+            The maximum number of replicas that can be created above the desired number of replicas during the update. If
+            omitted while maxUnavailable is set, defaults to 0.
+          example: 1
+          format: int32
+          maximum: 1000
+          minimum: 0
+          nullable: true
+          type: integer
+      type: object
     DistributedInferenceServingPortProtocol:
       default: http
       description: The protocol used to access the port.
@@ -32710,6 +32747,8 @@ components:
             $ref: '#/components/schemas/PriorityClass'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
+          rolloutStrategy:
+            $ref: '#/components/schemas/DistributedInferenceRolloutStrategy'
           servingPort:
             $ref: '#/components/schemas/DistributedInferenceServingPort'
         type: object
@@ -34165,6 +34204,9 @@ components:
           type: wandb
           url: https://my-url.com
         tty: null
+        rolloutStrategy:
+          maxSurge: 1
+          maxUnavailable: 0
         category: null
     MasterSpecSameAsWorker:
       description: "used for distributed workloads to indicate that the master spec\
@@ -37418,6 +37460,9 @@ components:
             type: wandb
             url: https://my-url.com
           tty: null
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
           category: null
         createdAt: 2022-01-01T03:49:52.531Z
         deletedAt: 2022-01-01T03:49:52.531Z
@@ -39401,6 +39446,9 @@ components:
               type: wandb
               url: https://my-url.com
             tty: null
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
             category: null
           createdAt: 2022-01-01T03:49:52.531Z
           deletedAt: 2022-01-01T03:49:52.531Z
@@ -41395,6 +41443,9 @@ components:
                 type: wandb
                 url: https://my-url.com
               tty: null
+              rolloutStrategy:
+                maxSurge: 1
+                maxUnavailable: 0
               category: null
             createdAt: 2022-01-01T03:49:52.531Z
             deletedAt: 2022-01-01T03:49:52.531Z
@@ -43376,6 +43427,9 @@ components:
                 type: wandb
                 url: https://my-url.com
               tty: null
+              rolloutStrategy:
+                maxSurge: 1
+                maxUnavailable: 0
               category: null
             createdAt: 2022-01-01T03:49:52.531Z
             deletedAt: 2022-01-01T03:49:52.531Z
@@ -51350,7 +51404,6 @@ components:
       - $ref: '#/components/schemas/DistributedInferenceLeaderSpecFields'
       - $ref: '#/components/schemas/DistributedInferenceWorkerSpecFields'
       example:
-        preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
         servingPort:
@@ -51366,10 +51419,6 @@ components:
           exposeExternally: true
           exposedUrl: exposedUrl
         replicas: 2
-        nodePools:
-        - my-node-pool-a
-        - my-node-pool-b
-        category: null
         loadAwareRouting:
           profile: balanced
           weights:
@@ -51379,8 +51428,16 @@ components:
           enabled: false
           modelServer: vllm
         priorityClass: null
-        worker: "{}"
         restartPolicy: RecreateGroupOnPodRestart
+        preemptibility: preemptible
+        rolloutStrategy:
+          maxSurge: 1
+          maxUnavailable: 0
+        nodePools:
+        - my-node-pool-a
+        - my-node-pool-b
+        category: null
+        worker: "{}"
         workers: 4
     DistributedInferenceSpec:
       description: The specifications of the distributed inference to be created.
@@ -51413,7 +51470,6 @@ components:
         templateId: 550e8400-e29b-41d4-a716-446655440000
         projectId: "1"
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -51429,10 +51485,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -51442,8 +51494,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     DistributedInference:
       allOf:
@@ -51461,7 +51521,6 @@ components:
           message: message
         clusterId: 71f69d83-ba66-4822-adf5-55ce55efd210
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -51477,10 +51536,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -51490,8 +51545,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
         createdAt: 2022-01-01T03:49:52.531Z
         deletedAt: 2022-01-01T03:49:52.531Z
@@ -51512,6 +51575,9 @@ components:
       example:
         spec:
           replicas: 2
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
     catalog:
       example:
         resultPageTotal: 274
@@ -77688,6 +77754,9 @@ components:
             type: wandb
             url: https://my-url.com
           tty: null
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
           category: null
         master:
           assets:
@@ -79632,6 +79701,9 @@ components:
             type: wandb
             url: https://my-url.com
           tty: null
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
           category: null
     PaginationInfo:
       example:
@@ -81621,6 +81693,9 @@ components:
               type: wandb
               url: https://my-url.com
             tty: null
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
             category: null
           master:
             assets:
@@ -83565,6 +83640,9 @@ components:
               type: wandb
               url: https://my-url.com
             tty: null
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
             category: null
         - combinedMasterSpec:
             terminationGracePeriodSeconds: 20
@@ -85533,6 +85611,9 @@ components:
               type: wandb
               url: https://my-url.com
             tty: null
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
             category: null
           master:
             assets:
@@ -87477,6 +87558,9 @@ components:
               type: wandb
               url: https://my-url.com
             tty: null
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
             category: null
         pagination:
           offset: 6.027456183070403
@@ -144222,7 +144306,6 @@ components:
       - $ref: '#/components/schemas/DistributedInferenceLeaderTemplateSpecFields'
       - $ref: '#/components/schemas/DistributedInferenceWorkerTemplateSpecFields'
       example:
-        preemptibility: preemptible
         startupPolicy: LeaderCreated
         leader: "{}"
         servingPort:
@@ -144238,10 +144321,6 @@ components:
           exposeExternally: true
           exposedUrl: exposedUrl
         replicas: 2
-        nodePools:
-        - my-node-pool-a
-        - my-node-pool-b
-        category: null
         loadAwareRouting:
           profile: balanced
           weights:
@@ -144251,8 +144330,16 @@ components:
           enabled: false
           modelServer: vllm
         priorityClass: null
-        worker: "{}"
         restartPolicy: RecreateGroupOnPodRestart
+        preemptibility: preemptible
+        rolloutStrategy:
+          maxSurge: 1
+          maxUnavailable: 0
+        nodePools:
+        - my-node-pool-a
+        - my-node-pool-b
+        category: null
+        worker: "{}"
         workers: 4
     DistributedInferenceTemplate:
       allOf:
@@ -144287,7 +144374,6 @@ components:
           workloadType: Workspace
           updatedAt: 2022-01-01T03:49:52.531Z
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144303,10 +144389,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144316,11 +144398,18 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
         combinedSpec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144336,10 +144425,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144349,8 +144434,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     DistributedInferenceTemplatesListResponseItem:
       allOf:
@@ -144382,7 +144475,6 @@ components:
           rule: min
           details: details
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144398,10 +144490,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144411,11 +144499,18 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
         combinedSpec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144431,10 +144526,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144444,8 +144535,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     DistributedInferenceTemplatesListResponse:
       example:
@@ -144475,7 +144574,6 @@ components:
             rule: min
             details: details
           spec:
-            preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
             servingPort:
@@ -144491,10 +144589,6 @@ components:
               exposeExternally: true
               exposedUrl: exposedUrl
             replicas: 2
-            nodePools:
-            - my-node-pool-a
-            - my-node-pool-b
-            category: null
             loadAwareRouting:
               profile: balanced
               weights:
@@ -144504,11 +144598,18 @@ components:
               enabled: false
               modelServer: vllm
             priorityClass: null
-            worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
+            preemptibility: preemptible
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
+            nodePools:
+            - my-node-pool-a
+            - my-node-pool-b
+            category: null
+            worker: "{}"
             workers: 4
           combinedSpec:
-            preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
             servingPort:
@@ -144524,10 +144625,6 @@ components:
               exposeExternally: true
               exposedUrl: exposedUrl
             replicas: 2
-            nodePools:
-            - my-node-pool-a
-            - my-node-pool-b
-            category: null
             loadAwareRouting:
               profile: balanced
               weights:
@@ -144537,8 +144634,16 @@ components:
               enabled: false
               modelServer: vllm
             priorityClass: null
-            worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
+            preemptibility: preemptible
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
+            nodePools:
+            - my-node-pool-a
+            - my-node-pool-b
+            category: null
+            worker: "{}"
             workers: 4
         - runnable:
             isRunnable: false
@@ -144565,7 +144670,6 @@ components:
             rule: min
             details: details
           spec:
-            preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
             servingPort:
@@ -144581,10 +144685,6 @@ components:
               exposeExternally: true
               exposedUrl: exposedUrl
             replicas: 2
-            nodePools:
-            - my-node-pool-a
-            - my-node-pool-b
-            category: null
             loadAwareRouting:
               profile: balanced
               weights:
@@ -144594,11 +144694,18 @@ components:
               enabled: false
               modelServer: vllm
             priorityClass: null
-            worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
+            preemptibility: preemptible
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
+            nodePools:
+            - my-node-pool-a
+            - my-node-pool-b
+            category: null
+            worker: "{}"
             workers: 4
           combinedSpec:
-            preemptibility: preemptible
             startupPolicy: LeaderCreated
             leader: "{}"
             servingPort:
@@ -144614,10 +144721,6 @@ components:
               exposeExternally: true
               exposedUrl: exposedUrl
             replicas: 2
-            nodePools:
-            - my-node-pool-a
-            - my-node-pool-b
-            category: null
             loadAwareRouting:
               profile: balanced
               weights:
@@ -144627,8 +144730,16 @@ components:
               enabled: false
               modelServer: vllm
             priorityClass: null
-            worker: "{}"
             restartPolicy: RecreateGroupOnPodRestart
+            preemptibility: preemptible
+            rolloutStrategy:
+              maxSurge: 1
+              maxUnavailable: 0
+            nodePools:
+            - my-node-pool-a
+            - my-node-pool-b
+            category: null
+            worker: "{}"
             workers: 4
         pagination:
           offset: 6.027456183070403
@@ -144655,7 +144766,6 @@ components:
           name: my-template-name
           description: description of my template.
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144671,10 +144781,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144684,8 +144790,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     DistributedInferenceTemplateUpdateRequest:
       allOf:
@@ -144699,7 +144813,6 @@ components:
           name: my-template-name
           description: description of my template.
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144715,10 +144828,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144728,8 +144837,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     DistributedInferenceTemplatePatchRequest:
       allOf:
@@ -144747,7 +144864,6 @@ components:
         - spec.image
         - spec.image
         spec:
-          preemptibility: preemptible
           startupPolicy: LeaderCreated
           leader: "{}"
           servingPort:
@@ -144763,10 +144879,6 @@ components:
             exposeExternally: true
             exposedUrl: exposedUrl
           replicas: 2
-          nodePools:
-          - my-node-pool-a
-          - my-node-pool-b
-          category: null
           loadAwareRouting:
             profile: balanced
             weights:
@@ -144776,8 +144888,16 @@ components:
             enabled: false
             modelServer: vllm
           priorityClass: null
-          worker: "{}"
           restartPolicy: RecreateGroupOnPodRestart
+          preemptibility: preemptible
+          rolloutStrategy:
+            maxSurge: 1
+            maxUnavailable: 0
+          nodePools:
+          - my-node-pool-a
+          - my-node-pool-b
+          category: null
+          worker: "{}"
           workers: 4
     UnifiedWorkloadRequest:
       description: parameters for unified workload request workloadType and projectId
@@ -145309,6 +145429,8 @@ components:
             $ref: '#/components/schemas/PriorityClass'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicy'
+          rolloutStrategy:
+            $ref: '#/components/schemas/DistributedInferenceRolloutStrategy'
           servingPort:
             $ref: '#/components/schemas/DistributedInferenceServingPort'
         type: object
@@ -146461,6 +146583,14 @@ components:
       - $ref: '#/components/schemas/DistributedInferenceRestartPolicyOptions'
       nullable: true
       type: object
+    DistributedInferenceRolloutStrategyRules:
+      nullable: true
+      properties:
+        maxUnavailable:
+          $ref: '#/components/schemas/IntegerRules'
+        maxSurge:
+          $ref: '#/components/schemas/IntegerRules'
+      type: object
     DistributedInferenceServingPortAuthorizationTypeOptions:
       nullable: true
       properties:
@@ -146538,6 +146668,8 @@ components:
             $ref: '#/components/schemas/StringRules'
           restartPolicy:
             $ref: '#/components/schemas/DistributedInferenceRestartPolicyRules'
+          rolloutStrategy:
+            $ref: '#/components/schemas/DistributedInferenceRolloutStrategyRules'
           servingPort:
             $ref: '#/components/schemas/DistributedInferenceServingPortRules'
         type: object
@@ -154081,9 +154213,14 @@ components:
             minimum: 0
             nullable: true
             type: integer
+          rolloutStrategy:
+            $ref: '#/components/schemas/DistributedInferenceRolloutStrategy'
         type: object
       example:
         replicas: 2
+        rolloutStrategy:
+          maxSurge: 1
+          maxUnavailable: 0
     catalog_params_orderBy_inner:
       example:
         field: field

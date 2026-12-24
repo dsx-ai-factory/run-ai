@@ -17,6 +17,8 @@ allOf:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/resources/PriorityClass.yaml
     restartPolicy:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/distributed_inferences/DistributedInferenceRestartPolicy.yaml
+    rolloutStrategy:
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/distributed_inferences/DistributedInferenceRolloutStrategy.yaml
     servingPort:
       $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/distributed_inferences/DistributedInferenceServingPort.yaml
   type: object

@@ -10,6 +10,7 @@ Name | Type | Description | Notes
 **Preemptibility** | Pointer to [**NullablePreemptibilityRules**](PreemptibilityRules.md) |  | [optional] 
 **PriorityClass** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **RestartPolicy** | Pointer to [**NullableDistributedInferenceRestartPolicyRules**](DistributedInferenceRestartPolicyRules.md) |  | [optional] 
+**RolloutStrategy** | Pointer to [**NullableDistributedInferenceRolloutStrategyRules**](DistributedInferenceRolloutStrategyRules.md) |  | [optional] 
 **ServingPort** | Pointer to [**NullableDistributedInferenceServingPortRules**](DistributedInferenceServingPortRules.md) |  | [optional] 
 **StartupPolicy** | Pointer to [**NullableDistributedInferenceStartupPolicyFieldRulesStartupPolicy**](DistributedInferenceStartupPolicyFieldRulesStartupPolicy.md) |  | [optional] 
 **Workers** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
@@ -246,6 +247,41 @@ HasRestartPolicy returns a boolean if a field has been set.
 `func (o *DistributedInferenceRulesV2) UnsetRestartPolicy()`
 
 UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
+### GetRolloutStrategy
+
+`func (o *DistributedInferenceRulesV2) GetRolloutStrategy() DistributedInferenceRolloutStrategyRules`
+
+GetRolloutStrategy returns the RolloutStrategy field if non-nil, zero value otherwise.
+
+### GetRolloutStrategyOk
+
+`func (o *DistributedInferenceRulesV2) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategyRules, bool)`
+
+GetRolloutStrategyOk returns a tuple with the RolloutStrategy field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetRolloutStrategy
+
+`func (o *DistributedInferenceRulesV2) SetRolloutStrategy(v DistributedInferenceRolloutStrategyRules)`
+
+SetRolloutStrategy sets RolloutStrategy field to given value.
+
+### HasRolloutStrategy
+
+`func (o *DistributedInferenceRulesV2) HasRolloutStrategy() bool`
+
+HasRolloutStrategy returns a boolean if a field has been set.
+
+### SetRolloutStrategyNil
+
+`func (o *DistributedInferenceRulesV2) SetRolloutStrategyNil(b bool)`
+
+ SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+
+### UnsetRolloutStrategy
+`func (o *DistributedInferenceRulesV2) UnsetRolloutStrategy()`
+
+UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
 ### GetServingPort
 
 `func (o *DistributedInferenceRulesV2) GetServingPort() DistributedInferenceServingPortRules`
