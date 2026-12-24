@@ -11,6 +11,33 @@ import { guidedTourService } from "@/services/guided-tour.service/guided-tour.se
 describe("guided tour store", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
+  it("refreshes project steps on creation only while the first step is active", () => {
+    const store = useGuidedTourStore();
+    const options = vi.fn().mockReturnValue({ hasMultipleNodePools: false, hasCpuQuota: false });
+    const drive = vi.spyOn(store, "drive").mockResolvedValue();
+    try {
+      store.openProjectV3GuidedTour(options);
+      expect(drive).toHaveBeenCalledWith(0);
+      expect(store.steps).toHaveLength(3);
+      store.tourState.activeIndex = 0;
+      options.mockReturnValue({ hasMultipleNodePools: true, hasCpuQuota: true });
+      store.continueProjectTourAfterCreate();
+      expect(store.steps).toHaveLength(4);
+      expect(store.steps.at(-1)?.popover?.description).toContain("CPU allocation");
+      expect(drive).toHaveBeenLastCalledWith(1);
+      store.tourState.activeIndex = 1;
+      store.continueProjectTourAfterCreate();
+      expect(drive).toHaveBeenCalledTimes(2);
+    } finally {
+      store.destroy();
+    }
+    expect(store.isProjectTourActive).toBe(false);
+    expect(store.projectV3TourOptions).toBeNull();
+    store.tourState.activeIndex = 0;
+    store.continueProjectTourAfterCreate();
+    expect(drive).toHaveBeenCalledTimes(2);
+  });
+
   it("drops a step whose element wait finishes after the tour has ended", async () => {
     let release: () => void = () => undefined;
     vi.spyOn(guidedTourService, "handleBeforeShowStep").mockImplementation(

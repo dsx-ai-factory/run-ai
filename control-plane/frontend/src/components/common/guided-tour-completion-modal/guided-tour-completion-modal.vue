@@ -7,16 +7,15 @@
   <runai-base-dialog
     :model-value="open"
     @close="$emit('close')"
-    size="width-sm"
     :hide-x="true"
     class="guided-tour-modal"
+    custom-class="guided-tour-completion-modal"
   >
-    <template #header>Guide completed!</template>
+    <template #header><span class="text-b-h4-alt">Guide Completed!</span></template>
 
     <template #body>
-      You're ready to go!
-      <br />
-      To revisit the guide later on, go to Help - > Guided steps
+      <div>You're ready to go!</div>
+      <div>To revisit the guide later on, go to Help &gt; Guided steps</div>
     </template>
 
     <template #footer>
@@ -49,3 +48,18 @@ export default defineComponent({
   },
 });
 </script>
+
+<style lang="scss">
+.guided-tour-completion-modal {
+  width: 490px;
+
+  .runai-base-dialog-body {
+    font-size: 16px;
+    line-height: 30px;
+  }
+
+  .runai-base-dialog-footer {
+    padding: 16px;
+  }
+}
+</style>

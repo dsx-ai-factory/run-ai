@@ -21,6 +21,22 @@ vi.mock("@/components/common/guided-tour-popup", () => ({
 }));
 
 describe("explore new experience dialog", () => {
+  it.each([
+    ["project-v3", "Project Creation Just Got Better"],
+    ["department-v3", "Department Creation Just Got Better"],
+    ["node-pool", "Node Pool Creation Just Got Better"],
+    ["project", "Explore the New Experience"],
+  ] as const)("shows the %s introduction and starts its tour", async (entityType, title) => {
+    const wrapper = mount(ExploreNewExperienceDialog, {
+      props: { modelValue: true, entityType },
+      global: { plugins: [Quasar] },
+    });
+    expect(wrapper.text()).toContain(title);
+    await wrapper.get(`[aid="explore-dialog-start-btn-${entityType}"]`).trigger("click");
+    expect(wrapper.emitted("start-tour")).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("responds to Skip again when reopened on the same page after starting or leaving", async () => {
     const open = ref(true);
     const Host = defineComponent({

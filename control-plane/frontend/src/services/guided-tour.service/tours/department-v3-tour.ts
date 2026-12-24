@@ -75,7 +75,8 @@ export const getDepartmentV3GuidedTourSteps = (options: IDepartmentV3TourOptions
       popover: {
         description:
           "Continue to configure custom resources, scheduling and access rules, or close to proceed with system defaults.",
-        side: "top",
+        // Above the button it would cover the empty form's only field; the menu flips above once the form fills the page.
+        side: "bottom",
         align: "center",
         offset: [0, 10],
         showProgress: true,

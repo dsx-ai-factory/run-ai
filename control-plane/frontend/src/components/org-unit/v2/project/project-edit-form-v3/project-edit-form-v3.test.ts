@@ -31,6 +31,8 @@ import {
 } from "@/models/org-unit-forms.model";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import { storageUtil } from "@/utils/storage.util";
+import { STORAGE_KEYS } from "@/models/storage.model";
+import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import {
   mockCpuDisabledNodePool,
   mockCpuEnabledNodePool,
@@ -41,7 +43,7 @@ import {
 } from "@/components/org-unit/v2/project/project-edit-form-v3/project-edit-form.mock";
 import ProjectEditFormV3 from "./project-edit-form-v3.vue";
 
-const mockRouteQuery: { stepName?: string } = {};
+const mockRouteQuery: { stepName?: string; startTour?: string } = {};
 let deniedPermissions: [ResourceType, Action][] = [];
 
 vi.mock("@/services/control-plane/rbac/roles.service/roles.service", () => ({
@@ -219,6 +221,7 @@ const savePayload = (wrapper: Wrapper) =>
 describe("ProjectEditFormV3", () => {
   beforeEach(() => {
     delete mockRouteQuery.stepName;
+    delete mockRouteQuery.startTour;
     deniedPermissions = [];
     routeMocks.name = "project-new";
     vi.clearAllMocks();
@@ -302,9 +305,12 @@ describe("ProjectEditFormV3", () => {
       expect(activeStepName(wrapper)).toBe(EStepNames.GpuQuota);
     });
 
-    it("stays on Step 1 when an administrator couldn't be saved", async () => {
+    it("ends the creation tour but stays on Step 1 when an administrator couldn't be saved", async () => {
       administrators.save.mockRejectedValue(new Error("failed"));
       const wrapper = mountForm();
+      const store = useGuidedTourStore();
+      store.isProjectTourActive = true;
+      store.tourState.activeIndex = 0;
       await flushPromises();
 
       wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
@@ -315,6 +321,8 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(activeStepName(wrapper)).toBe(EStepNames.ScopeName);
+      expect(store.destroy).toHaveBeenCalledOnce();
+      expect(store.continueProjectTourAfterCreate).not.toHaveBeenCalled();
     });
 
     it("warns before creating and closing a project with nothing allocated", async () => {
@@ -716,6 +724,114 @@ describe("ProjectEditFormV3", () => {
       await flushPromises();
 
       expect(routeMocks.replace).toHaveBeenCalledWith({ query: { stepName: EStepNames.SchedulingRules } });
+    });
+  });
+
+  describe("guided tour", () => {
+    beforeEach(() => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(undefined);
+    });
+
+    const exploreDialog = (wrapper: Wrapper) => wrapper.findComponent({ name: "ExploreNewExperienceDialog" });
+
+    it("offers the creation tour on a new project until it's seen", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+
+      expect(exploreDialog(wrapper).props()).toMatchObject({ modelValue: true, entityType: "project-v3" });
+
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      const seenWrapper = mountForm();
+      await flushPromises();
+      expect(exploreDialog(seenWrapper).props("modelValue")).toBe(false);
+    });
+
+    it("offers it again from the Help menu and drops the request from the URL", async () => {
+      vi.spyOn(storageUtil, "get").mockReturnValue(true);
+      mockRouteQuery.startTour = "true";
+      const wrapper = mountForm();
+      await flushPromises();
+
+      expect(exploreDialog(wrapper).props("modelValue")).toBe(true);
+      expect(routeMocks.replace).toHaveBeenCalledWith({ query: {} });
+    });
+
+    it("never offers the tour on an existing project", async () => {
+      const editWrapper = await mountExistingAtStep(EStepNames.GpuQuota);
+      expect(exploreDialog(editWrapper).exists()).toBe(false);
+
+      const viewWrapper = await mountExistingAtStep(EStepNames.GpuQuota, { readOnly: true });
+      expect(exploreDialog(viewWrapper).exists()).toBe(false);
+    });
+
+    it("starts the creation tour from the dialog and marks it seen", async () => {
+      const save = vi.spyOn(storageUtil, "save");
+      const wrapper = mountForm();
+      await flushPromises();
+
+      exploreDialog(wrapper).vm.$emit("start-tour");
+
+      expect(save).toHaveBeenCalledWith(STORAGE_KEYS.PROJECT_V3_TOUR_SEEN, true);
+      const [getOptions] = vi.mocked(useGuidedTourStore().openProjectV3GuidedTour).mock.calls[0];
+      expect(getOptions()).toEqual({
+        hasMultipleNodePools: true,
+        hasCpuQuota: true,
+      });
+    });
+
+    it("marks the tour seen when skipped", async () => {
+      const save = vi.spyOn(storageUtil, "save");
+      const wrapper = mountForm();
+      await flushPromises();
+
+      exploreDialog(wrapper).vm.$emit("skip");
+
+      expect(save).toHaveBeenCalledWith(STORAGE_KEYS.PROJECT_V3_TOUR_SEEN, true);
+      expect(useGuidedTourStore().openProjectV3GuidedTour).not.toHaveBeenCalled();
+    });
+
+    it("moves the tour on once the project is created", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      wrapper.findComponent(OrgUnitFormFooter).vm.$emit("submit-and-continue");
+      await flushPromises();
+      const payload = savePayload(wrapper);
+
+      await payload.onSaved?.({ ...mockProject, id: "project-9" });
+      payload.onComplete?.();
+      await flushPromises();
+
+      expect(useGuidedTourStore().continueProjectTourAfterCreate).toHaveBeenCalled();
+    });
+
+    it("skips the pool list until multiple pools are available", async () => {
+      const wrapper = mountForm({ nodePoolsMinimal: [] });
+      await flushPromises();
+      exploreDialog(wrapper).vm.$emit("start-tour");
+      const [options] = vi.mocked(useGuidedTourStore().openProjectV3GuidedTour).mock.calls[0];
+      expect(options().hasMultipleNodePools).toBe(false);
+      await wrapper.setProps({ nodePoolsMinimal: [mockCpuEnabledNodePool, mockCpuDisabledNodePool] });
+      expect(options().hasMultipleNodePools).toBe(true);
+    });
+
+    it("leaves other tours alone when the form closes", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      const store = useGuidedTourStore();
+      store.isDepartmentTourActive = true;
+      wrapper.unmount();
+      expect(store.destroy).not.toHaveBeenCalled();
+    });
+
+    it("ends the tour when the form closes", async () => {
+      const wrapper = mountForm();
+      await flushPromises();
+      const store = useGuidedTourStore();
+      store.isProjectTourActive = true;
+
+      wrapper.unmount();
+
+      expect(store.destroy).toHaveBeenCalled();
     });
   });
 });

@@ -10,3 +10,4 @@ export {
   EDepartmentTourVariant,
   type IDepartmentV3TourOptions,
 } from "./department-v3-tour";
+export { getProjectV3GuidedTourSteps, PROJECT_V3_TOUR_SELECTORS, type IProjectV3TourOptions } from "./project-v3-tour";

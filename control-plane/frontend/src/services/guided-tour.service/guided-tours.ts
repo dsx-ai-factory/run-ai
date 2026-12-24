@@ -8,6 +8,7 @@ import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { guidedTourService } from "./guided-tour.service";
 
 export { getNodePoolGuidedTourSteps, type INodePoolTourOptions } from "./tours";
+export { getProjectV3GuidedTourSteps, PROJECT_V3_TOUR_SELECTORS, type IProjectV3TourOptions } from "./tours";
 export {
   getDepartmentV3GuidedTourSteps,
   DEPARTMENT_V3_TOUR_SELECTORS,
@@ -285,7 +286,7 @@ export const OVERVIEW_GUIDED_TOUR_STEPS: TourStep[] = [
       description:
         "Let's explore the dashboard and help you get the most of it. <br/> <br/> Filter to monitor and investigate by node pool. ",
       side: "right",
-      align: "end",
+      align: "center",
       offset: [20, 20],
       showProgress: true,
     },
