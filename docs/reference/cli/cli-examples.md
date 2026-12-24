@@ -47,7 +47,7 @@ runai workspace submit -p test -i ubuntu
 #### **Setting a Random Name with Specific Prefix (prefix determined by flag)**
 
 ```shell
-runai workspace submit --prefix-name my-prefix-workload-name -p test -i ubuntu 
+runai workspace submit --name-prefix my-prefix-workload-name -p test -i ubuntu 
 ```
 
 ### Labels and Annotations
@@ -97,7 +97,7 @@ runai tensorflow submit --workers=5 --no-master -g 1 -i kubeflow/tf-mnist-with-s
 ### Submitting a Multi-Pod Workload
 
 ```shell
-runai training submit  -i alpine -p test --parallelism 2 --completions 2  -- sleep 100000
+runai training submit  -i alpine -p test --parallelism 2 --runs 2  -- sleep 100000
 ```
 
 ### Submit and Bash
