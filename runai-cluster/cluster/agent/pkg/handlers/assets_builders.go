@@ -10,6 +10,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -419,13 +420,12 @@ func (ah *AssetsHandler) composeSecretData(clusterSecret *corev1.Secret, backend
 			return fmt.Errorf("required password is missing")
 		}
 
-		authStr := fmt.Sprintf("%s:%s", backendSpec.GetUser(), backendSpec.GetPassword())
-		auth := base64.StdEncoding.EncodeToString([]byte(authStr))
+		dockerConfigJson, err := buildDockerConfigJson(backendSpec.GetUrl(), backendSpec.GetUser(), backendSpec.GetPassword())
+		if err != nil {
+			return err
+		}
 
-		json := fmt.Sprintf("{\"auths\": {\"%s\": {\"username\": \"%s\", \"password\": \"%s\", \"auth\": \"%s\"}}}",
-			backendSpec.GetUrl(), backendSpec.GetUser(), backendSpec.GetPassword(), auth)
-
-		clusterSecret.Data[".dockerconfigjson"] = []byte(json)
+		clusterSecret.Data[corev1.DockerConfigJsonKey] = dockerConfigJson
 
 	case assetsApi.ASSETKIND_GENERIC_SECRET:
 		backendSpec := credentialsSpec.GenericSecret.Get()
@@ -455,6 +455,38 @@ func (ah *AssetsHandler) composeSecretData(clusterSecret *corev1.Secret, backend
 	}
 
 	return nil
+}
+
+// dockerRegistryAuth is the credential of a single registry in a .dockerconfigjson document.
+type dockerRegistryAuth struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Auth     string `json:"auth"`
+}
+
+// dockerConfigFile is the document stored under the .dockerconfigjson key of a
+// kubernetes.io/dockerconfigjson secret.
+type dockerConfigFile struct {
+	Auths map[string]dockerRegistryAuth `json:"auths"`
+}
+
+// buildDockerConfigJson returns the .dockerconfigjson document for a single
+// registry. The document is marshaled rather than formatted into a string, so a
+// url, user or password that contains a double quote, a backslash or a control
+// character still yields valid JSON that decodes back to the original values.
+func buildDockerConfigJson(url, user, password string) ([]byte, error) {
+	auth := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%s", user, password)))
+
+	data, err := json.Marshal(dockerConfigFile{
+		Auths: map[string]dockerRegistryAuth{
+			url: {Username: user, Password: password, Auth: auth},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal docker registry config: %w", err)
+	}
+
+	return data, nil
 }
 
 // composeScopeLabel stamps the Run:ai workload with a label indicating the
