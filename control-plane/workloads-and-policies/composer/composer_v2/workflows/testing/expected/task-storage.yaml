@@ -56,6 +56,8 @@ Workflow:
         - mountPath: /mnt/datasets
           name: host-path-datasets
           readOnly: true
+        - mountPath: /runai/tools
+          name: host-path-tools
         - mountPath: /etc/train
           name: config-map-config
         - mountPath: /scratch
@@ -102,6 +104,9 @@ Workflow:
       - hostPath:
           path: /datasets
         name: host-path-datasets
+      - hostPath:
+          path: /opt/tools
+        name: host-path-tools
       - configMap:
           name: train-config
         name: config-map-config

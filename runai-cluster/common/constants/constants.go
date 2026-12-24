@@ -6,6 +6,9 @@
 package constants
 
 const (
+	ArgoWorkflowGroup = "argoproj.io"
+	ArgoWorkflowKind  = "Workflow"
+
 	NodePoolNameLabel        = "runai/node-pool"
 	DefaultNodePoolName      = "default"
 	PodGroupAnnotationForPod = "pod-group-name"

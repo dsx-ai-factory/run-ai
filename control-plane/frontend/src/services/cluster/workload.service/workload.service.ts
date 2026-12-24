@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { HttpErrorResponse } from "@/models/http-response.model";
+import { workloadUtil } from "@/utils/workload.util/workload.util";
+import { workflowService } from "@/services/cluster/workflow.service/workflow.service";
 import type { EWorkloadActionSortField } from "@/models/workload-action.model";
 import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
@@ -18,7 +21,7 @@ import {
 } from "@/swagger-models/workloads-manager-client";
 import { httpService } from "@/services/infra/https.service/http.service";
 
-import type { AxiosResponse } from "axios";
+import { isAxiosError, type AxiosResponse } from "axios";
 import type {
   ElementMetricType,
   WorkloadMetricType,
@@ -274,11 +277,61 @@ async function deleteWorkloadManagerV2(workloadId: string): Promise<void> {
   }
 }
 
-async function stopMultipleWorkloads(workloadIds: Array<string>): Promise<BatchResponse> {
-  return (await workloadServiceApi.workloadsBatchApi.batchWorkloads({ ids: workloadIds, action: "suspend" })).data;
+async function stopMultipleWorkloads(workloads: Workload[]): Promise<Omit<BatchResponse, "id">> {
+  const nativeIds: string[] = [];
+  const regularIds: string[] = [];
+  for (const workload of workloads) {
+    const ids = workloadUtil.isNativeWorkflow(workload) ? nativeIds : regularIds;
+    ids.push(workload.id);
+  }
+
+  if (!nativeIds.length) {
+    return (
+      await workloadServiceApi.workloadsBatchApi.batchWorkloads({
+        ids: regularIds,
+        action: "suspend",
+      })
+    ).data;
+  }
+  if (!regularIds.length) return workflowService.cancelWorkflows(nativeIds);
+  const requests = [
+    { ids: nativeIds, response: workflowService.cancelWorkflows(nativeIds) },
+    {
+      ids: regularIds,
+      response: workloadServiceApi.workloadsBatchApi
+        .batchWorkloads({ ids: regularIds, action: "suspend" })
+        .then((response) => response.data)
+        .catch((error: unknown) => {
+          if (isAxiosError(error)) throw httpService.handleHttpError(error);
+          throw error;
+        }),
+    },
+  ];
+  const results = await Promise.all(
+    requests.map(async ({ ids, response }): Promise<Omit<BatchResponse, "id">> => {
+      try {
+        return await response;
+      } catch (error: unknown) {
+        return {
+          failed: ids.map((id) => ({
+            id,
+            code: error instanceof HttpErrorResponse ? error.statusCode : 500,
+            message: error instanceof Error ? error.message : "Failed to stop workload",
+          })),
+        };
+      }
+    }),
+  );
+  return {
+    succeeded: results.flatMap((result) => result.succeeded ?? []),
+    failed: results.flatMap((result) => result.failed ?? []),
+  };
 }
 
 async function stopWorkloadV2(workload: Workload): Promise<void> {
+  if (workloadUtil.isNativeWorkflow(workload)) {
+    return workflowService.cancelWorkflow(workload.id);
+  }
   try {
     if (workload.sourceApi === SourceApi.WorkloadsV2) {
       await workloadsManagerApi.workloadsV2Api.setWorkloadRunState(workload.id, { value: RunState.Suspend });

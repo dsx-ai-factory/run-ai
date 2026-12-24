@@ -282,6 +282,10 @@ export default defineComponent({
         return `A workload whose project no longer exists cannot be activated.`;
       }
 
+      if (workloadUtil.isNativeWorkflow(this.workload)) {
+        return "Workflows cannot be resumed after cancellation.";
+      }
+
       if (!this.workload.actionsSupport?.suspend) {
         return EWorkloadErrorMessage.RunActionNotAuthorized;
       }
@@ -301,15 +305,19 @@ export default defineComponent({
         return EClusterErrorMessage.NotConnected;
       }
 
-      if (!this.isSelectedWorkloadProjectExists) {
+      if (!this.isMultipleWorkloadsSelected && !this.isSelectedWorkloadProjectExists) {
         return `A workload whose project no longer exists cannot be stopped.`;
       }
 
-      if (!this.workload.actionsSupport?.suspend) {
+      if (!this.canCreateWorkload || !this.workload.actionsSupport?.suspend) {
         return EWorkloadErrorMessage.StopActionNotAuthorized;
       }
 
-      if (this.isInferenceWorkload || this.isDistributedInferenceWorkload || this.isSubmittedByWorkloadV2) {
+      if (
+        this.isInferenceWorkload ||
+        this.isDistributedInferenceWorkload ||
+        (this.isSubmittedByWorkloadV2 && !workloadUtil.isNativeWorkflow(this.workload))
+      ) {
         return EWorkloadErrorMessage.ActionNotSupported;
       }
 
@@ -532,7 +540,7 @@ export default defineComponent({
     selectedStoppableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          this.isWorkloadStoppable(workload) &&
+          workloadUtil.isWorkloadStoppable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -540,25 +548,13 @@ export default defineComponent({
     selectedRunnableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          workload.phase === Phase.Stopped &&
+          workloadUtil.isWorkloadResumable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
     },
   },
   methods: {
-    isWorkloadStoppable(workload: Workload): boolean {
-      const nonStoppablePhases: Phase[] = [
-        Phase.Creating,
-        Phase.Stopping,
-        Phase.Deleting,
-        Phase.Stopped,
-        Phase.Failed,
-        Phase.Completed,
-        Phase.Terminating,
-      ];
-      return !nonStoppablePhases.includes(workload?.phase);
-    },
     isWorkloadSupportSuspend(workload: Workload): boolean {
       return !!workload.actionsSupport?.suspend;
     },
