@@ -24,7 +24,7 @@ var dummyWorkloadMetricType = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkloadMetricType : Specify which metric data to request.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period. - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later. - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.  All values are in tokens, except the request count.
+// WorkloadMetricType : Specify which metric data to request.  `VLLM_REQUEST_SUCCESS_RATE` and `VLLM_REQUEST_FAILURE_RATE` are the percent of finished vLLM requests by finish reason. The success rate counts `stop` and `length`. The failure rate counts both `error` and `abort`. Both require cluster version 3.0 or later.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period. - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later. - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.  All values are in tokens, except the request count.
 type WorkloadMetricType string
 
 // List of WorkloadMetricType
@@ -55,6 +55,7 @@ const (
 	WORKLOADMETRICTYPE_VLLM_NUM_REQUESTS_WAITING                      WorkloadMetricType = "VLLM_NUM_REQUESTS_WAITING"
 	WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS                           WorkloadMetricType = "VLLM_REQUEST_SUCCESS"
 	WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE                      WorkloadMetricType = "VLLM_REQUEST_SUCCESS_RATE"
+	WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE                      WorkloadMetricType = "VLLM_REQUEST_FAILURE_RATE"
 	WORKLOADMETRICTYPE_VLLM_KV_CACHE_USAGE_PERC                       WorkloadMetricType = "VLLM_KV_CACHE_USAGE_PERC"
 	WORKLOADMETRICTYPE_VLLM_PROMPT_TOKENS_PER_SECOND                  WorkloadMetricType = "VLLM_PROMPT_TOKENS_PER_SECOND"
 	WORKLOADMETRICTYPE_VLLM_GENERATION_TOKENS_PER_SECOND              WorkloadMetricType = "VLLM_GENERATION_TOKENS_PER_SECOND"
@@ -105,6 +106,7 @@ var AllowedWorkloadMetricTypeEnumValues = []WorkloadMetricType{
 	"VLLM_NUM_REQUESTS_WAITING",
 	"VLLM_REQUEST_SUCCESS",
 	"VLLM_REQUEST_SUCCESS_RATE",
+	"VLLM_REQUEST_FAILURE_RATE",
 	"VLLM_KV_CACHE_USAGE_PERC",
 	"VLLM_PROMPT_TOKENS_PER_SECOND",
 	"VLLM_GENERATION_TOKENS_PER_SECOND",
@@ -155,6 +157,7 @@ var validWorkloadMetricTypeEnumValues = map[WorkloadMetricType]struct{}{
 	"VLLM_NUM_REQUESTS_WAITING":                      {},
 	"VLLM_REQUEST_SUCCESS":                           {},
 	"VLLM_REQUEST_SUCCESS_RATE":                      {},
+	"VLLM_REQUEST_FAILURE_RATE":                      {},
 	"VLLM_KV_CACHE_USAGE_PERC":                       {},
 	"VLLM_PROMPT_TOKENS_PER_SECOND":                  {},
 	"VLLM_GENERATION_TOKENS_PER_SECOND":              {},

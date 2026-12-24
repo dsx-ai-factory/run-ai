@@ -2458,6 +2458,7 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMNumRequestsRunning}).GetName():                getDefaultMetricMockResult(4, 1711958503653, 4),
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMNumRequestsWaiting}).GetName():                getDefaultMetricMockResult(2, 1711958503653, 4),
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMRequestSuccessRate}).GetName():                getDefaultMetricMockResult(95, 1711958503653, 4),
+				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMRequestFailureRate}).GetName():                getDefaultMetricMockResult(5, 1711958503653, 4),
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMKVCacheUsagePerc}).GetName():                  getDefaultMetricMockResult(60, 1711958503653, 4),
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMTimeToFirstTokenSecondsBucket}).GetName():     getBucketMetricMock(1712058503000, [][2]string{{"0.1", "2"}, {"+Inf", "8"}}),
 				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMRequestQueueTimeSecondsPercentile}).GetName(): getPercentileMetricMock(1712158503000, [][2]string{{"50", "0.03"}, {"95", "0.10"}, {"99", "0.15"}}),
@@ -2680,6 +2681,7 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 				api.PODMETRICTYPE_VLLM_NUM_REQUESTS_RUNNING,
 				api.PODMETRICTYPE_VLLM_NUM_REQUESTS_WAITING,
 				api.PODMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE,
+				api.PODMETRICTYPE_VLLM_REQUEST_FAILURE_RATE,
 				api.PODMETRICTYPE_VLLM_KV_CACHE_USAGE_PERC,
 				api.PODMETRICTYPE_VLLM_TIME_TO_FIRST_TOKEN_SECONDS,
 				api.PODMETRICTYPE_VLLM_REQUEST_QUEUE_TIME_SECONDS_PERCENTILES,
@@ -2691,9 +2693,11 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 
 			metricsResp, ok := resp.Body.(api.MetricsCompositeResponse)
 			Expect(ok).To(BeTrue())
-			Expect(metricsResp.Measurements).To(HaveLen(4))
+			Expect(metricsResp.Measurements).To(HaveLen(5))
 			Expect((*metricsResp.Measurements[0].Values)[0].Value).To(Equal("4"))
 			Expect((*metricsResp.Measurements[2].Values)[0].Value).To(Equal("95"))
+			Expect(metricsResp.Measurements[3].Type).To(Equal(string(api.PODMETRICTYPE_VLLM_REQUEST_FAILURE_RATE)))
+			Expect((*metricsResp.Measurements[3].Values)[0].Value).To(Equal("5"))
 			Expect(metricsResp.Histogram).NotTo(BeNil())
 			Expect(*metricsResp.Histogram).To(HaveLen(2))
 			Expect((*metricsResp.Histogram)[0].Values[0].Data["+Inf"]).To(Equal("8"))
@@ -3298,6 +3302,42 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 			Expect(response.Data[0]).To(ContainElement("VLLM_REQUEST_QUEUE_TIME_SECONDS_PERCENTILES[p50]"))
 			Expect(response.Data[0]).To(ContainElement("VLLM_REQUEST_QUEUE_TIME_SECONDS_PERCENTILES[p95]"))
 			Expect(response.Data[0]).To(ContainElement("VLLM_REQUEST_QUEUE_TIME_SECONDS_PERCENTILES[p99]"))
+		})
+
+		It("Get workload and pod request failure rate csv (vLLM)", func() {
+			metrics_client.AddResponsesForMockMetricsServer(map[string]openapi.GetMetrics200Response{
+				(runaimetrics.RunaiVLLMPerWorkloadMetric{Name: runaimetrics.VLLMRequestSuccessRate}).GetName(): getDefaultMetricMockResult(90, baseTimestampUnix, 3),
+				(runaimetrics.RunaiVLLMPerWorkloadMetric{Name: runaimetrics.VLLMRequestFailureRate}).GetName(): getDefaultMetricMockResult(7, baseTimestampUnix, 3),
+				(runaimetrics.RunaiVLLMPerPodMetric{Name: runaimetrics.VLLMRequestFailureRate}).GetName():      getDefaultMetricMockResult(3, baseTimestampUnix, 3),
+			})
+
+			resp, err := workloadsService.GetWorkloadMetrics(ctx, testing.TestUuid1,
+				[]api.WorkloadMetricType{api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE, api.WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE},
+				time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			response, ok := resp.Body.(runaihttp.CsvFile)
+			Expect(ok).To(BeTrue())
+			Expect(response.Data).To(Equal([][]string{
+				{"Timestamp", "VLLM_REQUEST_SUCCESS_RATE", "VLLM_REQUEST_FAILURE_RATE"},
+				{stringTimestamp(baseTimestampUnix), "90", "7"},
+				{stringTimestamp(baseTimestampUnix + 1000), "91", "8"},
+				{stringTimestamp(baseTimestampUnix + 2000), "92", "9"},
+			}))
+
+			resp, err = podsService.GetWorkloadPodMetrics(ctx, testing.TestUuid1, testing.TestUuid4,
+				[]api.PodMetricType{api.PODMETRICTYPE_VLLM_REQUEST_FAILURE_RATE},
+				time.Now(), time.Now().Add(-5*time.Minute), 10)
+			Expect(err).To(BeNil())
+			Expect(resp.Code).To(Equal(http.StatusOK))
+			response, ok = resp.Body.(runaihttp.CsvFile)
+			Expect(ok).To(BeTrue())
+			Expect(response.Data).To(Equal([][]string{
+				{"Timestamp", "VLLM_REQUEST_FAILURE_RATE"},
+				{stringTimestamp(baseTimestampUnix), "3"},
+				{stringTimestamp(baseTimestampUnix + 1000), "4"},
+				{stringTimestamp(baseTimestampUnix + 2000), "5"},
+			}))
 		})
 
 		It("Get workload token usage metrics csv (vLLM)", func() {

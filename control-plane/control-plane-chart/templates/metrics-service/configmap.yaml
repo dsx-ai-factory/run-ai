@@ -689,6 +689,14 @@ data:
         cross_version_query: runai_vllm_request_success_rate_per_workload{FILTERS}
         queries:
             3.0.0: runai_vllm_request_success_rate_per_workload{FILTERS}
+      runai_vllm_request_failure_rate_per_pod:
+        cross_version_query: runai_vllm_request_failure_rate_per_pod{FILTERS}
+        queries:
+            3.0.0: runai_vllm_request_failure_rate_per_pod{FILTERS}
+      runai_vllm_request_failure_rate_per_workload:
+        cross_version_query: runai_vllm_request_failure_rate_per_workload{FILTERS}
+        queries:
+            3.0.0: runai_vllm_request_failure_rate_per_workload{FILTERS}
       runai_vllm_kv_cache_usage_perc_per_pod:
         cross_version_query: runai_vllm_kv_cache_usage_perc_per_pod{FILTERS}
         queries:

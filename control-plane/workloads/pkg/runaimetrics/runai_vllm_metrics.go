@@ -19,6 +19,7 @@ const (
 	VLLMNumRequestsWaiting                  VLLMMetricName = "num_requests_waiting"
 	VLLMRequestSuccess                      VLLMMetricName = "request_success_per_second"
 	VLLMRequestSuccessRate                  VLLMMetricName = "request_success_rate"
+	VLLMRequestFailureRate                  VLLMMetricName = "request_failure_rate"
 	VLLMKVCacheUsagePerc                    VLLMMetricName = "kv_cache_usage_perc"
 	VLLMPromptTokensPerSecond               VLLMMetricName = "prompt_tokens_per_second"
 	VLLMGenerationTokensPerSecond           VLLMMetricName = "generation_tokens_per_second"
