@@ -165,73 +165,50 @@ func (r *registry) SetSecretConfigFile(path string) error {
 	return fmt.Errorf("error while reading config file: %e", err)
 }
 
-// Method to register a config in the registry
+type configLoader interface {
+	Load(item *registryItem, unmarshalTarget any) error
+}
+
 func (r *registry) Register(c Configer) error {
+	return r.register(c, false)
+}
+
+func (r *registry) RegisterRoot(c Configer) error {
+	return r.register(c, true)
+}
+
+func (r *registry) register(c Configer, root bool) error {
 	c.SetDefaults()
-	err := r.v.Unmarshal(c)
-	if err != nil {
+	item := NewRegistryItem(c, root)
+
+	// Only Viper needs the root wrapper. Tag walkers and overrides use the original struct.
+	var target any = c
+	if root {
+		wrapped, err := wrapStructWithRootName(c, item.name)
+		if err != nil {
+			return errors.Wrap(err, "failed to register struct as root")
+		}
+		target = wrapped
+	}
+
+	loaders := []configLoader{
+		regularLoader{v: r.v},
+		secretLoader{v: r.secretV, walker: r.secretTagsWalker},
+		overridesLoader{registry: r},
+		buildFlagLoader{walker: r.buildFlagTagsWalker},
+	}
+	for _, loader := range loaders {
+		if err := loader.Load(item, target); err != nil {
+			return err
+		}
+	}
+	if err := item.validate(); err != nil {
 		return err
 	}
 
-	if err = r.secretTagsWalker.Walk(c); err != nil {
-		return err
-	}
-	err = r.secretV.Unmarshal(c)
-	if err != nil {
-		return err
-	}
-
-	item := NewRegistryItem(c, false)
-
-	r.restoreOverrides(item)
-
-	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
-		return err
-	}
-	if err = item.validate(); err != nil {
-		return err
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.items[item.rType] = item
-	return nil
-}
-
-// Method to register a config in the registry but with the struct name as part of the path
-func (r *registry) RegisterRoot(c Configer) error {
-	rItem := NewRegistryItem(c, true)
-	c.SetDefaults()
-
-	cWithRoot, err := wrapStructWithRootName(c, rItem.name)
-	if err != nil {
-		return errors.Wrap(err, "failed to register struct as root")
-	}
-
-	err = r.v.Unmarshal(cWithRoot)
-	if err != nil {
-		return err
-	}
-
-	if err = r.secretTagsWalker.Walk(c); err != nil {
-		return err
-	}
-	err = r.secretV.Unmarshal(cWithRoot)
-	if err != nil {
-		return err
-	}
-
-	r.restoreOverrides(rItem)
-
-	if err = r.buildFlagTagsWalker.Walk(c); err != nil {
-		return err
-	}
-	if err = rItem.validate(); err != nil {
-		return err
-	}
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.items[rItem.rType] = rItem
 	return nil
 }
 
@@ -414,24 +391,7 @@ func (r *registry) reloadItem(field reflect.Type) {
 		return
 	}
 
-	if item.registeredRoot {
-		_ = r.RegisterRoot(reflect.New(item.rType).Interface().(Configer))
-		return
-	}
-
-	_ = r.Register(reflect.New(item.rType).Interface().(Configer))
-}
-
-func (r *registry) restoreOverrides(item *registryItem) {
-	r.mu.RLock()
-	existing, ok := r.items[item.rType]
-	r.mu.RUnlock()
-	if !ok || existing.overrides == nil {
-		return
-	}
-
-	item.overrides = existing.overrides
-	mergeOverridesRecursive(item.item, item.overrides)
+	_ = r.register(reflect.New(item.rType).Interface().(Configer), item.registeredRoot)
 }
 
 func mergeOverridesRecursive(dst, src any) {
