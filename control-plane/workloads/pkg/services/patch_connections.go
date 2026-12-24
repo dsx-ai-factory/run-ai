@@ -128,22 +128,11 @@ func matchConnectionsByNetworkStatus(ctx context.Context, envs []api.Environment
 }
 
 func matchUrlsNoPreprocessingDone(ctx context.Context, connInfo ConnectionsInfo, urlsInfo UrlsInfo, netInfo NetworkStatusInfo) (PatchingMethod, error) {
-	////////////////////////////////////////////////////////////////////////////////////////////
-	// NOTE!!!!
-	//
-	// currently, the situation is that workload controller does not report urls for distributed
-	// workloads. to my understanding, the builder of distributed does not even put the related
-	// annotations. so up till now, distributed were not patched with urls at all. until this whole
-	// thing is fixed, we either do the patching by nicknames (if we have them), otherwise - we better
-	// handle distributed with the "old" method, so there is no change of behavior. once distributed
-	// are taken care of in workload-controller, we'll be able to figure out what information we receive,
-	// and adopt this function to parse them correctly.
-	//
-	// another point to consider: if workload has two replicas (master + worker), it has two different
-	// containers. meaning: they both can have the same target port. this complicates matching by
-	// port number. we might prefer to match by nicknames only for distributed.
-	////////////////////////////////////////////////////////////////////////////////////////////
-	if len(connInfo.envs) > 1 {
+	// Distributed workloads can reuse target ports across replicas. Keep the same
+	// positional URL assignment when distributed inference omits the worker environment.
+	leaderOnly := len(connInfo.envs) == 1 && connInfo.envs[0].ReplicaType != nil &&
+		*connInfo.envs[0].ReplicaType == api.REPLICATYPE_LEADER && len(connInfo.perTypeConn[TypeServingPort]) > 0
+	if len(connInfo.envs) > 1 || leaderOnly {
 		return matchConnectionsNoNetworkStatus(ctx, connInfo.envs, urlsInfo.urls)
 	}
 
