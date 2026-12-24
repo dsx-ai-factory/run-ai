@@ -574,7 +574,7 @@ func (ac *SetEnforcement) Exec(fieldName string, rule *ResolvedRule, _ []any, v 
 			continue
 		}
 
-		gojsonq.CleanMap(srcValue)
+		dropNils(srcValue)
 
 		// The gojq set expression emits plain float64/int for numbers, whereas
 		// the target spec was loaded with decoder.UseNumber() and holds
@@ -612,7 +612,7 @@ func (ac *SetEnforcement) Exec(fieldName string, rule *ResolvedRule, _ []any, v 
 			}
 		}
 
-		options := newSetMergeOptions(ac.overwrite, formatter.ArrayKey)
+		options := newSetMergeOptions(ac.overwrite, formatter.ArrayKey, formatter.ReplaceValue)
 		if err := conjungo.Merge(&v, srcValue, options); err != nil {
 			return policyApi.NewError(http.StatusInternalServerError,
 				fmt.Sprintf("failed to merge set value for field %s: %v", fieldName, err))

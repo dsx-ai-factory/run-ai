@@ -28,21 +28,108 @@ type arrayKeyCtx struct {
 }
 
 // newSetMergeOptions builds the conjungo options used by the set enforcement:
-// array merging by key and the overwrite flag. When ak is nil the standard
-// conjungo slice behavior is used.
-func newSetMergeOptions(overwrite bool, ak *RuntimeArrayKey) *conjungo.Options {
+// array merging by key and the overwrite flag. When ak is nil and replaceValue
+// is set, a set value replaces lists and an empty map clears its field;
+// otherwise the standard conjungo slice behavior (append) is used.
+func newSetMergeOptions(overwrite bool, ak *RuntimeArrayKey, replaceValue bool) *conjungo.Options {
 	options := conjungo.NewOptions()
 	options.Overwrite = overwrite
 
-	if ak != nil {
+	switch {
+	case ak != nil:
 		options.SetKindMergeFunc(reflect.Slice, arrayMergeByKey)
 		options.Context = context.WithValue(context.Background(), arrayKey, arrayKeyCtx{
 			Arg:       ak.Arg,
 			SpecField: ak.SpecField,
 		})
+	case replaceValue:
+		options.SetKindMergeFunc(reflect.Slice, replaceSlice)
+		options.SetKindMergeFunc(reflect.Map, mergeMapReplacingEmpty)
 	}
 
 	return options
+}
+
+// replaceSlice treats a list as a single value: set replaces it, default keeps
+// the existing one.
+func replaceSlice(target, src reflect.Value, o *conjungo.Options) (reflect.Value, error) {
+	if o.Overwrite {
+		return src, nil
+	}
+	return target, nil
+}
+
+// mergeMapReplacingEmpty merges maps key by key, like conjungo's own map merge,
+// except that an empty src map is an explicit value: set replaces the target
+// with it. conjungo would merge zero keys and leave the target unchanged.
+func mergeMapReplacingEmpty(target, src reflect.Value, o *conjungo.Options) (reflect.Value, error) {
+	if src.Len() == 0 {
+		if o.Overwrite {
+			return src, nil
+		}
+		return target, nil
+	}
+
+	for _, k := range src.MapKeys() {
+		srcVal := src.MapIndex(k)
+		targetVal := target.MapIndex(k)
+		if !targetVal.IsValid() {
+			target.SetMapIndex(k, srcVal)
+			continue
+		}
+		merged := reflect.New(target.Type().Elem())
+		merged.Elem().Set(targetVal)
+		if err := conjungo.Merge(merged, srcVal, o); err != nil {
+			return reflect.Value{}, fmt.Errorf("key '%v': %w", k, err)
+		}
+		target.SetMapIndex(k, merged.Elem())
+	}
+	return target, nil
+}
+
+// dropNils removes nil values from a set expression's output, along with maps
+// and list elements left empty by that removal: an argument the rule did not
+// give must not reach the workload as null. Maps and lists that were already
+// empty are kept, since an explicit empty value replaces the workload's value.
+func dropNils(m map[string]any) {
+	for key, value := range m {
+		switch v := value.(type) {
+		case nil:
+			delete(m, key)
+		case map[string]any:
+			if len(v) == 0 {
+				continue
+			}
+			dropNils(v)
+			if len(v) == 0 {
+				delete(m, key)
+			}
+		case []any:
+			if len(v) == 0 {
+				continue
+			}
+			cleaned := make([]any, 0, len(v))
+			for _, elem := range v {
+				switch e := elem.(type) {
+				case nil:
+					continue
+				case map[string]any:
+					if len(e) > 0 {
+						dropNils(e)
+						if len(e) == 0 {
+							continue
+						}
+					}
+				}
+				cleaned = append(cleaned, elem)
+			}
+			if len(cleaned) == 0 {
+				delete(m, key)
+			} else {
+				m[key] = cleaned
+			}
+		}
+	}
 }
 
 // arrayMergeByKey is a conjungo slice merge function that merges two arrays

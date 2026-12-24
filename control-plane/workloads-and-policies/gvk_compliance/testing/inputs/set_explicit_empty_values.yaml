@@ -1,0 +1,85 @@
+policy:
+  id: test-policy
+  effectiveRules:
+    # An explicit empty value is a value: set must replace what the workload
+    # submitted with it, not drop the rule.
+    - field: command
+      specSelector: allContainers
+      enforcements:
+        - set:
+            value: []                  # ["start"] -> []
+    - field: workingDir
+      specSelector: allContainers
+      enforcements:
+        - set:
+            value: ""                  # "/app" -> ""
+    - field: annotations
+      specSelector: self
+      enforcements:
+        - set:
+            value: {}                  # {team: a} -> {}
+
+    # Control: a non-empty list replaces the submitted list.
+    - field: args
+      specSelector: allContainers
+      enforcements:
+        - set:
+            value: ["--b"]             # ["--a"] -> ["--b"]
+
+    # default with an explicit empty value fills a missing field and leaves a
+    # present one alone.
+    - field: missingList
+      specSelector: self
+      enforcements:
+        - default:
+            value: []                  # absent -> []
+    - field: presentList
+      specSelector: self
+      enforcements:
+        - default:
+            value: []                  # ["keep-me"] stays
+
+  breakdown:
+    fields:
+      command:
+        - specSelectors: [allContainers]
+          specRef: command
+          formatter: { builtin: KeyValue }
+      workingDir:
+        - specSelectors: [allContainers]
+          specRef: workingDir
+          formatter: { builtin: KeyValue }
+      args:
+        - specSelectors: [allContainers]
+          specRef: args
+          formatter: { builtin: KeyValue }
+      annotations:
+        - specSelectors: [self]
+          specRef: metadata.annotations
+          formatter: { builtin: KeyValue }
+      missingList:
+        - specSelectors: [self]
+          specRef: missingList
+          formatter: { builtin: KeyValue }
+      presentList:
+        - specSelectors: [self]
+          specRef: presentList
+          formatter: { builtin: KeyValue }
+    specSelectors:
+      self:
+        query: "."
+      allContainers:
+        query: "(.containers // [])[]"
+
+workload:
+  apiVersion: test/v1
+  kind: Synthetic
+  metadata:
+    annotations:
+      team: a
+  presentList: ["keep-me"]
+  containers:
+    - name: worker
+      command: ["start"]
+      args: ["--a"]
+      workingDir: /app

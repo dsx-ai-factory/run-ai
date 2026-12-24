@@ -1,0 +1,57 @@
+policy:
+  effectiveRules:
+  - enforcements:
+    - set:
+        value: []
+    field: command
+    sourceOfRule: null
+    specSelector: allContainers
+  - enforcements:
+    - set:
+        value: ""
+    field: workingDir
+    sourceOfRule: null
+    specSelector: allContainers
+  - enforcements:
+    - set:
+        value: {}
+    field: annotations
+    sourceOfRule: null
+    specSelector: self
+  - enforcements:
+    - set:
+        value:
+        - --b
+    field: args
+    sourceOfRule: null
+    specSelector: allContainers
+  - enforcements:
+    - default:
+        value: []
+    field: missingList
+    sourceOfRule: null
+    specSelector: self
+  - enforcements:
+    - default:
+        value: []
+    field: presentList
+    sourceOfRule: null
+    specSelector: self
+  workloadType:
+    group: test
+    kind: Synthetic
+    version: v1
+workload:
+  apiVersion: test/v1
+  containers:
+  - args:
+    - --b
+    command: []
+    name: worker
+    workingDir: ""
+  kind: Synthetic
+  metadata:
+    annotations: {}
+  missingList: []
+  presentList:
+  - keep-me

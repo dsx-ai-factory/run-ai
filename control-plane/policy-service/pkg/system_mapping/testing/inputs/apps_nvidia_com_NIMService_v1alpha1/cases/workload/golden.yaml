@@ -30,6 +30,7 @@ spec:
   inferencePlatform: standalone
   labels:
     pod.app: test
+  livenessProbe: {}
   metrics:
     enabled: true
     serviceMonitor:
@@ -48,11 +49,13 @@ spec:
       tensor: 4
   nodeSelector:
     test: somevalue
+  podAffinity: {}
   proxy:
     certConfigMap: proxy-certs
     httpProxy: http://proxy.example.com:3128
     httpsProxy: http://proxy.example.com:3128
     noProxy: localhost,.cluster.local
+  readinessProbe: {}
   replicas: 1
   runtimeClassName: gvisor
   scale:
@@ -63,6 +66,7 @@ spec:
       maxReplicas: 5
       minReplicas: 1
   schedulerName: default-scheduler
+  startupProbe: {}
   storage:
     hostPath: /data/nim-cache
     nimCache:
