@@ -14,6 +14,7 @@ Name | Type | Description | Notes
 **ConcurrencyHardLimit** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 **ScaleToZeroRetentionSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 **ScaleDownDelaySeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
+**ScaleWindowSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 **InitializationTimeoutSeconds** | Pointer to [**NullableIntegerRules**](IntegerRules.md) |  | [optional] 
 
 ## Methods
@@ -385,6 +386,41 @@ HasScaleDownDelaySeconds returns a boolean if a field has been set.
 `func (o *AutoScalingRules) UnsetScaleDownDelaySeconds()`
 
 UnsetScaleDownDelaySeconds ensures that no value is present for ScaleDownDelaySeconds, not even an explicit nil
+### GetScaleWindowSeconds
+
+`func (o *AutoScalingRules) GetScaleWindowSeconds() IntegerRules`
+
+GetScaleWindowSeconds returns the ScaleWindowSeconds field if non-nil, zero value otherwise.
+
+### GetScaleWindowSecondsOk
+
+`func (o *AutoScalingRules) GetScaleWindowSecondsOk() (*IntegerRules, bool)`
+
+GetScaleWindowSecondsOk returns a tuple with the ScaleWindowSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetScaleWindowSeconds
+
+`func (o *AutoScalingRules) SetScaleWindowSeconds(v IntegerRules)`
+
+SetScaleWindowSeconds sets ScaleWindowSeconds field to given value.
+
+### HasScaleWindowSeconds
+
+`func (o *AutoScalingRules) HasScaleWindowSeconds() bool`
+
+HasScaleWindowSeconds returns a boolean if a field has been set.
+
+### SetScaleWindowSecondsNil
+
+`func (o *AutoScalingRules) SetScaleWindowSecondsNil(b bool)`
+
+ SetScaleWindowSecondsNil sets the value for ScaleWindowSeconds to be an explicit nil
+
+### UnsetScaleWindowSeconds
+`func (o *AutoScalingRules) UnsetScaleWindowSeconds()`
+
+UnsetScaleWindowSeconds ensures that no value is present for ScaleWindowSeconds, not even an explicit nil
 ### GetInitializationTimeoutSeconds
 
 `func (o *AutoScalingRules) GetInitializationTimeoutSeconds() IntegerRules`

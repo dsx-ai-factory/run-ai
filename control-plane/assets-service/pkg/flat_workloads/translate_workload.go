@@ -761,6 +761,10 @@ func handleAutoScaling(autoScaling *api.SpecificRunAutoScalingAutoScaling, destM
 		as.InitializationTimeoutSeconds = *workloadsService.NewNullableInt32(autoScaling.InitializationTimeoutSeconds)
 	}
 
+	if autoScaling.ScaleWindowSeconds != nil {
+		as.ScaleWindowSeconds = *workloadsService.NewNullableInt32(autoScaling.ScaleWindowSeconds)
+	}
+
 	destMap[workloadAutoScalingField] = as
 }
 

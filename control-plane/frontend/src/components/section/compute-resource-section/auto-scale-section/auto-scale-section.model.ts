@@ -14,6 +14,8 @@ export interface IAutoScaleData {
   thresholdMetric: string | undefined;
   thresholdValue: number | undefined;
   scaleToZeroRetentionSeconds: number | undefined;
+  // No control edits this; it is kept so saving the form does not drop a window set through the API.
+  scaleWindowSeconds?: number;
 }
 
 export const MIN_REPLICAS_FOR_LATENCY_METRIC = 1;

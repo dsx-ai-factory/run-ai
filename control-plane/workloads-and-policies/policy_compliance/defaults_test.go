@@ -7,6 +7,7 @@ package policy_compliance
 
 import (
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	"github.com/ghodss/yaml"
 	. "github.com/onsi/ginkgo/v2"
@@ -129,6 +130,50 @@ var _ = Describe("defaults patching validations", func() {
 			expectedYaml := testutils.LoadExpectedFile("defaults_dist_w1", actualYaml, ".")
 
 			assert.Equal(GinkgoT(), string(expectedYaml), string(actualYaml))
+		})
+	})
+
+	Context("defaults apply to inference autoscaling.scaleWindowSeconds", func() {
+		policyYaml := []byte("defaults:\n  autoscaling:\n    scaleWindowSeconds: 300\nrules:\n  autoscaling:\n    scaleWindowSeconds:\n      min: 60\n      max: 600\n")
+
+		applyAndValidate := func(workloadYaml string) (map[string]interface{}, ComplianceErrors) {
+			policy := make(map[string]interface{})
+			Expect(yaml.Unmarshal(policyYaml, &policy)).To(Succeed())
+			workload := make(map[string]interface{})
+			Expect(yaml.Unmarshal([]byte(workloadYaml), &workload)).To(Succeed())
+
+			// ApplyDefaults merges the workload into the defaults map, so it gets its own copy.
+			merged := make(map[string]interface{})
+			Expect(yaml.Unmarshal(policyYaml, &merged)).To(Succeed())
+			defaults := convutils.MapMe(merged["defaults"])
+			Expect(ApplyDefaults(workload, defaults, PrepareDefaultsForMutation(defaults))).To(BeNil())
+
+			rules := convutils.MapMe(policy["rules"])
+			order, err := NewDefaultsFromOrder(rules)
+			Expect(err).To(BeNil())
+			fieldsWithCanEdit := make([]string, 0)
+			var complianceErrors ComplianceErrors
+			ValidateCompliance("", rules, convutils.MapMe(policy["defaults"]), defaults, order, &fieldsWithCanEdit, &ValidateComplianceOptions{}, &complianceErrors)
+			return defaults, complianceErrors
+		}
+
+		It("sets the policy default when the workload omits it", func() {
+			merged, complianceErrors := applyAndValidate("image: my-llm\nautoscaling:\n  minReplicas: 1\n")
+			Expect(complianceErrors).To(BeEmpty())
+			autoscaling := convutils.MapMe(merged["autoscaling"])
+			Expect(autoscaling).To(HaveKeyWithValue("scaleWindowSeconds", BeNumerically("==", 300)))
+			Expect(autoscaling).To(HaveKeyWithValue("minReplicas", BeNumerically("==", 1)))
+		})
+
+		It("keeps the workload value over the policy default", func() {
+			merged, complianceErrors := applyAndValidate("image: my-llm\nautoscaling:\n  scaleWindowSeconds: 120\n")
+			Expect(complianceErrors).To(BeEmpty())
+			Expect(convutils.MapMe(merged["autoscaling"])).To(HaveKeyWithValue("scaleWindowSeconds", BeNumerically("==", 120)))
+		})
+
+		It("still checks the workload value against the policy range", func() {
+			_, complianceErrors := applyAndValidate("image: my-llm\nautoscaling:\n  scaleWindowSeconds: 900\n")
+			Expect(complianceErrors).To(HaveLen(1))
 		})
 	})
 

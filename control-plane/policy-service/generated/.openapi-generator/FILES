@@ -393,6 +393,7 @@ pkg/api/model_s3s_defaults.go
 pkg/api/model_s3s_rules.go
 pkg/api/model_scale_down_delay_field.go
 pkg/api/model_scale_to_zero_retention_field.go
+pkg/api/model_scale_window_field.go
 pkg/api/model_scope_type.go
 pkg/api/model_seccomp_profile_type.go
 pkg/api/model_seccomp_profile_type_options.go

@@ -390,6 +390,7 @@ docs/S3sDefaults.md
 docs/S3sRules.md
 docs/ScaleDownDelayField.md
 docs/ScaleToZeroRetentionField.md
+docs/ScaleWindowField.md
 docs/ScopeType.md
 docs/SeccompProfileType.md
 docs/SeccompProfileTypeOptions.md
@@ -861,6 +862,7 @@ model_s3s_defaults.go
 model_s3s_rules.go
 model_scale_down_delay_field.go
 model_scale_to_zero_retention_field.go
+model_scale_window_field.go
 model_scope_type.go
 model_seccomp_profile_type.go
 model_seccomp_profile_type_options.go

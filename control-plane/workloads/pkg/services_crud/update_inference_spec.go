@@ -327,6 +327,9 @@ func composeInferenceUpdateNative(
 	if err := validateNativeGpuMode(workload.Spec); err != nil {
 		return composer.WorkloadRequirements{}, err
 	}
+	if err := validateNativeScaleWindow(workload.Spec); err != nil {
+		return composer.WorkloadRequirements{}, err
+	}
 
 	jobSpecComposer := runai_workloads.NewSupersetToJobSpecComposer(
 		Inference,

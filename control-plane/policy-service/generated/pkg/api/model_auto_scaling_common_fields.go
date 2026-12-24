@@ -74,6 +74,12 @@ type AutoScalingCommonFields struct {
 	ScaleDownDelaySeconds *int32 `json:"scaleDownDelaySeconds,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//ScaleWindowSeconds *int32 `json:"scaleWindowSeconds,omitempty"`
+	ScaleWindowSeconds *int32 `json:"scaleWindowSeconds,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Use `servingConfiguration.initializationTimeoutSeconds` instead.  If this field is set, it will be ignored and the value under `servingConfiguration` will be used. The maximum amount of time (in seconds) to wait for the container to become ready.
 	// Deprecated
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -156,6 +162,17 @@ func AssertAutoScalingCommonFieldsConstraints(obj AutoScalingCommonFields) error
 	}
 	if obj.ScaleDownDelaySeconds != nil && *obj.ScaleDownDelaySeconds > 3600 {
 		return &ParsingError{Param: "ScaleDownDelaySeconds", Err: errors.New(errMsgMaxValueConstraint)}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.ScaleWindowSeconds != nil && *obj.ScaleWindowSeconds < 6 {
+		return &ParsingError{Param: "ScaleWindowSeconds", Err: errors.New(errMsgMinValueConstraint)}
+	}
+	if obj.ScaleWindowSeconds != nil && *obj.ScaleWindowSeconds > 3600 {
+		return &ParsingError{Param: "ScaleWindowSeconds", Err: errors.New(errMsgMaxValueConstraint)}
 	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////

@@ -1378,6 +1378,12 @@ export interface AutoScaling {
      */
     'scaleDownDelaySeconds'?: number | null;
     /**
+     * The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.
+     * @type {number}
+     * @memberof AutoScaling
+     */
+    'scaleWindowSeconds'?: number | null;
+    /**
      * Use `servingConfiguration.initializationTimeoutSeconds` instead.  If this field is set, it will be ignored and the value under `servingConfiguration` will be used. The maximum amount of time (in seconds) to wait for the container to become ready.
      * @type {number}
      * @memberof AutoScaling
@@ -1451,6 +1457,12 @@ export interface AutoScalingCommonFields {
      * @memberof AutoScalingCommonFields
      */
     'scaleDownDelaySeconds'?: number | null;
+    /**
+     * The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.
+     * @type {number}
+     * @memberof AutoScalingCommonFields
+     */
+    'scaleWindowSeconds'?: number | null;
     /**
      * Use `servingConfiguration.initializationTimeoutSeconds` instead.  If this field is set, it will be ignored and the value under `servingConfiguration` will be used. The maximum amount of time (in seconds) to wait for the container to become ready.
      * @type {number}
@@ -1639,6 +1651,12 @@ export interface AutoScalingRules {
      * @memberof AutoScalingRules
      */
     'scaleDownDelaySeconds'?: IntegerRules | null;
+    /**
+     * 
+     * @type {IntegerRules}
+     * @memberof AutoScalingRules
+     */
+    'scaleWindowSeconds'?: IntegerRules | null;
     /**
      * 
      * @type {AutoScalingRulesInitializationTimeoutSeconds}
@@ -16348,6 +16366,19 @@ export interface ScaleToZeroRetentionField {
      * @memberof ScaleToZeroRetentionField
      */
     'scaleToZeroRetentionSeconds'?: number | null;
+}
+/**
+ * 
+ * @export
+ * @interface ScaleWindowField
+ */
+export interface ScaleWindowField {
+    /**
+     * The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.
+     * @type {number}
+     * @memberof ScaleWindowField
+     */
+    'scaleWindowSeconds'?: number | null;
 }
 /**
  * The scheduling condition synced from the podgroup status by the cluster-sync.

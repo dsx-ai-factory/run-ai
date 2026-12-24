@@ -169,6 +169,52 @@ var ComplianceTests = []TableEntry{
 		},
 	}),
 
+	Entry("autoscaling.scaleWindowSeconds within the policy range", ComplianceTest{
+		workloadFname:    "scale_window_ok",
+		policyFname:      "scale_window_policy",
+		mutatedSpecFname: "scale_window_ok",
+	}),
+
+	Entry("autoscaling.scaleWindowSeconds equal to the policy minimum", ComplianceTest{
+		workloadFname:    "scale_window_min",
+		policyFname:      "scale_window_policy",
+		mutatedSpecFname: "scale_window_min",
+	}),
+
+	Entry("autoscaling.scaleWindowSeconds equal to the policy maximum", ComplianceTest{
+		workloadFname:    "scale_window_max",
+		policyFname:      "scale_window_policy",
+		mutatedSpecFname: "scale_window_max",
+	}),
+
+	Entry("autoscaling.scaleWindowSeconds below the policy minimum", ComplianceTest{
+		workloadFname: "scale_window_too_short",
+		policyFname:   "scale_window_policy",
+
+		expectedErrors: ComplianceErrors{
+			{
+				WorkloadField: "autoscaling.scaleWindowSeconds",
+				PolicyField:   "autoscaling.scaleWindowSeconds",
+				Details:       "must be no less than 60",
+				Rule:          &PolicyMin,
+			},
+		},
+	}),
+
+	Entry("autoscaling.scaleWindowSeconds above the policy maximum", ComplianceTest{
+		workloadFname: "scale_window_too_long",
+		policyFname:   "scale_window_policy",
+
+		expectedErrors: ComplianceErrors{
+			{
+				WorkloadField: "autoscaling.scaleWindowSeconds",
+				PolicyField:   "autoscaling.scaleWindowSeconds",
+				Details:       "must be no greater than 600",
+				Rule:          &PolicyMax,
+			},
+		},
+	}),
+
 	Entry("defaults_from_w1", ComplianceTest{
 		workloadFname: "defaults_from_w1",
 		policyFname:   "defaults_from_policy",

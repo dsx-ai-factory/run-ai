@@ -1,0 +1,10 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 5
+  metric: concurrency
+  metricThreshold: 10
+  scaleWindowSeconds: 3600

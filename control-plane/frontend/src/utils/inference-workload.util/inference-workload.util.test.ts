@@ -1495,6 +1495,73 @@ describe("inference-workload.util", () => {
     });
   });
 
+  describe("editing a workload keeps scaleWindowSeconds", () => {
+    // The form has no control for the window, so it must survive the edit form round-trip.
+    const inference: InferenceFlat = {
+      name: "",
+      requestedName: "",
+      workloadId: "",
+      projectId: "",
+      clusterId: "",
+      createdBy: "",
+      createdAt: "",
+      desiredPhase: "Running",
+      spec: {
+        image: "old-image",
+        autoscaling: {
+          minReplicas: 1,
+          maxReplicas: 5,
+          metric: "concurrency",
+          metricThreshold: 10,
+          scaleWindowSeconds: 300,
+        },
+      },
+    };
+    const openInEditForm = (): IUISuperWorkloadCreationRequest =>
+      inferenceWorkloadUtil.setInferenceUIDefaults(
+        inferenceWorkloadUtil.getHybridWorkloadUIModel(deepCopy(inference)),
+        false,
+        null,
+      );
+
+    it("does not send autoscaling when only the image changes", () => {
+      const modelUi = openInEditForm();
+      modelUi.spec.image = "new-image";
+
+      const result = inferenceWorkloadUtil.prepareUpdateInferenceFlatRequest(inference, modelUi);
+
+      expect(result.image).toBe("new-image");
+      expect(result.autoscaling).toBeUndefined();
+    });
+
+    it("sends the window with the autoscaling block when max replicas change", () => {
+      const modelUi = openInEditForm();
+      // What the auto-scale section emits: its current data with the new max, converted back.
+      const autoScaleData = inferenceWorkloadUtil.convertAutoScaleFlatToUI(modelUi.spec.autoscaling ?? {});
+      modelUi.spec.autoscaling = inferenceWorkloadUtil.convertAutoScaleUIToFlat({ ...autoScaleData, maxReplicas: 8 });
+
+      const result = inferenceWorkloadUtil.prepareUpdateInferenceFlatRequest(inference, modelUi);
+
+      expect(result.autoscaling).toEqual({
+        minReplicas: 1,
+        maxReplicas: 8,
+        metric: "concurrency",
+        metricThreshold: 10,
+        scaleWindowSeconds: 300,
+      });
+    });
+
+    it("leaves the window out when the workload has none", () => {
+      const autoscaling = inferenceWorkloadUtil.convertAutoScaleUIToFlat(
+        inferenceWorkloadUtil.convertAutoScaleFlatToUI({ minReplicas: 1, maxReplicas: 5 }),
+      );
+      expect(autoscaling).not.toHaveProperty("scaleWindowSeconds");
+      expect(inferenceWorkloadUtil.getAutoScalingData({ minReplicas: 1, maxReplicas: 5 }, null)).not.toHaveProperty(
+        "scaleWindowSeconds",
+      );
+    });
+  });
+
   describe("_handleHuggingFaceEnvironmentVariables", () => {
     it("should add HF_TOKEN with value if token is provided", () => {
       const envs = inferenceWorkloadUtil._handleHuggingFaceEnvironmentVariables([], "my-token");

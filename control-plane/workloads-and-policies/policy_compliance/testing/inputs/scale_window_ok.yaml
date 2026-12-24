@@ -1,0 +1,3 @@
+image: my-llm
+autoscaling:
+  scaleWindowSeconds: 120

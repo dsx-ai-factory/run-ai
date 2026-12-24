@@ -7,6 +7,7 @@ package services_crud
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
@@ -102,7 +103,23 @@ func composeDistributedNative(ctx context.Context, wc *workloadContext) (compose
 	return distributedComposer.Requirements(), nil
 }
 
+// validateNativeScaleWindow rejects autoscaling.scaleWindowSeconds on the native (RunaiJob)
+// inference path, which has no autoscaling window to carry it, instead of dropping it.
+func validateNativeScaleWindow(spec *workloadsApi.SupersetSpec) *workloadsApi.SubmissionErrorV2 {
+	if spec == nil {
+		return nil
+	}
+	if as := spec.Autoscaling.Get(); as != nil && convutils.HasValue(as.ScaleWindowSeconds) {
+		return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, "autoscaling: scaleWindowSeconds is not supported on this cluster version")
+	}
+	return nil
+}
+
 func composeInferenceNative(ctx context.Context, wc *workloadContext) (composer.WorkloadRequirements, *workloadsApi.SubmissionErrorV2) {
+	if err := validateNativeScaleWindow(wc.spec); err != nil {
+		return composer.WorkloadRequirements{}, err
+	}
+
 	jobSpecComposer := runai_workloads.NewSupersetToJobSpecComposer(
 		wc.workloadType,
 		wc.workloadName,

@@ -628,6 +628,12 @@ func (fc *FieldsComposer) ComposeRestartPolicy(allowedValues datastructs.Set[str
 	}
 }
 
+// The autoscaling window range that Knative accepts for autoscaling.knative.dev/window.
+const (
+	MinScaleWindowSeconds = 6
+	MaxScaleWindowSeconds = 3600
+)
+
 func (fc *FieldsComposer) ComposeAutoScaling(src *workloadsApi.AutoScaling,
 	target any, setter FnAutoScalingSetter, cookie any,
 ) func() *workloadsApi.Error {
@@ -714,6 +720,10 @@ func (fc *FieldsComposer) ComposeAutoScaling(src *workloadsApi.AutoScaling,
 
 		if convutils.HasValue(src.ScaleToZeroRetentionSeconds) && minReplicas > 0 {
 			return workloadsApi.NewError(http.StatusBadRequest, "autoscaling: scaleToZeroRetentionSeconds is only supported when minReplicas is 0")
+		}
+
+		if window := src.ScaleWindowSeconds.Get(); window != nil && (*window < MinScaleWindowSeconds || *window > MaxScaleWindowSeconds) {
+			return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("autoscaling: scaleWindowSeconds (%d) must be between %d and %d", *window, MinScaleWindowSeconds, MaxScaleWindowSeconds))
 		}
 
 		return setter(src, target, cookie)
