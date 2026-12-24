@@ -182,7 +182,7 @@ func validateContainedAssetsForInferenceWorkload(ctx context.Context, clusterId 
 		if clusterId != nil { // if no clusterId is given, assume no support
 			var err error
 			clusterCapabilityChecker := checker.NewClusterCapabilitiesChecker(*clusterId)
-			workloadVolumesSupported, err = clusterCapabilityChecker.ValidateClusterCapability(context.Background(), checker.MinVersionOfWorkloadVolumesForInference)
+			workloadVolumesSupported, err = clusterCapabilityChecker.ValidateClusterCapability(ctx, checker.MinVersionOfWorkloadVolumesForInference)
 			if err != nil {
 				return api.NewError(http.StatusInternalServerError, err.Error(), nil)
 			}
