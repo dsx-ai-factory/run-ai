@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import { ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -48,18 +48,28 @@ describe("useOrgUnitResourcesSync", () => {
     expect(orgUnit.value.resources).toEqual([allocation("first", 1), saved]);
   });
 
-  it("shares the project CPU save and watcher request, then reads again for a whole-form update", async () => {
+  it("shares the CPU save and watcher request, then waits for pending writes before reloading the project", async () => {
     const { handleCpuAllocationSaved, syncSavedResources, savedResourcesStale } = setup(
       EOrgUnitSchedulingEntity.Project,
     );
     const load = vi.spyOn(orgUnitService, "getProject").mockResolvedValue(mockProject);
-    const writes = vi.spyOn(orgUnitService, "nodePoolResourcesWritesSettled").mockResolvedValue();
     await Promise.all([handleCpuAllocationSaved(), syncSavedResources()]);
     expect(load).toHaveBeenCalledTimes(1);
     expect(savedResourcesStale.value).toBe(false);
-    await syncSavedResources({ latest: true });
+
+    let finishWrite!: () => void;
+    const pendingWrite = new Promise<void>((resolve) => {
+      finishWrite = resolve;
+    });
+    const writes = vi.spyOn(orgUnitService, "nodePoolResourcesWritesSettled").mockReturnValue(pendingWrite);
+    const refresh = syncSavedResources({ latest: true });
+    await flushPromises();
+    expect(writes).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    finishWrite();
+    await refresh;
     expect(load).toHaveBeenCalledTimes(2);
-    expect(writes.mock.invocationCallOrder[0]).toBeLessThan(load.mock.invocationCallOrder[1]);
   });
 
   it("keeps a failed CPU refresh stale and retries on the next department sync", async () => {
