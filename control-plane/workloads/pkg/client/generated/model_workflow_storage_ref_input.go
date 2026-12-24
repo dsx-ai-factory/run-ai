@@ -20,12 +20,14 @@ import (
 // checks if the WorkflowStorageRefInput type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &WorkflowStorageRefInput{}
 
-// WorkflowStorageRefInput The outputs of another task that the task reads.
+// WorkflowStorageRefInput The outputs of another task, or a directory in the storage's bucket, that the task reads.
 type WorkflowStorageRefInput struct {
-	// The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+	// The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. Either `group` or `directory` must be set.
 	Group NullableString `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	// The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
 	Task NullableString `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+	Directory NullableString `json:"directory,omitempty" validate:"regexp=.*"`
 	// The path of the folder in the task's container. (mandatory)
 	MountPath NullableString `json:"mountPath,omitempty" validate:"regexp=.*"`
 }
@@ -133,6 +135,49 @@ func (o *WorkflowStorageRefInput) UnsetTask() {
 	o.Task.Unset()
 }
 
+// GetDirectory returns the Directory field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkflowStorageRefInput) GetDirectory() string {
+	if o == nil || IsNil(o.Directory.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.Directory.Get()
+}
+
+// GetDirectoryOk returns a tuple with the Directory field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkflowStorageRefInput) GetDirectoryOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Directory.Get(), o.Directory.IsSet()
+}
+
+// HasDirectory returns a boolean if a field has been set.
+func (o *WorkflowStorageRefInput) HasDirectory() bool {
+	if o != nil && o.Directory.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetDirectory gets a reference to the given NullableString and assigns it to the Directory field.
+func (o *WorkflowStorageRefInput) SetDirectory(v string) {
+	o.Directory.Set(&v)
+}
+
+// SetDirectoryNil sets the value for Directory to be an explicit nil
+func (o *WorkflowStorageRefInput) SetDirectoryNil() {
+	o.Directory.Set(nil)
+}
+
+// UnsetDirectory ensures that no value is present for Directory, not even an explicit nil
+func (o *WorkflowStorageRefInput) UnsetDirectory() {
+	o.Directory.Unset()
+}
+
 // GetMountPath returns the MountPath field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *WorkflowStorageRefInput) GetMountPath() string {
 	if o == nil || IsNil(o.MountPath.Get()) {
@@ -191,6 +236,9 @@ func (o WorkflowStorageRefInput) ToMap() (map[string]interface{}, error) {
 	}
 	if o.Task.IsSet() {
 		toSerialize["task"] = o.Task.Get()
+	}
+	if o.Directory.IsSet() {
+		toSerialize["directory"] = o.Directory.Get()
 	}
 	if o.MountPath.IsSet() {
 		toSerialize["mountPath"] = o.MountPath.Get()

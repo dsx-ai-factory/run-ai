@@ -13923,7 +13923,7 @@ components:
       example: s3
       nullable: true
     WorkflowStorageRefInputGroup:
-      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. Either `group` or `directory` must be set.
       type: string
       minLength: 1
       maxLength: 63
@@ -13938,6 +13938,14 @@ components:
       example: prepare
       nullable: true
       pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    WorkflowStorageRefInputDirectory:
+      description: A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+      type: string
+      minLength: 1
+      maxLength: 1024
+      example: datasets/robots
+      nullable: true
+      pattern: .*
     WorkflowS3MountPath:
       description: The path of the folder in the task's container. (mandatory)
       type: string
@@ -13947,14 +13955,20 @@ components:
       nullable: true
       pattern: .*
     WorkflowStorageRefInput:
-      description: The outputs of another task that the task reads.
+      description: The outputs of another task, or a directory in the storage's bucket, that the task reads.
       properties:
         group:
           $ref: '#/components/schemas/WorkflowStorageRefInputGroup'
         task:
           $ref: '#/components/schemas/WorkflowStorageRefInputTask'
+        directory:
+          $ref: '#/components/schemas/WorkflowStorageRefInputDirectory'
         mountPath:
           $ref: '#/components/schemas/WorkflowS3MountPath'
+      example:
+        mountPath: /mnt/data
+        task: prepare
+        group: prepare
       nullable: true
       type: object
     WorkflowS3StorageRef:
@@ -13965,7 +13979,7 @@ components:
         type:
           $ref: '#/components/schemas/WorkflowStorageType'
         inputs:
-          description: The outputs of other tasks that the task reads.
+          description: The outputs of other tasks, and the directories in the storage's bucket, that the task reads.
           type: array
           items:
             $ref: '#/components/schemas/WorkflowStorageRefInput'

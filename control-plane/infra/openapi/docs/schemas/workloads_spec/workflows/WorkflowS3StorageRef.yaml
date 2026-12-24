@@ -5,7 +5,7 @@ properties:
   type:
     $ref: "./WorkflowStorageType.yaml"
   inputs:
-    description: The outputs of other tasks that the task reads.
+    description: The outputs of other tasks, and the directories in the storage's bucket, that the task reads.
     type: array
     items:
       $ref: "./WorkflowStorageRefInput.yaml"

@@ -5034,6 +5034,127 @@
         }
       }
     },
+    "/api/v1/workflows/batch": {
+      "post": {
+        "summary": "Workflow batch operations.",
+        "description": "Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.",
+        "operationId": "batch_workflows",
+        "x-service": "workloads",
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workflows",
+          "action": "update"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Cancellation requests accepted with a result for each workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{workloadId}/runState": {
+      "patch": {
+        "summary": "Set the run state of a workflow.",
+        "description": "Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.",
+        "operationId": "set_workflow_run_state",
+        "x-service": "workloads",
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workflows",
+          "action": "update",
+          "resource-id": "workloadId"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkloadId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowRunStateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/202Accepted"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workflows/{workloadId}": {
       "delete": {
         "summary": "Delete a workflow.",
@@ -10425,7 +10546,8 @@
           "update",
           "delete",
           "suspend",
-          "resume"
+          "resume",
+          "cancel"
         ]
       },
       "WorkloadActionAcceptedAt": {
@@ -20022,7 +20144,7 @@
         "nullable": true
       },
       "WorkflowStorageRefInputGroup": {
-        "description": "The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)",
+        "description": "The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. Either `group` or `directory` must be set.",
         "type": "string",
         "minLength": 1,
         "maxLength": 63,
@@ -20039,6 +20161,15 @@
         "nullable": true,
         "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       },
+      "WorkflowStorageRefInputDirectory": {
+        "description": "A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "example": "datasets/robots",
+        "nullable": true,
+        "pattern": ".*"
+      },
       "WorkflowS3MountPath": {
         "description": "The path of the folder in the task's container. (mandatory)",
         "type": "string",
@@ -20049,7 +20180,7 @@
         "pattern": ".*"
       },
       "WorkflowStorageRefInput": {
-        "description": "The outputs of another task that the task reads.",
+        "description": "The outputs of another task, or a directory in the storage's bucket, that the task reads.",
         "properties": {
           "group": {
             "$ref": "#/components/schemas/WorkflowStorageRefInputGroup"
@@ -20057,9 +20188,17 @@
           "task": {
             "$ref": "#/components/schemas/WorkflowStorageRefInputTask"
           },
+          "directory": {
+            "$ref": "#/components/schemas/WorkflowStorageRefInputDirectory"
+          },
           "mountPath": {
             "$ref": "#/components/schemas/WorkflowS3MountPath"
           }
+        },
+        "example": {
+          "mountPath": "/mnt/data",
+          "task": "prepare",
+          "group": "prepare"
         },
         "nullable": true,
         "type": "object"
@@ -20074,7 +20213,7 @@
             "$ref": "#/components/schemas/WorkflowStorageType"
           },
           "inputs": {
-            "description": "The outputs of other tasks that the task reads.",
+            "description": "The outputs of other tasks, and the directories in the storage's bucket, that the task reads.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkflowStorageRefInput"
@@ -20473,6 +20612,118 @@
             "$ref": "#/components/schemas/WorkflowSpec"
           }
         ]
+      },
+      "WorkflowBatchAction": {
+        "type": "string",
+        "description": "The action to perform on workflows submitted through the workflows API.",
+        "enum": [
+          "cancel"
+        ]
+      },
+      "WorkflowBatch": {
+        "type": "object",
+        "description": "The IDs and action to perform on up to 100 native workflows.",
+        "required": [
+          "ids",
+          "action"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "action": {
+            "$ref": "#/components/schemas/WorkflowBatchAction"
+          }
+        }
+      },
+      "BatchId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "The ID of the batch operation."
+      },
+      "IdsList": {
+        "type": "array",
+        "description": "List of ids to perform the action on.",
+        "items": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Id to perform the action on."
+        },
+        "minLength": 1
+      },
+      "ErrorCode": {
+        "type": "integer",
+        "format": "int32",
+        "description": "A numeric code representing the error type."
+      },
+      "ErrorMessage": {
+        "type": "string",
+        "description": "The error message."
+      },
+      "BatchResponseFailureItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ErrorMessage"
+          }
+        }
+      },
+      "BatchResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/BatchId"
+          },
+          "succeeded": {
+            "$ref": "#/components/schemas/IdsList"
+          },
+          "failed": {
+            "type": "array",
+            "description": "The IDs that failed to update.",
+            "items": {
+              "$ref": "#/components/schemas/BatchResponseFailureItem"
+            }
+          }
+        }
+      },
+      "WorkflowRunState": {
+        "type": "string",
+        "description": "Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.",
+        "enum": [
+          "cancel"
+        ]
+      },
+      "WorkflowRunStateRequest": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/WorkflowRunState"
+          }
+        }
       },
       "WorkflowProgressResponse": {
         "type": "object",
@@ -25973,16 +26224,6 @@
           }
         }
       },
-      "IdsList": {
-        "type": "array",
-        "description": "List of ids to perform the action on.",
-        "items": {
-          "type": "string",
-          "format": "uuid",
-          "description": "Id to perform the action on."
-        },
-        "minLength": 1
-      },
       "Action": {
         "type": "string",
         "description": "The action to perform on the list of ids.",
@@ -26005,61 +26246,6 @@
           },
           "action": {
             "$ref": "#/components/schemas/Action"
-          }
-        }
-      },
-      "BatchId": {
-        "type": "string",
-        "format": "uuid",
-        "description": "The ID of the batch operation."
-      },
-      "ErrorCode": {
-        "type": "integer",
-        "format": "int32",
-        "description": "A numeric code representing the error type."
-      },
-      "ErrorMessage": {
-        "type": "string",
-        "description": "The error message."
-      },
-      "BatchResponseFailureItem": {
-        "type": "object",
-        "required": [
-          "id",
-          "code",
-          "message"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "$ref": "#/components/schemas/ErrorCode"
-          },
-          "message": {
-            "$ref": "#/components/schemas/ErrorMessage"
-          }
-        }
-      },
-      "BatchResponse": {
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/BatchId"
-          },
-          "succeeded": {
-            "$ref": "#/components/schemas/IdsList"
-          },
-          "failed": {
-            "type": "array",
-            "description": "The IDs that failed to update.",
-            "items": {
-              "$ref": "#/components/schemas/BatchResponseFailureItem"
-            }
           }
         }
       },
