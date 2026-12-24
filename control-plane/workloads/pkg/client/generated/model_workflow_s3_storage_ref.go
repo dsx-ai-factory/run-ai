@@ -25,7 +25,7 @@ type WorkflowS3StorageRef struct {
 	// The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
 	Name NullableString              `json:"name,omitempty" validate:"regexp=.*"`
 	Type NullableWorkflowStorageType `json:"type,omitempty"`
-	// The outputs of other tasks that the task reads.
+	// The outputs of other tasks, and the directories in the storage's bucket, that the task reads.
 	Inputs []WorkflowStorageRefInput          `json:"inputs,omitempty"`
 	Output NullableWorkflowS3StorageRefOutput `json:"output,omitempty"`
 }

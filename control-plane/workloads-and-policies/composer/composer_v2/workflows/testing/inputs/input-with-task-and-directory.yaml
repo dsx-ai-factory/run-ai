@@ -1,0 +1,16 @@
+groups:
+- name: train
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storageRef:
+    - name: data
+      type: s3
+      inputs:
+      - task: prepare
+        directory: datasets/robots
+        mountPath: /mnt/in/robots
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data
