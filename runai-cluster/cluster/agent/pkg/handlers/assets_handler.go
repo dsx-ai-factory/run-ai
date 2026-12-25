@@ -49,9 +49,10 @@ const (
 
 type AssetsHandler struct {
 	*CommonHandler
-	syncCounter int64
-	assetGroup  string
-	metricLabel string
+	syncCounter   int64
+	assetGroup    string
+	metricLabel   string
+	namespaceHold projectNamespaceHold
 }
 
 func NewCredentialAssetsHandler(runaiBackendClient *runaiBackendClient.BackendClient, runaiClient client.Client,
@@ -154,6 +155,11 @@ func (ah *AssetsHandler) Handle() error {
 
 		syncReport.theReport.Updates = make([]assetsApi.ClusterSyncReportUpdate, numAssets)
 
+		// Read the project namespaces before processing: an asset that the
+		// builders skip for a missing namespace is then always seen as
+		// waiting here, even if the namespace shows up in between.
+		waiting := ah.assetsWaitingForProjectNamespace(backendAssets.Assets)
+
 		processErr := ah.processAssetsConcurrently(numAssets, numWorkers, backendAssets)
 		if processErr != nil {
 			log.Error().Msgf("Had an error while processing %s assetd, error: %s", ah.assetGroup, processErr.Error())
@@ -162,11 +168,20 @@ func (ah *AssetsHandler) Handle() error {
 
 		// update the highest update counter
 		// NOTE! we're updating the sync counter even if there was an error in processing the assets
-		// because there is no point to attempting again.
-		setError := ah.setSyncCounter(highestUpdate)
+		// because there is no point to attempting again. The exception is a project-scoped asset whose
+		// project namespace is not resolved yet: once the namespace exists, a new attempt succeeds, so
+		// the cursor stops before it for up to maxProjectNamespaceHold (see projectNamespaceHold).
+		cursor, holding := ah.namespaceHold.cursorAfterBatch(highestUpdate, waiting, time.Now())
+		setError := ah.setSyncCounter(cursor)
 		if setError != nil {
 			log.Error().Msgf("Had an error while updating %s assets sync counter, error: %s", ah.assetGroup, setError.Error())
 			err = multierror.Append(err, setError)
+		}
+
+		// the next sync fetches again from the held cursor; fetching now would return the same batch
+		if holding {
+			log.Info().Msgf("Holding %s assets sync counter at %d until a project namespace is resolved", ah.assetGroup, cursor)
+			break
 		}
 
 		// if the highest update counter is the same as the highest system update counter, it means that there are no more cluster assets to handle
