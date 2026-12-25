@@ -44,6 +44,7 @@ func getKartasToMigrate() []source.KartaConfiguration {
 
 		source.GetDynamoGraphDeploymentRIConfiguration(),
 		source.GetKserveInferenceServiceRIConfiguration(),
+		source.GetKserveLLMInferenceServiceRIConfiguration(),
 		source.GetLeaderWorkerSetRIConfiguration(),
 		source.GetSeldonDeploymentRIConfiguration(),
 		source.GetKubevirtVMIRIConfiguration(),

@@ -1,0 +1,354 @@
+{
+  "apiVersion": "run.ai/v1alpha1",
+  "kind": "Karta",
+  "spec": {
+    "optimizationInstructions": {
+      "gangScheduling": {
+        "podGroups": [
+          {
+            "members": [
+              {
+                "componentName": "workload",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "workload-leader",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "workload-worker",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "prefill",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "prefill-leader",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "prefill-worker",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              },
+              {
+                "componentName": "scheduler",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"app.kubernetes.io/name\"]",
+                  ".metadata.labels[\"app.kubernetes.io/component\"]"
+                ]
+              }
+            ],
+            "name": "role"
+          }
+        ]
+      }
+    },
+    "structureDefinition": {
+      "childComponents": [
+        {
+          "instanceIdPath": "(.spec | select(. != null and .worker == null)) | \"workload\"",
+          "kind": {
+            "group": "apps",
+            "kind": "Deployment",
+            "version": "v1"
+          },
+          "name": "workload",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"workload\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload"
+            }
+          },
+          "scaleDefinition": {
+            "maxReplicasPath": "(.spec | select(. != null and .worker == null)) | .scaling.maxReplicas",
+            "minReplicasPath": "(.spec | select(. != null and .worker == null)) | .scaling.minReplicas",
+            "replicasPath": "(.spec | select(. != null and .worker == null)) | (.replicas // .scaling.minReplicas // 1)"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec | select(. != null and .worker == null)).annotations",
+              "containersPath": "(.spec | select(. != null and .worker == null)).template.containers",
+              "labelsPath": "(.spec | select(. != null and .worker == null)).labels",
+              "nodeAffinityPath": "(.spec | select(. != null and .worker == null)).template.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec | select(. != null and .worker == null)).template.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec | select(. != null and .worker == null)).template.priorityClassName",
+              "resourceClaimsPath": "(.spec | select(. != null and .worker == null)).template.resourceClaims",
+              "schedulerNamePath": "(.spec | select(. != null and .worker == null)).template.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec | select(. != null and .worker != null)) | \"workload-leader\"",
+          "kind": {
+            "group": "leaderworkerset.x-k8s.io",
+            "kind": "LeaderWorkerSet",
+            "version": "v1"
+          },
+          "name": "workload-leader",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"workload-leader\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload-leader"
+            }
+          },
+          "scaleDefinition": {
+            "replicasPath": "(.spec | select(. != null and .worker != null)) | (.replicas // .scaling.minReplicas // 1)"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec | select(. != null and .worker != null)).annotations",
+              "containersPath": "(.spec | select(. != null and .worker != null)).template.containers",
+              "labelsPath": "(.spec | select(. != null and .worker != null)).labels",
+              "nodeAffinityPath": "(.spec | select(. != null and .worker != null)).template.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec | select(. != null and .worker != null)).template.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec | select(. != null and .worker != null)).template.priorityClassName",
+              "resourceClaimsPath": "(.spec | select(. != null and .worker != null)).template.resourceClaims",
+              "schedulerNamePath": "(.spec | select(. != null and .worker != null)).template.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec | select(. != null and .worker != null)) | \"workload-worker\"",
+          "kind": {
+            "group": "leaderworkerset.x-k8s.io",
+            "kind": "LeaderWorkerSet",
+            "version": "v1"
+          },
+          "name": "workload-worker",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"workload-worker\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload-worker"
+            }
+          },
+          "scaleDefinition": {
+            "replicasPath": "(.spec | select(. != null and .worker != null)) | ((.replicas // .scaling.minReplicas // 1) * (((.parallelism // {}) as $p\n\t\t| if (($p.data // 0) > 0 or ($p.dataLocal // 0) > 0)\n\t\t\tthen ([((([($p.data // 1), 1] | max) / ([($p.dataLocal // 1), 1] | max)) | floor), 1] | max)\n\t\telif (($p.pipeline // 0) > 0) then $p.pipeline\n\t\telse 1 end) - 1))"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec | select(. != null and .worker != null)).annotations",
+              "containersPath": "(.spec | select(. != null and .worker != null)).worker.containers",
+              "labelsPath": "(.spec | select(. != null and .worker != null)).labels",
+              "nodeAffinityPath": "(.spec | select(. != null and .worker != null)).worker.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec | select(. != null and .worker != null)).worker.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec | select(. != null and .worker != null)).worker.priorityClassName",
+              "resourceClaimsPath": "(.spec | select(. != null and .worker != null)).worker.resourceClaims",
+              "schedulerNamePath": "(.spec | select(. != null and .worker != null)).worker.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec.prefill | select(. != null and .worker == null)) | \"prefill\"",
+          "kind": {
+            "group": "apps",
+            "kind": "Deployment",
+            "version": "v1"
+          },
+          "name": "prefill",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"prefill\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload-prefill"
+            }
+          },
+          "scaleDefinition": {
+            "maxReplicasPath": "(.spec.prefill | select(. != null and .worker == null)) | .scaling.maxReplicas",
+            "minReplicasPath": "(.spec.prefill | select(. != null and .worker == null)) | .scaling.minReplicas",
+            "replicasPath": "(.spec.prefill | select(. != null and .worker == null)) | (.replicas // .scaling.minReplicas // 1)"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec.prefill | select(. != null and .worker == null)).annotations",
+              "containersPath": "(.spec.prefill | select(. != null and .worker == null)).template.containers",
+              "labelsPath": "(.spec.prefill | select(. != null and .worker == null)).labels",
+              "nodeAffinityPath": "(.spec.prefill | select(. != null and .worker == null)).template.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec.prefill | select(. != null and .worker == null)).template.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec.prefill | select(. != null and .worker == null)).template.priorityClassName",
+              "resourceClaimsPath": "(.spec.prefill | select(. != null and .worker == null)).template.resourceClaims",
+              "schedulerNamePath": "(.spec.prefill | select(. != null and .worker == null)).template.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec.prefill | select(. != null and .worker != null)) | \"prefill-leader\"",
+          "kind": {
+            "group": "leaderworkerset.x-k8s.io",
+            "kind": "LeaderWorkerSet",
+            "version": "v1"
+          },
+          "name": "prefill-leader",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"prefill-leader\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload-leader-prefill"
+            }
+          },
+          "scaleDefinition": {
+            "replicasPath": "(.spec.prefill | select(. != null and .worker != null)) | (.replicas // .scaling.minReplicas // 1)"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec.prefill | select(. != null and .worker != null)).annotations",
+              "containersPath": "(.spec.prefill | select(. != null and .worker != null)).template.containers",
+              "labelsPath": "(.spec.prefill | select(. != null and .worker != null)).labels",
+              "nodeAffinityPath": "(.spec.prefill | select(. != null and .worker != null)).template.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec.prefill | select(. != null and .worker != null)).template.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec.prefill | select(. != null and .worker != null)).template.priorityClassName",
+              "resourceClaimsPath": "(.spec.prefill | select(. != null and .worker != null)).template.resourceClaims",
+              "schedulerNamePath": "(.spec.prefill | select(. != null and .worker != null)).template.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec.prefill | select(. != null and .worker != null)) | \"prefill-worker\"",
+          "kind": {
+            "group": "leaderworkerset.x-k8s.io",
+            "kind": "LeaderWorkerSet",
+            "version": "v1"
+          },
+          "name": "prefill-worker",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"prefill-worker\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-workload-worker-prefill"
+            }
+          },
+          "scaleDefinition": {
+            "replicasPath": "(.spec.prefill | select(. != null and .worker != null)) | ((.replicas // .scaling.minReplicas // 1) * (((.parallelism // {}) as $p\n\t\t| if (($p.data // 0) > 0 or ($p.dataLocal // 0) > 0)\n\t\t\tthen ([((([($p.data // 1), 1] | max) / ([($p.dataLocal // 1), 1] | max)) | floor), 1] | max)\n\t\telif (($p.pipeline // 0) > 0) then $p.pipeline\n\t\telse 1 end) - 1))"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec.prefill | select(. != null and .worker != null)).annotations",
+              "containersPath": "(.spec.prefill | select(. != null and .worker != null)).worker.containers",
+              "labelsPath": "(.spec.prefill | select(. != null and .worker != null)).labels",
+              "nodeAffinityPath": "(.spec.prefill | select(. != null and .worker != null)).worker.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec.prefill | select(. != null and .worker != null)).worker.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec.prefill | select(. != null and .worker != null)).worker.priorityClassName",
+              "resourceClaimsPath": "(.spec.prefill | select(. != null and .worker != null)).worker.resourceClaims",
+              "schedulerNamePath": "(.spec.prefill | select(. != null and .worker != null)).worker.schedulerName"
+            }
+          }
+        },
+        {
+          "instanceIdPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))) | \"scheduler\"",
+          "kind": {
+            "group": "apps",
+            "kind": "Deployment",
+            "version": "v1"
+          },
+          "name": "scheduler",
+          "ownerRef": "llminferenceservice",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": "\"scheduler\""
+            },
+            "componentTypeSelector": {
+              "keyPath": ".metadata.labels[\"app.kubernetes.io/component\"]",
+              "value": "llminferenceservice-router-scheduler"
+            }
+          },
+          "scaleDefinition": {
+            "replicasPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))) | (.replicas // 1)"
+          },
+          "specDefinition": {
+            "fragmentedPodSpecDefinition": {
+              "annotationsPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).annotations",
+              "containersPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.containers",
+              "labelsPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).labels",
+              "nodeAffinityPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.affinity.nodeAffinity",
+              "podAffinityPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.affinity.podAffinity",
+              "priorityClassNamePath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.priorityClassName",
+              "resourceClaimsPath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.resourceClaims",
+              "schedulerNamePath": "(.spec.router.scheduler | select(. != null and ((.pool.ref.name // \"\") == \"\"))).template.schedulerName"
+            }
+          }
+        }
+      ],
+      "rootComponent": {
+        "kind": {
+          "group": "serving.kserve.io",
+          "kind": "LLMInferenceService",
+          "version": "v1alpha2"
+        },
+        "name": "llminferenceservice",
+        "statusDefinition": {
+          "conditionsDefinition": {
+            "messageFieldName": "message",
+            "path": ".status.conditions",
+            "statusFieldName": "status",
+            "typeFieldName": "type"
+          },
+          "statusMappings": {
+            "failed": [
+              {
+                "byExpression": {
+                  "expectedResult": "true",
+                  "expression": "(([.status.conditions[]? | select(.type == \"Ready\" and .status == \"True\")] | length > 0) | not) and ([.status.conditions[]? | select(.status == \"False\" and (\n\t\t(.type == \"PresetsCombined\" and (.reason // \"\") != \"Stopped\")\n\t\tor ((.reason // \"\") | IN(\n\t\t\t\"RefsInvalid\",\n\t\t\t\"InvalidHTTPRoute\",\n\t\t\t\"InvalidPVCEvictorConfiguration\",\n\t\t\t\"UnsupportedSchedulerPlugin\",\n\t\t\t\"UnsafeKVEventsZMQEndpoint\",\n\t\t\t\"ScalingCRDNotFound\"))\n\t\tor (.type == \"SchedulerWorkloadReady\" and .reason == \"ProgressDeadlineExceeded\")\n\t))] | length > 0)"
+                }
+              }
+            ],
+            "initializing": [
+              {
+                "byExpression": {
+                  "expectedResult": "true",
+                  "expression": "(([.status.conditions[]? | select(.type == \"Ready\" and .status == \"True\")] | length > 0) | not) and (((((.metadata.annotations[\"serving.kserve.io/stop\"] // \"\") | ascii_downcase) == \"true\")\n\t\tor ([.status.conditions[]? | select(.reason == \"Stopped\")] | length > 0)) | not) and (([.status.conditions[]? | select(.status == \"False\" and (\n\t\t(.type == \"PresetsCombined\" and (.reason // \"\") != \"Stopped\")\n\t\tor ((.reason // \"\") | IN(\n\t\t\t\"RefsInvalid\",\n\t\t\t\"InvalidHTTPRoute\",\n\t\t\t\"InvalidPVCEvictorConfiguration\",\n\t\t\t\"UnsupportedSchedulerPlugin\",\n\t\t\t\"UnsafeKVEventsZMQEndpoint\",\n\t\t\t\"ScalingCRDNotFound\"))\n\t\tor (.type == \"SchedulerWorkloadReady\" and .reason == \"ProgressDeadlineExceeded\")\n\t))] | length > 0) | not) and ([.status.conditions[]? | select(.status == \"False\" and ((.reason // \"\") | IN(\n\t\t\"MinimumReplicasUnavailable\",\n\t\t\"Progressing\",\n\t\t\"AllGroupsReady\",\n\t\t\"WaitingForGateway\",\n\t\t\"GatewaysNotReady\",\n\t\t\"GatewayPreconditionNotMet\",\n\t\t\"HTTPRoutesNotReady\",\n\t\t\"InferencePoolNotReady\")))] | length > 0)"
+                }
+              }
+            ],
+            "running": [
+              {
+                "byExpression": {
+                  "expectedResult": "true",
+                  "expression": "([.status.conditions[]? | select(.type == \"Ready\" and .status == \"True\")] | length > 0)"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

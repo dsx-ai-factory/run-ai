@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/clusterservice"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
@@ -27,6 +28,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 const (
@@ -547,6 +549,108 @@ var _ = Describe("WorkloadV2 dryRun", func() {
 			// Verify we got both GVK and priority errors
 			Expect(errorFields).To(HaveKey(ErrorFieldGVK))
 			Expect(errorFields).To(HaveKey(ErrorFieldPriority))
+		})
+	})
+
+	Context("built-in KServe LLMInferenceService", func() {
+		BeforeEach(func() {
+			// The fixture is the v1alpha2 Karta the workloads service registers for this type;
+			// its v1alpha1 Karta differs only in the root version.
+			data, err := os.ReadFile("testdata/ownership/krt-v1alpha2-serving-kserve-io-llminferenceservice.json")
+			Expect(err).NotTo(HaveOccurred())
+			readyPhase := "Ready"
+			wt := workloadsApi.WorkloadTypeConfig{
+				Name:         "LLMInferenceService",
+				Group:        "serving.kserve.io",
+				CategoryName: convutils.Ref("default-category"),
+				PriorityName: convutils.Ref("default-priority"),
+			}
+			for _, version := range []string{"v1alpha1", "v1alpha2"} {
+				var karta map[string]interface{}
+				Expect(json.Unmarshal(data, &karta)).To(Succeed())
+				Expect(unstructured.SetNestedField(karta, version, "spec", "structureDefinition", "rootComponent", "kind", "version")).To(Succeed())
+				wt.Kartas = append(wt.Kartas, workloadsApi.WorkloadTypeKartasWithVersionInner{Version: convutils.Ref(version), Karta: karta})
+				wt.ClusterStatuses = append(wt.ClusterStatuses, workloadsApi.WorkloadTypeStatus{
+					ClusterId: convutils.Ref(randoms.ClusterId),
+					Version:   convutils.Ref(version),
+					Phase:     &readyPhase,
+				})
+			}
+			workloadsMock.WithWorkloadType(wt)
+		})
+
+		llmisvcManifest := func(spec map[string]interface{}) map[string]interface{} {
+			return map[string]interface{}{
+				"apiVersion": "serving.kserve.io/v1alpha2",
+				"kind":       "LLMInferenceService",
+				"metadata":   map[string]interface{}{"name": "llm"},
+				"spec":       spec,
+			}
+		}
+
+		DescribeTable("accepts the manifest on dry run",
+			func(spec map[string]interface{}) {
+				response := validateWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+					Metadata: api.WorkloadV2MetadataCreateParams{ProjectId: randoms.ProjectIdStr},
+					Manifest: llmisvcManifest(spec),
+				})
+				Expect(response.Metadata.Name).To(Equal("llm"))
+				Expect(response.Metadata.Category).To(HaveValue(Equal("default-category")))
+				Expect(response.Metadata.Priority).To(HaveValue(Equal("default-priority")))
+			},
+			Entry("single-node with a pod template", map[string]interface{}{
+				"model":    map[string]interface{}{"uri": "hf://example/model"},
+				"replicas": 2,
+				"template": map[string]interface{}{"containers": []interface{}{map[string]interface{}{"name": "main", "image": "vllm"}}},
+			}),
+			Entry("pod spec from a preset", map[string]interface{}{
+				"model":    map[string]interface{}{"uri": "hf://example/model"},
+				"baseRefs": []interface{}{map[string]interface{}{"name": "preset"}},
+			}),
+			Entry("multi-node with prefill and managed scheduler", map[string]interface{}{
+				"model":       map[string]interface{}{"uri": "hf://example/model"},
+				"parallelism": map[string]interface{}{"pipeline": 2},
+				"template":    map[string]interface{}{"containers": []interface{}{}},
+				"worker":      map[string]interface{}{"containers": []interface{}{}},
+				"prefill":     map[string]interface{}{"template": map[string]interface{}{"containers": []interface{}{}}},
+				"router":      map[string]interface{}{"scheduler": map[string]interface{}{}},
+			}),
+			Entry("single-node prefill and decode with managed scheduler", map[string]interface{}{
+				"model":    map[string]interface{}{"uri": "hf://example/model"},
+				"replicas": 2,
+				"template": map[string]interface{}{"containers": []interface{}{map[string]interface{}{"name": "main", "image": "vllm"}}},
+				"prefill": map[string]interface{}{
+					"replicas": 1,
+					"template": map[string]interface{}{"containers": []interface{}{map[string]interface{}{"name": "main", "image": "vllm"}}},
+				},
+				"router": map[string]interface{}{"scheduler": map[string]interface{}{}},
+			}),
+			Entry("scheduler with a referenced InferencePool", map[string]interface{}{
+				"model":  map[string]interface{}{"uri": "hf://example/model"},
+				"router": map[string]interface{}{"scheduler": map[string]interface{}{"pool": map[string]interface{}{"ref": map[string]interface{}{"name": "pool"}}}},
+			}),
+		)
+
+		It("accepts a v1alpha1 manifest", func() {
+			manifest := llmisvcManifest(map[string]interface{}{"model": map[string]interface{}{"uri": "hf://example/model"}})
+			manifest["apiVersion"] = "serving.kserve.io/v1alpha1"
+			response := validateWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{ProjectId: randoms.ProjectIdStr},
+				Manifest: manifest,
+			})
+			Expect(response.Metadata.Name).To(Equal("llm"))
+		})
+
+		It("rejects an API version without a registered Karta", func() {
+			resp := tryToValidateWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{ProjectId: randoms.ProjectIdStr},
+				Manifest: map[string]interface{}{
+					"apiVersion": "serving.kserve.io/v1beta2",
+					"kind":       "LLMInferenceService",
+					"metadata":   map[string]interface{}{"name": "llm"},
+				},
+			})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 		})
 	})
 })
