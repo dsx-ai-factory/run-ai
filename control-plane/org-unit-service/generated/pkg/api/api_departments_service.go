@@ -306,6 +306,9 @@ func (s *DepartmentsAPIService) GetDepartmentsTelemetry(ctx context.Context, tel
 	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
 	// return Response(403, Error{}), nil
 
+	// TODO: Uncomment the next line to return response Response(501, Error{}) or use other options such as http.Ok ...
+	// return Response(501, Error{}), nil
+
 	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
 	// return Response(503, Error{}), nil
 
