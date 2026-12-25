@@ -44,6 +44,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	kubefake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/utils/ptr"
@@ -760,6 +761,33 @@ var _ = Describe("TestWorkloadExporter", Ordered, func() {
 		expectDRAPodMetrics(draPod, pendingDRAPodMetrics)
 	})
 
+	It("DRA node resources read fails after a successful publish: keeps CPU and memory, updates the other metrics and returns the error", func() {
+		createDRATemplate("dra-gpu-template", 2)
+		draPod := newDRAPod("dra-node-resources-pod", TestNodeName, string(corev1.PodRunning), claimFromTemplate("dra-gpu-template"))
+		draPod.Annotations[constants.PodAllocatedGpusAnnotation] = "2"
+		createDRAPod(draPod)
+		nodeResourcesClient := &nodeAllocatableStatusClient{
+			Client:     k8sClient,
+			statusJSON: `[{"resourceClaimName":"c","containers":["c"],"resources":{"cpu":"4","memory":"8Gi"}}]`,
+		}
+		draController := pod.NewPodController(nodeResourcesClient, dra.NewDRAParser(k8sClient, kubefake.NewClientset()))
+
+		Expect(reconcileDRAPod(draController, draPod)).To(Succeed())
+		// The 100m and 1000 bytes of the pod spec plus the 4 CPUs and 8Gi of the DRA claim.
+		withNodeResources := &ExpectedPodMetricValues{requestedGpus: 2, limitGpus: 2, allocatedGpus: 2,
+			allocatedGPUMemory: 10000, allocatedCpus: 4100, allocatedCpuMemory: 8589935592}
+		expectDRAPodMetrics(draPod, withNodeResources)
+
+		nodeResourcesClient.failing = true
+		draPod.Annotations[constants.PodAllocatedGpusAnnotation] = "1"
+		Expect(k8sClient.Update(ctx, draPod)).To(Succeed())
+		Expect(reconcileDRAPod(draController, draPod)).To(HaveOccurred())
+
+		afterFailedRead := *withNodeResources
+		afterFailedRead.allocatedGpus = 1
+		expectDRAPodMetrics(draPod, &afterFailedRead)
+	})
+
 	It("GPU allocation changes: updates allocated GPUs and preserves requests", func() {
 		createDRATemplate("dra-gpu-template", 2)
 		draPod := newDRAPod("dra-gpu-update-pod", TestNodeName, string(corev1.PodRunning), claimFromTemplate("dra-gpu-template"))
@@ -1452,6 +1480,33 @@ func getExpectedMetricValue(expectedPodMetricValues *ExpectedPodMetricValues, in
 	default:
 		return 0
 	}
+}
+
+// nodeAllocatableStatusClient serves Pods read as unstructured with the status that the scheduler writes for the DRA
+// node-allocatable resources, which the typed Pods of the fake client cannot store, and can fail those reads.
+type nodeAllocatableStatusClient struct {
+	client.Client
+	statusJSON string
+	failing    bool
+}
+
+func (c *nodeAllocatableStatusClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	podObject, isUnstructured := obj.(*unstructured.Unstructured)
+	if isUnstructured && c.failing {
+		return errors.NewServiceUnavailable("temporary read failure")
+	}
+	if err := c.Client.Get(ctx, key, obj, opts...); err != nil {
+		return err
+	}
+	if !isUnstructured {
+		return nil
+	}
+
+	var claimStatuses []interface{}
+	if err := json.Unmarshal([]byte(c.statusJSON), &claimStatuses); err != nil {
+		return err
+	}
+	return unstructured.SetNestedSlice(podObject.Object, claimStatuses, "status", "nodeAllocatableResourceClaimStatuses")
 }
 
 // failingClaimReader fails the next *failures reads of ResourceClaims and ResourceClaimTemplates.
