@@ -11,6 +11,7 @@ import { config } from '../config/config';
 import { logger } from '../logger/logger';
 import { ObjectGenerator } from '../ObjectGenerator';
 import { WaitUtils } from './WaitUtils';
+import { UtilsError } from '../error';
 import { TrainingWorkload } from '../models/trainingWorkload';
 import { PodStatus } from '../models/pods';
 import { Operations } from '../Operations';
@@ -20,6 +21,18 @@ import { promisify } from 'util';
 import { WorkloadDetailed } from '../../api/apis/workloadsApi/generated/model/workloadDetailed';
 import { Connection } from '../../api/apis/workloadsApi/generated/model/connection';
 import { WorkloadsUtilsV2 } from './WorkloadsUtilsV2';
+import { V1Job } from '@kubernetes/client-node';
+import {
+    buildChatCompletionPayloads,
+    ChatCompletionUsage,
+    parseChatCompletionResponses,
+    SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT
+} from './chatCompletionClient';
+
+// Time for the client Job to start its pod, for example to pull the image.
+const CLIENT_JOB_STARTUP_SECONDS = 60;
+// Most a request of the sequential chat completions script can take: 5s to connect plus 20s in all.
+const CLIENT_REQUEST_SECONDS = 25;
 
 export class InferenceUtils {
     private workloadsCrudUtils: WorkloadsCrudApiUtils;
@@ -199,30 +212,7 @@ export class InferenceUtils {
         logger.info(
             `creating client job ${clientWorkloadName} in namespace ${namespace} with command ${command}. expected status is ${expectSuccess ? PodStatus.SUCCEEDED : PodStatus.FAILED}`
         );
-        await kubeCli.BatchV1Api.createNamespacedJob({
-            namespace,
-            body: {
-                apiVersion: 'batch/v1',
-                kind: 'Job',
-                metadata: { name: clientWorkloadName, namespace },
-                spec: {
-                    backoffLimit: 0,
-                    template: {
-                        metadata: { labels: { app: clientWorkloadName } },
-                        spec: {
-                            restartPolicy: 'Never',
-                            containers: [
-                                {
-                                    name: 'client',
-                                    image: config.quickStartImage.networkTools,
-                                    command: ['/bin/bash', '-c', command]
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        });
+        await this.createClientJob(namespace, clientWorkloadName, ['/bin/bash', '-c', command]);
         if (expectSuccess) {
             await this.waitUtils.waitForBatchJobToBeCompleted(clientWorkloadName, namespace, 90);
         } else {
@@ -259,6 +249,143 @@ export class InferenceUtils {
             },
             data: payloadString
         });
+    }
+
+    /**
+     * Sends chat completion requests one after another from a single client job and returns the usage vLLM
+     * reported for each response, in the order of the prompts. Requests are sequential so that a later request
+     * can reuse the prefix cache of an earlier one. The serving workload must run with
+     * `--enable-prompt-tokens-details`, otherwise vLLM does not report cached tokens.
+     */
+    async sendChatCompletionsSequentially(
+        namespace: string,
+        url: string,
+        model: string,
+        prompts: string[],
+        maxTokens = 50
+    ): Promise<ChatCompletionUsage[]> {
+        const chatUrl = `${url.endsWith('/') ? url.slice(0, -1) : url}/v1/chat/completions`;
+        const payloads = buildChatCompletionPayloads(model, prompts, maxTokens);
+        logger.info(`sending ${prompts.length} sequential chat completion requests to ${chatUrl}`);
+        // The script lets curl wait 5s to connect and 20s in all per request, so a request takes at most 25s.
+        // The Job also needs time to start its pod, for example to pull the image. The Job deadline is above the
+        // limits of curl, so a vLLM that hangs fails inside the script with a clear error before the deadline.
+        // The prompts decide the time, so the limit grows with their number instead of being fixed.
+        const timeoutSeconds = CLIENT_JOB_STARTUP_SECONDS + CLIENT_REQUEST_SECONDS * prompts.length;
+        const logs = await this.runClientJobAndWaitForCompletion(
+            namespace,
+            ['/bin/bash', '-c', SEQUENTIAL_CHAT_COMPLETIONS_SCRIPT, 'client', chatUrl, ...payloads],
+            timeoutSeconds
+        );
+        return parseChatCompletionResponses(logs, prompts.length);
+    }
+
+    /**
+     * Creates a one-off Job that runs the command in a client container. Callers that need the Job to stop on
+     * its own pass a deadline, which makes Kubernetes fail the Job instead of leaving it running.
+     */
+    private async createClientJob(
+        namespace: string,
+        name: string,
+        command: string[],
+        activeDeadlineSeconds?: number
+    ): Promise<void> {
+        await kubeCli.BatchV1Api.createNamespacedJob({
+            namespace,
+            body: {
+                apiVersion: 'batch/v1',
+                kind: 'Job',
+                metadata: { name, namespace },
+                spec: {
+                    backoffLimit: 0,
+                    activeDeadlineSeconds,
+                    template: {
+                        metadata: { labels: { app: name } },
+                        spec: {
+                            restartPolicy: 'Never',
+                            containers: [
+                                { name: 'client', image: config.quickStartImage.networkTools, command }
+                            ]
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Runs the command in a one-off client Job, waits for the Job to finish and returns the Job's logs.
+     * The Job has a deadline, so a stuck client fails the Job instead of running on. A Job that failed or did not
+     * finish is reported with its logs. Errors from Kubernetes (permissions, reading the logs) are not hidden.
+     */
+    private async runClientJobAndWaitForCompletion(
+        namespace: string,
+        command: string[],
+        timeoutSeconds: number
+    ): Promise<string> {
+        const jobName = this.objectGenerator.generateNameByPrefix('inference-client');
+        logger.info(`creating client job ${jobName} in namespace ${namespace}`);
+        await this.createClientJob(namespace, jobName, command, timeoutSeconds);
+
+        const outcome = await this.waitForClientJob(jobName, namespace, timeoutSeconds);
+
+        let logs: string;
+        try {
+            logs = await kubeCli.getLogs(jobName, namespace, 2000);
+        } catch (error) {
+            throw new Error(`reading the logs of client job ${jobName} failed: ${error}`);
+        }
+        if (outcome !== 'completed') {
+            throw new Error(`client job ${jobName} ${outcome}:\n${logs}`);
+        }
+        return logs;
+    }
+
+    /**
+     * Polls the Job until it has the Complete or Failed condition. The Job deadline ends the Job first, so the
+     * extra 30s only cover the status showing up. A read error that retrying cannot fix, such as missing
+     * permissions, is thrown at once.
+     */
+    private async waitForClientJob(
+        jobName: string,
+        namespace: string,
+        timeoutSeconds: number
+    ): Promise<'completed' | 'failed' | 'did not finish'> {
+        const hasCondition = (job: V1Job, type: string): boolean =>
+            (job.status?.conditions ?? []).some((c) => c.type === type && c.status === 'True');
+        let outcome: 'completed' | 'failed' | undefined;
+        try {
+            await this.waitUtils.waitForCondition(
+                async () => {
+                    try {
+                        const job = await kubeCli.getBatchJob(jobName, namespace);
+                        outcome = hasCondition(job, 'Complete')
+                            ? 'completed'
+                            : hasCondition(job, 'Failed')
+                              ? 'failed'
+                              : undefined;
+                    } catch (error) {
+                        const status = error?.code ?? error?.statusCode;
+                        const retryable =
+                            status === undefined || status === 408 || status === 429 || status >= 500;
+                        if (!retryable) {
+                            throw error;
+                        }
+                        logger.debug(`could not read client job ${jobName}, retrying: ${error}`);
+                    }
+                    return outcome !== undefined;
+                },
+                `wait for client job ${jobName} in namespace ${namespace} to finish`,
+                true,
+                timeoutSeconds + 30
+            );
+        } catch (error) {
+            if (error instanceof UtilsError) {
+                return 'did not finish';
+            }
+            throw error;
+        }
+        return outcome;
     }
 
     /**
