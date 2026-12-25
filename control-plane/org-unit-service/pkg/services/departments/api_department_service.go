@@ -586,7 +586,7 @@ func (s *DepartmentApiService) UpdateDepartmentResources(ctx context.Context, de
 		errResponse := services.HandleError(err, http.StatusServiceUnavailable, "failed to map resources to model")
 		return errResponse, nil
 	}
-	services.UpdateOrgUnitDataResources(newResources, &department.OrgUnitData)
+	services.UpdateOrgUnitDataResources(newResources, resources, &department.OrgUnitData)
 
 	apiErr := services.ValidateDepartmentUpdateNotCausingOverSubscriptionV2(ctx, *tenantId, department.OrgUnitData.Resources, departmentUid)
 	if apiErr != nil {
