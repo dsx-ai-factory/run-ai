@@ -33,6 +33,9 @@ const (
 
 	receivedResourceTypeAnnotationName = "received-resource-type"
 
+	cdiContainerAnnotationPrefix = "nvidia.cdi.k8s.io/container."
+	runaiGpuVisibleDevicesPrefix = "run.ai/gpu-visible-devices-"
+
 	unknownDevice                 = "unknown"
 	nodeSchedulerControlledDevice = "all"
 	opportunisticPodGpuIndex      = "opportunistic"
@@ -293,8 +296,11 @@ func (pe *PodExporter) extractGPUIndex() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if gpuDeviceIDs != "" {
+		return gpuDeviceIDs, nil
+	}
 
-	return gpuDeviceIDs, nil
+	return pe.extractGPUIndexFromFallbackAnnotations(), nil
 }
 
 // extractGPUIndexFromAnnotations reads assigned GPU IDs from pod annotations.
@@ -305,15 +311,60 @@ func (pe *PodExporter) extractGPUIndexFromAnnotations() string {
 	for _, container := range pe.pod.Spec.Containers {
 		// KAI records the GPU IDs assigned to a fractional GPU workload in this annotation
 		key := kaiconstants.NvFractionsAnnotationPrefix + container.Name + kaiconstants.NvFractionsVisibleDevicesSuffix
-		containerGPUDevices := strings.Split(stripCDIDevicePrefix(pe.pod.Annotations[key]), ",")
-		for _, device := range containerGPUDevices {
-			device = strings.TrimSpace(device)
-			if device != "" {
-				devices.Insert(device)
-			}
+		insertNormalizedGPUDevices(devices, pe.pod.Annotations[key])
+	}
+	return strings.Join(sets.List(devices), ",")
+}
+
+// extractGPUIndexFromFallbackAnnotations reads GPU device IDs from CDI or
+// Run:ai visible-devices container annotations when KAI fraction annotations,
+// container environment variables, and ConfigMaps all return empty. When the
+// pod declares named containers, only annotations for those container names
+// are read.
+func (pe *PodExporter) extractGPUIndexFromFallbackAnnotations() string {
+	if len(pe.pod.Annotations) == 0 {
+		return ""
+	}
+
+	devices := sets.New[string]()
+	containers := make([]v1.Container, 0, len(pe.pod.Spec.Containers)+len(pe.pod.Spec.InitContainers))
+	containers = append(containers, pe.pod.Spec.Containers...)
+	containers = append(containers, pe.pod.Spec.InitContainers...)
+
+	hasNamedContainer := false
+	for _, container := range containers {
+		if container.Name == "" {
+			continue
+		}
+		hasNamedContainer = true
+		for _, prefix := range []string{cdiContainerAnnotationPrefix, runaiGpuVisibleDevicesPrefix} {
+			insertNormalizedGPUDevices(devices, pe.pod.Annotations[prefix+container.Name])
+		}
+	}
+	if hasNamedContainer || devices.Len() > 0 {
+		return strings.Join(sets.List(devices), ",")
+	}
+
+	for key, val := range pe.pod.Annotations {
+		if strings.HasPrefix(key, cdiContainerAnnotationPrefix) || strings.HasPrefix(key, runaiGpuVisibleDevicesPrefix) {
+			insertNormalizedGPUDevices(devices, val)
 		}
 	}
 	return strings.Join(sets.List(devices), ",")
+}
+
+// insertNormalizedGPUDevices strips CDI prefixes, splits comma-separated GPU
+// identifiers, trims whitespace, and inserts non-empty values into devices.
+func insertNormalizedGPUDevices(devices sets.Set[string], raw string) {
+	if raw == "" {
+		return
+	}
+	for _, device := range strings.Split(stripCDIDevicePrefix(raw), ",") {
+		device = strings.TrimSpace(device)
+		if device != "" {
+			devices.Insert(device)
+		}
+	}
 }
 
 func (pe *PodExporter) extractGPUIndexFromEnv() (string, error) {
