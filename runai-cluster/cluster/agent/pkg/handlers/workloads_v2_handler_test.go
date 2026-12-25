@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"sync"
 
 	_ "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/tests/helper"
@@ -17,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	workloadsManagerApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	runaiBackendClient "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/backend-client"
+	configmaps "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/config-maps"
 	clusterCommonConstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -24,6 +26,8 @@ import (
 	kaiorg "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/ghttp"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -37,6 +41,124 @@ import (
 )
 
 var _ = Describe("WorkloadsV2Handler", func() {
+	Describe("workloads-sync-failed", func() {
+		var handler *WorkloadsV2Handler
+		var server *ghttp.Server
+		var k8sClient client.Client
+
+		agentConfig := func() *corev1.ConfigMap {
+			cm, err := configmaps.GetAgentConfigData(k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			return cm
+		}
+		requestRetry := func() {
+			cm := agentConfig()
+			cm.Data[configmaps.WorkloadsSyncFailed] = "true"
+			Expect(k8sClient.Update(context.Background(), cm)).To(Succeed())
+		}
+
+		BeforeEach(func() {
+			server = ghttp.NewServer()
+			DeferCleanup(server.Close)
+			DeferCleanup(func() { syncReport = WorkloadsV2SyncReport{} })
+			scheme := runtime.NewScheme()
+			Expect(corev1.AddToScheme(scheme)).To(Succeed())
+			Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
+			cm := &corev1.ConfigMap{
+				ObjectMeta: metav1.ObjectMeta{Name: configmaps.AgentConfigName, Namespace: clusterCommonConstants.NamespaceRunAi},
+				Data:       map[string]string{configmaps.WorkloadsV2SyncCounter: "42"},
+			}
+			k8sClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(cm).Build()
+			backend := &runaiBackendClient.BackendClient{
+				WorkloadsMgrClient: runaiBackendClient.GetWorkloadsMgrOpenapiClient(server.URL(), &runaiBackendClient.Options{}),
+			}
+			resource, err := NewWorkloadsV2Handler(backend, k8sClient, k8sClient)
+			Expect(err).NotTo(HaveOccurred())
+			handler = resource.(*WorkloadsV2Handler)
+		})
+
+		It("picks up a one-time request while running and leaves older ConfigMaps unchanged", func() {
+			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON("null"), empty),
+			)
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data).NotTo(HaveKey(configmaps.WorkloadsSyncFailed))
+			requestRetry()
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data).To(HaveKeyWithValue(configmaps.WorkloadsSyncFailed, "false"))
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(3))
+			for _, req := range server.ReceivedRequests() {
+				Expect(req.URL.Query().Get("updatesAfter")).To(Equal("42"))
+				Expect(req.URL.Query()).NotTo(HaveKey("syncFailedWorkloads"))
+			}
+		})
+
+		It("keeps the request pending if the control plane cannot serve it", func() {
+			requestRetry()
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWith(http.StatusServiceUnavailable, "")),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})),
+			)
+
+			Expect(handler.Handle()).To(HaveOccurred())
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("true"))
+			Expect(handler.Handle()).To(Succeed())
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
+		})
+
+		It("starts a retry without a batch that was already reported", func() {
+			requestRetry()
+			syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
+				{Id: convutils.Ref("previous"), UpdateCount: convutils.Ref(int64(42))},
+			}
+			server.AppendHandlers(ghttp.CombineHandlers(
+				ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`),
+				ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{}),
+			))
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(1))
+		})
+
+		It("reports the last normal batch separately so older failures are eligible", func() {
+			requestRetry()
+			syncReport.numWorkloads = 1
+			syncReport.theReport.Updates = []workloadsManagerApi.ClusterSyncReportUpdate{
+				{Id: convutils.Ref("previous"), UpdateCount: convutils.Ref(int64(42))},
+			}
+			empty := ghttp.RespondWithJSONEncoded(http.StatusOK, workloadsManagerApi.WorkloadsV2Updates{})
+			server.AppendHandlers(
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"updates":[{"id":"previous","updateCount":42}]}`), empty),
+				ghttp.CombineHandlers(ghttp.VerifyJSON(`{"syncFailedWorkloads":true}`), empty),
+			)
+
+			Expect(handler.Handle()).To(Succeed())
+			Expect(server.ReceivedRequests()).To(HaveLen(2))
+			Expect(handler.setSyncCounter(2)).To(Succeed())
+			Expect(agentConfig().Data[configmaps.WorkloadsV2SyncCounter]).To(Equal("42"))
+			Expect(agentConfig().Data[configmaps.WorkloadsSyncFailed]).To(Equal("false"))
+		})
+
+		It("writes every report entry before a batch is done", func() {
+			const numWorkloads = 2000
+			updates := &workloadsManagerApi.WorkloadsV2Updates{Workloads: make([]workloadsManagerApi.WorkloadV2Update, numWorkloads)}
+			for idx := range updates.Workloads {
+				updates.Workloads[idx].Id = fmt.Sprintf("workload-%d", idx)
+			}
+			syncReport.theReport.Updates = make([]workloadsManagerApi.ClusterSyncReportUpdate, numWorkloads)
+
+			// The scheme has no Project kind, so every workload fails before it reaches the cluster.
+			Expect(handler.ProcessWorkloadConcurrently(numWorkloads, 1, updates)).To(HaveOccurred())
+
+			Expect(syncReport.theReport.Updates[numWorkloads-1].Id).To(HaveValue(Equal("workload-1999")))
+		})
+	})
+
 	Describe("initialWorkloadsV2SyncCounter", func() {
 		It("requests a one-time replay when a control-plane-managed runner has no owner", func() {
 			scheme := runtime.NewScheme()

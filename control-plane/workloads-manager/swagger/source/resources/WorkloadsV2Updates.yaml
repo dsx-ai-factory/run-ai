@@ -19,7 +19,7 @@ post:
     content:
       application/json:
         schema:
-          $ref: "../../../../infra/openapi/docs/schemas/sync/ClusterSyncReport.yaml"
+          $ref: "../schemas/WorkloadsV2/ClusterSyncReport.yaml"
   responses:
     200:
       description: Request completed successfully.

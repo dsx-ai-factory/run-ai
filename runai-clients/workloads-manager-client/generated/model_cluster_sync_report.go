@@ -20,9 +20,11 @@ import (
 // checks if the ClusterSyncReport type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &ClusterSyncReport{}
 
-// ClusterSyncReport allow cluster to report about success/failures of sync updates
+// ClusterSyncReport Reports the results of the previous workload sync and requests the next batch.
 type ClusterSyncReport struct {
 	Updates []ClusterSyncReportUpdate `json:"updates,omitempty"`
+	// Whether the agent requests a retry of failed workload syncs.
+	SyncFailedWorkloads *bool `json:"syncFailedWorkloads,omitempty"`
 }
 
 // NewClusterSyncReport instantiates a new ClusterSyncReport object
@@ -31,6 +33,8 @@ type ClusterSyncReport struct {
 // will change when the set of required properties is changed
 func NewClusterSyncReport() *ClusterSyncReport {
 	this := ClusterSyncReport{}
+	var syncFailedWorkloads bool = false
+	this.SyncFailedWorkloads = &syncFailedWorkloads
 	return &this
 }
 
@@ -39,6 +43,8 @@ func NewClusterSyncReport() *ClusterSyncReport {
 // but it doesn't guarantee that properties required by API are set
 func NewClusterSyncReportWithDefaults() *ClusterSyncReport {
 	this := ClusterSyncReport{}
+	var syncFailedWorkloads bool = false
+	this.SyncFailedWorkloads = &syncFailedWorkloads
 	return &this
 }
 
@@ -74,6 +80,38 @@ func (o *ClusterSyncReport) SetUpdates(v []ClusterSyncReportUpdate) {
 	o.Updates = v
 }
 
+// GetSyncFailedWorkloads returns the SyncFailedWorkloads field value if set, zero value otherwise.
+func (o *ClusterSyncReport) GetSyncFailedWorkloads() bool {
+	if o == nil || IsNil(o.SyncFailedWorkloads) {
+		var ret bool
+		return ret
+	}
+	return *o.SyncFailedWorkloads
+}
+
+// GetSyncFailedWorkloadsOk returns a tuple with the SyncFailedWorkloads field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ClusterSyncReport) GetSyncFailedWorkloadsOk() (*bool, bool) {
+	if o == nil || IsNil(o.SyncFailedWorkloads) {
+		return nil, false
+	}
+	return o.SyncFailedWorkloads, true
+}
+
+// HasSyncFailedWorkloads returns a boolean if a field has been set.
+func (o *ClusterSyncReport) HasSyncFailedWorkloads() bool {
+	if o != nil && !IsNil(o.SyncFailedWorkloads) {
+		return true
+	}
+
+	return false
+}
+
+// SetSyncFailedWorkloads gets a reference to the given bool and assigns it to the SyncFailedWorkloads field.
+func (o *ClusterSyncReport) SetSyncFailedWorkloads(v bool) {
+	o.SyncFailedWorkloads = &v
+}
+
 func (o ClusterSyncReport) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -86,6 +124,9 @@ func (o ClusterSyncReport) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if !IsNil(o.Updates) {
 		toSerialize["updates"] = o.Updates
+	}
+	if !IsNil(o.SyncFailedWorkloads) {
+		toSerialize["syncFailedWorkloads"] = o.SyncFailedWorkloads
 	}
 	return toSerialize, nil
 }
