@@ -33,10 +33,7 @@ type ngcClient struct {
 // NewNGCClient creates a new NGC client instance
 func NewNGCClient() *ngcClient {
 	ngcTimeout := time.Duration(config.Get[*catalogConfig.NGC]().RequestTimeoutSec) * time.Second
-
-	return &ngcClient{
-		httpClient: &http.Client{Timeout: ngcTimeout},
-	}
+	return &ngcClient{httpClient: newNGCHTTPClient(ngcTimeout)}
 }
 
 const (
@@ -292,10 +289,14 @@ func (c *ngcClient) buildNgcAuthenticatedTagsUrl(imageName string) (string, erro
 	return ngcFullUrl, nil
 }
 
-func (c *ngcClient) ngcGetRequest(ctx context.Context, url string, apiKey string) ([]byte, int, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+func (c *ngcClient) ngcGetRequest(ctx context.Context, rawURL string, apiKey string) ([]byte, int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, http.StatusInternalServerError, fmt.Errorf("failed to create NGC API request")
+	}
+	// The API key is attached only after this check, so a rejected URL is never requested.
+	if err := validateNGCRequestURL(req.URL); err != nil {
+		return nil, http.StatusBadRequest, err
 	}
 
 	setHeaders(req, apiKey)
@@ -311,7 +312,7 @@ func (c *ngcClient) ngcGetRequest(ctx context.Context, url string, apiKey string
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return body, resp.StatusCode, fmt.Errorf("NGC API returned status %d: %s", resp.StatusCode, body)
+		return nil, resp.StatusCode, fmt.Errorf("NGC API returned status %d", resp.StatusCode)
 	}
 
 	return body, http.StatusOK, nil
