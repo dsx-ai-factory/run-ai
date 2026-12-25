@@ -73,8 +73,8 @@ var _ = Describe("ClassifyRunner", func() {
 			map[string]string{repoconstants.ConvertedFromNativeLabel: "true"},
 			dromosv1alpha1.WorkloadRunnerPhaseRunning,
 			util.RunnerSkipMissingWorkloadKind),
-		Entry("cast label present, workloadKind out of scope (Inference)",
-			labelsForCastRunner("Inference"),
+		Entry("cast label present, workloadKind out of scope (Unrecognized)",
+			labelsForCastRunner("Unrecognized"),
 			dromosv1alpha1.WorkloadRunnerPhaseRunning,
 			util.RunnerSkipOutOfScopeKind),
 		Entry("cast label present, Workspace, pre-running phase (Creating)",
@@ -127,6 +127,7 @@ var _ = Describe("ClassifyRunner", func() {
 		Entry("TFJob + Running -> Distributed", "TFJob", dromosv1alpha1.WorkloadRunnerPhaseRunning, constants.KindDistributedWorkload),
 		Entry("XGBoostJob + Running -> Distributed", "XGBoostJob", dromosv1alpha1.WorkloadRunnerPhaseRunning, constants.KindDistributedWorkload),
 		Entry("JAXJob + Running -> Distributed", "JAXJob", dromosv1alpha1.WorkloadRunnerPhaseRunning, constants.KindDistributedWorkload),
+		Entry("Inference + Running -> Inference", "Inference", dromosv1alpha1.WorkloadRunnerPhaseRunning, constants.KindInferenceWorkload),
 	)
 })
 
@@ -188,7 +189,7 @@ var _ = Describe("Runner filter wiring", Serial, func() {
 
 	It("does not modify a runner with an out-of-scope workloadKind", func() {
 		runner := BuildWorkloadRunner(testNamespaceName, "infw-cast", dromosv1alpha1.WorkloadRunnerPhaseRunning)
-		stampTemplateLabels(runner, labelsForCastRunner("Inference"))
+		stampTemplateLabels(runner, labelsForCastRunner("Unrecognized"))
 		Expect(watchClient.Create(ctx, runner)).To(BeNil())
 
 		time.Sleep(8 * time.Second)

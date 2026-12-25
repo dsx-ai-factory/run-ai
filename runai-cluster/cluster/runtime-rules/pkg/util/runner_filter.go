@@ -92,6 +92,7 @@ func IsPhaseSkip(reason RunnerSkipReason) bool {
 // The Workspace -> Interactive and Training -> Training mappings cover the
 // generic Job-wrapped case. The five distributed-training operator kinds all
 // use the distributed-training bucket, which shares the training limits.
+// Inference maps to its own bucket, governed only by the inference time limit.
 func categoryForWrappedKind(wrappedKind string) (string, bool) {
 	switch wrappedKind {
 	case "Workspace":
@@ -105,6 +106,8 @@ func categoryForWrappedKind(wrappedKind string) (string, bool) {
 		commonconstants.KindXGBoostJob,
 		commonconstants.KindJAXJob:
 		return commonconstants.KindDistributedWorkload, true
+	case "Inference":
+		return commonconstants.KindInferenceWorkload, true
 	default:
 		return "", false
 	}
