@@ -12,7 +12,7 @@ package pod_grouper
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
-	v1common "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	v1common "github.com/kai-scheduler/api/kai/v1/common"
 	"k8s.io/api/core/v1"
 )
 

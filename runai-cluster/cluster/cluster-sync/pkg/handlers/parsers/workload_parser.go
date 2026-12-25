@@ -13,7 +13,7 @@ import (
 	swagger "github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client/generated"
 	diwv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/distributedworkload/v2alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/jobs"
-	kubeaischedv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kubeaischedv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
