@@ -634,8 +634,6 @@ curl <serving-endpoint-url>/v1/chat/completions \
 
 **Note**
 
-Configuring access to the inference endpoint is not supported for Dynamo-based deployments. As a result, the inference serving endpoint created in this tutorial is not protected.
-
-Access control for inference endpoints (such as restricting access to authenticated users, service accounts, or groups) is planned for a future release.
+The inference serving endpoint created in this tutorial is not protected. To restrict access to authenticated users, listed users, or groups, submit the workload with a networking configuration. Do not create the separate Ingress, because it bypasses the authorization. For more details, refer to [Exposing a Workload Endpoint with Authorization](workload-endpoint-authorization.md).
 
 </Note>

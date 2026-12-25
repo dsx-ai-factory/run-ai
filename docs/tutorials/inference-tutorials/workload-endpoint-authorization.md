@@ -18,7 +18,7 @@ Before you start, make sure the following requirements are met:
   * Created a [project](../../platform-management/aiinitiatives/organization/projects.md) for you.
   * Configured the cluster to publish endpoints with one of the following: a Gateway API Gateway, an Ingress controller, or OpenShift Routes. For Gateway API, get the Gateway name and namespace from your administrator.
 * You have:
-  * A host name that resolves to the cluster Gateway, Ingress controller, or OpenShift router.
+  * A host name that resolves to the cluster Gateway, Ingress controller, or OpenShift router. For Gateway API, the TLS certificate of the Gateway must cover this host name.
 
 ## Step 1: Creating a User Access Key
 
