@@ -23025,7 +23025,7 @@ Components:
   sigs.k8s.io/controller-runtime/pkg v0.25.2
   sigs.k8s.io/controller-runtime/pkg v0.25.3
   sigs.k8s.io/gateway-api-inference-extension v1.3.0
-  sigs.k8s.io/karpenter/pkg v1.15.3
+  sigs.k8s.io/karpenter/pkg v1.16.0
   sigs.k8s.io/kustomize/api v0.21.1
   sigs.k8s.io/kustomize/api v0.21.2
   sigs.k8s.io/kustomize/kyaml v0.21.1
@@ -42376,7 +42376,7 @@ limitations under the License.
 --------------------------------------------------------------------------------
 NOTICE of sigs.k8s.io/karpenter
 Components:
-  sigs.k8s.io/karpenter v1.15.3
+  sigs.k8s.io/karpenter v1.16.0
 
 When donating the karpenter-core project to the CNCF, not all contributors were reached
 to sign the CNCF CLA prior to donation. As such, according to the CNCF rules to donate a repository,
