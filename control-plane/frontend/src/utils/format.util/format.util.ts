@@ -10,6 +10,8 @@ export const formatUtil = {
   parseSizeString,
   roundToDecimal,
   toPercent,
+  portionToPercentValue,
+  portionToPercent,
   formatToFixedOrZero,
   numberWithPercentFormat,
   onlyPercentFormat,
@@ -125,6 +127,16 @@ export function toPercent(val: string | number, compareVal: string | number): st
   }
   const calculatedVal: number = (+val / +compareVal) * 100;
   return `${calculatedVal.toFixed(2)}%`;
+}
+
+export function portionToPercentValue(portion: number): number {
+  // Preserve fractional percentages while removing binary floating-point noise.
+  return Number((portion * 100).toPrecision(15));
+}
+
+export function portionToPercent(portion: number, includePercentSign = true): string {
+  const percent = portionToPercentValue(portion);
+  return includePercentSign ? `${percent}%` : String(percent);
 }
 
 export function formatToFixedOrZero(num: number): number {

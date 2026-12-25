@@ -9,6 +9,7 @@ import { ECustomCell, USER_DISPLAY_NAME_COL_DEFAULTS, type ITableColumn } from "
 import { Scope, type ComputeAsset } from "@/swagger-models/assets-service-client";
 import { dateUtil } from "@/utils/date.util";
 import { getMemoryUnitsForUI, getCpuCoresForUI } from "@/utils/table-format.util";
+import { portionToPercent } from "@/utils/format.util";
 
 export const allComputeResourceColumnsMap: Record<string, ITableColumn> = {
   computeResource: {
@@ -53,7 +54,7 @@ export const allComputeResourceColumnsMap: Record<string, ITableColumn> = {
       const { gpuPortionRequest, gpuMemoryRequest } = row.spec;
       return (
         (gpuMemoryRequest && getMemoryUnitsForUI(gpuMemoryRequest)) ||
-        (gpuPortionRequest && `${gpuPortionRequest * 100}%`) ||
+        (gpuPortionRequest && portionToPercent(gpuPortionRequest)) ||
         "-"
       );
     },
@@ -68,7 +69,7 @@ export const allComputeResourceColumnsMap: Record<string, ITableColumn> = {
       const { gpuPortionLimit, gpuMemoryLimit } = row.spec;
       return (
         (gpuMemoryLimit && getMemoryUnitsForUI(gpuMemoryLimit)) ||
-        (gpuPortionLimit && `${gpuPortionLimit * 100}%`) ||
+        (gpuPortionLimit && portionToPercent(gpuPortionLimit)) ||
         "-"
       );
     },
