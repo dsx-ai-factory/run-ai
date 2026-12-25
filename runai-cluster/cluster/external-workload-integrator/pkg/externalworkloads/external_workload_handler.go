@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/exp/maps"
 
-	constants2 "github.com/kai-scheduler/KAI-scheduler/pkg/podgrouper/podgrouper/plugins/constants"
+	constants2 "github.com/kai-scheduler/api/podgrouper/constants"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/config"

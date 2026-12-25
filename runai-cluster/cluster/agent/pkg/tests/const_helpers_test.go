@@ -43,7 +43,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/generated/backend_openapi"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/generated/projects_openapi"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/handlers"
-	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	kaiv1alpha1 "github.com/kai-scheduler/api/kai/v1alpha1"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"k8s.io/apimachinery/pkg/types"
 )

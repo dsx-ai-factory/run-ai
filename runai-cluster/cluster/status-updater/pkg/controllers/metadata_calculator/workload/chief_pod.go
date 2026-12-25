@@ -6,7 +6,7 @@
 package workload
 
 import (
-	kaiv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kaiv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	"golang.org/x/exp/slices"
 	v1 "k8s.io/api/core/v1"
 )

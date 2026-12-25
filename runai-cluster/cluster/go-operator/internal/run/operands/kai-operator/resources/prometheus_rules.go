@@ -9,7 +9,7 @@ import (
 	"context"
 	"fmt"
 
-	kai_consts "github.com/kai-scheduler/KAI-scheduler/pkg/common/constants"
+	kai_consts "github.com/kai-scheduler/api/constants"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/errors"
