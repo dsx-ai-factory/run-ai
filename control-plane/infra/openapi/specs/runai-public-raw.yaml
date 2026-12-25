@@ -3207,10 +3207,6 @@ paths:
                 properties:
                   orgUnitsNodepoolSummary:
                     $ref: '#/components/schemas/OrgUnitsNodepoolSummary'
-                  scheduling:
-                    nullable: true
-                    allOf:
-                      - $ref: '#/components/schemas/NodePoolSchedulingSummary'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '503':
@@ -28686,25 +28682,26 @@ components:
       x-schema-name: NumaNodesSyncRequest
     SchedulingCapabilitiesNullable:
       type: object
-      x-internal: true
+      description: >-
+        On creation quota and ranks default to true, limits to quota, and
+        adjustable weights and CPU quota inherit tenant settings. CPU quota
+        requires quota. On update, omitted or null fields retain their existing
+        values.
       properties:
         adjustableWeights:
           type: boolean
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
-          default: false
           nullable: true
         ranks:
           type: boolean
           description: Whether to allow ranks for the nodepool's resources.
           example: false
-          default: true
           nullable: true
         quota:
           type: boolean
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
-          default: true
           nullable: true
         cpuQuota:
           type: boolean
@@ -28712,7 +28709,6 @@ components:
             Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
-          default: false
           nullable: true
         limits:
           type: boolean
@@ -28720,11 +28716,9 @@ components:
             Whether to allow GPU, CPU and memory limits for the nodepool's
             resources. With quota=false, only GPU limits are allowed.
           example: false
-          default: true
           nullable: true
     DefaultNodepoolConfig:
       type: object
-      x-internal: true
       properties:
         schedulingCapabilities:
           $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
@@ -28972,7 +28966,6 @@ components:
           $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
     SchedulingCapabilities:
       type: object
-      x-internal: true
       required:
         - adjustableWeights
         - ranks
@@ -28984,31 +28977,26 @@ components:
           type: boolean
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
-          default: false
         ranks:
           type: boolean
           description: Whether to allow ranks for the nodepool's resources.
           example: false
-          default: true
         quota:
           type: boolean
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
-          default: true
         cpuQuota:
           type: boolean
           description: >-
             Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
-          default: false
         limits:
           type: boolean
           description: >-
             Whether to allow GPU, CPU and memory limits for the nodepool's
             resources. With quota=false, only GPU limits are allowed.
           example: false
-          default: true
     NodepoolGPUNetworkAccelerationDetection:
       type: string
       enum:
@@ -31015,22 +31003,15 @@ components:
             - DELETED
     OrgUnitsNodepoolSummaryType:
       type: string
-      description: >
+      description: >-
         HAS_QUOTA and HAS_LIMIT list matching projects and departments across
         GPU, CPU and memory.
 
         NON_DEFAULT_RANK lists units with a stored non-default rank.
-
-        SCHEDULING returns aggregate scheduling flags for migration and an empty
-        unit list.
-
-        Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU
-        and memory values.
       enum:
         - HAS_QUOTA
         - NON_DEFAULT_RANK
         - HAS_LIMIT
-        - SCHEDULING
     OrgUnitsNodepoolSummary:
       type: array
       description: >-
@@ -31049,36 +31030,6 @@ components:
             enum:
               - department
               - project
-    NodePoolSchedulingSummary:
-      type: object
-      description: >-
-        Scheduling signals across all active projects and departments in the
-        node pool.
-      properties:
-        hasQuota:
-          type: boolean
-          x-go-pointer: true
-          description: >-
-            A resource matches HAS_QUOTA, including CPU or memory quota or
-            limits.
-        hasGpuQuota:
-          type: boolean
-          x-go-pointer: true
-          description: >-
-            A GPU quota is nonzero, including unlimited quota. Use when CPU
-            quota is disabled.
-        hasLimit:
-          type: boolean
-          x-go-pointer: true
-          description: 'A resource matches HAS_LIMIT across GPU, CPU and memory.'
-        hasGpuLimit:
-          type: boolean
-          x-go-pointer: true
-          description: 'A GPU limit is set, including zero. Use when CPU quota is disabled.'
-        hasNonDefaultRank:
-          type: boolean
-          x-go-pointer: true
-          description: A rank recognized by the scheduler differs from the default rank.
     NodepoolResourcesResetAction:
       type: string
       description: The action to apply

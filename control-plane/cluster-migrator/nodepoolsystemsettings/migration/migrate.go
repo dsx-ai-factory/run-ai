@@ -7,7 +7,6 @@ package migration
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -145,33 +144,4 @@ func waitForClusterServiceMigrations(ctx context.Context, timeout time.Duration,
 			}
 		}
 	}
-}
-
-// A global v1 completion covers tenants created later without an individual
-// marker. An explicit unfinished tenant still needs its own settings copy.
-func ensureSettings(ctx context.Context, db *gorm.DB, version string, tenant int32) error {
-	var previous models.NodepoolSystemSettingsMigrationControl
-	err := db.Take(&previous, "version = ? AND tenant_id = ?", version, tenant).Error
-	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		done, readErr := database.MigrationCompleted(db, version, nil)
-		if readErr != nil || done {
-			return readErr
-		}
-	case err != nil:
-		return err
-	case previous.Status == models.COMPLETED:
-		return nil
-	}
-
-	var count int64
-	if err = eligiblePools(db, tenant).Count(&count).Error; err != nil || count == 0 {
-		return err
-	}
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := migrateSystemSettingsNodepools(tx, tenant); err != nil {
-			return err
-		}
-		return database.SetMigrationStatus(tx, version, &tenant, models.COMPLETED)
-	})
 }

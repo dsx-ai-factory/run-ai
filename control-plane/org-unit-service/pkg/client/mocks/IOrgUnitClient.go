@@ -179,16 +179,16 @@ func (_c *IOrgUnitClient_CountClusterDepartments_Call) RunAndReturn(run func(ctx
 }
 
 // DefaultNodePoolCreated provides a mock function for the type IOrgUnitClient
-func (_mock *IOrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error {
-	ret := _mock.Called(ctx, clusterId, nodePoolId)
+func (_mock *IOrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities) error {
+	ret := _mock.Called(ctx, clusterId, nodePoolId, capabilities)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DefaultNodePoolCreated")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
-		r0 = returnFunc(ctx, clusterId, nodePoolId)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, structs.NodePoolCapabilities) error); ok {
+		r0 = returnFunc(ctx, clusterId, nodePoolId, capabilities)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -204,11 +204,12 @@ type IOrgUnitClient_DefaultNodePoolCreated_Call struct {
 //   - ctx context.Context
 //   - clusterId string
 //   - nodePoolId string
-func (_e *IOrgUnitClient_Expecter) DefaultNodePoolCreated(ctx any, clusterId any, nodePoolId any) *IOrgUnitClient_DefaultNodePoolCreated_Call {
-	return &IOrgUnitClient_DefaultNodePoolCreated_Call{Call: _e.mock.On("DefaultNodePoolCreated", ctx, clusterId, nodePoolId)}
+//   - capabilities structs.NodePoolCapabilities
+func (_e *IOrgUnitClient_Expecter) DefaultNodePoolCreated(ctx any, clusterId any, nodePoolId any, capabilities any) *IOrgUnitClient_DefaultNodePoolCreated_Call {
+	return &IOrgUnitClient_DefaultNodePoolCreated_Call{Call: _e.mock.On("DefaultNodePoolCreated", ctx, clusterId, nodePoolId, capabilities)}
 }
 
-func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) Run(run func(ctx context.Context, clusterId string, nodePoolId string)) *IOrgUnitClient_DefaultNodePoolCreated_Call {
+func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) Run(run func(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities)) *IOrgUnitClient_DefaultNodePoolCreated_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -222,10 +223,15 @@ func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) Run(run func(ctx context.C
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
+		var arg3 structs.NodePoolCapabilities
+		if args[3] != nil {
+			arg3 = args[3].(structs.NodePoolCapabilities)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -236,7 +242,7 @@ func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) Return(err error) *IOrgUni
 	return _c
 }
 
-func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string) error) *IOrgUnitClient_DefaultNodePoolCreated_Call {
+func (_c *IOrgUnitClient_DefaultNodePoolCreated_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities) error) *IOrgUnitClient_DefaultNodePoolCreated_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1198,16 +1204,16 @@ func (_c *IOrgUnitClient_GetProjectsSync_Call) RunAndReturn(run func(ctx context
 }
 
 // NodePoolCreated provides a mock function for the type IOrgUnitClient
-func (_mock *IOrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error {
-	ret := _mock.Called(ctx, clusterId, nodePoolId, nodePoolName)
+func (_mock *IOrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities) error {
+	ret := _mock.Called(ctx, clusterId, nodePoolId, nodePoolName, capabilities)
 
 	if len(ret) == 0 {
 		panic("no return value specified for NodePoolCreated")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) error); ok {
-		r0 = returnFunc(ctx, clusterId, nodePoolId, nodePoolName)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, structs.NodePoolCapabilities) error); ok {
+		r0 = returnFunc(ctx, clusterId, nodePoolId, nodePoolName, capabilities)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -1224,11 +1230,12 @@ type IOrgUnitClient_NodePoolCreated_Call struct {
 //   - clusterId string
 //   - nodePoolId string
 //   - nodePoolName string
-func (_e *IOrgUnitClient_Expecter) NodePoolCreated(ctx any, clusterId any, nodePoolId any, nodePoolName any) *IOrgUnitClient_NodePoolCreated_Call {
-	return &IOrgUnitClient_NodePoolCreated_Call{Call: _e.mock.On("NodePoolCreated", ctx, clusterId, nodePoolId, nodePoolName)}
+//   - capabilities structs.NodePoolCapabilities
+func (_e *IOrgUnitClient_Expecter) NodePoolCreated(ctx any, clusterId any, nodePoolId any, nodePoolName any, capabilities any) *IOrgUnitClient_NodePoolCreated_Call {
+	return &IOrgUnitClient_NodePoolCreated_Call{Call: _e.mock.On("NodePoolCreated", ctx, clusterId, nodePoolId, nodePoolName, capabilities)}
 }
 
-func (_c *IOrgUnitClient_NodePoolCreated_Call) Run(run func(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string)) *IOrgUnitClient_NodePoolCreated_Call {
+func (_c *IOrgUnitClient_NodePoolCreated_Call) Run(run func(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities)) *IOrgUnitClient_NodePoolCreated_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1246,11 +1253,16 @@ func (_c *IOrgUnitClient_NodePoolCreated_Call) Run(run func(ctx context.Context,
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
+		var arg4 structs.NodePoolCapabilities
+		if args[4] != nil {
+			arg4 = args[4].(structs.NodePoolCapabilities)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -1261,7 +1273,7 @@ func (_c *IOrgUnitClient_NodePoolCreated_Call) Return(err error) *IOrgUnitClient
 	return _c
 }
 
-func (_c *IOrgUnitClient_NodePoolCreated_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error) *IOrgUnitClient_NodePoolCreated_Call {
+func (_c *IOrgUnitClient_NodePoolCreated_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities) error) *IOrgUnitClient_NodePoolCreated_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1400,74 +1412,6 @@ func (_c *IOrgUnitClient_NodePoolResetResources_Call) Return(err error) *IOrgUni
 }
 
 func (_c *IOrgUnitClient_NodePoolResetResources_Call) RunAndReturn(run func(ctx context.Context, clusterId string, nodePoolId string, action openapi.NodepoolResourcesResetAction) error) *IOrgUnitClient_NodePoolResetResources_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// NodePoolSchedulingSummary provides a mock function for the type IOrgUnitClient
-func (_mock *IOrgUnitClient) NodePoolSchedulingSummary(ctx context.Context, nodePoolId string) (*openapi.NodePoolSchedulingSummary, error) {
-	ret := _mock.Called(ctx, nodePoolId)
-
-	if len(ret) == 0 {
-		panic("no return value specified for NodePoolSchedulingSummary")
-	}
-
-	var r0 *openapi.NodePoolSchedulingSummary
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*openapi.NodePoolSchedulingSummary, error)); ok {
-		return returnFunc(ctx, nodePoolId)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *openapi.NodePoolSchedulingSummary); ok {
-		r0 = returnFunc(ctx, nodePoolId)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*openapi.NodePoolSchedulingSummary)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, nodePoolId)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// IOrgUnitClient_NodePoolSchedulingSummary_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NodePoolSchedulingSummary'
-type IOrgUnitClient_NodePoolSchedulingSummary_Call struct {
-	*mock.Call
-}
-
-// NodePoolSchedulingSummary is a helper method to define mock.On call
-//   - ctx context.Context
-//   - nodePoolId string
-func (_e *IOrgUnitClient_Expecter) NodePoolSchedulingSummary(ctx any, nodePoolId any) *IOrgUnitClient_NodePoolSchedulingSummary_Call {
-	return &IOrgUnitClient_NodePoolSchedulingSummary_Call{Call: _e.mock.On("NodePoolSchedulingSummary", ctx, nodePoolId)}
-}
-
-func (_c *IOrgUnitClient_NodePoolSchedulingSummary_Call) Run(run func(ctx context.Context, nodePoolId string)) *IOrgUnitClient_NodePoolSchedulingSummary_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 string
-		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *IOrgUnitClient_NodePoolSchedulingSummary_Call) Return(nodePoolSchedulingSummary *openapi.NodePoolSchedulingSummary, err error) *IOrgUnitClient_NodePoolSchedulingSummary_Call {
-	_c.Call.Return(nodePoolSchedulingSummary, err)
-	return _c
-}
-
-func (_c *IOrgUnitClient_NodePoolSchedulingSummary_Call) RunAndReturn(run func(ctx context.Context, nodePoolId string) (*openapi.NodePoolSchedulingSummary, error)) *IOrgUnitClient_NodePoolSchedulingSummary_Call {
 	_c.Call.Return(run)
 	return _c
 }

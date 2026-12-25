@@ -3716,43 +3716,6 @@ export interface NodePoolResourcesRankSum {
     'deservedSum': number;
 }
 /**
- * Scheduling signals across all active projects and departments in the node pool.
- * @export
- * @interface NodePoolSchedulingSummary
- */
-export interface NodePoolSchedulingSummary {
-    /**
-     * A resource matches HAS_QUOTA, including CPU or memory quota or limits.
-     * @type {boolean}
-     * @memberof NodePoolSchedulingSummary
-     */
-    'hasQuota'?: boolean;
-    /**
-     * A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled.
-     * @type {boolean}
-     * @memberof NodePoolSchedulingSummary
-     */
-    'hasGpuQuota'?: boolean;
-    /**
-     * A resource matches HAS_LIMIT across GPU, CPU and memory.
-     * @type {boolean}
-     * @memberof NodePoolSchedulingSummary
-     */
-    'hasLimit'?: boolean;
-    /**
-     * A GPU limit is set, including zero. Use when CPU quota is disabled.
-     * @type {boolean}
-     * @memberof NodePoolSchedulingSummary
-     */
-    'hasGpuLimit'?: boolean;
-    /**
-     * A rank recognized by the scheduler differs from the default rank.
-     * @type {boolean}
-     * @memberof NodePoolSchedulingSummary
-     */
-    'hasNonDefaultRank'?: boolean;
-}
-/**
  * 
  * @export
  * @interface NodeType
@@ -4175,7 +4138,7 @@ export const OrgUnitsNodepoolSummaryInnerTypeEnum = {
 export type OrgUnitsNodepoolSummaryInnerTypeEnum = typeof OrgUnitsNodepoolSummaryInnerTypeEnum[keyof typeof OrgUnitsNodepoolSummaryInnerTypeEnum];
 
 /**
- * HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank. SCHEDULING returns aggregate scheduling flags for migration and an empty unit list. Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU and memory values. 
+ * HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank.
  * @export
  * @enum {string}
  */
@@ -4183,8 +4146,7 @@ export type OrgUnitsNodepoolSummaryInnerTypeEnum = typeof OrgUnitsNodepoolSummar
 export const OrgUnitsNodepoolSummaryType = {
     HasQuota: 'HAS_QUOTA',
     NonDefaultRank: 'NON_DEFAULT_RANK',
-    HasLimit: 'HAS_LIMIT',
-    Scheduling: 'SCHEDULING'
+    HasLimit: 'HAS_LIMIT'
 } as const;
 
 export type OrgUnitsNodepoolSummaryType = typeof OrgUnitsNodepoolSummaryType[keyof typeof OrgUnitsNodepoolSummaryType];
@@ -4202,49 +4164,6 @@ export interface OrgsNodePoolSummary200Response {
      * @memberof OrgsNodePoolSummary200Response
      */
     'orgUnitsNodepoolSummary': Array<OrgUnitsNodepoolSummaryInner>;
-    /**
-     * 
-     * @type {OrgsNodePoolSummary200ResponseScheduling}
-     * @memberof OrgsNodePoolSummary200Response
-     */
-    'scheduling'?: OrgsNodePoolSummary200ResponseScheduling | null;
-}
-/**
- * 
- * @export
- * @interface OrgsNodePoolSummary200ResponseScheduling
- */
-export interface OrgsNodePoolSummary200ResponseScheduling {
-    /**
-     * A resource matches HAS_QUOTA, including CPU or memory quota or limits.
-     * @type {boolean}
-     * @memberof OrgsNodePoolSummary200ResponseScheduling
-     */
-    'hasQuota'?: boolean;
-    /**
-     * A GPU quota is nonzero, including unlimited quota. Use when CPU quota is disabled.
-     * @type {boolean}
-     * @memberof OrgsNodePoolSummary200ResponseScheduling
-     */
-    'hasGpuQuota'?: boolean;
-    /**
-     * A resource matches HAS_LIMIT across GPU, CPU and memory.
-     * @type {boolean}
-     * @memberof OrgsNodePoolSummary200ResponseScheduling
-     */
-    'hasLimit'?: boolean;
-    /**
-     * A GPU limit is set, including zero. Use when CPU quota is disabled.
-     * @type {boolean}
-     * @memberof OrgsNodePoolSummary200ResponseScheduling
-     */
-    'hasGpuLimit'?: boolean;
-    /**
-     * A rank recognized by the scheduler differs from the default rank.
-     * @type {boolean}
-     * @memberof OrgsNodePoolSummary200ResponseScheduling
-     */
-    'hasNonDefaultRank'?: boolean;
 }
 /**
  * 
@@ -10509,10 +10428,12 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter '_default' is not null or undefined
             assertParamExists('nodePoolUpdated', '_default', _default)
             // verify required parameter 'nodePool' is not null or undefined
@@ -10535,6 +10456,14 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
 
             if (_default !== undefined) {
                 localVarQueryParameter['default'] = _default;
+            }
+
+            if (quota !== undefined) {
+                localVarQueryParameter['quota'] = quota;
+            }
+
+            if (adjustableWeights !== undefined) {
+                localVarQueryParameter['adjustableWeights'] = adjustableWeights;
             }
 
 
@@ -10577,11 +10506,13 @@ export const NotificationsApiFp = function(configuration?: Configuration) {
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, options);
+        async nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
     }
@@ -10609,11 +10540,13 @@ export const NotificationsApiFactory = function (configuration?: Configuration, 
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: any): AxiosPromise<void> {
-            return localVarFp.nodePoolUpdated(_default, nodePool, options).then((request) => request(axios, basePath));
+        nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: any): AxiosPromise<void> {
+            return localVarFp.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -10642,12 +10575,14 @@ export class NotificationsApi extends BaseAPI {
      * @summary Node pool updated
      * @param {boolean} _default is created/deleted nodepool is default nodepool
      * @param {NodePool} nodePool Node pool
+     * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+     * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof NotificationsApi
      */
-    public nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig) {
-        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, options).then((request) => request(this.axios, this.basePath));
+    public nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig) {
+        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

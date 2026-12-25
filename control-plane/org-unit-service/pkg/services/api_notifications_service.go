@@ -50,7 +50,7 @@ const (
 	NoLimitMinVersion = "2.11"
 )
 
-func (s *NotificationsApiService) NodePoolUpdated(ctx context.Context, default_ bool, nodePool api.NodePool) (api.ImplResponse, error) {
+func (s *NotificationsApiService) NodePoolUpdated(ctx context.Context, default_ bool, nodePool api.NodePool, quota, adjustableWeights *bool) (api.ImplResponse, error) {
 	// Acquire exclusive write lock on cluster - blocks all CreateProject calls for this cluster
 	GetClusterLockManager().Lock(nodePool.ClusterId)
 	defer GetClusterLockManager().Unlock(nodePool.ClusterId)
@@ -75,13 +75,27 @@ func (s *NotificationsApiService) NodePoolUpdated(ctx context.Context, default_ 
 		return HandleError(errors.New("validateDeleteNodePoolResources"), http.StatusBadRequest, "validateDeleteNodePoolResources"), nil
 	}
 
+	var capabilities *apiClusters.SchedulingCapabilities
+	if nodePool.Operation == CreatedOperation {
+		if (quota == nil) != (adjustableWeights == nil) {
+			err := errors.New("quota and adjustableWeights must be supplied together")
+			return HandleError(err, http.StatusBadRequest, err.Error()), nil
+		}
+		if quota != nil {
+			capabilities = &apiClusters.SchedulingCapabilities{Quota: *quota, AdjustableWeights: *adjustableWeights}
+		} else if !default_ {
+			// Older senders always created the default pool with quota enabled.
+			capabilities = s.getSchedulingCapabilities(ctx, nodePoolId)
+		}
+	}
+
 	if default_ {
 		if nodePool.Operation == DeletedOperation {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("NotificationsApiService: got default node pool deleted. id: %s", nodePoolId)
 			return HandleError(err, http.StatusBadRequest, fmt.Sprintf("got default node pool deleted. id: %s", nodePoolId)), nil
 		}
 		if nodePool.Operation == CreatedOperation {
-			err := s.createDefaultDepartment(ctx, clusterId, tenantId, nodePool)
+			err := createDefaultDepartment(ctx, clusterId, tenantId, nodePool, capabilities)
 			if err != nil {
 				logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("NotificationsApiService: failed to add default department for node pool %s: %v", nodePoolId, err.Error())
 				return HandleError(err, http.StatusInternalServerError, fmt.Sprintf("failed to add default department for node pool %s", nodePoolId)), nil
@@ -89,10 +103,6 @@ func (s *NotificationsApiService) NodePoolUpdated(ctx context.Context, default_ 
 		}
 	} else {
 		unlimitedDeserved := s.setUnlimitedDeserved(ctx, clusterId, tenantId)
-		var capabilities *apiClusters.SchedulingCapabilities
-		if nodePool.Operation == CreatedOperation {
-			capabilities = s.getSchedulingCapabilities(ctx, nodePoolId)
-		}
 		err = handleNonDefaultNodePool(ctx, nodePool, tenantId, clusterId, unlimitedDeserved, capabilities)
 		if err != nil {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("NotificationsApiService: failed to add resources for node pool %s: %v", nodePoolId, err.Error())
@@ -162,8 +172,9 @@ func (s *NotificationsApiService) ClusterDeleted(ctx context.Context, clusterUui
 	return api.Response(http.StatusOK, nil), nil
 }
 
-func (s *NotificationsApiService) createDefaultDepartment(ctx context.Context, clusterId uuid.UUID, tenantId *string, nodePool api.NodePool) error {
-	defaultResources := createDefaultNodePoolResources(nodePool.Name, getNodepoolId(nodePool))
+func createDefaultDepartment(ctx context.Context, clusterId uuid.UUID, tenantId *string, nodePool api.NodePool, capabilities *apiClusters.SchedulingCapabilities) error {
+	poolID := getNodepoolId(nodePool)
+	defaultResources := GetDepartmentResourcesToAdd(models.OrgUnitData{}, true, poolID, nodePool.Name, capabilities)
 	createdTime := time.Now()
 	department := models.Department{
 		IntBaseModel: models.IntBaseModel{
@@ -303,6 +314,10 @@ func addCreatedNodePoolResources(ctx context.Context, nodePool api.NodePool, dep
 			resourcesToAdd = append(resourcesToAdd, GetProjectResourcesToAdd(project.OrgUnitData, nodePoolId, nodePool.Name))
 		}
 	}
+	// A repeated notification may find every resource already initialized.
+	if len(resourcesToAdd) == 0 {
+		return nil
+	}
 	return dao.AddResources(ctx, resourcesToAdd)
 }
 
@@ -356,18 +371,5 @@ func getResourcesToAdd(orgUnitData models.OrgUnitData, nodePoolId string, nodePo
 		MemoryLimit:           nil,
 		MemoryOverQuotaWeight: nil,
 		OrgUnitDataID:         orgUnitData.ID,
-	}
-}
-
-func createDefaultNodePoolResources(nodePoolName string, nodePoolId string) *models.Resources {
-	return &models.Resources{
-		BaseModel: dbmodels.BaseModel{
-			CreatedAt: time.Now(),
-		},
-		NodePoolId:         nodePoolId,
-		NodePoolName:       nodePoolName,
-		GpuDeserved:        ptr.To(float64(-1)),
-		GpuLimit:           ptr.To(float64(-1)),
-		GpuOverQuotaWeight: ptr.To(float64(-1)),
 	}
 }

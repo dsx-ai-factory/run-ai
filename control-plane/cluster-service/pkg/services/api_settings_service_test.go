@@ -11,7 +11,6 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	dao_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
@@ -43,7 +42,7 @@ var _ = Describe("ClusterSettingsService", func() {
 
 		orgUnitClient := org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		nodepoolDao := dao_mocks.NewNodepoolDao(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClient, nodepoolDao)
+		testSubject = services.NewSettingsService(orgUnitClient, nodepoolDao, nil)
 	})
 
 	Describe("GetClusterSettings", func() {
@@ -210,8 +209,8 @@ var _ = Describe("NodePoolSettingsService", func() {
 		ctx               context.Context
 	)
 
-	expectPropagation := func(tenantId int32, flag string, enabled bool) {
-		nodepoolDao.On("UpdateSystemSettingsOnTenantNodepools", mock.Anything, tenantId, map[string]bool{flag: enabled}).Return(nil).Once()
+	expectCPUQuotaPropagation := func(tenantId int32, enabled bool) {
+		nodepoolDao.On("SetTenantCPUQuota", mock.Anything, tenantId, enabled).Return(nil).Once()
 	}
 
 	BeforeEach(func() {
@@ -222,7 +221,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 
 		orgUnitClientMock = org_unit_service_client_mock.NewIOrgUnitClient(GinkgoT())
 		nodepoolDao = dao_mocks.NewNodepoolDao(GinkgoT())
-		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao)
+		testSubject = services.NewSettingsService(orgUnitClientMock, nodepoolDao, nil)
 	})
 
 	Describe("GetNodePoolSettings", func() {
@@ -346,7 +345,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should update cpuResourcesQuota and return the new value", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA), true, settings.CPUResourcesQuota{Enabled: true}).Return(nil)
-			expectPropagation(999999, dao.CpuQuotaSystemSettingFlag, true)
+			expectCPUQuotaPropagation(999999, true)
 
 			resp, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA,
 				api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
@@ -378,6 +377,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 				string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA), true, expectedValue).
 				Return(fmt.Errorf("db write error"))
 
+			nodepoolDao.On("GetNodepoolsForTenants", mock.Anything, []string{settingsTestTenantId}, mock.Anything).Return(nil, nil).Once()
 			response, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA, updateRequest, "")
 			Expect(err).To(BeNil())
 			Expect(response.Code).To(Equal(http.StatusServiceUnavailable))
@@ -395,7 +395,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should trigger org-unit DisableCpuQuota when cpuResourcesQuota is disabled", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA), true, settings.CPUResourcesQuota{Enabled: false}).Return(nil)
-			expectPropagation(999999, dao.CpuQuotaSystemSettingFlag, false)
+			expectCPUQuotaPropagation(999999, false)
 			// org-unit is called with the resolved tenant in context and the cpu_resources flag set to "false"
 			orgUnitClientMock.On("UpdateOrgUnitSettings",
 				mock.MatchedBy(func(c context.Context) bool {
@@ -416,7 +416,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should NOT trigger org-unit when cpuResourcesQuota is enabled", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA), true, settings.CPUResourcesQuota{Enabled: true}).Return(nil)
-			expectPropagation(999999, dao.CpuQuotaSystemSettingFlag, true)
+			expectCPUQuotaPropagation(999999, true)
 
 			resp, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA,
 				api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(true)}, "")
@@ -429,7 +429,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should NOT trigger org-unit when disabling projectManualOverQuota", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA), true, settings.ProjectManualOverQuota{Enabled: false}).Return(nil)
-			expectPropagation(999999, dao.WeightsSystemSettingFlag, false)
+			nodepoolDao.On("GetNodepoolsForTenants", mock.Anything, []string{settingsTestTenantId}, mock.Anything).Return(nil, nil).Once()
 
 			resp, err := testSubject.UpdateNodePoolSettingByKey(ctx, api.NODEPOOLSETTINGSKEYENUM_PROJECT_MANUAL_OVER_QUOTA,
 				api.UpdateNodePoolSettingByKeyRequest{Enabled: ptr.To(false)}, "")
@@ -442,7 +442,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 		It("should return 503 when org-unit DisableCpuQuota fails", func() {
 			settingPkgMock.On("Update", mock.Anything, settingsTestTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA), true, settings.CPUResourcesQuota{Enabled: false}).Return(nil)
-			expectPropagation(999999, dao.CpuQuotaSystemSettingFlag, false)
+			expectCPUQuotaPropagation(999999, false)
 			orgUnitClientMock.On("UpdateOrgUnitSettings", mock.Anything, "project.quota.cpu_resources", "false").
 				Return(fmt.Errorf("org-unit unavailable"))
 
@@ -459,7 +459,7 @@ var _ = Describe("NodePoolSettingsService", func() {
 			mgmtCtx := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
 			settingPkgMock.On("Update", mock.Anything, targetTenantId,
 				string(api.NODEPOOLSETTINGSKEYENUM_CPU_RESOURCES_QUOTA), true, settings.CPUResourcesQuota{Enabled: false}).Return(nil)
-			expectPropagation(888888, dao.CpuQuotaSystemSettingFlag, false)
+			expectCPUQuotaPropagation(888888, false)
 			// org-unit must wipe the RESOLVED tenant's data, not the management caller's
 			orgUnitClientMock.On("UpdateOrgUnitSettings",
 				mock.MatchedBy(func(c context.Context) bool {

@@ -31,10 +31,7 @@ func NewNodepoolDao() *NodepoolDao {
 	return &NodepoolDao{}
 }
 
-const (
-	CpuQuotaSystemSettingFlag = "project.quota.cpu_resources"
-	WeightsSystemSettingFlag  = "project.quota.manual_over_quota"
-)
+const CpuQuotaSystemSettingFlag = "project.quota.cpu_resources"
 
 var nodepoolMinimalFields = []string{
 	"id", models.NameColumn, models.ClusterIdColumn, models.PhaseColumn,
@@ -426,40 +423,29 @@ func (d *NodepoolDao) DeleteClusterNodepools(ctx context.Context, tenantId int32
 	return nil
 }
 
-// UpdateSystemSettingsOnTenantNodepools
-// only supports CpuQuotaSystemSettingFlag and WeightsSystemSettingFlag
-func (d *NodepoolDao) UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error {
-	updateMap := map[string]interface{}{
-		"updated_at": time.Now(),
+func (d *NodepoolDao) SetTenantCPUQuota(ctx context.Context, tenantID int32, enabled bool) error {
+	updates := map[string]any{models.CpuQuotaColumn: false, models.UpdatedAtColumn: time.Now()}
+	if enabled {
+		// CPU quota can only be enabled on pools that allow quota.
+		updates[models.CpuQuotaColumn] = gorm.Expr(models.QuotaColumn)
 	}
-
-	for settingName, enabled := range settingsToSet {
-		switch settingName {
-		case CpuQuotaSystemSettingFlag:
-			if enabled {
-				// allow_cpu_quota=true is only allowed if allow_quota=true
-				updateMap[models.CpuQuotaColumn] = gorm.Expr(fmt.Sprintf("CASE WHEN %s = true THEN true ELSE false END", models.QuotaColumn))
-			} else {
-				updateMap[models.CpuQuotaColumn] = false
-			}
-		case WeightsSystemSettingFlag:
-			updateMap[models.AdjustableWeightsColumn] = enabled
-		default:
-			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Unknown setting enum value <%s>", settingName)
-			return nil
-		}
-	}
-
 	_, err := runaidb.DB().WithContext(ctx).
 		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("deleted_at IS NULL").
-		UpdateColumns(updateMap)
+		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
+		UpdateColumns(updates)
+	return err
+}
+
+// SetPoolWeights checkpoints one successful reset without overwriting an unrelated pool edit.
+func (d *NodepoolDao) SetPoolWeights(ctx context.Context, tenantID, poolID int32, enabled bool) error {
+	rows, err := runaidb.DB().WithContext(ctx).Table(models.NodepoolTable).
+		Where("tenant_id = ? AND id = ? AND deleted_at IS NULL AND allow_quota", tenantID, poolID).
+		UpdateColumns(map[string]any{models.AdjustableWeightsColumn: enabled, models.UpdatedAtColumn: time.Now()})
 	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to update system settings <%v> on tenant <%d> nodepools, error: %v",
-			settingsToSet, tenantId, err)
 		return err
 	}
-
+	if rows != 1 {
+		return fmt.Errorf("quota-enabled node pool %d no longer available", poolID)
+	}
 	return nil
 }
