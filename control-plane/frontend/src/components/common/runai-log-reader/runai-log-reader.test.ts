@@ -9,6 +9,7 @@ import { Quasar } from "quasar";
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
 import { createTestingPinia, type TestingPinia } from "@pinia/testing";
 import { setActivePinia } from "pinia";
+import { nextTick } from "vue";
 
 import RunaiLogReader from "./runai-log-reader.vue";
 import type { ILogParams } from "@/models/logs.model";
@@ -819,6 +820,239 @@ describe("runai-log-reader.vue", () => {
 
       await vi.waitFor(() => expect(rowTexts(logReader)).toEqual(["hello", "final"]));
       expect(logReader.emitted("close")).toEqual([[true]]);
+    });
+  });
+
+  describe("Bounded line buffer", () => {
+    // One line past the default limit of 10,000
+    const longFrame = Array.from({ length: 10001 }, (_, i) => `line ${i}`);
+
+    test.each([
+      {
+        name: "keeps the last lines of one frame",
+        maxLines: 3,
+        frames: ["one\ntwo\nthree\nfour\nfive\n"],
+        rows: ["three", "four", "five"],
+        omitted: 2,
+      },
+      { name: "trims across frames", maxLines: 2, frames: ["a\nb\n", "c\n"], rows: ["b", "c"], omitted: 1 },
+      { name: "keeps every line under the limit", maxLines: 10, frames: ["a\nb\n"], rows: ["a", "b"], omitted: 0 },
+      ...[
+        { label: "zero", maxLines: 0 },
+        { label: "negative", maxLines: -1 },
+        { label: "NaN", maxLines: NaN },
+        { label: "non-integer", maxLines: 2.5 },
+      ].map(({ label, maxLines }) => ({
+        name: `falls back to the default for a ${label} limit`,
+        maxLines,
+        frames: ["a\nb\n"],
+        rows: ["a", "b"],
+        omitted: 0,
+      })),
+      // Only this case renders 10,000 rows; it pins the default itself
+      {
+        name: "keeps the last 10,000 lines by default",
+        maxLines: undefined,
+        frames: [longFrame.join("\n") + "\n"],
+        rows: longFrame.slice(1),
+        omitted: 1,
+      },
+    ])(
+      "$name",
+      async ({ maxLines, frames, rows, omitted }) => {
+        const reader = factory({ maxLines });
+
+        for (const data of frames) {
+          reader.vm.wsSubscription?.onMessage(new MessageEvent("message", { data }));
+        }
+        await nextTick();
+
+        expect(reader.findAll(".log-row").map((row) => row.text())).toEqual(rows);
+        const notice = reader.find(".omitted-lines-notice");
+        expect(notice.exists()).toBe(omitted > 0);
+        if (omitted > 0) expect(notice.text()).toContain(String(omitted));
+      },
+      30_000,
+    ); // rendering 10,000 rows in jsdom is slow on a loaded runner
+
+    test("says line, not lines, when one line is omitted", async () => {
+      const reader = factory({ maxLines: 2 });
+      reader.vm.wsSubscription?.onMessage(new MessageEvent("message", { data: "a\nb\nc\n" }));
+      await nextTick();
+
+      expect(reader.find(".omitted-lines-notice").text()).toBe("1 earlier line omitted");
+    });
+
+    type Reader = VueWrapper<InstanceType<typeof RunaiLogReader>>;
+    const sendFrame = (reader: Reader, data: string) =>
+      reader.vm.wsSubscription?.onMessage(new MessageEvent("message", { data }));
+
+    test.each([
+      {
+        name: "a new frame drops the oldest row and keeps the others on their elements",
+        maxLines: 3,
+        act: (reader: Reader) => sendFrame(reader, "d\n"),
+        rows: ["b", "c", "d"],
+        omitted: 1,
+        kept: "c",
+      },
+      {
+        name: "lowering the limit drops the oldest rows at once",
+        maxLines: 3,
+        act: (reader: Reader) => reader.setProps({ maxLines: 2 }),
+        rows: ["b", "c"],
+        omitted: 1,
+        kept: "c",
+      },
+      {
+        name: "changing to an invalid limit keeps every row under the default",
+        maxLines: 3,
+        act: (reader: Reader) => reader.setProps({ maxLines: -1 }),
+        rows: ["a", "b", "c"],
+        omitted: 0,
+        kept: "c",
+      },
+      {
+        name: "switching to another pod clears the rows and the omitted count",
+        maxLines: 2,
+        act: (reader: Reader) => reader.setProps({ logParams: { ...mockLogParams, podName: "other-pod" } }),
+        rows: [],
+        omitted: 0,
+        kept: null,
+      },
+    ])("$name", async ({ maxLines, act, rows, omitted, kept }) => {
+      const reader = factory({ maxLines });
+      sendFrame(reader, "a\nb\nc\n");
+      await nextTick();
+      const keptRow = reader.findAll(".log-row").find((row) => row.text() === kept)?.element;
+
+      await act(reader);
+      await nextTick();
+
+      expect(reader.findAll(".log-row").map((row) => row.text())).toEqual(rows);
+      expect(reader.find(".omitted-lines-notice").exists()).toBe(omitted > 0);
+      if (omitted > 0) expect(reader.find(".omitted-lines-notice").text()).toContain(String(omitted));
+      // A retained row keeps its DOM element instead of being rewritten in place
+      if (kept) expect(keptRow && reader.element.contains(keptRow) && keptRow.textContent).toBe(kept);
+    });
+
+    // jsdom does no layout: model a 100px viewport over a 300px list, with browser-style scrollTop clamping
+    const stubLayout = (el: Element) => {
+      const viewport = 100;
+      let top = 0;
+      let height = 300;
+      const clamp = (v: number) => Math.max(0, Math.min(v, height - viewport));
+      Object.defineProperty(el, "scrollTop", {
+        configurable: true,
+        get: () => top,
+        set: (v: number) => (top = clamp(v)),
+      });
+      Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => height });
+      Object.defineProperty(el, "clientHeight", { configurable: true, get: () => viewport });
+      return {
+        grow: () => (height += 100),
+        // A browser clamps scrollTop to the new maximum when the content gets shorter
+        shrink: (by: number) => {
+          height -= by;
+          top = clamp(top);
+        },
+        scrollUp: () => (top = 0),
+      };
+    };
+
+    test.each([
+      { name: "a new frame", act: (reader: Reader) => sendFrame(reader, "d\n") },
+      { name: "lowering the limit", act: (reader: Reader) => reader.setProps({ maxLines: 2 }) },
+    ])("a following reader keeps following after $name", async ({ act }) => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      layout.grow();
+      await nextTick();
+      // The browser fires a scroll event for each scrollTop change; jsdom does not, so fire it here
+      await list.trigger("scroll");
+
+      layout.grow();
+      await act(reader);
+      await nextTick();
+      await list.trigger("scroll");
+
+      expect(list.classes()).not.toContain("paused");
+      expect(reader.find(".resume-button").exists()).toBe(false);
+    });
+
+    test("a following reader keeps following when trimmed rows shorten the list", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      layout.grow();
+      await nextTick();
+      await list.trigger("scroll");
+
+      // The trimmed row shortens the list: the browser clamps scrollTop and fires its own scroll event
+      layout.shrink(50);
+      await reader.setProps({ maxLines: 2 });
+      await nextTick();
+      await list.trigger("scroll");
+
+      expect(list.classes()).not.toContain("paused");
+      expect(reader.find(".resume-button").exists()).toBe(false);
+    });
+
+    test("a user scroll still pauses after raising the limit while already at the bottom", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      await nextTick();
+      await list.trigger("scroll");
+
+      // Rows are unchanged and the list is at the bottom, so no scroll event follows
+      await reader.setProps({ maxLines: 5 });
+      await nextTick();
+      layout.scrollUp();
+      await list.trigger("scroll");
+
+      expect(list.classes()).toContain("paused");
+    });
+
+    test("a user scroll that lands before the follow scroll's event still pauses", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      await nextTick();
+      await list.trigger("scroll");
+
+      layout.grow();
+      sendFrame(reader, "d\n");
+      await nextTick(); // the follow scroll moved to the bottom; its event is not delivered yet
+      layout.scrollUp();
+      await list.trigger("scroll"); // the browser coalesces both moves into one event
+
+      expect(list.classes()).toContain("paused");
+    });
+
+    test("resuming a paused reader with overflowing logs keeps following", async () => {
+      const reader = factory({ maxLines: 3 });
+      const list = reader.find(".list-container");
+      const layout = stubLayout(list.element);
+      sendFrame(reader, "a\nb\nc\n");
+      await nextTick();
+      await list.trigger("scroll");
+      layout.scrollUp();
+      await list.trigger("scroll"); // user scrolls up: pauses
+      expect(list.classes()).toContain("paused");
+
+      layout.grow();
+      await reader.find(".resume-button").trigger("click");
+      await nextTick();
+      // Resume scrolls once (moves) and once more via the watcher (no-op); the queued event arrives after both
+      await list.trigger("scroll");
+
+      expect(list.classes()).not.toContain("paused");
     });
   });
 });
