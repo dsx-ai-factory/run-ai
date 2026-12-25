@@ -75,7 +75,7 @@ func (s *SubscriptionsAPIService) DeleteSubscription(ctx context.Context, subscr
 		return api.ImplResponse{Code: http.StatusNoContent}, nil
 	}
 
-	logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to delete route %s err: %v", subscriptionId, err)
+	logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to delete subscription %s err: %v", subscriptionId, err)
 	if errors.Is(err, subscription.ErrNotFound) {
 		return api.ImplResponse{Code: http.StatusNotFound}, fmt.Errorf("subscription not found")
 	}
