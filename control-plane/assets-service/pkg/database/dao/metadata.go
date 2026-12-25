@@ -806,7 +806,20 @@ func ValidateClaimNameUniqueness(ctx context.Context, tx orm.DB, claimName strin
 	return nil
 }
 
+// updateCredentialAssetMeta applies updateRequest to the metadata of the credential id inside tx.
+// The description is replaced by the one of updateRequest, so a request without description
+// clears it.
 func updateCredentialAssetMeta(ctx context.Context, tx orm.DB, id string, updateRequest api.CredentialUpdateRequest) (*dbmodel.AssetMeta, int64, *api.Error, error) {
+	return saveCredentialAssetMeta(ctx, tx, id, updateRequest, false)
+}
+
+// saveCredentialAssetMeta records who updated the credential id and when, inside tx, which also
+// bumps its update count, and replaces its description with the one of updateRequest. When
+// keepMissingDescription is set and updateRequest has no description, the current description
+// is kept instead of cleared.
+func saveCredentialAssetMeta(ctx context.Context, tx orm.DB, id string, updateRequest api.CredentialUpdateRequest,
+	keepMissingDescription bool,
+) (*dbmodel.AssetMeta, int64, *api.Error, error) {
 	assetMetaRec, rowsAffected, err, dbErr := getAssetMetaByIdInt(ctx, tx, id, false)
 	if err != nil {
 		return nil, 0, err, nil
@@ -818,7 +831,9 @@ func updateCredentialAssetMeta(ctx context.Context, tx orm.DB, id string, update
 	assetMetaRec.UpdatedAt = time.Now()
 	assetMetaRec.UpdatedBy = convutils.Deref(runaictx.GetString(ctx, runaictx.CfSubjectID), "unknown")
 
-	assetMetaRec.Description = updateRequest.Description
+	if updateRequest.Description != nil || !keepMissingDescription {
+		assetMetaRec.Description = updateRequest.Description
+	}
 
 	assetMetaRec.UpdatedBy = auth.SubjectIdOf(ctx)
 
