@@ -41,6 +41,15 @@ rules:
   field: storage-Git-Repository
   itemSelector: allGits
   specSelector: workspaceSpec
+- enforcements:
+  - required: true
+  - default:
+      value: 2Gi
+  - quantityRange:
+      max: 10Gi
+  field: storage-Git-SizeLimit
+  itemSelector: allGits
+  specSelector: workspaceSpec
 scope: project
 updatedAt: "0001-01-01T00:00:00Z"
 updatedBy: ""

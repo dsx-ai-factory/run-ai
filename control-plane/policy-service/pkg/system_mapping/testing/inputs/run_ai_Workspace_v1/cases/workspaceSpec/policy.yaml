@@ -313,6 +313,7 @@ effectiveRules:
           branch: main
           revision: HEAD
           path: /workspace/repo
+          sizeLimit: 5Gi
           passwordSecret: git-secret
           secretKeyOfPassword: password
           secretKeyOfUser: username

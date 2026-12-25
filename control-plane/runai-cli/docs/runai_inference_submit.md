@@ -62,7 +62,7 @@ runai inference submit <workload-name> -p <project-name> -i ghcr.io/knative/hell
       --existing-pvc stringArray                   Mount an existing PersistentVolumeClaim. Format: claimname=CLAIM_NAME,path=PATH. Auto-complete supported.
       --extended-resource stringArray              Request access to a Kubernetes extended resource. Format: resource_name=quantity.
       --external-url stringArray                   Expose a URL from the workload container. Format: container=PORT,url=https://external.runai.com,authusers=user1,authgroups=group1.
-      --git-sync stringArray                       Mount a Git repository into the container. Format: name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION.
+      --git-sync stringArray                       Mount a Git repository into the container. Format: name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION,size-limit=SIZE_LIMIT. size-limit caps the disk space the repository volume can use, as a positive Kubernetes quantity (e.g. 5Gi).
       --gpu-compute-mode string                    GPU compute sharing mode. Valid values: time-slicing, sm-sharing. Requires cluster version 3.0.14+.
   -g, --gpu-devices-request positiveInt            Number of GPU devices to allocate for the workload (e.g. 1, 2).
       --gpu-memory-limit string                    Maximum GPU memory to allocate (e.g. 1G, 500M).

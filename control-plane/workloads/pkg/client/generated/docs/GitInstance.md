@@ -14,6 +14,7 @@ Name | Type | Description | Notes
 **SecretKeyOfPassword** | Pointer to **NullableString** | The key to use for loading the password from the secret. The default is &#x60;Password&#x60;. (deprecated) | [optional] 
 **Exclude** | Pointer to **NullableBool** | Use &#39;true&#39; in case the item is defined in defaults of the policy, and you wish to exclude it from the workload. | [optional] [default to false]
 **SecretRef** | Pointer to [**NullableGitSecretRef**](GitSecretRef.md) |  | [optional] 
+**SizeLimit** | Pointer to **NullableString** | The maximum amount of local storage the Git repository volume may use, including anything the workload writes under the repository path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded. | [optional] 
 
 ## Methods
 
@@ -384,6 +385,41 @@ HasSecretRef returns a boolean if a field has been set.
 `func (o *GitInstance) UnsetSecretRef()`
 
 UnsetSecretRef ensures that no value is present for SecretRef, not even an explicit nil
+### GetSizeLimit
+
+`func (o *GitInstance) GetSizeLimit() string`
+
+GetSizeLimit returns the SizeLimit field if non-nil, zero value otherwise.
+
+### GetSizeLimitOk
+
+`func (o *GitInstance) GetSizeLimitOk() (*string, bool)`
+
+GetSizeLimitOk returns a tuple with the SizeLimit field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetSizeLimit
+
+`func (o *GitInstance) SetSizeLimit(v string)`
+
+SetSizeLimit sets SizeLimit field to given value.
+
+### HasSizeLimit
+
+`func (o *GitInstance) HasSizeLimit() bool`
+
+HasSizeLimit returns a boolean if a field has been set.
+
+### SetSizeLimitNil
+
+`func (o *GitInstance) SetSizeLimitNil(b bool)`
+
+ SetSizeLimitNil sets the value for SizeLimit to be an explicit nil
+
+### UnsetSizeLimit
+`func (o *GitInstance) UnsetSizeLimit()`
+
+UnsetSizeLimit ensures that no value is present for SizeLimit, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

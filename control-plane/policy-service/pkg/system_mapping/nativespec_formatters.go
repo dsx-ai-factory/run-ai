@@ -297,6 +297,7 @@ func addItemizedStorageFields(m map[string]api.FormatterField, intT, boolT, quan
 	        "branch": $ARGS.named.branch,
 	        "revision": $ARGS.named.revision,
 	        "path": $ARGS.named.path,
+	        "sizeLimit": $ARGS.named.sizeLimit,
 	        "passwordSecret": $ARGS.named.passwordSecret,
 	        "secretKeyOfPassword": $ARGS.named.secretKeyOfPassword,
 	        "secretKeyOfUser": $ARGS.named.secretKeyOfUser,
@@ -309,7 +310,8 @@ func addItemizedStorageFields(m map[string]api.FormatterField, intT, boolT, quan
 	      }
 	    ]
 	  }
-	}`, nil, &api.FormatterArrayKey{ArgName: "name"}, nil, nil)
+	}`, nil, &api.FormatterArrayKey{ArgName: "name"},
+		map[string]api.MappingFieldType{"sizeLimit": quantity}, nil)
 
 	////////////////////////////////////////////////////////
 	// storage.s3 (keyed by name)

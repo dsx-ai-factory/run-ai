@@ -41,6 +41,10 @@ func NewGit(git string) (*openapi.GitInstance, error) {
 	if rev != nil {
 		gitSync.SetRevision(*rev)
 	}
+	sizeLimit := gp.Get(SizeLimit)
+	if sizeLimit != nil {
+		gitSync.SetSizeLimit(*sizeLimit)
+	}
 	return gitSync, nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 const (
@@ -53,6 +54,10 @@ type GitSyncItem struct {
 	Username             string
 	Password             string
 	AuthenticatingMethod string
+	// SizeLimit caps the code-sync emptyDir. The volume is mounted read-write into the main
+	// container, so without a limit a workload can fill the node's disk and trigger DiskPressure
+	// evictions of unrelated pods.
+	SizeLimit *resource.Quantity
 }
 
 // BuildGitSyncInitContainers returns one git-sync init container per non-nil
@@ -187,10 +192,16 @@ func BuildGitSyncVolumes(info *GitSyncInfo) []corev1.Volume {
 		}
 		hasAnyGit = true
 
+		emptyDir := &corev1.EmptyDirVolumeSource{}
+		if item.SizeLimit != nil {
+			sizeLimit := item.SizeLimit.DeepCopy()
+			emptyDir.SizeLimit = &sizeLimit
+		}
+
 		result = append(result, corev1.Volume{
 			Name: fmt.Sprintf("%s-%d", GitSyncNamePrefix, idx),
 			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
+				EmptyDir: emptyDir,
 			},
 		})
 

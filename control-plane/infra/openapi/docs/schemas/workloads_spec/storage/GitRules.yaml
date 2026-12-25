@@ -7,5 +7,7 @@ properties:
     $ref: "../../policy_rules/StringRules.yaml"
   path:
     $ref: "../../policy_rules/StringRules.yaml"
+  sizeLimit:
+    $ref: "../../policy_rules/QuantityRules.yaml"
 nullable: true
 type: object

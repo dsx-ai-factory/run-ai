@@ -22,10 +22,11 @@ var _ MappedNullable = &GitRules{}
 
 // GitRules struct for GitRules
 type GitRules struct {
-	Repository NullableStringRules `json:"repository,omitempty"`
-	Branch     NullableStringRules `json:"branch,omitempty"`
-	Revision   NullableStringRules `json:"revision,omitempty"`
-	Path       NullableStringRules `json:"path,omitempty"`
+	Repository NullableStringRules   `json:"repository,omitempty"`
+	Branch     NullableStringRules   `json:"branch,omitempty"`
+	Revision   NullableStringRules   `json:"revision,omitempty"`
+	Path       NullableStringRules   `json:"path,omitempty"`
+	SizeLimit  NullableQuantityRules `json:"sizeLimit,omitempty"`
 }
 
 // NewGitRules instantiates a new GitRules object
@@ -217,6 +218,49 @@ func (o *GitRules) UnsetPath() {
 	o.Path.Unset()
 }
 
+// GetSizeLimit returns the SizeLimit field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *GitRules) GetSizeLimit() QuantityRules {
+	if o == nil || IsNil(o.SizeLimit.Get()) {
+		var ret QuantityRules
+		return ret
+	}
+	return *o.SizeLimit.Get()
+}
+
+// GetSizeLimitOk returns a tuple with the SizeLimit field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *GitRules) GetSizeLimitOk() (*QuantityRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.SizeLimit.Get(), o.SizeLimit.IsSet()
+}
+
+// HasSizeLimit returns a boolean if a field has been set.
+func (o *GitRules) HasSizeLimit() bool {
+	if o != nil && o.SizeLimit.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetSizeLimit gets a reference to the given NullableQuantityRules and assigns it to the SizeLimit field.
+func (o *GitRules) SetSizeLimit(v QuantityRules) {
+	o.SizeLimit.Set(&v)
+}
+
+// SetSizeLimitNil sets the value for SizeLimit to be an explicit nil
+func (o *GitRules) SetSizeLimitNil() {
+	o.SizeLimit.Set(nil)
+}
+
+// UnsetSizeLimit ensures that no value is present for SizeLimit, not even an explicit nil
+func (o *GitRules) UnsetSizeLimit() {
+	o.SizeLimit.Unset()
+}
+
 func (o GitRules) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -238,6 +282,9 @@ func (o GitRules) ToMap() (map[string]interface{}, error) {
 	}
 	if o.Path.IsSet() {
 		toSerialize["path"] = o.Path.Get()
+	}
+	if o.SizeLimit.IsSet() {
+		toSerialize["sizeLimit"] = o.SizeLimit.Get()
 	}
 	return toSerialize, nil
 }

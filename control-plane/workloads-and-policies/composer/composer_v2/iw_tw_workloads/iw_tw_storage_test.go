@@ -24,6 +24,24 @@ var storageTests = []TableEntry{
 		expectedFname: "git_with_branch_ws",
 	}),
 
+	Entry("git_with_size_limit", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_WORKSPACE),
+		specFname:     "git_with_size_limit",
+		expectedFname: "git_with_size_limit_ws",
+	}),
+
+	Entry("git_invalid_size_limit", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_WORKSPACE),
+		specFname:     "git_invalid_size_limit",
+		expectedError: `git: sizeLimit "lots" does not comply with k8s resource quantity rules`,
+	}),
+
+	Entry("git_zero_size_limit", ComposerTest{
+		workloadType:  string(workloadsApi.WORKLOADTYPE_WORKSPACE),
+		specFname:     "git_zero_size_limit",
+		expectedError: "git: sizeLimit must be greater than zero",
+	}),
+
 	Entry("invalid_git", ComposerTest{
 		workloadType:  string(workloadsApi.WORKLOADTYPE_WORKSPACE),
 		specFname:     "invalid_git",

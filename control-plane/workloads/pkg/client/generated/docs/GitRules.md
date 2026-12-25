@@ -8,6 +8,7 @@ Name | Type | Description | Notes
 **Branch** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Revision** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
 **Path** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
+**SizeLimit** | Pointer to [**NullableQuantityRules**](QuantityRules.md) |  | [optional] 
 
 ## Methods
 
@@ -168,6 +169,41 @@ HasPath returns a boolean if a field has been set.
 `func (o *GitRules) UnsetPath()`
 
 UnsetPath ensures that no value is present for Path, not even an explicit nil
+### GetSizeLimit
+
+`func (o *GitRules) GetSizeLimit() QuantityRules`
+
+GetSizeLimit returns the SizeLimit field if non-nil, zero value otherwise.
+
+### GetSizeLimitOk
+
+`func (o *GitRules) GetSizeLimitOk() (*QuantityRules, bool)`
+
+GetSizeLimitOk returns a tuple with the SizeLimit field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetSizeLimit
+
+`func (o *GitRules) SetSizeLimit(v QuantityRules)`
+
+SetSizeLimit sets SizeLimit field to given value.
+
+### HasSizeLimit
+
+`func (o *GitRules) HasSizeLimit() bool`
+
+HasSizeLimit returns a boolean if a field has been set.
+
+### SetSizeLimitNil
+
+`func (o *GitRules) SetSizeLimitNil(b bool)`
+
+ SetSizeLimitNil sets the value for SizeLimit to be an explicit nil
+
+### UnsetSizeLimit
+`func (o *GitRules) UnsetSizeLimit()`
+
+UnsetSizeLimit ensures that no value is present for SizeLimit, not even an explicit nil
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 
