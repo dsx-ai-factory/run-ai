@@ -14,6 +14,9 @@ import (
 )
 
 type ClientInterface interface {
+	GetNodesInternal(
+		ctx context.Context, clusterID string, poolIDs []string, labelKey, labelValue string, offset, limit int32,
+	) ([]openapi.NodeSummary, error)
 	GetNodePoolsInternalByCluster(ctx context.Context, clusterUUID string) (*openapi.GetNodepoolsInternal200Response, error)
 	GetNodePoolsMinimalByCluster(ctx context.Context, clusterUUID string) (*openapi.GetNodepoolsMinimal200Response, error)
 	GetNetworkTopologies(ctx context.Context, filterBy []string) (*openapi.GetNetworkTopologies200Response, error)

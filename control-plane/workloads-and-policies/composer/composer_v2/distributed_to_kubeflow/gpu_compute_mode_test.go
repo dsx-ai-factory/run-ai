@@ -28,7 +28,7 @@ var _ = Describe("GPU mode annotation projection", func() {
 			target := &corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{}}}}
 			Expect(c.composeContainerName(framework, &target.Spec.Containers[0].Name, composer.StringToString, nil)()).To(BeNil())
 			var sizing composer.GpuSizingInfo
-			Expect(c.processComputeFields(context.Background(), &src, target, &sizing)()).To(BeNil())
+			Expect(c.processComputeFields(context.Background(), &src, nil, target, &sizing)()).To(BeNil())
 			name := target.Spec.Containers[0].Name
 			Expect(name).NotTo(BeEmpty())
 			Expect(target.Annotations).To(HaveKeyWithValue(fmt.Sprintf("nvidia.com/container.%s.gpu-compute.mode", name), mode))

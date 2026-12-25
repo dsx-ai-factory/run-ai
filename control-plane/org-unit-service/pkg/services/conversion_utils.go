@@ -9,10 +9,11 @@ import (
 	"math"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 )
 
 const (
-	MibToMbMultiplyFactor = 1.048576
+	MibToMbMultiplyFactor = models.MibToMbMultiplyFactor
 )
 
 type MemConvertFunc func(float64) float64

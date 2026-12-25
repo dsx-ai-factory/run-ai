@@ -1,0 +1,6 @@
+category: "{{workflow.name}}"
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo

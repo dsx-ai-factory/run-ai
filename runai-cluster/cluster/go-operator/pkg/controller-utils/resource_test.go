@@ -14,6 +14,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 )
 
 var _ = Describe("specField", func() {
@@ -175,5 +177,34 @@ var _ = Describe("specsDiffer", func() {
 			desired := &corev1.ConfigMap{Data: map[string]string{"k": "v2"}}
 			Expect(specsDiffer(existing, desired)).To(BeTrue())
 		})
+	})
+})
+
+var _ = Describe("ownerRefDrift", func() {
+	runaiConfigOwner := metav1.OwnerReference{
+		APIVersion: runaiv1.GroupVersion.String(),
+		Kind:       runaiv1.RunaiConfigKind,
+		Name:       "runai",
+	}
+	otherOwner := metav1.OwnerReference{APIVersion: "example.com/v1", Kind: "Other", Name: "other"}
+
+	withOwners := func(owners ...metav1.OwnerReference) *corev1.ConfigMap {
+		return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{OwnerReferences: owners}}
+	}
+
+	It("returns true when only the existing object has the RunaiConfig owner reference", func() {
+		Expect(ownerRefDrift(withOwners(runaiConfigOwner, otherOwner), withOwners(otherOwner))).To(BeTrue())
+	})
+
+	It("returns false when the desired object still sets it", func() {
+		Expect(ownerRefDrift(withOwners(runaiConfigOwner), withOwners(runaiConfigOwner))).To(BeFalse())
+	})
+
+	It("returns false when the existing object has no RunaiConfig owner reference", func() {
+		Expect(ownerRefDrift(withOwners(otherOwner), withOwners())).To(BeFalse())
+	})
+
+	It("ignores owner references added by other controllers", func() {
+		Expect(ownerRefDrift(withOwners(otherOwner), withOwners(otherOwner, otherOwner))).To(BeFalse())
 	})
 })

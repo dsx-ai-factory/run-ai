@@ -13,6 +13,7 @@ import { Quasar } from "quasar";
 import {
   clusterNewInstallerThreshold,
   EClusterDistIds,
+  EClusterInstallVariant,
   EClusterLocations,
   type IClusterInstalltionModel,
   type IPrerequisites,
@@ -68,6 +69,7 @@ describe("cluster-creation-step.vue", () => {
         } as IClusterInstalltionModel,
         versions: ["2.7", "2.8", "2.9", "2.10"] as string[],
         isHigherClusterVersion: false,
+        installVariant: EClusterInstallVariant.LEGACY_HELM,
       },
     });
   });

@@ -8,11 +8,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const batchDeleteReportsMock = vi.fn();
 const simulateMock = vi.fn();
 const departmentMock = vi.fn();
+const batchPatchProjectsMock = vi.fn();
+const batchPatchDepartmentsMock = vi.fn();
 
 vi.mock("@/services/infra/client-apis/org-unit-service-api/org-unit-service-api", () => ({
   orgUnitServiceApi: {
     orgUnitApi: { simulateNodePoolFairShare: (...args: unknown[]) => simulateMock(...args) },
-    departmentsApi: { getDepartment: (...args: unknown[]) => departmentMock(...args) },
+    departmentsApi: {
+      getDepartment: (...args: unknown[]) => departmentMock(...args),
+      batchPatchDepartmentNodePoolResources: (...args: unknown[]) => batchPatchDepartmentsMock(...args),
+    },
+    projectsApi: {
+      batchPatchProjectNodePoolResources: (...args: unknown[]) => batchPatchProjectsMock(...args),
+    },
     reportsApi: {
       batchDeleteReports: (...args: unknown[]) => batchDeleteReportsMock(...args),
     },
@@ -113,5 +121,86 @@ describe("orgUnitService scheduling API boundaries", () => {
     await expect(
       orgUnitService.getDepartmentSubordinateGpuQuota("a", { nodePoolId: "p", clusterId: "c" }),
     ).rejects.toThrow("Department does not belong to this cluster.");
+  });
+});
+
+describe("orgUnitService batch node pool patches", () => {
+  const request = { patchRequests: [{ orgUnitId: "p-1", nodePoolId: "17", resources: { gpu: { deserved: 4 } } }] };
+  const allRowsFailed = {
+    response: {
+      status: 500,
+      data: {
+        succeeded: [],
+        failed: [{ payload: request.patchRequests[0], message: "exceeds the department's quota" }],
+      },
+    },
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    batchPatchProjectsMock.mockReset().mockRejectedValue(allRowsFailed);
+    batchPatchDepartmentsMock.mockReset().mockRejectedValue(allRowsFailed);
+  });
+
+  it("returns the row failures when every row failed and the caller reports them", async () => {
+    await expect(
+      orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    ).resolves.toEqual(allRowsFailed.response.data);
+    await expect(
+      orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    ).resolves.toEqual(allRowsFailed.response.data);
+  });
+
+  it("still throws for callers that don't report row failures", async () => {
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(request)).rejects.toBeDefined();
+    await expect(orgUnitService.batchPatchDepartmentNodePoolResources(request)).rejects.toBeDefined();
+  });
+
+  it("throws an error that carries no row failures", async () => {
+    batchPatchProjectsMock.mockRejectedValue({ response: { status: 500, data: { message: "boom" } } });
+
+    await expect(
+      orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    ).rejects.toBeDefined();
+  });
+});
+
+describe("orgUnitService node pool resources write order", () => {
+  const firstRequest = { patchRequests: [{ orgUnitId: "p1", nodePoolId: "np1" }] };
+  const secondRequest = { patchRequests: [{ orgUnitId: "p1", nodePoolId: "np2" }] };
+
+  beforeEach(() => {
+    batchPatchProjectsMock.mockReset();
+    batchPatchDepartmentsMock.mockReset();
+    batchPatchDepartmentsMock.mockResolvedValue({ data: {} });
+  });
+
+  it("sends a later write only after the earlier one settled", async () => {
+    let finishFirst: (response: { data: object }) => void = () => undefined;
+    batchPatchProjectsMock
+      .mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
+      .mockResolvedValueOnce({ data: {} });
+
+    const first = orgUnitService.batchPatchProjectNodePoolResources(firstRequest);
+    const second = orgUnitService.batchPatchProjectNodePoolResources(secondRequest);
+    const department = orgUnitService.batchPatchDepartmentNodePoolResources(secondRequest);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(batchPatchProjectsMock).toHaveBeenCalledTimes(1);
+    expect(batchPatchDepartmentsMock).not.toHaveBeenCalled();
+
+    finishFirst({ data: {} });
+    await Promise.all([first, second, department]);
+
+    expect(batchPatchProjectsMock.mock.calls.map(([request]) => request)).toEqual([firstRequest, secondRequest]);
+    expect(batchPatchDepartmentsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the next write after an earlier one failed", async () => {
+    batchPatchProjectsMock.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ data: { failed: [] } });
+
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(firstRequest)).rejects.toBeDefined();
+    await expect(orgUnitService.batchPatchProjectNodePoolResources(secondRequest)).resolves.toEqual({ failed: [] });
   });
 });

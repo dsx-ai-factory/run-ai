@@ -55,6 +55,10 @@ type WorkloadHandler struct {
 
 	podHandler     *PodHandler
 	podRateLimiter *cachedclient.RateLimitedController
+
+	// nil in a cluster without Argo
+	workflowProgressHandler     *WorkflowProgressHandler
+	workflowProgressRateLimiter *cachedclient.RateLimitedController
 }
 
 type WorkloadsByTypes struct {
@@ -108,6 +112,14 @@ func NewWorkloadHandler(runaiBackendClient *runaiBackendClient.BackendClient,
 		podHandler:                  podHandler,
 		podRateLimiter:              podRateLimiter,
 	}
+}
+
+// SetWorkflowProgressHandler has the progress of the workflows synced after their workloads, and sent again once their
+// workloads are upserted, since the control plane rejects the progress of a workflow that it doesn't have.
+func (h *WorkloadHandler) SetWorkflowProgressHandler(progressHandler *WorkflowProgressHandler,
+	progressRateLimiter *cachedclient.RateLimitedController) {
+	h.workflowProgressHandler = progressHandler
+	h.workflowProgressRateLimiter = progressRateLimiter
 }
 
 func (h *WorkloadHandler) HandleRunaiWorkloadDelete(object client.Object) error {
@@ -180,6 +192,10 @@ func (h *WorkloadHandler) HandleSyncEvent(waitGroup *sync.WaitGroup) {
 		UpdateProjectHandlerWrapper(h.handleUpdateInProjectWorkloadPagination, h.cachedClient, "ExternalWorkloads")
 	} else {
 		UpdateProjectHandlerWrapper(h.handleUpdateInProject, h.cachedClient, "ExternalWorkloads")
+	}
+	// after the workloads, so that the control plane has the workflows that it gets the progress of
+	if h.workflowProgressHandler != nil {
+		h.workflowProgressHandler.Sync()
 	}
 }
 

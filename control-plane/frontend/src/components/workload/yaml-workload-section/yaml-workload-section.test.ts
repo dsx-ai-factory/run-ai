@@ -64,6 +64,7 @@ describe("yaml-workload-section.vue", () => {
           },
         },
         stubs: {
+          RunaiTooltip: true,
           RunaiExpansionItem: {
             template: "<div class='expansion-item'><slot name='subheader'></slot><slot></slot></div>",
             props: ["label", "bodyNoPadding", "sectionInvalid"],
@@ -311,6 +312,21 @@ describe("yaml-workload-section.vue", () => {
   });
 
   describe("Dry-Run Validation", () => {
+    it("validates update YAML locally without calling the create dry run", async () => {
+      const yaml = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: demo";
+      wrapper = createWrapper({ yaml, isUpdate: true });
+      await flushPromises();
+      expect(wrapper.emitted("validation-changed")).toContainEqual([true]);
+      wrapper.vm.onYamlPasted(yaml);
+      wrapper.vm.onYamlChanged(yaml);
+      await wrapper.setProps({ clusterId: "cluster-2" });
+      vi.advanceTimersByTime(500);
+      await flushPromises();
+      expect(workloadService.createWorkloadFromYaml).not.toHaveBeenCalled();
+      wrapper.vm.onValidationStatusChanged({ isValid: false });
+      expect(wrapper.emitted("validation-changed")?.at(-1)).toEqual([false]);
+    });
+
     it("should trigger dry-run when apiVersion changes", async () => {
       wrapper = createWrapper();
       await flushPromises();

@@ -1,0 +1,11 @@
+groups:
+- name: train
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: echo
+    computeRef: cpu
+compute:
+- name: cpu
+  cpuCoreRequest: 2
+  cpuCoreLimit: 1

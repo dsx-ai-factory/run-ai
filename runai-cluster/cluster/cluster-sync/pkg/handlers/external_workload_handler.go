@@ -14,6 +14,7 @@ import (
 	"github.com/OneOfOne/xxhash"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
+	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -114,7 +115,23 @@ func (h *WorkloadHandler) handleAddUpdate(externalWorkload *v1alpha1.ExternalWor
 
 	_ = h.updateExternalWorkloadSyncStatus(externalWorkload, errMsg)
 	_ = h.addExternalWorkloadNameAnnotationIfNeeded(context.Background(), podGroupsOfWorkload, externalWorkload.Name)
+	if err == nil {
+		h.enqueueWorkflowProgress(externalWorkload)
+	}
 	return err
+}
+
+// enqueueWorkflowProgress has the progress of an upserted workflow sent, since the control plane rejected the progress
+// that was sent before it had the workflow.
+func (h *WorkloadHandler) enqueueWorkflowProgress(externalWorkload *v1alpha1.ExternalWorkload) {
+	if h.workflowProgressRateLimiter == nil || externalWorkload.Spec.Group != workflow.GroupVersion.Group ||
+		externalWorkload.Spec.OriginalWorkloadKind != workflow.WorkflowKind {
+		return
+	}
+	h.workflowProgressRateLimiter.AddRateLimited(client.ObjectKey{
+		Namespace: externalWorkload.Namespace,
+		Name:      externalWorkload.Spec.OriginalWorkloadName,
+	})
 }
 
 func (h *WorkloadHandler) getParsedExternalWorkloadsInNamespace(namespaceName string,

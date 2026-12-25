@@ -6,6 +6,16 @@ properties:
   weightsSum:
     type: number
     format: double
+    description: >-
+      The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn't set
+      counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable
+      weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts
+      as 0, and a quota that isn't set counts as 1.
   deservedSum:
     type: number
     format: double
+  ranks:
+    type: array
+    description: The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
+    items:
+      $ref: "./NodePoolResourcesRankSum.yaml"

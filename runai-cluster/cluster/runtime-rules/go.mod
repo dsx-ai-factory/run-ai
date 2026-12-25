@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/runtime-rules
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-20240310112202-9c9a6934ae14
@@ -144,7 +144,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
-	golang.org/x/net v0.61.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
@@ -193,10 +193,8 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../sdk
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common => ../workload-common
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller => ../workload-controller
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ../../common/profiling
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../common/utils
 	github.com/golang/mock => github.com/golang/mock v1.4.4
@@ -214,7 +212,7 @@ replace sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.23.3
 
 replace knative.dev/serving => knative.dev/serving v0.44.0
 
-replace knative.dev/pkg => knative.dev/pkg v0.0.0-20250424013628-d5e74d29daa3
+replace knative.dev/pkg => knative.dev/pkg v0.0.0-20260531000007-52dbd5ece63f
 
 replace knative.dev/networking => knative.dev/networking v0.0.0-20250117155906-67d1c274ba6a
 

@@ -448,11 +448,11 @@ export abstract class BaseV2Page {
     }
 
     async verifyLeavePageDialogAppears(timeout: number = 5000): Promise<void> {
-        logger.info('Verifying "Leave This Page?" dialog appears');
+        logger.info('Verifying "Leave this page?" dialog appears');
         const dialogContainer = this.page.locator(this.leavePageDialog);
         await dialogContainer.waitFor({ state: 'visible', timeout });
 
-        await dialogContainer.locator('h6 b:has-text("Leave This Page?")').waitFor({ state: 'visible' });
+        await dialogContainer.locator('h6 b:has-text("Leave this page?")').waitFor({ state: 'visible' });
         await dialogContainer.locator(this.leavePageCancelBtn).waitFor({ state: 'visible' });
         await dialogContainer.locator(this.leavePageStayBtn).waitFor({ state: 'visible' });
     }

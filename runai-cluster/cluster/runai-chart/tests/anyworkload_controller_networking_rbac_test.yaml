@@ -40,6 +40,26 @@ tests:
             resources: ["httproutes"]
             verbs: ["delete"]
 
+  - it: grants auth proxy PodGroup access only through the project-scoped role
+    documentSelector:
+      path: metadata.name
+      value: runai-anyworkload-controller-project
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["scheduling.run.ai"]
+            resources: ["podgroups"]
+            verbs: ["get", "create", "patch", "delete"]
+
+  - it: does not grant cluster-wide PodGroup access
+    documentSelector:
+      path: rules[0].resources[0]
+      value: namespaces
+    asserts:
+      - notExists:
+          path: rules[?(@.resources[0]=="podgroups")]
+
   - it: does not grant cluster-wide networking cleanup
     documentSelector:
       path: rules[0].resources[0]

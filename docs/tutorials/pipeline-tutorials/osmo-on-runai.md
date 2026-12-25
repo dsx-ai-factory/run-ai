@@ -259,31 +259,27 @@ This step connects the `osmo-high` project to OSMO. Repeat it to connect the `os
 
 When the NVIDIA Run:ai Scheduler evicts a pod of an OSMO workflow to free its resources, OSMO needs to know that the Scheduler caused the eviction. OSMO looks for a pod condition of the type `DisruptionTarget` with the reason `PreemptionByScheduler`. Without it, OSMO reports the workflow as `FAILED` with code `2001`, treats it as a final failure, and does not reschedule it.
 
-1. **Set the condition.** Add the argument `--update-pod-eviction-condition=true` to the NVIDIA Run:ai Scheduler deployment:
+1. **Set the condition.** Add the argument `--update-pod-eviction-condition=true` to the NVIDIA Run:ai Scheduler through the `runaiconfig` resource:
 
    ```bash
-   kubectl -n runai patch deployment runai-scheduler \
-     --type=json \
-     -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--update-pod-eviction-condition=true"}]'
+   kubectl patch runaiconfig runai -n runai --type merge \
+     -p '{"spec":{"runai-scheduler":{"args":{"extraArgs":{"update-pod-eviction-condition":"true"}}}}}'
    ```
 
-2. **Check the setting.** Check that the Scheduler is using the argument:
+2. **Check the setting.** The operator updates the Scheduler a few seconds after the patch. Run the following command until it prints the argument. If it prints nothing, or shows `--update-pod-eviction-condition=false`, wait a few seconds and run it again:
 
    ```bash
-   kubectl -n runai rollout status deployment/runai-scheduler
-   kubectl -n runai get deployment runai-scheduler \
-     -o jsonpath='{.spec.template.spec.containers[0].args}' | tr ' ' '\n' | grep update-pod-eviction-condition
+   kubectl -n runai get deployment runai-scheduler-default \
+     -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -o -- '--update-pod-eviction-condition=[a-z]*'
    ```
 
-   The output must include `--update-pod-eviction-condition=true`.
+   The output must be `--update-pod-eviction-condition=true`.
 
-<Warning>
+3. **Wait for the Scheduler to restart.** After the argument appears, wait for the updated Scheduler to roll out:
 
-**Important**
-
-The NVIDIA Run:ai operator can revert a direct edit of the Scheduler deployment, so check that the argument is still set before you test preemption in [Step 5](#step-5-checking-preemption-reporting).
-
-</Warning>
+   ```bash
+   kubectl -n runai rollout status deployment/runai-scheduler-default
+   ```
 
 ## Step 4: Running and Monitoring a Workflow
 

@@ -61,14 +61,16 @@ func TestWorkloadFromV2SnapshotUsesSnapshotFieldsAndDesiredPhase(t *testing.T) {
 	masterSpec.SetImage("leader:v2")
 	masterSameAsWorker := true
 	snapshot := &models_crud.WorkloadV2Snapshot{
-		ID:                 workloadID,
-		CreatedAt:          createdAt,
-		CreatedBy:          "snapshot-user",
-		ClusterId:          "snapshot-cluster",
-		DepartmentId:       "snapshot-department",
-		ProjectId:          "snapshot-project",
-		RequestedName:      "requested-name",
-		Name:               "snapshot-name",
+		SnapshotBase: models_crud.SnapshotBase{
+			ID:            workloadID,
+			CreatedAt:     createdAt,
+			CreatedBy:     "snapshot-user",
+			ClusterId:     "snapshot-cluster",
+			DepartmentId:  "snapshot-department",
+			ProjectId:     "snapshot-project",
+			RequestedName: "requested-name",
+			Name:          "snapshot-name",
+		},
 		Spec:               spec,
 		MasterSpec:         masterSpec,
 		MasterSameAsWorker: &masterSameAsWorker,

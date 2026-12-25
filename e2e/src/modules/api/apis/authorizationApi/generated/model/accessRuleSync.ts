@@ -68,7 +68,7 @@ export class AccessRuleSync {
     'createdBy': string;
     'predefinedRole'?: AccessRuleSyncAllOfPredefinedRole | null;
     /**
-    * Indicates if the access rule\'s role is a custom role with no predefined role for cluster permissions.
+    * Indicates if the access rule\'s role or its predefined role is marked as having no cluster permissions, or the role is a custom role with no predefined role for cluster permissions.
     */
     'clusterRoleOptional'?: boolean = false;
     /**

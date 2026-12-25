@@ -11,7 +11,7 @@ export const workloadCreationDrawerMock = {
       name: "cpu-only",
       id: "df92e729-8bb6-4242-875f-c76e8fcac585",
       kind: "compute",
-      description: "",
+      description: "0.1 cores, 100 MB",
       icons: [
         {
           name: "default",
@@ -43,7 +43,7 @@ export const workloadCreationDrawerMock = {
       name: "two-gpus",
       id: "5f2e370d-fe41-474e-846d-deceacdbf341",
       kind: "compute",
-      description: "",
+      description: "2 GPUs, 0.2 cores, 200 MB",
       icons: [
         {
           name: "default",
@@ -75,7 +75,7 @@ export const workloadCreationDrawerMock = {
       name: "small-fraction",
       id: "ce5df1d0-7374-4a08-87cd-f1038c4f0752",
       kind: "compute",
-      description: "",
+      description: "1 GPU 10% per device, 0.1 cores, 100 MB",
       icons: [
         {
           name: "default",
@@ -111,7 +111,7 @@ export const workloadCreationDrawerMock = {
       name: "half-gpu",
       id: "2eecee2b-09bd-4d4e-96de-69a27d9ebb50",
       kind: "compute",
-      description: "",
+      description: "1 GPU 50% per device, 0.1 cores, 100 MB",
       icons: [
         {
           name: "default",
@@ -147,7 +147,7 @@ export const workloadCreationDrawerMock = {
       name: "one-gpu",
       id: "e6ca4eb0-5718-4aea-bb68-6842b1f1d814",
       kind: "compute",
-      description: "",
+      description: "1 GPU, 0.1 cores, 100 MB",
       icons: [
         {
           name: "default",

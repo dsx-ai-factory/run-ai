@@ -21,7 +21,9 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/cleaners"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/backend"
 	clients_cache "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/cache"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	workloads_clients "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/workloads"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
 	status_post_update_handlers "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-config/status-post-update-handlers"
 	cluster_delete "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
@@ -31,7 +33,6 @@ import (
 	clustersync "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/sync"
 	idm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
-	tm_client "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/pubsub"
 
@@ -157,39 +158,52 @@ func initServices(ctx context.Context) *services.ClusterServiceServices {
 	orgUnitClient := org_unit_client.NewOrgUnitClient(appConfig.OrgUnitServiceUrl)
 	authorizationClient := authorization_client.NewAuthorizationClient()
 	tenantSettingsClient := clients.NewTenantSettingsClient(backendConfig.TempBackendSettingsUrl)
-	tmClient := tm_client.NewAPIClient(&tm_client.Configuration{
-		Servers: tm_client.ServerConfigurations{{URL: appConfig.TenantsManagerServiceUrl}},
-	})
+	tmClient := tenantsmanager.New(appConfig.TenantsManagerServiceUrl)
+	if serviceConfig.UseMocks {
+		idmClient = mocks.NewIdmClient()
+		tenantSettingsClient = mocks.NewTenantSettingsClient()
+		tmClient = mocks.NewTenantsManagerClient()
+	}
 
 	clusterAuthnManager := authn.NewAuthnManager(idmClient)
 	clusterAuthzManager := authz.NewAuthzManager(authorizationClient)
 	clusterAccessControlManager := access_control.NewClusterAccessControlManager(clusterAuthnManager, clusterAuthzManager)
 
+	clusterDao := dao.NewClusterDao()
+	clusterConfigDao := dao.NewClusterConfigDao()
+	clustersHistoriesDao := dao.NewClustersHistoriesDao()
+	networkTopologyDao := dao.NewNetworkTopologyDao()
+	nodeDao := dao.NewNodeDao()
+	nodeNumaDao := dao.NewNodeNumaDao()
+	nodepoolDao := dao.NewNodepoolDao()
+
 	healthApiService := services.NewHealthApiService()
 	workloadsClient := workloads_clients.NewWorkloadsClient(appConfig.WorkloadsServiceUrl)
-	nodesApiService := services.NewNodeService(tenantSettingsClient, workloadsClient)
-	nodepoolsApiService := services.NewNodePoolsApiService(tenantSettingsClient, orgUnitClient, authorizationClient)
-	nodepoolSync := clustersync.NewNodePoolsSync(nodepoolsApiService)
+	nodesApiService := services.NewNodeService(tenantSettingsClient, workloadsClient, clusterDao, nodeDao, nodeNumaDao)
+	nodepoolsApiService := services.NewNodePoolsApiService(tenantSettingsClient, orgUnitClient, authorizationClient,
+		clusterDao, nodepoolDao, nodeDao, networkTopologyDao)
+	nodepoolSync := clustersync.NewNodePoolsSync(nodepoolsApiService, clusterDao)
 	go nodepoolSync.Start()
 
-	clusterDeleter := cluster_delete.NewClusterDeleter(authorizationClient, orgUnitClient, nodepoolsApiService)
+	clusterDeleter := cluster_delete.NewClusterDeleter(authorizationClient, orgUnitClient, nodepoolsApiService,
+		clusterDao, clusterConfigDao, nodeDao, nodepoolDao)
 	pubsub.Register(clusterDeleter)
 
 	clusterInstaller := cluster_install.NewClusterInstallService(cluster_install.NewHelmActions())
 	clustersApiService := services.NewClustersApiService(
 		clusterstatecalculator.NewClusterStateCalculator(), idmClient,
 		clusterDeleter, clusterInstaller, tmClient, nodepoolsApiService, orgUnitClient,
-		clusterAccessControlManager)
+		clusterAccessControlManager, clusterDao)
 
-	internalApiService := services.NewInternalApiService(clusterAccessControlManager)
-	cpConfigProvider := clustercpconfigprovider.NewClusterControlPlaneConfigProvider(clusterAuthnManager, clusterAccessControlManager, tenantSettingsClient, tmClient)
+	internalApiService := services.NewInternalApiService(clusterAccessControlManager, clusterDao, clustersHistoriesDao)
+	cpConfigProvider := clustercpconfigprovider.NewClusterControlPlaneConfigProvider(clusterDao, clusterAuthnManager, clusterAccessControlManager, tenantSettingsClient, tmClient)
 	cpConfigApiService := services.NewControlPlaneConfigApiService(cpConfigProvider)
 	postUpdateHandler := status_post_update_handlers.NewCompositeHandler(clusterDeleter)
-	clustersApiConfigService := services.NewClusterConfigApiService(postUpdateHandler)
-	networkTopologiesService := services.NewNetworkTopologiesApiService()
-	settingsApiService := services.NewSettingsService(orgUnitClient)
+	clustersApiConfigService := services.NewClusterConfigApiService(postUpdateHandler, clusterDao, clusterConfigDao)
+	networkTopologiesService := services.NewNetworkTopologiesApiService(networkTopologyDao)
+	settingsApiService := services.NewSettingsService(orgUnitClient, nodepoolDao)
 
-	clusterCleaner := cleaners.NewClusterCleaner(clusterDeleter,
+	clusterCleaner := cleaners.NewClusterCleaner(clusterDao, clusterDeleter,
 		serviceConfig.MaxWaitForClusterGracefulDelete,
 		serviceConfig.ClusterCleanerRunTiming)
 	clusterCleaner.Init(ctx)

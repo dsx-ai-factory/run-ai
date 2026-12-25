@@ -34,18 +34,19 @@ export class QTable extends BaseV2Page {
         await this.page.waitForLoadState('networkidle');
         await waitUtils.waitForElementToExist(this, this.tableBottomDiv);
         await this.page.waitForTimeout(1000);
+        return await this.readTableData();
+    }
+
+    // The caller must wait for the current page to finish rendering.
+    async readTableData(): Promise<Array<Record<string, string>>> {
         const headers = await this.page.locator(this.table).locator('thead tr th').allInnerTexts();
 
-        const rowHandles = await this.page.locator(this.table).locator('tbody tr').elementHandles();
+        const rows = this.page.locator(this.table).locator('tbody tr');
+        const rowCount = await rows.count();
         const data: string[][] = [];
 
-        for (const rowHandle of rowHandles) {
-            const cellHandles = await rowHandle.$$('td');
-            const rowData: string[] = [];
-            for (const cellHandle of cellHandles) {
-                rowData.push(await cellHandle.innerText());
-            }
-            data.push(rowData);
+        for (let i = 0; i < rowCount; i++) {
+            data.push(await rows.nth(i).locator('td').allInnerTexts());
         }
 
         const tableData = data.map((row) => {

@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import { MoveToRankModal } from "@/components/org-unit/v2/common/peer-org-unit-rank-list/move-to-rank-modal/index";
+import { MoveToRankModal } from "@/components/org-unit/v2/common/move-to-rank-modal/index";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 import type { ISelectOption } from "@/models/global.model";
 import { EQuotaEntity } from "@/models/resource.model";

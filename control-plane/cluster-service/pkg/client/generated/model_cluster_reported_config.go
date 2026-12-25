@@ -37,6 +37,8 @@ type ClusterReportedConfig struct {
 	GatewayNamespace NullableString `json:"gatewayNamespace,omitempty"`
 	// indicates if Gateway API HTTPRoute resources should be created for workload external URLs
 	GatewayAPIEnabled NullableBool `json:"gatewayAPIEnabled,omitempty"`
+	// The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
+	WorkflowWrapperImage NullableString `json:"workflowWrapperImage,omitempty"`
 	// the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
 	GitSyncImage     NullableString                              `json:"gitSyncImage,omitempty"`
 	GitSyncResources NullableClusterReportedResourceRequirements `json:"gitSyncResources,omitempty"`
@@ -431,6 +433,49 @@ func (o *ClusterReportedConfig) SetGatewayAPIEnabledNil() {
 // UnsetGatewayAPIEnabled ensures that no value is present for GatewayAPIEnabled, not even an explicit nil
 func (o *ClusterReportedConfig) UnsetGatewayAPIEnabled() {
 	o.GatewayAPIEnabled.Unset()
+}
+
+// GetWorkflowWrapperImage returns the WorkflowWrapperImage field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *ClusterReportedConfig) GetWorkflowWrapperImage() string {
+	if o == nil || IsNil(o.WorkflowWrapperImage.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.WorkflowWrapperImage.Get()
+}
+
+// GetWorkflowWrapperImageOk returns a tuple with the WorkflowWrapperImage field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *ClusterReportedConfig) GetWorkflowWrapperImageOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.WorkflowWrapperImage.Get(), o.WorkflowWrapperImage.IsSet()
+}
+
+// HasWorkflowWrapperImage returns a boolean if a field has been set.
+func (o *ClusterReportedConfig) HasWorkflowWrapperImage() bool {
+	if o != nil && o.WorkflowWrapperImage.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetWorkflowWrapperImage gets a reference to the given NullableString and assigns it to the WorkflowWrapperImage field.
+func (o *ClusterReportedConfig) SetWorkflowWrapperImage(v string) {
+	o.WorkflowWrapperImage.Set(&v)
+}
+
+// SetWorkflowWrapperImageNil sets the value for WorkflowWrapperImage to be an explicit nil
+func (o *ClusterReportedConfig) SetWorkflowWrapperImageNil() {
+	o.WorkflowWrapperImage.Set(nil)
+}
+
+// UnsetWorkflowWrapperImage ensures that no value is present for WorkflowWrapperImage, not even an explicit nil
+func (o *ClusterReportedConfig) UnsetWorkflowWrapperImage() {
+	o.WorkflowWrapperImage.Unset()
 }
 
 // GetGitSyncImage returns the GitSyncImage field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -1369,6 +1414,9 @@ func (o ClusterReportedConfig) ToMap() (map[string]interface{}, error) {
 	}
 	if o.GatewayAPIEnabled.IsSet() {
 		toSerialize["gatewayAPIEnabled"] = o.GatewayAPIEnabled.Get()
+	}
+	if o.WorkflowWrapperImage.IsSet() {
+		toSerialize["workflowWrapperImage"] = o.WorkflowWrapperImage.Get()
 	}
 	if o.GitSyncImage.IsSet() {
 		toSerialize["gitSyncImage"] = o.GitSyncImage.Get()

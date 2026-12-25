@@ -36,6 +36,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/services/response_patching"
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/services/usage_info"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	scope "github.com/dsx-ai-factory/run-ai/runai-application-packages/scopeinfo"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
@@ -300,6 +301,14 @@ func (s *ComputeApiService) UpdateComputeAssetById(ctx context.Context, id strin
 }
 
 func validateComputeSpec(computeSpec api.ComputeAssetSpec, supportMultiFraction bool) *api.Error {
+	if computeSpec.GpuType != nil {
+		if *computeSpec.GpuType == "any" {
+			return api.NewValidationError(`gpuType "any" is reserved; use null or omit gpuType for any GPU model`)
+		}
+		if _, _, err := composer.ResolveGPUSelection(computeSpec.GpuType, nil); err != nil {
+			return api.NewValidationError(err.Message)
+		}
+	}
 	if computeSpec.GpuComputeMode != nil && !computeSpec.GpuComputeMode.IsValid() {
 		return api.NewValidationError("compute.gpuComputeMode must be time-slicing or sm-sharing")
 	}

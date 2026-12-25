@@ -174,7 +174,10 @@ export default defineComponent({
   },
   methods: {
     onHfUpdate(payload: IHuggingFaceModelAndAccessModel): void {
-      const args = inferenceWorkloadUtil.getHFArgsForModel(payload.modelName);
+      const args =
+        payload.modelName === this.hfSpec.modelName
+          ? this.workloadSpec.args
+          : inferenceWorkloadUtil.getHFArgsForModel(payload.modelName, this.workloadSpec.args ?? "");
       const environmentVariables = this.applyHfAccessToEnv(this.workloadSpec.environmentVariables ?? [], payload);
       this.emitModelData({ ...this.workloadSpec, args, environmentVariables });
       const hasUiStateUpdate =

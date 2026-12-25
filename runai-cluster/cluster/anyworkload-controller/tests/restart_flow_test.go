@@ -16,12 +16,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/restart"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/restartrules"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	dromoscontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/plugin/framework"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/plugins/nodeaffinity"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/test"
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
@@ -421,6 +423,97 @@ var _ = Describe("Restart Flow Integration Tests", Serial, Ordered, func() {
 				g.Expect(k8sClient.Get(managerCtx, types.NamespacedName{Name: runnerName, Namespace: restartNS}, child)).To(Succeed())
 				g.Expect(child.UID).NotTo(Equal(childUID))
 			}, timeout, interval).Should(Succeed())
+		})
+
+		It("keeps a credentials-only update delivered after a restart at the generation of the earlier success", func() {
+			runnerName := "flow-credentials-update"
+			// annotated as the agent creates the runner for count 120
+			runner := &dromosv1alpha1.WorkloadRunner{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      runnerName,
+					Namespace: restartNS,
+					Annotations: map[string]string{
+						constants.ControlPlaneWorkloadIdAnnotationForWorkload:    "flow-credentials-update-workload",
+						commonconstants.AnnotationsBackendWorkloadCounter:        "120",
+						commonconstants.AnnotationsBackendWorkloadBaseGeneration: "0",
+					},
+				},
+				Spec: dromosv1alpha1.WorkloadRunnerSpec{
+					Template: marshalRawExtension(test.NewJobSetBuilder(runnerName, restartNS).WithDefault().Build()),
+				},
+			}
+			Expect(pcreds.Set(runner, []pcreds.Cred{{SourceSecret: "credentials-v1"}})).To(Succeed())
+			runner = createResource(managerCtx, k8sClient, runner)
+
+			expectSuccessAfter := func(generation int64) int64 {
+				var succeeded int64
+				Eventually(func(g Gomega) {
+					current := &dromosv1alpha1.WorkloadRunner{}
+					g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+					g.Expect(current.Spec.ManagedBy).To(BeEmpty())
+					g.Expect(current.Generation).To(BeNumerically(">", generation))
+					reconciled := apimeta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+					g.Expect(reconciled).NotTo(BeNil())
+					g.Expect(reconciled.Status).To(Equal(metav1.ConditionTrue))
+					g.Expect(reconciled.ObservedGeneration).To(Equal(current.Generation))
+					succeeded = current.Generation
+				}, timeout, interval).Should(Succeed())
+				return succeeded
+			}
+
+			By("confirming count 120 before the restart")
+			createdGeneration := expectSuccessAfter(0)
+
+			rr := createResource(managerCtx, k8sClient,
+				newValidRestartRequest(managerCtx, k8sClient, "flow-credentials-update-rr", runner, nil))
+			Eventually(func(g Gomega) {
+				currentRR := &runv1alpha1.RestartRequest{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(rr), currentRR)).To(Succeed())
+				g.Expect(currentRR.Status.Phase).To(Equal(runv1alpha1.RestartRequestPhaseSucceeded))
+			}, timeout, interval).Should(Succeed())
+
+			By("confirming the runner again at the generation that the restart left")
+			restartedGeneration := expectSuccessAfter(createdGeneration)
+
+			By("delivering count 130, which changes only the credential reference, recorded as the agent records it")
+			var baseGeneration int64
+			Eventually(func() error {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				if err := k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current); err != nil {
+					return err
+				}
+				baseGeneration = current.Generation
+				current.Annotations[commonconstants.AnnotationsBackendWorkloadCounter] = "130"
+				current.Annotations[commonconstants.AnnotationsBackendWorkloadBaseGeneration] = fmt.Sprintf("%d", baseGeneration)
+				if err := pcreds.Set(current, []pcreds.Cred{{SourceSecret: "credentials-v2"}}); err != nil {
+					return err
+				}
+				return k8sClient.Update(managerCtx, current)
+			}, timeout, interval).Should(Succeed())
+			Expect(baseGeneration).To(Equal(restartedGeneration))
+
+			// the manager's client reads from its cache, which can still hold the runner from before the update.
+			// This suite does not register the personal-credentials plugin, so the reference is checked as stored,
+			// not as copied into a Secret
+			Eventually(func(g Gomega) {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+				g.Expect(current.Annotations).To(HaveKeyWithValue(commonconstants.AnnotationsBackendWorkloadCounter, "130"))
+				credentials, err := pcreds.Get(current)
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(credentials).To(Equal([]pcreds.Cred{{SourceSecret: "credentials-v2"}}))
+			}, timeout, interval).Should(Succeed())
+
+			// the earlier success stays at the base generation, which is what keeps it from being credited to count 130
+			Consistently(func(g Gomega) {
+				current := &dromosv1alpha1.WorkloadRunner{}
+				g.Expect(k8sClient.Get(managerCtx, client.ObjectKeyFromObject(runner), current)).To(Succeed())
+				g.Expect(current.Generation).To(Equal(baseGeneration))
+				reconciled := apimeta.FindStatusCondition(current.Status.Conditions, dromosv1alpha1.LastReconcileSucceeded)
+				g.Expect(reconciled).NotTo(BeNil())
+				g.Expect(reconciled.Status).To(Equal(metav1.ConditionTrue))
+				g.Expect(reconciled.ObservedGeneration).To(Equal(baseGeneration))
+			}, 3*time.Second, interval).Should(Succeed())
 		})
 
 		It("fails the request and hands back when the child never finishes deleting", func() {

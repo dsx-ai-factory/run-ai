@@ -1,0 +1,6 @@
+groups:
+- name: a
+  dependsOn: [a]
+  tasks:
+  - image: busybox:1.37
+    command: "true"

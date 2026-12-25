@@ -10,6 +10,7 @@ package mocks
 import (
 	"context"
 
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation"
 	mock "github.com/stretchr/testify/mock"
@@ -119,21 +120,93 @@ func (_c *ClusterInstallService_GetClusterSupportedVersions_Call) RunAndReturn(r
 	return _c
 }
 
+// GetHelmRepoForVersion provides a mock function for the type ClusterInstallService
+func (_mock *ClusterInstallService) GetHelmRepoForVersion(ctx context.Context, config1 *config.Installation, version string) cluster_installation.HelmRepo {
+	ret := _mock.Called(ctx, config1, version)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetHelmRepoForVersion")
+	}
+
+	var r0 cluster_installation.HelmRepo
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *config.Installation, string) cluster_installation.HelmRepo); ok {
+		r0 = returnFunc(ctx, config1, version)
+	} else {
+		r0 = ret.Get(0).(cluster_installation.HelmRepo)
+	}
+	return r0
+}
+
+// ClusterInstallService_GetHelmRepoForVersion_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetHelmRepoForVersion'
+type ClusterInstallService_GetHelmRepoForVersion_Call struct {
+	*mock.Call
+}
+
+// GetHelmRepoForVersion is a helper method to define mock.On call
+//   - ctx context.Context
+//   - config1 *config.Installation
+//   - version string
+func (_e *ClusterInstallService_Expecter) GetHelmRepoForVersion(ctx any, config1 any, version any) *ClusterInstallService_GetHelmRepoForVersion_Call {
+	return &ClusterInstallService_GetHelmRepoForVersion_Call{Call: _e.mock.On("GetHelmRepoForVersion", ctx, config1, version)}
+}
+
+func (_c *ClusterInstallService_GetHelmRepoForVersion_Call) Run(run func(ctx context.Context, config1 *config.Installation, version string)) *ClusterInstallService_GetHelmRepoForVersion_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *config.Installation
+		if args[1] != nil {
+			arg1 = args[1].(*config.Installation)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ClusterInstallService_GetHelmRepoForVersion_Call) Return(helmRepo cluster_installation.HelmRepo) *ClusterInstallService_GetHelmRepoForVersion_Call {
+	_c.Call.Return(helmRepo)
+	return _c
+}
+
+func (_c *ClusterInstallService_GetHelmRepoForVersion_Call) RunAndReturn(run func(ctx context.Context, config1 *config.Installation, version string) cluster_installation.HelmRepo) *ClusterInstallService_GetHelmRepoForVersion_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetInstallationString provides a mock function for the type ClusterInstallService
-func (_mock *ClusterInstallService) GetInstallationString(data *cluster_installation.InstallationData) string {
-	ret := _mock.Called(data)
+func (_mock *ClusterInstallService) GetInstallationString(installationType api.ClusterInstallationTypeEnum, data *cluster_installation.InstallationData) (string, error) {
+	ret := _mock.Called(installationType, data)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetInstallationString")
 	}
 
 	var r0 string
-	if returnFunc, ok := ret.Get(0).(func(*cluster_installation.InstallationData) string); ok {
-		r0 = returnFunc(data)
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(api.ClusterInstallationTypeEnum, *cluster_installation.InstallationData) (string, error)); ok {
+		return returnFunc(installationType, data)
+	}
+	if returnFunc, ok := ret.Get(0).(func(api.ClusterInstallationTypeEnum, *cluster_installation.InstallationData) string); ok {
+		r0 = returnFunc(installationType, data)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(api.ClusterInstallationTypeEnum, *cluster_installation.InstallationData) error); ok {
+		r1 = returnFunc(installationType, data)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // ClusterInstallService_GetInstallationString_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInstallationString'
@@ -142,30 +215,33 @@ type ClusterInstallService_GetInstallationString_Call struct {
 }
 
 // GetInstallationString is a helper method to define mock.On call
+//   - installationType api.ClusterInstallationTypeEnum
 //   - data *cluster_installation.InstallationData
-func (_e *ClusterInstallService_Expecter) GetInstallationString(data any) *ClusterInstallService_GetInstallationString_Call {
-	return &ClusterInstallService_GetInstallationString_Call{Call: _e.mock.On("GetInstallationString", data)}
+func (_e *ClusterInstallService_Expecter) GetInstallationString(installationType any, data any) *ClusterInstallService_GetInstallationString_Call {
+	return &ClusterInstallService_GetInstallationString_Call{Call: _e.mock.On("GetInstallationString", installationType, data)}
 }
 
-func (_c *ClusterInstallService_GetInstallationString_Call) Run(run func(data *cluster_installation.InstallationData)) *ClusterInstallService_GetInstallationString_Call {
+func (_c *ClusterInstallService_GetInstallationString_Call) Run(run func(installationType api.ClusterInstallationTypeEnum, data *cluster_installation.InstallationData)) *ClusterInstallService_GetInstallationString_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 *cluster_installation.InstallationData
+		var arg0 api.ClusterInstallationTypeEnum
 		if args[0] != nil {
-			arg0 = args[0].(*cluster_installation.InstallationData)
+			arg0 = args[0].(api.ClusterInstallationTypeEnum)
 		}
-		run(
-			arg0,
-		)
+		var arg1 *cluster_installation.InstallationData
+		if args[1] != nil {
+			arg1 = args[1].(*cluster_installation.InstallationData)
+		}
+		run(arg0, arg1)
 	})
 	return _c
 }
 
-func (_c *ClusterInstallService_GetInstallationString_Call) Return(s string) *ClusterInstallService_GetInstallationString_Call {
-	_c.Call.Return(s)
+func (_c *ClusterInstallService_GetInstallationString_Call) Return(s string, err error) *ClusterInstallService_GetInstallationString_Call {
+	_c.Call.Return(s, err)
 	return _c
 }
 
-func (_c *ClusterInstallService_GetInstallationString_Call) RunAndReturn(run func(data *cluster_installation.InstallationData) string) *ClusterInstallService_GetInstallationString_Call {
+func (_c *ClusterInstallService_GetInstallationString_Call) RunAndReturn(run func(installationType api.ClusterInstallationTypeEnum, data *cluster_installation.InstallationData) (string, error)) *ClusterInstallService_GetInstallationString_Call {
 	_c.Call.Return(run)
 	return _c
 }

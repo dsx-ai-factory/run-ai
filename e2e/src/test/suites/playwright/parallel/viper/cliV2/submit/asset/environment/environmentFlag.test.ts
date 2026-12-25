@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
 import { Project } from '../../../../../../../../../modules/api/apis/projectsDepartmentsApi';
 import {
     environmentUtils,
@@ -11,8 +11,7 @@ import {
     objectGenerator,
     operations,
     projectResourcesUtils,
-    tags,
-    workloadsUtilsV2
+    tags
 } from '../../../../../../../../../modules/helpers';
 import {
     cliV2WorkloadType,
@@ -138,23 +137,21 @@ test.describe(`CLI V2 Submit with Environment Asset, ${tags.teams.viper}, ${tags
         deleteWorkload(workloadName, project.name, cliV2WorkloadType.training);
     });
 
-    test('backward compatibility - key=value format with --environment still works', async () => {
+    test('submit training with an environment variable and no environment asset', async () => {
         submitWorkload(
             workloadName,
             {
                 [SubmitFlagsMerged.project]: project.name,
                 [SubmitFlagsMerged.image]: 'ubuntu',
-                [SubmitFlagsMerged.environment]: 'MY_VAR=my_value',
+                [SubmitFlagsMerged.envVar]: ['MY_VAR=my_value'],
                 [SubmitFlagsMerged.command]: '-- sleep infinity'
             } as Partial<typeof SubmitFlagsMerged>,
             cliV2WorkloadType.training
         );
 
-        // Wait for workload to appear in control plane before deletion
-        await workloadsUtilsV2.waitForWorkloadIdByWorkloadNameAndProjectId(
-            workloadName,
-            project.id.toString()
-        );
+        await validateWorkload(workloadName, project.id, {
+            fields: { environmentVariables: { MY_VAR: 'my_value' } }
+        });
 
         deleteWorkload(workloadName, project.name, cliV2WorkloadType.training);
     });

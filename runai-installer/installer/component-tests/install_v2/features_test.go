@@ -428,7 +428,10 @@ func TestConnectedInstall_KubeflowAndMPI_Coexistence(t *testing.T) {
 	// setting only the non-MPI schemes.
 	assert.Equal(t, "application/strategic-merge-patch+json", patches[0].PatchType)
 	assert.Contains(t, string(patches[0].PatchData), `"name":"training-operator"`)
-	assert.Contains(t, string(patches[0].PatchData), "--enable-scheme=tfjob")
+	for _, scheme := range []string{"tfjob", "pytorchjob", "xgboostjob"} {
+		assert.Contains(t, string(patches[0].PatchData), "--enable-scheme="+scheme)
+	}
+	assert.NotContains(t, string(patches[0].PatchData), "jaxjob", "operators without JAXJob must not be given the scheme")
 	assert.NotContains(t, string(patches[0].PatchData), "mpijob", "MPI scheme must not be enabled in the training operator")
 
 	deletes := k8s.CallsByVerb("delete")
@@ -442,6 +445,28 @@ func TestConnectedInstall_KubeflowAndMPI_Coexistence(t *testing.T) {
 	require.NotEqual(t, -1, coexDone)
 	require.NotEqual(t, -1, mpiStart)
 	assert.Less(t, coexDone, mpiStart, "coexistence must complete before the MPI operator installs")
+}
+
+func TestConnectedInstall_KubeflowAndMPI_Coexistence_KeepsJAXJob(t *testing.T) {
+	k8s := &harness.FakeK8sExecutor{
+		SeededObjects: map[client.ObjectKey]*unstructured.Unstructured{
+			{Name: "mpijobs.kubeflow.org"}: mpijobsCRD("v1"),
+		},
+		Existing: map[client.ObjectKey]bool{{Name: "jaxjobs.kubeflow.org"}: true},
+	}
+	runKubeflowInstall(t, k8s, func(c *installconfig.Config) {
+		c.Features = &installconfig.Features{
+			Kubeflow:    &installconfig.Dependency{Mode: "install"},
+			MPIOperator: &installconfig.Dependency{Mode: "install"},
+		}
+	})
+
+	patches := k8s.CallsByVerb("patch")
+	require.Len(t, patches, 1)
+	for _, scheme := range []string{"tfjob", "pytorchjob", "xgboostjob", "jaxjob"} {
+		assert.Contains(t, string(patches[0].PatchData), "--enable-scheme="+scheme)
+	}
+	assert.NotContains(t, string(patches[0].PatchData), "mpijob")
 }
 
 // TestDryRun_KubeflowAndMPI_CoexistenceSurfacesDestructiveDelete verifies that a

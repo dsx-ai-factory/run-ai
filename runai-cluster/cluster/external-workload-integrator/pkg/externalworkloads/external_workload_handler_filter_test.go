@@ -97,3 +97,26 @@ func TestEventHandlerFilterDoesNotMutateUnstructuredObject(t *testing.T) {
 		t.Fatalf("secondary filter saw GVK %s, expected %s", filterHandler.secondaryFilterGVK, gvk)
 	}
 }
+
+func TestGetFreshObjectWithoutHandler(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	configMap := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: "settings", Namespace: "team-a"},
+		Data:       map[string]string{"key": "value"},
+	}
+	handler := &ExternalWorkloadHandler{
+		cachedClient: fake.NewClientBuilder().WithScheme(scheme).WithObjects(configMap).Build(),
+	}
+	gvk := corev1.SchemeGroupVersion.WithKind("ConfigMap")
+	object, err := handler.GetFreshObject(context.Background(), client.ObjectKeyFromObject(configMap), gvk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := object.(*corev1.ConfigMap)
+	if !ok || got.Data["key"] != "value" || got.GroupVersionKind() != gvk {
+		t.Fatalf("expected fetched ConfigMap with GVK %s, got %#v", gvk, object)
+	}
+}

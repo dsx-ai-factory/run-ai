@@ -12,6 +12,33 @@ import (
 	"testing"
 )
 
+// DCGM exporter pod names differ between the standard operator install and
+// GPUCluster (DRA) mode; both must join to a node.
+func TestDcgmTotalMemoryMatchesExporterPodName(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		createdByName string
+	}{
+		{name: "standard exporter", createdByName: "nvidia-dcgm-exporter"},
+		{name: "DRA exporter", createdByName: "nvidia-dcgm-exporter-dra"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newTester(t).Test(TestCase{
+				Interval: "1m",
+				Inputs: []Input{
+					{Series: `DCGM_FI_DEV_FB_USED{instance="10.0.0.1:9400", UUID="gpu-1", gpu="0", modelName="A100"}`, Values: "1000x3"},
+					{Series: `DCGM_FI_DEV_FB_FREE{instance="10.0.0.1:9400", UUID="gpu-1", gpu="0", modelName="A100"}`, Values: "39000x3"},
+					{Series: `kube_pod_info{created_by_name="` + tc.createdByName + `", pod_ip="10.0.0.1", node="n1"}`, Values: "1x3"},
+					{Series: `runai_node_nodepool_excluded{node="n1", nodepool="default"}`, Values: "1x3"},
+				},
+				Tests: []Test{
+					{Expr: `sum(runai_dcgm_gpu_total_mebibytes{node="n1"})`, EvalTime: "2m", Samples: []Sample{{Value: 40000}}},
+				},
+			})
+		})
+	}
+}
+
 // --- Total GPUs ---
 
 func TestGpuCountPerNode(t *testing.T) {

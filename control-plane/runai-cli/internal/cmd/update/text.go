@@ -18,6 +18,13 @@ const (
 	BaseExampleMsg = `# Update a workload with a new image
 runai {{.CommandType}} update <workload-name> -p <project-name> -i ubuntu
 
+# Select a GPU model for a workload that requests GPUs
+# If the selected pools do not report the model, the update still succeeds with a warning.
+runai {{.CommandType}} update <workload-name> -p <project-name> --gpu-type <model>
+
+# Clear the GPU model selection
+runai {{.CommandType}} update <workload-name> -p <project-name> --gpu-type any
+
 # Update a workload with a new autoscaling configuration
 runai {{.CommandType}} update <workload-name> -p <project-name> --max-replicas=5 --min-replicas=3 --metric=concurrency --metric-threshold=10
 `

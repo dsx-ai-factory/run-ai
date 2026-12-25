@@ -38,10 +38,6 @@ type nameRow struct {
 	Name string
 }
 
-type sumRow struct {
-	Sum float64
-}
-
 // Slim row types omit GORM associations (slices/structs) that sqlmock cannot serialize.
 type departmentRow struct {
 	ID            int64

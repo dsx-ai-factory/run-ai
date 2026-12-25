@@ -68,9 +68,7 @@ allOf:
     labels:
       $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/InstancesRules.yaml
     loadAwareRouting:
-      allOf:
-      - $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
-      x-internal: true
+      $ref: ../../../../../infra/openapi/docs/schemas/workloads_spec/inferences/LoadAwareRoutingRules.yaml
     modelStore:
       nullable: true
       properties:

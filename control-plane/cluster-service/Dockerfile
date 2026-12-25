@@ -12,6 +12,7 @@ RUN mkdir -p /temp/tmp && \
 FROM scratch
 
 ARG TARGETARCH
+ARG BIN_DIR=bin
 ENV TARGETARCH=$TARGETARCH
 
 # Identity & Permissions
@@ -27,7 +28,7 @@ COPY --from=base /temp /
 
 WORKDIR /
 
-COPY bin/cluster-service-$TARGETARCH cluster-service
+COPY ${BIN_DIR}/cluster-service-$TARGETARCH cluster-service
 COPY NOTICE .
 
 USER 65532:65532

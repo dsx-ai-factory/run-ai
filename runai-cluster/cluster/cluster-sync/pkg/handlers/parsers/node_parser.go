@@ -9,12 +9,12 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
 
 	"go.uber.org/zap"
@@ -71,11 +71,6 @@ const (
 )
 
 var (
-	nvidiaComponentNameToConditionType = map[string]string{
-		"container-toolkit": MissingNvidiaContainerToolkit,
-		"dcgm-exporter":     MissingNvidiaDcgmExporter,
-	}
-
 	// https://github.com/RadeonOpenCompute/k8s-device-plugin/tree/master/cmd/k8s-node-labeller#deployment
 	amdGpuFamilies = map[string]string{
 		"SI": "Southern Islands",
@@ -107,10 +102,10 @@ var (
 )
 
 type NodeParser struct {
-	cachedReader client.Reader
+	cachedReader      client.Reader
+	nodeGpuInfoReader NodeGpuInfoReader
 
-	nodeLabelNvidiaContainerToolkit string
-	nodeLabelNvidiaDcgmExporter     string
+	nvidiaComponents *NodeNvidiaComponentsReader
 
 	gpuFractioningSupport gpuFractioningSupportState
 }
@@ -136,14 +131,14 @@ func (state *gpuFractioningSupportState) set(supported bool) bool {
 	return changed
 }
 
-func NewNodeParser(cachedReader client.Reader) *NodeParser {
+func NewNodeParser(cachedReader client.Reader, kubeClient kubernetes.Interface) *NodeParser {
 	// Defaults to unsupported: nothing has confirmed fractions work yet, and assuming they do
 	// would flash the cluster-wide reason onto every node. The ConfigMap informer seeds the real
 	// verdict before the first full sync, which is what establishes the reported state.
 	nodeParser := &NodeParser{
-		cachedReader:                    cachedReader,
-		nodeLabelNvidiaContainerToolkit: config.Config().NodeLabelNvidiaContainerToolkit,
-		nodeLabelNvidiaDcgmExporter:     config.Config().NodeLabelNvidiaDcgmExporter,
+		nodeGpuInfoReader: NewNodeGpuInfoReader(cachedReader, kubeClient),
+		cachedReader:      cachedReader,
+		nvidiaComponents:  NewNodeNvidiaComponentsReader(config.Config()),
 	}
 	return nodeParser
 }
@@ -217,7 +212,7 @@ func (nodeParser *NodeParser) ParseNodeToServerScheme(node *corev1.Node) swagger
 		nodeInfo.Numa.Set(&numaInfo)
 	}
 
-	gpuInfo := getGpuInfo(node.Labels, node.Name)
+	gpuInfo := nodeParser.nodeGpuInfoReader.GpuInfo(node)
 	if gpuInfo != nil {
 		nodeInfo.GpuInfo = *swagger.NewNullableGpuInfo(gpuInfo)
 	}
@@ -339,11 +334,11 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 
 	result := []swagger.NodeStatusConditionDetails{}
 	for nvidiaComponentName, conditionType := range nvidiaComponentNameToConditionType {
-		if nodeParser.isNodeLabeledWithNvidiaComponent(node, nvidiaComponentName) {
+		if nodeParser.nvidiaComponents.IsDeployed(node, nvidiaComponentName) {
 			continue
 		}
 
-		foundOnNode, err := nodeParser.isNvidiaComponentPodRunningOnNode(node.Name, nvidiaComponentName)
+		foundOnNode, err := nodeParser.isNvidiaComponentPodRunningOnNode(node, nvidiaComponentName)
 		if err != nil {
 			result = append(result, swagger.NodeStatusConditionDetails{
 				Type:    conditionType,
@@ -357,7 +352,7 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 			result = append(result, swagger.NodeStatusConditionDetails{
 				Type:    conditionType,
 				Reason:  conditionType,
-				Message: utils.Ref(fmt.Sprintf("nvidia-%s pod is missing from node", nvidiaComponentName)),
+				Message: utils.Ref(fmt.Sprintf("%s pod is missing from node", nodeParser.nvidiaComponents.PodName(node, nvidiaComponentName))),
 			})
 		}
 	}
@@ -365,43 +360,12 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 	return result
 }
 
-func (nodeParser *NodeParser) isNodeLabeledWithNvidiaComponent(node *corev1.Node, nvidiaComponentName string) bool {
-	dgxKey := fmt.Sprintf("nvidia.com/gpu.deploy.%s", nvidiaComponentName)
-	dgxValue := "true"
-
-	var labelKeyFromConfig string
-	switch nvidiaComponentName {
-	case "container-toolkit":
-		labelKeyFromConfig = nodeParser.nodeLabelNvidiaContainerToolkit
-	case "dcgm-exporter":
-		labelKeyFromConfig = nodeParser.nodeLabelNvidiaDcgmExporter
-	}
-
-	if labelKeyFromConfig == dgxKey {
-		labelKeyFromConfig = ""
-	}
-
-	for key, value := range node.Labels {
-		if value != dgxValue {
-			continue
-		}
-		if key == dgxKey {
-			return true
-		}
-		if labelKeyFromConfig != "" && key == labelKeyFromConfig {
-			return true
-		}
-	}
-
-	return false
-}
-
-func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(nodeName, nvidiaComponentName string) (bool, error) {
-	nvidiaComponentLabelOptions := getLabelSelectorsForNvidiaComponent(nvidiaComponentName)
-	podsByNodeNameFieldSelector := fields.OneTermEqualSelector(constants.NonRunaiPodByNodeNameIndexer, nodeName)
-
-	for _, nvidiaComponentLabelOption := range nvidiaComponentLabelOptions {
-		pods, err := nodeParser.listPodsWithFieldSelectorAndLabelOption(podsByNodeNameFieldSelector, nvidiaComponentLabelOption)
+func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(
+	node *corev1.Node, nvidiaComponentName string,
+) (bool, error) {
+	podsByNodeNameFieldSelector := fields.OneTermEqualSelector(constants.NonRunaiPodByNodeNameIndexer, node.Name)
+	for _, selector := range nodeParser.nvidiaComponents.PodSelectors(node, nvidiaComponentName) {
+		pods, err := nodeParser.listPodsWithFieldSelectorAndLabelOption(podsByNodeNameFieldSelector, selector)
 		if err != nil {
 			return false, err
 		}
@@ -411,7 +375,7 @@ func (nodeParser *NodeParser) isNvidiaComponentPodRunningOnNode(nodeName, nvidia
 		}
 	}
 
-	zap.S().Warnf("Couldn't find nvidia-%s pod running on node %s", nvidiaComponentName, nodeName)
+	zap.S().Warnf("Couldn't find %s pod running on node %s", nodeParser.nvidiaComponents.PodName(node, nvidiaComponentName), node.Name)
 	return false, nil
 }
 
@@ -427,6 +391,11 @@ func (nodeParser *NodeParser) listPodsWithFieldSelectorAndLabelOption(
 		return []corev1.Pod{}, err
 	}
 	return pods.Items, nil
+}
+
+func shouldNodeHaveNvidiaComponents(nodeLabels map[string]string) bool {
+	val, found := nodeLabels[config.Config().NvidiaGPULabel]
+	return found && val == "true"
 }
 
 func getReadinessPhase(conditions []swagger.NodeStatusConditionDetails) string {
@@ -555,29 +524,6 @@ func findNodeCondition(node *corev1.Node, conditionType corev1.NodeConditionType
 	return nil
 }
 
-func shouldNodeHaveNvidiaComponents(nodeLabels map[string]string) bool {
-	val, found := nodeLabels[config.Config().NvidiaGPULabel]
-	return found && val == "true"
-}
-
-func getLabelSelectorsForNvidiaComponent(nvidiaComponentName string) []client.ListOption {
-	// different gpu-operator versions have different labels on the components
-	appKeys := []string{"app", "app.kubernetes.io/name"}
-	appValues := []string{
-		fmt.Sprintf("nvidia-%s", nvidiaComponentName), fmt.Sprintf("nvidia-%s-daemonset", nvidiaComponentName),
-		fmt.Sprintf("%s-daemonset", nvidiaComponentName), nvidiaComponentName,
-	}
-
-	result := []client.ListOption{}
-	for _, appValue := range appValues {
-		for _, appKey := range appKeys {
-			result = append(result, client.MatchingLabels{appKey: appValue})
-		}
-	}
-
-	return result
-}
-
 func parseTaints(taints []corev1.Taint) []swagger.NodeTaint {
 	result := []swagger.NodeTaint{}
 	for _, taint := range taints {
@@ -588,111 +534,4 @@ func parseTaints(taints []corev1.Taint) []swagger.NodeTaint {
 		})
 	}
 	return result
-}
-
-func getGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	nvidiaGpuInfo := getNvidiaGpuInfo(nodeLabels, nodeName)
-	if nvidiaGpuInfo != nil {
-		return nvidiaGpuInfo
-	}
-
-	amdGpuInfo := getAmdGpuInfo(nodeLabels, nodeName)
-	if amdGpuInfo != nil {
-		return amdGpuInfo
-	}
-
-	return nil
-}
-
-func getNvidiaGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	nvidiaGpuType, found := nodeLabels[NvidiaGpuTypeLabelKey]
-	if !found {
-		return nil
-	}
-
-	result := &swagger.GpuInfo{
-		GpuType:        nvidiaGpuType,
-		GpuMemoryBytes: getNvidiaGpuMemoryBytes(nodeLabels, nodeName),
-	}
-
-	nvidiaGpuCountStr, countFound := nodeLabels[NvidiaGpuCountLabelKey]
-	if !countFound {
-		zap.S().Warnf("Found nvidia gpu type <%s> on node <%s>, but can't find gpu count",
-			nvidiaGpuType, nodeName)
-		return result
-	}
-
-	nvidiaGpuCount, err := strconv.Atoi(nvidiaGpuCountStr)
-	if err != nil {
-		zap.S().Errorf("Failed to parse nvidia gpu count label value: <%s> for node <%s>, error: %s",
-			nvidiaGpuCountStr, nodeName, err.Error())
-		return result
-	}
-
-	result.GpuCount = int32(nvidiaGpuCount)
-	return result
-}
-
-// Returns nil when the label is missing or unusable, so a node still reports its GPU type
-// and count when only the memory is unknown.
-func getNvidiaGpuMemoryBytes(nodeLabels map[string]string, nodeName string) *int64 {
-	gpuMemoryStr, found := nodeLabels[NvidiaGpuMemoryLabelKey]
-	if !found {
-		return nil
-	}
-
-	gpuMemory, err := strconv.Atoi(gpuMemoryStr)
-	if err != nil {
-		zap.S().Errorf("Failed to parse nvidia gpu memory label value: <%s> for node <%s>, error: %s",
-			gpuMemoryStr, nodeName, err.Error())
-		return nil
-	}
-
-	if gpuMemory <= 0 {
-		zap.S().Warnf("Found non-positive nvidia gpu memory <%d> on node <%s>", gpuMemory, nodeName)
-		return nil
-	}
-
-	if gpuMemory > maxPlausibleGpuMemoryMib {
-		return ptr.To(int64(gpuMemory))
-	}
-
-	return ptr.To(int64(gpuMemory) * bytesInMib)
-}
-
-func getAmdGpuInfo(nodeLabels map[string]string, nodeName string) *swagger.GpuInfo {
-	for key, value := range nodeLabels {
-		if !strings.HasPrefix(key, AmdGpuTypeLabelPrefix) {
-			continue
-		}
-
-		parts := strings.Split(key, AmdGpuTypeLabelPrefix)
-		if len(parts) != 2 {
-			zap.S().Errorf("Failed to parse amd gpu family label key: <%s> for node <%s>",
-				key, nodeName)
-			return nil
-		}
-		amdGpuFamilyAcronym := parts[1]
-
-		amdGpuFamily, familyFound := amdGpuFamilies[amdGpuFamilyAcronym]
-		if !familyFound {
-			amdGpuFamily = amdGpuFamilyAcronym
-		}
-
-		result := &swagger.GpuInfo{
-			GpuType: amdGpuFamily,
-		}
-
-		amdGpuCount, err := strconv.Atoi(value)
-		if err != nil {
-			zap.S().Errorf("Failed to parse amd gpu count label value: <%s> for node <%s>, error: %s",
-				value, nodeName, err.Error())
-			return result
-		}
-
-		result.GpuCount = int32(amdGpuCount)
-		return result
-	}
-
-	return nil
 }

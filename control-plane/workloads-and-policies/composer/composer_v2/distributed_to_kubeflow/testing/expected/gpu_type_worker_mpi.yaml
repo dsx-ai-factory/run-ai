@@ -1,0 +1,131 @@
+DistributedTarget:
+  Config: {}
+  Framework: MPI
+  JaxJob: null
+  MasterSpec: null
+  MpiJob:
+    apiVersion: kubeflow.org/v2beta1
+    kind: MPIJob
+    metadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        app: mpijob
+        createdBy: MPIJob
+        project: test
+        release: gpu_type_worker
+        run.ai/control-plane-managed: "true"
+        run.ai/converted-from-native: "true"
+        workloadKind: Distributed
+        workloadName: gpu_type_worker
+      name: gpu_type_worker
+      namespace: runai-test
+    spec:
+      mpiReplicaSpecs:
+        Launcher:
+          replicas: 1
+          template:
+            metadata:
+              annotations:
+                user: tester
+              labels:
+                app: mpijob
+                createdBy: MPIJob
+                project: test
+                release: gpu_type_worker
+                workloadKind: Distributed
+                workloadName: gpu_type_worker
+            spec:
+              containers:
+              - env:
+                - name: RUNAI_PROJECT
+                  value: test
+                - name: RUNAI_JOB_NAME
+                  value: gpu_type_worker
+                - name: RUNAI_MPI_NUM_WORKERS
+                  value: "2"
+                image: ubuntu
+                name: mpi
+                resources: {}
+                securityContext:
+                  seccompProfile:
+                    type: RuntimeDefault
+              priorityClassName: low
+              schedulerName: runai-scheduler
+        Worker:
+          replicas: 2
+          template:
+            metadata:
+              annotations:
+                user: tester
+              labels:
+                app: mpijob
+                createdBy: MPIJob
+                project: test
+                release: gpu_type_worker
+                workloadKind: Distributed
+                workloadName: gpu_type_worker
+            spec:
+              affinity:
+                nodeAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    nodeSelectorTerms:
+                    - matchExpressions:
+                      - key: nvidia.com/gpu.product
+                        operator: In
+                        values:
+                        - H100
+              containers:
+              - env:
+                - name: RUNAI_PROJECT
+                  value: test
+                - name: RUNAI_JOB_NAME
+                  value: gpu_type_worker
+                - name: RUNAI_MPI_NUM_WORKERS
+                  value: "2"
+                image: ubuntu
+                name: mpi
+                resources:
+                  limits:
+                    nvidia.com/gpu: "2"
+                  requests:
+                    nvidia.com/gpu: "2"
+                securityContext:
+                  seccompProfile:
+                    type: RuntimeDefault
+              priorityClassName: low
+              schedulerName: runai-scheduler
+      runPolicy:
+        backoffLimit: 12
+        cleanPodPolicy: Running
+      slotsPerWorker: 2
+    status: {}
+  ObjectMeta: null
+  PyTorchJob: null
+  RunPolicy: null
+  TFJob: null
+  TypeMeta: null
+  WorkerSpec: null
+  XgboostJob: null
+Notification:
+  clusterId: cluster-123-456
+  createdAt: "0001-01-01T00:00:00Z"
+  departmentId: department-456-123
+  distributedFramework: MPIJob
+  environments:
+  - connections: []
+    id: ""
+    name: ""
+    replicaType: null
+  fullySaasWorkload: true
+  group: run.ai
+  id: 'id-gpu_type_worker/, Framework: MPI'
+  images:
+  - ubuntu
+  name: 'gpu_type_worker/, Framework: MPI'
+  projectId: project-654-321
+  requestedPods:
+    number: 3
+  submittedBy: tester
+  type: Distributed
+  version: v2alpha1

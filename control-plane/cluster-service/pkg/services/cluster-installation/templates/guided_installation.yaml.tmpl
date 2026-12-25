@@ -1,0 +1,27 @@
+cat > cluster.yaml <<'EOF'
+install:
+  mode: runai_cluster_only
+  connectivity: connected
+
+externalConnection:
+  type: ingress
+  ingress:
+    className: {{.IngressClass}}
+
+cluster:
+  enabled: true
+  name: {{.Name}}
+  version: {{.Version}}
+  domain: {{.Domain}}
+  controlPlaneUrl: {{.ControlPlaneUrl}}
+  uid: {{.Uuid}}
+  bootstrapToken: {{.BootstrapToken}}{{if .FipsMode}}
+  customHelmValues:
+    global:
+      fipsMode: {{.FipsMode}}{{end}}
+
+prerequisites:
+  gpuOperator:
+    mode: install
+EOF
+./runai-installer install --config cluster.yaml --yes

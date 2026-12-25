@@ -18,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotrestore"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
@@ -70,6 +71,9 @@ type captureInput struct {
 	agentNodeSelector map[string]string
 	serviceSelectors  []map[string]string
 	timeoutSeconds    *int64
+	profile           string
+	// annotations are the workload's, which its profile reads its settings from.
+	annotations map[string]string
 }
 
 // HandleAdditionalResources deletes the workload's snapshots that are no longer
@@ -150,6 +154,9 @@ func (p *Plugin) capture(ctx context.Context, c client.Client, runner *dromosv1a
 	if in.timeoutSeconds, err = captureTimeout(workload); err != nil {
 		return err
 	}
+	// checkEligibility already verified that the profile is supported.
+	in.profile = workload.GetAnnotations()[profiles.Annotation]
+	in.annotations = snapshotAnnotations(workload)
 	if in.serviceSelectors, err = serviceSelectors(ctx, c, runner.Namespace); err != nil {
 		return err
 	}
@@ -511,7 +518,7 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 		commonconstants.WorkloadRunnerNameLabel: runner.Name,
 		commonconstants.WorkloadRunnerUidLabel:  string(runner.UID),
 	}
-	return &snapshotv1alpha1.SnapshotJob{
+	snapshotJob := snapshotv1alpha1.SnapshotJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            snapshotkey.SnapshotName(in.key, runner.Name),
 			Namespace:       replica.Namespace,
@@ -526,11 +533,30 @@ func buildSnapshotJob(runner *dromosv1alpha1.WorkloadRunner, replica *corev1.Pod
 			ActiveDeadlineSeconds: in.timeoutSeconds,
 			PodSnapshotTemplate: snapshotv1alpha1.PodSnapshotTemplate{
 				// Copied to the PodSnapshot, so it is tied to its runner and key too.
-				Metadata:         &snapshotv1alpha1.PodSnapshotTemplateMetadata{Labels: maps.Clone(identity)},
+				Metadata: &snapshotv1alpha1.PodSnapshotTemplateMetadata{
+					Labels:      maps.Clone(identity),
+					Annotations: map[string]string{},
+				},
 				TargetContainers: []string{target},
 			},
 		},
-	}, nil
+	}
+	if err = enrichCaptureByProfile(&snapshotJob, in); err != nil {
+		return nil, err
+	}
+	return &snapshotJob, nil
+}
+
+// enrichCaptureByProfile adds what the workload's profile needs to its capture.
+func enrichCaptureByProfile(sj *snapshotv1alpha1.SnapshotJob, in captureInput) error {
+	named, known := profiles.Lookup(in.profile)
+	if !known {
+		return nil
+	}
+	// Copied to the PodSnapshot so the restore webhook can select the profile
+	// that captured it.
+	sj.Spec.PodSnapshotTemplate.Metadata.Annotations[profiles.Annotation] = in.profile
+	return named.EnrichCapture(sj, in.annotations)
 }
 
 // captureSpec is the replica's pod spec as its capture pod runs it.

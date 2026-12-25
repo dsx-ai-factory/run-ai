@@ -1,0 +1,15 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    createHomeDir: true
+    storageRef:
+    - name: data
+      type: s3
+      output:
+        mountPath: /home/runai-home
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data

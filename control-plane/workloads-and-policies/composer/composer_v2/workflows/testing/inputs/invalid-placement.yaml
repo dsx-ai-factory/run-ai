@@ -1,0 +1,14 @@
+groups:
+- name: train
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: echo
+    placementRef: h100
+placement:
+- name: h100
+  nodeAffinityRequired:
+    nodeSelectorTerms:
+    - matchExpressions:
+      - key: nvidia.com/gpu.product
+        operator: In

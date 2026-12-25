@@ -1,0 +1,37 @@
+type: object
+required: [clusterId, projectId, departmentId, workloadType, name, createdAt, createdBy, updatedAt, updatedBy, rawManifest, effectiveManifest]
+properties:
+  clusterId:
+    type: string
+    format: uuid
+  projectId:
+    type: string
+  departmentId:
+    type: string
+  workloadType:
+    type: string
+    description: Kubernetes kind from the outgoing queue record.
+  name:
+    type: string
+  createdAt:
+    type: string
+    format: date-time
+  createdBy:
+    type: string
+  updatedAt:
+    type: string
+    format: date-time
+  updatedBy:
+    type: string
+  rawManifest:
+    type: string
+    format: json
+    description: Outgoing raw manifest encoded as a JSON object, preserving Kubernetes integer values.
+  effectiveManifest:
+    type: string
+    format: json
+    description: Outgoing effective manifest encoded as a JSON object.
+  configuration:
+    type: string
+    format: json
+    description: Outgoing plugin settings encoded as a JSON object, when present.

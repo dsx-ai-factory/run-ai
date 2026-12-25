@@ -50,8 +50,8 @@ type SupersetRules struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *BooleanRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//LoadAwareRouting *LoadAwareRoutingRules `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRoutingRules `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -92,6 +92,11 @@ type SupersetRules struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *IntegerRules `json:"replicas,omitempty"`
 	Replicas *IntegerRules `json:"replicas,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Accelerator *ArbitraryRules `json:"accelerator,omitempty"`
+	Accelerator *ArbitraryRules `json:"accelerator,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -152,6 +157,11 @@ type SupersetRules struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ExposedUrls *ExposedUrlsRules `json:"exposedUrls,omitempty"`
 	ExposedUrls *ExposedUrlsRules `json:"exposedUrls,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GpuType *StringRules `json:"gpuType,omitempty"`
+	GpuType *StringRules `json:"gpuType,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -308,7 +318,7 @@ func AssertSupersetRulesRequired(obj SupersetRules) error {
 		}
 	}
 	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesRequired(*obj.LoadAwareRouting); err != nil {
+		if err := AssertLoadAwareRoutingRulesRequired(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -349,6 +359,11 @@ func AssertSupersetRulesRequired(obj SupersetRules) error {
 	}
 	if obj.Replicas != nil {
 		if err := AssertIntegerRulesRequired(*obj.Replicas); err != nil {
+			return err
+		}
+	}
+	if obj.Accelerator != nil {
+		if err := AssertArbitraryRulesRequired(*obj.Accelerator); err != nil {
 			return err
 		}
 	}
@@ -409,6 +424,11 @@ func AssertSupersetRulesRequired(obj SupersetRules) error {
 	}
 	if obj.ExposedUrls != nil {
 		if err := AssertExposedUrlsRulesRequired(*obj.ExposedUrls); err != nil {
+			return err
+		}
+	}
+	if obj.GpuType != nil {
+		if err := AssertStringRulesRequired(*obj.GpuType); err != nil {
 			return err
 		}
 	}
@@ -598,7 +618,7 @@ func AssertSupersetRulesConstraints(obj SupersetRules) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.LoadAwareRouting != nil {
-		if err := AssertBooleanRulesConstraints(*obj.LoadAwareRouting); err != nil {
+		if err := AssertLoadAwareRoutingRulesConstraints(*obj.LoadAwareRouting); err != nil {
 			return err
 		}
 	}
@@ -679,6 +699,16 @@ func AssertSupersetRulesConstraints(obj SupersetRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Replicas != nil {
 		if err := AssertIntegerRulesConstraints(*obj.Replicas); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.Accelerator != nil {
+		if err := AssertArbitraryRulesConstraints(*obj.Accelerator); err != nil {
 			return err
 		}
 	}
@@ -799,6 +829,16 @@ func AssertSupersetRulesConstraints(obj SupersetRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.ExposedUrls != nil {
 		if err := AssertExposedUrlsRulesConstraints(*obj.ExposedUrls); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.GpuType != nil {
+		if err := AssertStringRulesConstraints(*obj.GpuType); err != nil {
 			return err
 		}
 	}

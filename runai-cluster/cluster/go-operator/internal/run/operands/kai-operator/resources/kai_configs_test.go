@@ -7,6 +7,7 @@ package resources
 
 import (
 	"context"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -181,6 +182,33 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		Expect(image.PullPolicy).To(BeNil())
 	})
 
+	It("carries a digest on the tag, since KAI's image has no digest field", func() {
+		digest := "sha256:" + strings.Repeat("b", 64)
+		runaiConfig := defaultRunaiConfig()
+		runaiConfig.Spec.RunAIScheduler.Image = &runaicommon.Image{
+			Tag: ptr.To("custom-tag"), Digest: ptr.To(digest),
+		}
+		runaiConfig.SetDefaultsWhereNeeded()
+
+		image := buildKAIConfig(runaiConfig).Spec.Scheduler.Service.Image
+		Expect(image).NotTo(BeNil())
+		Expect(image.Tag).To(Equal(ptr.To("custom-tag@" + digest)))
+	})
+
+	// KAI renders repository/name:tag, so a digest alone must not become
+	// repository/name:@sha256:..., which is not a valid reference.
+	It("gives a digest-only image a valid tag", func() {
+		digest := "sha256:" + strings.Repeat("d", 64)
+		runaiConfig := defaultRunaiConfig()
+		runaiConfig.Spec.RunAIScheduler.Image = &runaicommon.Image{Digest: ptr.To(digest)}
+		runaiConfig.SetDefaultsWhereNeeded()
+
+		image := buildKAIConfig(runaiConfig).Spec.Scheduler.Service.Image
+		Expect(image).NotTo(BeNil())
+		Expect(image.Tag).To(Equal(ptr.To(runaicommon.DigestOnlyTag + "@" + digest)))
+		Expect(*image.Tag).NotTo(HavePrefix("@"))
+	})
+
 	It("preserves an explicit image even when it matches the former stock tuple", func() {
 		runaiConfig := defaultRunaiConfig()
 		runaiConfig.Spec.Internal.Global.ImageRegistry = "runai.example.com/stock"
@@ -243,7 +271,7 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		Expect(kaiConfig.Spec.Global.QueueLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiQueueLabel)))
 	})
 
-	It("always selects the CUDA-native fractions mode", func() {
+	It("selects the CUDA-native fractions mode on a cluster that can do fractions", func() {
 		kaiConfig := buildKAIConfig(defaultRunaiConfig())
 		Expect(kaiConfig.Spec.Global.GpuSharingMode).To(Equal(ptr.To(kaicommon.GpuSharingModeNvFractions)))
 	})
@@ -287,7 +315,7 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 
 		adm := kaiConfig.Spec.Admission
 		Expect(adm.ServiceName).To(Equal(ptr.To("engine-admission")))
-		Expect(adm.GPUSharing).To(Equal(ptr.To(true)))
+		Expect(adm.GPUSharing).To(BeNil())
 		Expect(adm.QueueLabelSelector).To(Equal(ptr.To(true)))
 		Expect(adm.ValidatingWebhookConfigurationName).To(Equal(ptr.To("validating-engine-admission")))
 		Expect(adm.MutatingWebhookConfigurationName).To(Equal(ptr.To("mutating-engine-admission")))
@@ -375,10 +403,10 @@ var _ = Describe("KAIConfigStatus", func() {
 	})
 })
 
+// buildKAIConfig renders kai-config on a ClusterPolicy cluster: the fractioning API is installed and
+// there is no GPUCluster.
 func buildKAIConfig(runaiConfig *runaiv1.RunaiConfig) *kaiv1.Config {
-	Expect(kaiv1.AddToScheme(scheme.Scheme)).To(Succeed())
-	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).Build()
-	resource, err := KAIConfigForRunaiConfig(context.TODO(), k8sClient, runaiConfig)
-	Expect(err).NotTo(HaveOccurred())
-	return resource.(*kaiv1.Config)
+	return buildKAIConfigWith(
+		gpuSharingTestClient(gpuAPIs{gpuClusterAPI: true, fractioningAPI: true, fractioningConfig: true}),
+		runaiConfig)
 }

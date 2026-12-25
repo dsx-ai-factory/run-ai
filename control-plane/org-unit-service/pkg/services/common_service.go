@@ -313,7 +313,7 @@ func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePool
 	}
 
 	gpuDeserved := ptr.Deref(nodePoolResources.Gpu.Deserved, 0)
-	if !quotaFlag && gpuDeserved > 0 {
+	if !quotaFlag && gpuDeserved != 0 {
 		return nil, fmt.Errorf("quota is not enabled on nodepool id <%s>. GPU deserved should be 0 or omitted", nodepoolId)
 	}
 	if !quotaFlag && hasCpuOrMemoryLimit(nodePoolResources) {
@@ -354,6 +354,8 @@ func validateNodePoolResources(nodePoolResources api.ResourcesNullable, nodePool
 	} else if (nodePoolResources.Cpu != nil && nodePoolResources.Cpu.Deserved != nil && *nodePoolResources.Cpu.Deserved != -1) ||
 		(nodePoolResources.Memory != nil && nodePoolResources.Memory.Deserved != nil && *nodePoolResources.Memory.Deserved != -1) {
 		return nil, errors.New("CPU memory feature is off and cpu/memory deserved resources is assigned")
+	} else if hasCpuOrMemoryLimit(nodePoolResources) {
+		return nil, fmt.Errorf("CPU quota is not enabled on nodepool id <%s>. CPU and memory limits should be -1, null or omitted", nodepoolId)
 	}
 
 	return deservedLimitPairs, nil

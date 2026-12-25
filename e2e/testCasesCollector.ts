@@ -6,7 +6,7 @@
 import fs from 'fs';
 import { logger } from './src/modules/helpers';
 import path from 'path';
-import glob from 'glob';
+import { globSync } from 'glob';
 
 interface TestCase {
     title: string;
@@ -21,7 +21,7 @@ class TestCaseCollector {
     collectTestCases(): void {
         // Find all test files
         const currentDir = process.cwd();
-        const testFiles = glob.sync('src/**/*.test.ts', { cwd: currentDir });
+        const testFiles = globSync('src/**/*.test.ts', { cwd: currentDir });
 
         logger.info(`Found ${testFiles.length} test files`);
 

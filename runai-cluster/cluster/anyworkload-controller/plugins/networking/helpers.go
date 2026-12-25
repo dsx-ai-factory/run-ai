@@ -26,7 +26,7 @@ func firstService(endpoint *endpoints.Endpoint) *endpoints.Service {
 }
 
 const (
-	AuthProxySuffix     = "-auth-proxy"
+	AuthProxySuffix     = endpoints.AuthProxySuffix
 	LabelApp            = "app"
 	LabelWorkloadRunner = "run.ai/workload-runner"
 )

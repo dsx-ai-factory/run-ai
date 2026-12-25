@@ -24,8 +24,9 @@ var _ MappedNullable = &WorkloadV2GetResponse{}
 
 // WorkloadV2GetResponse struct for WorkloadV2GetResponse
 type WorkloadV2GetResponse struct {
-	Workload WorkloadV2          `json:"workload"`
-	SyncInfo *WorkloadV2SyncInfo `json:"syncInfo,omitempty"`
+	Workload   WorkloadV2                 `json:"workload"`
+	SyncInfo   *WorkloadV2SyncInfo        `json:"syncInfo,omitempty"`
+	UpdateInfo NullableWorkloadUpdateInfo `json:"updateInfo,omitempty"`
 }
 
 type _WorkloadV2GetResponse WorkloadV2GetResponse
@@ -104,6 +105,49 @@ func (o *WorkloadV2GetResponse) SetSyncInfo(v WorkloadV2SyncInfo) {
 	o.SyncInfo = &v
 }
 
+// GetUpdateInfo returns the UpdateInfo field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkloadV2GetResponse) GetUpdateInfo() WorkloadUpdateInfo {
+	if o == nil || IsNil(o.UpdateInfo.Get()) {
+		var ret WorkloadUpdateInfo
+		return ret
+	}
+	return *o.UpdateInfo.Get()
+}
+
+// GetUpdateInfoOk returns a tuple with the UpdateInfo field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkloadV2GetResponse) GetUpdateInfoOk() (*WorkloadUpdateInfo, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.UpdateInfo.Get(), o.UpdateInfo.IsSet()
+}
+
+// HasUpdateInfo returns a boolean if a field has been set.
+func (o *WorkloadV2GetResponse) HasUpdateInfo() bool {
+	if o != nil && o.UpdateInfo.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetUpdateInfo gets a reference to the given NullableWorkloadUpdateInfo and assigns it to the UpdateInfo field.
+func (o *WorkloadV2GetResponse) SetUpdateInfo(v WorkloadUpdateInfo) {
+	o.UpdateInfo.Set(&v)
+}
+
+// SetUpdateInfoNil sets the value for UpdateInfo to be an explicit nil
+func (o *WorkloadV2GetResponse) SetUpdateInfoNil() {
+	o.UpdateInfo.Set(nil)
+}
+
+// UnsetUpdateInfo ensures that no value is present for UpdateInfo, not even an explicit nil
+func (o *WorkloadV2GetResponse) UnsetUpdateInfo() {
+	o.UpdateInfo.Unset()
+}
+
 func (o WorkloadV2GetResponse) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -117,6 +161,9 @@ func (o WorkloadV2GetResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize["workload"] = o.Workload
 	if !IsNil(o.SyncInfo) {
 		toSerialize["syncInfo"] = o.SyncInfo
+	}
+	if o.UpdateInfo.IsSet() {
+		toSerialize["updateInfo"] = o.UpdateInfo.Get()
 	}
 	return toSerialize, nil
 }

@@ -13,6 +13,7 @@ export const OVERVIEW_FILTERS = "overview-filters";
 export const QUOTA_MANAGEMENT_FILTERS = "quota-management-filters";
 export const OVERVIEW_DATE_FILTERS = "overview-date-filters";
 export const CLUSTER_ID_FILTER = "cluster-id-filter-v2";
+export const CLUSTER_INSTALLATION_TYPES = "cluster-installation-types";
 export const PROJECT_CREATION_WARNING_DIALOG_DONT_SHOW = "project-creation-warning-dialog-dont-show";
 export const DEPARTMENT_CREATION_WARNING_DIALOG_DONT_SHOW = "department-creation-warning-dialog-dont-show";
 export const OAUTH_STATE = "oauth-state";

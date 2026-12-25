@@ -17,19 +17,20 @@ import (
 // always supported and no longer appear here. See checker.clusterVersionToCapabilityMap.
 func SetClusterDependentOptions(ctx context.Context, options *composer.FieldsComposerOptions, validator *checker.ClusterCapabilitiesChecker) error {
 	capabilitiesToOption := map[int]*bool{
-		checker.MinVersionOfFlexiblePriorityClasses:     &options.FlexiblePriorityClassesSupported,
-		checker.MinVersionOfPreemptibility:              &options.PreemptibilitySupported,
-		checker.MinVersionOfLauncherCreationPolicy:      &options.LauncherCreationPolicySupported,
-		checker.MinVersionOfGitSyncWithSSHKey:           &options.GitSyncWithSshKeySupported,
-		checker.MinVersionOfDefaultModeSupported:        &options.VolumeDefaultModeSupported,
-		checker.MinVersionOfEmptyDirAsVolume:            &options.EmptyDirAsVolumeSupported,
-		checker.MinVersionOfNodeAffinity:                &options.NodeAffinitySupported,
-		checker.MinVersionWorkloadV2NetworkingEndpoints: &options.WorkloadV2NetworkingSupported,
-		checker.MinVersionWorkloadV2ServiceSpecLabels:   &options.WorkloadV2ServiceSpecLabelsSupported,
-		checker.MinVersionGpuMemoryLimitAnnotations:     &options.GpuMemoryLimitAnnotationsSupported,
-		checker.MinVersionGpuMemoryRequestAnnotations:   &options.GpuMemoryRequestAnnotationsSupported,
-		checker.MinVersionGpuComputeMode:                &options.GpuComputeModeSupported,
-		checker.MinVersionOAuth2ProxyTemplates:          &options.OAuth2ProxyTemplatesSupported,
+		checker.MinVersionOfFlexiblePriorityClasses:               &options.FlexiblePriorityClassesSupported,
+		checker.MinVersionOfPreemptibility:                        &options.PreemptibilitySupported,
+		checker.MinVersionOfLauncherCreationPolicy:                &options.LauncherCreationPolicySupported,
+		checker.MinVersionOfGitSyncWithSSHKey:                     &options.GitSyncWithSshKeySupported,
+		checker.MinVersionOfDefaultModeSupported:                  &options.VolumeDefaultModeSupported,
+		checker.MinVersionOfEmptyDirAsVolume:                      &options.EmptyDirAsVolumeSupported,
+		checker.MinVersionOfNodeAffinity:                          &options.NodeAffinitySupported,
+		checker.MinVersionWorkloadV2NetworkingEndpoints:           &options.WorkloadV2NetworkingSupported,
+		checker.MinVersionWorkloadV2ServiceSpecLabels:             &options.WorkloadV2ServiceSpecLabelsSupported,
+		checker.MinVersionGpuMemoryLimitAnnotations:               &options.GpuMemoryLimitAnnotationsSupported,
+		checker.MinVersionGpuMemoryRequestAnnotations:             &options.GpuMemoryRequestAnnotationsSupported,
+		checker.MinVersionGpuComputeMode:                          &options.GpuComputeModeSupported,
+		checker.MinVersionOAuth2ProxyTemplates:                    &options.OAuth2ProxyTemplatesSupported,
+		checker.MinVersionDistributedInferenceStandaloneAuthProxy: &options.DistributedInferenceStandaloneAuthProxySupported,
 	}
 
 	for capability, optionPtr := range capabilitiesToOption {

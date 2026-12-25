@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -58,6 +59,10 @@ func ListProjectsNamespacesNames(ctx context.Context, k8sReader client.Reader) (
 	for _, namespace := range namespaces.Items {
 		namespaceNames = append(namespaceNames, namespace.Name)
 	}
+
+	// List order is not stable across calls (cache-backed reads); callers compare the
+	// result against live objects, so an unsorted list looks like a change every reconcile.
+	slices.Sort(namespaceNames)
 
 	return namespaceNames, nil
 }

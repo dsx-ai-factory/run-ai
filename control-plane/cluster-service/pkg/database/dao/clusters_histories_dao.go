@@ -19,7 +19,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 )
 
-func GetClustersHistoriesByIds(ctx context.Context, tenantId int32, ids []string) ([]*models.ClusterHistory, error) {
+type ClustersHistoriesDao struct {
+}
+
+func NewClustersHistoriesDao() *ClustersHistoriesDao {
+	return &ClustersHistoriesDao{}
+}
+
+func (d *ClustersHistoriesDao) GetClustersHistoriesByIds(ctx context.Context, tenantId int32, ids []string) ([]*models.ClusterHistory, error) {
 	clusterHistories := getClustersHistoriesFromCache(ctx, tenantId, ids)
 	if clusterHistories != nil {
 		return clusterHistories, nil
@@ -62,12 +69,12 @@ func getClustersHistoriesFromCache(ctx context.Context, tenantId int32, ids []st
 	return nil
 }
 
-func InsertClusterHistory(ctx context.Context, cluster *models.Cluster) error {
+func (d *ClustersHistoriesDao) InsertClusterHistory(ctx context.Context, cluster *models.Cluster) error {
 	if cluster.Version == "" {
 		return errors.New("not saved history, empty version")
 	}
 
-	exist, err := isRecordForClusterVersionExist(ctx, cluster)
+	exist, err := d.isRecordForClusterVersionExist(ctx, cluster)
 	if err != nil {
 		return err
 	}
@@ -117,8 +124,8 @@ func parseResponseFromCacheToArray(histories *[]models.ClusterHistories) []*mode
 	return toReturn
 }
 
-func isRecordForClusterVersionExist(ctx context.Context, cluster *models.Cluster) (bool, error) {
-	clustersHistories, err := GetClustersHistoriesByIds(ctx, cluster.TenantId, []string{cluster.ID.String()})
+func (d *ClustersHistoriesDao) isRecordForClusterVersionExist(ctx context.Context, cluster *models.Cluster) (bool, error) {
+	clustersHistories, err := d.GetClustersHistoriesByIds(ctx, cluster.TenantId, []string{cluster.ID.String()})
 	if err != nil {
 		return false, err
 	}

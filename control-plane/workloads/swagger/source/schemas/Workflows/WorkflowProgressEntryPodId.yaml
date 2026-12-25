@@ -1,0 +1,5 @@
+type: string
+format: uuid
+nullable: true
+description: >
+  The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.

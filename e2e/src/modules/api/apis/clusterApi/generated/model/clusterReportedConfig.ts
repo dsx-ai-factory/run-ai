@@ -21,6 +21,10 @@ import { OpenshiftRouteTerminationPolicy } from './openshiftRouteTerminationPoli
 */
 export class ClusterReportedConfig {
     /**
+    * InferenceEndpoint integration contract declared by the operator when Agent, Anyworkload and inference-endpoint-controller are enabled. v1 means the Agent and the Anyworkload networking plugin understand the externalAccess.inference block in networking endpoints. Omitted by older clusters. Operand readiness and administrator Gateway settings must also be checked before enabling new workloads.
+    */
+    'inferenceEndpointSchemaVersion'?: string | null;
+    /**
     * indicates if the cluster workload ownership protection is enabled
     */
     'workloadOwnershipProtection'?: boolean | null;
@@ -109,6 +113,11 @@ export class ClusterReportedConfig {
     static discriminator: string | undefined = undefined;
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
+        {
+            "name": "inferenceEndpointSchemaVersion",
+            "baseName": "inferenceEndpointSchemaVersion",
+            "type": "string"
+        },
         {
             "name": "workloadOwnershipProtection",
             "baseName": "workloadOwnershipProtection",

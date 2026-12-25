@@ -30,7 +30,7 @@ export class SchedulingCapabilitiesNullable {
     */
     'cpuQuota'?: boolean | null = false;
     /**
-    * Whether to allow GPU, CPU and memory limits for the nodepool\'s resources. Only allowed when quota=true.
+    * Whether to allow GPU, CPU and memory limits for the nodepool\'s resources. With quota=false, only GPU limits are allowed.
     */
     'limits'?: boolean | null = true;
 

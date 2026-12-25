@@ -98,7 +98,9 @@ func main() {
 		os.Exit(1)
 	}
 	// Claims and templates are read through the manager's cache, instead of an API request for each pod lookup.
-	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
+	// Incomplete pools fail the reconcile right away; the controller requeues the pod instead of
+	// holding a worker until the pool is republished.
+	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient).WithCompletePoolsWait(0)
 
 	if err = (&controllers.PodReconciler{
 		Client:          mgr.GetClient(),

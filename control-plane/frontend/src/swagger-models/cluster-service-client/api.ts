@@ -744,7 +744,7 @@ export interface ClusterInfoSyncRequestStatus {
  */
 export interface ClusterInstallationInfoResponse {
     /**
-     * 
+     * The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install. 
      * @type {string}
      * @memberof ClusterInstallationInfoResponse
      */
@@ -775,6 +775,20 @@ export interface ClusterInstallationInfoResponse {
      */
     'clientSecret'?: string | null;
 }
+/**
+ * Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
+ * @export
+ * @enum {string}
+ */
+
+export const ClusterInstallationTypeEnum = {
+    Installer: 'installer',
+    Helm: 'helm'
+} as const;
+
+export type ClusterInstallationTypeEnum = typeof ClusterInstallationTypeEnum[keyof typeof ClusterInstallationTypeEnum];
+
+
 /**
  * 
  * @export
@@ -873,6 +887,12 @@ export interface ClusterReportedConfig {
      * @memberof ClusterReportedConfig
      */
     'gatewayAPIEnabled'?: boolean | null;
+    /**
+     * The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
+     * @type {string}
+     * @memberof ClusterReportedConfig
+     */
+    'workflowWrapperImage'?: string | null;
     /**
      * the fully qualified git-sync image reference used by init containers (format \"registry/name:tag\")
      * @type {string}
@@ -1869,6 +1889,19 @@ export interface GetNodepoolsMinimalInternal200Response {
      * @memberof GetNodepoolsMinimalInternal200Response
      */
     'nodepools'?: Array<NodepoolMinimal>;
+}
+/**
+ * 
+ * @export
+ * @interface GetNodesInternal200Response
+ */
+export interface GetNodesInternal200Response {
+    /**
+     * 
+     * @type {Array<NodeSummary>}
+     * @memberof GetNodesInternal200Response
+     */
+    'nodes': Array<NodeSummary>;
 }
 /**
  * GET/PUT/PATCH Cluster Configuration Response
@@ -3580,6 +3613,25 @@ export interface NodeStatusConditionDetails {
      * @memberof NodeStatusConditionDetails
      */
     'message'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface NodeSummary
+ */
+export interface NodeSummary {
+    /**
+     * The name of the node.
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'name': string;
+    /**
+     * The NodePool id
+     * @type {string}
+     * @memberof NodeSummary
+     */
+    'nodePoolId': string;
 }
 /**
  * 
@@ -5745,10 +5797,11 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getClusterInstallInfoByUuid: async (clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'clusterUuid' is not null or undefined
             assertParamExists('getClusterInstallInfoByUuid', 'clusterUuid', clusterUuid)
             // verify required parameter 'version' is not null or undefined
@@ -5776,6 +5829,10 @@ export const ClustersApiAxiosParamCreator = function (configuration?: Configurat
 
             if (remoteClusterUrl !== undefined) {
                 localVarQueryParameter['remoteClusterUrl'] = remoteClusterUrl;
+            }
+
+            if (installationType !== undefined) {
+                localVarQueryParameter['installationType'] = installationType;
             }
 
 
@@ -6423,11 +6480,12 @@ export const ClustersApiFp = function(configuration?: Configuration) {
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options);
+        async getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClusterInstallationInfoResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -6643,11 +6701,12 @@ export const ClustersApiFactory = function (configuration?: Configuration, baseP
          * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
          * @param {string} version The cluster version to install
          * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+         * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
-            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options).then((request) => request(axios, basePath));
+        getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: any): AxiosPromise<ClusterInstallationInfoResponse> {
+            return localVarFp.getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(axios, basePath));
         },
         /**
          * Retrieve cluster details by Universally Unique Identifier (UUID).
@@ -6857,12 +6916,13 @@ export class ClustersApi extends BaseAPI {
      * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
      * @param {string} version The cluster version to install
      * @param {string} [remoteClusterUrl] The remote URL of the runai cluster
+     * @param {ClusterInstallationTypeEnum} [installationType] Selects which installation instructions are returned in installationStr. helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above. 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClustersApi
      */
-    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, options?: AxiosRequestConfig) {
-        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, options).then((request) => request(this.axios, this.basePath));
+    public getClusterInstallInfoByUuid(clusterUuid: string, version: string, remoteClusterUrl?: string, installationType?: ClusterInstallationTypeEnum, options?: AxiosRequestConfig) {
+        return ClustersApiFp(this.configuration).getClusterInstallInfoByUuid(clusterUuid, version, remoteClusterUrl, installationType, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -10218,6 +10278,69 @@ export const NodesApiAxiosParamCreator = function (configuration?: Configuration
             };
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal: async (clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'clusterUuid' is not null or undefined
+            assertParamExists('getNodesInternal', 'clusterUuid', clusterUuid)
+            const localVarPath = `/internal/clusters/{clusterUuid}/nodes`
+                .replace(`{${"clusterUuid"}}`, encodeURIComponent(String(clusterUuid)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (nodePoolIds) {
+                localVarQueryParameter['nodePoolIds'] = nodePoolIds.join(COLLECTION_FORMATS.csv);
+            }
+
+            if (labelKey !== undefined) {
+                localVarQueryParameter['labelKey'] = labelKey;
+            }
+
+            if (labelValue !== undefined) {
+                localVarQueryParameter['labelValue'] = labelValue;
+            }
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10547,6 +10670,22 @@ export const NodesApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetNodesInternal200Response>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
          * @summary Get a list of nodes.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
@@ -10718,6 +10857,21 @@ export const NodesApiFactory = function (configuration?: Configuration, basePath
          */
         getNodeTelemetry(telemetryType: NodeTelemetryType, clusterId?: string, nodepoolName?: string, groupBy?: Array<'ClusterId' | 'Nodepool' | 'Node'>, tenantId?: Array<string>, options?: any): AxiosPromise<TelemetryResponse> {
             return localVarFp.getNodeTelemetry(telemetryType, clusterId, nodepoolName, groupBy, tenantId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+         * @summary List nodes in a cluster
+         * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+         * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+         * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+         * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: any): AxiosPromise<GetNodesInternal200Response> {
+            return localVarFp.getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(axios, basePath));
         },
         /**
          * Retrieve a list of nodes from all the Kubernetes clusters of the tenant.
@@ -10904,6 +11058,23 @@ export class NodesApi extends BaseAPI {
      */
     public getNodeTelemetry(telemetryType: NodeTelemetryType, clusterId?: string, nodepoolName?: string, groupBy?: Array<'ClusterId' | 'Nodepool' | 'Node'>, tenantId?: Array<string>, options?: AxiosRequestConfig) {
         return NodesApiFp(this.configuration).getNodeTelemetry(telemetryType, clusterId, nodepoolName, groupBy, tenantId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Returns nodes in active node pools for the current tenant and cluster, ordered by node name.
+     * @summary List nodes in a cluster
+     * @param {string} clusterUuid The Universally Unique Identifier (UUID) of the cluster.
+     * @param {Array<string>} [nodePoolIds] Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.
+     * @param {string} [labelKey] Exact node label key to match. Supply together with labelValue.
+     * @param {string} [labelValue] Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.
+     * @param {number} [offset] The offset of the first item returned in the collection.
+     * @param {number} [limit] The maximum number of entries to return.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof NodesApi
+     */
+    public getNodesInternal(clusterUuid: string, nodePoolIds?: Array<string>, labelKey?: string, labelValue?: string, offset?: number, limit?: number, options?: AxiosRequestConfig) {
+        return NodesApiFp(this.configuration).getNodesInternal(clusterUuid, nodePoolIds, labelKey, labelValue, offset, limit, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

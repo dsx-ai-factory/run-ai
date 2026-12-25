@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -284,35 +286,14 @@ func WholeGpusToK8sResources(src *GpuSizingInfo, target any, _ any) *workloadsAp
 		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("target type %T is not *corev1.ResourceRequirements", target))
 	}
 
-	// set gpu resources limits
-	// the setting should be avoided if fractional gpu is used
-	// note that a portion >= 1 is not considered fractional for this matter
-	isFractionalGpu := src.IsFractionalPortion() || (src.MemoryRequest != nil && *src.MemoryRequest != "")
-	if isFractionalGpu {
+	count := src.wholeDeviceCount()
+	if count <= 0 {
 		return nil
 	}
-
-	numDevices := convutils.Deref(src.NumDevices, 0)
-
-	// a whole-gpu portion request (>= 1) with no explicit device count implies that many whole
-	// GPUs, matching the native controller and the distributed slots/nproc derivation which treat
-	// a portion of N as N whole GPUs.
-	if numDevices == 0 && src.PortionRequest != nil && *src.PortionRequest >= 1 {
-		numDevices = int32(*src.PortionRequest)
+	if err := IntToK8sResourceList(&count, &targetPtr.Limits, src.ResourceName); err != nil {
+		return err
 	}
-
-	if numDevices > 0 {
-		err := IntToK8sResourceList[int32](&numDevices, &targetPtr.Limits, NvidiaResourceName)
-		if err != nil {
-			return err
-		}
-		err = IntToK8sResourceList[int32](&numDevices, &targetPtr.Requests, NvidiaResourceName)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return IntToK8sResourceList(&count, &targetPtr.Requests, src.ResourceName)
 }
 
 func ExtendedResourcesToK8sResources(src map[string]*workloadsApi.ExtendedResource, target any, _ any) *workloadsApi.Error {
@@ -714,8 +695,106 @@ func UrlsToK8sContainers(info *ExposedUrlInfo, target any, _ any) *workloadsApi.
 	return nil
 }
 
-func NodeAffinityRequiredToK8s(src [][]corev1.NodeSelectorRequirement, target any, _ any) *workloadsApi.Error {
-	if len(src) == 0 {
+// PodPlacementTarget points to the pod fields shared by Kubernetes and Knative templates.
+type PodPlacementTarget struct {
+	Spec     *corev1.PodSpec
+	Metadata *metav1.ObjectMeta
+}
+
+func GPUPlacementToK8s(src *GPUPlacementInfo, target any, _ any) *workloadsApi.Error {
+	if src == nil {
+		return nil
+	}
+	pod, ok := target.(PodPlacementTarget)
+	if !ok || pod.Spec == nil || pod.Metadata == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("GPUPlacementToK8s: target %T must provide a pod spec and metadata", target))
+	}
+
+	normalizeGPUSelectorTerms(pod.Spec.Affinity)
+	if src.ModelRequirement != nil {
+		intersectGPURequirement(pod.Spec, *src.ModelRequirement)
+	}
+	if len(src.NodePools) > 0 {
+		metav1.SetMetaDataAnnotation(pod.Metadata, commonconstants.AnnotationNodepools, strings.Join(src.NodePools, " "))
+	}
+	return nil
+}
+
+// Empty alternatives match no nodes. Snapshot restore adds its agent selector to
+// each term, so an entirely empty selector needs an explicitly impossible term.
+func normalizeGPUSelectorTerms(affinity *corev1.Affinity) {
+	if affinity == nil || affinity.NodeAffinity == nil {
+		return
+	}
+	required := affinity.NodeAffinity.RequiredDuringSchedulingIgnoredDuringExecution
+	if required == nil {
+		return
+	}
+	required.NodeSelectorTerms = slices.DeleteFunc(required.NodeSelectorTerms, func(term corev1.NodeSelectorTerm) bool {
+		return len(term.MatchExpressions) == 0 && len(term.MatchFields) == 0
+	})
+	if len(required.NodeSelectorTerms) == 0 {
+		required.NodeSelectorTerms = []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{
+			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpExists},
+			{Key: corev1.LabelHostname, Operator: corev1.NodeSelectorOpDoesNotExist},
+		}}}
+	}
+}
+
+func intersectGPURequirement(pod *corev1.PodSpec, requirement corev1.NodeSelectorRequirement) {
+	if pod.Affinity == nil {
+		pod.Affinity = &corev1.Affinity{}
+	}
+	if pod.Affinity.NodeAffinity == nil {
+		pod.Affinity.NodeAffinity = &corev1.NodeAffinity{}
+	}
+	affinity := pod.Affinity.NodeAffinity
+	if affinity.RequiredDuringSchedulingIgnoredDuringExecution == nil {
+		affinity.RequiredDuringSchedulingIgnoredDuringExecution = &corev1.NodeSelector{
+			NodeSelectorTerms: []corev1.NodeSelectorTerm{{MatchExpressions: []corev1.NodeSelectorRequirement{requirement}}},
+		}
+		return
+	}
+	for i := range affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms {
+		term := &affinity.RequiredDuringSchedulingIgnoredDuringExecution.NodeSelectorTerms[i]
+		found := slices.ContainsFunc(term.MatchExpressions, func(expr corev1.NodeSelectorRequirement) bool {
+			return expr.Key == requirement.Key && expr.Operator == requirement.Operator && slices.Equal(expr.Values, requirement.Values)
+		})
+		if !found {
+			term.MatchExpressions = append(term.MatchExpressions, requirement)
+		}
+	}
+}
+
+// intersectNodePools combines pool alternatives with user constraints. Each
+// original term stays intact, including conflicting values on the same key.
+func intersectNodePools(affinity *corev1.NodeAffinity, pools []corev1.NodeSelectorRequirement) {
+	required := affinity.RequiredDuringSchedulingIgnoredDuringExecution
+	if required == nil {
+		required = &corev1.NodeSelector{}
+		for _, pool := range pools {
+			required.NodeSelectorTerms = append(required.NodeSelectorTerms, corev1.NodeSelectorTerm{MatchExpressions: []corev1.NodeSelectorRequirement{pool}})
+		}
+		affinity.RequiredDuringSchedulingIgnoredDuringExecution = required
+		return
+	}
+	terms := make([]corev1.NodeSelectorTerm, 0, len(pools)*len(required.NodeSelectorTerms))
+	for _, term := range required.NodeSelectorTerms {
+		if len(term.MatchFields) == 0 && len(term.MatchExpressions) == 0 {
+			terms = append(terms, term)
+			continue
+		}
+		for _, pool := range pools {
+			exprs := append(slices.Clone(term.MatchExpressions), pool)
+			terms = append(terms, corev1.NodeSelectorTerm{MatchExpressions: exprs, MatchFields: term.MatchFields})
+		}
+	}
+	required.NodeSelectorTerms = terms
+}
+
+func NodeAffinityRequiredToK8s(src [][]corev1.NodeSelectorRequirement, target any, cookie any) *workloadsApi.Error {
+	preserveEmptySelector, _ := cookie.(bool)
+	if len(src) == 0 && !preserveEmptySelector {
 		return nil
 	}
 
@@ -900,13 +979,20 @@ func NodePoolsToK8s(src *NodePoolsInfo, target any, _ any) *workloadsApi.Error {
 	}
 
 	if len(matchExpressionsToAdd) == 0 {
+		if src.EnforcePoolAndAffinityConstraints {
+			return workloadsApi.NewError(http.StatusBadRequest, "all requested node pools are being deleted")
+		}
 		return nil
 	}
 
 	if *targetPtr == nil {
 		*targetPtr = &corev1.NodeAffinity{}
 	}
-	addNodePoolMatchExpressionsToNodeAffinity(*targetPtr, matchExpressionsToAdd)
+	if src.EnforcePoolAndAffinityConstraints {
+		intersectNodePools(*targetPtr, matchExpressionsToAdd)
+	} else {
+		addNodePoolMatchExpressionsToNodeAffinity(*targetPtr, matchExpressionsToAdd)
+	}
 
 	return nil
 }

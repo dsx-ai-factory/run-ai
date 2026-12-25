@@ -13,6 +13,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/template/list"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/spec/spectype"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/transaction"
+	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 )
 
 const (
@@ -41,24 +42,16 @@ func GetTemplateList(txn *transaction.Txn, domain, token, clusterId string, para
 	return templateService.GetTemplateList(txn.GetCtx(), params)
 }
 
-// GetId fetches template ID by name, respecting scope hierarchy.
-// Validates the template supports the given workload type.
-func GetId(txn *transaction.Txn, domain, token, templateName, clusterId, projectId string, workloadType spectype.Workload) (string, error) {
+// Resolve finds the workload template by name and project scope.
+func Resolve(txn *transaction.Txn, domain, token, templateName, clusterId, projectId string, workloadType spectype.Workload) (*openapi.SupersetTemplate, error) {
 	if templateName == "" {
-		return "", ErrTemplateNameMissing
+		return nil, ErrTemplateNameMissing
 	}
-
-	templateService, err := getTemplateDescribeService(domain, token, clusterId)
+	service, err := getTemplateDescribeService(domain, token, clusterId)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-
-	template, err := templateService.FindByName(txn.GetCtx(), templateName, projectId, workloadType.APIString())
-	if err != nil {
-		return "", err
-	}
-
-	return template.Meta.GetId(), nil
+	return service.FindByName(txn.GetCtx(), templateName, projectId, workloadType.APIString())
 }
 
 func getTemplateDescribeService(domain, token, clusterId string) (*describe.Service, error) {

@@ -7,7 +7,6 @@ import {
   EWorkloadType,
   type IUIEnvironmentFields,
   type IUISuperWorkloadCreationRequest,
-  type IUISuperWorkloadSpec,
   type IUIWorkloadStorageFields,
   type IWorkloadSupportedRoutes,
 } from "@/models/workload.model";
@@ -16,12 +15,8 @@ import { TRAINING_ROUTE_NAMES } from "@/router/training.routes/training.routes.n
 import { WORKLOAD_TEMPLATE_ROUTE_NAMES } from "@/router/workload-template.routes/workload-template.routes.names";
 import { WORKSPACE_ROUTE_NAMES } from "@/router/workspace.routes/workspace.routes.names";
 import { workloadService } from "@/services/cluster/workload.service/workload.service";
-import {
-  type SupersetSpec,
-  type UnifiedWorkload,
-  type UnifiedWorkloadRequest,
-  WorkloadType,
-} from "@/swagger-models/workloads-client";
+import type { ComputeAssetSpec } from "@/swagger-models/assets-service-client";
+import { type UnifiedWorkload, type UnifiedWorkloadRequest, WorkloadType } from "@/swagger-models/workloads-client";
 import { inferenceWorkloadUtil } from "@/utils/inference-workload.util/inference-workload.util";
 import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 import { workloadUtil } from "@/utils/workload.util";
@@ -36,10 +31,10 @@ interface IUseHybridTemplatesMapper {
     initialWorkloadModel: IUISuperWorkloadCreationRequest,
     envFields: IUIEnvironmentFields,
   ) => IUISuperWorkloadCreationRequest;
-  getRelevantComputeFields?: (model: IUISuperWorkloadCreationRequest) => SupersetSpec["compute"];
+  getRelevantComputeFields?: (model: IUISuperWorkloadCreationRequest) => ComputeAssetSpec;
   combineWorkloadModelWithComputeDetails?: (
     initialWorkloadModel: IUISuperWorkloadCreationRequest,
-    envFields: IUISuperWorkloadSpec["compute"],
+    computeFields: ComputeAssetSpec,
   ) => IUISuperWorkloadCreationRequest;
   getRelevantStorageFields?: (model: IUISuperWorkloadCreationRequest) => IUIWorkloadStorageFields;
   combineWorkloadModelWithStorageDetails?: (
@@ -209,9 +204,7 @@ export const useHybridTemplatesMapper: Record<EHybridFormTypes, IUseHybridTempla
     ),
     combineWorkloadModelWithEnvironmentDetails:
       workloadHybridUtil.combineDistributedInferenceLeaderWorkloadModelWithEnvironmentDetails,
-    getRelevantComputeFields: (model: IUISuperWorkloadCreationRequest) => {
-      return model.spec.leader?.compute || null;
-    },
+    getRelevantComputeFields: (model) => workloadHybridUtil.getRelevantComputeFields(model, "leader"),
     combineWorkloadModelWithComputeDetails:
       workloadHybridUtil.combineDistributedInferenceLeaderWorkloadModelWithComputeDetails,
     getRelevantStorageFields: (model: IUISuperWorkloadCreationRequest) => model.spec.leader?.storage || {},
@@ -245,9 +238,7 @@ export const useHybridTemplatesMapper: Record<EHybridFormTypes, IUseHybridTempla
     ),
     combineWorkloadModelWithEnvironmentDetails:
       workloadHybridUtil.combineDistributedInferenceWorkerWorkloadModelWithEnvironmentDetails,
-    getRelevantComputeFields: (model: IUISuperWorkloadCreationRequest) => {
-      return model.spec.worker?.compute || null;
-    },
+    getRelevantComputeFields: (model) => workloadHybridUtil.getRelevantComputeFields(model, "worker"),
     combineWorkloadModelWithComputeDetails:
       workloadHybridUtil.combineDistributedInferenceWorkerWorkloadModelWithComputeDetails,
     getRelevantStorageFields: (model: IUISuperWorkloadCreationRequest) => model.spec.worker?.storage || {},

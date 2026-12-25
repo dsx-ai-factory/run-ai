@@ -110,6 +110,12 @@ type ComputeAssetSpec struct {
 	GpuRequestType *GpuRequestType `json:"gpuRequestType,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GpuType *string `json:"gpuType,omitempty"`
+	GpuType *string `json:"gpuType,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//LargeShmRequest *bool `json:"largeShmRequest,omitempty"`
@@ -269,6 +275,17 @@ func AssertComputeAssetSpecConstraints(obj ComputeAssetSpec) error {
 			return &UnsupportedValueError{Field: "GpuRequestType", Value: string(*obj.GpuRequestType)}
 		}
 	}
+
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if minLengthErr := runaihttp.AssertMinLength(obj.GpuType, "GpuType", 1); minLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: minLengthErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.GpuType, "GpuType", 63); maxLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////

@@ -1,0 +1,5 @@
+image: ubuntu
+numWorkers: 2
+gpuType: H100
+compute:
+  gpuDevicesRequest: 2

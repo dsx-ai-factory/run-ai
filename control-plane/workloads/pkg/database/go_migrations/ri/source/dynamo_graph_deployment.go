@@ -166,28 +166,50 @@ func buildDynamoGraphDeploymentV1alpha1ChildComponents() []karta.ComponentDefini
 }
 
 func buildDynamoGraphDeploymentV1beta1ChildComponents() []karta.ComponentDefinition {
+	// Dynamo gives shared-template and role-template pods the same provider labels.
+	// Use leader/worker identities for both multinode layouts so pods can be matched
+	// without requiring labels that the operator does not emit.
+	const roleTemplates = `any(.roles[]?; .podTemplate != null)`
 	return []karta.ComponentDefinition{
 		{
 			Name:     "component",
 			OwnerRef: ptr.To("dynamographdeployment"),
 			SpecDefinition: &karta.SpecDefinition{
-				// Keep sidecars and init containers when Karta saves changes to the pod.
-				PodTemplateSpecPath: ptr.To(".spec.components[] | .podTemplate"),
+				PodTemplateSpecPath: ptr.To(`.spec.components[] |
+					if ` + roleTemplates + ` then .roles[] | select(.podTemplate != null) | .podTemplate
+					elif .multinode != null then (.podTemplate, .podTemplate)
+					else .podTemplate end`),
 			},
 			ScaleDefinition: &karta.ScaleDefinition{
-				// multinode: {} means two nodes per replica in Dynamo. Without multinode,
-				// each replica is one pod.
-				ReplicasPath: ptr.To(".spec.components[] | (.replicas // 1) * (if .multinode == null then 1 else (.multinode.nodeCount // 2) end)"),
+				ReplicasPath: ptr.To(`.spec.components[] | . as $component |
+					if ` + roleTemplates + ` then .roles[] | select(.podTemplate != null) |
+						($component.replicas // 1) * (.replicas //
+							(if .name == "worker" and $component.multinode != null then ($component.multinode.nodeCount // 2) - 1 else 1 end))
+					elif .multinode != null then
+						((.replicas // 1), ((.replicas // 1) * ((.multinode.nodeCount // 2) - 1)))
+					else (.replicas // 1) end`),
 			},
 			PodSelector: &karta.PodSelector{
 				ComponentInstanceSelector: &karta.ComponentInstanceSelector{
-					IdPath: ".metadata.labels[\"nvidia.com/dynamo-component\"]",
+					// Grove names the leader/worker cliques with ldr/wkr suffixes;
+					// LWS identifies the leader by worker index zero.
+					IdPath: `.metadata.labels as $labels | $labels["nvidia.com/dynamo-component"] as $component |
+						if $labels["grove.io/podcliquescalinggroup"] != null and
+							($labels["grove.io/podclique"] // "" | test("-" + ($component | ascii_downcase) + "-(ldr|wkr)(-[0-9]+)?$")) then
+							($labels["grove.io/podclique"] | capture("-(?<role>ldr|wkr)(-[0-9]+)?$").role) as $role |
+							$component + "/" + (if $role == "ldr" then "leader" else "worker" end)
+						elif $labels["leaderworkerset.sigs.k8s.io/worker-index"] != null then
+							$component + "/" + (if $labels["leaderworkerset.sigs.k8s.io/worker-index"] == "0" then "leader" else "worker" end)
+						else $component end`,
 				},
 				ReplicaSelector: &karta.ReplicaSelector{
-					KeyPath: ".metadata.labels[\"grove.io/podcliquescalinggroup-replica-index\"] // .metadata.labels[\"leaderworkerset.sigs.k8s.io/group-index\"]",
+					KeyPath: `.metadata.labels["grove.io/podcliquescalinggroup-replica-index"] // .metadata.labels["leaderworkerset.sigs.k8s.io/group-index"]`,
 				},
 			},
-			InstanceIdPath: ptr.To(".spec.components[] | .name"),
+			InstanceIdPath: ptr.To(`.spec.components[] | .name as $component |
+				if ` + roleTemplates + ` then .roles[] | select(.podTemplate != null) | $component + "/" + .name
+				elif .multinode != null then ($component + "/leader", $component + "/worker")
+				else $component end`),
 		},
 	}
 }

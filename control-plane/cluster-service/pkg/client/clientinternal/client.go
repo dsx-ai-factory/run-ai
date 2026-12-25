@@ -369,3 +369,33 @@ func (client *ClusterClient) GetNodeNetworkTopologyLabelValues(ctx context.Conte
 func (client *ClusterClient) GetNodeInternal(ctx context.Context, clusterUuid string, nodeName string) (*openapi.NodeInternal, *http.Response, error) {
 	return client.ApiClient.NodesAPI.GetNodeInternal(ctx, clusterUuid, nodeName).Execute()
 }
+
+func (client *ClusterClient) GetNodesInternal(
+	ctx context.Context, clusterID string, poolIDs []string, labelKey, labelValue string, offset, limit int32,
+) ([]openapi.NodeSummary, error) {
+	// The generated client omits empty arrays from the query, which would list every pool.
+	if poolIDs != nil && len(poolIDs) == 0 {
+		return []openapi.NodeSummary{}, nil
+	}
+	request := client.ApiClient.NodesAPI.GetNodesInternal(ctx, clusterID).Offset(offset)
+	if poolIDs != nil {
+		request = request.NodePoolIds(poolIDs)
+	}
+	if labelKey != "" || labelValue != "" {
+		request = request.LabelKey(labelKey).LabelValue(labelValue)
+	}
+	if limit != 0 {
+		request = request.Limit(limit)
+	}
+	page, response, err := request.Execute()
+	if response != nil && response.Body != nil {
+		defer response.Body.Close()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list nodes in cluster %s: %w", clusterID, err)
+	}
+	if response == nil || response.StatusCode != http.StatusOK || page == nil || page.Nodes == nil {
+		return nil, fmt.Errorf("invalid nodes list response for cluster %s", clusterID)
+	}
+	return page.Nodes, nil
+}

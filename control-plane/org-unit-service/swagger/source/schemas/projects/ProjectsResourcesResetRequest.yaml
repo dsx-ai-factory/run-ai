@@ -5,4 +5,4 @@ allOf:
       parentId:
         type: string
         description: apply only to projects under the specified department id
-        example: 15
+        example: "15"

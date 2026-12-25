@@ -4,11 +4,10 @@
  */
 
 import { BaseV2Page } from './BaseV2Page';
-import { Page } from 'playwright';
+import { Page, Response } from 'playwright';
 import { NodePoolCreateRequest, PlacementStrategy } from '../../../api/apis/backendClusterApi';
-import { logger, nodePoolUtils } from '../../../helpers';
+import { logger, nodePoolUtils, waitUtils } from '../../../helpers';
 import { MENU_SUB_ITEMS, MENU_SUBJECT_NAMES } from '../../utils/sidenavUtils';
-import { waitUtils } from '../../../helpers';
 import { QTable } from '../components/QTable';
 
 const WAIT_FOR_NODE_POOL_REMOVED_MSG = 'wait for node pool to remove from table';
@@ -37,6 +36,18 @@ export class NodePoolPage extends BaseV2Page {
 
     saveNodePoolBtn: string;
 
+    editNodePoolBtn: string;
+
+    editTopologyBtn: string;
+
+    createNodePoolCloseBtn: string;
+
+    createNodePoolContinueBtn: string;
+
+    topologyStepBtn: string;
+
+    placementSection: string;
+
     gpuPlacementRadioBinpack: string;
 
     gpuPlacementRadioSpread: string;
@@ -47,11 +58,7 @@ export class NodePoolPage extends BaseV2Page {
 
     nodePoolLabelKey: string;
 
-    schedulingExpansionLabel: string;
-
-    gpuNetowrkAccelerationExpansionLabel: string;
-
-    networkTopologyComoboxName: string;
+    networkTopologyComboboxName: string;
 
     mnnvlIsPresentDiv: string;
 
@@ -66,8 +73,6 @@ export class NodePoolPage extends BaseV2Page {
     topoLabelBtn: string;
 
     saveTopoBtn: string;
-
-    nodePoolCancelBtn: string;
 
     topoModalSearchInput: string;
 
@@ -88,25 +93,28 @@ export class NodePoolPage extends BaseV2Page {
         this.subMenuItem = `[aid="${MENU_SUB_ITEMS.NodePools}"]`;
 
         this.addNewNodePoolBtn = '[aid="primary-cta-btn"]';
-        this.nodePoolNameInput = '[aid="node-pool-name-input"]';
-        this.nodePoolLabelKeyInput = '[aid="node-pool-label-key-input"]';
-        this.nodePoolLabelValueInput = '[aid="node-pool-label-value-input"]';
-        this.saveNodePoolBtn = '[aid="save-form-footer-btn"]';
+        this.nodePoolNameInput = '[aid="node-pool-name"]';
+        this.nodePoolLabelKeyInput = '[aid="node-pool-label-key"]';
+        this.nodePoolLabelValueInput = '[aid="node-pool-label-value"]';
+        this.saveNodePoolBtn = '[aid="topology-save-close"]';
+        this.editNodePoolBtn = '[aid="node-pool-edit-btn"]';
+        this.editTopologyBtn = '[aid="topology-btn"]';
+        this.createNodePoolCloseBtn = '[aid="create-node-pool-close"]';
+        this.createNodePoolContinueBtn = '[aid="create-node-pool-continue"]';
+        this.topologyStepBtn = '[aid="wizard-step-item-topology"]:visible';
+        this.placementSection = '.placement-section';
         this.nodePoolNameCol = '[aid="name"]';
         this.nodePoolNodesCol = '[aid="nodes"]';
         this.nodePoolStatusCol = '[aid="status"]';
         this.nodePoolTopoCol = '[aid="topology"]';
         this.deleteNodePoolModalBtn = '[aid="delete-modal-delete-button"]';
-        this.gpuPlacementRadioBinpack = '[aid="node-pool-gpu-placement-radio"] [aid="radio-option-Bin-pack"]';
-        this.gpuPlacementRadioSpread = '[aid="node-pool-gpu-placement-radio"] [aid="radio-option-Spread"]';
-        this.cpuPlacementRadioBinpack = '[aid="node-pool-cpu-placement-radio"] [aid="radio-option-Bin-pack"]';
-        this.cpuPlacementRadioSpread = '[aid="node-pool-cpu-placement-radio"] [aid="radio-option-Spread"]';
+        this.gpuPlacementRadioBinpack = '[aid="topology-gpu-node-placement"] [aid="radio-option-Bin-pack"]';
+        this.gpuPlacementRadioSpread = '[aid="topology-gpu-node-placement"] [aid="radio-option-Spread"]';
+        this.cpuPlacementRadioBinpack = '[aid="topology-cpu-node-placement"] [aid="radio-option-Bin-pack"]';
+        this.cpuPlacementRadioSpread = '[aid="topology-cpu-node-placement"] [aid="radio-option-Spread"]';
         this.nodePoolLabelKey = 'nvidia.com/gpu.product';
-        this.schedulingExpansionLabel = '[aid="scheduling-expansion-label"]';
-        this.gpuNetowrkAccelerationExpansionLabel = '[aid="gpu network acceleration-expansion-toggle"]';
-        this.networkTopologyComoboxName = 'Network topology';
+        this.networkTopologyComboboxName = 'Network topology';
         this.mnnvlIsPresentDiv = '[aid="radio-option-MNNVL is present"]';
-        this.nodePoolCancelBtn = '[aid="cancel-form-footer-btn"]';
         this.newNetworkTopologyButton = '[aid="runai-select-custom-btn"]';
         this.topoNameInput = '[aid="network-topology-name-input"]';
         this.topoLabelKeyInput = '[aid="network-topology-label-key-input"]';
@@ -115,7 +123,7 @@ export class NodePoolPage extends BaseV2Page {
         this.topoModalSearchInput = '[aid="runai-list-modal-search"]';
         this.topoModalLabels = '[aid="labels"]';
         this.tableRow = '.runai-table-row';
-        this.networkTopologySection = '[aid="node-pool-network-topology-selection"]';
+        this.networkTopologySection = '.topology-selection';
         this.qTable = new QTable(page);
     }
 
@@ -126,38 +134,55 @@ export class NodePoolPage extends BaseV2Page {
 
     async submitNodePoolForm(): Promise<void> {
         await this.page.locator(this.saveNodePoolBtn).click();
+        await this.page.locator(this.addNewNodePoolBtn).waitFor({ state: 'visible' });
     }
 
-    async openSchedulingSection(): Promise<void> {
-        await this.page.locator(this.schedulingExpansionLabel).click();
+    async openPlacementSection(): Promise<void> {
+        await this.toggleFoldingSubSection(this.placementSection, true);
+    }
+
+    private async createNodePool(
+        request: NodePoolCreateRequest,
+        destination: 'close' | 'continue'
+    ): Promise<void> {
+        await this.fillInputBySelector(this.nodePoolNameInput, request.name);
+        if (request.labelKey && request.labelValue) {
+            await this.selectOptionByExactValue(this.nodePoolLabelKeyInput, request.labelKey);
+            await this.selectOptionByExactValue(this.nodePoolLabelValueInput, request.labelValue);
+        }
+
+        const submitBtn =
+            destination === 'close' ? this.createNodePoolCloseBtn : this.createNodePoolContinueBtn;
+        await Promise.all([
+            this.page.waitForResponse(
+                (response) =>
+                    response.request().method() === 'POST' &&
+                    new URL(response.url()).pathname === '/api/v1/node-pools'
+            ),
+            this.page.locator(submitBtn).click()
+        ]);
     }
 
     async createBasicNodePool(request: NodePoolCreateRequest): Promise<void> {
         await this.page.locator(this.addNewNodePoolBtn).click();
-        await this.page.waitForSelector(this.nodePoolNameInput);
-        await this.fillInputBySelector(this.nodePoolNameInput, request.name);
-        if (request.labelValue && request.labelKey) {
-            await this.fillInputBySelector(this.nodePoolLabelKeyInput, request.labelKey);
-            await this.fillInputBySelector(this.nodePoolLabelValueInput, request.labelValue);
-        }
-        await this.submitNodePoolForm();
+        await this.createNodePool(request, 'close');
+        await this.page.locator(this.addNewNodePoolBtn).waitFor({ state: 'visible' });
         logger.debug(`Node pool ${request.name} created successfully`);
         await nodePoolUtils.waitForNodePoolCrdReadyOrEmpty(request.name, 40);
     }
 
     async createNodePoolWithGpuStrategy(request: NodePoolCreateRequest): Promise<void> {
-        await this.page.locator(this.addNewNodePoolBtn).click();
-        await this.page.waitForSelector(this.nodePoolNameInput);
-        await this.fillInputBySelector(this.nodePoolNameInput, request.name);
-        if (request.labelValue && request.labelKey) {
-            await this.fillInputBySelector(this.nodePoolLabelKeyInput, request.labelKey);
-            await this.fillInputBySelector(this.nodePoolLabelValueInput, request.labelValue);
+        const gpuPlacement = request.placementStrategy?.gpu;
+        if (!gpuPlacement) {
+            await this.createBasicNodePool(request);
+            return;
         }
 
-        if (request.placementStrategy && request.placementStrategy.gpu) {
-            await this.openSchedulingSection();
-            await this.fillGpuPlacementRadio(request.placementStrategy.gpu);
-        }
+        await this.page.locator(this.addNewNodePoolBtn).click();
+        await this.createNodePool(request, 'continue');
+        await this.page.locator(this.topologyStepBtn).click();
+        await this.openPlacementSection();
+        await this.fillGpuPlacementRadio(gpuPlacement);
         await this.submitNodePoolForm();
         await nodePoolUtils.waitForNodePoolCrdReadyOrEmpty(request.name, 40);
     }
@@ -202,7 +227,7 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async clickOnEditButton(): Promise<void> {
-        await this.page.locator('.runai-action-button:has-text("edit")').click();
+        await this.page.locator(this.editNodePoolBtn).click();
     }
 
     async clickOnDeleteButton(): Promise<void> {
@@ -259,20 +284,15 @@ export class NodePoolPage extends BaseV2Page {
     async openEditForm(name: string): Promise<void> {
         await this.clickOnNodePoolRowByName(name);
         await this.clickOnEditButton();
-    }
-
-    async clickGpuNetworkAccelerationLabel(): Promise<void> {
-        await this.page.locator(this.gpuNetowrkAccelerationExpansionLabel).click();
+        await this.page.locator(this.editTopologyBtn).click();
     }
 
     async attachTopology(topoName: string): Promise<void> {
-        await this.clickGpuNetworkAccelerationLabel();
-        await this.page.getByRole('combobox', { name: this.networkTopologyComoboxName }).click();
-        await this.page.getByRole('option', { name: topoName }).click();
+        await this.page.getByRole('combobox', { name: this.networkTopologyComboboxName }).click();
+        await this.page.getByRole('option', { name: topoName, exact: true }).click();
     }
 
     async detachTopology(): Promise<void> {
-        await this.clickGpuNetworkAccelerationLabel();
         await this.page.locator(this.networkTopologySection).getByRole('button', { name: 'Clear' }).click();
     }
 
@@ -285,8 +305,7 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async openNewNetworkTopologyForm(): Promise<void> {
-        await this.clickGpuNetworkAccelerationLabel();
-        await this.page.getByRole('combobox', { name: this.networkTopologyComoboxName }).click();
+        await this.page.getByRole('combobox', { name: this.networkTopologyComboboxName }).click();
         await this.page.locator(this.newNetworkTopologyButton).click();
     }
 
@@ -299,16 +318,14 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async fillTopoLabelInputByIndex(index: number, text: string): Promise<void> {
-        const input = this.page.locator(this.topoLabelKeyInput).nth(index);
-        await input.waitFor({ state: 'visible' });
-        await input.fill(text);
+        await this.page.locator(this.topoLabelKeyInput).nth(index).fill(text);
     }
 
     async fillTopoNameInput(name: string): Promise<void> {
         await this.page.locator(this.topoNameInput).fill(name);
     }
 
-    async createTopo(name: string, labels: Array<string>): Promise<void> {
+    async createTopo(name: string, labels: string[]): Promise<Response> {
         await this.openNewNetworkTopologyForm();
         await this.fillTopoNameInput(name);
 
@@ -319,15 +336,18 @@ export class NodePoolPage extends BaseV2Page {
             await this.fillTopoLabelInputByIndex(i, labels[i]);
         }
 
-        await this.clickSaveTopoBtn();
-        await this.page.waitForResponse(
-            (response) => response.url().includes('/api/v1/network-topologies') && response.status() === 201
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname === '/api/v1/network-topologies'
         );
+        await this.clickSaveTopoBtn();
+        return await responsePromise;
     }
 
     async clickCancelBtn(): Promise<void> {
-        await this.page.locator(this.nodePoolCancelBtn).click();
-        await this.clickModalLeaveBtn();
+        await this.leavePageWithConfirmation();
+        await this.page.locator(this.addNewNodePoolBtn).waitFor({ state: 'visible' });
     }
 
     async openNodePoolTopoModal(nodePoolName: string): Promise<void> {

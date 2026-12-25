@@ -476,7 +476,7 @@ func (s *ProjectsAPIService) GetProjectsRanking(ctx context.Context, metricType 
 	return Response(http.StatusNotImplemented, nil), errors.New("GetProjectsRanking method not implemented")
 }
 
-// ProjectsResetResources - Reset resources of a specific nodepool for all projects in the cluster.
+// ProjectsResetResources - Reset project resources for selected node pools
 func (s *ProjectsAPIService) ProjectsResetResources(ctx context.Context, projectsResourcesResetRequest ProjectsResourcesResetRequest) (ImplResponse, error) {
 	// TODO - update ProjectsResetResources with the required logic for this service method.
 	// Add api_projects_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
@@ -575,7 +575,7 @@ func (s *ProjectsAPIService) BatchPatchProjectNodePoolResources(ctx context.Cont
 }
 
 // SumProjectNodePoolResources - sum projects node pool resources
-func (s *ProjectsAPIService) SumProjectNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string) (ImplResponse, error) {
+func (s *ProjectsAPIService) SumProjectNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string, groupBy string) (ImplResponse, error) {
 	// TODO - update SumProjectNodePoolResources with the required logic for this service method.
 	// Add api_projects_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 

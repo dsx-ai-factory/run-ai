@@ -71,8 +71,10 @@ func buildDeploymentStatusDefinition() *kartav1alpha1.StatusDefinition {
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
 				{
+					// Rollout completion can remain true after preemption removes available replicas.
 					ByConditions: []kartav1alpha1.ExpectedCondition{
 						{Type: "Progressing", Status: ptr.To("True"), Reason: ptr.To("NewReplicaSetAvailable")},
+						{Type: "Available", Status: ptr.To("True")},
 					},
 				},
 			},

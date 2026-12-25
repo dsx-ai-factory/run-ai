@@ -7,18 +7,23 @@ package resources
 
 import (
 	"context"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
+	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/utils/ptr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
+	runaicommon "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 )
 
@@ -37,15 +42,37 @@ var openShiftSCCBindings = []string{
 	"runai-user-job",
 }
 
-func krmConfigFor(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.KRMConfig {
+func krmConfigFor(runaiConfig *runaiv1.RunaiConfig, objects ...client.Object) *kaiv1alpha1.KRMConfig {
 	Expect(kaiv1alpha1.AddToScheme(scheme.Scheme)).To(Succeed())
-	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).Build()
+	k8sClient := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(objects...).Build()
 
 	resource, err := KRMConfigForRunaiConfig(context.TODO(), k8sClient, runaiConfig)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(resource).NotTo(BeNil())
 
 	return resource.(*kaiv1alpha1.KRMConfig)
+}
+
+func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admissionv1.MutatingWebhookConfiguration) {
+	clientConfig := func(path string) admissionv1.WebhookClientConfig {
+		return admissionv1.WebhookClientConfig{
+			CABundle: []byte("test-ca"),
+			Service:  &admissionv1.ServiceReference{Namespace: "runai", Name: "anyworkload-controller", Path: &path},
+		}
+	}
+	return &admissionv1.ValidatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupValidationName},
+		Webhooks: []admissionv1.ValidatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}, &admissionv1.MutatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: clustercommonconstants.ArgoSetupMutationName},
+		Webhooks: []admissionv1.MutatingWebhook{
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(clustercommonconstants.ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}
 }
 
 var _ = Describe("KRMConfigForRunaiConfig", func() {
@@ -89,6 +116,75 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 		Entry("unset", "", nil),
 		Entry("unrecognised", "enabled", nil),
 	)
+
+	// KRM owns the repository, name and default tag of its services, so an image
+	// is passed only to pin one by digest. The tag carries the digest because
+	// KRM's image type has no digest field of its own.
+	Context("image digests", func() {
+		digest := "sha256:" + strings.Repeat("c", 64)
+
+		It("leaves every KRM service image to KRM when no digest is set", func() {
+			spec := krmConfigFor(defaultRunaiConfig()).Spec
+			Expect(spec.NodePoolController.Service.Image).To(BeNil())
+			Expect(spec.PodGroupAssigner.Service.Image).To(BeNil())
+			Expect(spec.ProjectController.Service.Image).To(BeNil())
+		})
+
+		It("pins each service by digest independently", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.NodePoolController.Image.Tag = ptr.To("v1.2.3")
+			runaiConfig.Spec.NodePoolController.Image.Digest = ptr.To(digest)
+			runaiConfig.Spec.ProjectController.Image.Tag = ptr.To("v1.2.3")
+			runaiConfig.Spec.ProjectController.Image.Digest = ptr.To(digest)
+
+			spec := krmConfigFor(runaiConfig).Spec
+			Expect(spec.NodePoolController.Service.Image).
+				To(Equal(&kaicommon.Image{Tag: ptr.To("v1.2.3@" + digest)}))
+			Expect(spec.ProjectController.Service.Image).
+				To(Equal(&kaicommon.Image{Tag: ptr.To("v1.2.3@" + digest)}))
+			Expect(spec.PodGroupAssigner.Service.Image).To(BeNil())
+		})
+
+		It("passes an explicit tag on its own, so each service can run its own version", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.NodePoolController.Image.Tag = ptr.To("v1.2.3")
+			runaiConfig.Spec.ProjectController.Image.Tag = ptr.To("v1.2.4")
+
+			spec := krmConfigFor(runaiConfig).Spec
+			Expect(spec.NodePoolController.Service.Image).To(Equal(&kaicommon.Image{Tag: ptr.To("v1.2.3")}))
+			Expect(spec.ProjectController.Service.Image).To(Equal(&kaicommon.Image{Tag: ptr.To("v1.2.4")}))
+			Expect(spec.PodGroupAssigner.Service.Image).To(BeNil())
+		})
+
+		It("does not send a tag that is just the Run:ai default version", func() {
+			GinkgoT().Setenv("IMG_DEFAULT_VERSION", "3.0.20")
+			runaiConfig := defaultRunaiConfig()
+			Expect(runaiConfig.Spec.NodePoolController.Image.Tag).To(Equal(ptr.To("3.0.20")))
+
+			Expect(krmConfigFor(runaiConfig).Spec.NodePoolController.Service.Image).To(BeNil())
+		})
+
+		It("gives a digest-only image a valid tag when no default version is set", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.PodGroupAssigner.Image.Tag = ptr.To("")
+			runaiConfig.Spec.PodGroupAssigner.Image.Digest = ptr.To(digest)
+
+			image := krmConfigFor(runaiConfig).Spec.PodGroupAssigner.Service.Image
+			Expect(image).NotTo(BeNil())
+			Expect(image.Tag).To(Equal(ptr.To(runaicommon.DigestOnlyTag + "@" + digest)))
+		})
+
+		It("never sends the registry or name, which are KRM's", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.PodGroupAssigner.Image.Digest = ptr.To(digest)
+
+			image := krmConfigFor(runaiConfig).Spec.PodGroupAssigner.Service.Image
+			Expect(image).NotTo(BeNil())
+			Expect(image.Repository).To(BeNil())
+			Expect(image.Name).To(BeNil())
+			Expect(image.PullPolicy).To(BeNil())
+		})
+	})
 
 	It("leaves leader election to KRM", func() {
 		Expect(krmConfigFor(defaultRunaiConfig()).Spec.Global.LeaderElection).To(BeNil())
@@ -162,21 +258,51 @@ var _ = Describe("KRMConfigForRunaiConfig", func() {
 		})
 
 		It("carries the per-project role bindings KRM now owns", func() {
-			projectController := krmConfigFor(defaultRunaiConfig()).Spec.ProjectController
-			Expect(projectController.ExtraProjectRoleBindings).To(HaveLen(18))
+			validating, mutating := argoAdmissionFixtures()
+			projectController := krmConfigFor(defaultRunaiConfig(), validating, mutating).Spec.ProjectController
+			Expect(projectController.ExtraProjectRoleBindings).To(HaveLen(19))
 
 			var names []string
 			for _, binding := range projectController.ExtraProjectRoleBindings {
 				names = append(names, binding.Name)
 				Expect(binding.ServiceAccountName).NotTo(BeEmpty())
-				// Everything outside the OpenShift set binds the install namespace.
-				Expect(binding.BindProjectServiceAccount).To(BeNil())
+				if binding.Name == "runai-argo-workflow" {
+					Expect(binding.ServiceAccountName).To(Equal("default"))
+					Expect(binding.BindProjectServiceAccount).To(HaveValue(BeTrue()))
+				} else {
+					Expect(binding.BindProjectServiceAccount).To(BeNil())
+				}
 			}
-			Expect(names).To(ContainElements("runai-agent", "cluster-sync", "anyworkload-controller", "inference-endpoint-controller"))
+			Expect(names).To(ContainElements("runai-agent", "cluster-sync", "anyworkload-controller", "inference-endpoint-controller", "runai-argo-workflow"))
 			// KRM's controller reaches project namespaces cluster-wide, and the Run:ai
 			// service account this bound no longer exists.
 			Expect(names).NotTo(ContainElement("runai-project-controller-project"))
 			Expect(names).NotTo(ContainElements(openShiftSCCBindings))
+		})
+
+		It("omits the Argo grant until both fail-closed webhook configurations are installed", func() {
+			validating, mutating := argoAdmissionFixtures()
+			Expect(krmConfigFor(defaultRunaiConfig(), validating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
+			mutating.Webhooks[0].FailurePolicy = ptr.To(admissionv1.Ignore)
+			Expect(krmConfigFor(defaultRunaiConfig(), validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
+		})
+
+		It("omits the Argo binding when the admission controller is disabled", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.AnyworkloadController.Enabled = ptr.To(false)
+			validating, mutating := argoAdmissionFixtures()
+			var names []string
+			for _, binding := range krmConfigFor(runaiConfig, validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings {
+				names = append(names, binding.Name)
+			}
+			Expect(names).NotTo(ContainElement("runai-argo-workflow"))
+		})
+
+		It("omits the Argo binding when KRM role binding creation is disabled", func() {
+			runaiConfig := defaultRunaiConfig()
+			runaiConfig.Spec.ProjectController.CreateRoleBindings = ptr.To(false)
+			validating, mutating := argoAdmissionFixtures()
+			Expect(krmConfigFor(runaiConfig, validating, mutating).Spec.ProjectController.ExtraProjectRoleBindings).To(HaveLen(18))
 		})
 
 		It("adds the OpenShift SCC bindings against the project's own service account", func() {

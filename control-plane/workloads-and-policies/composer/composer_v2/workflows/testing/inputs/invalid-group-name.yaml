@@ -1,0 +1,5 @@
+groups:
+- name: 1st
+  tasks:
+  - image: busybox:1.37
+    command: "true"

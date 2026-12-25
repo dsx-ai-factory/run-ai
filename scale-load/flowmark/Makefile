@@ -14,8 +14,12 @@ build:
 	go build -o $(BIN_DIR) ./cmd/...
 .PHONY: build
 
-test: test-go
+test: test-go test-dashboard
 .PHONY: test
+
+test-dashboard:
+	node --test dashboard/app.test.js
+.PHONY: test-dashboard
 
 lint: lint-go
 .PHONY: lint

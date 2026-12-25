@@ -1,0 +1,18 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storage:
+      emptyDirVolume:
+      - name: scratch
+        path: /mnt/out
+    storageRef:
+    - name: data
+      type: s3
+      output:
+        mountPath: /mnt/out/
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data

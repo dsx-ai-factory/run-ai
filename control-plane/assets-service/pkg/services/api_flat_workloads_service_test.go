@@ -45,6 +45,7 @@ var _ = Describe("Flat asset resolution", func() {
 		computeRequest := buildRandomProjectCompute(randoms)
 		computeRequest.Spec = &api.ComputeAssetSpec{
 			GpuDevicesRequest: convutils.Ref(int32(3)),
+			GpuType:           convutils.Ref("A100"),
 			GpuRequestType:    convutils.Ref(api.GPUREQUESTTYPE_PORTION),
 			GpuPortionRequest: convutils.Ref(1.0),
 			CpuCoreRequest:    convutils.Ref(0.5),
@@ -65,11 +66,13 @@ var _ = Describe("Flat asset resolution", func() {
 
 		var flat api.AssetFlatResponse
 		Expect(json.Unmarshal(resp.Body.Bytes(), &flat)).To(Succeed())
+		Expect(flat.Worker.GpuType).To(HaveValue(Equal("A100")))
 		Expect(flat.Worker.Compute).NotTo(BeNil())
 		Expect(flat.Worker.Compute.GpuDevicesRequest).To(HaveValue(Equal(int32(3))))
 		Expect(flat.Worker.Compute.CpuCoreRequest).To(HaveValue(Equal(0.5)))
 		if workloadType == api.WORKLOADTYPE_DISTRIBUTED {
 			Expect(flat.Master).NotTo(BeNil())
+			Expect(flat.Master.GpuType).To(HaveValue(Equal("A100")))
 			Expect(flat.Master.Compute).NotTo(BeNil())
 			Expect(flat.Master.Compute.GpuDevicesRequest).To(HaveValue(Equal(int32(3))))
 		}
@@ -77,5 +80,7 @@ var _ = Describe("Flat asset resolution", func() {
 		Entry("workspace", api.WORKLOADTYPE_WORKSPACE),
 		Entry("training", api.WORKLOADTYPE_TRAINING),
 		Entry("distributed training", api.WORKLOADTYPE_DISTRIBUTED),
+		Entry("inference", api.WORKLOADTYPE_INFERENCE),
+		Entry("distributed inference replica", api.WORKLOADTYPE_DISTRIBUTED_INFERENCE),
 	)
 })

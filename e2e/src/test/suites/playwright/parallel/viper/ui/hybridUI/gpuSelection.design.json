@@ -1,0 +1,99 @@
+{
+    "issueUrl": "https://github.com/dsx-ai-factory/run-ai/issues/3952",
+    "frames": {
+        "trainingWorker": {
+            "name": "Distributed training worker GPU controls and scheduling",
+            "nodeId": "27342:234814"
+        },
+        "trainingFraction": {
+            "name": "Distributed training worker fractional resources",
+            "nodeId": "27342:223677"
+        },
+        "inferenceResources": {
+            "name": "Custom inference fractional resources and sharing help",
+            "nodeId": "26688:476173"
+        },
+        "poolBehavior": {
+            "name": "Node pool scheduling interactions",
+            "nodeId": "112:35474"
+        },
+        "poolModelsTooltip": {
+            "name": "All GPU models in a node pool",
+            "nodeId": "112:35498"
+        },
+        "poolNameTooltip": {
+            "name": "Full node pool name",
+            "nodeId": "112:35504"
+        },
+        "poolRemoveTooltip": {
+            "name": "Remove node pool help",
+            "nodeId": "219:57193"
+        },
+        "nimModel": {
+            "name": "NIM model selection",
+            "nodeId": "26688:481256"
+        },
+        "vllmModel": {
+            "name": "vLLM model selection",
+            "nodeId": "26705:229745"
+        }
+    },
+    "cases": {
+        "trainingAny": {
+            "frame": "trainingWorker",
+            "name": "Any GPU and zero devices"
+        },
+        "trainingNodePools": {
+            "frame": "trainingWorker",
+            "name": "Default scheduling priorities"
+        },
+        "trainingFraction": {
+            "frame": "trainingFraction",
+            "name": "Fractional GPU memory with a limit"
+        },
+        "trainingSharing": {
+            "frame": "trainingFraction",
+            "name": "Sharing mode at rest"
+        },
+        "inferenceFraction": {
+            "frame": "inferenceResources",
+            "name": "Fractional GPU memory without a limit"
+        },
+        "inferenceMemoryUnits": {
+            "frame": "inferenceResources",
+            "name": "Percentage and absolute memory units"
+        },
+        "inferenceSharing": {
+            "frame": "inferenceResources",
+            "name": "Sharing-mode options"
+        },
+        "timeSlicingHelp": {
+            "frame": "inferenceResources",
+            "name": "Time-slicing explanation"
+        },
+        "smSharingHelp": {
+            "frame": "inferenceResources",
+            "name": "SM-sharing explanation"
+        },
+        "selectedPoolFilter": {
+            "frame": "poolBehavior",
+            "name": "Filter priorities by GPU type"
+        },
+        "addNonmatchingPool": {
+            "frame": "poolBehavior",
+            "name": "Add a permitted nonmatching pool"
+        },
+        "allPoolModels": {
+            "frame": "poolModelsTooltip",
+            "name": "Read every GPU model in a pool"
+        },
+        "truncatedPoolName": {
+            "frame": "poolNameTooltip",
+            "name": "Read a truncated pool name"
+        },
+        "removePoolTooltip": {
+            "frame": "poolRemoveTooltip",
+            "name": "Identify the remove action"
+        }
+    }
+}

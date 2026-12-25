@@ -14,6 +14,7 @@ vi.mock("@/composables/node-pool/node-pool-scheduling-data.util", () => ({ loadS
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { loadSchedulingResources } from "@/composables/node-pool/node-pool-scheduling-data.util";
 import { useNodePoolWizardData } from "./use-node-pool-wizard-data.composable";
+import { ForbiddenError } from "@/models/http-response.model";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -160,5 +161,22 @@ describe("wizard pool loading", () => {
     expect(loadSchedulingResources).not.toHaveBeenCalled();
     await data.refresh();
     expect(clusterService.getNodepool).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { fallback: pool("a"), loads: true },
+    { fallback: pool("b"), loads: false },
+    { fallback: undefined, loads: false },
+  ])("continues with the minimal pool when the full pool is forbidden ($fallback.id)", async ({ fallback, loads }) => {
+    vi.mocked(clusterService.getNodepool).mockRejectedValue(new ForbiddenError("forbidden"));
+    const loadStep = vi.fn().mockResolvedValue(undefined);
+    const scope = effectScope();
+    scopes.push(scope);
+    const data = scope.run(() => useNodePoolWizardData(ref("a"), { loadStep, fallbackPool: () => fallback }));
+    await flushPromises();
+
+    expect(loadStep).toHaveBeenCalledTimes(loads ? 1 : 0);
+    expect(data?.pool.value?.id).toBe(loads ? "a" : undefined);
+    expect(data?.loadError.value).toBe(loads ? "" : "forbidden");
   });
 });

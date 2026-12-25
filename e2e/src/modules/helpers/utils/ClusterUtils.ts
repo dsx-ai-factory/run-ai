@@ -13,12 +13,84 @@ import {
     ClusterReportedConfig,
     ClustersMinimalData,
     DisplayedCluster,
+    DefaultNodepoolConfig,
     GetClustersMinimalData200Response
 } from '../../api/apis/clusterApi';
-import { bashCli } from '../../cli';
+import { bashCli, kubeCli } from '../../cli';
 import http from 'http';
+import { V1EnvVar } from '@kubernetes/client-node';
+import { isEqual } from 'lodash-es';
+import { helmRepoName, namespaceCP } from '../config/const';
+import { waitForDeploymentRollout } from './wlrRestartUtils';
 
 export class ClusterUtils {
+    async cleanupCluster(clusterId: string, timeout = 120): Promise<void> {
+        await this.deleteCluster(flowRootState.users.system_administrator.accessToken, clusterId);
+        await Promise.all([
+            waitUtils.waitForClusterApiDeletion(clusterId, timeout),
+            waitUtils.waitForClusterNodePoolsDeletion(clusterId, timeout)
+        ]);
+    }
+
+    async cleanupClusters(clusterIds: string[], timeout = 120): Promise<void> {
+        await Promise.all(
+            [...clusterIds].map(async (clusterId) => {
+                try {
+                    await this.cleanupCluster(clusterId, timeout);
+                    const index = clusterIds.indexOf(clusterId);
+                    if (index >= 0) {
+                        clusterIds.splice(index, 1);
+                    }
+                } catch (error) {
+                    logger.error(`Failed to delete cluster ${clusterId}`, error);
+                }
+            })
+        );
+    }
+
+    async getClusterServiceEnvVar(name: string): Promise<V1EnvVar | undefined> {
+        const deployment = await kubeCli.getDeployment(`${helmRepoName}-cluster-service`, namespaceCP);
+        const container = deployment.spec.template.spec.containers.find((item) =>
+            item.name.includes('cluster-service')
+        );
+        if (!container) {
+            throw new Error('Cluster-service container not found');
+        }
+        return structuredClone(container.env?.find((variable) => variable.name === name));
+    }
+
+    async setClusterServiceEnvVar(name: string, value?: Omit<V1EnvVar, 'name'>): Promise<void> {
+        const deploymentName = `${helmRepoName}-cluster-service`;
+        const deployment = await kubeCli.getDeployment(deploymentName, namespaceCP);
+        const containers = deployment.spec.template.spec.containers;
+        const containerIndex = containers.findIndex((container) =>
+            container.name.includes('cluster-service')
+        );
+        if (containerIndex < 0) {
+            throw new Error(`Cluster-service container not found in ${deploymentName}`);
+        }
+        const env = containers[containerIndex].env ?? [];
+        const envIndex = env.findIndex((variable) => variable.name === name);
+        const variable = value === undefined ? undefined : { ...structuredClone(value), name };
+        const shouldUpdate =
+            variable === undefined ? envIndex >= 0 : envIndex < 0 || !isEqual(env[envIndex], variable);
+        if (shouldUpdate) {
+            const path = `/spec/template/spec/containers/${containerIndex}/env`;
+            let patch: { op: string; path: string; value?: unknown };
+            if (variable === undefined) {
+                patch = { op: 'remove', path: `${path}/${envIndex}` };
+            } else if (containers[containerIndex].env === undefined) {
+                patch = { op: 'add', path, value: [variable] };
+            } else if (envIndex < 0) {
+                patch = { op: 'add', path: `${path}/-`, value: variable };
+            } else {
+                patch = { op: 'replace', path: `${path}/${envIndex}`, value: variable };
+            }
+            await kubeCli.patchDeployment(deploymentName, namespaceCP, [patch]);
+        }
+        await waitForDeploymentRollout(deploymentName, namespaceCP);
+    }
+
     async list(accessToken = flowRootState.users.system_administrator.accessToken): Promise<Array<Cluster>> {
         backendClusterApi.clusterApi.accessToken = accessToken;
         const a = await backendClusterApi.clusterApi.v1K8sClustersGet();
@@ -89,13 +161,15 @@ export class ClusterUtils {
         accessToken: string,
         name: string,
         domain: string,
-        version: string
+        version: string,
+        defaultNodepoolConfig?: DefaultNodepoolConfig
     ): Promise<DisplayedCluster> {
         clusterApi.clustersApi.accessToken = accessToken;
         const cluster = await clusterApi.clustersApi.createCluster({
             name: name,
             domain: domain,
-            version: version
+            version: version,
+            defaultNodepoolConfig
         });
         return cluster.body;
     }

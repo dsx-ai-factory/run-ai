@@ -13,6 +13,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
+	admissionv1 "k8s.io/api/admissionregistration/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -51,9 +52,11 @@ func New(cachedClient client.Client, uncachedReader client.Reader,
 
 // Leases are read uncached: a cached Get would start a Lease informer needing
 // list/watch RBAC, but only get/delete are granted (orphan-Lease cleanup).
+// The operator role also lacks watch permission on webhook configurations.
 func readUncached(obj runtime.Object) bool {
 	switch obj.(type) {
-	case *coordinationv1.Lease, *coordinationv1.LeaseList:
+	case *coordinationv1.Lease, *coordinationv1.LeaseList,
+		*admissionv1.ValidatingWebhookConfiguration, *admissionv1.MutatingWebhookConfiguration:
 		return true
 	default:
 		return false

@@ -27,9 +27,8 @@ type SupersetSpec struct {
 	// Defines the pod specification for the workers. Required only if the number of workers is greater than 0.
 	Worker NullableDistributedInferenceLeaderWorkerSpec `json:"worker,omitempty"`
 	// Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
-	Category NullableString `json:"category,omitempty" validate:"regexp=.*"`
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool `json:"loadAwareRouting,omitempty"`
+	Category         NullableString           `json:"category,omitempty" validate:"regexp=.*"`
+	LoadAwareRouting NullableLoadAwareRouting `json:"loadAwareRouting,omitempty"`
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
 	NodePools      []string               `json:"nodePools,omitempty"`
 	Preemptibility NullablePreemptibility `json:"preemptibility,omitempty"`
@@ -44,6 +43,7 @@ type SupersetSpec struct {
 	Replicas             NullableInt32                `json:"replicas,omitempty"`
 	Autoscaling          NullableAutoScaling          `json:"autoscaling,omitempty"`
 	ServingConfiguration NullableServingConfiguration `json:"servingConfiguration,omitempty"`
+	Accelerator          NullableAcceleratorSelection `json:"accelerator,omitempty"`
 	// Set of annotations to populate into the container running the workload.
 	Annotations []Annotation `json:"annotations,omitempty"`
 	// Arguments to the command that the container running the workload executes.
@@ -65,6 +65,8 @@ type SupersetSpec struct {
 	EnvironmentVariables []EnvironmentVariable `json:"environmentVariables,omitempty"`
 	// Set of container ports that the workload exposes via URLs.
 	ExposedUrls []ExposedUrl `json:"exposedUrls,omitempty"`
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	GpuType NullableString `json:"gpuType,omitempty"`
 	// Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
 	Image           NullableString          `json:"image,omitempty" validate:"regexp=.*"`
 	ImagePullPolicy NullableImagePullPolicy `json:"imagePullPolicy,omitempty"`
@@ -280,9 +282,9 @@ func (o *SupersetSpec) UnsetCategory() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SupersetSpec) GetLoadAwareRouting() bool {
+func (o *SupersetSpec) GetLoadAwareRouting() LoadAwareRouting {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
+		var ret LoadAwareRouting
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -291,7 +293,7 @@ func (o *SupersetSpec) GetLoadAwareRouting() bool {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SupersetSpec) GetLoadAwareRoutingOk() (*bool, bool) {
+func (o *SupersetSpec) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -307,8 +309,8 @@ func (o *SupersetSpec) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *SupersetSpec) SetLoadAwareRouting(v bool) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *SupersetSpec) SetLoadAwareRouting(v LoadAwareRouting) {
 	o.LoadAwareRouting.Set(&v)
 }
 
@@ -740,6 +742,49 @@ func (o *SupersetSpec) SetServingConfigurationNil() {
 // UnsetServingConfiguration ensures that no value is present for ServingConfiguration, not even an explicit nil
 func (o *SupersetSpec) UnsetServingConfiguration() {
 	o.ServingConfiguration.Unset()
+}
+
+// GetAccelerator returns the Accelerator field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetSpec) GetAccelerator() AcceleratorSelection {
+	if o == nil || IsNil(o.Accelerator.Get()) {
+		var ret AcceleratorSelection
+		return ret
+	}
+	return *o.Accelerator.Get()
+}
+
+// GetAcceleratorOk returns a tuple with the Accelerator field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetSpec) GetAcceleratorOk() (*AcceleratorSelection, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Accelerator.Get(), o.Accelerator.IsSet()
+}
+
+// HasAccelerator returns a boolean if a field has been set.
+func (o *SupersetSpec) HasAccelerator() bool {
+	if o != nil && o.Accelerator.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetAccelerator gets a reference to the given NullableAcceleratorSelection and assigns it to the Accelerator field.
+func (o *SupersetSpec) SetAccelerator(v AcceleratorSelection) {
+	o.Accelerator.Set(&v)
+}
+
+// SetAcceleratorNil sets the value for Accelerator to be an explicit nil
+func (o *SupersetSpec) SetAcceleratorNil() {
+	o.Accelerator.Set(nil)
+}
+
+// UnsetAccelerator ensures that no value is present for Accelerator, not even an explicit nil
+func (o *SupersetSpec) UnsetAccelerator() {
+	o.Accelerator.Unset()
 }
 
 // GetAnnotations returns the Annotations field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -1226,6 +1271,49 @@ func (o *SupersetSpec) HasExposedUrls() bool {
 // SetExposedUrls gets a reference to the given []ExposedUrl and assigns it to the ExposedUrls field.
 func (o *SupersetSpec) SetExposedUrls(v []ExposedUrl) {
 	o.ExposedUrls = v
+}
+
+// GetGpuType returns the GpuType field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetSpec) GetGpuType() string {
+	if o == nil || IsNil(o.GpuType.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.GpuType.Get()
+}
+
+// GetGpuTypeOk returns a tuple with the GpuType field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetSpec) GetGpuTypeOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.GpuType.Get(), o.GpuType.IsSet()
+}
+
+// HasGpuType returns a boolean if a field has been set.
+func (o *SupersetSpec) HasGpuType() bool {
+	if o != nil && o.GpuType.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetGpuType gets a reference to the given NullableString and assigns it to the GpuType field.
+func (o *SupersetSpec) SetGpuType(v string) {
+	o.GpuType.Set(&v)
+}
+
+// SetGpuTypeNil sets the value for GpuType to be an explicit nil
+func (o *SupersetSpec) SetGpuTypeNil() {
+	o.GpuType.Set(nil)
+}
+
+// UnsetGpuType ensures that no value is present for GpuType, not even an explicit nil
+func (o *SupersetSpec) UnsetGpuType() {
+	o.GpuType.Unset()
 }
 
 // GetImage returns the Image field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -2351,6 +2439,9 @@ func (o SupersetSpec) ToMap() (map[string]interface{}, error) {
 	if o.ServingConfiguration.IsSet() {
 		toSerialize["servingConfiguration"] = o.ServingConfiguration.Get()
 	}
+	if o.Accelerator.IsSet() {
+		toSerialize["accelerator"] = o.Accelerator.Get()
+	}
 	if o.Annotations != nil {
 		toSerialize["annotations"] = o.Annotations
 	}
@@ -2386,6 +2477,9 @@ func (o SupersetSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if o.ExposedUrls != nil {
 		toSerialize["exposedUrls"] = o.ExposedUrls
+	}
+	if o.GpuType.IsSet() {
+		toSerialize["gpuType"] = o.GpuType.Get()
 	}
 	if o.Image.IsSet() {
 		toSerialize["image"] = o.Image.Get()

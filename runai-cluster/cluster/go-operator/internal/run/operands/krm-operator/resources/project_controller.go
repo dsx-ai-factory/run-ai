@@ -17,7 +17,7 @@ import (
 	project_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/project-controller"
 )
 
-func convertProjectController(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.ProjectController {
+func convertProjectController(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess bool) *kaiv1alpha1.ProjectController {
 	config := runaiConfig.Spec.ProjectController
 	if config == nil {
 		return nil
@@ -31,8 +31,9 @@ func convertProjectController(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.Pro
 			// would quietly throttle the controller.
 			K8sClientConfig: (*kaicommon.K8sClientConfig)(config.K8sClientConfig),
 			Affinity:        config.Affinity,
-			// Image is KRM's own, resolved from its chart. PodDisruptionBudget is
-			// left to KRM's default of disabled, matching runai, which creates none.
+			Image:           krmServiceImage(config.Image),
+			// PodDisruptionBudget is left to KRM's default of disabled, matching
+			// runai, which creates none.
 		},
 		ControllerService: &kaiv1alpha1.ProjectControllerService{
 			Metrics: projectControllerMetricsPorts(config),
@@ -61,7 +62,7 @@ func convertProjectController(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.Pro
 		},
 		// No extra args: every flag the operand passed is either modelled above or
 		// already passed by KRM's operator from the CR.
-		ExtraProjectRoleBindings: runaiProjectRoleBindings(runaiConfig),
+		ExtraProjectRoleBindings: runaiProjectRoleBindings(runaiConfig, grantArgoAccess),
 		// RoleBindingsConfigMapName is deliberately unset: KRM names and owns it
 		DeleteBlockers: runaiDeletionBlockers(),
 		Replicas:       config.Replicas,

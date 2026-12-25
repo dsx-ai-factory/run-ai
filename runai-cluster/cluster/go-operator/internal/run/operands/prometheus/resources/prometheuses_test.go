@@ -36,6 +36,16 @@ import (
 
 const controlPlaneImagePullSecretName = "runai-reg-creds"
 
+// The operand emits the monitored namespaces sorted and deduplicated so that the
+// desired object compares equal to the live one across reconciles.
+var expectedMonitoredNamespaces = []string{
+	consts.DGXCSystemNamespace,
+	consts.KubeSystemNamespace,
+	consts.MonitoringNamespace,
+	consts.OpenshiftMonitoringNamespace,
+	runv1.DefaultNamespace,
+}
+
 var _ = Describe("Prometheuses", func() {
 	var (
 		ctx       = context.Background()
@@ -166,14 +176,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemForRKEMonitoringNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -214,14 +217,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -232,14 +228,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -354,14 +343,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -402,14 +384,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -419,14 +394,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -577,14 +545,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -625,14 +586,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -642,14 +596,7 @@ var _ = Describe("Prometheuses", func() {
 								{
 									Key:      "kubernetes.io/metadata.name",
 									Operator: metav1.LabelSelectorOpIn,
-									Values: []string{
-										runv1.DefaultNamespace,
-										consts.OpenshiftMonitoringNamespace,
-										consts.MonitoringNamespace,
-										consts.KubeSystemNamespace,
-										consts.DGXCSystemNamespace,
-										consts.MonitoringNamespace,
-									},
+									Values:   expectedMonitoredNamespaces,
 								},
 							},
 						}
@@ -719,6 +666,32 @@ var _ = Describe("Prometheuses", func() {
 			Expect(string(objJSON)).To(Equal(string(expectedJSON)), caseName)
 		})
 	}
+
+	It("does not carry over the RunaiConfig owner reference of a Prometheus created before 2.22, keeping other owners", func() {
+		var runaiConfig *runv1.RunaiConfig
+		for _, caseDetails := range cases {
+			runaiConfig = caseDetails.runaiConfig
+			break
+		}
+
+		Expect(k8sReader.Create(ctx, &monitoringv1.Prometheus{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "runai",
+				Namespace: "runai",
+				OwnerReferences: []metav1.OwnerReference{
+					{APIVersion: runv1.GroupVersion.String(), Kind: runv1.RunaiConfigKind, Name: "runai", UID: "config-uid"},
+					{APIVersion: "example.com/v1", Kind: "Other", Name: "other", UID: "other-uid"},
+				},
+			},
+		})).To(Succeed())
+
+		obj, err := NewPrometheusResource("prometheus", k8sReader, runaiConfig).Object(ctx)
+		Expect(err).ToNot(HaveOccurred())
+
+		owners := obj.GetOwnerReferences()
+		Expect(owners).To(HaveLen(1))
+		Expect(owners[0].Kind).To(Equal("Other"))
+	})
 })
 
 var _ = Describe("shouldEnableOTLPReceiver", func() {
@@ -767,5 +740,34 @@ var _ = Describe("shouldEnableOTLPReceiver", func() {
 		emptyReader := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
 		_, err := shouldEnableOTLPReceiver(ctx, makeRunaiConfig(ptr.To(true)), emptyReader)
 		Expect(err).To(HaveOccurred())
+	})
+})
+
+var _ = Describe("getMonitoredNamespaces", func() {
+	var ctx = context.Background()
+
+	newConfig := func() *runv1.RunaiConfig {
+		runaiConfig := &runv1.RunaiConfig{}
+		runaiConfig.SetDefaultsWhereNeeded()
+		runaiConfig.Spec.Internal.Development.SkipDependencyChecks = true
+		return runaiConfig
+	}
+
+	projectNamespace := func(name string) *v1.Namespace {
+		return &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"runai/queue": name}}}
+	}
+
+	It("returns a sorted list without duplicates", func() {
+		reader := fake.NewClientBuilder().
+			WithScheme(scheme_init.Scheme()).
+			WithObjects(projectNamespace("zeta"), projectNamespace("alpha"), projectNamespace("monitoring")).
+			Build()
+
+		namespaces, err := getMonitoredNamespaces(ctx, newConfig(), reader)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(namespaces).To(Equal([]string{
+			"alpha", consts.DGXCSystemNamespace, consts.KubeSystemForRKEMonitoringNamespace,
+			consts.MonitoringNamespace, consts.OpenshiftMonitoringNamespace, "runai", "zeta",
+		}))
 	})
 })

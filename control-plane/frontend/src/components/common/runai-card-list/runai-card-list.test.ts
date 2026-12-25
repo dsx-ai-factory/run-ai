@@ -118,6 +118,53 @@ describe("runai-card-list.vue", () => {
     expect(runaiCardListCmp.vm.slide).toBe(idx);
   });
 
+  describe("filtering local cards", () => {
+    const cards = Array.from({ length: 8 }, (_, index) => ({
+      ...computeResourcesMockedData.list[0],
+      id: String(index),
+    }));
+
+    test("shows the matching card when search removes the selected card on a later page", async () => {
+      await runaiCardListCmp.setProps({ loading: false, list: cards, selectedItems: ["7"] });
+      expect(runaiCardListCmp.vm.page).toBe(2);
+
+      await runaiCardListCmp.setProps({ list: [cards[1]] });
+
+      expect(runaiCardListCmp.vm.page).toBe(1);
+      expect(runaiCardListCmp.vm.slide).toBe(0);
+      expect(runaiCardListCmp.emitted("changed")).toBeUndefined();
+    });
+
+    test("handles an initially hidden selection and finds it when the filter clears", async () => {
+      factory({ loading: false, list: [cards[1]], selectedItems: ["7"] });
+      expect(runaiCardListCmp.vm.slide).toBe(0);
+
+      await runaiCardListCmp.setProps({ list: cards });
+
+      expect(runaiCardListCmp.vm.slide).toBe(1);
+      expect(runaiCardListCmp.vm.page).toBe(2);
+    });
+
+    test("uses the first visible page for multiple selections regardless of selection order", async () => {
+      factory({ loading: false, list: cards, multiSelect: true, selectedItems: ["7", "missing", "1"] });
+
+      expect(runaiCardListCmp.vm.slide).toBe(0);
+      expect(runaiCardListCmp.vm.page).toBe(1);
+    });
+
+    test("preserves manual pagination until the selected page is removed", async () => {
+      await runaiCardListCmp.setProps({ loading: false, list: cards });
+      runaiCardListCmp.vm.updateSlide(2);
+
+      await runaiCardListCmp.setProps({ list: cards.slice(1) });
+      expect(runaiCardListCmp.vm.page).toBe(2);
+
+      await runaiCardListCmp.setProps({ list: cards.slice(2) });
+      expect(runaiCardListCmp.vm.page).toBe(1);
+      expect(runaiCardListCmp.vm.slide).toBe(0);
+    });
+  });
+
   describe("server-side pagination", () => {
     beforeEach(() => {
       factory({

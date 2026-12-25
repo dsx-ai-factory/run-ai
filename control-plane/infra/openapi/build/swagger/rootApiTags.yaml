@@ -36,6 +36,7 @@ tags:
 - name: Workload properties
 - name: Workload templates
 - name: Distributed Inferences
+- name: Workflows
 - name: Permissions
 - name: Settings
 - name: Org unit

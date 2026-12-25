@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"golang.org/x/exp/maps"
 
 	constants2 "github.com/kai-scheduler/KAI-scheduler/pkg/podgrouper/podgrouper/plugins/constants"
@@ -31,7 +32,6 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/rs/zerolog/log"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/cachedclient"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
@@ -46,6 +46,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -239,12 +240,47 @@ func (h *ExternalWorkloadHandler) HandleWorkloadAddUpdateEvent(ctx context.Conte
 	addedResource := operation == utils.AddOperation
 
 	ownerRefs := object.GetOwnerReferences()
-	if len(ownerRefs) == 0 {
+	// Track native workflows before their first pod so immediate cancellation can reach Stopped.
+	managedWorkflow := gvk.Group == commonconstants.ArgoWorkflowGroup && gvk.Kind == commonconstants.ArgoWorkflowKind &&
+		object.GetLabels()[commonconstants.ConvertedFromNativeLabel] == clustercommonconstants.BoolTrueAsString &&
+		h.workloadRunnerOf(ctx, object) != nil
+	if len(ownerRefs) == 0 || managedWorkflow {
 		// this is the top-owned object
 		return h.handleTopOwnedObject(ctx, object, addedResource)
 	}
 
-	return h.handleOwnedObject(ctx, object, addedResource)
+	err := h.handleOwnedObject(ctx, object, addedResource)
+	// An owned object that is a separate workload is handled twice. As an owned object it stays a child of its top
+	// owner's ExternalWorkload, so the top owner keeps it in its status. As a top-owned object it gets an
+	// ExternalWorkload of its own, e.g. a workflow task attempt's row in the grid. The second handling runs even if the
+	// first failed, and both errors are returned, so the event is retried.
+	if h.alsoTreatAsSeparateWorkload(ctx, object, gvk) {
+		if workloadErr := h.handleTopOwnedObject(ctx, object, addedResource); workloadErr != nil {
+			err = multierror.Append(err, workloadErr)
+		}
+	}
+	return err
+}
+
+func (h *ExternalWorkloadHandler) alsoTreatAsSeparateWorkload(ctx context.Context, object client.Object,
+	gvk schema.GroupVersionKind,
+) bool {
+	gvkHandler, found := h.supportedGVKsHandlers[gvk]
+	if !found {
+		return false
+	}
+	separateWorkloadHandler, ok := gvkHandler.(SeparateWorkloadHandler)
+	return ok && separateWorkloadHandler.IsSeparateWorkload(object) && !h.isPartOfDroppedWorkload(ctx, object)
+}
+
+// isPartOfDroppedWorkload applies the drop rules of handleOwnedObject: the objects of a workload that is reported
+// through its own object must not get an ExternalWorkload of their own, whatever labels they carry.
+func (h *ExternalWorkloadHandler) isPartOfDroppedWorkload(ctx context.Context, object client.Object) bool {
+	topOwnerMeta, _, err := h.getTopResourceOwnerWithHandler(ctx, object)
+	if isDroppedByLabel(err) {
+		return true
+	}
+	return topOwnerMeta != nil && cachedclient.ShouldDropWorkload(topOwnerMeta)
 }
 
 func (h *ExternalWorkloadHandler) createChildId(object client.Object) *v1alpha1.ChildId {
@@ -269,6 +305,46 @@ func getExternalWorkloadName(obj client.Object) string {
 
 func (h *ExternalWorkloadHandler) HandleDeleteEvent(ctx context.Context, deleteObj client.Object, _ schema.GroupVersionKind, _ utils.TaskOperation) error {
 	log.Debug().Msgf("Handling workload delete event for %s", objectLogStr(deleteObj))
+	deletedErr := h.handleDeletedOwnedObject(ctx, deleteObj)
+	if err := h.deleteChildOfExternalWorkload(ctx, deleteObj); err != nil || deletedErr != nil {
+		return multierror.Append(err, deletedErr)
+	}
+	return nil
+}
+
+// handleDeletedOwnedObject passes the last state of a deleted object to the handler of its top owner, when the handler
+// needs it. A top owner that is gone, or that can't be found, has nothing left to handle it.
+func (h *ExternalWorkloadHandler) handleDeletedOwnedObject(ctx context.Context, deleteObj client.Object) error {
+	if len(deleteObj.GetOwnerReferences()) == 0 {
+		return nil
+	}
+	_, topOwnerMeta, err := h.getTopResourceOwnerWithHandler(ctx, deleteObj)
+	if err != nil {
+		log.Debug().Msgf("Not passing deleted %s to the handler of its top owner, which wasn't found: %s",
+			objectLogStr(deleteObj), err.Error())
+		return nil
+	}
+	if topOwnerMeta == nil {
+		return nil
+	}
+	gvkHandler := h.supportedGVKsHandlers[topOwnerMeta.GroupVersionKind()]
+	deletedOwnedObjectHandler, ok := gvkHandler.(DeletedOwnedObjectHandler)
+	if !ok {
+		return nil
+	}
+	topOwner, err := gvkHandler.GetObject(ctx, topOwnerMeta.GetName(), topOwnerMeta.GetNamespace())
+	if errors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get the top owner %s of deleted %s: %w",
+			objectLogStr(topOwnerMeta), objectLogStr(deleteObj), err)
+	}
+	return deletedOwnedObjectHandler.HandleDeletedOwnedObject(ctx, topOwner, deleteObj)
+}
+
+// deleteChildOfExternalWorkload removes a deleted object from the status of its ExternalWorkload.
+func (h *ExternalWorkloadHandler) deleteChildOfExternalWorkload(ctx context.Context, deleteObj client.Object) error {
 	childId := h.createChildId(deleteObj)
 	childIdsToDelete := []v1alpha1.ChildId{*childId}
 
@@ -436,6 +512,11 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForObject(ctx context.Co
 		return err
 	}
 
+	err = h.deleteExternalWorkloadOfRecreatedObject(ctx, object, externalWorkload)
+	if err != nil {
+		return err
+	}
+
 	err = h.createExternalWorkloadAndUpdateStatus(ctx, externalWorkload)
 	if err != nil {
 		return err
@@ -513,6 +594,36 @@ func (h *ExternalWorkloadHandler) rebindExternalWorkloadToObject(ctx context.Con
 	log.Info().Msgf("Re-bound externalworkload <%s/%s> to recreated %s",
 		reboundEW.Namespace, reboundEW.Name, objectLogStr(object))
 	return reboundEW, nil
+}
+
+// deleteExternalWorkloadOfRecreatedObject deletes the ExternalWorkload that a separate workload's object left under the
+// name of the one to create, when the object was recreated under the same name. For example, Argo recreates the pod of
+// a workflow task's attempt that was deleted while it ran. The object's owners own the ExternalWorkload, so it outlives
+// the object it was created for, and the new object's ExternalWorkload replaces it.
+func (h *ExternalWorkloadHandler) deleteExternalWorkloadOfRecreatedObject(ctx context.Context, object client.Object,
+	externalWorkload *v1alpha1.ExternalWorkload,
+) error {
+	existing := &v1alpha1.ExternalWorkload{}
+	if err := h.cachedClient.Get(ctx, client.ObjectKeyFromObject(externalWorkload), existing); err != nil {
+		if errors.IsNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get externalworkload <%s/%s>: %w", externalWorkload.Namespace, externalWorkload.Name, err)
+	}
+	if existing.Spec.OriginalWorkloadUID == externalWorkload.Spec.OriginalWorkloadUID ||
+		!reflect.DeepEqual(existing.OwnerReferences, externalWorkload.OwnerReferences) ||
+		!h.alsoTreatAsSeparateWorkload(ctx, object, object.GetObjectKind().GroupVersionKind()) {
+		return nil
+	}
+
+	err := h.cachedClient.Delete(ctx, existing, client.Preconditions{UID: &existing.UID})
+	if client.IgnoreNotFound(err) != nil {
+		return fmt.Errorf("delete externalworkload <%s/%s> of a previous %s: %w",
+			existing.Namespace, existing.Name, objectLogStr(object), err)
+	}
+	log.Info().Msgf("Deleted externalworkload <%s/%s> of a previous %s, which was recreated under the same name",
+		existing.Namespace, existing.Name, objectLogStr(object))
+	return nil
 }
 
 func (h *ExternalWorkloadHandler) getOriginalWorkloadUidName(object client.Object) (types.UID, string, error) {
@@ -657,11 +768,23 @@ func (h *ExternalWorkloadHandler) updateObservedStatusIfNeeded(ctx context.Conte
 }
 
 func (h *ExternalWorkloadHandler) GetFreshObject(ctx context.Context, key client.ObjectKey, gvk schema.GroupVersionKind) (client.Object, error) {
-	gvkHandler, found := h.supportedGVKsHandlers[gvk]
-	if !found {
+	if handler, found := h.supportedGVKsHandlers[gvk]; found {
+		return handler.GetObject(ctx, key.Name, key.Namespace)
+	}
+
+	obj, err := h.cachedClient.Scheme().New(gvk)
+	if runtime.IsNotRegisteredError(err) {
 		return nil, errors.NewNotFound(v1alpha1.Resource("GVKsHandler"), "")
 	}
-	return gvkHandler.GetObject(ctx, key.Name, key.Namespace)
+	if err != nil {
+		return nil, fmt.Errorf("create object for %s: %w", gvk, err)
+	}
+	object, ok := obj.(client.Object)
+	if !ok {
+		return nil, fmt.Errorf("object for %s does not implement client.Object", gvk)
+	}
+	object.GetObjectKind().SetGroupVersionKind(gvk)
+	return utils.GetObject(ctx, h.cachedClient, key.Name, key.Namespace, func() client.Object { return object })
 }
 
 func (h *ExternalWorkloadHandler) parseObjectToExternalWorkload(ctx context.Context, object client.Object,
@@ -1322,11 +1445,13 @@ func (h *ExternalWorkloadHandler) createExternalWorkloadForRunner(ctx context.Co
 		return nil
 	}
 
-	// the workload object may have appeared since the runner was enqueued; its own handler
-	// creates the ExternalWorkload, and racing it here would produce a second one
-	key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
-	if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
-		return nil
+	// Only registered workload handlers can create the ExternalWorkload when the template
+	// object appears; other registered Kubernetes kinds still need the runner fallback.
+	if _, supported := h.supportedGVKsHandlers[gvk]; supported {
+		key := client.ObjectKey{Name: template.GetName(), Namespace: runner.Namespace}
+		if child, getErr := h.GetFreshObject(ctx, key, gvk); getErr == nil && !utils.IsObjectNilOrEmpty(child) {
+			return nil
+		}
 	}
 
 	existing, err := utils.GetExternalWorkloadOfWorkloadRunner(ctx, string(runner.UID),

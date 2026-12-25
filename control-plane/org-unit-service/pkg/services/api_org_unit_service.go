@@ -33,20 +33,10 @@ import (
 
 const (
 	DefaultResourceRank      = models.DefaultResourceRank
-	DefaultResourceRankValue = 100
+	DefaultResourceRankValue = models.DefaultResourceRankValue
 )
 
-var RankValuesMap = map[string]int32{
-	"Highest":    255,
-	"VeryHigh":   240,
-	"High":       210,
-	"MediumHigh": 180,
-	"Medium":     150,
-	"MediumLow":  DefaultResourceRankValue,
-	"Low":        50,
-	"VeryLow":    20,
-	"Lowest":     1,
-}
+var RankValuesMap = models.RankValues
 
 type OrgUnitApiService struct {
 	AuthorizationClient   authorization_client.IAuthorizationClient
@@ -602,6 +592,17 @@ func (o OrgUnitApiService) OrgsNodePoolSummary(ctx context.Context, nodepoolId s
 	tenantId, err := ParseTenantId(ctx)
 	if err != nil {
 		return HandleError(err, http.StatusBadRequest, "Failed to parse tenant id"), nil
+	}
+
+	if nodepoolSummaryType == api.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING {
+		scheduling, err := dao.GetNodePoolSchedulingSummary(ctx, *tenantId, nodepoolId)
+		if err != nil {
+			return HandleDbError(ctx, err, "Failed to get node pool scheduling summary"), nil
+		}
+		return api.Response(http.StatusOK, api.OrgsNodePoolSummary200Response{
+			OrgUnitsNodepoolSummary: []api.OrgUnitsNodepoolSummaryInner{},
+			Scheduling:              scheduling,
+		}), nil
 	}
 
 	summary, err := dao.GetOrgUnitsNodepoolSummary(ctx, *tenantId, nodepoolId, nodepoolSummaryType)

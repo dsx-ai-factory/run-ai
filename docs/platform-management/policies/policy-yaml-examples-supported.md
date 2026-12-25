@@ -91,3 +91,21 @@ rules:
           key: cpu
           value: "4"
 ```
+
+## Deployment: Run Each Workload as Its Submitter
+
+Sets the user and group of every container from the IdP token of the user who submits the workload. Available in SSO-enabled installations. See [Enforcement types](supported-workload-type-policies.md#enforcement-types).
+
+```yaml
+rules:
+  - field: runAsUser
+    specSelector: allContainers
+    enforcements:
+      - set:
+          fromIdpToken: uid
+  - field: runAsGroup
+    specSelector: allContainers
+    enforcements:
+      - set:
+          fromIdpToken: gid
+```

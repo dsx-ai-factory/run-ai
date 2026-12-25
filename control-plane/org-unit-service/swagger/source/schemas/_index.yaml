@@ -200,6 +200,8 @@ ProjectNodePoolResourcesFilterSortFields:
   $ref: "./nodePoolResources/ProjectNodePoolResourcesFilterSortFields.yaml"
 SumResponse:
   $ref: "./nodePoolResources/SumResponse.yaml"
+NodePoolResourcesRankSum:
+  $ref: "./nodePoolResources/NodePoolResourcesRankSum.yaml"
 FairShareSimulationRequest:
   $ref: "./fairShareSimulation/FairShareSimulationRequest.yaml"
 FairShareSimulationSchedulingCapabilities:

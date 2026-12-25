@@ -28,6 +28,13 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 )
 
+type NodeDao struct {
+}
+
+func NewNodeDao() *NodeDao {
+	return &NodeDao{}
+}
+
 const ReadyStatus = "Ready"
 
 // NodeFieldsSubset holds a subset of node fields for comparison (can be extended with more fields)
@@ -65,7 +72,7 @@ func prepareNodeForUpsert(node *models.Node) []any {
 	}
 }
 
-func UpsertNode(ctx context.Context, node *models.Node) (*UpsertNodeResult, *api.Error) {
+func (d *NodeDao) UpsertNode(ctx context.Context, node *models.Node) (*UpsertNodeResult, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to upsert node <%s> in cluster <%s>", node.Name, node.ClusterUuid), nil)
 
@@ -119,7 +126,7 @@ func UpsertNode(ctx context.Context, node *models.Node) (*UpsertNodeResult, *api
 	}, nil
 }
 
-func UpsertNodes(ctx context.Context, nodes *[]models.Node, clusterUuid string) ([]UpsertNodeResult, *api.Error) {
+func (d *NodeDao) UpsertNodes(ctx context.Context, nodes *[]models.Node, clusterUuid string) ([]UpsertNodeResult, *api.Error) {
 	if len(*nodes) == 0 {
 		return []UpsertNodeResult{}, nil
 	}
@@ -197,7 +204,7 @@ func UpsertNodes(ctx context.Context, nodes *[]models.Node, clusterUuid string) 
 	return results, nil
 }
 
-func GetNodeById(ctx context.Context, tenantId int32, nodeId string, permittedScopes openapi.PermittedScopes) (*models.Node, *api.Error) {
+func (d *NodeDao) GetNodeById(ctx context.Context, tenantId int32, nodeId string, permittedScopes openapi.PermittedScopes) (*models.Node, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to get node with id <%s>", nodeId), nil)
 
@@ -223,7 +230,7 @@ func GetNodeById(ctx context.Context, tenantId int32, nodeId string, permittedSc
 
 // GetNodeInternal retrieves minimal node fields by cluster UUID and name.
 // This is optimized for internal services that only need specific fields like topology labels.
-func GetNodeInternal(ctx context.Context, tenantId int32, clusterId, nodeName string, selectFields []string) (*models.Node, *api.Error) {
+func (d *NodeDao) GetNodeInternal(ctx context.Context, tenantId int32, clusterId, nodeName string, selectFields []string) (*models.Node, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to get node <%s> in cluster <%s> tenantId <%d>", nodeName, clusterId, tenantId), nil)
 
@@ -242,7 +249,7 @@ func GetNodeInternal(ctx context.Context, tenantId int32, clusterId, nodeName st
 	return node, nil
 }
 
-func GetNodesByClusterUuid(
+func (d *NodeDao) GetNodesByClusterUuid(
 	ctx context.Context,
 	tenantId int32,
 	clusterUuid string,
@@ -304,14 +311,14 @@ func getNodesInternal(
 	return nodes, nil
 }
 
-func GetNodes(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter,
+func (d *NodeDao) GetNodes(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter,
 	sortBy string, sortOrder string, offset int32, limit int32, search string,
 ) (*[]models.Node, *api.Error) {
 	query := runaidb.DB().WithContext(ctx)
 	return getNodesInternal(ctx, query, tenantId, permittedScopes, filterBy, sortBy, sortOrder, offset, limit, search)
 }
 
-func CountNodesByClusterUuid(ctx context.Context, tenantId int32, clusterUuid string, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter, search string) (int64, *api.Error) {
+func (d *NodeDao) CountNodesByClusterUuid(ctx context.Context, tenantId int32, clusterUuid string, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter, search string) (int64, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to count nodes in cluster <%s>", clusterUuid), nil)
 
@@ -341,7 +348,7 @@ func CountNodesByClusterUuid(ctx context.Context, tenantId int32, clusterUuid st
 	return count, nil
 }
 
-func CountNodes(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter, search string) (int64, *api.Error) {
+func (d *NodeDao) CountNodes(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter, search string) (int64, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError, "Failed to count nodes", nil)
 
 	query := runaidb.DB().WithContext(ctx).Table(models.NodeTable)
@@ -370,7 +377,7 @@ func CountNodes(ctx context.Context, tenantId int32, permittedScopes *openapi.Pe
 	return count, nil
 }
 
-func DeleteNode(ctx context.Context, tenantId int32, clusterUuid, nodeName string) *api.Error {
+func (d *NodeDao) DeleteNode(ctx context.Context, tenantId int32, clusterUuid, nodeName string) *api.Error {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to delete node <%s> in cluster <%s>", nodeName, clusterUuid), nil)
 
@@ -389,7 +396,7 @@ func DeleteNode(ctx context.Context, tenantId int32, clusterUuid, nodeName strin
 	return nil
 }
 
-func DeleteUnreferencedNodes(ctx context.Context, nodes *[]models.Node, tenantId int32, clusterUuid, from, to string) *api.Error {
+func (d *NodeDao) DeleteUnreferencedNodes(ctx context.Context, nodes *[]models.Node, tenantId int32, clusterUuid, from, to string) *api.Error {
 	errorStr := fmt.Sprintf("Failed to delete unreferenced nodes in cluster <%s>", clusterUuid)
 	if from != "" {
 		errorStr = fmt.Sprintf("%s; from node <%s>", errorStr, from)
@@ -491,7 +498,7 @@ func getGpuNodeTelemetry(ctx context.Context, tenantId int32, tenantIds []string
 	return &telemetryGroupValues, nil
 }
 
-func GetGpuNodesCount(ctx context.Context, tenantId int32, tenantIds []string, clusterId string, nodepoolName string,
+func (d *NodeDao) GetGpuNodesCount(ctx context.Context, tenantId int32, tenantIds []string, clusterId string, nodepoolName string,
 	permittedScopes *openapi.PermittedScopes, groupBy [][]string, onlyReadyNodes bool,
 ) (*[]models.TelemetryGroupValue, *api.Error) {
 	readyStr := ""
@@ -511,7 +518,7 @@ func GetGpuNodesCount(ctx context.Context, tenantId int32, tenantIds []string, c
 	return workloadTelemetry, nil
 }
 
-func GetGpuCount(ctx context.Context, tenantId int32, tenantIds []string, clusterId string, nodepoolName string,
+func (d *NodeDao) GetGpuCount(ctx context.Context, tenantId int32, tenantIds []string, clusterId string, nodepoolName string,
 	permittedScopes *openapi.PermittedScopes, groupBy [][]string, onlyReadyNodes bool,
 ) (*[]models.TelemetryGroupValue, *api.Error) {
 	readyStr := ""
@@ -553,7 +560,7 @@ type nodepoolGpuTypeRow struct {
 
 // Grouping on memory as well as model is deliberate: a pool holding one model in two memory
 // variants yields an entry per variant.
-func GetNodepoolsGpuTypes(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes,
+func (d *NodeDao) GetNodepoolsGpuTypes(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes,
 	keys []NodepoolKey,
 ) (map[NodepoolKey][]api.NodepoolGpuTypeDetails, *api.Error) {
 	result := map[NodepoolKey][]api.NodepoolGpuTypeDetails{}
@@ -611,7 +618,7 @@ func GetNodepoolsGpuTypes(ctx context.Context, tenantId int32, permittedScopes o
 	return result, nil
 }
 
-func HardDeleteAllTenantNodes(ctx context.Context, tenantId int32) error {
+func (d *NodeDao) HardDeleteAllTenantNodes(ctx context.Context, tenantId int32) error {
 	tx := runaidb.DB().WithContext(ctx).Begin().Unscoped()
 	committed := false
 	defer orm.FinalizeTransaction(tx, &committed)
@@ -629,7 +636,7 @@ func HardDeleteAllTenantNodes(ctx context.Context, tenantId int32) error {
 	return nil
 }
 
-func DeleteClusterNodes(ctx context.Context, tenantId int32, clusterUuid string) error {
+func (d *NodeDao) DeleteClusterNodes(ctx context.Context, tenantId int32, clusterUuid string) error {
 	_, err := runaidb.DB().WithContext(ctx).
 		Where("tenant_id = ?", tenantId).
 		Where("cluster_uuid = ?", clusterUuid).
@@ -642,7 +649,7 @@ func DeleteClusterNodes(ctx context.Context, tenantId int32, clusterUuid string)
 	return nil
 }
 
-func GetNodeLabelKeys(
+func (d *NodeDao) GetNodeLabelKeys(
 	ctx context.Context,
 	tenantID int32,
 	clusterID, searchText string,
@@ -662,7 +669,7 @@ func GetNodeLabelKeys(
 	return readNodeLabelOptions(query)
 }
 
-func GetNodeLabelValues(
+func (d *NodeDao) GetNodeLabelValues(
 	ctx context.Context,
 	tenantID int32,
 	clusterID, labelKey, searchText string,
@@ -718,4 +725,26 @@ func readNodeLabelOptions(query orm.DB) ([]string, *api.Error) {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to get node label options", err)
 	}
 	return options, nil
+}
+
+func (d *NodeDao) ListClusterNodes(
+	ctx context.Context, tenantID int32, clusterID string, poolIDs []string, labelKey, labelValue *string, offset, limit int32,
+) ([]api.NodeSummary, *api.Error) {
+	query := runaidb.DB().WithContext(ctx).Table(models.NodeTable).
+		Select("node.name, pool.id::text AS node_pool_id").
+		Joins(`JOIN nodepools AS pool ON pool.tenant_id = node.tenant_id
+			AND pool.cluster_id::text = node.cluster_uuid AND pool.name = node.node_pool`).
+		Where("node.tenant_id = ? AND node.cluster_uuid = ?", tenantID, clusterID).
+		Where("pool.deleted_at IS NULL AND pool.phase IS DISTINCT FROM ?", api.NODEPOOLPHASE_DELETING)
+	if poolIDs != nil {
+		query = query.Where("pool.id::text = ANY(?)", pq.Array(poolIDs))
+	}
+	if labelKey != nil {
+		query = query.Where("node.labels ->> ?::text = ?", labelKey, labelValue)
+	}
+	nodes := []api.NodeSummary{}
+	if _, err := query.Order("node.name").Offset(int(offset)).Limit(int(limit)).Scan(&nodes); err != nil {
+		return nil, api.NewError(http.StatusInternalServerError, "Failed to list cluster nodes", err)
+	}
+	return nodes, nil
 }

@@ -112,7 +112,11 @@ export class HelmReleaseUtils {
             const quote = '\'';
             return quote + s.replace(/'/g, quote + '\\' + quote + quote) + quote;
         };
-        const result = bashCli.execWithOutput(`helm get values ${q(releaseName)} -n ${q(namespace)} -o json`, false);
+        const command =
+            process.env.RUNAI_KIT_HELM_VALUES === 'true'
+                ? `/usr/local/bin/kit-helm-values ${q(releaseName)} ${q(namespace)}`
+                : `helm get values ${q(releaseName)} -n ${q(namespace)} -o json`;
+        const result = bashCli.execWithOutput(command, false);
         if (result.status !== 0) {
             throw new Error(`helm get values ${releaseName} failed: ${result.stderr}`);
         }

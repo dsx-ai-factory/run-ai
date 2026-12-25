@@ -9,6 +9,7 @@ import (
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"k8s.io/utils/ptr"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
@@ -17,7 +18,7 @@ import (
 // runaiProjectRoleBindings are the RoleBindings the project-controller replicates
 // into every project namespace. KRM builds them into the ConfigMap the controller
 // reads, so they move here from the ConfigMap the operand used to write.
-func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig) []kaiv1alpha1.ProjectRoleBinding {
+func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig, grantArgoAccess bool) []kaiv1alpha1.ProjectRoleBinding {
 	bindings := []kaiv1alpha1.ProjectRoleBinding{
 		{Name: "runai-accessrule-controller-project", ServiceAccountName: operands.RunaiAccessRuleControllerName},
 		{Name: "researcher-service-rw", ServiceAccountName: "researcher-service"},
@@ -68,6 +69,14 @@ func runaiProjectRoleBindings(runaiConfig *runaiv1.RunaiConfig) []kaiv1alpha1.Pr
 
 	// The per-project LimitRange binding is not listed: KRM ships its own builtin
 	// under the same feature flag, bound to the ClusterRole its chart renders.
+
+	if grantArgoAccess {
+		bindings = append(bindings, kaiv1alpha1.ProjectRoleBinding{
+			Name:                      constants.ArgoWorkflowRole,
+			ServiceAccountName:        "default",
+			BindProjectServiceAccount: ptr.To(true),
+		})
+	}
 
 	// Jupyter notebooks, S3 storage and hostpath storage rely on the project
 	// namespace's own default service account holding these SCCs. ClusterRoleName is

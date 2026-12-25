@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+type: object
+required: [name, nodePoolId]
+properties:
+  name:
+    type: string
+    description: The name of the node.
+    example: worker-07
+  nodePoolId:
+    $ref: "../../../../../infra/openapi/docs/schemas/resources/NodepoolId.yaml"
+x-schema-name: NodeSummary

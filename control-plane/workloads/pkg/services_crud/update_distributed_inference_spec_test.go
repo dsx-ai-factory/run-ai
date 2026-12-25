@@ -17,7 +17,7 @@ import (
 )
 
 func TestWriteBackDistributedInferenceSnapshotPropagatesUpsertError(t *testing.T) {
-	snapshot := &models_crud.WorkloadV2Snapshot{ID: uuid.New()}
+	snapshot := &models_crud.WorkloadV2Snapshot{SnapshotBase: models_crud.SnapshotBase{ID: uuid.New()}}
 	expected := api.NewError(http.StatusServiceUnavailable, "snapshot unavailable", nil)
 
 	actual := writeBackDistributedInferenceSnapshot(

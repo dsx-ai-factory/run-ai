@@ -31,11 +31,12 @@ type workloadsServiceConnectionMetadata struct {
 }
 
 // sendSubmissionToWorkloadMgr sends a prepared manifest to workloads-manager and writes the
-// returned workload id and desired phase back into params.Response.
-func sendSubmissionToWorkloadMgr(ctx context.Context, params *createWorkloadParams, submission *Submission) *workloadsApi.SubmissionErrorV2 {
+// returned workload id and desired phase back into params.Response. It returns the queue
+// update count for the workload snapshot.
+func sendSubmissionToWorkloadMgr(ctx context.Context, params *createWorkloadParams, submission *Submission) (int64, *workloadsApi.SubmissionErrorV2) {
 	workload, createErr := workloadsMgr.Get().CreateWorkloadV2(ctx, submission.Request)
 	if createErr != nil {
-		return workloadsApi.NewSubmissionErrorV2(createErr.Code, createErr.Message)
+		return 0, workloadsApi.NewSubmissionErrorV2(createErr.Code, createErr.Message)
 	}
 
 	params.AcceptedAt = time.Now().UTC()
@@ -55,7 +56,7 @@ func sendSubmissionToWorkloadMgr(ctx context.Context, params *createWorkloadPara
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to persist workloads-service connection metadata for workload %s: %v", params.Response.WorkloadId, err)
 	}
 
-	return nil
+	return workload.Metadata.GetUpdateCount(), nil
 }
 
 func persistWorkloadsServiceConnectionMetadata(

@@ -1,0 +1,27 @@
+description: >-
+  The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a
+  signal off. At least one weight must be above 0.
+type: object
+nullable: true
+properties:
+  queue:
+    description: Prefer replicas with fewer queued requests.
+    type: integer
+    format: int32
+    minimum: 0
+    maximum: 100
+    nullable: true
+  kvCache:
+    description: Prefer replicas with more free KV cache.
+    type: integer
+    format: int32
+    minimum: 0
+    maximum: 100
+    nullable: true
+  prefixCache:
+    description: Prefer replicas that already hold the beginning of the prompt.
+    type: integer
+    format: int32
+    minimum: 0
+    maximum: 100
+    nullable: true

@@ -202,7 +202,7 @@ The primary function of the NVIDIA Run:ai Scheduler is to match workloads with a
 
 ### Dynamic Resource Allocation (DRA)
 
-Dynamic Resource Allocation (DRA) is a Kubernetes-native mechanism that provides a more flexible alternative to static extended resources. Instead of requesting a fixed number of devices, workloads can express complex hardware requirements - such as GPU type, minimum GPU memory, GPU sharing, or priority lists - using `ResourceClaim` and `ResourceClaimTemplate` objects. `ResourceClaims` and `ResourceClaimTemplates` define the proprietary parameters of the requested hardware, such as GPUs or communication channels. DRA is GA in Kubernetes v1.34 and was Beta in v1.33, which is also supported.
+Dynamic Resource Allocation (DRA) is a Kubernetes-native mechanism that provides a more flexible alternative to static extended resources. Instead of requesting a fixed number of devices, workloads can express complex hardware requirements - such as GPU type, minimum GPU memory, GPU sharing, or priority lists - using `ResourceClaim` and `ResourceClaimTemplate` objects. `ResourceClaims` and `ResourceClaimTemplates` define the proprietary parameters of the requested hardware, such as GPUs or communication channels. DRA is GA in Kubernetes v1.34 and was Beta in v1.33, which is also supported. Resource claim templates managed by NVIDIA Run:ai require Kubernetes v1.34 or later.
 
 NVIDIA Run:ai has introduced DRA support progressively. Each supported resource type in DRA requires the respective vendor to advertise their proprietary driver:
 

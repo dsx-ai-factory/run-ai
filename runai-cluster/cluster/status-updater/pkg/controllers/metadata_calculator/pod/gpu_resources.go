@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/resourceutils/resources"
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -70,10 +71,10 @@ const (
 	TibInMib  = 1024 * 1024
 )
 
-// DRAGpuResolver resolves the number of GPUs a pod requests through DRA ResourceClaims and ResourceClaimTemplates.
+// DRAGpuResolver resolves GPU inventory for pods through DRA ResourceClaims and ResourceClaimTemplates.
 // It is implemented by *dra.DRAParser. A nil resolver means that DRA is not taken into account.
 type DRAGpuResolver interface {
-	ResolvePodRequestedGpuCount(ctx context.Context, pod *v1.Pod) (int64, error)
+	GetPodGpuInventories(ctx context.Context, pod *v1.Pod) ([]dra.GpuInventory, error)
 }
 
 func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.PodMetadata,
@@ -87,11 +88,23 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 	case receivedTypeNone:
 		return nil
 	case receivedTypeRegular:
-		gpus, err := getGpuRequestIncludingDRA(ctx, pod, draResolver)
+		gpus, draMemoryMb, err := getPodGpuAndMemory(ctx, pod, draResolver)
 		if err != nil {
 			return err
 		}
 		podMetrics.GPUs = gpus
+		if draMemoryMb > 0 {
+			totalMemoryMb := draMemoryMb
+			if specGpus := GetGpuRequest(pod); specGpus > 0 {
+				singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
+				if err != nil {
+					return err
+				}
+				totalMemoryMb += singleGpuMemory * specGpus
+			}
+			podMetrics.GpuMemory = int64(totalMemoryMb)
+			return nil
+		}
 		return matchAllMetrics(ctx, pod, podMetrics, kubeClient)
 	case receivedTypeFraction:
 		podMetrics.GPUs = GetGpuRequest(pod)
@@ -124,23 +137,6 @@ func GetGpuRequest(pod *v1.Pod) float64 {
 	}
 
 	return gpusCount
-}
-
-// getGpuRequestIncludingDRA returns the pod's GPU request from its spec (and GPU-fraction annotation) plus the GPUs
-// it requests through DRA claims. DRA GPUs are not part of the pod spec, so GetGpuRequest alone reports 0 for them.
-// Lookup errors are returned so that the reconcile is retried, rather than writing a wrong (zero) value.
-func getGpuRequestIncludingDRA(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, error) {
-	gpus := GetGpuRequest(pod)
-	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
-		return gpus, nil
-	}
-
-	draGpus, err := draResolver.ResolvePodRequestedGpuCount(ctx, pod)
-	if err != nil {
-		return 0, fmt.Errorf("failed to resolve DRA gpus of pod %s/%s: %w", pod.Namespace, pod.Name, err)
-	}
-
-	return gpus + float64(draGpus), nil
 }
 
 func GetGpuMemoryRequest(pod *v1.Pod) int64 {
@@ -177,6 +173,39 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 		}
 	}
 	return requestedMigDevices
+}
+
+func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
+	specGpus := GetGpuRequest(pod)
+	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
+		return specGpus, 0, nil
+	}
+
+	inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+	if err != nil {
+		return specGpus, 0, err
+	}
+
+	draGpus, draMemoryBytes := sumGpuInventory(inventories)
+	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
+}
+
+func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
+	var totalCount int64
+	var totalMemoryBytes float64
+	allHaveMemory := true
+	for _, inv := range inventories {
+		totalCount += int64(inv.Count)
+		if inv.MemoryBytes == nil {
+			allHaveMemory = false
+		} else if allHaveMemory {
+			totalMemoryBytes += float64(*inv.MemoryBytes) * float64(inv.Count)
+		}
+	}
+	if !allHaveMemory {
+		return totalCount, 0
+	}
+	return totalCount, totalMemoryBytes
 }
 
 // getAllocatedMigPortion returns the fraction of a whole GPU allocated to the pod through MIG devices: the compute

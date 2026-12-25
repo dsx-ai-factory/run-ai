@@ -15,7 +15,6 @@ import (
 
 	nimv1alpha1 "github.com/NVIDIA/k8s-nim-operator/api/apps/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/inferenceendpoint"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
@@ -38,7 +37,6 @@ const (
 	backendProtocolGRPCHAProxy        = "grpc"
 	haproxyForwardedUriHeader         = "X-Forwarded-Uri %[req.uri]"
 
-	nimLoadAwareRoutingProtectedMessage  = "load-aware routing: " + inferenceendpoint.AuthNotSupportedMessage
 	nimLoadAwareRoutingNotExposedMessage = "load-aware routing requires servingPort.exposeExternally to be true"
 	nimLoadAwareRoutingGRPCMessage       = "load-aware routing is not available for NIM services that serve gRPC"
 )
@@ -155,15 +153,15 @@ func validateNimServingPortAuthSupportedForClusterVersion(ctx context.Context, c
 	return api.NewError(http.StatusBadRequest, "servingPort authorization fields are supported for cluster version 2.25 and above", nil)
 }
 
-// nimInferenceRouting returns the routing carrier for a NIM spec that opted in to
-// load-aware routing, and nil otherwise, so a NIM that did not opt in submits
-// the same workload request as before.
+// nimInferenceRouting returns the routing carrier, with defaults filled in, for a
+// NIM spec that opted in to load-aware routing, and nil otherwise, so a NIM that
+// did not opt in submits the same workload request as before.
 func nimInferenceRouting(spec api.NimServiceSpec) *api.WorkloadV2ConfigurationInferenceRouting {
-	routing := &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: spec.LoadAwareRouting}
-	if !inferenceRoutingOptedIn(routing) {
+	loadAwareRouting := resolvedLoadAwareRouting(spec.LoadAwareRouting)
+	if loadAwareRouting == nil {
 		return nil
 	}
-	return routing
+	return &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: loadAwareRouting}
 }
 
 // validateNimInferenceRouting rejects the serving port settings that the endpoint
@@ -171,8 +169,6 @@ func nimInferenceRouting(spec api.NimServiceSpec) *api.WorkloadV2ConfigurationIn
 // and path checks depend on the cluster and run when the intent is built.
 func validateNimInferenceRouting(sp *api.NimServiceServingPort) *api.Error {
 	switch {
-	case sp != nil && hasNimServingPortAuth(sp):
-		return api.NewError(http.StatusBadRequest, nimLoadAwareRoutingProtectedMessage, nil)
 	case !nimServingPortExposureWanted(sp):
 		return api.NewError(http.StatusBadRequest, nimLoadAwareRoutingNotExposedMessage, nil)
 	case (sp.GrpcPort != nil && *sp.GrpcPort > 0) || resolveProtocol(sp) == api.SERVINGPORTEXPOSEDPROTOCOL_GRPC:

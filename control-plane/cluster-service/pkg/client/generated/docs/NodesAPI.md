@@ -13,6 +13,7 @@ Method | HTTP request | Description
 [**GetNodeLabelValues**](NodesAPI.md#GetNodeLabelValues) | **Get** /api/v1/clusters/{clusterUuid}/nodes/labels/values | Get node label values.
 [**GetNodeMetrics**](NodesAPI.md#GetNodeMetrics) | **Get** /api/v1/nodes/{nodeId}/metrics | Get the node metrics data.
 [**GetNodeTelemetry**](NodesAPI.md#GetNodeTelemetry) | **Get** /api/v1/nodes/telemetry | Get node telemetry data.
+[**GetNodesInternal**](NodesAPI.md#GetNodesInternal) | **Get** /internal/clusters/{clusterUuid}/nodes | List nodes in a cluster
 [**GetTenantNodes**](NodesAPI.md#GetTenantNodes) | **Get** /api/v1/nodes | Get a list of nodes.
 [**SyncNodes**](NodesAPI.md#SyncNodes) | **Post** /api/v1/clusters/{clusterUuid}/nodes/sync | Sync the nodes in the cluster.
 [**SyncNumaNodes**](NodesAPI.md#SyncNumaNodes) | **Post** /api/v1/clusters/{clusterUuid}/nodes/numa/sync | Sync NUMA nodes in a cluster.
@@ -677,6 +678,86 @@ Name | Type | Description  | Notes
 
 - **Content-Type**: Not defined
 - **Accept**: application/json, text/csv
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
+[[Back to Model list]](../README.md#documentation-for-models)
+[[Back to README]](../README.md)
+
+
+## GetNodesInternal
+
+> GetNodesInternal200Response GetNodesInternal(ctx, clusterUuid).NodePoolIds(nodePoolIds).LabelKey(labelKey).LabelValue(labelValue).Offset(offset).Limit(limit).Execute()
+
+List nodes in a cluster
+
+
+
+### Example
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	openapiclient "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client"
+)
+
+func main() {
+	clusterUuid := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
+	nodePoolIds := []string{"Inner_example"} // []string | Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes. (optional)
+	labelKey := "labelKey_example" // string | Exact node label key to match. Supply together with labelValue. (optional)
+	labelValue := "labelValue_example" // string | Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value. (optional)
+	offset := int32(100) // int32 | The offset of the first item returned in the collection. (optional)
+	limit := int32(56) // int32 | The maximum number of entries to return. (optional) (default to 50)
+
+	configuration := openapiclient.NewConfiguration()
+	apiClient := openapiclient.NewAPIClient(configuration)
+	resp, r, err := apiClient.NodesAPI.GetNodesInternal(context.Background(), clusterUuid).NodePoolIds(nodePoolIds).LabelKey(labelKey).LabelValue(labelValue).Offset(offset).Limit(limit).Execute()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error when calling `NodesAPI.GetNodesInternal``: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
+	}
+	// response from `GetNodesInternal`: GetNodesInternal200Response
+	fmt.Fprintf(os.Stdout, "Response from `NodesAPI.GetNodesInternal`: %v\n", resp)
+}
+```
+
+### Path Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
+**clusterUuid** | **string** | The Universally Unique Identifier (UUID) of the cluster. | 
+
+### Other Parameters
+
+Other parameters are passed through a pointer to a apiGetNodesInternalRequest struct via the builder pattern
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+
+ **nodePoolIds** | **[]string** | Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes. | 
+ **labelKey** | **string** | Exact node label key to match. Supply together with labelValue. | 
+ **labelValue** | **string** | Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value. | 
+ **offset** | **int32** | The offset of the first item returned in the collection. | 
+ **limit** | **int32** | The maximum number of entries to return. | [default to 50]
+
+### Return type
+
+[**GetNodesInternal200Response**](GetNodesInternal200Response.md)
+
+### Authorization
+
+[bearerAuth](../README.md#bearerAuth)
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints)
 [[Back to Model list]](../README.md#documentation-for-models)

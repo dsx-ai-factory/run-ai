@@ -26,7 +26,7 @@ type DistributedInferenceCommonRulesV2 struct {
 	Workers          NullableIntegerRules                                             `json:"workers,omitempty"`
 	Replicas         NullableIntegerRules                                             `json:"replicas,omitempty"`
 	Category         NullableStringRules                                              `json:"category,omitempty"`
-	LoadAwareRouting NullableBooleanRules                                             `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting NullableLoadAwareRoutingRules                                    `json:"loadAwareRouting,omitempty"`
 	NodePools        NullableArrayRules                                               `json:"nodePools,omitempty"`
 	Preemptibility   NullablePreemptibilityRules                                      `json:"preemptibility,omitempty"`
 	PriorityClass    NullableStringRules                                              `json:"priorityClass,omitempty"`
@@ -224,9 +224,9 @@ func (o *DistributedInferenceCommonRulesV2) UnsetCategory() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *DistributedInferenceCommonRulesV2) GetLoadAwareRouting() BooleanRules {
+func (o *DistributedInferenceCommonRulesV2) GetLoadAwareRouting() LoadAwareRoutingRules {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret BooleanRules
+		var ret LoadAwareRoutingRules
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -235,7 +235,7 @@ func (o *DistributedInferenceCommonRulesV2) GetLoadAwareRouting() BooleanRules {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *DistributedInferenceCommonRulesV2) GetLoadAwareRoutingOk() (*BooleanRules, bool) {
+func (o *DistributedInferenceCommonRulesV2) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -251,8 +251,8 @@ func (o *DistributedInferenceCommonRulesV2) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBooleanRules and assigns it to the LoadAwareRouting field.
-func (o *DistributedInferenceCommonRulesV2) SetLoadAwareRouting(v BooleanRules) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRoutingRules and assigns it to the LoadAwareRouting field.
+func (o *DistributedInferenceCommonRulesV2) SetLoadAwareRouting(v LoadAwareRoutingRules) {
 	o.LoadAwareRouting.Set(&v)
 }
 

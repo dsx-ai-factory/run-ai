@@ -58,9 +58,13 @@ const makeNodepool = (id: string, detected: boolean): NodepoolMinimal =>
   ({ id, gpuNetworkAccelerationDetected: detected }) as NodepoolMinimal;
 
 const mountComponent = () => {
+  const pinia = createTestingPinia({
+    createSpy: vi.fn,
+    initialState: { Setting: { yamlSubmissionSetting: { enabled: true } } },
+  });
   return shallowMount(WorkloadYamlNew, {
     global: {
-      plugins: [router, createTestingPinia({ createSpy: vi.fn })],
+      plugins: [router, pinia],
       stubs: {
         WorkloadFormWrapper: { template: "<div><slot /></div>" },
         RunaiExpansionWrapper: { template: "<div><slot /></div>" },

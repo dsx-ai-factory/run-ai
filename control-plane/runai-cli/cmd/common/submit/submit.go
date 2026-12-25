@@ -125,19 +125,19 @@ func Pre(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// resolveTemplateId resolves template name to template ID if template is specified
-func resolveTemplateId() error {
+// Resolve the selected template before building workload overrides.
+func resolveTemplate() error {
 	templateName := Spec.GetTemplateName()
 	if templateName == "" {
 		return nil
 	}
 
-	templateId, err := templateservice.GetId(txn, cpUrl, token, templateName, clusterId, projectId, Spec.GetType())
+	template, err := templateservice.Resolve(txn, cpUrl, token, templateName, clusterId, projectId, Spec.GetType())
 	if err != nil {
 		return err
 	}
 
-	Spec.SetTemplateId(templateId)
+	Spec.SetTemplate(template)
 	return nil
 }
 
@@ -282,8 +282,8 @@ func Run(cmd *cobra.Command) error {
 		setSecurityRunAsUserSettings(uid, gid, sup)
 	}
 
-	// Resolve template ID before submitting
-	if err = resolveTemplateId(); err != nil {
+	// Resolve the template before submitting
+	if err = resolveTemplate(); err != nil {
 		return cmdtxn.CmdErrorPrintAndSet(cmd, consts.FailedToSubmit, err)
 	}
 

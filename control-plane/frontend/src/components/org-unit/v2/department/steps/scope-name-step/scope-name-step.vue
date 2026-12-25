@@ -12,6 +12,7 @@
       :cluster-id="clusterId || ''"
       entity-name="department"
       :disabled="!isNewDepartment || props.readOnly"
+      :disabled-tooltip-text="props.lockedTooltip"
       @update:cluster-id="handleClusterUpdate"
     />
 
@@ -23,6 +24,7 @@
       :description="description"
       :cluster-id="clusterId"
       :read-only="props.readOnly"
+      :disabled-tooltip-text="props.lockedTooltip"
       @update:department-name="handleNameUpdate"
       @update:description="handleDescriptionUpdate"
     />
@@ -42,6 +44,7 @@ export interface Props {
   name?: string;
   description?: string;
   readOnly?: boolean;
+  lockedTooltip?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {

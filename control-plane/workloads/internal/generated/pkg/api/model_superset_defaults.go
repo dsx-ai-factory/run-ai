@@ -54,10 +54,9 @@ type SupersetDefaults struct {
 	Category *string `json:"category,omitempty" gorm:"" validate:"regexp=.*"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//LoadAwareRouting *bool `json:"loadAwareRouting,omitempty"`
-	LoadAwareRouting *bool `json:"loadAwareRouting,omitempty" gorm:""`
+	//LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty"`
+	LoadAwareRouting *LoadAwareRouting `json:"loadAwareRouting,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
@@ -102,6 +101,11 @@ type SupersetDefaults struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Replicas *int32 `json:"replicas,omitempty"`
 	Replicas *int32 `json:"replicas,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Accelerator *AcceleratorSelection `json:"accelerator,omitempty"`
+	Accelerator *AcceleratorSelection `json:"accelerator,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
@@ -168,6 +172,12 @@ type SupersetDefaults struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ExposedUrls *ExposedUrlsDefaults `json:"exposedUrls,omitempty"`
 	ExposedUrls *ExposedUrlsDefaults `json:"exposedUrls,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//GpuType *string `json:"gpuType,omitempty"`
+	GpuType *string `json:"gpuType,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
@@ -332,8 +342,18 @@ func AssertSupersetDefaultsRequired(obj SupersetDefaults) error {
 			return err
 		}
 	}
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingRequired(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	if obj.ServingPort != nil {
 		if err := AssertSupersetServingPortRequired(*obj.ServingPort); err != nil {
+			return err
+		}
+	}
+	if obj.Accelerator != nil {
+		if err := AssertAcceleratorSelectionRequired(*obj.Accelerator); err != nil {
 			return err
 		}
 	}
@@ -465,6 +485,11 @@ func AssertSupersetDefaultsConstraints(obj SupersetDefaults) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.LoadAwareRouting != nil {
+		if err := AssertLoadAwareRoutingConstraints(*obj.LoadAwareRouting); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if maxItemsErr := runaihttp.AssertMaxItems(obj.NodePools, "NodePools", 1000); maxItemsErr != nil {
 		return &ParsingError{Param: "NodePools", Err: maxItemsErr}
@@ -546,6 +571,16 @@ func AssertSupersetDefaultsConstraints(obj SupersetDefaults) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.Accelerator != nil {
+		if err := AssertAcceleratorSelectionConstraints(*obj.Accelerator); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////
@@ -656,6 +691,17 @@ func AssertSupersetDefaultsConstraints(obj SupersetDefaults) error {
 			return err
 		}
 	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if minLengthErr := runaihttp.AssertMinLength(obj.GpuType, "GpuType", 1); minLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: minLengthErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.GpuType, "GpuType", 63); maxLengthErr != nil {
+		return &ParsingError{Param: "GpuType", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	if patternErr := runaihttp.AssertPattern(obj.Image, "Image", "/.*/"); patternErr != nil {
 		return &ParsingError{Param: "Image", Err: patternErr}

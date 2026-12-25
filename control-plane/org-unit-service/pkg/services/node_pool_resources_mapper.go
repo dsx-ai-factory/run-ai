@@ -6,8 +6,11 @@
 package services
 
 import (
+	"fmt"
+
 	cluster_openapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/database/models"
 	"k8s.io/utils/ptr"
 )
@@ -62,7 +65,7 @@ func MapModelProjectNodePoolResourcesToApi(nodePoolResources models.ProjectNodeP
 		ClusterId:    nodePoolResources.ClusterId.String(),
 		NodePoolId:   nodePoolResources.NodePoolId,
 		NodePoolName: nodePoolResources.NodePoolName,
-		Rank:         nodePoolResources.Rank,
+		Rank:         models.SchedulerRank(nodePoolResources.Rank),
 		Resources:    resources,
 		QuotaStatus:  resourcesStatusToQuotaStatus(nodePoolResources.ResourcesStatus),
 	}
@@ -98,8 +101,45 @@ func MapModelDepartmentNodePoolResourcesToApi(nodePoolResources models.Departmen
 		ClusterId:    nodePoolResources.ClusterId.String(),
 		NodePoolId:   nodePoolResources.NodePoolId,
 		NodePoolName: nodePoolResources.NodePoolName,
-		Rank:         nodePoolResources.Rank,
+		Rank:         models.SchedulerRank(nodePoolResources.Rank),
 		Resources:    resources,
+	}
+	return response
+}
+
+const NodePoolResourcesSumGroupByRank = "rank"
+
+// GroupedSumResponse is the sum response of a grouped request. It always carries ranks, also when no row
+// matches, where the generated responses leave an empty list out.
+type GroupedSumResponse struct {
+	WeightsSum  float64                        `json:"weightsSum"`
+	DeservedSum float64                        `json:"deservedSum"`
+	Ranks       []api.NodePoolResourcesRankSum `json:"ranks"`
+}
+
+func ValidateNodePoolResourcesSumGroupBy(groupBy string) error {
+	if groupBy == "" || groupBy == NodePoolResourcesSumGroupByRank {
+		return nil
+	}
+	return fmt.Errorf("unsupported value %q, supported value: %s", groupBy, NodePoolResourcesSumGroupByRank)
+}
+
+// RankSumsResponse maps sums per rank and adds them up into the total, so a grouped request needs one query.
+func RankSumsResponse(rankSums []dao.NodePoolResourcesRankSums) GroupedSumResponse {
+	response := GroupedSumResponse{Ranks: make([]api.NodePoolResourcesRankSum, 0, len(rankSums))}
+	for _, sums := range rankSums {
+		response.Ranks = append(response.Ranks, api.NodePoolResourcesRankSum{
+			Rank:        sums.Rank,
+			Count:       sums.Count,
+			WeightsSum:  sums.WeightsSum,
+			DeservedSum: sums.DeservedSum,
+		})
+		response.WeightsSum += sums.WeightsSum
+		if response.DeservedSum < 0 || sums.DeservedSum < 0 {
+			response.DeservedSum = -1
+		} else {
+			response.DeservedSum += sums.DeservedSum
+		}
 	}
 	return response
 }

@@ -6,7 +6,6 @@
 package networking
 
 import (
-	"crypto/sha256"
 	"fmt"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -19,29 +18,28 @@ import (
 )
 
 func getEndpointAuthProxyName(workloadServiceName string) string {
-	name := workloadServiceName + AuthProxySuffix
-	const (
-		maxResourceNameLength = 63
-		hashLength            = 10
-	)
-	if len(name) <= maxResourceNameLength {
-		return name
-	}
-
-	// Preserve existing names whenever Kubernetes accepts them. For longer
-	// derived names, retain the resource-type suffix and hash the complete
-	// original name so reconciliation stays deterministic without collisions.
-	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(name)))[:hashLength]
-	baseLength := maxResourceNameLength - len(AuthProxySuffix) - hashLength - 1
-	return fmt.Sprintf("%s-%s%s", workloadServiceName[:baseLength], digest, AuthProxySuffix)
+	return endpoints.AuthProxyName(workloadServiceName)
 }
 
-func getEndpointExternalHostAndPath(endpoint *endpoints.Endpoint) (host, path string) {
+// endpointAuthProxyExternalURL returns the address callers use to reach the
+// endpoint's auth proxy. An endpoint without external access has no external
+// host: callers reach the proxy only inside the cluster, through its Service,
+// so the proxy is configured with that Service's plain-HTTP cluster-local address.
+func endpointAuthProxyExternalURL(
+	runner *dromosv1alpha1.WorkloadRunner,
+	endpoint *endpoints.Endpoint,
+	authProxyName string,
+) authProxyExternalURL {
 	if endpoint == nil || endpoint.ExternalAccess == nil {
-		return "", "/"
+		return authProxyExternalURL{
+			scheme: clusterLocalServiceScheme,
+			host:   fmt.Sprintf(clusterLocalServiceHostFormat, authProxyName, runner.Namespace),
+			path:   "/",
+		}
 	}
 	ea := endpoint.ExternalAccess
-	return resolveExternalHostAndPath(ea.Ingress, ea.Route, ea.HTTPRoute)
+	host, path := resolveExternalHostAndPath(ea.Ingress, ea.Route, ea.HTTPRoute)
+	return authProxyExternalURL{host: host, path: path}
 }
 
 // buildEndpointWorkloadService preserves the spec name verbatim so producers retain control of cross-Endpoint backend resolution.
@@ -73,10 +71,10 @@ func (p *Plugin) buildEndpointAuthProxyDeployment(
 	svc *endpoints.Service,
 	name string,
 	upstreamURL string,
-	externalHost string,
-	externalPath string,
+	upstreamTimeoutSeconds int,
+	externalURL authProxyExternalURL,
 ) (*appsv1.Deployment, error) {
-	container, err := p.buildEndpointOAuth2ProxyContainer(svc, upstreamURL, name, externalHost, externalPath)
+	container, err := p.buildEndpointOAuth2ProxyContainer(svc, upstreamURL, upstreamTimeoutSeconds, name, externalURL)
 	if err != nil {
 		return nil, err
 	}
@@ -108,9 +106,9 @@ func (p *Plugin) buildEndpointAuthProxyInitContainers(
 func (p *Plugin) buildEndpointOAuth2ProxyContainer(
 	svc *endpoints.Service,
 	upstreamURL string,
+	upstreamTimeoutSeconds int,
 	cookiePrefix string,
-	externalHost string,
-	externalPath string,
+	externalURL authProxyExternalURL,
 ) (*corev1.Container, error) {
 	var authorizedUsers, authorizedGroups *string
 	forceJsonResponse := false
@@ -127,7 +125,7 @@ func (p *Plugin) buildEndpointOAuth2ProxyContainer(
 		}
 	}
 	return buildOAuth2ProxyContainerFromAuth(
-		upstreamURL, cookiePrefix, externalHost, externalPath,
-		authorizedUsers, authorizedGroups, forceJsonResponse,
+		upstreamURL, cookiePrefix, externalURL,
+		authorizedUsers, authorizedGroups, forceJsonResponse, upstreamTimeoutSeconds,
 	)
 }

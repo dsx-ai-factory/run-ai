@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	duckv1 "knative.dev/pkg/apis/duck/v1"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -53,6 +54,7 @@ var _ = Describe("ExternalWorkloadHandler.applyRunaiStatus", func() {
 	newScheme := func() *runtime.Scheme {
 		scheme := runtime.NewScheme()
 		Expect(corev1.AddToScheme(scheme)).To(Succeed())
+		Expect(servingv1.AddToScheme(scheme)).To(Succeed())
 		Expect(dromosv1alpha1.AddToScheme(scheme)).To(Succeed())
 		return scheme
 	}
@@ -99,6 +101,55 @@ var _ = Describe("ExternalWorkloadHandler.applyRunaiStatus", func() {
 			HaveKeyWithValue("latestCreatedRevisionName", "model-00001"),
 			HaveKeyWithValue("latestReadyRevisionName", "model-00001"),
 		))
+	})
+
+	DescribeTable("reports container failures from the latest revision",
+		func(revisionName, reason, message string, health corev1.ConditionStatus, expected string) {
+			scheme := newScheme()
+			runner := newRunner("inference-runner")
+			revision := &servingv1.Revision{ObjectMeta: metav1.ObjectMeta{Name: revisionName, Namespace: namespace}}
+			revision.Status.Conditions = duckv1.Conditions{{
+				Type: servingv1.RevisionConditionContainerHealthy, Status: health, Reason: reason, Message: message,
+			}}
+			cachedClient := fakeclient.NewClientBuilder().WithScheme(scheme).WithObjects(runner, revision).Build()
+			handler := &ExternalWorkloadHandler{cachedClient: cachedClient}
+			service := &servingv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "model", Namespace: namespace}}
+			service.Status.LatestCreatedRevisionName = "model-00001"
+			service.Status.Conditions = duckv1.Conditions{{
+				Type: servingv1.ServiceConditionReady, Status: corev1.ConditionFalse, Message: "Revision failed to become ready",
+			}}
+			ew := newEW(inferenceWorkloadType, runner.Name)
+
+			handler.applyRunaiStatus(context.Background(), service, ew)
+
+			Expect(ew.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWFailedPhase))
+			Expect(ew.Status.ObservedStatus.Message).To(Equal(expected))
+		},
+		Entry("uses the message when the reason is empty", "model-00001", "", "container failed:", corev1.ConditionFalse, "container failed:"),
+		Entry("uses the reason when the message is empty", "model-00001", "ExitCode1", "", corev1.ConditionFalse, "ExitCode1"),
+		Entry("ignores failures from older revisions", "model-00000", "ExitCode1", "old crash", corev1.ConditionFalse,
+			"Timed out waiting for the workload to become ready."),
+		Entry("ignores an unknown container health condition", "model-00001", "Deploying", "waiting", corev1.ConditionUnknown,
+			"Timed out waiting for the workload to become ready."),
+	)
+
+	It("keeps a ready workload running when reading revision diagnostics fails", func() {
+		cachedClient := fakeclient.NewClientBuilder().WithScheme(newScheme()).
+			WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(_ context.Context, _ client.WithWatch, _ client.ObjectKey,
+					_ client.Object, _ ...client.GetOption) error {
+					return apierrors.NewInternalError(errors.New("revision unavailable"))
+				},
+			}).Build()
+		handler := &ExternalWorkloadHandler{cachedClient: cachedClient}
+		service := &servingv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "model", Namespace: namespace}}
+		service.Status.LatestCreatedRevisionName = "model-00001"
+		service.Status.LatestReadyRevisionName = "model-00001"
+		ew := newEW(inferenceWorkloadType, "inference-runner")
+
+		Expect(handler.applyInferenceStatus(context.Background(), service, newRunner("inference-runner"), ew)).To(Succeed())
+		Expect(ew.Status.ObservedStatus.Phase).To(Equal(v1alpha1.ExWRunningPhase))
+		Expect(ew.Status.ObservedStatus.Message).To(BeEmpty())
 	})
 
 	It("shows a running inference workload Degraded while its snapshot capture is failed", func() {

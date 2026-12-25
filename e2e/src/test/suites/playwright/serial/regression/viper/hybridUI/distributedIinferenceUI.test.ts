@@ -25,7 +25,7 @@ import { isKnativeInstalled } from '../../../../../../../modules/helpers/utils/I
 import { WorkloadPage } from '../../../../../../../modules/ui/runaiV2/pages/WorkloadPage';
 import { expect } from 'chai';
 import { WorkloadType } from '../../../../../../../modules/helpers/utils/WorkloadsUtilsV2';
-import { test } from '@playwright/test';
+import { expect as playwrightExpect, test } from '@playwright/test';
 import {
     EEnvironmentVariableSource,
     EVolumeAccessMode,
@@ -1110,12 +1110,11 @@ test.describe(
                 await inference.fillInferenceName(copiedInferenceName);
 
                 await inference.clickOnElementByText('.runai-folding-sub-section-header', 'Image pull');
-                const imagePullPolicy = await inference.page
-                    .locator('.q-radio[aria-checked="true"]')
-                    .filter({ has: inference.page.locator('[aid*="pull the image"], [aid*="Never pull"]') })
-                    .locator('span.ellipsis-label')
-                    .textContent();
-                expect(imagePullPolicy.trim()).to.equal('Always pull the image from the registry');
+                const imagePullPolicy = inference.page.getByRole('radio', {
+                    name: leader.environmentSection.imagePullPolicy,
+                    exact: true
+                });
+                await playwrightExpect(imagePullPolicy).toBeChecked();
 
                 // Navigate through the wizard steps to submit
                 await inference.clickOnCreateInferenceBtn(); // Next to worker step

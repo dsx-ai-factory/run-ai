@@ -1519,6 +1519,95 @@
         }
       }
     },
+    "/internal/clusters/{clusterUuid}/nodes": {
+      "x-internal": true,
+      "get": {
+        "summary": "List nodes in a cluster",
+        "description": "Returns nodes in active node pools for the current tenant and cluster, ordered by node name.",
+        "operationId": "get_nodes_internal",
+        "x-internal": true,
+        "x-no-authorization": true,
+        "x-service": "cluster-service",
+        "x-test-coverage": [
+          "control-plane/cluster-service/pkg/services/api_nodepools_gpu_types_test.go"
+        ],
+        "tags": [
+          "Nodes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterUuid"
+          },
+          {
+            "name": "nodePoolIds",
+            "in": "query",
+            "description": "Comma-separated node pool IDs. Omit to list all pools in the cluster. An explicitly empty filter matches no nodes.",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "labelKey",
+            "in": "query",
+            "description": "Exact node label key to match. Supply together with labelValue.",
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "labelValue",
+            "in": "query",
+            "description": "Exact, case-sensitive value of labelKey. An empty value matches nodes that carry the key with an empty value.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of matching nodes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "nodes"
+                  ],
+                  "properties": {
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NodeSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
     "/internal/clusters/{clusterUuid}/nodes/{nodeName}": {
       "x-internal": true,
       "get": {
@@ -2963,6 +3052,9 @@
           },
           {
             "$ref": "#/components/parameters/ClusterRemoteURL"
+          },
+          {
+            "$ref": "#/components/parameters/ClusterInstallationType"
           }
         ],
         "responses": {
@@ -2975,6 +3067,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -4710,6 +4805,15 @@
           "example": "https://cluster.runai"
         }
       },
+      "ClusterInstallationType": {
+        "name": "installationType",
+        "in": "query",
+        "required": false,
+        "description": "Selects which installation instructions are returned in installationStr.\nhelm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.\n",
+        "schema": {
+          "$ref": "#/components/schemas/ClusterInstallationTypeEnum"
+        }
+      },
       "clusterIds": {
         "name": "clusterId",
         "in": "query",
@@ -5107,6 +5211,11 @@
             "nullable": true,
             "description": "indicates if Gateway API HTTPRoute resources should be created for workload external URLs",
             "example": false
+          },
+          "workflowWrapperImage": {
+            "type": "string",
+            "nullable": true,
+            "description": "The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection."
           },
           "gitSyncImage": {
             "type": "string",
@@ -6883,6 +6992,24 @@
           }
         }
       },
+      "NodeSummary": {
+        "type": "object",
+        "required": [
+          "name",
+          "nodePoolId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the node.",
+            "example": "worker-07"
+          },
+          "nodePoolId": {
+            "$ref": "#/components/schemas/NodepoolId"
+          }
+        },
+        "x-schema-name": "NodeSummary"
+      },
       "NetworkTopologyLabelValuesOptional": {
         "type": "array",
         "items": {
@@ -7478,6 +7605,16 @@
           }
         }
       },
+      "ClusterInstallationTypeEnum": {
+        "type": "string",
+        "enum": [
+          "installer",
+          "helm"
+        ],
+        "description": "Selects which installation instructions are returned in installationStr.\nhelm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.\n",
+        "default": "helm",
+        "example": "helm"
+      },
       "ClusterInstallationInfoResponse": {
         "type": "object",
         "required": [
@@ -7488,7 +7625,8 @@
         ],
         "properties": {
           "installationStr": {
-            "type": "string"
+            "type": "string",
+            "description": "The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.\n"
           },
           "repositoryName": {
             "type": "string"

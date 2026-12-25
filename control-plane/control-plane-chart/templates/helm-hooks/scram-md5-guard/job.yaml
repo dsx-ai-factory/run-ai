@@ -5,6 +5,14 @@
   MD5-capable) postgres. The new chart image is FIPS (can't compute MD5), so we
   `lookup` the CURRENTLY-DEPLOYED postgres image and run on that. Fallbacks keep
   render valid when lookup returns nothing (template/dry-run/first-install).
+
+  User: some deployed postgres images declare `USER postgres` (a name, not a
+  UID). With runAsNonRoot and no numeric runAsUser, kubelet cannot verify the
+  user is non-root and refuses to start the container, which blocks the
+  upgrade. So we pin the same numeric UID the postgres StatefulSet runs that
+  image with (live STS first, then chart values, then the Bitnami default
+  1001), and run under the postgres ServiceAccount so that on OpenShift the
+  postgres SCC admits that UID.
 */}}
 {{- if and .Values.postgresql.enabled .Values.postgresql.md5Guard.enabled }}
 {{- $img := include "common.images.image" (dict "imageRoot" .Values.postgresql.image "global" .Values.global) -}}
@@ -14,7 +22,8 @@
 {{- $pgStsName = printf "%s-postgresql" .Release.Name -}}
 {{- end -}}
 {{- $sts := (lookup "apps/v1" "StatefulSet" .Release.Namespace $pgStsName) -}}
-{{- if $sts }}{{- range $sts.spec.template.spec.containers }}{{- if eq .name "postgresql" }}{{- $img = .image }}{{- end }}{{- end }}{{- end -}}
+{{- $runAsUser := .Values.postgresql.primary.containerSecurityContext.runAsUser | default 1001 -}}
+{{- if $sts }}{{- range $sts.spec.template.spec.containers }}{{- if eq .name "postgresql" }}{{- $img = .image }}{{- with (dig "securityContext" "runAsUser" nil .) }}{{- $runAsUser = . }}{{- end }}{{- end }}{{- end }}{{- end -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -37,12 +46,15 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       restartPolicy: Never
+      serviceAccountName: {{ .Values.postgresql.serviceAccount.name | default $pgStsName | quote }}
+      automountServiceAccountToken: false
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext:
         runAsNonRoot: true
+        runAsUser: {{ $runAsUser | int64 }}
       containers:
         - name: scram-md5-guard
           image: {{ $img | quote }}

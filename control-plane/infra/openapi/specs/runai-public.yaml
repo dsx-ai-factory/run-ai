@@ -55,6 +55,7 @@ tags:
   - name: Workload properties
   - name: Workload templates
   - name: Distributed Inferences
+  - name: Workflows
   - name: Permissions
   - name: Settings
   - name: Org unit
@@ -899,6 +900,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
+        - $ref: '#/components/parameters/ClusterInstallationType'
       responses:
         '200':
           description: Executed successfully.
@@ -906,6 +908,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -2329,6 +2333,58 @@ paths:
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/org-unit/projects/resources/reset:
+    post:
+      summary: Reset project resources for selected node pools
+      description: Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+      operationId: projects_reset_resources
+      tags:
+        - Projects
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectsResourcesResetRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/204NoContent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/org-unit/departments/resources/reset:
+    post:
+      summary: Reset department resources for selected node pools
+      description: Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+      operationId: departments_reset_resources
+      tags:
+        - Departments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentsResourcesResetRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/204NoContent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/departments/node-pool-resources:
@@ -9348,6 +9404,178 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows:
+    post:
+      summary: Create a workflow.
+      operationId: create_workflow
+      description: |
+        Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
+      tags:
+        - Workflows
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowCreationRequest'
+      responses:
+        '202':
+          description: Request completed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '400':
+          $ref: '#/components/responses/400SubmissionErrorV2'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/batch:
+    post:
+      summary: Workflow batch operations.
+      description: Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+      operationId: batch_workflows
+      tags:
+        - Workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+      responses:
+        '202':
+          description: Cancellation requests accepted with a result for each workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}/runState:
+    patch:
+      summary: Set the run state of a workflow.
+      description: Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+      operationId: set_workflow_run_state
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}:
+    delete:
+      summary: Delete a workflow.
+      operationId: delete_workflow
+      description: Delete a workflow using a workflow id.
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+    get:
+      summary: Get workflow data.
+      operationId: get_workflow
+      description: Retrieve workflow details using a workflow id.
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      responses:
+        '200':
+          description: Executed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}/progress:
+    get:
+      summary: Get the progress of a workflow.
+      description: |
+        Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven't started yet, and their tasks, come from the workflow's spec.
+      operationId: get_workflow_progress
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Executed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowProgressResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workload-templates:
     get:
       summary: List templates. [Experimental]
@@ -10846,7 +11074,7 @@ paths:
     put:
       summary: Update workload spec.
       operationId: update_workload_v2
-      description: Update the specification of an existing workload.
+      description: Update the specification of an existing workload. For workloads submitted through the public YAML API, omit the manifest's metadata.name and metadata.namespace or keep their existing values. Changing either field returns HTTP 400. On clusters that support update-result reporting, another YAML update returns HTTP 409 while the current request is Pending.
       tags:
         - Workloads V2
       parameters:
@@ -10864,12 +11092,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkloadV2'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
         '404':
           $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -13271,6 +13503,10 @@ components:
           nullable: true
           description: indicates if Gateway API HTTPRoute resources should be created for workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -14661,6 +14897,16 @@ components:
         - cloud.provider.com/topology-block
         - cloud.provider.com/topology-rack
         - kubernetes.io/hostname
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -14671,6 +14917,8 @@ components:
       properties:
         installationStr:
           type: string
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
         repositoryName:
           type: string
         chartRepoURL:
@@ -16164,9 +16412,6 @@ components:
       enum:
         - QUOTAS_TO_DEFAULT
         - RANKS_TO_DEFAULT
-        - WEIGHTS_TO_DEFAULT
-        - WEIGHTS_TO_DESERVED
-        - LIMITS_TO_DEFAULT
     DepartmentsResourcesResetRequest:
       type: object
       required:
@@ -16193,7 +16438,7 @@ components:
             parentId:
               type: string
               description: apply only to projects under the specified department id
-              example: 15
+              example: '15'
     DepartmentNodePoolResourcesFilterSortFields:
       type: string
       enum:
@@ -17789,6 +18034,13 @@ components:
         - portion
         - memory
       nullable: true
+    ComputeAssetGpuType:
+      description: Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string "any" is reserved and rejected.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     LargeShmRequest:
       description: A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
       type: boolean
@@ -17824,6 +18076,8 @@ components:
           $ref: '#/components/schemas/GpuPortionRequest'
         gpuRequestType:
           $ref: '#/components/schemas/GpuRequestType'
+        gpuType:
+          $ref: '#/components/schemas/ComputeAssetGpuType'
         largeShmRequest:
           $ref: '#/components/schemas/LargeShmRequest'
       type: object
@@ -20558,6 +20812,22 @@ components:
         - Distributed
         - Inference
         - DistributedInference
+    AcceleratorSelection:
+      description: Accelerator resource and optional device model label key for workload placement.
+      type: object
+      nullable: true
+      properties:
+        resourceName:
+          description: Kubernetes extended resource name. Defaults to nvidia.com/gpu.
+          type: string
+          nullable: true
+          example: nvidia.com/gpu
+        deviceLabelKey:
+          description: Node label key for gpuType. Defaults to nvidia.com/gpu.product for nvidia.com/gpu. Required when selecting a model for a custom resource. The 63-character limit includes the prefix and slash.
+          type: string
+          nullable: true
+          maxLength: 63
+          example: nvidia.com/gpu.product
     EnvironmentVariableSecret:
       description: Details of the secret and key use to populate the environment variable
       properties:
@@ -20645,6 +20915,13 @@ components:
         $ref: '#/components/schemas/EnvironmentVariable'
       maxItems: 1000
       nullable: true
+    GpuType:
+      description: Exact device model label value required on the workload's nodes. Only the lowercase value any clears the model restriction.
+      type: string
+      nullable: true
+      minLength: 1
+      maxLength: 63
+      example: NVIDIA-H100-80GB-HBM3
     DistributedInferenceLeaderWorkerSpecSecurity:
       title: DistributedInferenceLeaderWorkerSpecSecurity
       nullable: true
@@ -20812,6 +21089,76 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerSpec1'
           nullable: true
           type: object
+    LoadAwareRoutingProfile:
+      type: string
+      enum:
+        - balanced
+        - leastLoaded
+        - cacheAffinity
+        - custom
+      description: |
+        How load-aware routing picks a replica for each request. Requires enabled to be true.
+
+        Possible values:
+        - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
+        - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
+        - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
+        - `custom`: Set the weights yourself. For experts with measured traffic.
+      nullable: true
+    LoadAwareRoutingWeights:
+      description: The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+      type: object
+      nullable: true
+      properties:
+        queue:
+          description: Prefer replicas with fewer queued requests.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        kvCache:
+          description: Prefer replicas with more free KV cache.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+        prefixCache:
+          description: Prefer replicas that already hold the beginning of the prompt.
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          nullable: true
+    LoadAwareRoutingModelServer:
+      type: string
+      enum:
+        - vllm
+        - sglang
+      description: |
+        The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
+
+        Possible values:
+        - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default)
+        - `sglang`: SGLang, run with --enable-metrics.
+      nullable: true
+    LoadAwareRouting:
+      description: 'Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.'
+      type: object
+      nullable: true
+      properties:
+        enabled:
+          description: Turns load-aware routing on.
+          type: boolean
+          default: false
+          nullable: true
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfile'
+        weights:
+          $ref: '#/components/schemas/LoadAwareRoutingWeights'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServer'
     DistributedInferenceRestartPolicy:
       description: |
         Determines the behavior when a pod fails.
@@ -20941,6 +21288,8 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/Category'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -21460,6 +21809,8 @@ components:
         - $ref: '#/components/schemas/InferenceFields'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -21518,6 +21869,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -21656,6 +22009,8 @@ components:
     MasterSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -21708,6 +22063,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -22122,6 +22479,8 @@ components:
       type: object
     DistributedInferenceLeaderWorkerDefaultsV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -22134,6 +22493,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -22191,6 +22552,8 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/Category'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             nodePools:
               $ref: '#/components/schemas/NodePools'
             preemptibility:
@@ -22306,6 +22669,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonDefaultsV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -22332,6 +22697,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -22596,6 +22963,20 @@ components:
           $ref: '#/components/schemas/ServingConfigurationRules'
       nullable: true
       type: object
+    ArbitraryRules:
+      properties:
+        sourceOfRule:
+          $ref: '#/components/schemas/SourceOfRule'
+        required:
+          description: Whether this arbitrary object is mandatory. default to false.
+          type: boolean
+          nullable: true
+        canEdit:
+          description: Whether the value of the field, as a whole, is editable. default to false.
+          type: boolean
+          nullable: true
+      nullable: true
+      type: object
     ItemRules:
       properties:
         sourceOfRule:
@@ -22835,20 +23216,6 @@ components:
           $ref: '#/components/schemas/ImagePullSecretsRulesAttributes'
         instances:
           $ref: '#/components/schemas/ItemRules'
-      nullable: true
-      type: object
-    ArbitraryRules:
-      properties:
-        sourceOfRule:
-          $ref: '#/components/schemas/SourceOfRule'
-        required:
-          description: Whether this arbitrary object is mandatory. default to false.
-          type: boolean
-          nullable: true
-        canEdit:
-          description: Whether the value of the field, as a whole, is editable. default to false.
-          type: boolean
-          nullable: true
       nullable: true
       type: object
     PodAffinityTypeOptions:
@@ -23188,6 +23555,8 @@ components:
       type: object
     DistributedInferenceLeaderWorkerRulesV2:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -23200,6 +23569,8 @@ components:
           $ref: '#/components/schemas/BooleanRules'
         environmentVariables:
           $ref: '#/components/schemas/InstancesRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -23273,6 +23644,64 @@ components:
             - $ref: '#/components/schemas/DistributedInferenceLeaderWorkerRulesV2'
           nullable: true
           type: object
+    LoadAwareRoutingProfileOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingProfile'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingProfileRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingProfileOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerOptions:
+      properties:
+        options:
+          type: array
+          items:
+            required:
+              - value
+            properties:
+              value:
+                $ref: '#/components/schemas/LoadAwareRoutingModelServer'
+              displayed:
+                description: Textual description of the value
+                type: string
+                nullable: true
+                pattern: .*
+          nullable: true
+      nullable: true
+      type: object
+    LoadAwareRoutingModelServerRules:
+      allOf:
+        - $ref: '#/components/schemas/StringRulesCommon'
+        - $ref: '#/components/schemas/LoadAwareRoutingModelServerOptions'
+      nullable: true
+      type: object
+    LoadAwareRoutingRules:
+      properties:
+        enabled:
+          $ref: '#/components/schemas/BooleanRules'
+        profile:
+          $ref: '#/components/schemas/LoadAwareRoutingProfileRules'
+        modelServer:
+          $ref: '#/components/schemas/LoadAwareRoutingModelServerRules'
+      nullable: true
+      type: object
     PreemptibilityOptions:
       properties:
         options:
@@ -23401,6 +23830,8 @@ components:
           properties:
             category:
               $ref: '#/components/schemas/StringRules'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRoutingRules'
             nodePools:
               $ref: '#/components/schemas/ArrayRules'
             preemptibility:
@@ -23757,6 +24188,8 @@ components:
         - $ref: '#/components/schemas/DistributedInferenceCommonRulesV2'
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -23783,6 +24216,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -23889,6 +24324,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -23911,6 +24348,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -24007,6 +24446,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -24029,6 +24470,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -24145,6 +24588,8 @@ components:
     ReplicaDefaultsV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -24165,6 +24610,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -24263,6 +24710,8 @@ components:
     ReplicaRulesV2:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/ArbitraryRules'
         annotations:
           $ref: '#/components/schemas/InstancesRules'
         args:
@@ -24283,6 +24732,8 @@ components:
           $ref: '#/components/schemas/InstancesRules'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrlsRules'
+        gpuType:
+          $ref: '#/components/schemas/StringRules'
         image:
           $ref: '#/components/schemas/StringRules'
         imagePullPolicy:
@@ -24402,6 +24853,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -24422,6 +24875,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -24491,6 +24946,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -24511,6 +24968,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -24673,6 +25132,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/AnnotationsDefaults'
             args:
@@ -24689,6 +25150,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariablesDefaults'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsDefaults'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -24835,6 +25298,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/ArbitraryRules'
             annotations:
               $ref: '#/components/schemas/InstancesRules'
             args:
@@ -24851,6 +25316,8 @@ components:
               $ref: '#/components/schemas/InstancesRules'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrlsRules'
+            gpuType:
+              $ref: '#/components/schemas/StringRules'
             image:
               $ref: '#/components/schemas/StringRules'
             imagePullPolicy:
@@ -25351,6 +25818,8 @@ components:
               $ref: '#/components/schemas/ImagePullSecretsDefaults'
             labels:
               $ref: '#/components/schemas/LabelsDefaults'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             modelStore:
               nullable: true
               properties:
@@ -25563,6 +26032,8 @@ components:
               $ref: '#/components/schemas/ImagePullSecretsRules'
             labels:
               $ref: '#/components/schemas/InstancesRules'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRoutingRules'
             modelStore:
               nullable: true
               properties:
@@ -27092,6 +27563,7 @@ components:
         - nodepools-minimal
         - clusters-minimal
         - users-minimal
+        - workflows
     PermissionAction:
       type: string
       enum:
@@ -28782,6 +29254,7 @@ components:
         - delete
         - suspend
         - resume
+        - cancel
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
       type: string
@@ -30021,6 +30494,136 @@ components:
                   p50: '0.0823'
                   p90: '0.2134'
                   p99: '0.3156'
+    WorkflowProgressEntryPath:
+      type: string
+      description: |
+        The name of the entry's group, then the number of an attempt in parentheses, then the name of a task after a dot. A group's path is its name, such as train. An attempt's path adds the attempt's number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt's entry has. A task's path adds the task's name to its attempt's path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker.
+      example: train(1).worker
+      maxLength: 512
+    WorkflowProgressEntryType:
+      type: string
+      description: Whether the entry is a group, an attempt of a group, or a task of an attempt.
+      enum:
+        - group
+        - attempt
+        - task
+    WorkflowProgressEntryName:
+      type: string
+      description: The name of the group or the task. An attempt has the name of its group.
+      example: worker
+      maxLength: 63
+    WorkflowProgressEntryParentPath:
+      type: string
+      nullable: true
+      description: |
+        The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent.
+      example: train(1)
+      maxLength: 512
+    WorkflowProgressEntryDependsOn:
+      type: array
+      nullable: true
+      description: The paths of the groups that a group depends on, which are the groups' names.
+      items:
+        $ref: '#/components/schemas/WorkflowProgressEntryPath'
+      example:
+        - prepare
+    WorkflowProgressEntryAttempt:
+      type: integer
+      format: int32
+      nullable: true
+      minimum: 1
+      description: The number of an attempt, starting at 1.
+      example: 2
+    WorkflowProgressEntryStatus:
+      type: string
+      description: |
+        The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed.
+      enum:
+        - NotStarted
+        - Pending
+        - Running
+        - Completed
+        - Failed
+        - Omitted
+        - Preempted
+      example: Running
+    WorkflowProgressEntryMessage:
+      type: string
+      nullable: true
+      description: The reason for the status, if any.
+    WorkflowProgressEntryStartedAt:
+      type: string
+      format: date-time
+      nullable: true
+      description: The time that the entry started.
+      example: '2026-11-18T12:54:13Z'
+    WorkflowProgressEntryFinishedAt:
+      type: string
+      format: date-time
+      nullable: true
+      description: The time that the entry ended.
+      example: '2026-11-18T12:54:40Z'
+    WorkflowProgressEntryPodId:
+      type: string
+      format: uuid
+      nullable: true
+      description: |
+        The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod.
+    WorkflowProgressEntryNodeName:
+      type: string
+      nullable: true
+      description: The name of the node that the pod of a task runs on.
+      maxLength: 253
+    WorkflowProgressEntryExitCode:
+      type: integer
+      format: int32
+      nullable: true
+      description: The exit code of a task's command.
+      example: 1
+    WorkflowProgressEntryAction:
+      type: string
+      nullable: true
+      description: |
+        The action that a task's exit code asks for. COMPLETE - the exit code is 0 or one of the task's successExitCodes. RESCHEDULE - the exit code is one of the task's retry.onExitCodes, or the task was stopped, such as when it was preempted, so it's retried while it has retries left. FAIL - any other exit code.
+      example: FAIL
+      maxLength: 63
+    WorkflowProgressEntry:
+      type: object
+      description: A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
+      required:
+        - path
+        - type
+        - name
+        - status
+      properties:
+        path:
+          $ref: '#/components/schemas/WorkflowProgressEntryPath'
+        type:
+          $ref: '#/components/schemas/WorkflowProgressEntryType'
+        name:
+          $ref: '#/components/schemas/WorkflowProgressEntryName'
+        parentPath:
+          $ref: '#/components/schemas/WorkflowProgressEntryParentPath'
+        dependsOn:
+          $ref: '#/components/schemas/WorkflowProgressEntryDependsOn'
+        attempt:
+          $ref: '#/components/schemas/WorkflowProgressEntryAttempt'
+        status:
+          $ref: '#/components/schemas/WorkflowProgressEntryStatus'
+        message:
+          $ref: '#/components/schemas/WorkflowProgressEntryMessage'
+        startedAt:
+          $ref: '#/components/schemas/WorkflowProgressEntryStartedAt'
+        finishedAt:
+          $ref: '#/components/schemas/WorkflowProgressEntryFinishedAt'
+        podId:
+          $ref: '#/components/schemas/WorkflowProgressEntryPodId'
+        nodeName:
+          $ref: '#/components/schemas/WorkflowProgressEntryNodeName'
+        exitCode:
+          $ref: '#/components/schemas/WorkflowProgressEntryExitCode'
+        action:
+          $ref: '#/components/schemas/WorkflowProgressEntryAction'
     Events:
       type: array
       items:
@@ -30056,7 +30659,19 @@ components:
               $ref: '#/components/schemas/PhaseUpdate'
     WorkloadMetricType:
       type: string
-      description: Specify which metric data to request.
+      description: |
+        Specify which metric data to request.
+
+        The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.
+
+        - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens.
+        - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period.
+        - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later.
+        - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period.
+        - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.
+
+        All values are in tokens, except the request count.
       enum:
         - GPU_UTILIZATION
         - GPU_MEMORY_USAGE_BYTES
@@ -30095,6 +30710,14 @@ components:
         - VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES
         - VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES
         - VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES
+        - VLLM_PROMPT_TOKENS_TOTAL
+        - VLLM_GENERATION_TOKENS_TOTAL
+        - VLLM_CACHED_PROMPT_TOKENS_TOTAL
+        - VLLM_FINISHED_ENGINE_REQUEST_COUNT
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_AVG
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_AVG
+        - VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES
+        - VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES
         - NVLINK_BANDWIDTH_TOTAL
     WorkloadCreationMeta:
       required:
@@ -30133,6 +30756,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -30185,6 +30810,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -30291,6 +30918,23 @@ components:
         - Running
         - Stopped
         - Deleted
+    SubmissionWarning:
+      type: object
+      required:
+        - code
+        - field
+        - message
+      properties:
+        code:
+          description: GPU_TYPE_NOT_FOUND_IN_PROJECT_POOLS means the selected project pools have no node with the requested model label. GPU_INVENTORY_UNAVAILABLE means inventory could not verify the request, including a resource requested without a model.
+          type: string
+        field:
+          description: Path to the workload request field that triggered the warning.
+          type: string
+          example: spec.gpuType
+        message:
+          description: Human-readable explanation of the warning.
+          type: string
     WorkloadMeta:
       required:
         - name
@@ -30334,12 +30978,19 @@ components:
           $ref: '#/components/schemas/WorkloadDesiredPhase'
         actualPhase:
           $ref: '#/components/schemas/Phase'
+        warnings:
+          description: Advisory messages returned when submitting the workload.
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionWarning'
     Workspace1:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkspaceSpec'
     DistributedInferenceLeaderWorkerSpec1:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -30384,6 +31035,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -30438,6 +31091,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -30492,6 +31147,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -30601,6 +31258,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -30657,6 +31316,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -30825,6 +31486,8 @@ components:
     InferenceSpecSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -30873,6 +31536,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -30980,6 +31645,8 @@ components:
           allOf:
             - nullable: true
               properties:
+                accelerator:
+                  $ref: '#/components/schemas/AcceleratorSelection'
                 args:
                   $ref: '#/components/schemas/Args'
                 category:
@@ -31024,6 +31691,8 @@ components:
                   $ref: '#/components/schemas/CreateHomeDir'
                 environmentVariables:
                   $ref: '#/components/schemas/EnvironmentVariables'
+                gpuType:
+                  $ref: '#/components/schemas/GpuType'
                 image:
                   $ref: '#/components/schemas/Image'
                 imagePullPolicy:
@@ -31171,6 +31840,505 @@ components:
         additionalFields:
           type: object
           additionalProperties: true
+    WorkflowFields:
+      properties:
+        category:
+          $ref: '#/components/schemas/Category'
+        nodePools:
+          $ref: '#/components/schemas/NodePools'
+        preemptibility:
+          $ref: '#/components/schemas/Preemptibility'
+        priorityClass:
+          $ref: '#/components/schemas/PriorityClass'
+      type: object
+    GroupName:
+      description: The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: hil
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    GroupDependsOn:
+      description: The names of the groups that must finish successfully before this group starts. If one of them fails, this group doesn't start.
+      type: array
+      items:
+        $ref: '#/components/schemas/GroupName'
+      maxItems: 1000
+      example:
+        - prepare
+      nullable: true
+    GroupPort:
+      description: The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 65535
+      default: 9900
+      example: 9900
+      nullable: true
+    GroupLeader:
+      description: The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: train
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    SynchronizedStartTimeout:
+      description: How long, in seconds, each task waits for the group's other tasks. The default is 600.
+      type: integer
+      format: int32
+      minimum: 1
+      default: 600
+      example: 600
+      nullable: true
+    SynchronizedStart:
+      description: Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group's groupPort.
+      properties:
+        enabled:
+          description: Turns on the synchronized start for the group. The default is false.
+          type: boolean
+          default: false
+          example: true
+          nullable: true
+        timeoutSeconds:
+          $ref: '#/components/schemas/SynchronizedStartTimeout'
+      nullable: true
+      type: object
+    WorkflowGroupFields:
+      properties:
+        dependsOn:
+          $ref: '#/components/schemas/GroupDependsOn'
+        groupPort:
+          $ref: '#/components/schemas/GroupPort'
+        leader:
+          $ref: '#/components/schemas/GroupLeader'
+        name:
+          $ref: '#/components/schemas/GroupName'
+        nodePools:
+          $ref: '#/components/schemas/NodePools'
+        synchronizedStart:
+          $ref: '#/components/schemas/SynchronizedStart'
+      type: object
+    WorkflowProfileName:
+      description: The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: h100
+      nullable: true
+      pattern: .*
+    TaskName:
+      description: The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group's name.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: train
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    TaskRetryLimit:
+      description: The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it's preempted, and after an infrastructure error such as a lost node. 0 means that the task isn't retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks' limits, whichever task asks to be retried.
+      type: integer
+      format: int32
+      minimum: 0
+      example: 3
+      nullable: true
+    TaskExitCodeFrom:
+      description: The first exit code of the range. (mandatory)
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 255
+      example: 5
+      nullable: true
+    TaskExitCodeTo:
+      description: The last exit code of the range. (mandatory)
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 255
+      example: 7
+      nullable: true
+    TaskExitCodeRange:
+      description: A range of exit codes, including both ends.
+      properties:
+        from:
+          $ref: '#/components/schemas/TaskExitCodeFrom'
+        to:
+          $ref: '#/components/schemas/TaskExitCodeTo'
+      nullable: true
+      type: object
+    TaskRetry:
+      description: When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task's command again, and a retry of the leader restarts the whole group, in new pods. In a group of several tasks without a leader, a retry of any task restarts the whole group, in new pods.
+      properties:
+        limit:
+          $ref: '#/components/schemas/TaskRetryLimit'
+        onExitCodes:
+          description: Ranges of exit codes that retry the task.
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskExitCodeRange'
+          maxItems: 256
+          nullable: true
+      nullable: true
+      type: object
+    WorkflowStorageType:
+      description: The type of the storage. (mandatory)
+      type: string
+      enum:
+        - s3
+      example: s3
+      nullable: true
+    WorkflowStorageRefInputGroup:
+      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: prepare
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    WorkflowStorageRefInputTask:
+      description: The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
+      type: string
+      minLength: 1
+      maxLength: 63
+      example: prepare
+      nullable: true
+      pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    WorkflowS3MountPath:
+      description: The path of the folder in the task's container. (mandatory)
+      type: string
+      minLength: 1
+      maxLength: 4096
+      example: /mnt/data
+      nullable: true
+      pattern: .*
+    WorkflowStorageRefInput:
+      description: The outputs of another task that the task reads.
+      properties:
+        group:
+          $ref: '#/components/schemas/WorkflowStorageRefInputGroup'
+        task:
+          $ref: '#/components/schemas/WorkflowStorageRefInputTask'
+        mountPath:
+          $ref: '#/components/schemas/WorkflowS3MountPath'
+      nullable: true
+      type: object
+    WorkflowS3StorageRef:
+      description: A storage of the workflow that the task uses.
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        type:
+          $ref: '#/components/schemas/WorkflowStorageType'
+        inputs:
+          description: The outputs of other tasks that the task reads.
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowStorageRefInput'
+          maxItems: 1000
+          nullable: true
+        output:
+          description: The folder in which the task writes its output. When the task ends, its files are copied to the storage's bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project's namespace. Every attempt of the task copies its files to the same folder.
+          properties:
+            mountPath:
+              $ref: '#/components/schemas/WorkflowS3MountPath'
+          nullable: true
+          type: object
+      nullable: true
+      type: object
+    WorkflowS3StorageRefs:
+      description: The storages of the workflow, in the workflow's `storage`, that the task uses.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowS3StorageRef'
+      maxItems: 1000
+      nullable: true
+    TaskSuccessExitCodes:
+      description: Ranges of exit codes that end the task as succeeded, in addition to 0. A non-zero exit code that isn't in this list or in `retry.onExitCodes` fails the task.
+      type: array
+      items:
+        $ref: '#/components/schemas/TaskExitCodeRange'
+      maxItems: 256
+      nullable: true
+    WorkflowTask:
+      properties:
+        annotations:
+          $ref: '#/components/schemas/Annotations'
+        args:
+          $ref: '#/components/schemas/Args'
+        command:
+          $ref: '#/components/schemas/Command'
+        computeRef:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        createHomeDir:
+          $ref: '#/components/schemas/CreateHomeDir'
+        environmentVariables:
+          $ref: '#/components/schemas/EnvironmentVariables'
+        image:
+          $ref: '#/components/schemas/Image'
+        imagePullPolicy:
+          $ref: '#/components/schemas/ImagePullPolicy'
+        imagePullSecrets:
+          $ref: '#/components/schemas/ImagePullSecrets'
+        labels:
+          $ref: '#/components/schemas/Labels'
+        name:
+          $ref: '#/components/schemas/TaskName'
+        placementRef:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        probes:
+          $ref: '#/components/schemas/Probes'
+        retry:
+          $ref: '#/components/schemas/TaskRetry'
+        security:
+          nullable: true
+          properties:
+            allowPrivilegeEscalation:
+              $ref: '#/components/schemas/AllowPrivilegeEscalation'
+            capabilities:
+              $ref: '#/components/schemas/Capabilities'
+            hostIpc:
+              $ref: '#/components/schemas/HostIpc'
+            hostNetwork:
+              $ref: '#/components/schemas/HostNetwork'
+            readOnlyRootFilesystem:
+              $ref: '#/components/schemas/ReadOnlyRootFileSystem'
+            runAsGid:
+              $ref: '#/components/schemas/RunAsGid'
+            runAsNonRoot:
+              $ref: '#/components/schemas/RunAsNonRoot'
+            runAsUid:
+              $ref: '#/components/schemas/RunAsUid'
+            seccompProfileType:
+              $ref: '#/components/schemas/SeccompProfileType'
+            supplementalGroups:
+              $ref: '#/components/schemas/SupplementalGroups'
+            uidGidSource:
+              $ref: '#/components/schemas/UidGidSource'
+          type: object
+        stdin:
+          $ref: '#/components/schemas/Stdin'
+        storage:
+          nullable: true
+          properties:
+            configMapVolume:
+              $ref: '#/components/schemas/ConfigMapItems'
+            emptyDirVolume:
+              $ref: '#/components/schemas/EmptyDirItems'
+            hostPath:
+              $ref: '#/components/schemas/HostPathItems'
+            secretVolume:
+              $ref: '#/components/schemas/SecretItems'
+          type: object
+        storageRef:
+          $ref: '#/components/schemas/WorkflowS3StorageRefs'
+        successExitCodes:
+          $ref: '#/components/schemas/TaskSuccessExitCodes'
+        terminationGracePeriodSeconds:
+          $ref: '#/components/schemas/TerminationGracePeriod'
+        tty:
+          $ref: '#/components/schemas/Tty'
+        workingDir:
+          $ref: '#/components/schemas/WorkingDir'
+      type: object
+    WorkflowGroups:
+      description: Definitions of the workflow groups.
+      type: array
+      items:
+        allOf:
+          - $ref: '#/components/schemas/WorkflowGroupFields'
+          - type: object
+            properties:
+              tasks:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkflowTask'
+                maxItems: 1000
+    WorkflowEphemeralStorageRequest:
+      description: The amount of local disk space (ephemeral storage) to allocate for the task (1G, 20M, etc.), including the space of its S3 inputs and outputs. The task will not be scheduled unless a node can guarantee this amount of disk space.
+      type: string
+      pattern: ^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$
+      example: 50G
+      minLength: 1
+      maxLength: 63
+      nullable: true
+    WorkflowComputeProfile:
+      properties:
+        cpuCoreLimit:
+          $ref: '#/components/schemas/CpuCoreLimit'
+        cpuCoreRequest:
+          $ref: '#/components/schemas/CpuCoreRequest'
+        cpuMemoryLimit:
+          $ref: '#/components/schemas/CpuMemoryLimit'
+        cpuMemoryRequest:
+          $ref: '#/components/schemas/CpuMemoryRequest'
+        ephemeralStorageRequest:
+          $ref: '#/components/schemas/WorkflowEphemeralStorageRequest'
+        extendedResources:
+          $ref: '#/components/schemas/ExtendedResources'
+        gpuComputeMode:
+          $ref: '#/components/schemas/GpuComputeMode'
+        gpuDevicesRequest:
+          $ref: '#/components/schemas/GpuDevicesRequest'
+        gpuMemoryLimit:
+          $ref: '#/components/schemas/GpuMemoryLimit'
+        gpuMemoryPortionLimit:
+          $ref: '#/components/schemas/GpuMemoryPortionLimit'
+        gpuMemoryPortionRequest:
+          $ref: '#/components/schemas/GpuMemoryPortionRequest'
+        gpuMemoryRequest:
+          $ref: '#/components/schemas/GpuMemoryRequest'
+        gpuRequestType:
+          $ref: '#/components/schemas/GpuRequestType'
+        largeShmRequest:
+          $ref: '#/components/schemas/LargeShmRequest'
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+      type: object
+    WorkflowComputeProfiles:
+      description: Defines the workflow compute profiles.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowComputeProfile'
+      maxItems: 100
+    WorkflowPlacementProfile:
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        nodeAffinityRequired:
+          $ref: '#/components/schemas/NodeAffinityRequired'
+        tolerations:
+          $ref: '#/components/schemas/Tolerations'
+      type: object
+    WorkflowPlacementProfiles:
+      description: Defines the workflow placement profiles.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowPlacementProfile'
+      maxItems: 100
+    WorkflowS3BucketName:
+      description: The name of the bucket. (mandatory)
+      type: string
+      minLength: 1
+      example: my-bucket
+      nullable: true
+      pattern: .*
+    WorkflowS3Url:
+      description: The url of the S3 service provider. The default is the URL of the Amazon AWS S3 service.
+      type: string
+      minLength: 1
+      example: https://s3.amazonaws.com
+      nullable: true
+      pattern: .*
+    WorkflowS3Common:
+      properties:
+        name:
+          $ref: '#/components/schemas/WorkflowProfileName'
+        bucket:
+          $ref: '#/components/schemas/WorkflowS3BucketName'
+        url:
+          $ref: '#/components/schemas/WorkflowS3Url'
+      nullable: true
+      type: object
+    WorkflowS3Instance:
+      allOf:
+        - $ref: '#/components/schemas/WorkflowS3Common'
+        - $ref: '#/components/schemas/S3AccessKey'
+        - $ref: '#/components/schemas/ExcludeField'
+      nullable: true
+      type: object
+    WorkflowS3Items:
+      description: Set of S3 buckets that the tasks of the workflow can use.
+      type: array
+      items:
+        $ref: '#/components/schemas/WorkflowS3Instance'
+      nullable: true
+    WorkflowStorageProfile:
+      nullable: true
+      properties:
+        s3:
+          $ref: '#/components/schemas/WorkflowS3Items'
+      type: object
+    WorkflowSpecSpec:
+      description: The specifications of the workflow.
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/WorkflowFields'
+        - type: object
+          properties:
+            groups:
+              $ref: '#/components/schemas/WorkflowGroups'
+            compute:
+              $ref: '#/components/schemas/WorkflowComputeProfiles'
+            placement:
+              $ref: '#/components/schemas/WorkflowPlacementProfiles'
+            storage:
+              $ref: '#/components/schemas/WorkflowStorageProfile'
+    WorkflowSpec:
+      description: The specifications of the workflow to be created.
+      type: object
+      properties:
+        spec:
+          $ref: '#/components/schemas/WorkflowSpecSpec'
+    WorkflowCreationRequest:
+      allOf:
+        - $ref: '#/components/schemas/WorkloadCreationMeta'
+        - $ref: '#/components/schemas/WorkflowSpec'
+    Workflow:
+      allOf:
+        - $ref: '#/components/schemas/WorkloadMeta'
+        - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowBatchAction:
+      type: string
+      description: The action to perform on workflows submitted through the workflows API.
+      enum:
+        - cancel
+    WorkflowBatch:
+      type: object
+      description: The IDs and action to perform on up to 100 native workflows.
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+    WorkflowRunState:
+      type: string
+      description: Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+      enum:
+        - cancel
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
+    WorkflowProgressResponse:
+      type: object
+      required:
+        - entries
+      properties:
+        next:
+          type: integer
+          format: int32
+          description: |
+            Offset for the next page of results. Present only when there are more entries beyond the current page (i.e., the number of returned entries equals the limit).
+        entries:
+          type: array
+          description: |
+            The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven't started yet, and their tasks, come from the workflow's spec.
+          items:
+            $ref: '#/components/schemas/WorkflowProgressEntry'
     TemplateId:
       description: A unique ID of the template.
       type: string
@@ -31260,6 +32428,8 @@ components:
     MasterTemplateSpec:
       nullable: true
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -31312,6 +32482,8 @@ components:
           $ref: '#/components/schemas/EnvironmentVariables'
         exposedUrls:
           $ref: '#/components/schemas/ExposedUrls'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -31463,6 +32635,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -31515,6 +32689,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -31722,6 +32898,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -31776,6 +32954,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -31916,6 +33096,8 @@ components:
       allOf:
         - nullable: true
           properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -31972,6 +33154,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -32151,6 +33335,8 @@ components:
     InferenceTemplateSpec:
       allOf:
         - properties:
+            accelerator:
+              $ref: '#/components/schemas/AcceleratorSelection'
             annotations:
               $ref: '#/components/schemas/Annotations'
             args:
@@ -32199,6 +33385,8 @@ components:
               $ref: '#/components/schemas/EnvironmentVariables'
             exposedUrls:
               $ref: '#/components/schemas/ExposedUrls'
+            gpuType:
+              $ref: '#/components/schemas/GpuType'
             image:
               $ref: '#/components/schemas/Image'
             imagePullPolicy:
@@ -32329,6 +33517,8 @@ components:
         - $ref: '#/components/schemas/TemplateAssets'
     DistributedInferenceLeaderWorkerTemplateSpec:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/Annotations'
         args:
@@ -32373,6 +33563,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariables'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -32469,6 +33661,8 @@ components:
         - $ref: '#/components/schemas/FieldsToClear'
     DistributedInferenceLeaderWorkerDefaultsV21:
       properties:
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorSelection'
         annotations:
           $ref: '#/components/schemas/AnnotationsDefaults'
         args:
@@ -32481,6 +33675,8 @@ components:
           $ref: '#/components/schemas/CreateHomeDir'
         environmentVariables:
           $ref: '#/components/schemas/EnvironmentVariablesDefaults'
+        gpuType:
+          $ref: '#/components/schemas/GpuType'
         image:
           $ref: '#/components/schemas/Image'
         imagePullPolicy:
@@ -33880,6 +35076,11 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/WorkloadId'
+        updateCount:
+          allOf:
+            - $ref: '#/components/schemas/UpdateCount'
+          description: Count assigned to the saved configuration. Returned when creating or updating a YAML workload, when getting a tracked YAML workload, and on internal create and update for native workloads.
+          example: 12345
         gvk:
           $ref: '#/components/schemas/GVK'
         projectName:
@@ -33965,6 +35166,7 @@ components:
         - Failed
     WorkloadV2SyncInfo:
       type: object
+      description: Tracks delivery of the latest workload operation to the cluster agent. Synced means the agent processed the operation successfully.
       required:
         - status
       properties:
@@ -33974,6 +35176,42 @@ components:
           type: string
           maxLength: 250
           pattern: .*
+    WorkloadUpdateState:
+      type: string
+      description: Pending awaits a cluster result. Delivered confirms delivery to the WorkloadRunner when a reconcile cannot be attributed to this update. Accepted confirms a successful reconcile of the workload resource. Failed indicates a delivery or reconcile error.
+      enum:
+        - Pending
+        - Delivered
+        - Accepted
+        - Failed
+    WorkloadUpdateStatus:
+      type: object
+      description: Reports the delivery and reconciliation status of the latest requested configuration, identified by its updateCount. The controller can report success before the agent acknowledges delivery, so the state can be Accepted while syncInfo.status is still Applying.
+      required:
+        - updateCount
+        - state
+      properties:
+        updateCount:
+          $ref: '#/components/schemas/UpdateCount'
+        state:
+          $ref: '#/components/schemas/WorkloadUpdateState'
+        reason:
+          type: string
+          x-go-pointer: true
+        message:
+          type: string
+          x-go-pointer: true
+    WorkloadUpdateInfo:
+      type: object
+      nullable: true
+      description: Tracks configuration updates for workloads submitted through the public YAML API.
+      allOf:
+        - type: object
+          required:
+            - updateStatus
+          properties:
+            updateStatus:
+              $ref: '#/components/schemas/WorkloadUpdateStatus'
     WorkloadV2GetResponse:
       type: object
       required:
@@ -33983,6 +35221,34 @@ components:
           $ref: '#/components/schemas/WorkloadV2'
         syncInfo:
           $ref: '#/components/schemas/WorkloadV2SyncInfo'
+        updateInfo:
+          $ref: '#/components/schemas/WorkloadUpdateInfo'
+    WorkloadV2MetadataUpdateConfiguration:
+      type: object
+      description: |
+        Specifies the features configuration to apply to a workload update.
+        When this object is supplied, public workload updates preserve omitted networking.
+        Other configuration fields replace their stored values.
+      properties:
+        mnnvl:
+          allOf:
+            - $ref: '#/components/schemas/MnnvlMode'
+            - default: None
+          type: string
+          nullable: true
+        userCredentials:
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationUserCredentials'
+        pvcs:
+          type: array
+          nullable: true
+          maxItems: 1000
+          description: PVCs to create and reconcile alongside the workload.
+          items:
+            $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvc'
+        pvcsConfig:
+          nullable: true
+          description: Configuration applied to PVCs that are created and reconciled alongside the workload.
+          $ref: '#/components/schemas/WorkloadV2UpdateConfigurationPvcsConfig'
     WorkloadV2MetadataUpdateParams:
       type: object
       properties:
@@ -33994,7 +35260,7 @@ components:
           type: object
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/WorkloadV2Configuration'
+            - $ref: '#/components/schemas/WorkloadV2MetadataUpdateConfiguration'
     WorkloadV2UpdateRequest:
       type: object
       properties:
@@ -34081,6 +35347,8 @@ components:
               $ref: '#/components/schemas/ImagePullSecrets'
             labels:
               $ref: '#/components/schemas/Labels'
+            loadAwareRouting:
+              $ref: '#/components/schemas/LoadAwareRouting'
             modelStore:
               nullable: true
               properties:
@@ -35833,6 +37101,15 @@ components:
       schema:
         type: string
         example: https://cluster.runai
+    ClusterInstallationType:
+      name: installationType
+      in: query
+      required: false
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      schema:
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     NodesSortBy:
       name: sortBy
       in: query

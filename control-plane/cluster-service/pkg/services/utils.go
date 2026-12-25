@@ -15,9 +15,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/metrics"
 
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
-	tmClient "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
@@ -48,25 +47,25 @@ func NewErrorResponse(apiError *api.Error) api.ImplResponse {
 	}
 }
 
-func extractTenantIdFromCtxAndClusterId(ctx context.Context, clusterId string) (tenantId int32, apiErr *api.Error) {
+func extractTenantIdFromCtxAndClusterId(ctx context.Context, clusterDao ClusterDao, clusterId string) (tenantId int32, apiErr *api.Error) {
 	tenantId, err := ParseTenantId(ctx)
 	if !runaictx.IsManagementTenant(ctx) {
 		return tenantId, err
 	}
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	cluster, err := clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return 0, err
 	}
 	return cluster.TenantId, nil
 }
 
-func extractTenantIdFromCtxAndValidateClusterExistence(ctx context.Context, clusterId string) (tenantId int32, apiErr *api.Error) {
+func extractTenantIdFromCtxAndValidateClusterExistence(ctx context.Context, clusterDao ClusterDao, clusterId string) (tenantId int32, apiErr *api.Error) {
 	tenantId, err := ParseTenantId(ctx)
 	if err != nil {
 		return 0, api.NewError(http.StatusBadRequest, "Failed to get parse tenant for cluster with id: "+clusterId, nil)
 	}
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	cluster, err := clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return 0, api.NewError(http.StatusBadRequest, "Failed to get cluster with id: "+clusterId, nil)
 	}
@@ -99,9 +98,8 @@ func ParseAuthData(ctx context.Context) (int32, string, *api.Error) {
 	return tenantId, subjectId, nil
 }
 
-func isValidTenantId(ctx context.Context, tmClient *tmClient.APIClient, tenantID int32) (bool, *api.Error) {
-	tenantReq := tmClient.TenantsAPI.GetTenantByIdInternal(ctx, tenantID)
-	_, resp, err := tmClient.TenantsAPI.GetTenantByIdInternalExecute(tenantReq)
+func isValidTenantId(ctx context.Context, tmClient tenantsmanager.Client, tenantID int32) (bool, *api.Error) {
+	_, resp, err := tmClient.GetTenantByIdInternal(ctx, tenantID)
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
 		return false, api.NewError(http.StatusBadRequest, "invalid tenant id", err)
 	}

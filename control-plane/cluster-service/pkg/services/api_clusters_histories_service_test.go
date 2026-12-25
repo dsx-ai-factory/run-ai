@@ -7,11 +7,13 @@ package services_test
 
 import (
 	"context"
-	"fmt"
+	"time"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
+	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
+	"github.com/google/uuid"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	. "github.com/onsi/ginkgo/v2"
@@ -19,24 +21,24 @@ import (
 )
 
 var _ = Describe("ApiClustersService", func() {
-	const testSuite = "cluster_histories"
 	var (
+		clustersHistoriesDao        *daomocks.ClustersHistoriesDao
 		clustersHistoriesApiService *services.ClustersHistoriesApiService
-		clusterIds                  []string
 		ctx                         context.Context
 	)
 
 	BeforeEach(func() {
 		ctx = context.WithValue(context.Background(), runaictx.CfTenantId, "12345")
+		clustersHistoriesDao = daomocks.NewClustersHistoriesDao(GinkgoT())
 
-		// Setup service
-		clustersHistoriesApiService = services.NewClustersHistoriesApiService()
+		clustersHistoriesApiService = services.NewClustersHistoriesApiService(clustersHistoriesDao)
 	})
 
-	// Test Get Clusters
 	Describe("GetClusterHistories", func() {
 		Context("When there are no clusters", func() {
 			It("Should return empty list", func() {
+				clustersHistoriesDao.On("GetClustersHistoriesByIds", ctx, int32(12345), []string{"full"}).Return(nil, nil)
+
 				resp, err := clustersHistoriesApiService.GetClustersHistories(ctx,
 					[]string{
 						"full",
@@ -48,68 +50,30 @@ var _ = Describe("ApiClustersService", func() {
 		})
 
 		Context("When there are clusters", func() {
-			const clustersCount = 2
-
-			BeforeEach(func() {
-				clusterIds = []string{}
-				for i := 0; i < clustersCount; i++ {
-					cluster, _ := dao.CreateCluster(ctx, &models.Cluster{
-						Name:     fmt.Sprintf(clusterNameGenerator.Generate(testSuite), i),
-						Domain:   fmt.Sprintf("cluster-%d", i),
-						Version:  fmt.Sprintf("2.1%d", i),
-						TenantId: 12345,
-					})
-
-					clusterIds = append(clusterIds, cluster.ID.String())
-				}
-			})
-			AfterEach(func() {
-				// Returning to zero state
-				for _, clusterId := range clusterIds {
-					dao.DeleteCluster(ctx, clusterId, 12345)
-				}
-			})
-
 			It("Should return the clusters histories correctly only not empty versions", func() {
-				name := "61ee521f-ed65-4528-8ad1-89158626bc66"
-
-				cluster, _ := dao.CreateCluster(ctx, &models.Cluster{
-					Name:     name,
-					Domain:   "cluster-10",
-					TenantId: 12345,
-				})
-				dao.UpdateClusterInfo(ctx, &models.Cluster{
-					ID:       cluster.ID,
-					Name:     name,
-					Domain:   "cluster-10",
-					Version:  "2.12",
-					TenantId: 12345,
-				})
-				clusterIds = append(clusterIds, cluster.ID.String())
+				clusterId := uuid.New()
+				updated := time.Unix(1700000000, 0)
+				histories := []*models.ClusterHistory{
+					{TenantId: 12345, ClusterID: uuid.New(), Version: ""},
+					{TenantId: 12345, ClusterID: clusterId, Version: "2.12", UpdateTimestamp: updated},
+				}
+				clusterIds := []string{histories[0].ClusterID.String(), clusterId.String()}
+				clustersHistoriesDao.On("GetClustersHistoriesByIds", ctx, int32(12345), clusterIds).Return(histories, nil)
 
 				resp, err := clustersHistoriesApiService.GetClustersHistories(ctx, clusterIds)
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
-				Expect(resp.Body).To(HaveLen(1))
+				Expect(resp.Body).To(Equal([]api.ClusterHistory{
+					{ClusterId: clusterId.String(), Version: "2.12", UpdateTimestamp: updated.Unix()},
+				}))
 			})
 
 			It("Should not save cluster history, empty version", func() {
-				name := clusterNameGenerator.Generate(testSuite)
+				clusterId := uuid.New()
+				histories := []*models.ClusterHistory{{TenantId: 12345, ClusterID: clusterId, Version: ""}}
+				clustersHistoriesDao.On("GetClustersHistoriesByIds", ctx, int32(12345), []string{clusterId.String()}).Return(histories, nil)
 
-				cluster, _ := dao.CreateCluster(ctx, &models.Cluster{
-					Name:     name,
-					Domain:   "cluster-10",
-					TenantId: 12345,
-				})
-				dao.UpdateClusterInfo(ctx, &models.Cluster{
-					ID:       cluster.ID,
-					Name:     name,
-					Domain:   "cluster-11",
-					Version:  "",
-					TenantId: 12345,
-				})
-
-				resp, err := clustersHistoriesApiService.GetClustersHistories(ctx, []string{name})
+				resp, err := clustersHistoriesApiService.GetClustersHistories(ctx, []string{clusterId.String()})
 				Expect(err).ShouldNot(HaveOccurred())
 				Expect(resp.Code).To(Equal(200))
 				Expect(resp.Body).To(HaveLen(0))

@@ -454,6 +454,8 @@ func (w *WorkloadsDao) buildAndExecuteRankingCountQuery(
 		params = append(params, orgId)
 	}
 
+	// The ranking counts the workloads whose pods are workloads of their own as the telemetry does (see
+	// countedWorkloadsCondition).
 	sql := fmt.Sprintf(`
 		SELECT 
 			%s,
@@ -462,11 +464,12 @@ func (w *WorkloadsDao) buildAndExecuteRankingCountQuery(
 		FROM %s
 		WHERE tenant_id = ?
 			AND cluster_id = ?
+			AND (%s)
 			AND phase IN ('Running', 'Pending')
 			AND deleted_at IS NULL
 			AND %s IN (%s)
 		GROUP BY %s
-	`, orgUnitColumn, runningFilter, pendingFilter, w.view, orgUnitColumn, inClause, orgUnitColumn)
+	`, orgUnitColumn, runningFilter, pendingFilter, w.view, countedWorkloadsCondition(w.view), orgUnitColumn, inClause, orgUnitColumn)
 
 	query := runaidb.DB().WithContext(ctx).Raw(sql, params...)
 
@@ -909,6 +912,35 @@ func applyNodepoolFilter(db orm.DB, filter queryapi.Filter) orm.DB {
 	return db.Where(clause.Where{Exprs: []clause.Expression{orConditions}})
 }
 
+// countedWorkloadsCondition is the condition of the rows that the telemetry and the ranking count. Some pods are
+// workloads of their own as well as part of their top owner's workload, such as the attempts of a workflow's tasks,
+// and their rows have the pods' UIDs as their IDs. The top owner's row sums up all its pods, so once some of its pods
+// have rows, its row is left out and those rows are counted instead, since counting both would count the pods twice.
+// Until then, the top owner's row is the only one that shows the workload, for example as pending. A standalone pod's
+// row has its pod's UID as its ID as well, so a pod is never matched with its own row.
+//
+// The workflow's row is counted until its tasks have rows only because in this release the Workloads grid lists both
+// the workflows and their tasks. In the next release, the workflows will have a grid of their own and all the
+// statistics will be taken from the tasks, so a workflow whose tasks don't have rows yet will count as 0 workloads.
+//
+// For example, in a workflow whose task a runs first, tasks b and c run after a, with 1 and 3 GPUs, and task d runs
+// after b and c:
+//   - Before Argo creates a's pod, the workflow's row is counted: 1 pending workload, or 1 failed workload if the
+//     workflow fails before Argo creates any pod.
+//   - While a runs, a's row is counted: 1 running workload, with no GPUs.
+//   - While b and c run, their rows are counted: 2 running workloads, with 4 GPUs, and a's row as 1 completed workload.
+//   - While d runs, d's row is counted: 1 running workload, with no GPUs, and a, b and c as 3 completed workloads.
+//   - In the moment after a ends and before Argo creates the pods of b and c, a's row is counted as 1 completed
+//     workload, and the workflow has no running or pending workload: a's row still exists, so the workflow's row is
+//     left out, while b and c don't have rows yet.
+//
+// Each attempt of a task has a row of its own, so a task that fails twice and then succeeds is counted as 2 failed
+// workloads and 1 completed workload.
+func countedWorkloadsCondition(table string) string {
+	return fmt.Sprintf("NOT EXISTS (SELECT 1 FROM pods JOIN workloads separate ON separate.id = pods.id "+
+		"WHERE pods.workload_id = %[1]s.id AND pods.id <> %[1]s.id AND pods.deleted_at IS NULL)", table)
+}
+
 // buildTelemetryQuery builds a base query with common filters and GROUP BY for telemetry queries.
 // Returns the query before SELECT and execution, allowing callers to customize the SELECT clause.
 func (w *WorkloadsDao) buildTelemetryQuery(
@@ -927,6 +959,7 @@ func (w *WorkloadsDao) buildTelemetryQuery(
 	query := tx.Table(w.view).
 		Where("tenant_id = ?", tenantId).
 		Where("deleted_at IS NULL").
+		Where(countedWorkloadsCondition(w.view)).
 		WithEnricher(querydbenrich.Filters(filterBy))
 
 	if permittedScopes != nil {

@@ -359,7 +359,7 @@ func validateSchedulingCapabilities(sc api.SchedulingCapabilitiesNullable) error
 	return nil
 }
 
-func setNetworkTopology(ctx context.Context, tenantId int32, nodepool *models.Nodepool, networkTopologyId *string) *api.Error {
+func setNetworkTopology(ctx context.Context, networkTopologyDao NetworkTopologyDao, tenantId int32, nodepool *models.Nodepool, networkTopologyId *string) *api.Error {
 	if networkTopologyId == nil {
 		nodepool.NetworkTopologyId = nil
 		nodepool.NetworkTopologyName = nil
@@ -369,7 +369,7 @@ func setNetworkTopology(ctx context.Context, tenantId int32, nodepool *models.No
 	if parseErr != nil {
 		return &api.Error{Code: http.StatusBadRequest, Message: parseErr.Error()}
 	}
-	networkTopology, ntErr := dao.GetNetworkTopologyById(ctx, tenantId, networkTopologyUiId.String())
+	networkTopology, ntErr := networkTopologyDao.GetNetworkTopologyById(ctx, tenantId, networkTopologyUiId.String())
 	if ntErr != nil {
 		return ntErr
 	}

@@ -193,6 +193,23 @@ describe("inference-new.vue", () => {
       },
     );
 
+    it("ignores old template results after the user selects another project", async () => {
+      wrapper = createWrapper();
+      await flushPromises();
+      let finishPrevious!: (count: number) => void;
+      vi.mocked(workloadTemplateService.templatesCount).mockReturnValueOnce(
+        new Promise<number>((resolve) => (finishPrevious = resolve)),
+      );
+      const first = wrapper.vm.onSelectedProject(101);
+      await wrapper.vm.onSelectedProject(202);
+      wrapper.vm.onSelectedTemplate("project-202-template");
+      finishPrevious(5);
+      await first;
+
+      expect(wrapper.vm.flatTotalCount).toBe(0);
+      expect(wrapper.vm.inferenceNewModel.templateId).toBe("project-202-template");
+    });
+
     it("passes the selected template to flexible inference submission", async () => {
       wrapper = createWrapper();
       await flushPromises();

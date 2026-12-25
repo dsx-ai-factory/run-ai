@@ -1,6 +1,6 @@
 module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
@@ -56,7 +56,7 @@ require (
 	go.uber.org/zap v1.27.1 // indirect
 	go.yaml.in/yaml/v2 v2.4.3 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/net v0.61.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/term v0.47.0 // indirect
@@ -80,7 +80,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils => ./../utils
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ./../../sdk
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ./../../../common/constants
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ./../../../common/profiling
 )
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client => ../../../../control-plane/cluster-service/pkg/client

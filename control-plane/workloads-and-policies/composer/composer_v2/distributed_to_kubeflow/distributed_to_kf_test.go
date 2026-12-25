@@ -155,6 +155,13 @@ var ComposerTests = append([]TableEntry{
 		actualNodePools:      makeTestNodePools("master-node-pool-a", "master-node-pool-b"),
 	}),
 
+	Entry("MPI keeps the worker GPU model off the inherited CPU-only launcher", ComposerTest{
+		framework:            workloadsApi.DISTRIBUTEDFRAMEWORK_MPI,
+		workerSpecFname:      "gpu_type_worker",
+		leaveMasterSpecUnset: true,
+		expectedFname:        "gpu_type_worker_mpi",
+	}),
+
 	Entry("basic_mpi", ComposerTest{
 		framework:       workloadsApi.DISTRIBUTEDFRAMEWORK_MPI,
 		workerSpecFname: "basic",

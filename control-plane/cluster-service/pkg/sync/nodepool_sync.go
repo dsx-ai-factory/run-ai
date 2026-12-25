@@ -18,19 +18,19 @@ import (
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 )
 
 type NodePoolsSync struct {
 	SyncConfig      *config.Sync
-	nodepoolsClient api.NodePoolsAPIServicer
+	nodepoolsClient NodepoolsClient
+	clusterDao      ClusterDao
 }
 
-func NewNodePoolsSync(nodepoolsClient api.NodePoolsAPIServicer) *NodePoolsSync {
+func NewNodePoolsSync(nodepoolsClient NodepoolsClient, clusterDao ClusterDao) *NodePoolsSync {
 	return &NodePoolsSync{
 		SyncConfig:      runai_config.Get[*config.Sync](),
 		nodepoolsClient: nodepoolsClient,
+		clusterDao:      clusterDao,
 	}
 }
 
@@ -56,8 +56,7 @@ func (nps *NodePoolsSync) Start() {
 
 func (nps *NodePoolsSync) syncClustersDefaultNodepool(ctx context.Context) error {
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("sync cluster default nodepools per tenant")
-	db := runaidb.DB()
-	tenantIds, err := getTenantsWithConnectedCluster(ctx, db)
+	tenantIds, err := nps.clusterDao.GetTenantsWithConnectedClusters(ctx)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to get tenants, err %v", err)
 		return err
@@ -84,14 +83,14 @@ func (nps *NodePoolsSync) syncClustersDefaultNodepool(ctx context.Context) error
 		}
 		tenantIdsChunk := tenantIds[i:end]
 		<-ticker.C
-		err = errors.Join(err, nps.syncDefaultNodepoolPerCluster(ctx, db, tenantIdsChunk))
+		err = errors.Join(err, nps.syncDefaultNodepoolPerCluster(ctx, tenantIdsChunk))
 	}
 
 	return err
 }
 
-func (nps *NodePoolsSync) syncDefaultNodepoolPerCluster(ctx context.Context, db orm.DB, tenantIds []string) error {
-	toFixClusters, err := getClustersWithoutDefaultNodepool(ctx, db, tenantIds)
+func (nps *NodePoolsSync) syncDefaultNodepoolPerCluster(ctx context.Context, tenantIds []string) error {
+	toFixClusters, err := nps.clusterDao.GetClustersWithoutDefaultNodepool(ctx, tenantIds)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to get connected clusters, err %v", err)
 		return err
@@ -131,34 +130,4 @@ func (nps *NodePoolsSync) fixClustersDefaultNodepool(ctx context.Context, cluste
 	}
 
 	return failedClusters
-}
-
-func getTenantsWithConnectedCluster(ctx context.Context, db orm.DB) ([]string, error) {
-	tx := db.WithContext(ctx)
-
-	tenantIds := []string{}
-
-	// Pluck is not part of the orm.DB interface - drop to the raw handle.
-	result := tx.Table(models.ClusterTable).
-		Where("deleted_at IS NULL").
-		Distinct("tenant_id").
-		Actual().
-		Pluck("tenant_id", &tenantIds)
-
-	return tenantIds, result.Error
-}
-
-func getClustersWithoutDefaultNodepool(ctx context.Context, db orm.DB, tenantIds []string) ([]models.Cluster, error) {
-	tx := db.WithContext(ctx)
-
-	var clusters []models.Cluster
-	err := tx.
-		Table(models.ClusterTable).
-		Joins(fmt.Sprintf("left join %s ON %s.id = %s.cluster_id AND %s.is_default AND %s.deleted_at IS NULL", models.NodepoolTable, models.ClusterTable, models.NodepoolTable, models.NodepoolTable, models.NodepoolTable)).
-		Where(fmt.Sprintf("%s.tenant_id IN ?", models.ClusterTable), tenantIds).
-		Where(fmt.Sprintf("%s.deleted_at IS NULL", models.ClusterTable)).
-		Where(fmt.Sprintf("%s.id IS NULL", models.NodepoolTable)). // Default nodepool of this cluster does not exist
-		Find(&clusters)
-
-	return clusters, err
 }

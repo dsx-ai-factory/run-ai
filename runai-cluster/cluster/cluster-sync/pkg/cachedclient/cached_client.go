@@ -16,6 +16,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
+	argov1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	dinfwv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/distributedinferenceworkload/v1alpha1"
@@ -181,6 +182,11 @@ var (
 		Version: resourcev1.SchemeGroupVersion.Version,
 		Kind:    "DeviceClass",
 	}
+	ResourceSliceType = SupportedType{
+		Group:   resourcev1.SchemeGroupVersion.Group,
+		Version: resourcev1.SchemeGroupVersion.Version,
+		Kind:    "ResourceSlice",
+	}
 	ResourceClaimTemplateType = SupportedType{
 		Group:   resourcev1.SchemeGroupVersion.Group,
 		Version: resourcev1.SchemeGroupVersion.Version,
@@ -241,6 +247,11 @@ var (
 		Version: v1alpha1.SchemeGroupVersion.Version,
 		Kind:    "WorkloadRunner",
 	}
+	WorkflowType = SupportedType{
+		Group:   argov1alpha1.GroupVersion.Group,
+		Version: argov1alpha1.GroupVersion.Version,
+		Kind:    argov1alpha1.WorkflowKind,
+	}
 	AllSupportedTypes = []SupportedType{
 		NodeType,
 		NodeResourceTopologyType,
@@ -263,6 +274,7 @@ var (
 		InteractiveWorkloadType,
 		StorageClassType,
 		DeviceClassType,
+		ResourceSliceType,
 		ResourceClaimTemplateType,
 		ExternalWorkloadType,
 		InteractivePolicyType,
@@ -275,6 +287,7 @@ var (
 		ApplicationType,
 		KartaType,
 		WorkloadRunnerType,
+		WorkflowType,
 	}
 )
 
@@ -333,7 +346,9 @@ func isOptionalInformer(gvk SupportedType) bool {
 		gvk == RevisionType ||
 		gvk == NodeResourceTopologyType ||
 		gvk == DeviceClassType ||
+		gvk == ResourceSliceType ||
 		gvk == ResourceClaimTemplateType ||
+		gvk == WorkflowType ||
 		isLegacyWorkloadType(gvk) ||
 		isLegacyPolicyType(gvk)
 }

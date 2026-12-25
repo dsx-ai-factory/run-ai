@@ -39,6 +39,14 @@ export interface CustomResourceDefinition {
     getPhasePath?(): string;
 }
 
+const gpuFractioningConfigCrd: CustomResourceDefinition = {
+    group: 'gpu-fractioning.kai.scheduler',
+    version: 'v1alpha1',
+    plural: 'gpufractioningconfigs',
+    kind: 'GpuFractioningConfig',
+    scope: Scope.CLUSTER
+};
+
 const kaiConfigCrd: CustomResourceDefinition = {
     group: 'kai.scheduler',
     version: 'v1',
@@ -358,6 +366,32 @@ const restartRequestCrd: CustomResourceDefinition = {
     scope: Scope.NAMESPACE
 };
 
+// NVIDIA Snapshot: a SnapshotJob captures a pod into a PodSnapshot, which new pods restore from.
+const snapshotJobCrd: CustomResourceDefinition = {
+    group: 'nvidia.com',
+    version: 'v1alpha1',
+    plural: 'snapshotjobs',
+    kind: 'SnapshotJob',
+    scope: Scope.NAMESPACE
+};
+
+const podSnapshotCrd: CustomResourceDefinition = {
+    group: 'nvidia.com',
+    version: 'v1alpha1',
+    plural: 'podsnapshots',
+    kind: 'PodSnapshot',
+    scope: Scope.NAMESPACE
+};
+
+// The checkpoint behind a PodSnapshot.
+const podSnapshotContentCrd: CustomResourceDefinition = {
+    group: 'nvidia.com',
+    version: 'v1alpha1',
+    plural: 'podsnapshotcontents',
+    kind: 'PodSnapshotContent',
+    scope: Scope.CLUSTER
+};
+
 // Published per node by the NUMA topology exporter (fake-gpu-operator on fake-GPU envs).
 const nodeResourceTopologyCrd: CustomResourceDefinition = {
     group: 'topology.node.k8s.io',
@@ -369,6 +403,7 @@ const nodeResourceTopologyCrd: CustomResourceDefinition = {
 
 export const crds = {
     runaiConfigCrd: runaiConfigCrd,
+    gpuFractioningConfigCrd,
     kaiConfigCrd: kaiConfigCrd,
     departmentCrd: departmentCrd,
     queueCrd: queueCrd,
@@ -407,6 +442,9 @@ export const crds = {
     adviceCrd: adviceCrd,
     restartRequestCrd: restartRequestCrd,
     nodeResourceTopologyCrd: nodeResourceTopologyCrd,
+    snapshotJobCrd: snapshotJobCrd,
+    podSnapshotCrd: podSnapshotCrd,
+    podSnapshotContentCrd: podSnapshotContentCrd,
 
     initCrds(clusterVersion: string): void {
         if (!versionUtils.isVersionSupported(clusterVersion, SupportedVersions.V2_14)) {

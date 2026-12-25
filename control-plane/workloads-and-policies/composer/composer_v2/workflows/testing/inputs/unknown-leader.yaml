@@ -1,0 +1,10 @@
+groups:
+- name: hil
+  leader: boss
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: "true"
+  - name: sim
+    image: busybox:1.37
+    command: "true"

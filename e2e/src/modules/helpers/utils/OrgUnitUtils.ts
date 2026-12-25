@@ -34,6 +34,7 @@ import {
     ResourcesMemory,
     ResourcesNodePool,
     ResourcesNullable,
+    ResourcesResetAction,
     SumResponse,
     Units
 } from '../../api/apis/orgUnitApi';
@@ -41,8 +42,27 @@ import { orgUnitService } from '../../api';
 import { flowRootState } from '../config/config';
 import { Utils } from './utils';
 import { logger } from '../logger/logger';
-import { crds, departmentUtils, projectUtils, versionUtils, waitUtils } from '../index';
+import {
+    crds,
+    departmentUtils,
+    projectUtils,
+    versionUtils,
+    waitUtils,
+    nodePoolUtils,
+    objectGenerator
+} from '../index';
 import http from 'http';
+import { isEqual, isMatch, keyBy, uniqBy } from 'lodash-es';
+import type {
+    SchedulingOrgUnit,
+    SchedulingHierarchyCreation,
+    SchedulingPool,
+    SchedulingSnapshot,
+    SchedulingSnapshotTarget,
+    SchedulingOrgUnitCrd,
+    SchedulingQueueCrd
+} from '../models/orgUnitScheduling';
+import { resolveOrgUnitCrds } from './OrgUnitCrdFields';
 import { SoftAssert } from '../SoftAssert';
 import { StatusCodes } from 'http-status-codes';
 import { kubeCli } from '../../cli';
@@ -60,8 +80,394 @@ export const MIN_OVER_QUOTA_WEIGHT = 0.01;
 export const expectedOQWhenAwOff = (deserved: number): number =>
     deserved === 0 ? MIN_OVER_QUOTA_WEIGHT : deserved;
 
+type NodePoolResourceValues = Omit<Partial<ResourcesNullable>, 'nodePool'>;
+
+type SchedulingSnapshotData = {
+    resourcesByUnit: Map<string, Resources[]>;
+    capabilitiesByPool: Map<string, SchedulingSnapshot['capabilities']>;
+    crdsByKind: Record<SchedulingOrgUnit['kind'], Record<string, SchedulingOrgUnitCrd>>;
+    queuesByName: Record<string, SchedulingQueueCrd>;
+};
+
 export class OrgUnitUtils {
+    async createSchedulingOrgUnit(
+        kind: SchedulingOrgUnit['kind'],
+        resources: ResourcesNullable[],
+        createdUnits: SchedulingOrgUnit[],
+        options: { parentId?: string; accessToken?: string; name?: string } = {}
+    ): Promise<SchedulingOrgUnit & { statusCode: number }> {
+        if (kind === 'project') {
+            return await this.createSchedulingProject(resources, createdUnits, options);
+        }
+        return await this.createSchedulingDepartment(resources, createdUnits, options);
+    }
+
+    async createSchedulingProject(
+        resources: ResourcesNullable[],
+        createdUnits: SchedulingOrgUnit[],
+        options: { parentId?: string; accessToken?: string; name?: string } = {}
+    ): Promise<SchedulingOrgUnit & { statusCode: number }> {
+        const name = options.name ?? objectGenerator.generateShortNameByPrefix('np-cap-proj', 5);
+        const result = await this.createProjectApi(
+            { name, clusterId: flowRootState.cluster.uuid, resources, parentId: options.parentId },
+            options.accessToken
+        );
+        const project: SchedulingOrgUnit = {
+            kind: 'project',
+            id: result.body.id,
+            name,
+            parentId: result.body.parentId ?? options.parentId,
+            namespace: result.body.status?.namespace ?? undefined
+        };
+        createdUnits.push(project);
+        return { ...project, statusCode: result.response.statusCode };
+    }
+
+    async createSchedulingDepartment(
+        resources: ResourcesNullable[],
+        createdUnits: SchedulingOrgUnit[],
+        options: { accessToken?: string; name?: string } = {}
+    ): Promise<SchedulingOrgUnit & { statusCode: number }> {
+        const name = options.name ?? objectGenerator.generateShortNameByPrefix('np-cap-depmt', 5);
+        const result = await this.createDepartmentApi(
+            { name, clusterId: flowRootState.cluster.uuid, resources },
+            options.accessToken
+        );
+        const department: SchedulingOrgUnit = { kind: 'department', id: result.body.id, name };
+        createdUnits.push(department);
+        return { ...department, statusCode: result.response.statusCode };
+    }
+
+    async createSchedulingHierarchy(
+        resources: ResourcesNullable[],
+        createdUnits: SchedulingOrgUnit[],
+        options: { accessToken?: string } = {}
+    ): Promise<SchedulingHierarchyCreation> {
+        const department = await this.createSchedulingDepartment(resources, createdUnits, options);
+        const project = await this.createSchedulingProject(resources, createdUnits, {
+            ...options,
+            parentId: department.id
+        });
+        return {
+            department,
+            project,
+            units: [department, project]
+        };
+    }
+
+    async setSchedulingHierarchyResources(
+        department: SchedulingOrgUnit,
+        projects: SchedulingOrgUnit[],
+        resources: ResourcesNullable[]
+    ): Promise<void> {
+        const clearedResources = resources.map((resource) => ({
+            ...resource,
+            gpu: { ...resource.gpu, deserved: 0 },
+            ...(resource.cpu && { cpu: { ...resource.cpu, deserved: 0 } }),
+            ...(resource.memory && { memory: { ...resource.memory, deserved: 0 } })
+        }));
+        for (const project of projects) {
+            await this.patchResources(project, clearedResources);
+        }
+        await this.patchResources(department, resources);
+        for (const project of projects) {
+            await this.patchResources(project, resources);
+        }
+    }
+
+    async patchPoolResources(
+        unit: SchedulingOrgUnit,
+        pool: SchedulingPool,
+        values: NodePoolResourceValues = {},
+        accessToken?: string
+    ): Promise<{ response: http.IncomingMessage; body: Resources[] }> {
+        return await this.patchResources(unit, [this.buildNodePoolResources(pool, values)], accessToken);
+    }
+
+    async setHierarchyPoolResources(
+        hierarchy: SchedulingHierarchyCreation,
+        poolOrPools: SchedulingPool | SchedulingPool[],
+        values: NodePoolResourceValues = {}
+    ): Promise<void> {
+        const pools = Array.isArray(poolOrPools) ? poolOrPools : [poolOrPools];
+        await this.setSchedulingHierarchyResources(
+            hierarchy.department,
+            [hierarchy.project],
+            pools.map((pool) => this.buildNodePoolResources(pool, values))
+        );
+    }
+
+    async patchResources(
+        unit: Pick<SchedulingOrgUnit, 'kind' | 'id'>,
+        resources: ResourcesNullable[],
+        accessToken?: string
+    ): Promise<{ response: http.IncomingMessage; body: Resources[] }> {
+        const token = accessToken ?? flowRootState.users.system_administrator.accessToken;
+        if (unit.kind === 'department') {
+            orgUnitService.departmentApi.accessToken = token;
+            return await orgUnitService.departmentApi.patchDepartmentResources(unit.id, resources);
+        }
+        orgUnitService.projectApi.accessToken = token;
+        return await orgUnitService.projectApi.patchProjectResources(unit.id, resources);
+    }
+
+    async resetNodePoolResources(
+        poolId: string,
+        action: ResourcesResetAction,
+        kind?: SchedulingOrgUnit['kind']
+    ): Promise<number[]> {
+        const statusCodes: number[] = [];
+        for (const target of kind ? [kind] : (['project', 'department'] as const)) {
+            const result = await this.resetResources(target, [poolId], action);
+            statusCodes.push(result.response.statusCode);
+        }
+        return statusCodes;
+    }
+
+    async cleanupSchedulingOrgUnits(units: SchedulingOrgUnit[]): Promise<void> {
+        const cleanupUnit = async (unit: SchedulingOrgUnit): Promise<void> => {
+            try {
+                if (unit.kind === 'project') {
+                    await this.cleanupSchedulingProject(unit);
+                } else {
+                    await this.cleanupSchedulingDepartment(unit);
+                }
+                const index = units.indexOf(unit);
+                if (index >= 0) {
+                    units.splice(index, 1);
+                }
+                logger.info(`Deleted ${unit.kind} ${unit.name}`);
+            } catch (error) {
+                logger.error(`Failed deleting ${unit.kind} ${unit.name}`, error);
+            }
+        };
+
+        const projects = units.filter((unit) => unit.kind === 'project');
+        await Promise.all(projects.map(cleanupUnit));
+
+        const departments = units.filter((unit) => unit.kind === 'department');
+        const readyDepartments = departments.filter((department) => {
+            const hasPendingProject = units.some(
+                (unit) => unit.kind === 'project' && (!unit.parentId || unit.parentId === department.id)
+            );
+            if (hasPendingProject) {
+                logger.warn(
+                    `Skipping department ${department.name} while a tracked project still needs cleanup`
+                );
+            }
+            return !hasPendingProject;
+        });
+        await Promise.all(readyDepartments.map(cleanupUnit));
+    }
+
+    async cleanupSchedulingDepartment(unit: SchedulingOrgUnit): Promise<void> {
+        try {
+            await this.deleteDepartment(unit.id);
+        } catch (error) {
+            if (!(await this.isSchedulingOrgUnitDeleted(unit, error.statusCode))) {
+                throw error;
+            }
+        }
+        await waitUtils.waitForSchedulingDepartmentDeletion(unit);
+    }
+
+    async cleanupSchedulingProject(unit: SchedulingOrgUnit): Promise<void> {
+        try {
+            const project = await this.getProject(unit.id);
+            unit.parentId = project.parentId ?? unit.parentId;
+            unit.namespace = project.status?.namespace ?? unit.namespace;
+
+            if (project.status?.phase !== ProjectPhase.Deleting) {
+                await this.deleteProject(unit.id);
+            }
+        } catch (error) {
+            if (!(await this.isSchedulingOrgUnitDeleted(unit, error.statusCode))) {
+                throw error;
+            }
+        }
+
+        await waitUtils.waitForSchedulingProjectDeletion(unit, { includeNamespace: false });
+        const namespace = unit.namespace ?? Utils.namespaceFromProjectName(unit.name);
+
+        try {
+            await kubeCli.CoreV1Api.deleteNamespace({ name: namespace });
+        } catch (error) {
+            if ((error.code ?? error.body?.code) !== StatusCodes.NOT_FOUND) {
+                throw error;
+            }
+        }
+        await waitUtils.waitForNamespaceDeletion(namespace);
+    }
+
+    private async isSchedulingOrgUnitDeleted(unit: SchedulingOrgUnit, statusCode: number): Promise<boolean> {
+        if (statusCode === StatusCodes.NOT_FOUND) {
+            return true;
+        }
+
+        if (statusCode !== StatusCodes.FORBIDDEN) {
+            return false;
+        }
+
+        const units =
+            unit.kind === 'project'
+                ? await this.getProjectsByClusterId(undefined, undefined, { allPages: true })
+                : await this.getDepartments(undefined, { allPages: true });
+        return !units.some(({ id }) => id === unit.id);
+    }
+
+    matchesSchedulingResources(snapshot: SchedulingSnapshot, expected: Partial<ResourcesNullable>): boolean {
+        const actual = structuredClone(snapshot.api);
+        const expectedResources = structuredClone(expected);
+        if (!snapshot.capabilities.cpuQuota) {
+            actual.cpu ??= {};
+            actual.memory ??= { units: Units.Mb };
+            for (const resource of [actual.cpu, actual.memory]) {
+                resource.deserved ??= -1;
+                resource.limit ??= -1;
+                resource.overQuotaWeight ??= 1;
+            }
+        }
+        if (actual.memory && expectedResources.memory) {
+            const expectedMemory = expectedResources.memory;
+            const unlimitedMemory = [
+                actual.memory.deserved,
+                actual.memory.limit,
+                expectedMemory.deserved,
+                expectedMemory.limit
+            ].every((value) => (value ?? -1) === -1);
+            if (unlimitedMemory && (expectedMemory.deserved === -1 || expectedMemory.limit === -1)) {
+                expectedMemory.units = actual.memory.units;
+            }
+        }
+        return isMatch(actual, expectedResources);
+    }
+
+    matchesCpuMemoryReset(before: SchedulingSnapshot, after: SchedulingSnapshot): boolean {
+        const apiUnchanged = isEqual(after.api.gpu, before.api.gpu) && after.api.rank === before.api.rank;
+        const gpuUnchanged =
+            isEqual(after.entry.resources.gpu, before.entry.resources.gpu) &&
+            isEqual(after.queue.resources.gpu, before.queue.resources.gpu);
+        const priorityUnchanged =
+            after.entry.priority === before.entry.priority && after.queue.priority === before.queue.priority;
+        const cpuMemoryReset = (['cpu', 'memory'] as const).every((resource) => {
+            if (!after.capabilities.cpuQuota && after.api[resource] != null) {
+                return false;
+            }
+            return (
+                isEqual(after.entry.resources[resource], { deserved: -1, limit: -1, overQuotaWeight: 1 }) &&
+                isEqual(after.queue.resources[resource], { quota: -1, limit: -1, overQuotaWeight: 1 })
+            );
+        });
+        return apiUnchanged && gpuUnchanged && priorityUnchanged && cpuMemoryReset;
+    }
+
+    matchesLimitsReset(before: SchedulingSnapshot, after: SchedulingSnapshot): boolean {
+        const resourcesReset = (['gpu', 'cpu', 'memory'] as const).every(
+            (resource) =>
+                (after.api[resource]?.limit ?? -1) === -1 &&
+                after.api[resource]?.deserved === before.api[resource]?.deserved &&
+                after.api[resource]?.overQuotaWeight === before.api[resource]?.overQuotaWeight &&
+                isEqual(after.entry.resources[resource], {
+                    ...before.entry.resources[resource],
+                    limit: -1
+                }) &&
+                isEqual(after.queue.resources[resource], { ...before.queue.resources[resource], limit: -1 })
+        );
+        return (
+            resourcesReset &&
+            after.api.rank === before.api.rank &&
+            after.entry.priority === before.entry.priority &&
+            after.queue.priority === before.queue.priority
+        );
+    }
+
+    async getNodePoolSchedulingSnapshots(
+        targets: SchedulingSnapshotTarget[]
+    ): Promise<(SchedulingSnapshot | undefined)[]> {
+        const data = await this.getSchedulingSnapshotData(targets);
+        return targets.map((target) => this.buildSchedulingSnapshot(target, data));
+    }
+
+    private async getSchedulingSnapshotData(
+        targets: SchedulingSnapshotTarget[]
+    ): Promise<SchedulingSnapshotData> {
+        await resolveOrgUnitCrds();
+        const unitKey = (unit: SchedulingOrgUnit): string => unit.kind + ':' + unit.id;
+        const units = uniqBy(
+            targets.map(({ unit }) => unit),
+            unitKey
+        );
+        const pools = uniqBy(
+            targets.map(({ pool }) => pool),
+            'nodePoolId'
+        );
+        const orgUnitRequests = units.map(async (unit) => {
+            const resource =
+                unit.kind === 'department'
+                    ? await this.getDepartment(unit.id)
+                    : await this.getProject(unit.id);
+            return [unitKey(unit), resource.resources] as const;
+        });
+        const nodePoolRequests = pools.map(async ({ nodePoolId }) => {
+            const response = await nodePoolUtils.getNodePoolById(nodePoolId);
+            return [nodePoolId, response.body.schedulingCapabilities] as const;
+        });
+        const [departmentCrds, projectCrds, queues, orgUnits, nodePools] = await Promise.all([
+            units.some(({ kind }) => kind === 'department') ? kubeCli.getCrds(crds.departmentCrd) : [],
+            units.some(({ kind }) => kind === 'project') ? kubeCli.getCrds(crds.runaiProjectCrd) : [],
+            kubeCli.getCrds(crds.queueCrd),
+            Promise.all(orgUnitRequests),
+            Promise.all(nodePoolRequests)
+        ]);
+
+        return {
+            resourcesByUnit: new Map(orgUnits),
+            capabilitiesByPool: new Map(nodePools),
+            crdsByKind: {
+                department: keyBy(departmentCrds as SchedulingOrgUnitCrd[], 'metadata.name'),
+                project: keyBy(projectCrds as SchedulingOrgUnitCrd[], 'metadata.name')
+            },
+            queuesByName: keyBy(queues as SchedulingQueueCrd[], 'metadata.name')
+        };
+    }
+
+    private buildSchedulingSnapshot(
+        { unit, pool }: SchedulingSnapshotTarget,
+        data: SchedulingSnapshotData
+    ): SchedulingSnapshot | undefined {
+        const capabilities = data.capabilitiesByPool.get(pool.nodePoolId);
+        const api = data.resourcesByUnit
+            .get(unit.kind + ':' + unit.id)
+            ?.find((resource) => resource.nodePool.id === pool.nodePoolId);
+        const entry = data.crdsByKind[unit.kind][unit.name]?.spec?.queues?.find(
+            ({ nodepool }) => nodepool === pool.nodePoolName
+        );
+        const queue = entry && data.queuesByName[entry.name];
+        if (!api || !entry || !queue?.spec?.resources) {
+            return undefined;
+        }
+
+        return structuredClone({
+            orgUnitId: unit.id,
+            orgUnitName: unit.name,
+            orgUnitKind: unit.kind,
+            nodePoolId: pool.nodePoolId,
+            nodePoolName: pool.nodePoolName,
+            capabilities,
+            api,
+            entry: { resources: entry.resources, priority: entry.priority },
+            queue: { resources: queue.spec.resources, priority: queue.spec.priority }
+        });
+    }
+
     ///////////////// Resources constructors ///////
+    buildNodePoolResources(
+        pool: Pick<SchedulingPool, 'nodePoolId'>,
+        values: NodePoolResourceValues = {}
+    ): ResourcesNullable {
+        return { gpu: { deserved: 0 }, ...values, nodePool: { id: pool.nodePoolId } };
+    }
+
     createResources(
         cpuQuotaFeatureOn: boolean,
         overQuotaWeightFeatureOn: boolean,
@@ -116,12 +522,16 @@ export class OrgUnitUtils {
                 cpu: {
                     deserved: deservedCpu,
                     limit: !overQuotaWeightFeatureOn && overQuotaWeight === 1 ? -1 : deservedCpu,
-                    overQuotaWeight: overQuotaWeightFeatureOn ? overQuotaWeight : expectedOQWhenAwOff(deservedCpu)
+                    overQuotaWeight: overQuotaWeightFeatureOn
+                        ? overQuotaWeight
+                        : expectedOQWhenAwOff(deservedCpu)
                 },
                 memory: {
                     deserved: deservedMemory,
                     limit: !overQuotaWeightFeatureOn && overQuotaWeight === 1 ? -1 : deservedMemory,
-                    overQuotaWeight: overQuotaWeightFeatureOn ? overQuotaWeight : expectedOQWhenAwOff(deservedMemory),
+                    overQuotaWeight: overQuotaWeightFeatureOn
+                        ? overQuotaWeight
+                        : expectedOQWhenAwOff(deservedMemory),
                     units: Units.Mib
                 }
             });
@@ -164,6 +574,21 @@ export class OrgUnitUtils {
     }
 
     ///////////////// API Wrappers /////////////////
+    async resetResources(
+        kind: 'department' | 'project',
+        nodePoolIds: string[],
+        action: ResourcesResetAction,
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<{ response: http.IncomingMessage; body?: unknown }> {
+        const request = { clusterId: flowRootState.cluster.uuid, nodePoolIds, action };
+        if (kind === 'department') {
+            orgUnitService.departmentApi.accessToken = accessToken;
+            return await orgUnitService.departmentApi.departmentsResetResources(request);
+        }
+        orgUnitService.projectApi.accessToken = accessToken;
+        return await orgUnitService.projectApi.projectsResetResources(request);
+    }
+
     async getProject(projectId: string, accessToken?: string): Promise<Project> {
         orgUnitService.projectApi.accessToken =
             accessToken ?? flowRootState.users.system_administrator.accessToken;
@@ -176,10 +601,17 @@ export class OrgUnitUtils {
         projectCreationRequest: ProjectCreationRequest,
         accessToken?: string
     ): Promise<Project> {
+        return (await this.createProjectApi(projectCreationRequest, accessToken)).body;
+    }
+
+    async createProjectApi(
+        projectCreationRequest: ProjectCreationRequest,
+        accessToken?: string
+    ): Promise<{ response: http.IncomingMessage; body: Project }> {
         orgUnitService.projectApi.accessToken =
             accessToken ?? flowRootState.users.system_administrator.accessToken;
 
-        return (await orgUnitService.projectApi.createProject(projectCreationRequest)).body;
+        return await orgUnitService.projectApi.createProject(projectCreationRequest);
     }
 
     async updateProject(
@@ -258,29 +690,52 @@ export class OrgUnitUtils {
         return res.body.name;
     }
 
-    async getProjectsByClusterId(clusterId?: string, accessToken?: string): Promise<Array<Project>> {
-        orgUnitService.projectApi.accessToken =
-            accessToken ?? flowRootState.users.system_administrator.accessToken;
+    async getProjectsByClusterId(
+        clusterId?: string,
+        accessToken?: string,
+        options: { allPages?: boolean } = {}
+    ): Promise<Project[]> {
+        const token = accessToken ?? flowRootState.users.system_administrator.accessToken;
+        const projects: Project[] = [];
+        let offset: number | undefined;
 
-        const clusterIdToFilterBy = clusterId ?? flowRootState.cluster.uuid;
-        const resBody = (await orgUnitService.projectApi.getProjects([`clusterId==${clusterIdToFilterBy}`]))
-            .body;
-        if (!resBody || !resBody.projects) {
-            return [];
-        }
-        return resBody.projects;
+        do {
+            orgUnitService.projectApi.accessToken = token;
+            const { body } = await orgUnitService.projectApi.getProjects(
+                ['clusterId==' + (clusterId ?? flowRootState.cluster.uuid)],
+                undefined,
+                undefined,
+                offset
+            );
+            projects.push(...(body?.projects ?? []));
+            offset = options.allPages ? body?.next ?? undefined : undefined;
+        } while (offset !== undefined);
+
+        return projects;
     }
 
-    async getDepartments(accessToken?: string): Promise<Array<DepartmentForList>> {
-        orgUnitService.departmentApi.accessToken =
-            accessToken ?? flowRootState.users.system_administrator.accessToken;
-        const resBody = (
-            await orgUnitService.departmentApi.getDepartments(['clusterId==' + flowRootState.cluster.uuid])
-        ).body;
-        if (!resBody || !resBody.departments) {
-            return [];
-        }
-        return resBody.departments;
+    async getDepartments(
+        accessToken?: string,
+        options: { allPages?: boolean } = {}
+    ): Promise<DepartmentForList[]> {
+        const token = accessToken ?? flowRootState.users.system_administrator.accessToken;
+        const departments: DepartmentForList[] = [];
+        let offset: number | undefined;
+
+        do {
+            orgUnitService.departmentApi.accessToken = token;
+            const { body } = await orgUnitService.departmentApi.getDepartments(
+                ['clusterId==' + flowRootState.cluster.uuid],
+                undefined,
+                undefined,
+                undefined,
+                offset
+            );
+            departments.push(...(body?.departments ?? []));
+            offset = options.allPages ? body?.next ?? undefined : undefined;
+        } while (offset !== undefined);
+
+        return departments;
     }
 
     async getDefaultDepartment(accessToken?: string): Promise<Department> {

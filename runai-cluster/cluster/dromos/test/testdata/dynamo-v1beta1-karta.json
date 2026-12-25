@@ -1,0 +1,112 @@
+{
+  "kind": "Karta",
+  "apiVersion": "run.ai/v1alpha1",
+  "metadata": {
+    "name": "krt-v1beta1-nvidia-com-dynamographdeployment"
+  },
+  "spec": {
+    "structureDefinition": {
+      "rootComponent": {
+        "name": "dynamographdeployment",
+        "kind": {
+          "group": "nvidia.com",
+          "version": "v1beta1",
+          "kind": "DynamoGraphDeployment"
+        },
+        "statusDefinition": {
+          "phaseDefinition": {
+            "path": ".status.state"
+          },
+          "statusMappings": {
+            "initializing": [
+              {
+                "byPhase": "pending"
+              }
+            ],
+            "running": [
+              {
+                "byPhase": "successful"
+              }
+            ],
+            "failed": [
+              {
+                "byPhase": "failed"
+              }
+            ]
+          }
+        }
+      },
+      "childComponents": [
+        {
+          "name": "component",
+          "ownerRef": "dynamographdeployment",
+          "specDefinition": {
+            "podTemplateSpecPath": ".spec.components[] |\n\t\t\t\t\tif any(.roles[]?; .podTemplate != null) then .roles[] | select(.podTemplate != null) | .podTemplate\n\t\t\t\t\telif .multinode != null then (.podTemplate, .podTemplate)\n\t\t\t\t\telse .podTemplate end"
+          },
+          "scaleDefinition": {
+            "replicasPath": ".spec.components[] | . as $component |\n\t\t\t\t\tif any(.roles[]?; .podTemplate != null) then .roles[] | select(.podTemplate != null) |\n\t\t\t\t\t\t($component.replicas // 1) * (.replicas //\n\t\t\t\t\t\t\t(if .name == \"worker\" and $component.multinode != null then ($component.multinode.nodeCount // 2) - 1 else 1 end))\n\t\t\t\t\telif .multinode != null then\n\t\t\t\t\t\t((.replicas // 1), ((.replicas // 1) * ((.multinode.nodeCount // 2) - 1)))\n\t\t\t\t\telse (.replicas // 1) end"
+          },
+          "instanceIdPath": ".spec.components[] | .name as $component |\n\t\t\t\tif any(.roles[]?; .podTemplate != null) then .roles[] | select(.podTemplate != null) | $component + \"/\" + .name\n\t\t\t\telif .multinode != null then ($component + \"/leader\", $component + \"/worker\")\n\t\t\t\telse $component end",
+          "podSelector": {
+            "componentInstanceSelector": {
+              "idPath": ".metadata.labels as $labels | $labels[\"nvidia.com/dynamo-component\"] as $component |\n\t\t\t\t\t\tif $labels[\"grove.io/podcliquescalinggroup\"] != null and\n\t\t\t\t\t\t\t($labels[\"grove.io/podclique\"] // \"\" | test(\"-\" + ($component | ascii_downcase) + \"-(ldr|wkr)(-[0-9]+)?$\")) then\n\t\t\t\t\t\t\t($labels[\"grove.io/podclique\"] | capture(\"-(?<role>ldr|wkr)(-[0-9]+)?$\").role) as $role |\n\t\t\t\t\t\t\t$component + \"/\" + (if $role == \"ldr\" then \"leader\" else \"worker\" end)\n\t\t\t\t\t\telif $labels[\"leaderworkerset.sigs.k8s.io/worker-index\"] != null then\n\t\t\t\t\t\t\t$component + \"/\" + (if $labels[\"leaderworkerset.sigs.k8s.io/worker-index\"] == \"0\" then \"leader\" else \"worker\" end)\n\t\t\t\t\t\telse $component end"
+            },
+            "replicaSelector": {
+              "keyPath": ".metadata.labels[\"grove.io/podcliquescalinggroup-replica-index\"] // .metadata.labels[\"leaderworkerset.sigs.k8s.io/group-index\"]"
+            }
+          }
+        }
+      ],
+      "additionalChildKinds": [
+        {
+          "group": "nvidia.com",
+          "version": "v1beta1",
+          "kind": "DynamoComponentDeployment"
+        },
+        {
+          "group": "leaderworkerset.x-k8s.io",
+          "version": "v1",
+          "kind": "LeaderWorkerSet"
+        },
+        {
+          "group": "scheduler.grove.io",
+          "version": "v1alpha1",
+          "kind": "PodGang"
+        },
+        {
+          "group": "grove.io",
+          "version": "v1alpha1",
+          "kind": "PodClique"
+        },
+        {
+          "group": "grove.io",
+          "version": "v1alpha1",
+          "kind": "PodCliqueSet"
+        },
+        {
+          "group": "grove.io",
+          "version": "v1alpha1",
+          "kind": "PodCliqueScalingGroup"
+        }
+      ]
+    },
+    "optimizationInstructions": {
+      "gangScheduling": {
+        "podGroups": [
+          {
+            "name": "component",
+            "members": [
+              {
+                "componentName": "component",
+                "groupByKeyPaths": [
+                  ".metadata.labels[\"nvidia.com/dynamo-component\"] | ascii_downcase"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "status": {}
+}

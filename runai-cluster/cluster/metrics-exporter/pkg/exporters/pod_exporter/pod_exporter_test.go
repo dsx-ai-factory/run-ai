@@ -35,17 +35,18 @@ const (
 	podName                 = "my-pod"
 	podNamespace            = "my-ns"
 	numberOfFractionDevices = "3"
+	mainGPUDevicesKey       = "nvidia.com/container.main.gpus.devices"
 )
 
 func TestGetName(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.Equal(t, podName, exporter.GetName())
 }
 
 func TestGetNamespace(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.Equal(t, podNamespace, exporter.GetNamespace())
 }
 
@@ -54,7 +55,7 @@ func TestGetNodeName(t *testing.T) {
 
 	pod := createPod()
 	pod.Spec.NodeName = expectedNodeName
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.Equal(t, expectedNodeName, exporter.GetNodeName())
 }
 
@@ -63,13 +64,13 @@ func TestGetUUID(t *testing.T) {
 
 	pod := createPod()
 	pod.UID = types.UID(expectedUUID)
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.Equal(t, expectedUUID, exporter.GetUUID())
 }
 
 func TestGetAllocatedGpusPodNotActive(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 
 	allocatedGpus := exporter.GetAllocatedGpus()
 	assert.Equal(t, float64(0), allocatedGpus)
@@ -81,7 +82,7 @@ func TestGetAllocatedGpusActivePod(t *testing.T) {
 	pod.Annotations[podAllocatedGPUsAnnotationName] = "1"
 	pod.Annotations[podAllocatedMigGPUsAnnotationName] = "0"
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedGpus := exporter.GetAllocatedGpus()
 	assert.Equal(t, float64(1), allocatedGpus)
 }
@@ -90,7 +91,7 @@ func TestGetAllocatedGpusNotFound(t *testing.T) {
 	pod := createPod()
 	pod.Status.Phase = v1.PodRunning
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedGpus := exporter.GetAllocatedGpus()
 	assert.Equal(t, float64(0), allocatedGpus)
 }
@@ -101,7 +102,7 @@ func TestGetAllocatedGpusNotValid(t *testing.T) {
 	pod.Annotations[podAllocatedGPUsAnnotationName] = "1"
 	pod.Annotations[podAllocatedMigGPUsAnnotationName] = "invalidValue"
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedGpus := exporter.GetAllocatedGpus()
 	assert.Equal(t, float64(0), allocatedGpus)
 }
@@ -109,7 +110,7 @@ func TestGetAllocatedGpusNotValid(t *testing.T) {
 func TestGetAllocatedCpusPodNotActive(t *testing.T) {
 	pod := createPod()
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedCpus := exporter.GetAllocatedCpus()
 	assert.Equal(t, float64(0), allocatedCpus)
 }
@@ -134,14 +135,14 @@ func TestGetAllocatedCpusActivePod(t *testing.T) {
 		},
 	}
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedCpus := exporter.GetAllocatedCpus()
 	assert.Equal(t, float64(2*1000), allocatedCpus)
 }
 
 func TestGetAllocatedMemoryPodNotActive(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedMemory := exporter.GetAllocatedMemory()
 	assert.Equal(t, float64(0), allocatedMemory)
 }
@@ -166,14 +167,14 @@ func TestGetAllocatedMemoryActivePod(t *testing.T) {
 		},
 	}
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	allocatedMemory := exporter.GetAllocatedMemory()
 	assert.Equal(t, float64(500), allocatedMemory)
 }
 
 func TestGetGpuIndexPodNotBound(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, "", gpuIndex)
@@ -188,7 +189,7 @@ func TestGetGpuIndexMigPod(t *testing.T) {
 	assert.Nil(t, err)
 	expectedGpuIndex := migDeviceInfo.GPUIndex
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGpuIndex, gpuIndex)
@@ -199,7 +200,7 @@ func TestGetGpuIndexMigPodDeviceInfoError(t *testing.T) {
 	pod.Status.Phase = v1.PodRunning
 	pod.Annotations[receivedResourceTypeAnnotationName] = clustercommonconstants.ReceivedTypeMigInstance
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.NotNil(t, err)
 	assert.Equal(t, fmt.Sprintf("could not find %s annotation", allocatedMigDeviceAnnotationName), err.Error())
@@ -210,7 +211,7 @@ func TestGetGpuIndexNoGpuIndex(t *testing.T) {
 	pod := createPod()
 	pod.Status.Phase = v1.PodRunning
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, "", gpuIndex)
@@ -220,7 +221,7 @@ func TestGetGpuIndexNoGpuGroup(t *testing.T) {
 	pod := createPod()
 	pod.Status.Phase = v1.PodRunning
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, "", gpuIndex)
@@ -232,7 +233,7 @@ func TestGetGpuIndexOpportunisticPod(t *testing.T) {
 	pod.Labels[clustercommonconstants.GPUGroup] = "gpu-group"
 	pod.Annotations[runaiOpportunisticAnnotationName] = "opportunistic"
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, opportunisticPodGpuIndex, gpuIndex)
@@ -262,10 +263,65 @@ func TestGetGpuIndexFractionPod(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGPUIndex, gpuIndex)
+}
+
+func TestGetGpuIndexReturnsDeviceIDsFromAnnotations(t *testing.T) {
+	const cdiDevicePrefix = "k8s.device-plugin.nvidia.com/gpu="
+	tests := []struct {
+		name        string
+		annotations map[string]string
+		expected    string
+	}{
+		{
+			name: "returns sorted IDs from existing containers only",
+			annotations: map[string]string{
+				mainGPUDevicesKey: "GPU-second,GPU-first",
+				"nvidia.com/container.main.gpu-memory.request": "10000Mi",
+				"nvidia.com/container.absent.gpus.devices":     "GPU-other",
+			},
+			expected: "GPU-first,GPU-second",
+		},
+		{
+			name: "returns unique nonempty IDs without CDI prefixes",
+			annotations: map[string]string{
+				mainGPUDevicesKey: " GPU-second, ," + cdiDevicePrefix + "GPU-first,",
+				"nvidia.com/container.sidecar.gpus.devices": cdiDevicePrefix + "GPU-second," + cdiDevicePrefix + "GPU-third",
+			},
+			expected: "GPU-first,GPU-second,GPU-third",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := createPod()
+			pod.Status.Phase = v1.PodRunning
+			pod.Spec.Containers = []v1.Container{{Name: "main"}, {Name: "sidecar"}}
+			pod.Annotations = tt.annotations
+			exporter := NewPodExporter(context.TODO(), nil, pod, nil)
+
+			gpuIndex, err := exporter.GetGpuIndex()
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expected, gpuIndex)
+		})
+	}
+}
+
+func TestGetGpuIndexAnnotationIDsTakePrecedenceOverVisibleDevicesEnv(t *testing.T) {
+	pod := createPod()
+	pod.Status.Phase = v1.PodRunning
+	pod.Annotations[mainGPUDevicesKey] = "GPU-first,GPU-second"
+	pod.Spec.Containers = []v1.Container{{
+		Name: "main",
+		Env:  []v1.EnvVar{{Name: clustercommonconstants.NvidiaVisibleDevices, Value: "all"}},
+	}}
+
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
+	gpuIndex, err := exporter.GetGpuIndex()
+	assert.NoError(t, err)
+	assert.Equal(t, "GPU-first,GPU-second", gpuIndex)
 }
 
 func TestGetGpuIndexFractionPod_CDI(t *testing.T) {
@@ -293,7 +349,7 @@ func TestGetGpuIndexFractionPod_CDI(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGPUIndex, gpuIndex)
@@ -326,7 +382,7 @@ func TestGetGpuIndexMultiFractionPod_CDI(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGPUIndex, gpuIndex)
@@ -383,7 +439,7 @@ func TestGetGpuIndexMultiFractionPod(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGPUIndex, gpuIndex)
@@ -416,7 +472,7 @@ func TestGetGpuIndexFractionPod_withNodeScheduler(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, unknownDevice, gpuIndex)
@@ -440,7 +496,7 @@ func TestGetGpuIndexWholeGpuPod_withNodeScheduler(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 	gpuIndex, err := exporter.GetGpuIndex()
 	assert.Nil(t, err)
 	assert.Equal(t, unknownDevice, gpuIndex)
@@ -448,7 +504,7 @@ func TestGetGpuIndexWholeGpuPod_withNodeScheduler(t *testing.T) {
 
 func TestGetGpuInstanceIdNonMigPod(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuInstanceId, err := exporter.GetGpuInstanceId()
 	assert.Nil(t, err)
 	assert.Equal(t, "", gpuInstanceId)
@@ -461,7 +517,7 @@ func TestGetGpuInstanceIdMigPod(t *testing.T) {
 	assert.Nil(t, err)
 	expectedGpuInstanceId := strconv.Itoa(migDeviceInfo.GpuInstanceId)
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuInstanceId, err := exporter.GetGpuInstanceId()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedGpuInstanceId, gpuInstanceId)
@@ -472,7 +528,7 @@ func TestGetGpuInstanceIdMigPodDeviceInfoError(t *testing.T) {
 	pod.Status.Phase = v1.PodRunning
 	pod.Annotations[receivedResourceTypeAnnotationName] = clustercommonconstants.ReceivedTypeMigInstance
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	gpuInstanceId, err := exporter.GetGpuInstanceId()
 	assert.NotNil(t, err)
 	assert.Equal(t, fmt.Sprintf("could not find %s annotation", allocatedMigDeviceAnnotationName), err.Error())
@@ -484,7 +540,7 @@ func TestGetPhase(t *testing.T) {
 	pod := createPod()
 	pod.Annotations[podStatusAnnotationName] = expectedPhase
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	phase, err := exporter.GetPhase()
 	assert.Nil(t, err)
 	assert.Equal(t, expectedPhase, phase)
@@ -492,7 +548,7 @@ func TestGetPhase(t *testing.T) {
 
 func TestGetPhaseNotFound(t *testing.T) {
 	pod := createPod()
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	phase, err := exporter.GetPhase()
 	assert.NotNil(t, err)
 	assert.Equal(t, fmt.Sprintf("could not find %s annotation", podStatusAnnotationName), err.Error())
@@ -503,7 +559,7 @@ func TestIsBoundTrue(t *testing.T) {
 	pod := createPod()
 	pod.Status.Phase = v1.PodRunning
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.True(t, exporter.IsBound())
 }
 
@@ -511,7 +567,7 @@ func TestIsBoundFalse(t *testing.T) {
 	pod := createPod()
 	pod.Status.Phase = v1.PodPending
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.False(t, exporter.IsBound())
 }
 
@@ -526,7 +582,7 @@ func TestExtractGPUIndexFromPodEnvVar(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod, nil)
 
 	extractedGPUIndex, err := exporter.extractGPUIndex()
 	assert.Nil(t, err)
@@ -555,7 +611,7 @@ func TestExtractGPUIndexFromPodEnvVarWithConfigMap(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{cm}), pod, nil)
 
 	extractedGPUIndex, err := exporter.extractGPUIndex()
 	assert.Nil(t, err)
@@ -573,7 +629,7 @@ func TestExtractGPUIndexFromPodEnvVarNoValue(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod, nil)
 
 	extractedGPUIndex, err := exporter.extractGPUIndex()
 	assert.NotNil(t, err)
@@ -592,7 +648,7 @@ func TestExtractGPUIndexFromPodEnvVarNoConfigMapRef(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod, nil)
 
 	extractedGPUIndex, err := exporter.extractGPUIndex()
 	assert.NotNil(t, err)
@@ -618,7 +674,7 @@ func TestExtractGPUIndexFromPodEnvConfigMapNotFound(t *testing.T) {
 		}},
 	}
 
-	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod)
+	exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod, nil)
 
 	extractedGPUIndex, err := exporter.extractGPUIndex()
 	assert.NotNil(t, err)
@@ -629,7 +685,7 @@ func TestExtractGPUIndexFromPodEnvConfigMapNotFound(t *testing.T) {
 func TestGetMIGDeviceInfoNonMigPod(t *testing.T) {
 	pod := createPod()
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 
 	deviceInfo, err := exporter.getMIGDeviceInfo()
 	assert.NotNil(t, err)
@@ -644,7 +700,7 @@ func TestGetMIGDeviceInfo(t *testing.T) {
 	migDeviceInfo, err := addDeviceInfoForPod(pod)
 	assert.Nil(t, err)
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 	assert.Nil(t, err)
 
 	deviceInfo, err := exporter.getMIGDeviceInfo()
@@ -666,7 +722,7 @@ func TestGetMIGDeviceInfoFailedToUnmarshal(t *testing.T) {
 		"{\"name\":\"1g.5gb\",\"position\":\"invalid-position\",\"gpuamount\":1," +
 			"\"deviceUUID\":\"device-uuid\",\"gpuinstanceid\":9,\"gpuindex\":\"0\"}"
 
-	exporter := NewPodExporter(context.TODO(), nil, pod)
+	exporter := NewPodExporter(context.TODO(), nil, pod, nil)
 
 	deviceInfo, err := exporter.getMIGDeviceInfo()
 	assert.NotNil(t, err)
@@ -693,7 +749,7 @@ func TestGetGpusFromResourceRequest(t *testing.T) {
 			},
 		},
 	}
-	podExporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{pod}), pod)
+	podExporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{pod}), pod, nil)
 	gpus := podExporter.GetGpusFromResourceRequest()
 	assert.Equal(t, float64(2), gpus)
 }
@@ -712,7 +768,7 @@ func TestGetGpusFromResourceRequest_Zero(t *testing.T) {
 			},
 		},
 	}
-	podExporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{pod}), pod)
+	podExporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{pod}), pod, nil)
 	gpus := podExporter.GetGpusFromResourceRequest()
 	assert.Equal(t, float64(0), gpus)
 }

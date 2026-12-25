@@ -198,6 +198,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AcceleratorSelection](docs/AcceleratorSelection.md)
  - [AccessKey](docs/AccessKey.md)
  - [AccessKeyCreationRequest](docs/AccessKeyCreationRequest.md)
  - [AccessKeyCreationSpec](docs/AccessKeyCreationSpec.md)
@@ -394,6 +395,10 @@ Class | Method | HTTP request | Description
  - [K8sObjectsUpdatesResp](docs/K8sObjectsUpdatesResp.md)
  - [KeyValuePair](docs/KeyValuePair.md)
  - [Label](docs/Label.md)
+ - [LoadAwareRouting](docs/LoadAwareRouting.md)
+ - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
+ - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
+ - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [MasterSpec](docs/MasterSpec.md)
  - [MatchExpression](docs/MatchExpression.md)
  - [MatchExpressionOperator](docs/MatchExpressionOperator.md)

@@ -77,10 +77,22 @@ func handleWorkloadIfNeeded(pg *kaiv2alpha2.PodGroup,
 // getWorkloadOfPodGroup - return workloadKind, workloadName
 func getWorkloadOfPodGroup(pg *kaiv2alpha2.PodGroup) (string, string) {
 	kind, name := getRunaiWorkloadOfPodGroup(pg)
-	if kind != "" && name != "" {
+	if kind != "" && name != "" && !isConvertedFromNativeKind(kind) {
 		return kind, name
 	}
 	return getExternalWorkloadOfPodGroup(pg)
+}
+
+// isConvertedFromNativeKind returns whether the workload kind label is of a workload that was converted from native.
+// The control plane sets the API workload type as the kind label of such a workload, and not a Run:ai workload kind.
+// It has no Run:ai workload in the cluster, and it is synced as an external workload.
+func isConvertedFromNativeKind(kind string) bool {
+	switch kind {
+	case parsers.TrainingDisplayType, parsers.WorkspaceDisplayType, parsers.DistributedDisplayType,
+		parsers.InferenceDisplayType:
+		return true
+	}
+	return false
 }
 
 // getRunaiWorkloadOfPodGroup - return workloadKind, workloadName

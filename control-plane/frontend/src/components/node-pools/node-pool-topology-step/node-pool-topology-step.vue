@@ -24,7 +24,7 @@
       full-width
       @leave-page="emit('leave-approved')"
     >
-      <runai-expansion-wrapper role="group" no-first-top-padding>
+      <runai-expansion-wrapper role="group" no-first-top-padding no-last-bottom-padding>
         <runai-expansion-item label="Network &amp; placement" default-opened disable-closing body-no-padding>
           <fieldset class="topology-fields" :disabled="busy || !canSave">
             <network-topology-selection
@@ -36,25 +36,47 @@
               :network-topology-name="selectedTopologyName"
               :disable="busy || !canSave || !canReadTopologies"
               :can-create="canCreateTopology && canSave"
+              notify-load-error
               @select="draft.networkTopologyId = $event"
               @loaded="topologies = $event"
               @creating="topologyCreating = $event"
             />
-            <p v-else class="text-b-subtitle2" role="status">
-              You do not have permission to view network topologies. The saved topology is preserved.
-            </p>
+            <p v-else class="text-b-subtitle2" role="status">You do not have permission to view network topologies.</p>
             <section class="mnnvl-section">
               <runai-radio-options
                 aid="topology-mnnvl"
-                title-tooltip-width="300px"
                 tooltip-width="300px"
                 title="Define whether MNNVL is present on this node pool"
-                :title-tooltip="mnnvlTooltip"
                 :options="NODE_POOL_NETWORK_DISCOVERY_OPTIONS"
                 :model-value="effectiveDetection"
                 :disable="busy || !canSave || !supports.mnnvl"
                 @update:model-value="draft.gpuNetworkAccelerationDetection = $event"
-              />
+              >
+                <template #title="{ title }">
+                  <scheduling-section-title
+                    :title="title"
+                    :tooltip-text="mnnvlTooltip"
+                    interactive-tooltip
+                    @keydown.tab.exact="focusGuide($event, mnnvlGuide)"
+                  >
+                    <template #tooltip-content>
+                      {{ mnnvlTooltip }}
+                      <span class="topology-guide">
+                        For more information, see the
+                        <a
+                          ref="mnnvlGuide"
+                          :href="DOCS.TOPOLOGIES.GB200"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          @keydown.tab="returnToHelp"
+                          @keydown.esc="returnToHelp"
+                          >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
+                        >.
+                      </span>
+                    </template>
+                  </scheduling-section-title>
+                </template>
+              </runai-radio-options>
               <p v-if="!supports.mnnvl" class="text-b-body1" role="status">
                 MNNVL detection settings require Run:ai cluster version {{ MIN_CLUSTER_VERSION_FOR_MNNVL_DETECTION }} or
                 later.
@@ -81,39 +103,42 @@
                 :aria-describedby="invalidMnnvlLabel ? 'node-pool-mnnvl-label-error' : undefined"
               >
                 <template #error>
-                  <span id="node-pool-mnnvl-label-error" role="alert">
+                  <span id="node-pool-mnnvl-label-error" class="text-b-body1 text-negative" role="alert">
                     Enter a label / Key must fit the following regular expression
                     (([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?/?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]
                   </span>
                 </template>
               </q-input>
             </runai-section>
-            <p class="q-ma-none text-b-subtitle2 italic">
-              For more information, see the
-              <a :href="DOCS.TOPOLOGIES.GB200" target="_blank" rel="noopener noreferrer"
-                >Using GB200 NVL72 and Multi-Node NVLink Domains guide</a
-              >
-            </p>
             <section v-if="supports.numa" class="numa-section">
-              <div class="numa-control">
-                <runai-toggle
-                  aid="topology-numa"
-                  v-model="draft.numaAwareScheduling"
-                  label="NUMA-aware scheduling"
-                  left-label
-                  :disable="busy || !canSave"
-                /><runai-tooltip :tooltip-text="numaTooltip" width="300px" tooltip-position="right">
-                  <template #content
-                    ><span class="numa-tooltip-content">{{ numaTooltip }}</span></template
-                  >
-                </runai-tooltip>
-              </div>
-              <p class="q-ma-none text-b-subtitle2">
-                For more information on the prerequisites and configuration requirements, see the
-                <a class="italic" :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING" target="_blank" rel="noopener noreferrer"
-                  >Configuring NUMA-Aware Scheduling guide</a
-                >
-              </p>
+              <runai-toggle
+                aid="topology-numa"
+                v-model="draft.numaAwareScheduling"
+                label="NUMA-aware scheduling"
+                left-label
+                :disable="busy || !canSave"
+              />
+              <scheduling-help-tooltip
+                :tooltip-text="numaTooltip"
+                interactive
+                @keydown.tab.exact="focusGuide($event, numaGuide)"
+              >
+                <template #content>
+                  <span class="numa-tooltip-content">{{ numaTooltip }}</span>
+                  <span class="topology-guide">
+                    For more information on the prerequisites and configuration requirements, see the
+                    <a
+                      ref="numaGuide"
+                      :href="DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      @keydown.tab="returnToHelp"
+                      @keydown.esc="returnToHelp"
+                      >Configuring NUMA-Aware Scheduling guide</a
+                    >.
+                  </span>
+                </template>
+              </scheduling-help-tooltip>
             </section>
             <runai-folding-sub-section
               label="Placement strategy"
@@ -165,6 +190,13 @@
         </runai-expansion-item>
       </runai-expansion-wrapper>
     </runai-form-wrapper>
+    <unsaved-changes-dialog
+      v-if="dialogOpen"
+      :model-value="true"
+      @update:model-value="cancelChanges"
+      @save="saveChanges"
+      @discard="discardChanges"
+    />
     <template #content-footer>
       <div class="topology-footer">
         <runai-btn
@@ -192,11 +224,18 @@ import RunaiExpansionItem from "@/components/common/runai-expansion-item/runai-e
 import RunaiSection from "@/components/common/runai-section/runai-section.vue";
 import RunaiRadioOptions from "@/components/common/runai-radio-options/runai-radio-options.vue";
 import RunaiToggle from "@/components/common/runai-toggle/runai-toggle.vue";
-import RunaiTooltip from "@/components/common/runai-tooltip/runai-tooltip.vue";
+import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-tooltip";
+import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import RunaiFoldingSubSection from "@/components/common/runai-folding-sub-section/runai-folding-sub-section.vue";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
 import NetworkTopologySelection from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
 import NodePoolWizardSummary from "@/components/node-pools/node-pool-wizard-summary/node-pool-wizard-summary.vue";
+import {
+  completedNodePoolSteps,
+  markNodePoolStepComplete,
+} from "@/composables/node-pool/use-node-pool-wizard-navigation.composable";
+import { useNodePoolStepGuard } from "@/composables/node-pool/use-node-pool-step-guard.composable";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
 import {
   DEFAULT_GPU_NETWORK_ACCELERATION_LABEL_KEY,
   getNodePoolWizardSteps,
@@ -214,6 +253,7 @@ import { isValidKubernetesLabelKey, MAX_K8S_LABEL_KEY_CHARACTERS } from "@/commo
 import { MIN_CLUSTER_VERSION_FOR_MNNVL_DETECTION } from "@/common/version.constant";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { alertUtil } from "@/utils/alert.util";
+import { useNodePoolStore } from "@/stores/node-pool.store";
 import {
   topologyDraftFromPool,
   buildTopologyPatch,
@@ -230,6 +270,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   saved: [Nodepool];
+  "pool-saved": [Nodepool];
   saving: [boolean];
   "leave-approved": [];
   back: [];
@@ -272,7 +313,23 @@ const previewPool = computed(() => ({
     cpuPodsPlacementStrategy: { node: draft.value.cpuNodePlacement },
   },
 }));
-const steps = getNodePoolWizardSteps("topology");
+const steps = computed(() => getNodePoolWizardSteps(false, completedNodePoolSteps(props.pool.id)));
+// Quasar mounts tooltips outside the form. Keep the links next to their triggers in the tab order.
+const mnnvlGuide = ref<HTMLAnchorElement>();
+const numaGuide = ref<HTMLAnchorElement>();
+let helpTrigger: HTMLElement | undefined;
+function focusGuide(event: KeyboardEvent, link?: HTMLAnchorElement) {
+  if (!link || !(event.target instanceof HTMLElement)) return;
+  event.preventDefault();
+  helpTrigger = event.target;
+  link.focus();
+}
+function returnToHelp(event: KeyboardEvent) {
+  if (!helpTrigger) return;
+  if (event.shiftKey) event.preventDefault();
+  helpTrigger.focus();
+  helpTrigger = undefined;
+}
 const mnnvlTooltip =
   "If this node pool is configured as Multi-Node NVLink (MNNVL) capable, NVIDIA Run:ai leverages its high-bandwidth GPU interconnects to accelerate workloads.";
 const numaTooltip =
@@ -298,25 +355,47 @@ const placementOptions = {
       : "Place as many CPU pods as possible on each node to use fewer nodes and maximize available capacity.",
   })),
 };
+const { dialogOpen, requestStep, saveChanges, discardChanges, cancelChanges } = useNodePoolStepGuard("topology", {
+  isDirty: () => !!form.value?.isDirty,
+  validate: async () => !invalidMnnvlLabel.value && ((await form.value?.validate()) ?? true),
+  save: async () => !!(await persist()),
+  discard: () => {
+    draft.value = { ...initialDraft };
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+  },
+});
 function onStepClick({ name }: { name: string }) {
-  if (busy.value) return;
-  if (name === "identity") emit("open-identity");
-  if (name === "scheduling") emit("back");
+  if (busy.value || (name !== "identity" && name !== "scheduling")) return;
+  void requestStep(() => {
+    emit("leave-approved");
+    if (name === "identity") emit("open-identity");
+    else emit("back");
+  });
 }
-async function save() {
+async function persist(): Promise<Nodepool | undefined> {
   if (busy.value || !props.canSave || invalidMnnvlLabel.value) return;
   saving.value = true;
   try {
     if (!(await form.value?.validate()) || !props.canSave) return;
     const patch = buildTopologyPatch(initialDraft, draft.value, props.supports, props.canReadTopologies);
     const saved = Object.keys(patch).length ? await clusterService.patchNodepool(props.pool.id, patch) : props.pool;
-    saving.value = false;
-    emit("saved", saved);
+    form.value?.initFirstState();
+    form.value?.updateDirtyState();
+    emit("pool-saved", saved);
+    markNodePoolStepComplete(saved.id, "topology");
+    useNodePoolStore().removeNodePoolsByClusterId(saved.clusterId);
+    $q.notify(alertUtil.getSuccess(`Node pool ${saved.name} saved`));
+    return saved;
   } catch {
     $q.notify(alertUtil.getError(`Node pool ${props.pool.name} couldn't be saved`));
   } finally {
     saving.value = false;
   }
+}
+async function save() {
+  const saved = await persist();
+  if (saved) emit("saved", saved);
 }
 </script>
 <style scoped lang="scss">
@@ -331,6 +410,13 @@ async function save() {
 }
 .topology-selection {
   margin-bottom: 0;
+}
+.topology-selection,
+.mnnvl-label-section {
+  min-height: 126px;
+}
+.mnnvl-section {
+  min-height: 162px;
 }
 .topology-selection :deep(.runai-select) {
   width: 250px;
@@ -347,17 +433,23 @@ async function save() {
 .numa-tooltip-content {
   white-space: pre-line;
 }
-.numa-section {
-  margin-top: 26px;
+.topology-guide {
+  display: block;
+  margin-top: var(--space-xs);
+  font-style: italic;
 }
-.numa-control {
+.numa-section {
+  margin-top: 4px;
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 8px;
+  min-height: 32px;
 }
-.placement-section {
-  margin-top: 4px;
+.numa-section :deep(.q-toggle__inner) {
+  margin-block: -4px;
+}
+.placement-section :deep(.runai-folding-sub-section > .q-expansion-item__container > .q-item) {
+  min-height: 24px;
 }
 .placement-group {
   display: flex;
@@ -384,6 +476,12 @@ async function save() {
   justify-content: flex-end;
   gap: 20px;
   align-items: center;
+}
+.topology-footer :deep(.runai-btn) {
+  min-width: 113px;
+  min-height: 38px;
+  padding: 0 10px;
+  line-height: 20px;
 }
 .node-pool-topology-wizard :deep(.wizard-step-title) {
   white-space: nowrap;

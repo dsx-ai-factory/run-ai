@@ -43,6 +43,10 @@ global:
     serviceMonitorEnabled: false
   multiTenancy:
     enabled: false
+  networkPolicy:
+    ## @param global.networkPolicy.enabled Specifies whether NetworkPolicies should be created
+    ##
+    enabled: true
   ingress:
     enabled: true
     # Ingress controller class. Supported: nginx (default), haproxy
@@ -1258,7 +1262,7 @@ keycloakx:
   fullnameOverride: keycloak
   image:
     repository: quay.io/keycloak/keycloak
-    tag: "26.8.2"
+    tag: "26.8.4"
   imagePullSecrets:
     - name: runai-reg-creds
   command:
@@ -1668,7 +1672,6 @@ thanos:
       - cluster
     stores:
       - dnssrv+_grpc._tcp.runai-backend-thanos-receive
-    #- thanos-grpc-port-forwarder:10901
     serviceAccount:
       name: runai-backend-thanos-querier
       automountServiceAccountToken: false
@@ -2195,11 +2198,12 @@ clusterService:
     clusterInstallation:
       supportedVersionRange:
         # Inclusive
-        min: 2.18
+        min: 2.24
         # Inclusive
         # Defaults to the chart's app version
         max: ''
-      helmRegistryUrl: https://helm.ngc.nvidia.com/nvidia/runai-oss
+      helmRegistryUrlPublic: https://helm.ngc.nvidia.com/nvidia/runai-oss
+      helmRegistryUrl: https://helm.ngc.nvidia.com/nvidia/runai
       helmRegistryUsername: ''
       helmRegistryPasswordPlaceholder: ''
     maxWaitForClusterRemoteConfigStatusUpdate: 5m
@@ -2216,11 +2220,6 @@ clusterService:
     # external registry is involved.
     imagePullSecret:
       enabled: true
-
-  networkPolicy:
-    ## @param clusterService.networkPolicy.enabled Specifies whether a NetworkPolicy should be created
-    ##
-    enabled: true
 
 k8sObjectsTracker:
   enabled: true
@@ -3133,6 +3132,7 @@ workloads:
     - PathPrefix(`/api/v1/workload-priorities`)
     - PathPrefix(`/api/v1/workload-cluster-priorities`)
     - PathPrefix(`/api/v1/workload-templates`)
+    - PathPrefix(`/api/v1/workflows`)
     - PathPrefix(`/api/v1/ai-applications`)
     - PathRegexp(`^/v1/k8s/clusters/([a-fA-F0-9]{8})-([a-fA-F0-9]{4})-([a-fA-F0-9]{4})-([a-fA-F0-9]{4})-([a-fA-F0-9]{12})/jobs`)
     - PathRegexp(`^/v1/k8s/clusters/([a-fA-F0-9]{8})-([a-fA-F0-9]{4})-([a-fA-F0-9]{4})-([a-fA-F0-9]{4})-([a-fA-F0-9]{12})/podGroups`)

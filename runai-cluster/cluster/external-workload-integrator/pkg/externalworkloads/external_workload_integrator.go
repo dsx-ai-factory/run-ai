@@ -51,6 +51,12 @@ type GetOriginalWorkloadNameUidHandler interface {
 	GetOriginalWorkloadNameUid(object client.Object) (types.UID, string, error)
 }
 
+type SeparateWorkloadHandler interface {
+	// IsSeparateWorkload - some owned objects are separate workloads as well, besides being part of their top
+	// owner's workload. for example - each pod of a workflow is an attempt of a task, with its own status.
+	IsSeparateWorkload(object client.Object) bool
+}
+
 type AdditionalObjectHandler interface {
 	// AdditionalHandler - some types require additional handling of the object itself - regardless of the external-workload
 	AdditionalHandler(ctx context.Context, object client.Object, topOwner *metav1.PartialObjectMetadata,
@@ -68,6 +74,13 @@ type TriggerTopOwner interface {
 	ShouldTriggerTopOwnerHandlerAsWell(triggeredOwnedObject client.Object) bool
 
 	GetObject(ctx context.Context, name, namespace string) (client.Object, error)
+}
+
+type DeletedOwnedObjectHandler interface {
+	// HandleDeletedOwnedObject - some types need the last state of an owned object that was deleted. for example - the
+	// scheduler marks a workflow's pod that it evicts and then deletes it, and the pod may be gone before any reconcile
+	// of the workflow sees the mark. an error retries the delete event, which keeps the object's last state.
+	HandleDeletedOwnedObject(ctx context.Context, topOwner client.Object, deletedObject client.Object) error
 }
 
 type OwnerReferencesHandler interface {
@@ -112,8 +125,9 @@ func StartExternalWorkloadIntegrator(ctx context.Context, stopCh <-chan struct{}
 
 	externalWorkloadHandler.InitMetricsExporter()
 
-	log.Info().Msgf("External Workload Integrator has started watching 3-rd party workload objects")
+	log.Info().Msg("Waiting for EWI caches to sync")
 	cachedClient.WaitForCachesToSync(ctx, stopCh)
+	log.Info().Msg("EWI caches synced, starting workers")
 
 	go executeTasks(ctx, externalWorkloadHandler)
 	go networkUpdater.ExecuteTasks(ctx)

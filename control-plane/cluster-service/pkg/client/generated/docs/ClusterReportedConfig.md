@@ -12,6 +12,7 @@ Name | Type | Description | Notes
 **GatewayName** | Pointer to **NullableString** | the name of the Gateway API gateway resource configured for the cluster | [optional] 
 **GatewayNamespace** | Pointer to **NullableString** | the namespace of the Gateway API gateway resource configured for the cluster | [optional] 
 **GatewayAPIEnabled** | Pointer to **NullableBool** | indicates if Gateway API HTTPRoute resources should be created for workload external URLs | [optional] 
+**WorkflowWrapperImage** | Pointer to **NullableString** | The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection. | [optional] 
 **GitSyncImage** | Pointer to **NullableString** | the fully qualified git-sync image reference used by init containers (format \&quot;registry/name:tag\&quot;) | [optional] 
 **GitSyncResources** | Pointer to [**NullableClusterReportedResourceRequirements**](ClusterReportedResourceRequirements.md) |  | [optional] 
 **S3FileSystemImage** | Pointer to **NullableString** | the fully qualified s3 file-system image reference used by init containers (format \&quot;registry/name:tag\&quot;) | [optional] 
@@ -333,6 +334,41 @@ HasGatewayAPIEnabled returns a boolean if a field has been set.
 `func (o *ClusterReportedConfig) UnsetGatewayAPIEnabled()`
 
 UnsetGatewayAPIEnabled ensures that no value is present for GatewayAPIEnabled, not even an explicit nil
+### GetWorkflowWrapperImage
+
+`func (o *ClusterReportedConfig) GetWorkflowWrapperImage() string`
+
+GetWorkflowWrapperImage returns the WorkflowWrapperImage field if non-nil, zero value otherwise.
+
+### GetWorkflowWrapperImageOk
+
+`func (o *ClusterReportedConfig) GetWorkflowWrapperImageOk() (*string, bool)`
+
+GetWorkflowWrapperImageOk returns a tuple with the WorkflowWrapperImage field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetWorkflowWrapperImage
+
+`func (o *ClusterReportedConfig) SetWorkflowWrapperImage(v string)`
+
+SetWorkflowWrapperImage sets WorkflowWrapperImage field to given value.
+
+### HasWorkflowWrapperImage
+
+`func (o *ClusterReportedConfig) HasWorkflowWrapperImage() bool`
+
+HasWorkflowWrapperImage returns a boolean if a field has been set.
+
+### SetWorkflowWrapperImageNil
+
+`func (o *ClusterReportedConfig) SetWorkflowWrapperImageNil(b bool)`
+
+ SetWorkflowWrapperImageNil sets the value for WorkflowWrapperImage to be an explicit nil
+
+### UnsetWorkflowWrapperImage
+`func (o *ClusterReportedConfig) UnsetWorkflowWrapperImage()`
+
+UnsetWorkflowWrapperImage ensures that no value is present for WorkflowWrapperImage, not even an explicit nil
 ### GetGitSyncImage
 
 `func (o *ClusterReportedConfig) GetGitSyncImage() string`

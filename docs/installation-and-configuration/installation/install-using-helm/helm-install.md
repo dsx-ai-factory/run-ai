@@ -39,7 +39,7 @@ Using a Kubernetes user with the `cluster-admin` role to ensure a successful ins
 
 * To customize the installation based on your environment, see [Advanced cluster configurations](../../configuration/cluster-config.md).
 * You can store the `clientSecret` as a Kubernetes secret within the cluster instead of using plain text. You can then configure the installation to use it by setting the `controlPlane.existingSecret` and `controlPlane.secretKeys.clientSecret` parameters as described in [Advanced cluster configurations](../../configuration/cluster-config.md).
-* The `bootstrapToken` in the generated Helm command is a short-lived token that expires 2 hours after generation. If you do not complete the installation within that window, return to the cluster wizard in the NVIDIA Run:ai UI to generate a new command before running it.
+* The `bootstrapToken` in the generated Helm command is a short-lived token that expires 2 hours after generation. If you do not complete the installation within that window, return to the cluster wizard in the NVIDIA Run:ai UI to generate a new command before running it. For non-interactive installations, use a long-lived service account credential instead. See [Long-Lived Installation Credentials](../../operations/clusters.md#long-lived-installation-credentials).
 
 </Note>
 

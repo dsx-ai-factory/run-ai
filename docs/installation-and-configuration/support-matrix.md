@@ -4,6 +4,14 @@ The support matrix outlines the verified compatibility standards for NVIDIA Run:
 
 ## Operator and Framework Versions <a href="#operator-and-framework-versions" id="operator-and-framework-versions"></a>
 
+<Note>
+
+**Note**
+
+The component versions listed in these tables were tested and validated with the corresponding NVIDIA Run:ai release and were supported at the time of release. Subsequent infrastructure changes or components reaching end of support may affect compliance with this support matrix. Verify that each component is still supported and upgrade any components that have reached end of support.
+
+</Note>
+
 ### Prerequisites
 
 | Component                            | Supported Versions   |
@@ -27,6 +35,7 @@ The support matrix outlines the verified compatibility standards for NVIDIA Run:
 | Leader-Worker Set (LWS)               | 0.7.0 - 0.10.0       |
 | NIM Operator                          | 3.1.x                |
 | Dynamo Operator                        | 1.5.x                |
+| Snapshot                              | 0.3.0 or later       |
 
 <sup>3</sup> On OpenShift, Knative is installed through the OpenShift Serverless operator, which supports Knative 1.17 only.
 
@@ -37,13 +46,16 @@ Each NVIDIA Run:ai release is tested and validated against a single minor versio
 | Component    | Deployed On                | Supported Version |
 | ------------ | --------------------------- | ----------------- |
 | Keycloak     | NVIDIA Run:ai control plane | 26.6              |
-| PostgreSQL   | NVIDIA Run:ai control plane | 16                |
+| PostgreSQL (built-in)  | NVIDIA Run:ai control plane | 16                |
+| PostgreSQL (external)  | Customer-managed            | 16, 17\*, 18\*    |
 | Traefik      | NVIDIA Run:ai control plane | 3.7               |
 | NATS         | NVIDIA Run:ai control plane | 2.11.8            |
 | Thanos       | NVIDIA Run:ai control plane | 0.38.0            |
 | Valkey       | NVIDIA Run:ai cluster       | 9.0.4             |
 | oauth2-proxy | NVIDIA Run:ai cluster       | 7.15.4            |
 | git-sync     | NVIDIA Run:ai cluster       | 4.7.0             |
+
+\* New NVIDIA Run:ai installations only. Upgrading an existing installation to this version is not supported.
 
 ## Supported NVIDIA GPUs
 
@@ -88,15 +100,15 @@ For a per-version Kubernetes and OpenShift compatibility matrix, see [Kubernetes
 
 The following Kubernetes distributions are **partner-compatible**. They are tested and validated by the partner, who is responsible for maintaining compatibility with NVIDIA Run:ai:
 
-| Kubernetes distribution                                                                        | NVIDIA Run:ai version               | Supported Kubernetes versions                     |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------- |
-| Crusoe Managed Kubernetes (CMK)                                                                | 2.22              | 1.33                    |
-| [Mirantis k0rdent](https://catalog.k0rdent.io/v1.7.0/apps/runai-cp/)                           | 2.22<br>2.23      | 1.32-1.33<br>1.33-1.34  |
-| [OpenNebula Kubernetes Service (OneKS)](https://docs.opennebula.io/7.4/platform_services/oneks/catalog/nvidia_runai_platform/) | 2.25              | 1.34                    |
-| [Rafay platform](https://docs.rafay.co/aiml/app_marketplace/helm_app/apps/runai/requirements/) | 2.23<br>2.24      | 1.33-1.34<br>1.33-1.35  |
-| [Spectro Cloud](https://docs.palette-ai.com/docs/reference/featured-profile-bundles/runai/)    | 2.24              | 1.34                    |
-| [vCluster](https://www.vcluster.com/docs/platform/integrations/certified-stacks/runai)         | 2.24              | 1.34                    |
-| VMware vSphere Kubernetes Service (VKS)                                                        | 2.22<br>2.24      | 1.33<br>1.35            |
+| Kubernetes distribution                                                                                                        | NVIDIA Run:ai version | Supported Kubernetes versions |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------- | ----------------------------- |
+| Crusoe Managed Kubernetes (CMK)                                                                                                | 2.22                  | 1.33                          |
+| [Mirantis k0rdent](https://catalog.k0rdent.io/v1.7.0/apps/runai-cp/)                                                           | 2.22<br>2.23          | 1.32-1.33<br>1.33-1.34        |
+| [OpenNebula Kubernetes Service (OneKS)](https://docs.opennebula.io/7.4/platform_services/oneks/catalog/nvidia_runai_platform/) | 2.25                  | 1.34                          |
+| [Rafay platform](https://docs.rafay.co/aiml/app_marketplace/helm_app/apps/runai/requirements/)                                 | 2.23<br>2.24          | 1.33-1.34<br>1.33-1.35        |
+| [Spectro Cloud](https://docs.palette-ai.com/docs/reference/featured-profile-bundles/runai/)                                    | 2.24                  | 1.34                          |
+| [vCluster](https://www.vcluster.com/docs/platform/integrations/certified-stacks/runai)                                         | 2.24                  | 1.34                          |
+| VMware vSphere Kubernetes Service (VKS)                                                                                        | 2.22<br>2.24<br>3.0   | 1.33<br>1.35<br>1.35          |
 
 ## Supported Browsers
 

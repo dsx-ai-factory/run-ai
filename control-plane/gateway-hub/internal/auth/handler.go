@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -112,7 +113,7 @@ func setResponseHeaders(w http.ResponseWriter, ctx context.Context, claims *Runa
 	hctx = context.WithValue(hctx, runaictx.CfGId, claims.GID)
 	hctx = context.WithValue(hctx, runaictx.CfUId, claims.UID)
 	hctx = context.WithValue(hctx, runaictx.CfSId, claims.SID)
-	hctx = context.WithValue(hctx, runaictx.CfSupplementalGroups, intSliceToStr(claims.SupplementaryGroups))
+	hctx = context.WithValue(hctx, runaictx.CfSupplementalGroups, encodeSupplementalGroups(claims.SupplementaryGroups))
 	hctx = context.WithValue(hctx, runaictx.CfIsManagementTenant, fmt.Sprintf("%t", isManagement))
 	hctx = context.WithValue(hctx, runaictx.CfClientId, clientId)
 	if len(claims.Groups) > 0 {
@@ -227,12 +228,21 @@ func isAccessKey(c *RunaiClaims) bool {
 	return subjectType(c) == subjectTypeServiceAccount && c.ClientType == clientTypeAccessKey
 }
 
-func intSliceToStr(ints []int) string {
-	parts := make([]string, len(ints))
-	for i, v := range ints {
-		parts[i] = fmt.Sprintf("%d", v)
+// Group IDs are converted to comma-separated text for the header.
+// Supplemental groups can be explicitly empty. Forward "[]" so policy can clear the groups.
+func encodeSupplementalGroups(groups []int) string {
+	if groups == nil {
+		return ""
 	}
-	return strings.Join(parts, ",")
+	if len(groups) == 0 {
+		return "[]"
+	}
+
+	groupIDs := make([]string, len(groups))
+	for i, group := range groups {
+		groupIDs[i] = strconv.Itoa(group)
+	}
+	return strings.Join(groupIDs, ",")
 }
 
 func respondError(w http.ResponseWriter, code int, msg string) {

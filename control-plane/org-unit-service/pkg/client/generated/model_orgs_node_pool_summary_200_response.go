@@ -25,7 +25,8 @@ var _ MappedNullable = &OrgsNodePoolSummary200Response{}
 // OrgsNodePoolSummary200Response struct for OrgsNodePoolSummary200Response
 type OrgsNodePoolSummary200Response struct {
 	// Projects/departments in this node pool that match the requested summary type
-	OrgUnitsNodepoolSummary []OrgUnitsNodepoolSummaryInner `json:"orgUnitsNodepoolSummary"`
+	OrgUnitsNodepoolSummary []OrgUnitsNodepoolSummaryInner    `json:"orgUnitsNodepoolSummary"`
+	Scheduling              NullableNodePoolSchedulingSummary `json:"scheduling,omitempty"`
 }
 
 type _OrgsNodePoolSummary200Response OrgsNodePoolSummary200Response
@@ -72,6 +73,49 @@ func (o *OrgsNodePoolSummary200Response) SetOrgUnitsNodepoolSummary(v []OrgUnits
 	o.OrgUnitsNodepoolSummary = v
 }
 
+// GetScheduling returns the Scheduling field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *OrgsNodePoolSummary200Response) GetScheduling() NodePoolSchedulingSummary {
+	if o == nil || IsNil(o.Scheduling.Get()) {
+		var ret NodePoolSchedulingSummary
+		return ret
+	}
+	return *o.Scheduling.Get()
+}
+
+// GetSchedulingOk returns a tuple with the Scheduling field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *OrgsNodePoolSummary200Response) GetSchedulingOk() (*NodePoolSchedulingSummary, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Scheduling.Get(), o.Scheduling.IsSet()
+}
+
+// HasScheduling returns a boolean if a field has been set.
+func (o *OrgsNodePoolSummary200Response) HasScheduling() bool {
+	if o != nil && o.Scheduling.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetScheduling gets a reference to the given NullableNodePoolSchedulingSummary and assigns it to the Scheduling field.
+func (o *OrgsNodePoolSummary200Response) SetScheduling(v NodePoolSchedulingSummary) {
+	o.Scheduling.Set(&v)
+}
+
+// SetSchedulingNil sets the value for Scheduling to be an explicit nil
+func (o *OrgsNodePoolSummary200Response) SetSchedulingNil() {
+	o.Scheduling.Set(nil)
+}
+
+// UnsetScheduling ensures that no value is present for Scheduling, not even an explicit nil
+func (o *OrgsNodePoolSummary200Response) UnsetScheduling() {
+	o.Scheduling.Unset()
+}
+
 func (o OrgsNodePoolSummary200Response) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -83,6 +127,9 @@ func (o OrgsNodePoolSummary200Response) MarshalJSON() ([]byte, error) {
 func (o OrgsNodePoolSummary200Response) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["orgUnitsNodepoolSummary"] = o.OrgUnitsNodepoolSummary
+	if o.Scheduling.IsSet() {
+		toSerialize["scheduling"] = o.Scheduling.Get()
+	}
 	return toSerialize, nil
 }
 

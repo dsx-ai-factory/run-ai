@@ -29,6 +29,7 @@ import (
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	sdkkaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakerunaiclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -538,7 +539,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&corev1.Node{}).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
 
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 		})
 
 		It("Parse Node To Update Info Request - Ready", func() {
@@ -787,7 +788,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			// without nvidiaComponentsPod
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -816,11 +817,145 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
 		})
 
+		draPod := func(name string, labels map[string]string) *corev1.Pod {
+			pod := nvidiaComponentsPodConst.DeepCopy()
+			pod.Name = name
+			pod.UID = types.UID(name + "-uid")
+			pod.Labels = labels
+			return pod
+		}
+
+		parseWithPods := func(pods ...*corev1.Pod) clustersvcswagger.NodeInfo {
+			objs := make([]client.Object, 0, len(pods))
+			for _, pod := range pods {
+				objs = append(objs, pod)
+			}
+			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(objs...)
+			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
+
+			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
+			return nodeParser.ParseNodeToServerScheme(node)
+		}
+
+		DescribeTable("Parse Node To Update Info Request - GPUCluster mode nvidia components - Ready",
+			func(kubeletPluginLabels, exporterLabels map[string]string) {
+				node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+
+				parsedNodeInfo := parseWithPods(
+					draPod("dra-kubelet-plugin", kubeletPluginLabels),
+					draPod("dra-dcgm-exporter", exporterLabels),
+				)
+
+				Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
+				Expect(parsedNodeInfo.Conditions).To(BeEmpty())
+			},
+			Entry("kubelet plugin app label",
+				map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"},
+				map[string]string{"app": "nvidia-dcgm-exporter-dra"}),
+			Entry("kubelet plugin name label",
+				map[string]string{"app.kubernetes.io/name": "nvidia-dra-driver-kubelet-plugin"},
+				map[string]string{"app": "dcgm-exporter-dra"}),
+			Entry("exporter name label",
+				map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"},
+				map[string]string{"app.kubernetes.io/name": "nvidia-dcgm-exporter-dra"}),
+		)
+
+		It("Parse Node To Update Info Request - GPUCluster mode - DRA controller pod does not satisfy kubelet plugin check", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.dcgm-exporter-dra"] = "true"
+
+			parsedNodeInfo := parseWithPods(
+				draPod("dra-controller", map[string]string{"app": "nvidia-dra-driver-controller", "app.kubernetes.io/name": "nvidia-dra-driver"}),
+			)
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaContainerToolkit,
+					Reason:  parsers.MissingNvidiaContainerToolkit,
+					Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+				},
+			))
+		})
+
+		It("Parse Node To Update Info Request - GPUCluster mode - exporter deploy label is enough, kubelet plugin pod is still required", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.dcgm-exporter-dra"] = "true"
+
+			parsedNodeInfo := parseWithPods()
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaContainerToolkit,
+					Reason:  parsers.MissingNvidiaContainerToolkit,
+					Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+				},
+			))
+		})
+
+		It("Parse Node To Update Info Request - GPUCluster mode - Not Ready - DRA exporter missing", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+
+			parsedNodeInfo := parseWithPods(draPod("dra-kubelet-plugin", map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"}))
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaDcgmExporter,
+					Reason:  parsers.MissingNvidiaDcgmExporter,
+					Message: utils.Ref("nvidia-dcgm-exporter-dra pod is missing from node"),
+				},
+			))
+		})
+
+		It("Parse Node To Update Info Request - GPUCluster mode - Not Ready - ClusterPolicy pods do not count", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.container-toolkit"] = "true"
+			node.Labels["nvidia.com/gpu.deploy.dcgm-exporter"] = "true"
+
+			parsedNodeInfo := parseWithPods(nvidiaComponentsPod)
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(HaveLen(2))
+		})
+
+		It("Parse Node To Update Info Request - ClusterPolicy mode - Not Ready - GPUCluster pods do not count", func() {
+			parsedNodeInfo := parseWithPods(
+				draPod("dra-kubelet-plugin", map[string]string{"app": "nvidia-dra-driver-kubelet-plugin"}),
+				draPod("dra-dcgm-exporter", map[string]string{"app": "nvidia-dcgm-exporter-dra"}),
+			)
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.NotReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaContainerToolkit,
+					Reason:  parsers.MissingNvidiaContainerToolkit,
+					Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+				},
+				clustersvcswagger.NodeStatusConditionDetails{
+					Type:    parsers.MissingNvidiaDcgmExporter,
+					Reason:  parsers.MissingNvidiaDcgmExporter,
+					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+				},
+			))
+		})
+
+		It("Parse Node To Update Info Request - dra-driver label not set to true selects ClusterPolicy mode", func() {
+			node.Labels["nvidia.com/gpu.deploy.dra-driver"] = "false"
+
+			parsedNodeInfo := parseWithPods(nvidiaComponentsPod)
+
+			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
+			Expect(parsedNodeInfo.Conditions).To(BeEmpty())
+		})
+
 		It("Parse Node To Update Info Request - Not Ready - Missing nvidia components - pod running on a different node", func() {
 			nvidiaComponentsPod.Spec.NodeName = nvidiaComponentsPod.Spec.NodeName + "different-nodeeee"
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -848,7 +983,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			nvidiaComponentsPod.Status.Phase = corev1.PodPending
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -876,7 +1011,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			// without nvidiaComponentsPod
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			// non-GPU node
 			delete(node.Labels, "feature.node.kubernetes.io/pci-10de.present")
@@ -895,7 +1030,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			nvidiaComponentsPod.Status.Phase = corev1.PodPending
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			node.Status.Conditions = []corev1.NodeCondition{readyCondition}
 
@@ -1127,7 +1262,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithStatusSubresource(&corev1.Node{}, &corev1.Pod{}).WithObjects(nvidiaComponentsPod, nvidiaComponentsPod2)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			By("Converting both nodes into entries for one sync request")
 			nodeNamesMap, parsedNodesInfo := nodeParser.ParseNodesToServerScheme([]corev1.Node{*node2, *node})
@@ -1211,7 +1346,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool, kaiNodePool, topology)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(HaveLen(2))
@@ -1234,7 +1369,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(BeNil())
@@ -1246,7 +1381,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(BeNil())
@@ -1288,7 +1423,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 				WithObjects(nvidiaComponentsPod, nodePool, kaiNodePool, topology)
 			fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-			nodeParser = parsers.NewNodeParser(fakeCachedClient)
+			nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 
 			parsedNodeInfo := nodeParser.ParseNodeToServerScheme(node)
 			Expect(parsedNodeInfo.NetworkTopologyLabels).To(HaveLen(2))
@@ -1338,7 +1473,7 @@ var _ = Describe("Parsers", Ordered, func() {
 
 			DescribeTable("reports a change only when the stored verdict flips",
 				func(before, after *corev1.ConfigMap, expectedChanged bool) {
-					nodeParser = parsers.NewNodeParser(fakeCachedClient)
+					nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 					nodeParser.UpdateGpuFractioningSupport(before)
 
 					Expect(nodeParser.UpdateGpuFractioningSupport(after)).To(Equal(expectedChanged))
@@ -1358,7 +1493,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, unsupported)
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(unsupported)
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(
@@ -1379,7 +1514,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, clusterInfoConfigMap(false))
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(clusterInfoConfigMap(false))
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(
@@ -1396,7 +1531,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				fakeClientBuilder = fakerunaiclient.NewClientBuilder().WithScheme(scheme).
 					WithObjects(nvidiaComponentsPod, clusterInfoConfigMap(true))
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeParser = parsers.NewNodeParser(fakeCachedClient)
+				nodeParser = parsers.NewNodeParser(fakeCachedClient, nil)
 				nodeParser.UpdateGpuFractioningSupport(clusterInfoConfigMap(true))
 
 				node.Status.Conditions = []corev1.NodeCondition{readyCondition, gpuFractioningCondition(

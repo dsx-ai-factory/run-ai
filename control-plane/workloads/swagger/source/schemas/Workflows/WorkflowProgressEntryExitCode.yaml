@@ -1,0 +1,5 @@
+type: integer
+format: int32
+nullable: true
+description: The exit code of a task's command.
+example: 1

@@ -870,12 +870,20 @@ var _ = Describe("NIM load-aware routing", func() {
 			Expect(nimInferenceRouting(spec)).To(Equal(expected))
 		},
 		Entry("no routing fields", api.NimServiceSpec{}, nil),
-		Entry("loadAwareRouting false", api.NimServiceSpec{LoadAwareRouting: convutils.Ref(false)}, nil),
-		Entry("loadAwareRouting true", api.NimServiceSpec{LoadAwareRouting: convutils.Ref(true)},
-			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: convutils.Ref(true)}),
+		Entry("enabled false", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(false)}}, nil),
+		Entry("enabled true defaults the engine to vllm", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)}},
+			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_VLLM),
+			}}),
+		Entry("enabled true keeps sglang", api.NimServiceSpec{LoadAwareRouting: &api.LoadAwareRouting{
+			Enabled: convutils.Ref(true), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG),
+		}},
+			&api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{
+				Enabled: convutils.Ref(true), Profile: convutils.Ref(api.LOADAWAREROUTINGPROFILE_BALANCED), ModelServer: convutils.Ref(api.LOADAWAREROUTINGMODELSERVER_SGLANG),
+			}}),
 	)
 
-	DescribeTable("accepts a public HTTP serving port that is exposed externally",
+	DescribeTable("accepts an HTTP serving port that is exposed externally, public or protected",
 		func(sp *api.NimServiceServingPort) {
 			Expect(validateNimInferenceRouting(sp)).To(BeNil())
 		},
@@ -884,6 +892,15 @@ var _ = Describe("NIM load-aware routing", func() {
 			Port:              convutils.Ref(int32(8000)),
 			ExposeExternally:  convutils.Ref(true),
 			AuthorizationType: convutils.Ref(api.NIMSERVICESERVINGPORTAUTHORIZATIONTYPE_PUBLIC),
+		}),
+		Entry("authenticated users", &api.NimServiceServingPort{
+			Port:              convutils.Ref(int32(8000)),
+			AuthorizationType: convutils.Ref(api.NIMSERVICESERVINGPORTAUTHORIZATIONTYPE_AUTHENTICATED_USERS),
+		}),
+		Entry("authorized groups", &api.NimServiceServingPort{
+			Port:              convutils.Ref(int32(8000)),
+			AuthorizationType: convutils.Ref(api.NIMSERVICESERVINGPORTAUTHORIZATIONTYPE_AUTHORIZED_GROUPS),
+			AuthorizedGroups:  &[]string{"team"},
 		}),
 		Entry("explicit HTTP protocol", &api.NimServiceServingPort{
 			Port:            convutils.Ref(int32(8000)),
@@ -898,15 +915,6 @@ var _ = Describe("NIM load-aware routing", func() {
 			Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
 			Expect(err.Message).To(Equal(message))
 		},
-		Entry("authenticated users", &api.NimServiceServingPort{
-			Port:              convutils.Ref(int32(8000)),
-			AuthorizationType: convutils.Ref(api.NIMSERVICESERVINGPORTAUTHORIZATIONTYPE_AUTHENTICATED_USERS),
-		}, nimLoadAwareRoutingProtectedMessage),
-		Entry("authorized groups", &api.NimServiceServingPort{
-			Port:              convutils.Ref(int32(8000)),
-			AuthorizationType: convutils.Ref(api.NIMSERVICESERVINGPORTAUTHORIZATIONTYPE_AUTHORIZED_GROUPS),
-			AuthorizedGroups:  &[]string{"team"},
-		}, nimLoadAwareRoutingProtectedMessage),
 		Entry("no serving port", nil, nimLoadAwareRoutingNotExposedMessage),
 		Entry("not exposed externally", &api.NimServiceServingPort{
 			Port:             convutils.Ref(int32(8000)),

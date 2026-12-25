@@ -309,6 +309,8 @@ func mutateTemplate(template *api.SupersetTemplate, workloadType api.WorkloadTyp
 		if copyErr != nil {
 			return api.NewError(http.StatusInternalServerError, "failed to copy specs", copyErr)
 		}
+	} else {
+		template.CombinedMasterSpec = nil
 	}
 
 	return nil
