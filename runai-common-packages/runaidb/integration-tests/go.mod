@@ -6,7 +6,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb v1.0.16
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.29
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/stretchr/testify v1.12.1
 )
 
