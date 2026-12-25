@@ -7,7 +7,10 @@ package test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/internal/generated/pkg/api"
@@ -263,6 +266,146 @@ var _ = Describe("Registries API tests", Ordered, func() {
 				Expect(foundIds[id]).To(BeFalse(), "Registry %s should NOT be in the list for different tenant", id)
 			}
 		})
+	})
+
+	DescribeTable("description persists through create, get, list and rename",
+		func(description string) {
+			request := api.RegistryIntegrationCreationRequest{
+				Name:        "desc-registry-" + uuid.NewString()[:8],
+				Url:         "https://registry.desc.example.com",
+				ScopeType:   api.SCOPETYPE_TENANT,
+				ScopeId:     TestTenant,
+				Description: description,
+			}
+
+			res, err := registriesApiService.CreateRegistryIntegration(ctx, request)
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			created := res.Body.(api.RegistryIntegration)
+			registryIds[created.Id] = TestTenant
+			Expect(created.Description).To(Equal(description), "create response")
+
+			stored, apiErr := dao.GetRegistryById(ctx, created.Id)
+			Expect(apiErr).To(BeNil())
+			if description == "" {
+				Expect(stored.Description).To(BeNil(), "stored model")
+			} else {
+				Expect(stored.Description).To(HaveValue(Equal(description)), "stored model")
+			}
+
+			res, err = registriesApiService.GetRegistryIntegrationById(ctx, created.Id)
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			Expect(res.Body.(api.RegistryIntegration).Description).To(Equal(description), "get")
+
+			res, err = registriesApiService.ListRegistryIntegrations(ctx)
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			var listed *api.RegistryIntegration
+			for _, r := range res.Body.(api.RegistryIntegrationListResponse).Registries {
+				if r.Id == created.Id {
+					listed = &r
+				}
+			}
+			Expect(listed).NotTo(BeNil(), "created registry should be listed")
+			Expect(listed.Description).To(Equal(description), "list")
+
+			res, err = registriesApiService.UpdateRegistryIntegration(ctx, created.Id, api.RegistryIntegrationUpdateRequest{Name: request.Name + "-renamed"})
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			Expect(res.Body.(api.RegistryIntegration).Description).To(Equal(description), "rename response")
+
+			res, err = registriesApiService.GetRegistryIntegrationById(ctx, created.Id)
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			reloaded := res.Body.(api.RegistryIntegration)
+			Expect(reloaded.Name).To(Equal(request.Name+"-renamed"), "get after rename")
+			Expect(reloaded.Description).To(Equal(description), "get after rename")
+		},
+		Entry("with description", "internal mirror for CI images"),
+		Entry("without description", ""),
+	)
+
+	It("list returns each registry's own description", func() {
+		want := map[string]string{}
+		for i, description := range []string{"internal mirror", "", "edge cache"} {
+			res, err := registriesApiService.CreateRegistryIntegration(ctx, api.RegistryIntegrationCreationRequest{
+				Name:        "list-desc-registry-" + uuid.NewString()[:8],
+				Url:         "https://registry" + string(rune('a'+i)) + ".list.example.com",
+				ScopeType:   api.SCOPETYPE_TENANT,
+				ScopeId:     TestTenant,
+				Description: description,
+			})
+			Expect(err).To(BeNil())
+			Expect(res.Code).To(Equal(http.StatusOK))
+			id := res.Body.(api.RegistryIntegration).Id
+			registryIds[id] = TestTenant
+			want[id] = description
+		}
+
+		res, err := registriesApiService.ListRegistryIntegrations(ctx)
+		Expect(err).To(BeNil())
+		Expect(res.Code).To(Equal(http.StatusOK))
+		got := map[string]string{}
+		for _, r := range res.Body.(api.RegistryIntegrationListResponse).Registries {
+			if _, ok := want[r.Id]; ok {
+				got[r.Id] = r.Description
+			}
+		}
+		Expect(got).To(Equal(want))
+	})
+
+	DescribeTable("create over HTTP returns the description as sent",
+		func(descriptionField string, wantDescription string) {
+			name := "http-desc-registry-" + uuid.NewString()[:8]
+			body := `{"name":"` + name + `","url":"https://registry.http.example.com","scopeType":"tenant","scopeId":"` + TestTenant + `"` + descriptionField + `}`
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/registries", strings.NewReader(body)).WithContext(ctx)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+
+			api.NewRegistriesAPIController(registriesApiService).CreateRegistryIntegration(rec, req)
+
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			var fields map[string]any
+			Expect(json.Unmarshal(rec.Body.Bytes(), &fields)).To(Succeed())
+			id, ok := fields["id"].(string)
+			Expect(ok).To(BeTrue(), "response must contain a string id")
+			registryIds[id] = TestTenant
+			if wantDescription == "" {
+				Expect(fields).NotTo(HaveKey("description"))
+			} else {
+				Expect(fields).To(HaveKeyWithValue("description", wantDescription))
+			}
+		},
+		Entry("omitted", "", ""),
+		Entry("empty", `,"description":""`, ""),
+		Entry("non-empty", `,"description":"internal mirror"`, "internal mirror"),
+		Entry("literal backslash-u0000 text", `,"description":"a\\u0000b"`, `a\u0000b`),
+	)
+
+	It("create over HTTP with an escaped NUL in the description is rejected", func() {
+		name := "http-nul-registry-" + uuid.NewString()[:8]
+		body := `{"name":"` + name + `","url":"https://registry.http.example.com","scopeType":"tenant","scopeId":"` + TestTenant + `","description":"a\u0000b"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/registries", strings.NewReader(body)).WithContext(ctx)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+
+		api.NewRegistriesAPIController(registriesApiService).CreateRegistryIntegration(rec, req)
+
+		Expect(rec.Code).To(Equal(http.StatusBadRequest), rec.Body.String())
+		var apiErr api.Error
+		Expect(json.Unmarshal(rec.Body.Bytes(), &apiErr)).To(Succeed())
+		Expect(apiErr.Code).To(BeEquivalentTo(http.StatusBadRequest))
+		Expect(apiErr.Message).To(And(ContainSubstring("description"), ContainSubstring("NUL")))
+
+		stored, listErr := dao.ListRegistries(ctx)
+		Expect(listErr).To(BeNil())
+		for _, r := range stored {
+			if r.Name == name {
+				registryIds[r.ID.String()] = TestTenant
+			}
+			Expect(r.Name).NotTo(Equal(name), "rejected registry must not be persisted")
+		}
 	})
 
 	Context("update registry", func() {
