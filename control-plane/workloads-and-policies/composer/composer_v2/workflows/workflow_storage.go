@@ -221,12 +221,13 @@ func s3Key(group, task string) string {
 	return fmt.Sprintf("{{workflow.namespace}}/{{workflow.name}}/%s/%s/0/", group, task)
 }
 
-// s3Directory is the key of a directory in the bucket, a path from the bucket's root without slashes at its ends. Argo
-// first tries to download the key as a file, and the AWS console creates a folder as an empty file named with a slash at
-// its end, which Argo would download instead of the folder. Without the slash, Argo finds no file, and downloads the
-// folder without the console's empty file.
+// s3Directory is the key of a directory in the bucket, a path from the bucket's root without slashes at its ends. It's
+// cleaned of empty, "." and ".." elements, as Argo cleans the prefix that it lists, so that the key is the directory
+// that Argo reads. Argo first tries to download the key as a file, and the AWS console creates a folder as an empty
+// file named with a slash at its end, which Argo would download instead of the folder. Without the slash, Argo finds no
+// file, and downloads the folder without the console's empty file.
 func s3Directory(directory string) string {
-	return strings.Trim(directory, "/")
+	return strings.Trim(path.Clean("/"+directory), "/")
 }
 
 // inputTaskName is the name of the task whose outputs the input reads, which the input can omit when the task is the

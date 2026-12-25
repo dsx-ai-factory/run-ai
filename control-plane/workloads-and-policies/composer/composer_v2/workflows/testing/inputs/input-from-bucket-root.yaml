@@ -7,7 +7,7 @@ groups:
     - name: data
       type: s3
       inputs:
-      - directory: /
+      - directory: /datasets/../
         mountPath: /mnt/in/robots
 storage:
   s3:

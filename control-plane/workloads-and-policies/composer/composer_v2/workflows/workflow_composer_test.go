@@ -509,7 +509,7 @@ var _ = Describe("workflow composer", func() {
 		),
 		Entry("an input of the bucket's root",
 			"input-from-bucket-root",
-			"group 'train', task 'train': storageRef 'data': inputs[0]: directory '/' can't be the root of the bucket",
+			"group 'train', task 'train': storageRef 'data': inputs[0]: directory '/datasets/../' can't be the root of the bucket",
 		),
 		Entry("an input from a group that doesn't exist",
 			"input-from-unknown-group",
