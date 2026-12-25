@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/common"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/runtime"
@@ -147,7 +148,13 @@ func (autoDeleteCompletedHandler *AutoDeleteCompletedHandler) deleteWorkload(ctx
 
 	err = autoDeleteCompletedHandler.K8sClient.Delete(ctx, workload)
 	if err != nil {
+		if apierrors.IsNotFound(err) {
+			zap.S().Debugf("AutoDeleteCompleted handler workload %v was already deleted", key)
+			return
+		}
 		zap.S().Warnf("AutoDeleteCompletedHandler failed to delete workload %v: %v", key, err)
+		autoDeleteCompletedHandler.recorder.Eventf(workload, corev1.EventTypeWarning, "AutoDeleteFailed",
+			"auto-delete failed: %v", err)
 		return
 	}
 
