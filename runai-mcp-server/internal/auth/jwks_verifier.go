@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
@@ -36,12 +37,14 @@ type openidConfiguration struct {
 	JWKSURI string `json:"jwks_uri"`
 }
 
+var openIDDiscoveryTimeout = 30 * time.Second
+
 func NewJWKSVerifier(ctx context.Context, cfg JWKSVerifierConfig) (*JWKSVerifier, error) {
 	if cfg.IssuerURL == "" {
 		return nil, errors.New("jwks verifier: issuer URL is required")
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = http.DefaultClient
+		cfg.HTTPClient = &http.Client{Timeout: openIDDiscoveryTimeout}
 	}
 
 	discoveryURL := strings.TrimRight(cfg.IssuerURL, "/") + "/.well-known/openid-configuration"
