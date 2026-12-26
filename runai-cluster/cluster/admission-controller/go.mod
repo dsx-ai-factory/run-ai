@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261224013127-57cb75772100
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261224013127-57cb75772100
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261225010659-f0e569925184
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261225010659-f0e569925184
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
@@ -19,7 +19,7 @@ require (
 	k8s.io/client-go v0.37.4
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	sigs.k8s.io/controller-runtime v0.24.1
-	sigs.k8s.io/karpenter v1.15.3
+	sigs.k8s.io/karpenter v1.16.0
 )
 
 replace (

@@ -40,7 +40,7 @@ Dependencies
 | `github.com/beorn7/perks/quantile` | v1.0.1 | MIT | https://github.com/beorn7/perks/blob/v1.0.1/LICENSE |
 | `github.com/cenkalti/backoff/v4` | v4.3.0 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v4@v4.3.0?tab=licenses |
 | `github.com/cenkalti/backoff/v5` | v5.0.3 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v5@v5.0.3?tab=licenses |
-| `github.com/cenkalti/backoff/v7` | v7.1.0 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.1.0?tab=licenses |
+| `github.com/cenkalti/backoff/v7` | v7.1.1 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.1.1?tab=licenses |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | https://pkg.go.dev/github.com/cespare/xxhash/v2@v2.3.0?tab=licenses |
 | `github.com/dustin/go-humanize` | v1.1.0 | MIT | https://github.com/dustin/go-humanize/blob/v1.1.0/LICENSE |
 | `github.com/felixge/httpsnoop` | v1.1.0 | MIT | https://github.com/felixge/httpsnoop/blob/v1.1.0/LICENSE.txt |
@@ -63,7 +63,7 @@ Dependencies
 | `github.com/hashicorp/go-version` | v1.9.0 | MPL-2.0 | https://github.com/hashicorp/go-version/blob/v1.9.0/LICENSE |
 | `github.com/jackc/pgpassfile` | v1.0.0 | MIT | https://github.com/jackc/pgpassfile/blob/v1.0.0/LICENSE |
 | `github.com/jackc/pgservicefile` | v0.0.0-20240606120523-5a60cdf6a761 | MIT | https://github.com/jackc/pgservicefile/blob/5a60cdf6a761/LICENSE |
-| `github.com/jackc/pgx/v5` | v5.13.0 | MIT | https://pkg.go.dev/github.com/jackc/pgx/v5@v5.13.0?tab=licenses |
+| `github.com/jackc/pgx/v5` | v5.14.0 | MIT | https://pkg.go.dev/github.com/jackc/pgx/v5@v5.14.0?tab=licenses |
 | `github.com/jackc/puddle/v2` | v2.2.4 | MIT | https://pkg.go.dev/github.com/jackc/puddle/v2@v2.2.4?tab=licenses |
 | `github.com/jarcoal/httpmock` | v1.4.2 | MIT | https://github.com/jarcoal/httpmock/blob/v1.4.2/LICENSE |
 | `github.com/jinzhu/inflection` | v1.0.0 | MIT | https://github.com/jinzhu/inflection/blob/v1.0.0/LICENSE |
