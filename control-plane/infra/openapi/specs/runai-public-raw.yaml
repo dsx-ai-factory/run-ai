@@ -53571,6 +53571,8 @@ components:
         workload of a higher priority, and the message says why. On a cluster
         whose scheduler doesn't mark the pods that it evicts (its
         update-pod-eviction-condition argument), such an entry is Failed.
+        Stopped - the entry ended when the workflow was canceled, rather than
+        failing on its own.
       enum:
         - NotStarted
         - Pending
@@ -53579,6 +53581,7 @@ components:
         - Failed
         - Omitted
         - Preempted
+        - Stopped
       example: Running
     WorkflowProgressEntryMessage:
       type: string

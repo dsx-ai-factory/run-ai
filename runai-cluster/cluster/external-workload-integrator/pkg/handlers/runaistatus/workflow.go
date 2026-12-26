@@ -210,6 +210,13 @@ func retryAttempts(nodes workflow.Nodes) (retried, last datastructs.Set[string])
 	return retried, last
 }
 
+// RetriedAttempt reports whether Argo retried the attempt of a task's node: the node, or the attempt of the group of
+// several tasks whose boundary it is in, isn't the last attempt of its Retry node.
+func RetriedAttempt(wf *workflow.Workflow, nodeId string) bool {
+	retried, _ := retryAttempts(wf.Status.Nodes)
+	return retried.Has(nodeId) || retried.Has(wf.Status.Nodes[nodeId].BoundaryID)
+}
+
 // daemonTemplates returns the names of the templates that Argo runs as daemons: the templates of the tasks of a group
 // with a leader, other than the leader. Such a task runs until the leader ends, and then Argo stops it.
 // For example, if a group has tasks [a, b, c, d] and b is the leader, than [a, c, d] are the daemonTemplates
