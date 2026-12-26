@@ -24255,7 +24255,7 @@ export interface WorkflowS3StorageRef {
      */
     'type'?: WorkflowStorageType | null;
     /**
-     * The outputs of other tasks that the task reads.
+     * The outputs of other tasks, and the directories in the storage\'s bucket, that the task reads.
      * @type {Array<WorkflowStorageRefInput>}
      * @memberof WorkflowS3StorageRef
      */
@@ -24393,13 +24393,13 @@ export interface WorkflowStorageProfile {
     's3'?: Array<WorkflowS3Instance> | null;
 }
 /**
- * The outputs of another task that the task reads.
+ * The outputs of another task, or a directory in the storage\'s bucket, that the task reads.
  * @export
  * @interface WorkflowStorageRefInput
  */
 export interface WorkflowStorageRefInput {
     /**
-     * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. (mandatory)
+     * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. Either `group` or `directory` must be set.
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
@@ -24410,6 +24410,12 @@ export interface WorkflowStorageRefInput {
      * @memberof WorkflowStorageRefInput
      */
     'task'?: string | null;
+    /**
+     * A directory in the storage\'s bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset\'s directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn\'t exist. Either `group` or `directory` must be set.
+     * @type {string}
+     * @memberof WorkflowStorageRefInput
+     */
+    'directory'?: string | null;
     /**
      * The path of the folder in the task\'s container. (mandatory)
      * @type {string}

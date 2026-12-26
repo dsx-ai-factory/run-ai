@@ -55936,7 +55936,7 @@ components:
     WorkflowStorageRefInputGroup:
       description: "The group of the task whose output the task reads. It must be\
         \ a group that the task's group depends on, directly or through other groups.\
-        \ (mandatory)"
+        \ Either `group` or `directory` must be set."
       example: prepare
       maxLength: 63
       minLength: 1
@@ -55952,6 +55952,21 @@ components:
       nullable: true
       pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
       type: string
+    WorkflowStorageRefInputDirectory:
+      description: "A directory in the storage's bucket that the task reads, instead\
+        \ of the output of another task of the workflow. It is a path from the root\
+        \ of the bucket, such as a dataset's directory, or the output of a task of\
+        \ an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>.\
+        \ Currently, only a single replica is supported, and its number is 0. Only\
+        \ a directory can be read, not a single file, and the task fails before it\
+        \ starts if the directory doesn't exist. Either `group` or `directory` must\
+        \ be set."
+      example: datasets/robots
+      maxLength: 1024
+      minLength: 1
+      nullable: true
+      pattern: .*
+      type: string
     WorkflowS3MountPath:
       description: The path of the folder in the task's container. (mandatory)
       example: /mnt/data
@@ -55961,7 +55976,8 @@ components:
       pattern: .*
       type: string
     WorkflowStorageRefInput:
-      description: The outputs of another task that the task reads.
+      description: "The outputs of another task, or a directory in the storage's bucket,\
+        \ that the task reads."
       example:
         mountPath: /mnt/data
         task: prepare
@@ -55971,7 +55987,7 @@ components:
         group:
           description: "The group of the task whose output the task reads. It must\
             \ be a group that the task's group depends on, directly or through other\
-            \ groups. (mandatory)"
+            \ groups. Either `group` or `directory` must be set."
           example: prepare
           maxLength: 63
           minLength: 1
@@ -55986,6 +56002,21 @@ components:
           minLength: 1
           nullable: true
           pattern: "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+          type: string
+        directory:
+          description: "A directory in the storage's bucket that the task reads, instead\
+            \ of the output of another task of the workflow. It is a path from the\
+            \ root of the bucket, such as a dataset's directory, or the output of\
+            \ a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>.\
+            \ Currently, only a single replica is supported, and its number is 0.\
+            \ Only a directory can be read, not a single file, and the task fails\
+            \ before it starts if the directory doesn't exist. Either `group` or `directory`\
+            \ must be set."
+          example: datasets/robots
+          maxLength: 1024
+          minLength: 1
+          nullable: true
+          pattern: .*
           type: string
         mountPath:
           description: The path of the folder in the task's container. (mandatory)
@@ -56033,7 +56064,8 @@ components:
         type:
           $ref: '#/components/schemas/WorkflowStorageType'
         inputs:
-          description: The outputs of other tasks that the task reads.
+          description: "The outputs of other tasks, and the directories in the storage's\
+            \ bucket, that the task reads."
           items:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
           maxItems: 1000
