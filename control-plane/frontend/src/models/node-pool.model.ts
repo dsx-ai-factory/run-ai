@@ -48,11 +48,6 @@ export enum PlacementStrategy {
 export const binPackLabel = "Bin-pack";
 export const spreadLabel = "Spread";
 
-export const GPU_NODE_PLACEMENT_TOOLTIP = "Determines how workloads are distributed across nodes in the node pool.";
-export const GPU_DEVICE_PLACEMENT_TOOLTIP =
-  "Determines how workloads are distributed across GPU devices within each node.";
-export const CPU_NODE_PLACEMENT_TOOLTIP = "Determines how CPU workloads are distributed across nodes in the node pool.";
-
 export const PlacementOptions = {
   gpu: [
     {
