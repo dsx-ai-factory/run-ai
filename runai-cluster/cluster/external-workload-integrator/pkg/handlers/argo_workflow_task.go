@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/runaistatus"
+	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	"github.com/rs/zerolog/log"
@@ -25,6 +27,12 @@ const workflowTaskAdditionalField = "workflowTask"
 
 // msgTaskPodDeleted is the message of a workflow task's attempt whose pod was deleted before it ended.
 const msgTaskPodDeleted = "The pod was deleted before it ended."
+
+// msgTaskCanceled is the message of a workflow task's attempt that ended when its workflow was canceled.
+const msgTaskCanceled = "Stopped when the workflow was canceled."
+
+// argoMainContainerName is the container in which Argo runs a task's command, through the wrapper.
+const argoMainContainerName = "main"
 
 var argoNodeRetryPattern = regexp.MustCompile(`^(.+)\((\d+)\)$`)
 
@@ -67,6 +75,29 @@ func setWorkflowTaskStatus(pod *corev1.Pod, deleted bool, observedStatus *v1alph
 		observedStatus.Phase = v1alpha1.ExWFailedPhase
 		observedStatus.Message = cmp.Or(observedStatus.Message, msgTaskPodDeleted)
 	}
+}
+
+// setCanceledTaskStatus shows a failed attempt that ended when its workflow was canceled as Stopped, as the workflow is.
+// Cancel terminates the Workflow, and Argo stops the pods that run: the wrapper reschedules a command that a stop signal
+// ended and exits with 0, and the pod fails on the missing dont-reschedule. So an attempt whose command exited with
+// another code failed on its own. An attempt that the scheduler evicted keeps the scheduler's message, and one that
+// Argo retried ended before the cancel, since Argo retries none of a terminated Workflow's attempts.
+func setCanceledTaskStatus(wf *workflow.Workflow, pod *corev1.Pod, observedStatus *v1alpha1.ExternalWorkloadObservedStatus) {
+	if wf == nil || wf.Spec.Shutdown == "" || observedStatus.Phase != v1alpha1.ExWFailedPhase {
+		return
+	}
+	if _, evicted := schedulerEvictionMessage(pod); evicted {
+		return
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name == argoMainContainerName && status.State.Terminated != nil && status.State.Terminated.ExitCode != 0 {
+			return
+		}
+	}
+	if runaistatus.RetriedAttempt(wf, pod.Annotations[constants.ArgoNodeIdAnnotationKey]) {
+		return
+	}
+	observedStatus.Phase, observedStatus.Message = v1alpha1.ExWStoppedPhase, msgTaskCanceled
 }
 
 // setWorkflowTaskAdditionalFields parses Argo's node name, <workflow>.<group>(<retry>).<task>(<retry>), where a single
