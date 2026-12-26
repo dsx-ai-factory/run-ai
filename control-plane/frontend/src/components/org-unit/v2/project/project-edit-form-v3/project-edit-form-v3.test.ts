@@ -636,7 +636,7 @@ describe("ProjectEditFormV3", () => {
     });
 
     it.each([
-      { canEditNodePools: true, tooltip: EOrgUnitFormTooltip.ProjectNodePoolCpuQuotaDisabled },
+      { canEditNodePools: true, tooltip: EOrgUnitFormTooltip.NodePoolCpuQuotaDisabled },
       { canEditNodePools: false, tooltip: EOrgUnitFormTooltip.NodePoolCpuQuotaDisabledNoPermission },
     ])(
       "explains a node pool without CPU quota (can edit node pools: $canEditNodePools)",

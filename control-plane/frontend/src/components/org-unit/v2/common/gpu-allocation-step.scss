@@ -1,0 +1,37 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.gpu-allocation-step,
+.projects-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+
+  // The node pool flow keeps space under the table for its own footer; here the Save row follows directly.
+  :deep(.department-table-content) {
+    padding-bottom: 0;
+  }
+}
+
+.capacity-description {
+  padding: 0 17px;
+}
+
+.allocation-actions {
+  gap: var(--space-m);
+  height: 60px;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: calc(-1 * var(--space-m));
+  padding: 0 var(--space-m);
+}
+
+.allocation-message {
+  margin: 0;
+  padding: 0 var(--space-m) var(--space-m);
+}
+
+.allocation-actions .allocation-message {
+  padding: 0;
+}

@@ -96,6 +96,7 @@
             ref="gpuAllocationRef"
             :key="selectedNodePoolId"
             :department-id="localProject.parentId ?? ''"
+            :department-name="department?.name"
             :current-project-id="projectId"
             :node-pool-id="selectedNodePoolId"
             :node-pool-name="selectedNodePool"
@@ -103,6 +104,8 @@
             :loading-rows="gpuTableRows"
             :read-only="readOnly"
             :is-only-node-pool="isSingleNodePool"
+            :is-order-dirty="!isNewProject && isNodePoolOrderDirty"
+            :save-order="saveNodePoolOrder"
             @update:table-rows="gpuTableRows = Math.min($event, MAX_GPU_LOADING_ROWS)"
             @update:current-values="setProjectValues"
             @saved="resourcesSavedVersion++"
@@ -338,10 +341,9 @@ const cpuQuotaPoolNames = computed(
 );
 const hasCpuQuotaPool = computed(() => cpuQuotaPoolNames.value.size > 0);
 const isSingleNodePool = computed(() => props.nodePoolsMinimal.length === 1);
-// CPU quota is a node pool setting that the department form edits; the project form only shows it.
 const cpuQuotaDisabledTooltip = computed(() =>
   permissionStore.hasPermission(ResourceType.Nodepools, Action.Update)
-    ? EOrgUnitFormTooltip.ProjectNodePoolCpuQuotaDisabled
+    ? EOrgUnitFormTooltip.NodePoolCpuQuotaDisabled
     : EOrgUnitFormTooltip.NodePoolCpuQuotaDisabledNoPermission,
 );
 
@@ -862,41 +864,4 @@ onMounted(async () => {
 });
 </script>
 
-<style scoped lang="scss">
-.project-edit-form-v3 {
-  padding: 0 var(--space-l) var(--space-xl);
-
-  // The design's collapsed layout puts the stepper at the screen edge, with 4px on the right (no token for 4px).
-  &--compact {
-    padding-inline: 0 4px;
-  }
-}
-
-.node-pool-step {
-  background: var(--bg-primary-default);
-  box-shadow: var(--shadow-s);
-
-  :deep(.runai-expansion-item.q-expansion-item--popup) {
-    padding: 0;
-
-    > .q-expansion-item__container {
-      border: 0;
-      box-shadow: none;
-    }
-
-    .runai-expansion-header {
-      height: 47px;
-      min-height: 47px;
-      padding: 0 var(--space-m);
-    }
-  }
-}
-
-:deep(.wizard-content-footer) .org-unit-form-footer {
-  padding-top: 30px;
-}
-
-.step-placeholder {
-  min-height: 480px;
-}
-</style>
+<style scoped lang="scss" src="../../common/org-unit-edit-form-v3.scss"></style>

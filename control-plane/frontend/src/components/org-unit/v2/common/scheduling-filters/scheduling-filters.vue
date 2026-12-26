@@ -21,7 +21,6 @@
         :format-operator-label="capitalize"
         max-height="512px"
         class="node-pool-scheduling-filter-popup"
-        :class="{ 'node-pool-wizard-filter': nodePoolWizard }"
         @save="save"
         @close="close"
       />
@@ -32,7 +31,6 @@
         width="208px"
         max-height="512px"
         class="node-pool-scheduling-filter-popup"
-        :class="{ 'node-pool-wizard-filter': nodePoolWizard }"
         @save="save"
         @close="close"
       />
@@ -53,12 +51,9 @@ import {
 } from "@/models/filter.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
 
-const props = withDefaults(
-  defineProps<{ filterBy: IFilterBy; ranked: boolean; nameLabel?: string; nodePoolWizard?: boolean }>(),
-  {
-    nameLabel: "Department",
-  },
-);
+const props = withDefaults(defineProps<{ filterBy: IFilterBy; ranked: boolean; nameLabel?: string }>(), {
+  nameLabel: "Department",
+});
 const emit = defineEmits<{ "update-filter-by": [IFilterBy] }>();
 const filterOptions = computed<IAdvancedFilterOption[]>(() => [
   { name: "department", field: "name", label: props.nameLabel, type: EColumnFilterType.FreeText },
@@ -89,8 +84,7 @@ function capitalize(label: string): string {
 </style>
 
 <style lang="scss">
-.node-pool-scheduling-filter-popup:has(.checkbox-container[aria-label="Rank"]),
-.node-pool-wizard-filter {
+.node-pool-scheduling-filter-popup {
   padding: 16px 10px;
   border-radius: 3px;
   box-shadow: var(--shadow-s);
@@ -138,14 +132,6 @@ function capitalize(label: string): string {
     height: 32px;
     min-height: 32px;
   }
-  &:not(.node-pool-wizard-filter) {
-    .q-checkbox__inner {
-      font-size: 32px;
-    }
-    .q-checkbox__label {
-      padding-left: 8px;
-    }
-  }
   .q-checkbox__label {
     flex: 1;
     min-width: 0;
@@ -169,7 +155,7 @@ function capitalize(label: string): string {
   }
 }
 
-.node-pool-wizard-filter:has(.filter-input-label) {
+.node-pool-scheduling-filter-popup:has(.filter-input-label) {
   padding: 10px 16px;
   border-radius: 5px;
 

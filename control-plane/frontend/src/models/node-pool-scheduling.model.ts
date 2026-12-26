@@ -97,6 +97,15 @@ export function recommendedDepartmentQuotaMinimum(context: IDepartmentValidation
   );
   return known.length ? Math.max(...known) : undefined;
 }
+
+export function gpuUnit(count: number): string {
+  return count === 1 ? "GPU" : "GPUs";
+}
+
+export function formatGpuCount(count: number | null | undefined): string {
+  return count == null ? "Unknown" : `${count} ${gpuUnit(count)}`;
+}
+
 // The API keeps GPU quotas to three decimals; float sums like 0.1 + 0.2 must not read as over a limit.
 export function roundGpuQuota(value: number): number {
   return Math.round(value * 1000) / 1000;

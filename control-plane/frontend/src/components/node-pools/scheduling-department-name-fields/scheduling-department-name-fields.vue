@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { useQuasar, type ValidationRule } from "quasar";
 import { RunaiNameValidation } from "@/components/common/runai-name-validation/index";
-import { isValidEntityName } from "@/common/form.validators/index";
+import { validateEntityName } from "@/common/form.validators/index";
 import { errorMessages } from "@/common/error-message.constant";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { alertUtil } from "@/utils/alert.util";
@@ -60,10 +60,7 @@ async function isNameUnique(name: string): Promise<boolean | string> {
   }
 }
 // Keep async validation stable while description and administrator fields change.
-const nameRules: ValidationRule[] = [
-  (name: string) => isValidEntityName(name) || errorMessages.VALID_FORMAT,
-  isNameUnique,
-];
+const nameRules: ValidationRule[] = [validateEntityName, isNameUnique];
 </script>
 <style scoped lang="scss">
 .scheduling-department-name-fields {

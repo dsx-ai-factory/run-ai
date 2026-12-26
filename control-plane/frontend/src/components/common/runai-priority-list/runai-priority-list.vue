@@ -39,10 +39,6 @@
           class="priority-list-item"
           :class="{ 'priority-list-item--active': item === modelValue }"
           :aid="`${aid}-item-${item}`"
-          @mouseenter="showTitleTooltipIfTruncated($event, item)"
-          @focusin="showTitleTooltipIfTruncated($event, item)"
-          @mouseleave="hoveredTruncatedItem = null"
-          @focusout="hoveredTruncatedItem = null"
         >
           <!-- aria-disabled instead of disabled keeps the item hoverable and focusable, so its tooltip can explain why. -->
           <button
@@ -53,6 +49,8 @@
             :aria-current="item === modelValue ? 'true' : undefined"
             :aria-disabled="isItemDisabled(item) ? 'true' : undefined"
             :aria-describedby="itemDescribedBy(item)"
+            @focus="showTitleTooltipIfTruncated($event, item)"
+            @blur="focusedTruncatedItem = null"
             @click="!isItemDisabled(item) && emit('update:model-value', item)"
           >
             <q-tooltip
@@ -66,13 +64,15 @@
             <q-badge class="item-number text-b-body1-bold" :aid="`${aid}-item-number-${item}`">{{ index + 1 }}</q-badge>
             <span
               class="item-title ellipsis-2-lines"
+              @pointerenter="showTitleTooltipIfTruncated($event, item)"
+              @pointerleave="hoveredTruncatedItem = null"
               :class="item === modelValue ? 'text-b-subtitle1' : 'text-b-subtitle2 text-b-sub'"
             >
               {{ item }}
             </span>
           </button>
           <q-tooltip
-            :model-value="hoveredTruncatedItem === item"
+            :model-value="(focusedTruncatedItem ?? hoveredTruncatedItem) === item"
             no-parent-event
             anchor="bottom middle"
             self="top middle"
@@ -150,6 +150,7 @@ const emit = defineEmits<{
 const moveUpIcon = toQuasarIconName(runaiIcons.action.sortUp);
 const moveDownIcon = toQuasarIconName(runaiIcons.action.sortDown);
 
+const focusedTruncatedItem = ref<string | null>(null);
 const hoveredTruncatedItem = ref<string | null>(null);
 const moveAnnouncement = ref("");
 const itemsAtDragStart = ref<string[]>([]);
@@ -217,9 +218,11 @@ const announceDraggedItem = (event: DraggableEvent): void => {
 
 const showTitleTooltipIfTruncated = (event: Event, item: string): void => {
   if (isItemDisabled(item)) return;
-  const title = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(".item-title");
+  const target = event.currentTarget as HTMLElement;
+  const title = target.matches(".item-title") ? target : target.querySelector<HTMLElement>(".item-title");
   const isTruncated = !!title && title.scrollHeight > title.clientHeight;
-  hoveredTruncatedItem.value = isTruncated ? item : null;
+  const activeItem = event.type === "focus" ? focusedTruncatedItem : hoveredTruncatedItem;
+  activeItem.value = isTruncated ? item : null;
 };
 </script>
 

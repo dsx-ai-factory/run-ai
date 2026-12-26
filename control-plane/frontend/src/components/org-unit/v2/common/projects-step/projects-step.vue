@@ -60,29 +60,32 @@
           v-if="showSettings"
           :draft="draft"
           readonly
+          inherited
           :saved-max-allocation="!!capabilities?.limits"
           :saved-cpu-quota="!!capabilities?.cpuQuota"
           @close="showSettings = false"
       /></template>
     </node-pool-department-table>
-    <div v-if="showSaveButton" class="projects-actions row items-center justify-end no-wrap">
-      <p v-if="message" class="projects-message text-negative q-mb-none" role="alert">{{ message }}</p>
+    <div v-if="showSaveButton" class="allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <!-- By design, Save stays enabled without edits. The save handler skips unchanged data. -->
       <runai-btn
         aid="save-projects"
         flat
         color="primary"
         label="Save"
         :loading="saving"
-        :disable="!isDirty || !!validationError || loading"
+        :disable="(!permissions.edit && !isOrderDirty) || !!validationError || loading || showsErrorState"
         @click="saveFromCard"
       />
     </div>
-    <p v-else-if="message" class="projects-message text-negative" role="alert">{{ message }}</p>
+    <p v-else-if="message" class="allocation-message text-negative" role="alert">{{ message }}</p>
     <node-pool-new-project-dialog
       v-if="showNewProject && pool"
       :cluster-id="pool.clusterId"
       :cluster-name="clusterName"
       :department-id="departmentId"
+      :department-name="departmentName"
       :can-create="canCreateProject"
       @created="projectCreated"
       @close="showNewProject = false"
@@ -106,6 +109,7 @@ import {
   EOrgUnitSchedulingEntity,
   WEIGHT_SHARE_CAPACITY_TOOLTIP,
   adjustableSchedulerWeight,
+  formatGpuCount,
   schedulingTotalsWithEdits,
   roundGpuQuota,
   toSchedulingCapabilities,
@@ -133,6 +137,7 @@ import { alertUtil } from "@/utils/alert.util/alert.util";
 
 export interface Props {
   departmentId: string;
+  departmentName?: string;
   // Set by the project form: this project's row leads the table, and projects aren't created from here.
   currentProjectId?: string;
   nodePoolId: string;
@@ -142,6 +147,8 @@ export interface Props {
   isOnlyNodePool?: boolean;
   minimalNodePool?: NodepoolMinimal;
   loadingRows?: number;
+  isOrderDirty?: boolean;
+  saveOrder?: () => Promise<void>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -149,6 +156,8 @@ const props = withDefaults(defineProps<Props>(), {
   readOnly: false,
   isOnlyNodePool: false,
   loadingRows: 5,
+  isOrderDirty: false,
+  saveOrder: undefined,
 });
 
 const $q = useQuasar();
@@ -263,19 +272,21 @@ async function loadRowQuotaContext(id: string) {
   return { ...context, nonPreemptibleUsage: projectNonPreemptibleUsage(row as ProjectNodePoolResources | undefined) };
 }
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Project,
-  pool,
-  savedDraft,
-  rows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  loadLatestRows,
-  batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
-  validateDraft: projectsOverDepartmentQuota,
-  onSaved: () => emit("saved"),
-});
+const { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Project,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    loadLatestRows,
+    batchPatch: (request) => orgUnitService.batchPatchProjectNodePoolResources(request, { resolveRowFailures: true }),
+    validateDraft: projectsOverDepartmentQuota,
+    order: props,
+    onSaved: () => emit("saved"),
+  });
 
 function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefined {
   const ceiling = quotaCeiling.value;
@@ -291,7 +302,7 @@ function projectsOverDepartmentQuota(edited: SchedulingDraft): string | undefine
   if (assignedTotal == null || !Number.isFinite(assignedTotal)) return;
   const finiteTotal = roundGpuQuota(assignedTotal);
   if (finiteTotal <= roundGpuQuota(ceiling)) return;
-  return `Projects' quota totals ${finiteTotal} GPUs, above the department's quota of ${ceiling} GPUs. Reduce projects' quota to save.`;
+  return `Projects' quota totals ${formatGpuCount(finiteTotal)}, above the department's quota of ${formatGpuCount(ceiling)}. Reduce projects' quota to save.`;
 }
 
 const poolFields = computed(() => toSchedulingCapabilities(draft.value));
@@ -431,41 +442,7 @@ async function projectCreated(project: Project): Promise<void> {
   await refresh();
 }
 
-async function saveFromCard(): Promise<void> {
-  await save().catch(() => undefined);
-}
-
 defineExpose({ save, discard, isDirty, savesInFooter });
 </script>
 
-<style scoped lang="scss">
-.projects-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-
-  :deep(.department-table-content) {
-    padding-bottom: 0;
-  }
-}
-
-.capacity-description {
-  padding: 0 17px;
-}
-
-.projects-actions {
-  gap: var(--space-m);
-  height: 60px;
-  margin-top: calc(-1 * var(--space-m));
-  padding: 0 var(--space-m);
-}
-
-.projects-message {
-  margin: 0;
-  padding: 0 var(--space-m) var(--space-m);
-}
-
-.projects-actions .projects-message {
-  padding: 0;
-}
-</style>
+<style scoped lang="scss" src="../gpu-allocation-step.scss"></style>

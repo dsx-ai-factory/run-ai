@@ -52,6 +52,11 @@ export function isValidEntityName(str: string) {
   return !!str && !!str.match(/^[a-z][-a-z0-9]*[a-z0-9]?$/) && !str.endsWith("-");
 }
 
+export function validateEntityName(name: string): boolean | string {
+  if (!isNotEmpty(name)) return errorMessages.NAME_NOT_EMPTY;
+  return isValidEntityName(name) || errorMessages.VALID_FORMAT;
+}
+
 export function isValidKubernetesNamespaceName(name: string): boolean {
   if (name.length > MAX_K8S_NAME_CHARACTERS) {
     return false;

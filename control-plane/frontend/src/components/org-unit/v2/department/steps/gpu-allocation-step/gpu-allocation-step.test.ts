@@ -109,6 +109,14 @@ describe("GpuAllocationStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-gpu-allocation"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("pins the department being edited and hides the New department action", async () => {
     await mountStep();
 
@@ -117,53 +125,21 @@ describe("GpuAllocationStep", () => {
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("16");
   });
 
-  describe("capacity header", () => {
-    const poolWith = (schedulingCapabilities: Record<string, boolean>) => ref({ ...POOL, schedulingCapabilities });
-    const header = () => wrapper.get('[aid="pool-gpu-capacity"]').text();
-    const title = () => wrapper.get('[aid="pool-gpu-capacity-title"]').text();
-
-    it("shows the department's quota over the pool's capacity in a quota pool", async () => {
-      await mountStep();
-
-      expect(title()).toBe("Department / Node pool capacity");
-      expect(header()).toContain("5/16");
-      expect(wrapper.find('[aid="pool-gpu-capacity-help"]').exists()).toBe(false);
+  it.each([
+    POOL.schedulingCapabilities,
+    { quota: false, ranks: true, adjustableWeights: true },
+    { quota: false, ranks: false, adjustableWeights: true },
+  ])("shows only the total pool capacity for %o", async (schedulingCapabilities) => {
+    setData({
+      snapshot: ref({ ...POOL, schedulingCapabilities }),
     });
+    await mountStep();
 
-    it("shows only the pool's total in a ranked pool without quota", async () => {
-      setData({ snapshot: poolWith({ quota: false, ranks: true, adjustableWeights: true }) });
-      await mountStep();
-
-      expect(title()).toBe("Total node pool capacity");
-      expect(header()).not.toContain("/");
-    });
-
-    it("shows the department's approximate share from its weight in a proportional pool", async () => {
-      setData({
-        snapshot: poolWith({ quota: false, ranks: false, adjustableWeights: true }),
-        aggregates: ref({ all: { weightsSum: 8, rawWeightsSum: 8, deservedSum: 7 } }),
-      });
-      await mountStep();
-
-      expect(title()).toBe("Department / Node pool capacity");
-      expect(header()).toContain("~4/16");
-      expect(wrapper.find('[aid="pool-gpu-capacity-help"]').exists()).toBe(true);
-
-      table().vm.$emit("edit", { id: DEPARTMENT_ID, weight: 6 });
-      await flushPromises();
-      expect(header()).toContain("~8/16");
-    });
-
-    it("falls back to the pool's total when the user can't read every department's weight", async () => {
-      setData({
-        snapshot: poolWith({ quota: false, ranks: false, adjustableWeights: true }),
-        aggregates: ref({ all: { weightsSum: 2, rawWeightsSum: 2, deservedSum: 5 } }),
-        totalsComplete: ref(false),
-      });
-      await mountStep();
-
-      expect(title()).toBe("Total node pool capacity");
-    });
+    expect(wrapper.get('[aid="pool-gpu-capacity-title"]').text()).toBe("Total node pool capacity");
+    const header = wrapper.get('[aid="pool-gpu-capacity"]').text();
+    expect(header).toContain("16");
+    expect(header).not.toContain("/");
+    expect(wrapper.find('[aid="pool-gpu-capacity-help"]').exists()).toBe(false);
   });
 
   it("shows the table's error state when the department's own row fails to load", async () => {
@@ -196,11 +172,11 @@ describe("GpuAllocationStep", () => {
     expect(table().props("rows")?.[0]).toMatchObject({ orgUnitId: DEPARTMENT_ID });
   });
 
-  it("shows Unlimited when the pool's total is unknown, and drops 'in this node pool' for the only pool", async () => {
+  it("shows Unknown when the pool's total is unavailable, and drops 'in this node pool' for the only pool", async () => {
     setData({ resources: ref(undefined) });
     await mountStep({ isOnlyNodePool: true });
 
-    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("Unlimited");
+    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).toContain("Unknown");
     expect(wrapper.text()).toContain("Set how GPU capacity is split between departments");
     expect(wrapper.text()).not.toContain("in this node pool");
   });
@@ -232,23 +208,22 @@ describe("GpuAllocationStep", () => {
     });
   });
 
-  it("shows a placeholder, not Unlimited, while the pool's capacity loads", async () => {
+  it("shows a placeholder, not Unknown, while the pool's capacity loads", async () => {
     setData({ resources: ref(undefined), loading: ref(true) });
-    await mountStep();
-
-    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
-    expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unlimited");
-  });
-
-  it("shows a placeholder, not Unknown, while the department's row loads", async () => {
-    setData({ baselineRows: ref([]), loading: ref(true) });
     await mountStep();
 
     expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
     expect(wrapper.find('[aid="pool-gpu-capacity"]').text()).not.toContain("Unknown");
   });
 
-  it("shows a placeholder while the department's row is fetched from beyond the loaded pages", async () => {
+  it("shows the known capacity, while the department's row loads", async () => {
+    setData({ baselineRows: ref([]), loading: ref(true) });
+    await mountStep();
+    expect(wrapper.emitted("update:department-values")).toBeUndefined();
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
+  });
+
+  it("keeps the known capacity visible while the department's row is fetched from beyond the loaded pages", async () => {
     let resolveRow: (value: unknown) => void = () => undefined;
     vi.mocked(orgUnitService.getDepartmentNodePoolResources).mockReturnValue(
       new Promise((resolve) => (resolveRow = resolve)) as never,
@@ -256,13 +231,18 @@ describe("GpuAllocationStep", () => {
     setData({ baselineRows: ref([row("dep-2", 2)]) });
     await mountStep();
 
-    expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(true);
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
 
+    expect(orgUnitService.getDepartmentNodePoolResources).toHaveBeenCalledOnce();
     resolveRow({ nodePoolResources: [row(DEPARTMENT_ID, 7)] });
     await flushPromises();
+    expect(wrapper.emitted("update:department-values")?.at(-1)).toEqual([
+      POOL.name,
+      expect.objectContaining({ quota: 7 }),
+    ]);
 
     expect(wrapper.find('[aid="pool-gpu-capacity-loading"]').exists()).toBe(false);
-    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toContain("7/16");
+    expect(wrapper.get('[aid="pool-gpu-capacity"]').text()).toBe("16 GPUs");
   });
 
   it("reports the department's values as they're edited", async () => {
@@ -340,7 +320,9 @@ describe("GpuAllocationStep", () => {
 
     expect(step().isDirty).toBe(true);
     expect(wrapper.get('[role="alert"]').text()).toContain("quota too low");
-    expect(document.querySelector(".q-notification__message")?.textContent).toContain("quota too low");
+    expect(Array.from(document.querySelectorAll(".q-notification__message"), (el) => el.textContent)).toContain(
+      wrapper.get('[role="alert"]').text(),
+    );
   });
 
   it("doesn't count the department twice when the list arrives after its own row", async () => {

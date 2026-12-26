@@ -39,7 +39,7 @@
                   <span class="capacity-number">{{ resources.gpus }}</span> <span class="capacity-unit">GPUs</span>
                 </template>
                 <q-spinner v-else-if="loading && !resources" size="24px" aria-label="Loading capacity" />
-                <span v-else class="capacity-number">Empty</span>
+                <span v-else class="capacity-number">{{ resources?.nodes === 0 ? "Empty" : "Unknown" }}</span>
               </div>
               <div class="mode-selector">
                 <runai-section-title

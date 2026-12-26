@@ -16,13 +16,7 @@
       <q-form ref="form" class="new-department-form" @submit.prevent="createProject">
         <fieldset :disabled="fieldsDisabled" class="department-fields">
           <p>Select the department under which to create this project</p>
-          <q-input
-            :model-value="clusterName || clusterId"
-            label="Cluster"
-            readonly
-            stack-label
-            class="department-cluster"
-          />
+          <q-input :model-value="departmentPath" label="Scope" readonly stack-label class="department-cluster" />
           <scheduling-department-name-fields
             v-model:department-name="name"
             v-model:description="description"
@@ -71,6 +65,7 @@
 import { computed, ref } from "vue";
 import { QForm, useQuasar } from "quasar";
 import { alertUtil } from "@/utils/alert.util";
+import { orgTreeService } from "@/services/control-plane/rbac/org-tree.service/org-tree.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { useAuthStore } from "@/stores/auth.store/index";
 import { ScopeType } from "@/swagger-models/authorization-client/index";
@@ -84,10 +79,21 @@ import { OrgUnitAdministratorsFields } from "@/components/org-unit/v2/common/org
 import { EOrgUnitFormTooltip, PROJECT_ADMINISTRATOR_ROLE } from "@/models/org-unit-forms.model";
 import { EOrgUnitSchedulingEntity } from "@/models/node-pool-scheduling.model";
 
-const props = defineProps<{ clusterId: string; clusterName?: string; departmentId: string; canCreate: boolean }>();
+const props = defineProps<{
+  clusterId: string;
+  clusterName?: string;
+  departmentId: string;
+  departmentName?: string;
+  canCreate: boolean;
+}>();
 const emit = defineEmits<{ close: []; created: [project: Project] }>();
 const $q = useQuasar();
 const authStore = useAuthStore();
+const departmentPath = computed(
+  () =>
+    orgTreeService.getOrgTreeNodeId(authStore.orgUnitList, props.departmentId, ScopeType.Department)?.path ??
+    `${props.clusterName || props.clusterId}/${props.departmentName || props.departmentId}`,
+);
 const name = ref("");
 const description = ref("");
 const namespace = ref<string>();

@@ -79,16 +79,6 @@ vi.mock("@/services/control-plane/org-unit-settings.service/org-unit-settings.se
   },
 }));
 
-vi.mock("@/services/control-plane/node-pool-settings.service/node-pool-settings.service", () => ({
-  nodePoolSettingsService: {
-    getAll: vi.fn(),
-    getProjectManualOverQuota: vi.fn(),
-    getCpuResourcesQuota: vi.fn(),
-    updateProjectManualOverQuota: vi.fn(),
-    updateCpuResourcesQuota: vi.fn(),
-  },
-}));
-
 vi.mock("@/services/infra/unleash.service/unleash.service", () => ({
   unleashService: {
     showNgcIntegration: vi.fn(() => true),
@@ -114,91 +104,91 @@ describe("setting.store", () => {
       it("should return true when setting value is boolean true", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: true,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(true);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(true);
       });
 
       it("should return false when setting value is boolean false", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: false,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return true when setting value is number 1", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: 1,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(true);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(true);
       });
 
       it("should return false when setting value is number 0", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: 0,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return false when setting value is empty string", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: "",
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return false when setting value is null", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: null,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return false when setting value is undefined", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: undefined,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return false when setting does not exist in Map", () => {
         const store = useSettingStore();
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
     });
 
@@ -249,13 +239,13 @@ describe("setting.store", () => {
       it("should handle undefined setting gracefully", () => {
         const store = useSettingStore();
         const setting: TestSetting = {
-          key: SettingKeys.CPUResourcesQuota,
+          key: SettingKeys.AllowSwap,
           value: undefined,
-          label: "CPU Resources",
+          label: "Allow swap",
         };
-        store.settings.set(SettingKeys.CPUResourcesQuota, setting as Setting);
+        store.settings.set(SettingKeys.AllowSwap, setting as Setting);
 
-        expect(store.isFeatureEnabled(SettingKeys.CPUResourcesQuota)).toBe(false);
+        expect(store.isFeatureEnabled(SettingKeys.AllowSwap)).toBe(false);
       });
 
       it("should return false for non-existent feature flag", () => {

@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { createTestingPinia } from "@pinia/testing";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import { mount } from "@vue/test-utils";
 import { Quasar } from "quasar";
 import { RunaiPriorityList } from "@/components/common/runai-priority-list";
@@ -12,12 +15,17 @@ import NodePoolsPriorityList, { type Props } from "./node-pools-priority-list.vu
 
 const NODE_POOLS = ["default", "a100-pool", "h100-pool"];
 
-const mountList = (props: Partial<Props> = {}) =>
-  mount(NodePoolsPriorityList, {
+const mountList = (props: Partial<Props> = {}, canEditPools = true) => {
+  const pinia = createTestingPinia();
+  vi.mocked(usePermissionStore(pinia).hasPermission).mockImplementation(
+    (resource, action) => canEditPools || resource !== ResourceType.Nodepools || action !== Action.Update,
+  );
+  return mount(NodePoolsPriorityList, {
     props: { nodePools: NODE_POOLS, modelValue: "default", ...props },
     slots: { default: '<div aid="node-pool-content">content</div>' },
-    global: { plugins: [Quasar] },
+    global: { plugins: [Quasar, pinia] },
   });
+};
 
 describe("NodePoolsPriorityList", () => {
   it("shows the node pools priority list with the selected node pool", () => {
@@ -63,8 +71,11 @@ describe("NodePoolsPriorityList", () => {
     expect(wrapper.emitted("update:node-pools")).toEqual([[reordered]]);
   });
 
-  it("hides reordering and switches to the read-only help text", () => {
-    const wrapper = mountList({ hideReorder: true });
+  it.each([
+    { hideReorder: true, canEditPools: true },
+    { hideReorder: false, canEditPools: false },
+  ])("hides reordering and shows read-only help for %o", ({ hideReorder, canEditPools }) => {
+    const wrapper = mountList({ hideReorder }, canEditPools);
 
     const list = wrapper.findComponent(RunaiPriorityList);
     expect(list.props("hideReorder")).toBe(true);

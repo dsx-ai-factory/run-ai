@@ -7,9 +7,8 @@
   <div ref="stepRef" class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
     <capacity-overview
       aid="pool-gpu-capacity"
-      :title="capacityHeader.title"
-      :value="capacityHeader.value"
-      :tooltip="capacityHeader.tooltip"
+      :title="ECapacityHeaderTitle.Pool"
+      :value="String(resources?.gpus ?? 'Unknown')"
       :loading="isCapacityLoading"
       loading-label="Loading node pool capacity"
     />
@@ -54,24 +53,26 @@
           v-if="showSettings"
           :draft="draft"
           readonly
+          inherited
           :saved-max-allocation="!!capabilities?.limits"
           :saved-cpu-quota="!!capabilities?.cpuQuota"
           @close="showSettings = false"
       /></template>
     </node-pool-department-table>
-    <div v-if="showSaveButton" class="gpu-allocation-actions row items-center justify-end no-wrap">
-      <p v-if="message" class="gpu-allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+    <div v-if="showSaveButton" class="allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <!-- By design, Save stays enabled without edits. The save handler skips unchanged data. -->
       <runai-btn
         aid="save-gpu-allocation"
         flat
         color="primary"
         label="Save"
         :loading="saving"
-        :disable="!(isDirty || isOrderDirty) || !!validationError || loading"
+        :disable="(!permissions.edit && !isOrderDirty) || !!validationError || loading || showsErrorState"
         @click="saveFromCard"
       />
     </div>
-    <p v-else-if="message" class="gpu-allocation-message text-negative" role="alert">{{ message }}</p>
+    <p v-else-if="message" class="allocation-message text-negative" role="alert">{{ message }}</p>
   </div>
 </template>
 
@@ -86,12 +87,8 @@ import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-s
 import { CapacityOverview } from "@/components/org-unit/v2/common/capacity-overview";
 import {
   ECapacityHeaderTitle,
-  adjustableSchedulerWeight,
   EOrgUnitSchedulingEntity,
-  WEIGHT_SHARE_CAPACITY_TOOLTIP,
-  schedulingTotalsWithEdits,
   toSchedulingCapabilities,
-  weightShareOfCapacity,
   type SchedulingDraft,
 } from "@/models/node-pool-scheduling.model";
 import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
@@ -158,58 +155,7 @@ const {
 const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
 const showSettings = ref(false);
 
-// A missing capacity reads as Unlimited and a missing department row as Unknown, so show neither while they load.
-const isCapacityLoading = computed(
-  () =>
-    (loading.value && (resources.value?.gpus == null || !currentDepartmentValues.value)) || isCurrentRowLoading.value,
-);
-// Unlimited means the total is unknown to this user; a failed load is not the same and reads as Unknown.
-const capacityLabel = computed(() => {
-  if (resources.value?.gpus != null) return String(resources.value.gpus);
-  return loadError.value ? "Unknown" : "Unlimited";
-});
-const capacityHeader = computed(() => {
-  const fields = toSchedulingCapabilities(draft.value);
-  const values = currentDepartmentValues.value;
-  if (getGpuSchedulingFields(fields).guaranteedGpus) {
-    const quota = values?.quota;
-    const department = quota == null ? "Unknown" : quota < 0 ? "Unlimited" : String(quota);
-    return { title: ECapacityHeaderTitle.Department, value: `${department}/${capacityLabel.value}` };
-  }
-  if (!fields.ranks && totalsComplete.value) {
-    const weightsSum = schedulingTotalsWithEdits(
-      aggregates.value,
-      departmentBaseline.value,
-      draft.value.departments,
-      false,
-    ).all?.weightsSum;
-    const share = weightShareOfCapacity(
-      values ? adjustableSchedulerWeight(values.weight) : undefined,
-      weightsSum,
-      resources.value?.gpus,
-    );
-    if (share != null)
-      return {
-        title: ECapacityHeaderTitle.Department,
-        value: `~${share}/${capacityLabel.value}`,
-        tooltip: WEIGHT_SHARE_CAPACITY_TOOLTIP,
-      };
-  }
-  return { title: ECapacityHeaderTitle.Pool, value: capacityLabel.value };
-});
-const departmentBaseline = computed(() =>
-  Object.fromEntries(
-    rows.value.map((row) => [
-      row.orgUnitId,
-      {
-        id: row.orgUnitId,
-        quota: row.resources.gpu?.deserved ?? undefined,
-        weight: row.resources.gpu?.overQuotaWeight ?? undefined,
-        rank: row.rank,
-      },
-    ]),
-  ),
-);
+const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
 const description = computed(() =>
   props.isOnlyNodePool
     ? "Set how GPU capacity is split between departments"
@@ -226,7 +172,6 @@ const savedDraft = computed<SchedulingDraft>(() =>
 // Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
 // access the pool object is reused, so the pool alone doesn't show that a load happened.
 const currentRow = ref<DepartmentNodePoolResources>();
-const isCurrentRowLoading = ref(false);
 const hasCurrentRowError = ref(false);
 let currentRowRequest = 0;
 watch(
@@ -237,10 +182,8 @@ watch(
     hasCurrentRowError.value = false;
     if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
       currentRow.value = undefined;
-      isCurrentRowLoading.value = false;
       return;
     }
-    isCurrentRowLoading.value = true;
     try {
       const page = await orgUnitService.getDepartmentNodePoolResources(
         [
@@ -261,8 +204,6 @@ watch(
       if (request !== currentRowRequest) return;
       currentRow.value = undefined;
       hasCurrentRowError.value = true;
-    } finally {
-      if (request === currentRowRequest) isCurrentRowLoading.value = false;
     }
   },
   { immediate: true },
@@ -276,18 +217,20 @@ const rows = computed(() =>
     : baselineRows.value,
 );
 
-const { draft, saving, isDirty, applyEdit, validationError, message, save, discard } = useOrgUnitSchedulingEdits({
-  entity: EOrgUnitSchedulingEntity.Department,
-  pool,
-  savedDraft,
-  rows,
-  readOnly: () => props.readOnly,
-  canEdit: (id) => canEditDepartment(id) !== false,
-  refresh,
-  batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
-  validateBeforeSave: validateProjectQuotas,
-  onSaved: () => emit("saved"),
-});
+const { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Department,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    validateBeforeSave: validateProjectQuotas,
+    onSaved: () => emit("saved"),
+    order: props,
+  });
 
 const stepRef = ref<HTMLElement>();
 watch(
@@ -343,47 +286,7 @@ async function validateProjectQuotas(edits: SchedulingDraft): Promise<void> {
   }
 }
 
-async function saveFromCard(): Promise<void> {
-  try {
-    if (isDirty.value) await save();
-    if (props.isOrderDirty) await props.saveOrder?.();
-  } catch {
-    // The step or the form already says why the save failed.
-  }
-}
-
 defineExpose({ save, discard, isDirty, savesInFooter });
 </script>
 
-<style scoped lang="scss">
-.gpu-allocation-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-
-  // The node pool flow keeps space under the table for its own footer; here the Save row follows directly.
-  :deep(.department-table-content) {
-    padding-bottom: 0;
-  }
-}
-
-.capacity-description {
-  padding: 0 17px;
-}
-
-.gpu-allocation-actions {
-  gap: var(--space-m);
-  height: 60px;
-  margin-top: calc(-1 * var(--space-m));
-  padding: 0 var(--space-m);
-}
-
-.gpu-allocation-message {
-  margin: 0;
-  padding: 0 var(--space-m) var(--space-m);
-}
-
-.gpu-allocation-actions .gpu-allocation-message {
-  padding: 0;
-}
-</style>
+<style scoped lang="scss" src="../../../common/gpu-allocation-step.scss"></style>
