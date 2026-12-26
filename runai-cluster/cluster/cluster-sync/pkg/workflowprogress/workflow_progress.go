@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
 	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/thirdpartyapi/argo/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -64,6 +65,9 @@ const (
 	progressOmitted   = "Omitted"
 	// progressPreempted replaces Failed for an entry whose pod the scheduler evicted.
 	progressPreempted = "Preempted"
+	// progressStopped replaces Failed for an entry that ended when its workflow was canceled, as the workflow is
+	// Stopped.
+	progressStopped = "Stopped"
 )
 
 // An exit action is the action that is determined for a task when it exits, by its exit code. The wrapper reports it,
@@ -114,6 +118,10 @@ const (
 	msgPodDeleted      = "The pod was deleted before it ended."
 )
 
+// msgCanceled replaces the message of an entry that ended when its workflow was canceled, which is Argo's, or the
+// wrapper's rescheduling of a command that the cancel stopped.
+const msgCanceled = "Stopped when the workflow was canceled."
+
 // argoMainContainerPrefix starts Argo's message when the task's own container fails, while the failures of Argo's
 // containers, such as wait, start with their names.
 const argoMainContainerPrefix = "main: "
@@ -137,6 +145,7 @@ func Compute(wf *workflow.Workflow, pods []corev1.Pod) ([]ProgressEntry, error) 
 		podUIDs:      make(map[string]types.UID, len(pods)),
 		podsEndedAt:  make(map[string]metav1.Time, len(pods)),
 		evictions:    workflowEvictions(wf),
+		canceled:     canceledNodes(wf, nodes),
 	}
 	for id, node := range nodes {
 		b.nodeIdByName[node.Name] = id
@@ -224,6 +233,55 @@ func workflowEvictions(wf *workflow.Workflow) map[string]string {
 	return evictions
 }
 
+// canceledNodes returns the IDs of the nodes that ended when the workflow was canceled, rather than on their own. Cancel
+// terminates the Workflow: Argo stops the pods that run, whose wrapper reschedules a command that a stop signal ended,
+// fails the attempts that haven't started, without an exit code, and retries none of them. So an attempt of a task
+// ended by the cancel when it failed without its command failing, unless Argo had already retried it. An attempt of a
+// group of several tasks ended by the cancel when it failed and none of its tasks failed on its own, and so did a group
+// whose last attempt did.
+func canceledNodes(wf *workflow.Workflow, nodes workflow.Nodes) datastructs.Set[string] {
+	canceled := datastructs.NewSet[string]()
+	if wf.Spec.Shutdown == "" {
+		return canceled
+	}
+	retried := datastructs.NewSet[string]()
+	for _, node := range nodes {
+		if node.Type == workflow.NodeTypeRetry && len(node.Children) > 0 {
+			retried.Add(node.Children[:len(node.Children)-1]...)
+		}
+	}
+
+	// the attempts of groups of several tasks, which are the boundaries of their tasks, that have a task whose command
+	// failed
+	commandFailed := datastructs.NewSet[string]()
+	for id, node := range nodes {
+		if node.Type != workflow.NodeTypePod || !nodeFailed(node) || retried.Has(id) || retried.Has(node.BoundaryID) {
+			continue
+		}
+		if exit := taskExit(node); exit.action == exitActionFail && exit.exitCode != nil {
+			commandFailed.Add(node.BoundaryID)
+			continue
+		}
+		canceled.Add(id)
+	}
+	for id, node := range nodes {
+		if node.Type == workflow.NodeTypeDAG && nodeFailed(node) && !retried.Has(id) && !commandFailed.Has(id) {
+			canceled.Add(id)
+		}
+	}
+	for id, node := range nodes {
+		if node.Type == workflow.NodeTypeRetry && len(node.Children) > 0 &&
+			canceled.Has(node.Children[len(node.Children)-1]) {
+			canceled.Add(id)
+		}
+	}
+	return canceled
+}
+
+func nodeFailed(node workflow.NodeStatus) bool {
+	return node.Phase == workflow.NodeFailed || node.Phase == workflow.NodeError
+}
+
 // progressPath is the path of a progress entry, which is unique in the workflow. A group's path is its name, such as
 // "train", an attempt's path adds the attempt's number, starting at 1, to its group's path, such as "train(1)", and a
 // task's path adds the task's name to its attempt's path, such as "train(1).worker".
@@ -253,7 +311,9 @@ type progressBuilder struct {
 	podsEndedAt map[string]metav1.Time
 	// evictions are the scheduler's messages of the pods that it evicted, by the IDs of their nodes.
 	evictions map[string]string
-	entries   []ProgressEntry
+	// canceled are the IDs of the nodes that ended when the workflow was canceled.
+	canceled datastructs.Set[string]
+	entries  []ProgressEntry
 }
 
 // templateGroup returns the group of a main DAG task's template. The template of a task has the group's label, and
@@ -411,7 +471,8 @@ func parseTaskExit(value string) (taskExitReport, bool) {
 
 // add adds an entry with the status, the message and the times of its node. An entry whose pod the scheduler evicted is
 // Preempted, with the scheduler's message, once Argo ends its node as failed, also when it's a task other than the
-// leader whose command completed as the scheduler evicted it.
+// leader whose command completed as the scheduler evicted it. A failed entry that the workflow's cancel ended is
+// Stopped.
 func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	node := b.nodes[nodeId]
 	template := b.templates[node.TemplateName]
@@ -423,6 +484,9 @@ func (b *progressBuilder) add(nodeId string, entry ProgressEntry) {
 	}
 	if eviction, evicted := b.evictions[nodeId]; evicted && (node.Phase == workflow.NodeFailed || node.Phase == workflow.NodeError) {
 		entry.Status, entry.Message = progressPreempted, eviction
+	}
+	if entry.Status == progressFailed && b.canceled.Has(nodeId) {
+		entry.Status, entry.Message = progressStopped, msgCanceled
 	}
 	entry.StartedAt = timeOrNil(node.StartedAt)
 	entry.FinishedAt = timeOrNil(node.FinishedAt)

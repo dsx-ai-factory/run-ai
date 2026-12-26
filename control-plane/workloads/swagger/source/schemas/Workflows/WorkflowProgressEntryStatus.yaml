@@ -5,7 +5,8 @@ description: >
   successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on
   failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the
   message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition
-  argument), such an entry is Failed.
+  argument), such an entry is Failed. Stopped - the entry ended when the workflow was canceled, rather than failing on
+  its own.
 enum:
   - NotStarted
   - Pending
@@ -14,4 +15,5 @@ enum:
   - Failed
   - Omitted
   - Preempted
+  - Stopped
 example: Running
