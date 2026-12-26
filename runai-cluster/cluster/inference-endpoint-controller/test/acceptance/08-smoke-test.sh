@@ -5,8 +5,8 @@
 #   ./08-smoke-test.sh          checks 1-7
 set -uo pipefail
 
+source "$(dirname "$0")/gateway-impl.sh"   # GATEWAY_IMPL, GW
 NS="${NS:-model-serving}"
-GW="${GW:-inference-agw}"
 HOST="${HOST:-llama3.test}"
 LOCAL_PORT="${LOCAL_PORT:-8080}"
 PASS=0; FAIL=0
@@ -43,16 +43,16 @@ step 2 "HTTPRoute backend is an InferencePool, not a Service"
 kind=$(kubectl get httproute llama3-route -n "$NS" -o jsonpath='{.spec.rules[0].backendRefs[0].kind}')
 [ "$kind" = "InferencePool" ] && ok "backendRef kind=InferencePool" || bad "backendRef kind=$kind"
 
-step 3 "HTTPRoute accepted by agentgateway, refs resolved"
+step 3 "HTTPRoute accepted by ${GATEWAY_IMPL}, refs resolved"
 conds=$(kubectl get httproute llama3-route -n "$NS" -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {end}')
 echo "  $conds"
 echo "$conds" | grep -q 'Accepted=True'     && ok "Accepted=True"     || bad "Accepted not True"
 echo "$conds" | grep -q 'ResolvedRefs=True' && ok "ResolvedRefs=True" || bad "ResolvedRefs not True"
 
-step 3b "EPP runs with TLS (secure-serving true), the page's agentgateway requirement"
+step 3b "EPP runs with TLS (secure-serving true), which ${GATEWAY_IMPL} dials"
 flag=$(kubectl logs -n "$NS" deploy/llama3-epp 2>/dev/null | grep -o '"secure-serving":[a-z]*' | head -1)
 echo "  ${flag:-<flag line not found>}"
-[ "$flag" = '"secure-serving":true' ] && ok "secure-serving true in EPP flags" || echo "  (could not confirm from logs; not fatal, agentgateway will tell us in check 6)"
+[ "$flag" = '"secure-serving":true' ] && ok "secure-serving true in EPP flags" || echo "  (could not confirm from logs; not fatal, ${GATEWAY_IMPL} will tell us in check 6)"
 
 step 4 "EPP sees the pool's pods (metrics, bearer token required)"
 if forward svc/llama3-epp 9090:9090; then
@@ -74,7 +74,7 @@ else
   bad "port-forward to pod/$POD failed; is local port 8000 in use?"
 fi
 
-step 6 "End to end: client → agentgateway → HTTPRoute → InferencePool → EPP → sim"
+step 6 "End to end: client → ${GATEWAY_IMPL} → HTTPRoute → InferencePool → EPP → sim"
 SVC=$(gateway_svc); echo "  gateway service: ${SVC:-<not found>}"
 gw_forward=0
 if [ -z "$SVC" ]; then

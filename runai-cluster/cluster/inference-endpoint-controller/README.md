@@ -129,6 +129,46 @@ run them only against a prepared test cluster. `hack/e2e.sh` requires Python 3 w
 PyYAML (`python3 -m pip install PyYAML`) to compare embedded YAML by value.
 Product E2E scenarios belong in the separate `runai-e2e-internal` repository.
 
+### Acceptance test
+
+The acceptance test runs by hand on a disposable Kind cluster. `GATEWAY_IMPL` selects the
+Gateway controller for every script under `test/acceptance/`; set the same value for all of them.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GATEWAY_IMPL` | `agentgateway` | `agentgateway`, or `kgateway` (Envoy data plane, GatewayClass `kgateway`) |
+| `AGW_VERSION` | `v1.5.0` | agentgateway chart version |
+| `KGW_VERSION` | `v2.1.3` | kgateway chart version |
+| `GATEWAY_API_VERSION` | `v1.6.0`; `v1.4.0` with kgateway | Gateway API standard CRDs |
+| `GW` | `inference-agw`; `inference-kgw` with kgateway | Gateway name |
+
+```bash
+export GATEWAY_IMPL=kgateway    # leave unset for agentgateway
+./test/acceptance/00-prereqs.sh
+./test/acceptance/apply.sh test/acceptance/01-namespace-gateway.yaml test/acceptance/02-sim-deployment.yaml
+make docker-build IMG=<image> && kind load docker-image <image> --name <cluster>
+make install && make deploy IMG=<image>
+./test/acceptance/apply.sh config/samples/inference_v1alpha1_inferenceendpoint.yaml
+kubectl apply -f test/acceptance/03-epp-metrics-rbac.yaml
+./test/acceptance/08-smoke-test.sh
+```
+
+`apply.sh` is `kubectl apply` with the Gateway name and class of `GATEWAY_IMPL` swapped in; with
+`agentgateway` it applies the files unchanged. `03-epp-metrics-rbac.yaml` holds the cluster-scoped
+RBAC that check 4 of the smoke test needs. `hack/e2e.sh` compares against golden files that name
+`inference-agw`, so run it with `agentgateway` only.
+
+kgateway is pinned to v2.1.3, the last release that routes to an InferencePool with the
+`kgateway` class: v2.2.0 removed that support and the `inferenceExtension` chart value, and
+later releases serve InferencePools only through the `agentgateway` class. Two things follow
+from the old release:
+
+- It needs the Gateway API v1.4.0 CRDs. With v1.6.0 its controller never becomes ready, because
+  it lists TCPRoute and TLSRoute at `v1alpha2`, which v1.6.0 no longer serves.
+- The arm64 image of its proxy carries an x86-64 Envoy. On arm64 nodes `00-prereqs.sh` gives the
+  `kgateway` GatewayClass a `GatewayParameters` with a writable root filesystem, which the
+  emulated Envoy needs; on amd64 nodes it changes nothing.
+
 ## Current limits
 
 EPP configuration changes replace its single Pod using `Recreate`; this does not

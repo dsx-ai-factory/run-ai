@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Track A step 3 · cluster-scoped RBAC for check 4 of the smoke test. The controller writes only
+# namespaced objects, so on a fresh cluster nothing else creates these. Same objects as the
+# cluster-scoped part of test/testdata/golden/04-epp.yaml.
+#
+# The EPP metrics endpoint (:9090/metrics) requires a bearer token authorised for GET /metrics.
+# This ClusterRole + binding lets `kubectl create token llama3-epp` produce such a token.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: llama3-epp-metrics-reader
+rules:
+- nonResourceURLs: ["/metrics"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: llama3-epp-metrics-reader
+subjects:
+- kind: ServiceAccount
+  name: llama3-epp
+  namespace: model-serving
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: llama3-epp-metrics-reader
+---
+# The EPP itself must be able to validate bearer tokens (TokenReview) and authorise them
+# (SubjectAccessReview), otherwise every /metrics call returns 500 "Authentication failed".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: llama3-epp-auth-delegator
+subjects:
+- kind: ServiceAccount
+  name: llama3-epp
+  namespace: model-serving
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
