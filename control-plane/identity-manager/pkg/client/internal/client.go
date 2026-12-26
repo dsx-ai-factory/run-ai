@@ -47,11 +47,10 @@ func (client *IdmClient) GetInstallerServiceAccount(ctx context.Context) (*opena
 func (client *IdmClient) MintInstallerBootstrapToken(ctx context.Context, tenantId string, clusterId string) (string, error) {
 	jwt, _ := ctx.Value(middlewares.ContextJwtToken).(string)
 	ctx = context.WithValue(ctx, openapi.ContextAccessToken, jwt)
-	req := client.ApiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx)
+	req := client.ApiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(ctx, clusterId)
 	if tenantId != "" {
 		req = req.TenantId(tenantId)
 	}
-	req = req.ClusterId(clusterId)
 	resp, _, err := client.ApiClient.ServiceAccountsAPI.MintInstallerBootstrapTokenExecute(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to mint installer bootstrap token: %w", err)

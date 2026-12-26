@@ -11,6 +11,7 @@ import (
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	auth_mocks "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/mocks"
+	"github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/structs"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"k8s.io/utils/ptr"
 )
@@ -19,14 +20,21 @@ type MockService struct {
 	*auth_mocks.IAuthorizationClient
 }
 
+// AuthorizeMiddleware authorizes every request that carries a subject id and, like the real middleware, puts the
+// permitted scopes in the request context. System scope is granted only to management-tenant callers, so handlers
+// that gate cross-tenant access on HasSystemPermissions can be exercised end to end.
 func (m MockService) AuthorizeMiddleware(next http.Handler, _ string, _ string, _ bool, _ string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		authHeader, err := runaictx.ParseSubjectId(r.Context())
 		if err != nil || authHeader == "" {
 			http.Error(w, "{ \"message\" : \"forbidden\"", http.StatusForbidden)
-		} else {
-			next.ServeHTTP(w, r.WithContext(r.Context()))
+			return
 		}
+		scopes := &authorization_api.PermittedScopes{
+			System: ptr.To(runaictx.IsManagementTenant(r.Context())),
+		}
+		ctx := context.WithValue(r.Context(), structs.PermittedScopesKey, scopes)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 }
 

@@ -115,7 +115,7 @@ Class | Method | HTTP request | Description
 *ServiceAccountsAPI* | [**GetInstallerServiceAccount**](docs/ServiceAccountsAPI.md#getinstallerserviceaccount) | **Get** /api/v1/service-accounts/installer | Get the installer service account.
 *ServiceAccountsAPI* | [**GetServiceAccountById**](docs/ServiceAccountsAPI.md#getserviceaccountbyid) | **Get** /api/v1/service-accounts/{serviceAccountId} | Get service account by id.
 *ServiceAccountsAPI* | [**GetServiceAccounts**](docs/ServiceAccountsAPI.md#getserviceaccounts) | **Get** /api/v1/service-accounts | Get a list of service accounts.
-*ServiceAccountsAPI* | [**MintInstallerBootstrapToken**](docs/ServiceAccountsAPI.md#mintinstallerbootstraptoken) | **Post** /internal/installer-bootstrap | Mint a short-lived bootstrap JWT for the installer service account.
+*ServiceAccountsAPI* | [**MintInstallerBootstrapToken**](docs/ServiceAccountsAPI.md#mintinstallerbootstraptoken) | **Post** /internal/clusters/{clusterId}/installer-bootstrap | Mint a short-lived bootstrap JWT for the installer service account.
 *ServiceAccountsAPI* | [**RegenerateServiceAccountSecret**](docs/ServiceAccountsAPI.md#regenerateserviceaccountsecret) | **Post** /api/v1/service-accounts/{serviceAccountId}/secret | Regenerate a service account secret.
 *ServiceAccountsAPI* | [**UpdateServiceAccountById**](docs/ServiceAccountsAPI.md#updateserviceaccountbyid) | **Patch** /api/v1/service-accounts/{serviceAccountId} | Update service account details by id.
 *SettingsAPI* | [**GetSecuritySettingByKey**](docs/SettingsAPI.md#getsecuritysettingbykey) | **Get** /api/v1/security/settings/{key} | Get security setting by key

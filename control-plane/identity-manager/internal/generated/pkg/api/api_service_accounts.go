@@ -195,9 +195,18 @@ func (c *ServiceAccountsAPIController) Routes() Routes {
 		},
 		"MintInstallerBootstrapToken": Route{
 			strings.ToUpper("Post"),
-			"/internal/installer-bootstrap",
+			"/internal/clusters/{clusterId}/installer-bootstrap",
 			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
 			BuildHandlerChain(
+				func(next http.HandlerFunc) http.HandlerFunc {
+					return c.authorizationClient.AuthorizeMiddleware(
+						next,
+						"cluster",
+						"create",
+						true,
+						"clusterId",
+					)
+				},
 				func(next http.HandlerFunc) http.HandlerFunc {
 					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
 					return c.MintInstallerBootstrapToken
@@ -606,13 +615,9 @@ func (c *ServiceAccountsAPIController) MintInstallerBootstrapToken(w http.Respon
 		c.errorHandler(w, r, &ParsingError{Err: err}, nil, nil)
 		return
 	}
-	var clusterIdParam string
-	if query.Has("clusterId") {
-		param := query.Get("clusterId")
-
-		clusterIdParam = param
-	} else {
-		c.errorHandler(w, r, &RequiredError{Field: "clusterId"}, nil, nil)
+	clusterIdParam := chi.URLParam(r, "clusterId")
+	if clusterIdParam == "" {
+		c.errorHandler(w, r, &RequiredError{"clusterId"}, nil, nil)
 		return
 	}
 	var tenantIdParam string

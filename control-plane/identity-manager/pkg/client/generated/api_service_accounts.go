@@ -126,11 +126,15 @@ type ServiceAccountsAPI interface {
 	self-healed by creating it) internally, so callers only need to say
 	which cluster the token is for.
 
+	Authorized as cluster:create on the given cluster, the same permission
+	cluster-service enforces on the install-info call that triggers this.
+
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param clusterId The Universally Unique Identifier (UUID) of the cluster.
 		@return ApiMintInstallerBootstrapTokenRequest
 	*/
-	MintInstallerBootstrapToken(ctx context.Context) ApiMintInstallerBootstrapTokenRequest
+	MintInstallerBootstrapToken(ctx context.Context, clusterId string) ApiMintInstallerBootstrapTokenRequest
 
 	// MintInstallerBootstrapTokenExecute executes the request
 	//  @return InstallerBootstrapResponse
@@ -1180,14 +1184,8 @@ func (a *ServiceAccountsAPIService) GetServiceAccountsExecute(r ApiGetServiceAcc
 type ApiMintInstallerBootstrapTokenRequest struct {
 	ctx        context.Context
 	ApiService ServiceAccountsAPI
-	clusterId  *string
+	clusterId  string
 	tenantId   *string
-}
-
-// The id of the cluster
-func (r ApiMintInstallerBootstrapTokenRequest) ClusterId(clusterId string) ApiMintInstallerBootstrapTokenRequest {
-	r.clusterId = &clusterId
-	return r
 }
 
 // If exists will return the relevant resource for the tenant ID
@@ -1215,13 +1213,18 @@ The per-cluster installer client is resolved (and, if needed,
 self-healed by creating it) internally, so callers only need to say
 which cluster the token is for.
 
+Authorized as cluster:create on the given cluster, the same permission
+cluster-service enforces on the install-info call that triggers this.
+
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param clusterId The Universally Unique Identifier (UUID) of the cluster.
 	@return ApiMintInstallerBootstrapTokenRequest
 */
-func (a *ServiceAccountsAPIService) MintInstallerBootstrapToken(ctx context.Context) ApiMintInstallerBootstrapTokenRequest {
+func (a *ServiceAccountsAPIService) MintInstallerBootstrapToken(ctx context.Context, clusterId string) ApiMintInstallerBootstrapTokenRequest {
 	return ApiMintInstallerBootstrapTokenRequest{
 		ApiService: a,
 		ctx:        ctx,
+		clusterId:  clusterId,
 	}
 }
 
@@ -1242,13 +1245,14 @@ func (a *ServiceAccountsAPIService) MintInstallerBootstrapTokenExecute(r ApiMint
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/internal/installer-bootstrap"
+	localVarPath := localBasePath + "/internal/clusters/{clusterId}/installer-bootstrap"
+	localVarPath = strings.Replace(localVarPath, "{"+"clusterId"+"}", url.PathEscape(parameterValueToString(r.clusterId, "clusterId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.clusterId == nil {
-		return localVarReturnValue, nil, reportError("clusterId is required and must be specified")
+	if strlen(r.clusterId) < 1 {
+		return localVarReturnValue, nil, reportError("clusterId must have at least 1 elements")
 	}
 
 	if r.tenantId != nil {
@@ -1257,7 +1261,6 @@ func (a *ServiceAccountsAPIService) MintInstallerBootstrapTokenExecute(r ApiMint
 		var defaultValue string = ""
 		r.tenantId = &defaultValue
 	}
-	parameterAddToHeaderOrQuery(localVarQueryParams, "clusterId", r.clusterId, "form", "")
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}
 
@@ -1296,6 +1299,28 @@ func (a *ServiceAccountsAPIService) MintInstallerBootstrapTokenExecute(r ApiMint
 		newErr := &GenericOpenAPIError{
 			body:  localVarBody,
 			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v Error
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 500 {
 			var v Error

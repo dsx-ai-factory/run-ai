@@ -1322,7 +1322,7 @@ paths:
           $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
-  /internal/installer-bootstrap:
+  /internal/clusters/{clusterId}/installer-bootstrap:
     x-internal: true
     post:
       summary: Mint a short-lived bootstrap JWT for the installer service account.
@@ -1338,15 +1338,21 @@ paths:
         The per-cluster installer client is resolved (and, if needed,
         self-healed by creating it) internally, so callers only need to say
         which cluster the token is for.
+
+        Authorized as cluster:create on the given cluster, the same permission
+        cluster-service enforces on the install-info call that triggers this.
       x-service: identity-manager
       x-test-coverage: not-applicable
       operationId: mint_installer_bootstrap_token
-      x-no-authorization: true
+      x-authorize:
+        resource-type: cluster
+        action: create
+        resource-id: clusterId
       tags:
         - Service Accounts
       parameters:
+        - $ref: '#/components/parameters/ClusterId'
         - $ref: '#/components/parameters/TenantId'
-        - $ref: '#/components/parameters/ClusterIdRequired'
       responses:
         '200':
           description: Bootstrap token minted successfully.
@@ -1354,6 +1360,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InstallerBootstrapResponse'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
         '500':
           $ref: '#/components/responses/500InternalServerError'
         '503':
@@ -2643,15 +2653,16 @@ components:
       required: true
       schema:
         type: string
-    ClusterIdRequired:
+    ClusterId:
       name: clusterId
-      in: query
-      description: The id of the cluster
+      in: path
       required: true
+      description: The Universally Unique Identifier (UUID) of the cluster.
       schema:
         type: string
         format: uuid
-        example: d73a738f-fab3-430a-8fa3-5241493d7128
+        minLength: 1
+        example: 9f55255e-11ed-47c7-acef-fc4054768dbc
     serviceAccountId:
       name: serviceAccountId
       in: path

@@ -10,7 +10,7 @@ Method | HTTP request | Description
 [**GetInstallerServiceAccount**](ServiceAccountsAPI.md#GetInstallerServiceAccount) | **Get** /api/v1/service-accounts/installer | Get the installer service account.
 [**GetServiceAccountById**](ServiceAccountsAPI.md#GetServiceAccountById) | **Get** /api/v1/service-accounts/{serviceAccountId} | Get service account by id.
 [**GetServiceAccounts**](ServiceAccountsAPI.md#GetServiceAccounts) | **Get** /api/v1/service-accounts | Get a list of service accounts.
-[**MintInstallerBootstrapToken**](ServiceAccountsAPI.md#MintInstallerBootstrapToken) | **Post** /internal/installer-bootstrap | Mint a short-lived bootstrap JWT for the installer service account.
+[**MintInstallerBootstrapToken**](ServiceAccountsAPI.md#MintInstallerBootstrapToken) | **Post** /internal/clusters/{clusterId}/installer-bootstrap | Mint a short-lived bootstrap JWT for the installer service account.
 [**RegenerateServiceAccountSecret**](ServiceAccountsAPI.md#RegenerateServiceAccountSecret) | **Post** /api/v1/service-accounts/{serviceAccountId}/secret | Regenerate a service account secret.
 [**UpdateServiceAccountById**](ServiceAccountsAPI.md#UpdateServiceAccountById) | **Patch** /api/v1/service-accounts/{serviceAccountId} | Update service account details by id.
 
@@ -415,7 +415,7 @@ Other parameters are passed through a pointer to a apiGetServiceAccountsRequest 
 
 ## MintInstallerBootstrapToken
 
-> InstallerBootstrapResponse MintInstallerBootstrapToken(ctx).ClusterId(clusterId).TenantId(tenantId).Execute()
+> InstallerBootstrapResponse MintInstallerBootstrapToken(ctx, clusterId).TenantId(tenantId).Execute()
 
 Mint a short-lived bootstrap JWT for the installer service account.
 
@@ -434,12 +434,12 @@ import (
 )
 
 func main() {
-	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | The id of the cluster
+	clusterId := "9f55255e-11ed-47c7-acef-fc4054768dbc" // string | The Universally Unique Identifier (UUID) of the cluster.
 	tenantId := "1008" // string | If exists will return the relevant resource for the tenant ID (optional) (default to "")
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	resp, r, err := apiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(context.Background()).ClusterId(clusterId).TenantId(tenantId).Execute()
+	resp, r, err := apiClient.ServiceAccountsAPI.MintInstallerBootstrapToken(context.Background(), clusterId).TenantId(tenantId).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `ServiceAccountsAPI.MintInstallerBootstrapToken``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -452,6 +452,10 @@ func main() {
 ### Path Parameters
 
 
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+**ctx** | **context.Context** | context for authentication, logging, cancellation, deadlines, tracing, etc.
+**clusterId** | **string** | The Universally Unique Identifier (UUID) of the cluster. | 
 
 ### Other Parameters
 
@@ -460,7 +464,7 @@ Other parameters are passed through a pointer to a apiMintInstallerBootstrapToke
 
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
- **clusterId** | **string** | The id of the cluster | 
+
  **tenantId** | **string** | If exists will return the relevant resource for the tenant ID | [default to &quot;&quot;]
 
 ### Return type
