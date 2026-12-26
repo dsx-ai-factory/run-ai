@@ -141,7 +141,7 @@ var _ = Describe("the status of a task's attempt", func() {
 	)
 
 	DescribeTable("shows a failed attempt that ended when its workflow was canceled as Stopped",
-		func(shutdown, nodeId string, mainExitCode int32, evictedPod bool,
+		func(shutdown, nodeId string, mainExitCode int32, evictedPod, compressedNodes bool,
 			expectedPhase v1alpha1.ExternalWorkloadPhase, expectedMessage string) {
 			// task a ran twice, since Argo retried its first attempt, a-0
 			wf := &workflow.Workflow{
@@ -151,6 +151,9 @@ var _ = Describe("the status of a task's attempt", func() {
 					"a-0": {Type: workflow.NodeTypePod},
 					"a-1": {Type: workflow.NodeTypePod},
 				}},
+			}
+			if compressedNodes {
+				wf.Status = workflow.WorkflowStatus{CompressedNodes: "H4sIAAAAAAAA"}
 			}
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{constants.ArgoNodeIdAnnotationKey: nodeId}},
@@ -175,14 +178,16 @@ var _ = Describe("the status of a task's attempt", func() {
 			Expect(observedStatus.Message).To(Equal(expectedMessage))
 		},
 		Entry("is Stopped when the wrapper rescheduled the command that the cancel stopped, and exited with 0",
-			"Terminate", "a-1", int32(0), false, v1alpha1.ExWStoppedPhase, msgTaskCanceled),
+			"Terminate", "a-1", int32(0), false, false, v1alpha1.ExWStoppedPhase, msgTaskCanceled),
 		Entry("stays Failed when its command failed on its own",
-			"Terminate", "a-1", int32(3), false, v1alpha1.ExWFailedPhase, ""),
+			"Terminate", "a-1", int32(3), false, false, v1alpha1.ExWFailedPhase, ""),
 		Entry("keeps the scheduler's message when the scheduler evicted its pod",
-			"Terminate", "a-1", int32(0), true, v1alpha1.ExWFailedPhase, preemptedMessage),
+			"Terminate", "a-1", int32(0), true, false, v1alpha1.ExWFailedPhase, preemptedMessage),
 		Entry("stays Failed when Argo retried it before the cancel",
-			"Terminate", "a-0", int32(0), false, v1alpha1.ExWFailedPhase, ""),
+			"Terminate", "a-0", int32(0), false, false, v1alpha1.ExWFailedPhase, ""),
+		Entry("stays Failed when Argo compressed the Workflow's nodes, so whether Argo retried it is unknown",
+			"Terminate", "a-0", int32(0), false, true, v1alpha1.ExWFailedPhase, ""),
 		Entry("stays Failed when its workflow wasn't canceled",
-			"", "a-1", int32(0), false, v1alpha1.ExWFailedPhase, ""),
+			"", "a-1", int32(0), false, false, v1alpha1.ExWFailedPhase, ""),
 	)
 })

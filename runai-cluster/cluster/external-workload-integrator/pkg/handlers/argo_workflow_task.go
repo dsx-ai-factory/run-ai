@@ -94,7 +94,9 @@ func setCanceledTaskStatus(wf *workflow.Workflow, pod *corev1.Pod, observedStatu
 			return
 		}
 	}
-	if runaistatus.RetriedAttempt(wf, pod.Annotations[constants.ArgoNodeIdAnnotationKey]) {
+	// the compressed nodes aren't decoded, so whether Argo retried the attempt is unknown, and it keeps its status
+	if wf.Status.CompressedNodes != "" ||
+		runaistatus.RetriedAttempt(wf, pod.Annotations[constants.ArgoNodeIdAnnotationKey]) {
 		return
 	}
 	observedStatus.Phase, observedStatus.Message = v1alpha1.ExWStoppedPhase, msgTaskCanceled
