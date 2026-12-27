@@ -9,6 +9,7 @@ import { AuthPage } from '../../../../../../../modules/ui/runaiV2/pages/AuthPage
 import {
     credentialUtils,
     flowRootState,
+    idpUtils,
     logger,
     objectGenerator,
     orgUnitUtils,
@@ -32,7 +33,7 @@ import {
     IServingPortAccessOptions,
     IServingPortOptions
 } from '../../../../../../../modules/helpers/models/inferenceBaseFlatUI.models';
-import { Inference } from '../../../../../../../modules/api/apis/workloadsApi/generated/api';
+import { Inference, UidGidSource } from '../../../../../../../modules/api/apis/workloadsApi/generated/api';
 import {
     supportedFrom,
     SupportedVersions
@@ -74,6 +75,7 @@ test.describe(
 
         let inferenceName: string;
         let inferenceWorkload: Inference;
+        let isSsoEnabled: boolean;
         const nimModelName = 'meta/llama-3.1-405b-instruct';
         const apiKey = 'someProfile';
         const profileOrHash = 'someProfile';
@@ -266,6 +268,16 @@ test.describe(
             }
         }
 
+        function expectDefaultNimIdentity(workload: Inference): void {
+            const { uidGidSource, runAsUid, runAsGid } = workload.spec.security;
+            const expectedId = isSsoEnabled ? undefined : 1000;
+            expect(uidGidSource).to.equal(
+                isSsoEnabled ? UidGidSource.FromIdpToken : UidGidSource.FromTheImage
+            );
+            expect(runAsUid, 'runAsUid').to.equal(expectedId);
+            expect(runAsGid, 'runAsGid').to.equal(expectedId);
+        }
+
         function expectNimWorkload(
             inferenceWorkload: Inference,
             inferenceName: string,
@@ -278,8 +290,7 @@ test.describe(
 
             expect(inferenceWorkload.name).to.equal(inferenceName);
             expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-            expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-            expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+            expectDefaultNimIdentity(inferenceWorkload);
             expect(inferenceWorkload.spec.compute.largeShmRequest).to.be.true;
             expect(inferenceWorkload.spec.environmentVariables).to.deep.equal(
                 redactPlaintextAccessTokenValues(environmentVariables)
@@ -337,6 +348,9 @@ test.describe(
             });
 
             logger.info(`created project ${projectName}`);
+
+            const idps = await idpUtils.getIdps(currentUser.accessToken);
+            isSsoEnabled = idps.length > 0;
 
             browserEngine = await initBrowser();
 
@@ -429,8 +443,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -478,8 +491,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -540,8 +552,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -602,8 +613,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -673,8 +683,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -759,8 +768,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -826,8 +834,7 @@ test.describe(
 
                     // NIM specific data
                     expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                    expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                    expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                    expectDefaultNimIdentity(inferenceWorkload);
                     expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                         ...baseNimEnvironmentVariables,
                         {
@@ -895,8 +902,7 @@ test.describe(
 
                     // NIM specific data
                     expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                    expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                    expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                    expectDefaultNimIdentity(inferenceWorkload);
                     expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                         ...baseNimEnvironmentVariables,
                         {
@@ -962,8 +968,7 @@ test.describe(
 
                     // NIM specific data
                     expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                    expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                    expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                    expectDefaultNimIdentity(inferenceWorkload);
                     expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                         ...baseNimEnvironmentVariables,
                         {
@@ -1017,8 +1022,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -1072,8 +1076,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -1131,8 +1134,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -1184,8 +1186,7 @@ test.describe(
 
                 // NIM specific data
                 expect(inferenceWorkload.spec.image).to.be.equal(`nvcr.io/nim/${nimModelName}`);
-                expect(inferenceWorkload.spec.security.runAsUid).to.be.undefined;
-                expect(inferenceWorkload.spec.security.runAsGid).to.be.undefined;
+                expectDefaultNimIdentity(inferenceWorkload);
                 expect(inferenceWorkload.spec.environmentVariables).to.deep.equal([
                     ...baseNimEnvironmentVariables,
                     {
@@ -1560,7 +1561,7 @@ test.describe(
                 logger.debug(`NIM inference: ${inferenceName} copied successfully!`);
             });
 
-            test('should support modifying advanced setup fields, navigating back to NIM configuration, and completing submission with the origin data', async function () {
+            test('keeps the selected model and edited GPU count in Advanced setup', async function () {
                 const port: number = 4000;
                 const servingPort: IServingPortOptions = {
                     port,
@@ -1569,7 +1570,6 @@ test.describe(
                     }
                 };
 
-                const dataSourceName = objectGenerator.generateNameByPrefix('inf-nfs-storage');
                 await inferenceFlatUIUtil.createNimFlatWorkload({
                     clusterName: flowRootState.cluster.name,
                     projectName: project.name,
@@ -1606,13 +1606,8 @@ test.describe(
 
                 await nimElementValidationUtils.expectEnvironmentVariables(environmentVariables);
 
-                // change the environment and compute data
-                await inferenceFlatUIUtil.fillEnvironmentData({ assetName: 'gpt2' });
-                await inferenceFlatUIUtil.fillComputeData({ assetName: 'two-gpus' });
-                await inferenceFlatUIUtil.fillDataSourceData({ nfs: dataSourceName });
-
-                // go back to the nim page
-                await inference.locator('[aid="model-section"] [aid="back-btn"]').click();
+                await inferenceFlatUIUtil.fillComputeData({ gpu: { devicesInput: '2' } });
+                expect(await inference.locator('[aid="model-section"] [aid="back-btn"]').count()).to.equal(0);
 
                 // submit the inference
                 await inference.clickOnCreateInferenceBtn();
@@ -1623,7 +1618,7 @@ test.describe(
                 );
 
                 expectNimWorkload(inferenceWorkload, inferenceName, servingPort, environmentVariables, false);
-                logger.debug(`NIM inference: ${inferenceName} copied successfully!`);
+                expect(inferenceWorkload.spec.compute.gpuDevicesRequest).to.equal(2);
             });
 
             test('should check that the nim label is added to the workload', async function () {

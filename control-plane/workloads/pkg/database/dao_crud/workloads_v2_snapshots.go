@@ -12,9 +12,13 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	"github.com/google/uuid"
 
 	authorization "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -82,17 +86,38 @@ func DbUpsertWorkflowSnapshot(ctx context.Context, snapshot *models_crud.Workflo
 func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType string, workloadId string,
 	permittedScopes *authorization.PermittedScopes,
 ) (*models_crud.WorkloadV2Snapshot, *api.Error) {
-	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s %s", workloadType, workloadId), nil)
-	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s %s not found", workloadType, workloadId), nil)
+	return dbGetSnapshot[models_crud.WorkloadV2Snapshot](ctx, models_crud.SnapshotKindSupersetSpec, tenantId, workloadType, workloadId,
+		permittedScopes)
+}
 
-	var snapshot models_crud.WorkloadV2Snapshot
+// DbGetWorkflowSnapshot doesn't filter by workload type, because only workflows have workflow spec snapshots.
+func DbGetWorkflowSnapshot(ctx context.Context, tenantId uint, workloadId string, permittedScopes *authorization.PermittedScopes,
+) (*models_crud.WorkflowSnapshot, *api.Error) {
+	return dbGetSnapshot[models_crud.WorkflowSnapshot](ctx, models_crud.SnapshotKindWorkflowSpec, tenantId, "", workloadId,
+		permittedScopes)
+}
+
+// dbGetSnapshot filters by the workload type only when one is given.
+func dbGetSnapshot[T models_crud.WorkloadV2Snapshot | models_crud.WorkflowSnapshot](ctx context.Context, snapshotKind string,
+	tenantId uint, workloadType string, workloadId string, permittedScopes *authorization.PermittedScopes,
+) (*T, *api.Error) {
+	description := workloadId
+	if workloadType != "" {
+		description = workloadType + " " + workloadId
+	}
+	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to get V2 workload snapshot %s", description), nil)
+	notFoundErr := api.NewError(http.StatusNotFound, fmt.Sprintf("V2 workload snapshot %s not found", description), nil)
+
+	var snapshot T
 
 	result := runaidb.DB().WithContext(ctx).
 		Model(snapshot).
-		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", models_crud.SnapshotKindSupersetSpec).
+		Where(models_crud.WorkloadV2SnapshotsColumnSnapshotKind+" = ?", snapshotKind).
 		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnTenantId), tenantId).
-		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId).
-		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
+		Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnId), workloadId)
+	if workloadType != "" {
+		result.Where(fmt.Sprintf("%s = ?", models_crud.WorkloadV2SnapshotsColumnType), workloadType)
+	}
 
 	addPermittedScopesQueries(result, tenantId, permittedScopes)
 
@@ -101,7 +126,7 @@ func DbGetWorkloadV2Snapshot(ctx context.Context, tenantId uint, workloadType st
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, notFoundErr.WithDetails(err)
 		}
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get V2 workload snapshot %s with id %s, err: %v", workloadType, workloadId, err)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to get V2 workload snapshot %s, err: %v", description, err)
 		return nil, dbErr.WithDetails(err)
 	}
 
@@ -161,4 +186,36 @@ func DeleteWorkloadV2SnapshotsOfTenantId(ctx context.Context, tenantId string) e
 		return fmt.Errorf("failed to delete V2 workload snapshots in tenant %s: %w", tenantId, err)
 	}
 	return nil
+}
+
+// DbIsNativeWorkflow distinguishes dedicated API submissions from YAML and manifest snapshots.
+func DbIsNativeWorkflow(ctx context.Context, workload *models.WorkloadView) (bool, *api.Error) {
+	ids, err := DbNativeWorkflowIDs(ctx, workload.TenantID, []models.WorkloadView{*workload})
+	return ids.Has(workload.ID), err
+}
+
+// DbNativeWorkflowIDs resolves native provenance for a workload page in one tenant-scoped query.
+func DbNativeWorkflowIDs(ctx context.Context, tenantID uint, workloads []models.WorkloadView) (datastructs.Set[uuid.UUID], *api.Error) {
+	result := datastructs.NewSet[uuid.UUID]()
+	var candidates []uuid.UUID
+	for _, workload := range workloads {
+		if workload.TenantID == tenantID && workload.SourceApi != nil && *workload.SourceApi == api.SOURCEAPI_WORKLOADS_V2 &&
+			workload.Type == commonconstants.ArgoWorkflowKind && workload.K8sObjectGroup != nil && *workload.K8sObjectGroup == commonconstants.ArgoWorkflowGroup {
+			candidates = append(candidates, workload.ID)
+		}
+	}
+	if len(candidates) == 0 {
+		return result, nil
+	}
+	var ids []uuid.UUID
+	err := runaidb.DB().WithContext(ctx).Table(models_crud.WorkloadV2SnapshotsTableName).
+		Where(fmt.Sprintf("%s = ? AND %s IN ? AND %s = ?",
+			models_crud.WorkloadV2SnapshotsColumnTenantId, models_crud.WorkloadV2SnapshotsColumnId, models_crud.WorkloadV2SnapshotsColumnSnapshotKind),
+			tenantID, candidates, models_crud.SnapshotKindWorkflowSpec).
+		Pluck(models_crud.WorkloadV2SnapshotsColumnId, &ids)
+	if err != nil {
+		return nil, api.NewError(http.StatusServiceUnavailable, "failed to determine workflow submission origin", err)
+	}
+	result.Add(ids...)
+	return result, nil
 }

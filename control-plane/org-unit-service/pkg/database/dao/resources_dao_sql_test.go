@@ -209,6 +209,31 @@ var _ = Describe("Resources DAO SQL", func() {
 			err := NodepoolResetResources(context.Background(), testTenantID, testClusterID().String(), testNodePoolID, api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)
 			Expect(err).NotTo(HaveOccurred())
 		})
+		It("sets every weight from its quota for projects and departments", func() {
+			weight := func(deserved string) string {
+				return "CASE WHEN " + deserved + " IS NULL THEN NULL WHEN " + deserved + " < 0 THEN 2.000000 WHEN " +
+					deserved + " = 0 THEN 0.010000 ELSE " + deserved + " END"
+			}
+			memoryMb := "(CASE WHEN memory_units = 'GB' THEN TRUNC(memory_deserved) * 1000 WHEN memory_units = 'MB' THEN memory_deserved " +
+				"ELSE ROUND((memory_deserved * 1.048576)::numeric, 3)::double precision END)"
+			set := "gpu_over_quota_weight = " + weight("gpu_deserved") + ", cpu_over_quota_weight = " + weight("cpu_deserved") +
+				", memory_over_quota_weight = " + weight(memoryMb) + ", updated_at=now()"
+			condition := "(gpu_over_quota_weight IS DISTINCT FROM " + weight("gpu_deserved") + " OR cpu_over_quota_weight IS DISTINCT FROM " +
+				weight("cpu_deserved") + " OR memory_over_quota_weight IS DISTINCT FROM " + weight(memoryMb) + ")"
+			query := func(table string) string {
+				return "UPDATE resources SET " + set + " FROM " + table + " WHERE " + table + ".org_unit_data_id = resources.org_unit_data_id AND (" +
+					condition + " AND resources.node_pool_id IN (?)) AND " + table + ".tenant_id = ? AND " + table + ".cluster_id = ? AND " +
+					table + ".deleted_at is NULL and resources.deleted_at is NULL;"
+			}
+			mocker := setupSQLMock()
+			mocker.ExpectTransaction().Begin()
+			mocker.ExpectExec(query("project")).Returns(1)
+			mocker.ExpectExec(query("department")).Returns(1)
+			mocker.ExpectTransaction().Commit()
+
+			err := NodepoolResetResources(context.Background(), testTenantID, testClusterID().String(), testNodePoolID, api.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA)
+			Expect(err).NotTo(HaveOccurred())
+		})
 		It("returns error", func() {
 			mocker := setupSQLMock()
 			sqlProjects := `UPDATE resources SET cpu_deserved = NULL, cpu_limit = NULL, cpu_over_quota_weight = NULL, memory_deserved = NULL, memory_limit = NULL, memory_over_quota_weight = NULL, updated_at=now() FROM project WHERE project.org_unit_data_id = resources.org_unit_data_id AND ((cpu_deserved IS NOT NULL OR cpu_limit IS NOT NULL OR cpu_over_quota_weight IS NOT NULL OR memory_deserved IS NOT NULL OR memory_limit IS NOT NULL OR memory_over_quota_weight IS NOT NULL) AND resources.node_pool_id IN (?)) AND project.tenant_id = ? AND project.cluster_id = ? AND project.deleted_at is NULL and resources.deleted_at is NULL;`

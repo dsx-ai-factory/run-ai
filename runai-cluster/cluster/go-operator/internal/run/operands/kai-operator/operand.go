@@ -36,6 +36,7 @@ var (
 // RBAC permissions the operand requires for resource management
 //+kubebuilder:rbac:groups=kai.scheduler,resources=configs,verbs=get;create;update;watch;patch;delete;list
 //+kubebuilder:rbac:groups=kai.scheduler,resources=configs/status,verbs=get
+//+kubebuilder:rbac:groups=nvidia.com,resources=gpuclusters,verbs=get;list
 //+kubebuilder:rbac:groups=monitoring.coreos.com,resources=prometheusrules,verbs=get;create;update;watch;patch;delete;list
 
 type operand struct{}

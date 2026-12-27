@@ -6,8 +6,7 @@
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
 import type { ICustomHeaderRadioButtonsConfig } from "@/models/table.model";
 import type { ISelectOption } from "@/models/global.model";
-import type { Units } from "@/swagger-models/org-unit-service-client";
-import { RankingMetricType, RankingOrderType } from "@/swagger-models/org-unit-service-client";
+import { RankingMetricType, RankingOrderType, Units } from "@/swagger-models/org-unit-service-client";
 import type { IFilterBy } from "@/models/filter.model";
 
 /** Overtime metric source - used when fetching metrics from org-unit-service instead of cluster-service */
@@ -225,3 +224,12 @@ export enum ECpuMemoryUnit {
   GB = "GB",
   MiB = "Mib",
 }
+
+export const CPU_MEMORY_UNIT_OPTIONS: { label: string; value: Units }[] = [
+  { label: "MB", value: Units.Mb },
+  { label: "MiB", value: Units.Mib },
+  { label: "GB", value: Units.Gb },
+];
+
+export const cpuMemoryUnitLabel = (unit: Units): string =>
+  CPU_MEMORY_UNIT_OPTIONS.find((option) => option.value === unit)?.label ?? unit;

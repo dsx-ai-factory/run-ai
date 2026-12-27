@@ -13,6 +13,10 @@
 
 package api
 
+import (
+	"errors"
+)
+
 ////////////////////////// RUNAI START (18.1) ////////////////////////////
 import runaihttp "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 
@@ -28,16 +32,22 @@ type WorkflowGroupFields struct {
 	DependsOn *[]*string `json:"dependsOn,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
+	// The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group's other tasks when one of them asks to be rescheduled. It must be a port that the group's tasks don't use. The default is 9900.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Leader *string `json:"leader,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Leader *string `json:"leader,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//GroupPort *int32 `json:"groupPort,omitempty"`
+	GroupPort *int32 `json:"groupPort,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+	// The name of the group's lead task. When the leader ends, the group ends with the leader's result, and the group's other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
-	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z][-a-z0-9]{0,62}$"`
+	//Leader *string `json:"leader,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Leader *string `json:"leader,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Name *string `json:"name,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	Name *string `json:"name,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
@@ -72,8 +82,19 @@ func AssertWorkflowGroupFieldsConstraints(obj WorkflowGroupFields) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	if obj.GroupPort != nil && *obj.GroupPort < 1 {
+		return &ParsingError{Param: "GroupPort", Err: errors.New(errMsgMinValueConstraint)}
+	}
+	if obj.GroupPort != nil && *obj.GroupPort > 65535 {
+		return &ParsingError{Param: "GroupPort", Err: errors.New(errMsgMaxValueConstraint)}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Leader, "Leader", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if patternErr := runaihttp.AssertPattern(obj.Leader, "Leader", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Leader", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Leader, "Leader", 1); minLengthErr != nil {
@@ -87,7 +108,7 @@ func AssertWorkflowGroupFieldsConstraints(obj WorkflowGroupFields) error {
 
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
-	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z][-a-z0-9]{0,62}$/"); patternErr != nil {
+	if patternErr := runaihttp.AssertPattern(obj.Name, "Name", "/^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$/"); patternErr != nil {
 		return &ParsingError{Param: "Name", Err: patternErr}
 	}
 	if minLengthErr := runaihttp.AssertMinLength(obj.Name, "Name", 1); minLengthErr != nil {

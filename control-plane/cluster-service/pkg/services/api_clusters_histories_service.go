@@ -10,15 +10,18 @@ import (
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
-type ClustersHistoriesApiService struct{}
+type ClustersHistoriesApiService struct {
+	clustersHistoriesDao ClustersHistoriesDao
+}
 
-func NewClustersHistoriesApiService() *ClustersHistoriesApiService {
-	return &ClustersHistoriesApiService{}
+func NewClustersHistoriesApiService(clustersHistoriesDao ClustersHistoriesDao) *ClustersHistoriesApiService {
+	return &ClustersHistoriesApiService{
+		clustersHistoriesDao: clustersHistoriesDao,
+	}
 }
 
 func (s *ClustersHistoriesApiService) GetClustersHistories(ctx context.Context, clusterIds []string) (api.ImplResponse, error) {
@@ -26,7 +29,7 @@ func (s *ClustersHistoriesApiService) GetClustersHistories(ctx context.Context, 
 	if apiErr != nil {
 		return api.Response(http.StatusBadRequest, nil), nil
 	}
-	clusters, err := dao.GetClustersHistoriesByIds(ctx, tenantId, clusterIds)
+	clusters, err := s.clustersHistoriesDao.GetClustersHistoriesByIds(ctx, tenantId, clusterIds)
 	if err != nil {
 		return api.Response(http.StatusInternalServerError, api.NewError(http.StatusInternalServerError, "Failed to get clusters history", err)), nil
 	}

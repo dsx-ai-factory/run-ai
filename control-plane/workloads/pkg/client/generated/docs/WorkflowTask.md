@@ -14,7 +14,7 @@ Name | Type | Description | Notes
 **ImagePullPolicy** | Pointer to [**NullableImagePullPolicy**](ImagePullPolicy.md) |  | [optional] 
 **ImagePullSecrets** | Pointer to [**[]ImagePullSecret**](ImagePullSecret.md) | A list of references to Kubernetes secrets in the same namespace used for pulling container images. | [optional] 
 **Labels** | Pointer to [**[]Label**](Label.md) | Set of labels to populate into the container running the workload. | [optional] 
-**Name** | Pointer to **NullableString** | The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group&#39;s name. | [optional] 
+**Name** | Pointer to **NullableString** | The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group&#39;s name. | [optional] 
 **PlacementRef** | Pointer to **NullableString** | The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory) | [optional] 
 **Probes** | Pointer to [**NullableProbes**](Probes.md) |  | [optional] 
 **Retry** | Pointer to [**NullableTaskRetry**](TaskRetry.md) |  | [optional] 

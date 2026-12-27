@@ -7,12 +7,51 @@ package dao
 
 import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/policy-service/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
 var _ = Describe("SystemPolicy", func() {
 	Describe("InjectSystemPolicyForTesting", func() {
+		It("adds the system request timeout maximum to inference policies", func() {
+			effective := &api.InferencePolicyDefaultsAndRulesV2{}
+			InjectSystemPolicyForTesting(effective)
+
+			rule := effective.Rules.ServingConfiguration.RequestTimeoutSeconds
+			Expect(*rule.Max).To(Equal(int32(600)))
+			Expect(rule.SourceOfRule.Scope).To(Equal(api.SCOPETYPE_SYSTEM))
+		})
+
+		It("preserves an explicit request timeout rule", func() {
+			maximum := int32(1800)
+			effective := &api.InferencePolicyDefaultsAndRulesV2{
+				Rules: &api.InferencePolicyRulesV2{
+					ServingConfiguration: &api.ServingConfigurationRules{
+						RequestTimeoutSeconds: &api.IntegerRules{Max: convutils.Ref(maximum)},
+					},
+				},
+			}
+			InjectSystemPolicyForTesting(effective)
+
+			Expect(*effective.Rules.ServingConfiguration.RequestTimeoutSeconds.Max).To(Equal(maximum))
+		})
+
+		It("preserves initialization timeout rules", func() {
+			maximum := int32(43200)
+			effective := &api.InferencePolicyDefaultsAndRulesV2{
+				Rules: &api.InferencePolicyRulesV2{
+					ServingConfiguration: &api.ServingConfigurationRules{
+						InitializationTimeoutSeconds: &api.IntegerRules{Max: convutils.Ref(maximum)},
+					},
+				},
+			}
+			InjectSystemPolicyForTesting(effective)
+
+			Expect(*effective.Rules.ServingConfiguration.InitializationTimeoutSeconds.Max).To(Equal(maximum))
+			Expect(effective.Rules.ServingConfiguration.RequestTimeoutSeconds).ToNot(BeNil())
+		})
+
 		It("handles workspace", func() {
 			effective := &api.WorkspacePolicyDefaultsAndRulesV2{}
 			InjectSystemPolicyForTesting(effective)

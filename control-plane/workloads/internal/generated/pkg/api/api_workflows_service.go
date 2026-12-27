@@ -34,6 +34,35 @@ func NewWorkflowsAPIService() *WorkflowsAPIService {
 	return &WorkflowsAPIService{}
 }
 
+// UpdateWorkflowProgress - Update entries of a workflow&#39;s progress from the cluster.
+func (s *WorkflowsAPIService) UpdateWorkflowProgress(ctx context.Context, workloadId string, workflowProgressUpdateRequest WorkflowProgressUpdateRequest) (ImplResponse, error) {
+	// TODO - update UpdateWorkflowProgress with the required logic for this service method.
+	// Add api_workflows_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(204, {}) or use other options such as http.Ok ...
+	// return Response(204, nil),nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(412, Error{}) or use other options such as http.Ok ...
+	// return Response(412, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("UpdateWorkflowProgress method not implemented")
+}
+
 // CreateWorkflow - Create a workflow.
 func (s *WorkflowsAPIService) CreateWorkflow(ctx context.Context, workflowCreationRequest WorkflowCreationRequest) (ImplResponse, error) {
 	// TODO - update CreateWorkflow with the required logic for this service method.
@@ -55,6 +84,70 @@ func (s *WorkflowsAPIService) CreateWorkflow(ctx context.Context, workflowCreati
 	// return Response(503, Error{}), nil
 
 	return Response(http.StatusNotImplemented, nil), errors.New("CreateWorkflow method not implemented")
+}
+
+// BatchWorkflows - Workflow batch operations.
+func (s *WorkflowsAPIService) BatchWorkflows(ctx context.Context, workflowBatch WorkflowBatch) (ImplResponse, error) {
+	// TODO - update BatchWorkflows with the required logic for this service method.
+	// Add api_workflows_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(202, BatchResponse{}) or use other options such as http.Ok ...
+	// return Response(202, BatchResponse{}), nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(404, Error{}) or use other options such as http.Ok ...
+	// return Response(404, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(409, Error{}) or use other options such as http.Ok ...
+	// return Response(409, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("BatchWorkflows method not implemented")
+}
+
+// SetWorkflowRunState - Set the run state of a workflow.
+func (s *WorkflowsAPIService) SetWorkflowRunState(ctx context.Context, workloadId string, workflowRunStateRequest WorkflowRunStateRequest) (ImplResponse, error) {
+	// TODO - update SetWorkflowRunState with the required logic for this service method.
+	// Add api_workflows_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(202, HttpResponse{}) or use other options such as http.Ok ...
+	// return Response(202, HttpResponse{}), nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(404, Error{}) or use other options such as http.Ok ...
+	// return Response(404, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(409, Error{}) or use other options such as http.Ok ...
+	// return Response(409, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("SetWorkflowRunState method not implemented")
 }
 
 // GetWorkflow - Get workflow data.
@@ -107,4 +200,62 @@ func (s *WorkflowsAPIService) DeleteWorkflow(ctx context.Context, workloadId str
 	// return Response(503, Error{}), nil
 
 	return Response(http.StatusNotImplemented, nil), errors.New("DeleteWorkflow method not implemented")
+}
+
+// GetWorkflowProgress - Get the progress of a workflow.
+func (s *WorkflowsAPIService) GetWorkflowProgress(ctx context.Context, workloadId string, offset int32, limit int32) (ImplResponse, error) {
+	// TODO - update GetWorkflowProgress with the required logic for this service method.
+	// Add api_workflows_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(200, WorkflowProgressResponse{}) or use other options such as http.Ok ...
+	// return Response(200, WorkflowProgressResponse{}), nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(404, Error{}) or use other options such as http.Ok ...
+	// return Response(404, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("GetWorkflowProgress method not implemented")
+}
+
+// SyncWorkflowProgress - Sync the progress of workflows from the cluster.
+func (s *WorkflowsAPIService) SyncWorkflowProgress(ctx context.Context, workflowProgressSyncRequest []WorkflowProgressSyncRequest) (ImplResponse, error) {
+	// TODO - update SyncWorkflowProgress with the required logic for this service method.
+	// Add api_workflows_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
+
+	// TODO: Uncomment the next line to return response Response(204, {}) or use other options such as http.Ok ...
+	// return Response(204, nil),nil
+
+	// TODO: Uncomment the next line to return response Response(207, WorkflowProgressSyncResponse{}) or use other options such as http.Ok ...
+	// return Response(207, WorkflowProgressSyncResponse{}), nil
+
+	// TODO: Uncomment the next line to return response Response(400, Error{}) or use other options such as http.Ok ...
+	// return Response(400, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(401, Error{}) or use other options such as http.Ok ...
+	// return Response(401, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(403, Error{}) or use other options such as http.Ok ...
+	// return Response(403, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(500, Error{}) or use other options such as http.Ok ...
+	// return Response(500, Error{}), nil
+
+	// TODO: Uncomment the next line to return response Response(503, Error{}) or use other options such as http.Ok ...
+	// return Response(503, Error{}), nil
+
+	return Response(http.StatusNotImplemented, nil), errors.New("SyncWorkflowProgress method not implemented")
 }

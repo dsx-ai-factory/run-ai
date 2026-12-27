@@ -25,6 +25,7 @@ import { WorkloadNetworkStatus } from './workloadNetworkStatus';
 import { WorkloadNodeAffinity } from './workloadNodeAffinity';
 import { WorkloadRequestResources } from './workloadRequestResources';
 import { WorkloadSyncFieldsTopology } from './workloadSyncFieldsTopology';
+import { WorkloadSyncFieldsUpdateResult } from './workloadSyncFieldsUpdateResult';
 
 export class WorkloadSyncFields {
     'type': string;
@@ -50,6 +51,7 @@ export class WorkloadSyncFields {
     'phase': Phase;
     'source': Source;
     'conditions'?: Array<Condition>;
+    'updateResult'?: WorkloadSyncFieldsUpdateResult | null;
     'phaseMessage'?: string;
     'k8sPhase': string;
     'requestedPods'?: RequestedPods;
@@ -195,6 +197,11 @@ export class WorkloadSyncFields {
             "name": "conditions",
             "baseName": "conditions",
             "type": "Array<Condition>"
+        },
+        {
+            "name": "updateResult",
+            "baseName": "updateResult",
+            "type": "WorkloadSyncFieldsUpdateResult"
         },
         {
             "name": "phaseMessage",

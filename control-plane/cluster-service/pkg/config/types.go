@@ -15,8 +15,8 @@ type Service struct {
 	MaxWaitForClusterGracefulDelete        time.Duration `mapstructure:"max_wait_for_cluster_graceful_delete"`
 	ClusterCleanerRunTiming                time.Duration `mapstructure:"cluster_cleaner_run_timing"`
 	PubsubInitialized                      bool
-	// UseMocks swaps the authorization client for a permissive mock. Integration tests only.
-	UseMocks bool `mapstructure:"use_mocks"`
+	// UseMocks swaps the authorization client and the service clients for permissive mocks. Integration tests only.
+	UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (s *Service) SetDefaults() {
@@ -24,6 +24,7 @@ func (s *Service) SetDefaults() {
 	s.MaxWaitForClusterGracefulDelete = 30 * time.Minute
 	s.ClusterCleanerRunTiming = 1 * time.Hour
 	s.PubsubInitialized = false
+	s.UseMocks = false
 }
 
 // Environment holds environment-specific configuration
@@ -91,6 +92,7 @@ func (a *App) SetDefaults() {
 // Installation holds cluster installation configuration
 type Installation struct {
 	HelmRegistryUrl                 string   `mapstructure:"cluster_installation_helm_registry_url"`
+	HelmRegistryUrlPublic           string   `mapstructure:"cluster_installation_helm_registry_url_public"`
 	HelmRegistryUsername            string   `mapstructure:"cluster_installation_helm_registry_username"`
 	HelmRegistryPasswordPlaceholder string   `mapstructure:"cluster_installation_helm_registry_password_placeholder"`
 	Version                         string   `mapstructure:"version"`
@@ -100,6 +102,7 @@ type Installation struct {
 	InstallationType                string   `mapstructure:"installation_type" validate:"oneof=selfhosted launchpad airgap saas"` // OpenAPI ClusterControlPlaneConfig.installationType; enforced by runai config Register
 	FipsMode                        string   `mapstructure:"cluster_installation_fips_mode" validate:"oneof=off on only"`
 	CustomCAEnabled                 bool     `mapstructure:"cluster_installation_custom_ca_enabled"`
+	ControlPlaneIngressClass        string   `mapstructure:"cluster_installation_control_plane_ingress_class"`
 }
 
 func (i *Installation) SetDefaults() {
@@ -138,16 +141,6 @@ type AsyncClusterDelete struct {
 
 func (a *AsyncClusterDelete) SetDefaults() {
 	a.Enabled = true
-}
-
-// EditableNodepoolCapabilities stays off until the project and department forms handle the capabilities of
-// each nodepool; they still assume the tenant-wide settings, so a per-nodepool change makes their saves fail.
-type EditableNodepoolCapabilities struct {
-	Enabled bool `mapstructure:"editable_nodepool_scheduling_capabilities_enabled"`
-}
-
-func (e *EditableNodepoolCapabilities) SetDefaults() {
-	e.Enabled = false
 }
 
 // ImagePullSecret holds the static image pull secret (a docker config JSON)

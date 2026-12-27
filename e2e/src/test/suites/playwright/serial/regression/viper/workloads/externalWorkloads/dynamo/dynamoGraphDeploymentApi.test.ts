@@ -36,11 +36,11 @@ import { Project } from '../../../../../../../../../modules/api/apis/orgUnitApi'
 import { test, TestInfo } from '@playwright/test';
 import {
     isDynamoInstalled,
-    isDynamoV1Alpha1Served,
-    isDynamoV1Beta1Served
+    isDynamoV1Alpha1Served
 } from '../../../../../../../../../modules/helpers/utils/IsInstalledUtils';
 import { getNodePoolCrdField } from '../../../../../../../../../modules/helpers/utils/NodePoolCrdFields';
 import {
+    shouldRunTests,
     supportedFrom,
     SupportedVersions
 } from '../../../../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
@@ -48,10 +48,7 @@ import { expect } from 'chai';
 import { WorkloadUtils } from '../../../../../../../../../modules/helpers/utils/WorkloadUtils';
 import { WorkloadTypeConfig } from '../../../../../../../../../modules/api/apis/workloadsApi/generated/model/workloadTypeConfig';
 import { WorkloadTypePreemptibility } from '../../../../../../../../../modules/api/apis/workloadsApi/generated/model/workloadTypePreemptibility';
-import {
-    NetworkTopologyCreateRequest,
-    NodepoolUpdateFields
-} from '../../../../../../../../../modules/api/apis/clusterApi';
+import { NetworkTopologyCreateRequest } from '../../../../../../../../../modules/api/apis/clusterApi';
 import { DEFAULT_NODE_POOL_NAME } from '../../../../../../../../../modules/ui/utils/nodePoolUtils';
 import {
     PodGroupCrd,
@@ -62,8 +59,15 @@ import { WorkloadElement } from '../../../../../../../../../modules/api/apis/wor
 import { Scope } from '../../../../../../../../../modules/helpers/models/customResourceDefinition';
 import {
     isDynamoTopologyBindingInSync,
+    getDynamoOperatorImages,
     resolveDynamoMockRuntimeVersion
 } from '../../../../../../../../../modules/helpers/utils/DynamoFixtureUtils';
+import { shouldRunDynamoPerComponentTopologyTests } from '../../../../../../../../../modules/helpers/utils/DynamoTopologyPrerequisites';
+
+// Defer unexpected probe errors to the topology group so collection can register the rest of the file.
+const topologyPrerequisites = await shouldRunDynamoPerComponentTopologyTests().catch((error: unknown) => ({
+    error
+}));
 
 // Test case configuration interface
 export interface TestCase {
@@ -134,17 +138,7 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
             const dgdDefinition = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
                 name: 'dynamographdeployments.nvidia.com'
             });
-            const deployments = await kubeCli.AppsV1Api.listDeploymentForAllNamespaces();
-            const operatorImages = deployments.items.flatMap((deployment) =>
-                deployment.spec.template.spec.containers
-                    .filter(
-                        (container) =>
-                            container.image.includes('/ai-dynamo/kubernetes-operator:') ||
-                            (deployment.metadata.labels?.['app.kubernetes.io/name'] === 'dynamo-operator' &&
-                                container.name === 'manager')
-                    )
-                    .map((container) => container.image)
-            );
+            const operatorImages = await getDynamoOperatorImages(kubeCli.AppsV1Api);
             alphaRuntimeVersionOverride = resolveDynamoMockRuntimeVersion(
                 dgdDefinition,
                 'v1alpha1',
@@ -618,9 +612,7 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
             }
         });
 
-        // Per-component topology constraints are only exposed on the elements API from 3.0,
-        // and only Dynamo 1.2.0+ serves the v1beta1 shape these constraints are declared in.
-        supportedFrom(SupportedVersions.V3_0)(function () {
+        shouldRunTests(topologyPrerequisites !== false)(function () {
             test.describe('DynamoGraphDeployment per-component topology', () => {
                 const workloads: BaseWorkload[] = [];
                 const componentTopologyName = objectGenerator.generateNameByPrefix('dgd-ctopo');
@@ -651,9 +643,8 @@ test.describe(`DynamoGraphDeployment external workload API tests, tags: ${tags.t
                     elements.filter((element) => element.instanceKey === instanceKey);
 
                 test.beforeAll(async () => {
-                    if (!(await isDynamoV1Beta1Served())) {
-                        logger.warn('Dynamo v1beta1 is not served on the cluster, skipping test');
-                        test.skip();
+                    if (typeof topologyPrerequisites === 'object') {
+                        throw topologyPrerequisites.error;
                     }
                     test.setTimeout(10 * 60 * 1000);
 

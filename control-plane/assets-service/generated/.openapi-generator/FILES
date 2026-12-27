@@ -247,6 +247,10 @@ pkg/api/model_k8s_objects_update.go
 pkg/api/model_k8s_objects_updates_resp.go
 pkg/api/model_key_value_pair.go
 pkg/api/model_label.go
+pkg/api/model_load_aware_routing.go
+pkg/api/model_load_aware_routing_model_server.go
+pkg/api/model_load_aware_routing_profile.go
+pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_master_spec.go
 pkg/api/model_match_expression.go
 pkg/api/model_match_expression_operator.go

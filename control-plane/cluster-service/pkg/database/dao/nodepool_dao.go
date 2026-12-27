@@ -24,10 +24,14 @@ import (
 	"gorm.io/gorm"
 )
 
-const (
-	CpuQuotaSystemSettingFlag = "project.quota.cpu_resources"
-	WeightsSystemSettingFlag  = "project.quota.manual_over_quota"
-)
+type NodepoolDao struct {
+}
+
+func NewNodepoolDao() *NodepoolDao {
+	return &NodepoolDao{}
+}
+
+const CpuQuotaSystemSettingFlag = "project.quota.cpu_resources"
 
 var nodepoolMinimalFields = []string{
 	"id", models.NameColumn, models.ClusterIdColumn, models.PhaseColumn,
@@ -40,7 +44,7 @@ func GetNodepoolMinimalFields() []string {
 	return nodepoolMinimalFields
 }
 
-func CreateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+func (d *NodepoolDao) CreateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
 	if _, err := runaidb.DB().WithContext(ctx).Create(&nodepool); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to create nodepool <%s> in cluster <%s>, error: %v",
 			nodepool.Name, nodepool.ClusterId, err)
@@ -51,7 +55,7 @@ func CreateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodep
 }
 
 // CreateNodepools Used by the cluster-migrator for bulk creations
-func CreateNodepools(ctx context.Context, nodepools []models.Nodepool) error {
+func (d *NodepoolDao) CreateNodepools(ctx context.Context, nodepools []models.Nodepool) error {
 	if len(nodepools) == 0 {
 		return nil
 	}
@@ -78,7 +82,7 @@ func CreateNodepools(ctx context.Context, nodepools []models.Nodepool) error {
 	return nil
 }
 
-func UpdateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
+func (d *NodepoolDao) UpdateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error) {
 	_, err := runaidb.DB().WithContext(ctx).
 		Where("tenant_id = ? AND id = ?", nodepool.TenantId, nodepool.ID).
 		Save(&nodepool)
@@ -91,7 +95,7 @@ func UpdateNodepool(ctx context.Context, nodepool models.Nodepool) (models.Nodep
 	return nodepool, nil
 }
 
-func SyncNodepools(ctx context.Context, nodepools []models.Nodepool, tenantId int32, clusterId string, deleteMissing bool) ([]string, []string, error) {
+func (d *NodepoolDao) SyncNodepools(ctx context.Context, nodepools []models.Nodepool, tenantId int32, clusterId string, deleteMissing bool) ([]string, []string, error) {
 	sort.Slice(nodepools, func(i, j int) bool {
 		return nodepools[i].Name < nodepools[j].Name
 	})
@@ -177,7 +181,7 @@ func SyncNodepools(ctx context.Context, nodepools []models.Nodepool, tenantId in
 	return syncedNodepools, failedNodepools, nil
 }
 
-func GetNodepoolById(ctx context.Context, tenantId int32, nodepoolId string) (models.Nodepool, error) {
+func (d *NodepoolDao) GetNodepoolById(ctx context.Context, tenantId int32, nodepoolId string) (models.Nodepool, error) {
 	nodepool := models.Nodepool{}
 	query := runaidb.DB().WithContext(ctx)
 
@@ -193,7 +197,9 @@ func GetNodepoolById(ctx context.Context, tenantId int32, nodepoolId string) (mo
 	return nodepool, nil
 }
 
-func GetNodepools(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, offset int32, limit int32, sortOrder string, sortBy string, filterBy []queryapi.Filter) ([]models.Nodepool, error) {
+func (d *NodepoolDao) GetNodepools(
+	ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, offset int32, limit int32, sortOrder string, sortBy string, filterBy []queryapi.Filter,
+) ([]models.Nodepool, error) {
 	tx := runaidb.DB().WithContext(ctx)
 
 	nodepools := []models.Nodepool{}
@@ -216,7 +222,7 @@ func GetNodepools(ctx context.Context, tenantId int32, permittedScopes openapi.P
 }
 
 // GetNodepoolsWithFields retrieves nodepools with specified fields.
-func GetNodepoolsWithFields(
+func (d *NodepoolDao) GetNodepoolsWithFields(
 	ctx context.Context,
 	tenantId int32,
 	selectFields []string,
@@ -250,7 +256,7 @@ func GetNodepoolsWithFields(
 }
 
 // GetNodepoolMinimalById retrieves a nodepool by ID with specified fields.
-func GetNodepoolMinimalById(ctx context.Context, tenantId int32, selectFields []string, nodepoolId string, permittedScopes openapi.PermittedScopes) (models.Nodepool, error) {
+func (d *NodepoolDao) GetNodepoolMinimalById(ctx context.Context, tenantId int32, selectFields []string, nodepoolId string, permittedScopes openapi.PermittedScopes) (models.Nodepool, error) {
 	nodepool := models.Nodepool{}
 	query := runaidb.DB().WithContext(ctx)
 
@@ -270,7 +276,7 @@ func GetNodepoolMinimalById(ctx context.Context, tenantId int32, selectFields []
 	return nodepool, nil
 }
 
-func GetNodepoolsForTenants(ctx context.Context, tenantIds []string, permittedScopes *openapi.PermittedScopes) ([]models.Nodepool, error) {
+func (d *NodepoolDao) GetNodepoolsForTenants(ctx context.Context, tenantIds []string, permittedScopes *openapi.PermittedScopes) ([]models.Nodepool, error) {
 	db := runaidb.DB().WithContext(ctx)
 
 	nodepools := []models.Nodepool{}
@@ -292,7 +298,7 @@ func GetNodepoolsForTenants(ctx context.Context, tenantIds []string, permittedSc
 	return nodepools, nil
 }
 
-func GetNodepoolsForCluster(ctx context.Context, tenantId string, clusterId string, permittedScopes *openapi.PermittedScopes) ([]models.Nodepool, error) {
+func (d *NodepoolDao) GetNodepoolsForCluster(ctx context.Context, tenantId string, clusterId string, permittedScopes *openapi.PermittedScopes) ([]models.Nodepool, error) {
 	db := runaidb.DB().WithContext(ctx)
 
 	nodepools := []models.Nodepool{}
@@ -315,7 +321,7 @@ func GetNodepoolsForCluster(ctx context.Context, tenantId string, clusterId stri
 	return nodepools, nil
 }
 
-func CountNodepools(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter) (int64, error) {
+func (d *NodepoolDao) CountNodepools(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter) (int64, error) {
 	tx := runaidb.DB().WithContext(ctx)
 
 	query := tx.
@@ -336,7 +342,7 @@ func CountNodepools(ctx context.Context, tenantId int32, permittedScopes openapi
 	return count, nil
 }
 
-func DeleteNodepool(ctx context.Context, tenantId int32, subjectId string, nodepoolId string) error {
+func (d *NodepoolDao) DeleteNodepool(ctx context.Context, tenantId int32, subjectId string, nodepoolId string) error {
 	updateMap := map[string]interface{}{
 		models.PhaseColumn:     api.NODEPOOLPHASE_DELETED,
 		models.PhaseMsgColumn:  "",
@@ -361,7 +367,7 @@ func DeleteNodepool(ctx context.Context, tenantId int32, subjectId string, nodep
 	return nil
 }
 
-func SetNodepoolPhase(ctx context.Context, tenantId int32, subjectId string, nodepoolId string, phase api.NodepoolPhase) error {
+func (d *NodepoolDao) SetNodepoolPhase(ctx context.Context, tenantId int32, subjectId string, nodepoolId string, phase api.NodepoolPhase) error {
 	updateMap := map[string]interface{}{
 		models.PhaseColumn:     phase,
 		models.UpdatedByColumn: subjectId,
@@ -391,7 +397,7 @@ func SetNodepoolPhase(ctx context.Context, tenantId int32, subjectId string, nod
 	return nil
 }
 
-func DeleteClusterNodepools(ctx context.Context, tenantId int32, subjectId string, clusterId string) error {
+func (d *NodepoolDao) DeleteClusterNodepools(ctx context.Context, tenantId int32, subjectId string, clusterId string) error {
 	updateMap := map[string]interface{}{
 		models.PhaseColumn:     api.NODEPOOLPHASE_DELETED,
 		models.PhaseMsgColumn:  "",
@@ -417,40 +423,29 @@ func DeleteClusterNodepools(ctx context.Context, tenantId int32, subjectId strin
 	return nil
 }
 
-// UpdateSystemSettingsOnTenantNodepools
-// only supports CpuQuotaSystemSettingFlag and WeightsSystemSettingFlag
-func UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error {
-	updateMap := map[string]interface{}{
-		"updated_at": time.Now(),
+func (d *NodepoolDao) SetTenantCPUQuota(ctx context.Context, tenantID int32, enabled bool) error {
+	updates := map[string]any{models.CpuQuotaColumn: false, models.UpdatedAtColumn: time.Now()}
+	if enabled {
+		// CPU quota can only be enabled on pools that allow quota.
+		updates[models.CpuQuotaColumn] = gorm.Expr(models.QuotaColumn)
 	}
-
-	for settingName, enabled := range settingsToSet {
-		switch settingName {
-		case CpuQuotaSystemSettingFlag:
-			if enabled {
-				// allow_cpu_quota=true is only allowed if allow_quota=true
-				updateMap[models.CpuQuotaColumn] = gorm.Expr(fmt.Sprintf("CASE WHEN %s = true THEN true ELSE false END", models.QuotaColumn))
-			} else {
-				updateMap[models.CpuQuotaColumn] = false
-			}
-		case WeightsSystemSettingFlag:
-			updateMap[models.AdjustableWeightsColumn] = enabled
-		default:
-			logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Unknown setting enum value <%s>", settingName)
-			return nil
-		}
-	}
-
 	_, err := runaidb.DB().WithContext(ctx).
 		Table(models.NodepoolTable).
-		Where("tenant_id = ?", tenantId).
-		Where("deleted_at IS NULL").
-		UpdateColumns(updateMap)
+		Where("tenant_id = ? AND deleted_at IS NULL", tenantID).
+		UpdateColumns(updates)
+	return err
+}
+
+// SetPoolWeights checkpoints one successful reset without overwriting an unrelated pool edit.
+func (d *NodepoolDao) SetPoolWeights(ctx context.Context, tenantID, poolID int32, enabled bool) error {
+	rows, err := runaidb.DB().WithContext(ctx).Table(models.NodepoolTable).
+		Where("tenant_id = ? AND id = ? AND deleted_at IS NULL AND allow_quota", tenantID, poolID).
+		UpdateColumns(map[string]any{models.AdjustableWeightsColumn: enabled, models.UpdatedAtColumn: time.Now()})
 	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to update system settings <%v> on tenant <%d> nodepools, error: %v",
-			settingsToSet, tenantId, err)
 		return err
 	}
-
+	if rows != 1 {
+		return fmt.Errorf("quota-enabled node pool %d no longer available", poolID)
+	}
 	return nil
 }

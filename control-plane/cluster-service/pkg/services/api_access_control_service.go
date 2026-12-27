@@ -20,7 +20,6 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
@@ -31,11 +30,13 @@ type ClusterAccessControlManager interface {
 
 type AccessControlApiService struct {
 	accessControlManager ClusterAccessControlManager
+	clusterDao           ClusterDao
 }
 
-func NewAccessControlApiService(clusterAccessControlManager ClusterAccessControlManager) *AccessControlApiService {
+func NewAccessControlApiService(clusterAccessControlManager ClusterAccessControlManager, clusterDao ClusterDao) *AccessControlApiService {
 	return &AccessControlApiService{
 		accessControlManager: clusterAccessControlManager,
+		clusterDao:           clusterDao,
 	}
 }
 
@@ -46,7 +47,7 @@ func (s *AccessControlApiService) SetClusterAccessControl(ctx context.Context, c
 		return NewErrorResponse(apiErr), nil
 	}
 
-	cluster, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityMetadata)
+	cluster, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, ext_api.VerbosityMetadata)
 	if apiErr != nil {
 		logging.Errorf("Failed to get cluster: %v", apiErr)
 		return NewErrorResponse(apiErr), nil

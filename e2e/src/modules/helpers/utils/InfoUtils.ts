@@ -7,7 +7,7 @@ import { logger, config, flowRootState, BackendApiError, UtilsError, settings, a
 import { kubeCli } from '../../cli';
 import axios from 'axios';
 import { Cluster } from '../../api/apis/backendClusterApi';
-import gitBranch from 'git-branch';
+import { getGitBranch } from './GitUtils';
 
 export class InfoUtils {
     getControlPlaneVersion = async (accessToken?: string): Promise<string> => {
@@ -15,9 +15,11 @@ export class InfoUtils {
         logger.debug(`get cp version from url ${url}`);
         try {
             const token = accessToken ?? flowRootState.users?.system_administrator?.accessToken;
-            const res = await axios.get(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {}).catch((error) => {
-                throw new BackendApiError(error);
-            });
+            const res = await axios
+                .get(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {})
+                .catch((error) => {
+                    throw new BackendApiError(error);
+                });
             logger.debug(`cp version is ${res.data.version}`);
             flowRootState.controlPlaneVersion = res.data.version;
             return res.data.version;
@@ -35,7 +37,7 @@ export class InfoUtils {
 
     getAutomationBranch = async (): Promise<string> => {
         try {
-            let automationVersion = await gitBranch();
+            let automationVersion = await getGitBranch();
             if (automationVersion === null) {
                 automationVersion = process.env.GITHUB_HEAD_REF;
             }

@@ -66,3 +66,25 @@ func TestParseBodyToEvent_WithHeaders(t *testing.T) {
 	require.Equal(t, "foo", event.Properties["tenant_id"])
 	require.Equal(t, "bar", event.Properties["user_id"])
 }
+
+func TestNewSmtpListener_HostnameAddr(t *testing.T) {
+	assertSmtpListenerAddr(t, "localhost", "localhost:2525")
+}
+
+func TestNewSmtpListener_IPv4Addr(t *testing.T) {
+	assertSmtpListenerAddr(t, "127.0.0.1", "127.0.0.1:2525")
+}
+
+func TestNewSmtpListener_IPv6Addr(t *testing.T) {
+	assertSmtpListenerAddr(t, "::1", "[::1]:2525")
+}
+
+func TestNewSmtpListener_BracketedIPv6Addr(t *testing.T) {
+	assertSmtpListenerAddr(t, "[::1]", "[::1]:2525")
+}
+
+func assertSmtpListenerAddr(t *testing.T, host, want string) {
+	t.Helper()
+	l := NewSmtpListener("id", nil, &SmtpListenerConfig{Host: host, Port: 2525})
+	require.Equal(t, want, l.server.Addr)
+}

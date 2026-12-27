@@ -6,3 +6,5 @@ properties:
     $ref: "./WorkloadV2.yaml"
   syncInfo:
     $ref: "./WorkloadV2SyncInfo.yaml"
+  updateInfo:
+    $ref: "./WorkloadUpdateInfo.yaml"

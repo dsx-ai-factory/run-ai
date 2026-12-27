@@ -25,6 +25,7 @@ DistributedTarget:
           template:
             metadata:
               annotations:
+                gpu-fraction-num-devices: "2"
                 nvidia.com/container.jax.gpu-memory.request: 2M
                 user: tester
               labels:

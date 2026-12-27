@@ -67,6 +67,10 @@ export class ComputeCreationRequestSpec {
     'gpuPortionRequest'?: number | null;
     'gpuRequestType'?: GpuRequestType | null;
     /**
+    * Exact GPU model label required by the compute asset. Omit or set to null for any GPU model. The lowercase string \"any\" is reserved and rejected.
+    */
+    'gpuType'?: string | null;
+    /**
     * A large /dev/shm device to mount into a container running the created workload. An shm is a shared file system mounted on RAM.
     */
     'largeShmRequest'?: boolean | null;
@@ -143,6 +147,11 @@ export class ComputeCreationRequestSpec {
             "name": "gpuRequestType",
             "baseName": "gpuRequestType",
             "type": "GpuRequestType"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "largeShmRequest",

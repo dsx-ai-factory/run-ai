@@ -404,7 +404,7 @@ func (s *DepartmentsAPIService) GetDepartmentsRanking(ctx context.Context, metri
 	return Response(http.StatusNotImplemented, nil), errors.New("GetDepartmentsRanking method not implemented")
 }
 
-// DepartmentsResetResources - Reset resources of a specific nodepool for all departments in the cluster.
+// DepartmentsResetResources - Reset department resources for selected node pools
 func (s *DepartmentsAPIService) DepartmentsResetResources(ctx context.Context, departmentsResourcesResetRequest DepartmentsResourcesResetRequest) (ImplResponse, error) {
 	// TODO - update DepartmentsResetResources with the required logic for this service method.
 	// Add api_departments_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
@@ -503,7 +503,7 @@ func (s *DepartmentsAPIService) BatchPatchDepartmentNodePoolResources(ctx contex
 }
 
 // SumDepartmentNodePoolResources - sum departments node pool resources
-func (s *DepartmentsAPIService) SumDepartmentNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string) (ImplResponse, error) {
+func (s *DepartmentsAPIService) SumDepartmentNodePoolResources(ctx context.Context, nodepoolId string, filterBy []string, groupBy string) (ImplResponse, error) {
 	// TODO - update SumDepartmentNodePoolResources with the required logic for this service method.
 	// Add api_departments_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 

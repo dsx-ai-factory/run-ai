@@ -62,5 +62,7 @@ DepartmentNodePoolResourcesSortBy:
   $ref: './DepartmentNodePoolResourcesSortBy.yaml'
 ProjectNodePoolResourcesFilterBy:
   $ref: './ProjectNodePoolResourcesFilterBy.yaml'
+NodePoolResourcesSumGroupBy:
+  $ref: './NodePoolResourcesSumGroupBy.yaml'
 ProjectNodePoolResourcesSortBy:
   $ref: './ProjectNodePoolResourcesSortBy.yaml'

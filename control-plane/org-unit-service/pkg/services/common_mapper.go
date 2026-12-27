@@ -31,10 +31,7 @@ import (
 const (
 	defaultNodePoolName        = "default"
 	ResourcePriorityMinVersion = "2.20"
-	// MinOverQuotaWeight is the floor applied to the API response value of
-	// OverQuotaWeight when adjustable weights are disabled and deserved == 0,
-	// so the cluster scheduler can still fairshare/reclaim for the queue.
-	MinOverQuotaWeight = 0.01
+	MinOverQuotaWeight         = models.MinOverQuotaWeight
 )
 
 type QuotaStatus struct {
@@ -96,19 +93,43 @@ func MapRequestToOrgUnitData(
 	var err error
 	if originalOrgUnitData != nil {
 		originalResourcesNodePoolToId := make(map[string]uuid.UUID)
-		originalResourcesNodePoolIdToStatus := make(map[string]models.ResourcesStatus)
-		for _, originalResources := range originalOrgUnitData.Resources {
-			originalResourcesNodePoolToId[originalResources.NodePoolId] = originalResources.ID
-			originalResourcesNodePoolIdToStatus[originalResources.NodePoolId] = originalResources.ResourcesStatus
+		originalByPool := make(map[string]*models.Resources, len(originalOrgUnitData.Resources))
+		for i := range originalOrgUnitData.Resources {
+			original := &originalOrgUnitData.Resources[i]
+			originalResourcesNodePoolToId[original.NodePoolId] = original.ID
+			originalByPool[original.NodePoolId] = original
 		}
 		data.ID = originalOrgUnitData.ID
 		data.Resources, err = ApiResourcesToModel(ctx, resources, isDepartment, nodePoolsMetadata, true, originalResourcesNodePoolToId)
 		if err != nil {
 			return data, err
 		}
-		// Status columns are written by the cluster sync; carry them over so the save doesn't null them.
 		for i := range data.Resources {
-			data.Resources[i].ResourcesStatus = originalResourcesNodePoolIdToStatus[data.Resources[i].NodePoolId]
+			row := &data.Resources[i]
+			original := originalByPool[row.NodePoolId]
+			if original == nil {
+				continue
+			}
+			// Status columns are written by cluster sync.
+			row.ResourcesStatus = original.ResourcesStatus
+
+			// GET omits CPU and memory on these pools. A round-trip edit must
+			// preserve their stored values unless the request supplies them.
+			caps, _ := GetSchedulingCapabilitiesPerNodePoolId(nodePoolsMetadata, row.NodePoolId)
+			if caps.CpuQuota || i >= len(resources) {
+				continue
+			}
+			if resources[i].Cpu == nil {
+				row.CpuDeserved = original.CpuDeserved
+				row.CpuLimit = original.CpuLimit
+				row.CpuOverQuotaWeight = original.CpuOverQuotaWeight
+			}
+			if resources[i].Memory == nil {
+				row.MemoryDeserved = original.MemoryDeserved
+				row.MemoryLimit = original.MemoryLimit
+				row.MemoryOverQuotaWeight = original.MemoryOverQuotaWeight
+				row.MemoryUnits = original.MemoryUnits
+			}
 		}
 	} else {
 		data.Resources, err = ApiNewResourcesToModel(ctx, resources, isDepartment, nodePoolsMetadata)
@@ -507,7 +528,7 @@ func ApiResourcesFromModelSync(modelResources []models.Resources, nodePools map[
 			Gpu: api.ResourcesSyncGpu{
 				Deserved:        apiResourceFromModel.Gpu.Deserved,
 				Limit:           apiResourceFromModel.Gpu.Limit,
-				OverQuotaWeight: apiResourceFromModel.Gpu.OverQuotaWeight,
+				OverQuotaWeight: nonNegativeWeight(apiResourceFromModel.Gpu.OverQuotaWeight),
 			},
 			Cpu:      apiResourceFromModel.Cpu,
 			Rank:     rankValue,
@@ -522,6 +543,16 @@ func ApiResourcesFromModelSync(modelResources []models.Resources, nodePools map[
 		}
 	}
 	return apiResources
+}
+
+// nonNegativeWeight keeps a negative GPU weight, such as the default department's -1 or an unlimited quota's, from
+// reaching the scheduler, which gives such a queue no over-quota share and leaves GPUs unassigned. The sums and
+// the fair share simulation count it as 0 too. A weight that isn't set stays unset, so the agent sends its default.
+func nonNegativeWeight(weight *float64) *float64 {
+	if weight == nil || *weight >= 0 {
+		return weight
+	}
+	return ptr.To(0.0)
 }
 
 func ApiResourceFromModel(resources models.Resources, adjustableWeightsFlag, cpuQuotaFlag bool, returnClusterUnits bool) api.Resources {

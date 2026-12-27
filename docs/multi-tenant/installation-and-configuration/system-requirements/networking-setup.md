@@ -31,19 +31,20 @@ Install the load balancer once for the control plane cluster, and once for each 
 
 In Kubernetes, services of type `LoadBalancer` are used to expose applications outside the cluster through a single, stable IP address, providing a consistent entry point for external traffic. In managed cloud environments this capability is built-in, while in self-hosted and on-premise environments it must be provided explicitly.
 
-MetalLB fulfills this role by allocating external IP addresses from a predefined pool and advertising them on the external network, enabling access to services running inside the cluster.
+NVIDIA Run:ai requires a Kubernetes `LoadBalancer` service implementation. Any implementation that provides the standard `LoadBalancer` service type works. [MetalLB](https://metallb.io/) is one way to provide it in self-hosted and on-premises clusters. It allocates external IP addresses from a predefined pool and advertises them on the external network, enabling access to services running inside the cluster.
 
 In NVIDIA Run:ai, this is required to support north-south traffic, including access to the NVIDIA Run:ai control plane, APIs, and UI, as well as externally exposed workloads - standard inference (Knative) endpoints, development workspaces, training, and distributed inference workloads running on a tenant cluster.
 
 1. Reserve a range of IP addresses (recommended a full 32 subnet) for example: `172.20.10.0-172.20.10.255`
-2.  Install MetalLB:
+2.  Install MetalLB. If you do not specify `--version`, Helm installs the latest stable chart version. NVIDIA Run:ai does not require a specific MetalLB version. To install a specific version, add `--version <VERSION>` to the command. For more information, see the [MetalLB installation guide](https://metallb.io/installation/):
 
     ```bash
     helm repo add metallb https://metallb.github.io/metallb
     helm repo update
-    helm install metallb metallb/metallb --version 0.15.3 --namespace metallb-system --create-namespace
+    helm install metallb metallb/metallb --namespace metallb-system --create-namespace
     ```
-3.  Create a YAML file named `metalLB-config.yaml` and replace `<IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END>` with the reserved range of IP addresses:
+
+3.  Create a YAML file named `metalLB-config.yaml` and replace `<IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END>` with the reserved range of IP addresses. The `IPAddressPool` and `L2Advertisement` resources use the `metallb.io/v1beta1` API:
 
     ```yaml
     apiVersion: metallb.io/v1beta1
@@ -64,6 +65,7 @@ In NVIDIA Run:ai, this is required to support north-south traffic, including acc
       ipAddressPools:
       - runai-ip-pool
     ```
+
 4.  Apply the YAML:
 
     ```bash

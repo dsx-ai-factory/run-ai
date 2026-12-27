@@ -133,25 +133,9 @@ type Spec monitoringv1.PrometheusSpec
 // SetDefaultsWhereNeeded sets default for unset fields
 func (s *Spec) SetDefaultsWhereNeeded(internalSpec *runv1_internal.Internal, handler remotewritedefinitions.RemoteWriteRelabelConfigsHandler, globalReplicaCount *int32) {
 	if s.ServiceMonitorSelector == nil {
-		s.ServiceMonitorSelector = &metav1.LabelSelector{
-			MatchExpressions: []metav1.LabelSelectorRequirement{
-				{
-					Key:      "app",
-					Operator: metav1.LabelSelectorOpIn,
-					Values: []string{
-						"runai-scheduler",
-						"nvidia-dcgm-exporter",
-						"dcgm-exporter",
-						"runai-project-controller",
-						"kube-prometheus-stack-node-exporter",
-						"kube-prometheus-stack-kube-state-metrics",
-						"kube-prometheus-stack-kubelet",
-						"runai-knative-serving",
-						"runai-agent",
-					},
-				},
-			},
-		}
+		// The operand overwrites this with its own selector (see SetCommonPrometheusFields),
+		// so an allow-list of exporter names here only goes stale.
+		s.ServiceMonitorSelector = &metav1.LabelSelector{}
 	}
 
 	if s.PodMonitorNamespaceSelector == nil {

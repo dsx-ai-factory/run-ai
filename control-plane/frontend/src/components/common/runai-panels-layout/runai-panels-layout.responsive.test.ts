@@ -55,6 +55,25 @@ describe("responsive panel layout", () => {
     expect(wrapper.get(".panel-right").isVisible()).toBe(summary);
   });
 
+  it.each([
+    { width: 1679, compact: true, summary: false },
+    { width: 1680, compact: false, summary: true },
+  ])(
+    "uses compact=$compact and summary=$summary at $width px with custom breakpoints",
+    async ({ width, compact, summary }) => {
+      const wrapper = render({
+        hideRightOnSmallScreen: true,
+        collapseLeftOnSmallScreen: true,
+        hideRightBreakpoint: 1680,
+        collapseLeftBreakpoint: 1680,
+      });
+      Screen.width = width;
+      await nextTick();
+      expect(wrapper.get(".panel-left").text()).toBe(compact ? "Icon" : "Step title");
+      expect(wrapper.get(".panel-right").isVisible()).toBe(summary);
+    },
+  );
+
   it("collapses independently of right panel visibility and expands on hover", async () => {
     Screen.width = 1229;
     const wrapper = render({ collapseLeftOnSmallScreen: true });
@@ -69,11 +88,25 @@ describe("responsive panel layout", () => {
   it("expands for keyboard focus and keeps the rail expanded while focused", async () => {
     Screen.width = 1024;
     const wrapper = render({ collapseLeftOnSmallScreen: true });
-    await wrapper.get(".panel-left button").trigger("focusin");
+    const step = wrapper.get<HTMLButtonElement>(".panel-left button");
+    step.element.focus();
+    await step.trigger("focusin");
     await wrapper.get(".panel-left").trigger("mouseenter");
     await wrapper.get(".panel-left").trigger("mouseleave");
     expect(wrapper.get(".panel-left").text()).toBe("Step title");
-    await wrapper.get(".panel-left button").trigger("focusout");
+    await step.trigger("focusout");
+    expect(wrapper.get(".panel-left").text()).toBe("Icon");
+  });
+
+  it("collapses once the pointer leaves after a click, even though the clicked step keeps focus", async () => {
+    Screen.width = 1024;
+    const wrapper = render({ collapseLeftOnSmallScreen: true });
+    const step = wrapper.get<HTMLButtonElement>(".panel-left button");
+    await wrapper.get(".panel-left").trigger("mouseenter");
+    step.element.focus();
+    vi.spyOn(step.element, "matches").mockReturnValue(false);
+    await step.trigger("focusin");
+    await wrapper.get(".panel-left").trigger("mouseleave");
     expect(wrapper.get(".panel-left").text()).toBe("Icon");
   });
 
@@ -143,6 +176,7 @@ describe("responsive panel layout", () => {
     const rail = wrapper.get(".panel-left");
     expect(rail.attributes("tabindex")).toBe("0");
     expect(wrapper.get(".wizard-step-title").isVisible()).toBe(false);
+    (rail.element as HTMLElement).focus();
     await rail.trigger("focusin");
     expect(wrapper.get(".wizard-step-title").isVisible()).toBe(true);
     expect(wrapper.find(".panel-left .runai-panel-container--transparent").exists()).toBe(false);

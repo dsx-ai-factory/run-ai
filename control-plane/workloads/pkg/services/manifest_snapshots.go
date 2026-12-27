@@ -17,6 +17,22 @@ import (
 	"github.com/google/uuid"
 )
 
+func (s *WorkloadsService) InternalGetManifestSnapshot(ctx context.Context, workloadID string, updateCount int64) (api.ImplResponse, error) {
+	tenantID, apiErr := services_utils.ParseTenantId(ctx)
+	if apiErr != nil {
+		return NewErrorResponse(apiErr), nil
+	}
+	id, err := uuid.Parse(workloadID)
+	if err != nil || updateCount < 1 {
+		return NewErrorResponse(api.NewValidationError("a valid workload ID and a positive updateCount are required")), nil
+	}
+	snapshot, readErr := dao_crud.DbGetManifestSnapshot(ctx, tenantID, id, updateCount)
+	if readErr != nil {
+		return NewErrorResponse(readErr), nil
+	}
+	return api.Response(http.StatusOK, snapshot), nil
+}
+
 func (s *WorkloadsService) InternalSaveManifestSnapshot(ctx context.Context, workloadID string, updateCount int64, request api.ManifestSnapshotRequest) (api.ImplResponse, error) {
 	tenantID, apiErr := services_utils.ParseTenantId(ctx)
 	if apiErr != nil {

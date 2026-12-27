@@ -197,3 +197,42 @@ describe("Guided Tour Service - Scroll Behavior", () => {
     });
   });
 });
+
+describe("scroll lock keys", () => {
+  it("blocks Space on the page but leaves it to a focused control", () => {
+    const state = {} as Parameters<typeof guidedTourService.lockScrolling>[1];
+    guidedTourService.lockScrolling({ lockScrolling: true } as TourConfig, state);
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+
+    const onButton = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    button.dispatchEvent(onButton);
+    const onPage = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    document.body.dispatchEvent(onPage);
+
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(onPage.defaultPrevented).toBe(true);
+    guidedTourService.unlockScrolling({ lockScrolling: true } as TourConfig, state);
+    button.remove();
+  });
+});
+
+describe("popover placement", () => {
+  it.each([
+    ["right", "start", "top right", "top left"],
+    ["right", "center", "center right", "center left"],
+    ["right", "end", "bottom right", "bottom left"],
+    ["left", "start", "top left", "top right"],
+    ["left", "center", "center left", "center right"],
+    ["left", "end", "bottom left", "bottom right"],
+    ["top", "start", "top left", "bottom left"],
+    ["top", "center", "top middle", "bottom middle"],
+    ["top", "end", "top right", "bottom right"],
+    ["bottom", "start", "bottom left", "top left"],
+    ["bottom", "end", "bottom right", "top right"],
+    ["bottom", "center", "bottom middle", "top middle"],
+  ] as const)("places a %s/%s popover at %s of its target", (side, align, anchor, self) => {
+    expect(guidedTourService.mapSideToAnchor(side, align)).toBe(anchor);
+    expect(guidedTourService.mapSideToSelf(side, align)).toBe(self);
+  });
+});

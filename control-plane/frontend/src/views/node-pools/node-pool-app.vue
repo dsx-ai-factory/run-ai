@@ -7,6 +7,25 @@
   <router-view :key="`${String($route.name)}:${$route.params.id ?? ''}`" />
 </template>
 
+<script setup lang="ts">
+import { provide, watch } from "vue";
+import { useRoute } from "vue-router";
+import { createNodePoolWizardState, nodePoolWizardStateKey } from "@/composables/node-pool/node-pool-wizard-state";
+
+// The route shell survives both step changes and the transition from creation to editing.
+const route = useRoute();
+const state = createNodePoolWizardState();
+provide(nodePoolWizardStateKey, state);
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id && id === state.pool.value?.id) return;
+    state.pool.value = undefined;
+    state.resources.value = undefined;
+  },
+);
+</script>
+
 <style scoped lang="scss">
 :deep([aria-current="step"] .wizard-step-title) {
   color: var(--interactive-stepper-completed-text, #4a4a4a) !important;

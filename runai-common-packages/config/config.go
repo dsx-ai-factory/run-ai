@@ -12,6 +12,8 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
+var BuildFlags string
+
 var (
 	globalRegistry = newRegistry()
 	once           sync.Once

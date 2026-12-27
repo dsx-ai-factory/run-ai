@@ -62,10 +62,13 @@ var _ = Describe("Manifest snapshot HTTP API", func() {
 		})
 		DeferCleanup(authorizationclient.SetMockAuthorizationClient, previousAuthorization)
 
-		route := api.NewWorkloadsAPIController(NewWorkloadsService()).Routes()["InternalSaveManifestSnapshot"]
+		routes := api.NewWorkloadsAPIController(NewWorkloadsService()).Routes()
 		router := chi.NewRouter()
 		router.Use(contexthttp.ContextMiddleware)
-		router.Method(route.Method, route.Pattern, route.HandlerFunc)
+		for _, name := range []string{"InternalSaveManifestSnapshot", "InternalGetManifestSnapshot"} {
+			route := routes[name]
+			router.Method(route.Method, route.Pattern, route.HandlerFunc)
+		}
 		server := httptest.NewServer(router)
 		DeferCleanup(server.Close)
 
@@ -86,6 +89,11 @@ var _ = Describe("Manifest snapshot HTTP API", func() {
 		client := workloadsClient.NewWorkloadsClient(server.URL)
 		ctx := workloadsTest.SetContext(workloadsTest.TestTenant, workloadsTest.TestUser, nil)
 		Expect(client.SaveManifestSnapshot(ctx, workloadID, 120, request)).To(BeNil())
+		snapshot, readErr := client.GetManifestSnapshot(ctx, workloadID, 120)
+		Expect(readErr).To(BeNil())
+		Expect(snapshot.RawManifest).To(MatchJSON(request.RawManifest))
+		Expect(snapshot.EffectiveManifest).To(MatchJSON(request.EffectiveManifest))
+		Expect(snapshot.Configuration).To(BeNil())
 
 		var rawManifest string
 		Expect(runaidb.DB().Actual().Raw(`SELECT spec ->> 'raw_manifest' FROM workloads_v2_snapshots

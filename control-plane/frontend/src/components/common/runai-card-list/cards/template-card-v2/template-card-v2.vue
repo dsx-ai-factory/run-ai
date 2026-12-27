@@ -33,8 +33,8 @@
           <span class="text-weight-medium q-mr-xs">Image:</span>{{ imageSummary }}
         </div>
         <div class="template-card-compute-resources ellipsis">
-          <div class="text-weight-medium q-mr-xs">Total requested GPU resources:</div>
-          <div class="q-mr-xs ellipsis">{{ totalRequestedGPUResourcesSummary }}</div>
+          <div class="text-weight-medium q-mr-xs">{{ gpuResourcesLabel }}:</div>
+          <div class="q-mr-xs ellipsis">{{ requestedGpuResources }}</div>
         </div>
         <div class="template-card-data-sources ellipsis">
           <span class="text-weight-medium q-mr-xs">Data & storage:</span>
@@ -47,8 +47,8 @@
             <div>{{ imageSummary }}</div>
           </div>
           <div class="template-card-data-sources q-mb-sm">
-            <div class="text-weight-medium q-mb-xs">Total requested GPU resources:</div>
-            <div>{{ totalRequestedGPUResourcesSummary }}</div>
+            <div class="text-weight-medium q-mb-xs">{{ gpuResourcesLabel }}:</div>
+            <div>{{ requestedGpuResources }}</div>
           </div>
           <div class="template-card-compute-resources">
             <div class="text-weight-medium q-mb-xs">Data & storage:</div>
@@ -77,7 +77,7 @@ import { getHuggingFaceIcon, getNimIconIfNimImage, getNvidiaImageBasedIcon, isTg
 
 // utils
 import { spaceToDash, toLowerCase } from "@/utils/string.util";
-import type { SupersetTemplate } from "@/swagger-models/workloads-client";
+import { type SupersetTemplate, WorkloadType } from "@/swagger-models/workloads-client";
 import { workloadHybridUtil } from "@/utils/workload-hybrid.util/workload-hybrid.util";
 import { computeResourceUtil } from "@/utils/compute-resource.util";
 import type { EWorkloadType } from "@/models/workload.model";
@@ -121,7 +121,13 @@ export default defineComponent({
     imageSummary(): string {
       return this.data.spec?.image || this.data.combinedSpec?.image || "-";
     },
-    totalRequestedGPUResourcesSummary(): string {
+    gpuResourcesLabel(): string {
+      const { workloadType } = this.data.meta;
+      if (workloadType === WorkloadType.Distributed) return "GPU resources per worker";
+      if (workloadType === WorkloadType.Inference) return "GPU resources per replica";
+      return "Total requested GPU resources";
+    },
+    requestedGpuResources(): string {
       return computeResourceUtil.totalGpuResources({
         ...(this.data.spec?.compute || this.data.combinedSpec?.compute),
         gpuDevicesRequest:

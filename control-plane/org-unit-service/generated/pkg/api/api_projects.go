@@ -2230,7 +2230,7 @@ func (c *ProjectsAPIController) GetProjectsRanking(w http.ResponseWriter, r *htt
 
 }
 
-// ProjectsResetResources - Reset resources of a specific nodepool for all projects in the cluster.
+// ProjectsResetResources - Reset project resources for selected node pools
 func (c *ProjectsAPIController) ProjectsResetResources(w http.ResponseWriter, r *http.Request) {
 	var projectsResourcesResetRequestParam ProjectsResourcesResetRequest
 	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
@@ -2578,7 +2578,14 @@ func (c *ProjectsAPIController) SumProjectNodePoolResources(w http.ResponseWrite
 		}
 		////////////////////////// RUNAI END /////////////////////////////////
 	}
-	result, err := c.service.SumProjectNodePoolResources(r.Context(), nodepoolIdParam, filterByParam)
+	var groupByParam string
+	if query.Has("groupBy") {
+		param := query.Get("groupBy")
+
+		groupByParam = param
+	} else {
+	}
+	result, err := c.service.SumProjectNodePoolResources(r.Context(), nodepoolIdParam, filterByParam, groupByParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

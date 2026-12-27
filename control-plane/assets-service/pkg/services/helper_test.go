@@ -155,7 +155,7 @@ func validateAssetSpec(randoms *testutils.RandomValues, router chi.Router, url s
 	Expect(string(actualAsYaml)).To(Equal(string(expectedAsYaml)))
 }
 
-func updateAssetSpec(randoms *testutils.RandomValues, router chi.Router, url string, id string, updatedAsset interface{}) {
+func updateAssetSpec(randoms *testutils.RandomValues, router chi.Router, url string, id string, updatedAsset interface{}) []byte {
 	payload, err := json.Marshal(updatedAsset)
 	Expect(err).To(BeNil())
 
@@ -167,4 +167,5 @@ func updateAssetSpec(randoms *testutils.RandomValues, router chi.Router, url str
 	router.ServeHTTP(updateHttpResp, updateHttpReq)
 
 	Expect(updateHttpResp.Code).To(Equal(http.StatusAccepted), updateHttpResp.Body.String())
+	return updateHttpResp.Body.Bytes()
 }

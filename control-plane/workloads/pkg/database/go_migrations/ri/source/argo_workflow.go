@@ -6,8 +6,12 @@
 package source
 
 import (
+	"fmt"
+
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
+	clusterconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	"k8s.io/utils/ptr"
 )
@@ -30,9 +34,9 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 				RootComponent: kartav1alpha1.ComponentDefinition{
 					Name: "workflow",
 					Kind: &kartav1alpha1.GroupVersionKind{
-						Group:   "argoproj.io",
+						Group:   commonconstants.ArgoWorkflowGroup,
 						Version: "v1alpha1",
-						Kind:    "Workflow",
+						Kind:    commonconstants.ArgoWorkflowKind,
 					},
 					StatusDefinition: buildArgoWorkflowStatusDefinition(),
 					SpecDefinition: &kartav1alpha1.SpecDefinition{
@@ -77,6 +81,10 @@ func BuildArgoWorkflowV1alpha1() models.Karta {
 }
 
 func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
+	notCanceled := fmt.Sprintf(`(.metadata.labels["%s"] != "%s" or (.spec.shutdown // "") == "")`, commonconstants.ConvertedFromNativeLabel, clusterconstants.BoolTrueAsString)
+	canceled := fmt.Sprintf(`(.metadata.labels["%s"] == "%s" and (.spec.shutdown // "") != "")`, commonconstants.ConvertedFromNativeLabel, clusterconstants.BoolTrueAsString)
+	const terminal = `(.status.phase == "Succeeded" or .status.phase == "Failed" or .status.phase == "Error")`
+
 	return &kartav1alpha1.StatusDefinition{
 		PhaseDefinition: &kartav1alpha1.PhaseDefinition{
 			Path: ".status.phase",
@@ -88,14 +96,35 @@ func buildArgoWorkflowStatusDefinition() *kartav1alpha1.StatusDefinition {
 		},
 		StatusMappings: kartav1alpha1.StatusMappings{
 			Running: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Running"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     fmt.Sprintf(`%s and .status.phase == "Running"`, notCanceled),
+					ExpectedResult: clusterconstants.BoolTrueAsString,
+				}},
 			},
 			Completed: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Succeeded"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     fmt.Sprintf(`%s and .status.phase == "Succeeded"`, notCanceled),
+					ExpectedResult: clusterconstants.BoolTrueAsString,
+				}},
 			},
 			Failed: []kartav1alpha1.StatusMatcher{
-				{ByPhase: "Failed"},
-				{ByPhase: "Error"},
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     fmt.Sprintf(`%s and (.status.phase == "Failed" or .status.phase == "Error")`, notCanceled),
+					ExpectedResult: clusterconstants.BoolTrueAsString,
+				}},
+			},
+			// Native cancellation uses the shared workloads UI's Stopping/Stopped states.
+			Suspending: []kartav1alpha1.StatusMatcher{
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     fmt.Sprintf(`%s and (%s | not)`, canceled, terminal),
+					ExpectedResult: clusterconstants.BoolTrueAsString,
+				}},
+			},
+			Suspended: []kartav1alpha1.StatusMatcher{
+				{ByExpression: &kartav1alpha1.ExpressionMatcher{
+					Expression:     fmt.Sprintf(`%s and %s`, canceled, terminal),
+					ExpectedResult: clusterconstants.BoolTrueAsString,
+				}},
 			},
 		},
 	}

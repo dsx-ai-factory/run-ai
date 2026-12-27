@@ -29,12 +29,11 @@ type NimServiceDefaults struct {
 	Compute              NullableNimServiceDefaultsAllOfCompute `json:"compute,omitempty"`
 	EnvironmentVariables NullableEnvironmentVariablesDefaults   `json:"environmentVariables,omitempty"`
 	// Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
-	Image            NullableString                   `json:"image,omitempty" validate:"regexp=.*"`
-	ImagePullPolicy  NullableImagePullPolicy          `json:"imagePullPolicy,omitempty"`
-	ImagePullSecrets NullableImagePullSecretsDefaults `json:"imagePullSecrets,omitempty"`
-	Labels           NullableLabelsDefaults           `json:"labels,omitempty"`
-	// Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
-	LoadAwareRouting NullableBool                              `json:"loadAwareRouting,omitempty"`
+	Image            NullableString                            `json:"image,omitempty" validate:"regexp=.*"`
+	ImagePullPolicy  NullableImagePullPolicy                   `json:"imagePullPolicy,omitempty"`
+	ImagePullSecrets NullableImagePullSecretsDefaults          `json:"imagePullSecrets,omitempty"`
+	Labels           NullableLabelsDefaults                    `json:"labels,omitempty"`
+	LoadAwareRouting NullableLoadAwareRouting                  `json:"loadAwareRouting,omitempty"`
 	ModelStore       NullableNimServiceDefaultsAllOfModelStore `json:"modelStore,omitempty"`
 	MultiNode        NullableNimServiceMultiNode               `json:"multiNode,omitempty"`
 	// The name of a Kubernetes secret containing the NGC access credentials. The secret must contain a key named NGC_API_KEY with the API key as the value.
@@ -461,9 +460,9 @@ func (o *NimServiceDefaults) UnsetLabels() {
 }
 
 // GetLoadAwareRouting returns the LoadAwareRouting field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NimServiceDefaults) GetLoadAwareRouting() bool {
+func (o *NimServiceDefaults) GetLoadAwareRouting() LoadAwareRouting {
 	if o == nil || IsNil(o.LoadAwareRouting.Get()) {
-		var ret bool
+		var ret LoadAwareRouting
 		return ret
 	}
 	return *o.LoadAwareRouting.Get()
@@ -472,7 +471,7 @@ func (o *NimServiceDefaults) GetLoadAwareRouting() bool {
 // GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NimServiceDefaults) GetLoadAwareRoutingOk() (*bool, bool) {
+func (o *NimServiceDefaults) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -488,8 +487,8 @@ func (o *NimServiceDefaults) HasLoadAwareRouting() bool {
 	return false
 }
 
-// SetLoadAwareRouting gets a reference to the given NullableBool and assigns it to the LoadAwareRouting field.
-func (o *NimServiceDefaults) SetLoadAwareRouting(v bool) {
+// SetLoadAwareRouting gets a reference to the given NullableLoadAwareRouting and assigns it to the LoadAwareRouting field.
+func (o *NimServiceDefaults) SetLoadAwareRouting(v LoadAwareRouting) {
 	o.LoadAwareRouting.Set(&v)
 }
 

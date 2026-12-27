@@ -489,6 +489,82 @@ func (_c *IWorkloadsClient_GetInferenceAncestors_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// GetManifestSnapshot provides a mock function for the type IWorkloadsClient
+func (_mock *IWorkloadsClient) GetManifestSnapshot(ctx context.Context, workloadId string, updateCount int64) (*openapi.ManifestSnapshotResponse, *openapi.Error) {
+	ret := _mock.Called(ctx, workloadId, updateCount)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetManifestSnapshot")
+	}
+
+	var r0 *openapi.ManifestSnapshotResponse
+	var r1 *openapi.Error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) (*openapi.ManifestSnapshotResponse, *openapi.Error)); ok {
+		return returnFunc(ctx, workloadId, updateCount)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64) *openapi.ManifestSnapshotResponse); ok {
+		r0 = returnFunc(ctx, workloadId, updateCount)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*openapi.ManifestSnapshotResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int64) *openapi.Error); ok {
+		r1 = returnFunc(ctx, workloadId, updateCount)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(*openapi.Error)
+		}
+	}
+	return r0, r1
+}
+
+// IWorkloadsClient_GetManifestSnapshot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetManifestSnapshot'
+type IWorkloadsClient_GetManifestSnapshot_Call struct {
+	*mock.Call
+}
+
+// GetManifestSnapshot is a helper method to define mock.On call
+//   - ctx context.Context
+//   - workloadId string
+//   - updateCount int64
+func (_e *IWorkloadsClient_Expecter) GetManifestSnapshot(ctx any, workloadId any, updateCount any) *IWorkloadsClient_GetManifestSnapshot_Call {
+	return &IWorkloadsClient_GetManifestSnapshot_Call{Call: _e.mock.On("GetManifestSnapshot", ctx, workloadId, updateCount)}
+}
+
+func (_c *IWorkloadsClient_GetManifestSnapshot_Call) Run(run func(ctx context.Context, workloadId string, updateCount int64)) *IWorkloadsClient_GetManifestSnapshot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *IWorkloadsClient_GetManifestSnapshot_Call) Return(manifestSnapshotResponse *openapi.ManifestSnapshotResponse, error *openapi.Error) *IWorkloadsClient_GetManifestSnapshot_Call {
+	_c.Call.Return(manifestSnapshotResponse, error)
+	return _c
+}
+
+func (_c *IWorkloadsClient_GetManifestSnapshot_Call) RunAndReturn(run func(ctx context.Context, workloadId string, updateCount int64) (*openapi.ManifestSnapshotResponse, *openapi.Error)) *IWorkloadsClient_GetManifestSnapshot_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetWorkload provides a mock function for the type IWorkloadsClient
 func (_mock *IWorkloadsClient) GetWorkload(ctx context.Context, workloadId string) (*openapi.WorkloadDetailed, *openapi.Error) {
 	ret := _mock.Called(ctx, workloadId)

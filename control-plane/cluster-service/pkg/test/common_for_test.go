@@ -16,10 +16,9 @@ import (
 )
 
 const (
-	testClusterUuid0            = "7daba6ee-2aa9-4ab3-b735-a3d4bcdff72f"
-	testClusterUuid1            = "5fcba6ee-2aa9-4ab3-8ab3-a3d4bcdff72f"
-	testClusterUuid2            = "2b9ba6ee-2aa9-4ab3-7a12-a3d4bcdff72f"
-	notPermittedTestClusterUuid = "1daba6ee-2aa9-4ab3-b735-a3d4bcdff72f"
+	testClusterUuid0 = "7daba6ee-2aa9-4ab3-b735-a3d4bcdff72f"
+	testClusterUuid1 = "5fcba6ee-2aa9-4ab3-8ab3-a3d4bcdff72f"
+	testClusterUuid2 = "2b9ba6ee-2aa9-4ab3-7a12-a3d4bcdff72f"
 
 	testNodeName0 = "node-worker0"
 	testNodeName1 = "node-worker1"

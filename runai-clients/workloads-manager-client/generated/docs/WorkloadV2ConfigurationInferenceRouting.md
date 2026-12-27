@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**LoadAwareRouting** | Pointer to **NullableBool** | Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster. | [optional] [default to false]
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRouting**](LoadAwareRouting.md) |  | [optional] 
 
 ## Methods
 
@@ -27,20 +27,20 @@ but it doesn't guarantee that properties required by API are set
 
 ### GetLoadAwareRouting
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() bool`
+`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRouting() LoadAwareRouting`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*bool, bool)`
+`func (o *WorkloadV2ConfigurationInferenceRouting) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v bool)`
+`func (o *WorkloadV2ConfigurationInferenceRouting) SetLoadAwareRouting(v LoadAwareRouting)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 

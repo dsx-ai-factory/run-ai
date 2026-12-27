@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { mount, type VueWrapper, flushPromises } from "@vue/test-utils";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { enableAutoUnmount, mount, type VueWrapper, flushPromises } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { Quasar } from "quasar";
 import { createTestingPinia } from "@pinia/testing";
@@ -37,6 +37,8 @@ vi.mock("@/utils/table-format.util/table-format.util", () => ({
     },
   },
 }));
+
+enableAutoUnmount(afterEach);
 
 describe("OrgUnitGpuEditableQuotaCol", () => {
   let onSaveMock: ReturnType<typeof vi.fn>;

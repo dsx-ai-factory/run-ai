@@ -21,14 +21,29 @@ import {
     workloadsUtilsV2,
     InferenceWorkload,
     clusterUtils,
+    nodePoolUtils,
     nodeUtils,
     metricUtils,
     telemetryUtils,
-    aiApplicationUtils
+    aiApplicationUtils,
+    authorizationUtils,
+    orgUnitUtils,
+    projectUtils,
+    departmentUtils,
+    crdUtils
 } from '..';
+import { isEqual, sortBy } from 'lodash-es';
+import { resolveOrgUnitCrds } from './OrgUnitCrdFields';
+import { Action, PermittedScopes, ResourceType } from '../../api/apis/authorizationApi/generated/api';
+import type {
+    SchedulingOrgUnit,
+    SchedulingPool,
+    SchedulingSnapshot,
+    SchedulingSnapshotTarget
+} from '../models/orgUnitScheduling';
 import { kubeCli, runaiCliV2 } from '../../cli';
 import { cliV2WorkloadType, execFlags } from '../../cli/tools/RunaiCliV2.constants';
-import { assetsApi, backendClusterApi, workloadsService } from '../../api';
+import { assetsApi, backendClusterApi, clusterApi, workloadsService } from '../../api';
 
 import {
     KubernetesObject,
@@ -46,6 +61,7 @@ import { WorkloadStatus } from '../models/baseWorkload';
 import { DisplayedJob } from '../../api/apis/backendClusterApi';
 import { Workspace, WorkspaceListResponse, Training } from '../../api/apis/assetsApi';
 import { expect } from 'chai';
+import { StatusCodes } from 'http-status-codes';
 import { BaseV2Page } from '../../ui/runaiV2/pages/BaseV2Page';
 import { isOCP } from './EnvironmentUtils';
 import { Locator, Page } from 'playwright';
@@ -79,6 +95,10 @@ export enum InferencePhase {
 }
 
 export type BatchJobState = 'running' | 'suspended' | 'completed' | 'failed';
+
+type SchedulingSnapshotRequest = SchedulingSnapshotTarget & {
+    matchesExpectedState?: (snapshot: SchedulingSnapshot) => boolean;
+};
 
 export class WaitUtils {
     waitForPodTimeout = 180;
@@ -115,6 +135,26 @@ export class WaitUtils {
             `Wait for workloadOwnershipProtection to be ${isEnable ? 'enabled' : 'disabled'} and reported`,
             true,
             120
+        );
+    }
+
+    async waitForNodeLabel(key: string, value: string, timeout = 120): Promise<void> {
+        // The node list response omits labels; query the UI's label suggestions instead.
+        await this.waitForCondition(
+            async () => {
+                clusterApi.nodesApi.accessToken = flowRootState.users.system_administrator.accessToken;
+                const { body } = await clusterApi.nodesApi.getNodeLabelValues(
+                    flowRootState.cluster.uuid,
+                    key,
+                    0,
+                    50,
+                    value
+                );
+                return body.includes(value);
+            },
+            `node label ${key}=${value} to be available`,
+            true,
+            timeout
         );
     }
 
@@ -169,6 +209,322 @@ export class WaitUtils {
         }
         //We exit the while only if the timeout expires
         throw new UtilsError(new Error(timeoutError));
+    }
+
+    async waitForUserPermissions(
+        accessToken: string,
+        required: { resource: ResourceType; action: Action }[] = [],
+        timeout = 60
+    ): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                const permissions = await authorizationUtils.getUserPermissions(accessToken);
+                if (!required.length) {
+                    return permissions.length > 0;
+                }
+                return required.every((grant) =>
+                    permissions.some(
+                        (permission) =>
+                            permission.resourceType === grant.resource &&
+                            permission.actions.includes(grant.action)
+                    )
+                );
+            },
+            'Wait for user permissions',
+            true,
+            timeout,
+            2
+        );
+    }
+
+    async waitForPermittedUpdateScopes(
+        accessToken: string,
+        expected: { resourceType: ResourceType; scopes: PermittedScopes }[],
+        timeout = 60
+    ): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                const actual = await Promise.all(
+                    expected.map(({ resourceType }) =>
+                        authorizationUtils.getPermittedUpdateScopes(resourceType, accessToken)
+                    )
+                );
+                return expected.every(({ scopes }, index) =>
+                    this.hasSamePermittedScopes(actual[index], scopes)
+                );
+            },
+            'Wait for effective update scopes on ' +
+                expected.map(({ resourceType }) => resourceType).join(', '),
+            true,
+            timeout,
+            2
+        );
+    }
+
+    private hasSamePermittedScopes(actual: PermittedScopes, expected: PermittedScopes): boolean {
+        if ((actual.system ?? false) !== (expected.system ?? false)) {
+            return false;
+        }
+        const scopeTypes = ['tenants', 'clusters', 'departments', 'projects'] as const;
+        return scopeTypes.every((type) => isEqual(sortBy(actual[type]), sortBy(expected[type])));
+    }
+
+    async waitForClusterApiDeletion(clusterId: string, timeout = 60): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                try {
+                    const clusters = await clusterUtils.list();
+                    return !clusters.some((cluster) => cluster.uuid === clusterId);
+                } catch (error) {
+                    logger.warn(`Failed to check deletion of cluster ${clusterId}`, error);
+                    return false;
+                }
+            },
+            `Wait for cluster ${clusterId} API deletion`,
+            true,
+            timeout,
+            2
+        );
+    }
+
+    async waitForClusterNodePoolsDeletion(clusterId: string, timeout = 60): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                try {
+                    const pools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate(
+                        undefined,
+                        clusterId
+                    );
+                    return pools.length === 0;
+                } catch (error) {
+                    logger.warn(`Failed to check node pools deletion for cluster ${clusterId}`, error);
+                    return false;
+                }
+            },
+            `Wait for node pools of cluster ${clusterId} deletion`,
+            true,
+            timeout,
+            2
+        );
+    }
+
+    async waitForSchedulingOrgUnitDeletion(
+        unit: Pick<SchedulingOrgUnit, 'kind' | 'name' | 'namespace'> & { id?: string },
+        options: { includeNamespace?: boolean } = {},
+        timeout = 60
+    ): Promise<void> {
+        if (unit.kind === 'project') {
+            await this.waitForSchedulingProjectDeletion(unit, options, timeout);
+        } else {
+            await this.waitForSchedulingDepartmentDeletion(unit, timeout);
+        }
+    }
+
+    async waitForSchedulingProjectDeletion(
+        project: Pick<SchedulingOrgUnit, 'name' | 'namespace'> & { id?: string },
+        options: { includeNamespace?: boolean } = {},
+        timeout = 60
+    ): Promise<void> {
+        await resolveOrgUnitCrds();
+        const checks = [
+            this.waitForCondition(
+                async () => {
+                    const projects = await orgUnitUtils.getProjectsByClusterId(undefined, undefined, {
+                        allPages: true
+                    });
+                    return !projects.some(
+                        (item) =>
+                            item.name === project.name || (project.id !== undefined && item.id === project.id)
+                    );
+                },
+                `Wait for project ${project.name} API deletion`,
+                true,
+                timeout,
+                2
+            ),
+            projectUtils.waitForProjectCrdToBeDeleted(project.name),
+            this.waitForQueuesDeletion('project', project.name, timeout)
+        ];
+
+        if (options.includeNamespace !== false) {
+            const namespace = project.namespace ?? Utils.namespaceFromProjectName(project.name);
+            checks.push(this.waitForNamespaceDeletion(namespace, timeout));
+        }
+        await Promise.all(checks);
+    }
+
+    async waitForSchedulingDepartmentDeletion(
+        department: Pick<SchedulingOrgUnit, 'name'> & { id?: string },
+        timeout = 60
+    ): Promise<void> {
+        await resolveOrgUnitCrds();
+        await Promise.all([
+            this.waitForCondition(
+                async () => {
+                    const departments = await orgUnitUtils.getDepartments(undefined, { allPages: true });
+                    return !departments.some(
+                        (item) =>
+                            item.name === department.name ||
+                            (department.id !== undefined && item.id === department.id)
+                    );
+                },
+                `Wait for department ${department.name} API deletion`,
+                true,
+                timeout,
+                2
+            ),
+            departmentUtils.waitForDepartmentCrdToBeDeleted(department.name),
+            this.waitForQueuesDeletion('runai/department-name', department.name, timeout)
+        ]);
+    }
+
+    async waitForQueuesDeletion(labelKey: string, labelValue: string, timeout = 60): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                const queues = await kubeCli.getCrds(crds.queueCrd);
+                return !queues.some((queue) => queue.metadata?.labels?.[labelKey] === labelValue);
+            },
+            `Wait for queues with ${labelKey}=${labelValue} deletion`,
+            true,
+            timeout,
+            2
+        );
+    }
+
+    async waitForNamespaceDeletion(namespace: string, timeout = 60): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                try {
+                    await kubeCli.CoreV1Api.readNamespace({ name: namespace });
+                    return false;
+                } catch (error) {
+                    if ((error.code ?? error.body?.code) !== StatusCodes.NOT_FOUND) {
+                        throw error;
+                    }
+                    return true;
+                }
+            },
+            `Wait for namespace ${namespace} deletion`,
+            true,
+            timeout,
+            2
+        );
+    }
+
+    async waitForSchedulingSnapshot(
+        unit: SchedulingOrgUnit,
+        pool: SchedulingPool,
+        timeout = 60,
+        matchesExpectedState?: (snapshot: SchedulingSnapshot) => boolean
+    ): Promise<SchedulingSnapshot> {
+        const [snapshot] = await this.waitForSchedulingSnapshotRequests(
+            [{ unit, pool, matchesExpectedState }],
+            timeout
+        );
+        return snapshot;
+    }
+
+    private async waitForSchedulingSnapshotRequests(
+        requests: SchedulingSnapshotRequest[],
+        timeout = 60
+    ): Promise<SchedulingSnapshot[]> {
+        if (!requests.length) {
+            return [];
+        }
+
+        let snapshots: (SchedulingSnapshot | undefined)[];
+        const resources = requests.map(({ unit, pool }) => unit.name + '/' + pool.nodePoolName);
+        await this.waitForCondition(
+            async () => {
+                snapshots = await orgUnitUtils.getNodePoolSchedulingSnapshots(requests);
+                return snapshots.every((snapshot, index) =>
+                    this.isSchedulingSnapshotReady(snapshot, requests[index].matchesExpectedState)
+                );
+            },
+            'Wait for API and CR resources to match for ' + resources.join(', '),
+            true,
+            timeout,
+            2
+        );
+        return snapshots.filter((snapshot): snapshot is SchedulingSnapshot => snapshot !== undefined);
+    }
+
+    private isSchedulingSnapshotReady(
+        snapshot: SchedulingSnapshot | undefined,
+        matchesExpectedState?: (snapshot: SchedulingSnapshot) => boolean
+    ): boolean {
+        if (!snapshot) {
+            return false;
+        }
+
+        const expected = crdUtils.getExpectedNodePoolSchedulingState(snapshot.api, snapshot.capabilities);
+        const entry = structuredClone(snapshot.entry);
+        const queue = structuredClone(snapshot.queue);
+        crdUtils.roundMemoryQuotaToThreeDigitsAfterDecimal(entry.resources);
+        crdUtils.roundMemoryQuotaToThreeDigitsAfterDecimal(queue.resources);
+        if (!isEqual(entry, expected.entry) || !isEqual(queue, expected.queue)) {
+            return false;
+        }
+
+        if (!matchesExpectedState) {
+            return true;
+        }
+        return matchesExpectedState(snapshot);
+    }
+
+    async waitForSchedulingSnapshotsFromBaseline(
+        baseline: SchedulingSnapshot[],
+        matchesExpectedState?: (before: SchedulingSnapshot, after: SchedulingSnapshot) => boolean,
+        timeout = 60
+    ): Promise<SchedulingSnapshot[]> {
+        return await this.waitForSchedulingSnapshotRequests(
+            baseline.map((before) => ({
+                unit: { kind: before.orgUnitKind, id: before.orgUnitId, name: before.orgUnitName },
+                pool: {
+                    nodePoolId: before.nodePoolId,
+                    nodePoolName: before.nodePoolName
+                },
+                matchesExpectedState: matchesExpectedState
+                    ? (after: SchedulingSnapshot): boolean => matchesExpectedState(before, after)
+                    : undefined
+            })),
+            timeout
+        );
+    }
+
+    async waitForSchedulingSnapshots(
+        units: SchedulingOrgUnit[],
+        pools: SchedulingPool[],
+        matchesExpectedState?: (snapshot: SchedulingSnapshot) => boolean,
+        timeout = 60
+    ): Promise<SchedulingSnapshot[]> {
+        return await this.waitForSchedulingSnapshotRequests(
+            units.flatMap((unit) => pools.map((pool) => ({ unit, pool, matchesExpectedState }))),
+            timeout
+        );
+    }
+
+    async waitForSchedulingSnapshotsByPool(
+        units: SchedulingOrgUnit[],
+        pools: SchedulingPool[],
+        timeout = 60
+    ): Promise<SchedulingSnapshot[][]> {
+        const snapshots = await this.waitForSchedulingSnapshots(units, pools, undefined, timeout);
+        return pools.map(({ nodePoolId }) =>
+            snapshots.filter((snapshot) => snapshot.nodePoolId === nodePoolId)
+        );
+    }
+
+    async waitForNodePoolQueuesToBeDeleted(nodePoolName: string, timeout = 90): Promise<void> {
+        await this.waitForCondition(
+            async () => {
+                const queues = await kubeCli.getCrds(crds.queueCrd);
+                return queues.every((queue) => queue.metadata?.labels?.['runai/node-pool'] !== nodePoolName);
+            },
+            `Wait for queues of node pool ${nodePoolName} to be deleted`,
+            true,
+            timeout
+        );
     }
 
     async waitForCrd(

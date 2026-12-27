@@ -12,25 +12,28 @@ import (
 	"net/http"
 	"slices"
 
+	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v2/workflows"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/topology"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_crud/validators"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_integration"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_utils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	workloadMgrApi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	logging "github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
-
-const workflowTypeGroup = "argoproj.io"
 
 func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *workloadsApi.WorkflowSpecSpec,
 	tenantSettingsClient clients.TenantSettingsClient,
@@ -43,6 +46,10 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 	target, targetErr := resolveSubmissionTarget(ctx, params.Response.ProjectId, params.Response.ClusterId)
 	if targetErr != nil {
 		return targetErr
+	}
+
+	if versionErr := services_utils.ValidateClusterSupportsCapability(ctx, params.Response.ClusterId, checker.MinVersionOfWorkflows); versionErr != nil {
+		return versionErr
 	}
 
 	if identityErr := assignWorkloadIdentity(ctx, params, target); identityErr != nil {
@@ -78,9 +85,14 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 		return optionsErr
 	}
 
+	clusterStorageConfig, configErr := buildClusterStorageConfig(ctx, params.Response.ClusterId)
+	if configErr != nil {
+		return configErr
+	}
+
 	composed := &workflows.WorkflowTarget{}
 	workflowComposer := workflows.NewWorkflowComposer(params.WorkloadType, params.Response.Name, target.project.Name, target.namespace,
-		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools)
+		params.Response.CreatedBy, params.Response.AssetsMapping, options, actualNodePools).WithClusterStorageConfig(clusterStorageConfig)
 	if composerErr := workflowComposer.Compose(spec, composed)(); composerErr != nil {
 		return workloadsApi.NewSubmissionErrorV2(composerErr.Code, composerErr.Message)
 	}
@@ -239,7 +251,7 @@ func applyWorkflowFields(ctx context.Context, target *submissionTarget, clusterI
 	}
 
 	if !convutils.HasValue(spec.Category) || !convutils.HasValue(spec.PriorityClass) {
-		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, workflowTypeGroup)
+		typeConfig, typeConfigErr := dao.DbGetWorkloadTypeConfigByNameGroup(ctx, target.tenantId, Workflow, commonconstants.ArgoWorkflowGroup)
 		if typeConfigErr != nil {
 			return ToSubmissionError(typeConfigErr)
 		}
@@ -299,4 +311,77 @@ func newWorkflowResponse(meta *workloadsApi.SupersetWorkload, spec *workloadsApi
 		ActualPhase:   meta.ActualPhase,
 		Spec:          spec,
 	}
+}
+
+func getWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {
+	snapshot, getErr := getWorkflowSnapshot(ctx, workloadId)
+	if getErr != nil {
+		return api.Response(int(getErr.Code), getErr), nil
+	}
+
+	actualPhase, phaseErr := services_integration.GetPhaseOfWorkload(ctx, &snapshot.ClusterId, workloadId)
+	if phaseErr != nil {
+		return api.Response(int(phaseErr.Code), phaseErr), nil
+	}
+
+	phase := workloadsApi.Phase(actualPhase)
+	response := newWorkflowResponse(&workloadsApi.SupersetWorkload{
+		Name:          snapshot.Name,
+		RequestedName: snapshot.RequestedName,
+		WorkloadId:    snapshot.ID.String(),
+		ProjectId:     snapshot.ProjectId,
+		DepartmentId:  &snapshot.DepartmentId,
+		ClusterId:     snapshot.ClusterId,
+		CreatedBy:     snapshot.CreatedBy,
+		CreatedAt:     snapshot.CreatedAt,
+		ActualPhase:   &phase,
+	}, snapshot.Spec)
+	sanitizeWorkflowResponse(ctx, &response)
+
+	return api.Response(http.StatusOK, response), nil
+}
+
+func setWorkflowRunState(ctx context.Context, workloadId string, request api.WorkflowRunStateRequest) (api.ImplResponse, error) {
+	if request.Value != api.WORKFLOWRUNSTATE_CANCEL {
+		return api.Response(http.StatusBadRequest, api.NewValidationError("only cancel is supported for workflows")), nil
+	}
+	result := cancelWorkflows(ctx, []string{workloadId})
+	if len(result.Failed) > 0 {
+		failure := result.Failed[0]
+		return api.Response(int(failure.Code), api.NewError(int(failure.Code), failure.Message, nil)), nil
+	}
+
+	return api.Response(http.StatusAccepted, api.HttpResponse{Code: http.StatusAccepted, Message: "Workflow cancellation request accepted."}), nil
+}
+
+func deleteWorkflow(ctx context.Context, workloadId string) (api.ImplResponse, error) {
+	if _, getErr := getWorkflowSnapshot(ctx, workloadId); getErr != nil {
+		if getErr.Code != http.StatusNotFound {
+			return api.Response(int(getErr.Code), getErr), nil
+		}
+		// A failure to save the snapshot doesn't fail the submission, so a workflow without a snapshot is still deleted.
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("workflow snapshot of workload %s not found, deleting the workload without it", workloadId)
+	}
+
+	res, err := ChangeDesiredStates(ctx, []string{workloadId}, api.WORKLOADDESIREDPHASE_DELETED)
+	if res.Code >= 200 && res.Code < 300 {
+		res.Body = nil // When deleting a single workload, we do not return a response body for 2xx status codes.
+	}
+	return res, err
+}
+
+// getWorkflowSnapshot returns the snapshot of a workflow that was submitted through the workflows API. A workload of
+// another type has no workflow snapshot, so the workflows API doesn't get it.
+func getWorkflowSnapshot(ctx context.Context, workloadId string) (*models_crud.WorkflowSnapshot, *api.Error) {
+	tenantId, apiErr := services_utils.ParseTenantId(ctx)
+	if apiErr != nil {
+		return nil, apiErr
+	}
+
+	permittedScopes, scopesErr := authorization_client.ParsePermittedScopes(ctx)
+	if scopesErr != nil {
+		permittedScopes = nil
+	}
+
+	return dao_crud.DbGetWorkflowSnapshot(ctx, tenantId, workloadId, permittedScopes)
 }

@@ -100,10 +100,11 @@ interface IHybridComputeSectionElements {
     increaseSharedMemory: string;
     extendedResourceToggleBtn: string;
     extendedResourceBtn: string;
-    nodesToggleBtn: string;
+    nodeAffinityToggleBtn: string;
     nodeAffinityInput: string;
     autoScaling: IAutoScalingSectionElements;
     workersInput: string;
+    topologyToggleBtn: string;
     topologyBtn: string;
     topologyKeyInput: string;
     topologyOperatorSelect: string;
@@ -173,6 +174,8 @@ interface IHybridDrawerElements {
 
 interface INodePoolSectionElements {
     nodePoolListItem: string;
+    nodePoolItem: (name: string) => string;
+    nodePoolDragHandle: string;
     addNodePoolBtn: string;
     nodePoolDropdownItem: (name: string) => string;
 }
@@ -377,7 +380,7 @@ export class HybridForm extends WorkloadPage {
             increaseSharedMemory: '[aid="shm-toggle"]',
             extendedResourceToggleBtn: '[aid="extended-resources-sub-section"]',
             extendedResourceBtn: '.add-button',
-            nodesToggleBtn: '[aid="nodes-sub-section"]',
+            nodeAffinityToggleBtn: '[aid="node-affinity-sub-section"]',
             nodeAffinityInput: '[aid="node-affinity-input"]',
             autoScaling: {
                 sectionSelector: '[aid="compute-section-auto-scale-btn"]',
@@ -389,6 +392,7 @@ export class HybridForm extends WorkloadPage {
                 scaleToZeroRetentionSecondsInput: '[aid="scale-to-zero-retention-seconds-input"]'
             },
             workersInput: '[aid="workers-input"]',
+            topologyToggleBtn: '[aid="topology-sub-section"]',
             topologyBtn: '[aid="add-topology-btn"]',
             topologyKeyInput: '[aid="topology-key-input"]',
             topologyOperatorSelect: '[aid="topology-operator-select"]'
@@ -429,7 +433,10 @@ export class HybridForm extends WorkloadPage {
             }
         };
         this.nodePoolSection = {
-            nodePoolListItem: '.workload-node-pool-list-item',
+            nodePoolListItem: `${this.hybridComputeSection.sectionSelector} [aid^="pool-row-"]`,
+            nodePoolItem: (name: string): string =>
+                `${this.hybridComputeSection.sectionSelector} [aid="pool-row-${name}"]`,
+            nodePoolDragHandle: '.pool-grip',
             addNodePoolBtn: 'button:has-text("NODE POOL")',
             nodePoolDropdownItem: (name: string): string => `.q-menu .q-item:has-text("${name}")`
         };
@@ -1097,7 +1104,6 @@ export class HybridForm extends WorkloadPage {
     }
 
     async openNodesSection(): Promise<void> {
-        await this.locator(this.hybridComputeSection.nodesToggleBtn).click();
         await this.page.waitForSelector(this.nodePoolSection.nodePoolListItem, {
             state: 'visible',
             timeout: 5000
@@ -1105,7 +1111,11 @@ export class HybridForm extends WorkloadPage {
     }
 
     async fillNodeAffinityInput(val: string): Promise<void> {
-        return this.locator(this.hybridComputeSection.nodeAffinityInput).fill(val);
+        const nodeAffinityToggle = this.page.locator(this.hybridComputeSection.nodeAffinityToggleBtn);
+        if ((await nodeAffinityToggle.getAttribute('aria-expanded')) === 'false') {
+            await nodeAffinityToggle.click();
+        }
+        await this.page.locator(this.hybridComputeSection.nodeAffinityInput).fill(val);
     }
 
     async fillConfigMapSubPathInput(val: string): Promise<void> {
@@ -1163,10 +1173,7 @@ export class HybridForm extends WorkloadPage {
     }
 
     async isNodePoolSelected(nodePoolName: string): Promise<boolean> {
-        const selectedNodePools = await this.page
-            .locator(this.nodePoolSection.nodePoolListItem)
-            .allTextContents();
-        return selectedNodePools.some((name) => name.includes(nodePoolName));
+        return (await this.page.locator(this.nodePoolSection.nodePoolItem(nodePoolName)).count()) > 0;
     }
 
     async addNodePoolIfNotSelected(nodePoolName: string): Promise<void> {
@@ -1181,23 +1188,21 @@ export class HybridForm extends WorkloadPage {
     }
 
     async dragNodePoolToTop(nodePoolName: string): Promise<void> {
-        const allItems = this.page.locator(this.nodePoolSection.nodePoolListItem);
+        const sourceRow = this.page.locator(this.nodePoolSection.nodePoolItem(nodePoolName));
+        const firstRow = this.page.locator(this.nodePoolSection.nodePoolListItem).first();
+        const dragHandle = sourceRow.locator(this.nodePoolSection.nodePoolDragHandle);
+
+        await sourceRow.waitFor({ state: 'visible', timeout: 5000 });
 
         await waitUtils.waitForCondition(
             async () => {
-                const names = await allItems.allTextContents();
-                const fromIndex = names.findIndex((name) => name.includes(nodePoolName));
-
-                if (fromIndex === -1) {
-                    throw new Error(`Node pool not found in selected list: ${nodePoolName}`);
-                }
-                if (fromIndex === 0) {
+                if ((await firstRow.getAttribute('aid')) === `pool-row-${nodePoolName}`) {
                     return true;
                 }
 
-                await this.page.waitForSelector(this.nodePoolSection.nodePoolListItem, { state: 'visible' });
-                await allItems.nth(fromIndex).dragTo(allItems.nth(0));
-                logger.warn(`dragNodePoolToTop: ${nodePoolName} is not at top yet, retrying`);
+                await dragHandle.dragTo(firstRow);
+                // Sortable's fallback drag suppresses the next click; consume it on the inert handle.
+                await dragHandle.click();
 
                 return false;
             },
@@ -1228,6 +1233,7 @@ export class HybridForm extends WorkloadPage {
             image?: string;
             cmdInput?: string;
             argsInput?: string;
+            preemptibility?: string;
         } = {}
     ): Promise<void> {
         await this.openWorkloadForm(WorkloadType.Training);
@@ -1263,6 +1269,10 @@ export class HybridForm extends WorkloadPage {
         }
         if (options.cmdInput || options.argsInput) {
             await this.fillRuntimeSettings(options.cmdInput, options.argsInput);
+        }
+        if (options.preemptibility) {
+            await this.openGeneralSection();
+            await this.selectPreemptibility(options.preemptibility);
         }
         await this.clickOnSubmit();
     }
@@ -1541,14 +1551,22 @@ export class HybridForm extends WorkloadPage {
     }
 
     async setTopology(topoKey: string, operator: string): Promise<void> {
-        await this.locator(this.hybridComputeSection.topologyBtn).click();
-        await this.locator(this.hybridComputeSection.topologyKeyInput).fill(topoKey);
-        await this.locator(this.hybridComputeSection.topologyOperatorSelect).click();
+        const topologyToggle = this.page.locator(this.hybridComputeSection.topologyToggleBtn);
+        if ((await topologyToggle.getAttribute('aria-expanded')) === 'false') {
+            await topologyToggle.click();
+        }
+        await this.page.locator(this.hybridComputeSection.topologyBtn).click();
+        await this.page.locator(this.hybridComputeSection.topologyKeyInput).fill(topoKey);
+        await this.page.locator(this.hybridComputeSection.topologyOperatorSelect).click();
         await this.page.getByRole('option', { name: operator }).click();
     }
 
     async openImagePullPolicySection(): Promise<void> {
         await this.locator(this.hybridEnvironmentSection.imagePullPolicySubSection).click();
+    }
+
+    async openGeneralSection(): Promise<void> {
+        await this.page.locator(this.hybridGeneralSection.sectionSelector).click();
     }
 
     async selectPreemptibility(preemptibility: string): Promise<void> {

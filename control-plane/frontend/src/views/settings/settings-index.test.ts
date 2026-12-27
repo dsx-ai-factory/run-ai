@@ -36,6 +36,7 @@ function permission(resourceType: ResourceType, actions: Action[]): Permission {
 function buildSettingsMap(): Map<string, Setting> {
   return new Map<string, Setting>([
     [SettingKeys.AdvancedGPUMetrics, { key: SettingKeys.AdvancedGPUMetrics, value: "false" }],
+    [SettingKeys.GpuOverProvisioning, { key: SettingKeys.GpuOverProvisioning, value: "true" }],
     [SettingKeys.EnablePolicies, { key: SettingKeys.EnablePolicies, value: "false" }],
     [SettingKeys.LimitQuotaOverSubscription, { key: SettingKeys.LimitQuotaOverSubscription, value: "false" }],
   ]);
@@ -69,7 +70,11 @@ function createWrapper({ permissions = [], clusterSupportsNgc = false, routeQuer
       mocks: { $route: { query: routeQuery } },
       stubs: {
         AnalyticsSection: { name: "AnalyticsSection", template: "<div data-test='analytics'></div>" },
-        ResourcesSection: { name: "ResourcesSection", template: "<div data-test='resources'></div>" },
+        ResourcesSection: {
+          name: "ResourcesSection",
+          props: ["resourceSettings"],
+          template: "<div data-test='resources'></div>",
+        },
         WorkloadsSection: { name: "WorkloadsSection", template: "<div data-test='workloads'></div>" },
         SecuritySection: {
           name: "SecuritySection",
@@ -86,7 +91,7 @@ function createWrapper({ permissions = [], clusterSupportsNgc = false, routeQuer
     },
   });
 
-  return { wrapper, permissionStore, settingStore };
+  return { wrapper, permissionStore };
 }
 
 function visibleSections(wrapper: ReturnType<typeof createWrapper>["wrapper"]) {
@@ -310,5 +315,15 @@ describe("settings-index.vue - security section deep link", () => {
 
   it("unrelated section query → security section stays collapsed", () => {
     expect(securityDefaultOpened({ section: "notifications" })).toBe(false);
+  });
+});
+
+it("keeps department quota and GPU optimization as the only General resource settings", () => {
+  const { wrapper } = createWrapper({ permissions: [permission(ResourceType.Settings, ALL_CRUD)] });
+  const resources = wrapper.findComponent({ name: "ResourcesSection" }).props("resourceSettings");
+
+  expect(resources).toStrictEqual({
+    projectsOverDepartmentQuota: { key: SettingKeys.LimitQuotaOverSubscription, value: "false" },
+    gpuOptimization: { key: SettingKeys.GpuOverProvisioning, value: "true" },
   });
 });

@@ -140,6 +140,13 @@ rules:
   - update
   - watch
 - apiGroups:
+  - nvidia.com
+  resources:
+  - gpuclusters
+  verbs:
+  - get
+  - list
+- apiGroups:
   - rbac.authorization.k8s.io
   resources:
   - clusterrolebindings

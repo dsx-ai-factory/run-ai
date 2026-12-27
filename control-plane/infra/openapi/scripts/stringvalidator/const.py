@@ -14,6 +14,8 @@ valid_regexes = [
     "^[a-z][-_a-z0-9]*[a-z0-9]$",
     # Kubernetes Names Regex With Length
     "^[a-z][-a-z0-9]{0,62}$",
+    # Kubernetes Label Values Regex With Length, Beginning With A Letter
+    "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
     # Free Text Regex
     ".*",
     # Memory Quantity Regex

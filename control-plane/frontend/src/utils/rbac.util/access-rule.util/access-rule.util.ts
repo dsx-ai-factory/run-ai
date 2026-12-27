@@ -4,6 +4,7 @@
  */
 
 import {
+  ALL_AUTHENTICATED_USERS_LABEL,
   accessRuleNoStatusMessage,
   accessRulePhaseLabel,
   AccessRuleStatusMap,
@@ -22,6 +23,7 @@ import {
   type Permission,
   type ResourceTypeGroupId,
   ScopeType,
+  SubjectTypeExtended,
 } from "@/swagger-models/authorization-client";
 import type { TRolesTypes } from "@/models/roles.model";
 import type { IUser } from "@/models/user.model";
@@ -41,6 +43,7 @@ export const accessRuleUtil = {
   getAccessRuleModalHeader,
   getAccessRuleModalSubHeader,
   isScopePage,
+  formatSubject,
   getUserSubjectIds,
   sortAndGroupPermissionsByGroupId,
   getStatusColOptions,
@@ -49,6 +52,20 @@ export const accessRuleUtil = {
 };
 
 const CLOUD_OPERATOR_ROLE_NAME = "Cloud operator";
+
+function formatSubject(accessRule: AccessRule): string {
+  switch (accessRule.subjectType) {
+    case SubjectTypeExtended.AllAuthenticatedUsers:
+      return ALL_AUTHENTICATED_USERS_LABEL;
+    case SubjectTypeExtended.Group:
+      return `Group - ${accessRule.subjectId}`;
+    case SubjectTypeExtended.ServiceAccount:
+    case SubjectTypeExtended.App:
+      return `Service account - ${accessRule.subjectId}`;
+    default:
+      return accessRule.subjectId;
+  }
+}
 
 function getAccessRuleModalDisplayConfig(page: EAccessRuleModalPage): IAccessRuleDisplayConfig {
   switch (page) {

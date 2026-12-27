@@ -8,6 +8,7 @@ package dao_crud
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
@@ -20,6 +21,22 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm/logger"
 )
+
+func DbGetManifestSnapshot(ctx context.Context, tenantID uint, workloadID uuid.UUID, updateCount int64) (*api.ManifestSnapshotResponse, *api.Error) {
+	var snapshot api.ManifestSnapshotResponse
+	err := runaidb.DB().WithContext(ctx).Model(&models_crud.ManifestSnapshot{}).
+		Select("spec ->> 'raw_manifest' AS raw_manifest, spec ->> 'effective_manifest' AS effective_manifest, spec ->> 'configuration' AS configuration").
+		Where("tenant_id = ? AND id = ? AND update_count = ? AND snapshot_kind = ?", tenantID, workloadID, updateCount, models_crud.SnapshotKindManifest).
+		Take(&snapshot)
+	if errors.Is(err, orm.ErrRecordNotFound) {
+		return nil, api.NewError(http.StatusNotFound, "Manifest snapshot not found", nil)
+	}
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to read manifest snapshot %s at count %d (database error type %T)", workloadID, updateCount, err)
+		return nil, api.NewError(http.StatusServiceUnavailable, "Failed to read the manifest snapshot", nil)
+	}
+	return &snapshot, nil
+}
 
 func DbSaveManifestSnapshot(ctx context.Context, tenantID uint, workloadID uuid.UUID, updateCount int64, request api.ManifestSnapshotRequest) *api.Error {
 	row := models_crud.ManifestSnapshot{

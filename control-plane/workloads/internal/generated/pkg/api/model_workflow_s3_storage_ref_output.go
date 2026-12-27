@@ -20,7 +20,7 @@ var dummyWorkflowS3StorageRefOutput = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkflowS3StorageRefOutput - The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task's own.
+// WorkflowS3StorageRefOutput - The folder in which the task writes its output. When the task ends, its files are copied to the storage's bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project's namespace. Every attempt of the task copies its files to the same folder.
 type WorkflowS3StorageRefOutput struct {
 
 	// The path of the folder in the task's container. (mandatory)

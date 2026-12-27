@@ -16,7 +16,6 @@ import (
 
 	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients/tenantsmanager"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 
@@ -48,25 +47,25 @@ func NewErrorResponse(apiError *api.Error) api.ImplResponse {
 	}
 }
 
-func extractTenantIdFromCtxAndClusterId(ctx context.Context, clusterId string) (tenantId int32, apiErr *api.Error) {
+func extractTenantIdFromCtxAndClusterId(ctx context.Context, clusterDao ClusterDao, clusterId string) (tenantId int32, apiErr *api.Error) {
 	tenantId, err := ParseTenantId(ctx)
 	if !runaictx.IsManagementTenant(ctx) {
 		return tenantId, err
 	}
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	cluster, err := clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return 0, err
 	}
 	return cluster.TenantId, nil
 }
 
-func extractTenantIdFromCtxAndValidateClusterExistence(ctx context.Context, clusterId string) (tenantId int32, apiErr *api.Error) {
+func extractTenantIdFromCtxAndValidateClusterExistence(ctx context.Context, clusterDao ClusterDao, clusterId string) (tenantId int32, apiErr *api.Error) {
 	tenantId, err := ParseTenantId(ctx)
 	if err != nil {
 		return 0, api.NewError(http.StatusBadRequest, "Failed to get parse tenant for cluster with id: "+clusterId, nil)
 	}
 
-	cluster, err := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
+	cluster, err := clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, ext_api.VerbosityFull)
 	if err != nil {
 		return 0, api.NewError(http.StatusBadRequest, "Failed to get cluster with id: "+clusterId, nil)
 	}

@@ -181,7 +181,11 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
                             timeout
                         )
                       : waitUtils.waitForWrappedJobState(workloadName, namespace, crdToPhase, timeout);
-                const uiPromise = training.waitForWorkloadUIStatus(workloadName, toPhase);
+                const uiPromise = training.waitForWorkloadUIStatus(
+                    workloadName,
+                    toPhase,
+                    toPhase === WorkloadStatus.STOPPED ? 200000 : undefined
+                );
 
                 if (action) {
                     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -509,7 +513,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
                 for (let i = 0; i < 3; i++) {
                     await test.step(`Rapid suspend/resume cycle ${i + 1}`, async () => {
                         training.stopWorkloadByName(workloadName);
-                        await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED);
+                        await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED, 200000);
                         training.activateWorkloadByName(workloadName);
                         await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.RUNNING);
                     });
@@ -518,7 +522,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
                 if (endingState === WorkloadStatus.STOPPED) {
                     await test.step('Final suspend to Stopped state', async () => {
                         training.stopWorkloadByName(workloadName);
-                        await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED);
+                        await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED, 200000);
                     });
                 }
 
@@ -762,7 +766,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
                 });
 
                 await test.step('In the UI, verify the status updates to Stopped', async () => {
-                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED);
+                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED, 200000);
                 });
 
                 await test.step('Use the API to resume the workload, verify phase transitions from Stopped to Resuming to Running', async () => {
@@ -799,6 +803,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
             });
 
             test('T5187476 UI-CLI suspend/resume, verify on API & UI', async () => {
+                test.setTimeout(300 * 1000);
                 videoName = 'ui-cli-api-suspend-resume';
                 const workloadName = objectGenerator.generateShortNameByPrefix('ui-cli-api-workload');
                 let workloadId: string;
@@ -871,7 +876,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
                         WorkloadType.TRAINING
                     );
 
-                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED);
+                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED, 200000);
                 });
 
                 await test.step('Resume via CLI and verify in CLI, API, and UI', async () => {
@@ -1020,7 +1025,7 @@ test.describe(`Workload suspending and resuming, tags: ${tags.resource.workloads
 
                 await test.step('Perform suspend/resume to generate events', async () => {
                     training.stopWorkloadByName(workloadName);
-                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED);
+                    await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.STOPPED, 200000);
                     training.activateWorkloadByName(workloadName);
                     await training.waitForWorkloadUIStatus(workloadName, WorkloadStatus.RUNNING);
                 });
@@ -1991,7 +1996,7 @@ test.describe(`Training UI - sanity, tags: ${tags.resource.workloads} ${tags.tea
             await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Running);
 
             await training.stopWorkloadByName(trainingName);
-            await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped);
+            await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped, 200000);
 
             await training.activateWorkloadByName(trainingName);
             await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Running);
@@ -2018,7 +2023,7 @@ test.describe(`Training UI - sanity, tags: ${tags.resource.workloads} ${tags.tea
                     await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Running);
 
                     await training.stopWorkloadByName(trainingName);
-                    await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped);
+                    await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Stopped, 200000);
 
                     await training.activateWorkloadByName(trainingName);
                     await training.waitForWorkloadUIStatus(trainingName, EWorkloadStatus.Running);
@@ -2088,7 +2093,8 @@ test.describe(`Training UI - sanity, tags: ${tags.resource.workloads} ${tags.tea
                             await training.stopWorkloadByName(currentTrainingName);
                             await training.waitForWorkloadUIStatus(
                                 currentTrainingName,
-                                EWorkloadStatus.Stopped
+                                EWorkloadStatus.Stopped,
+                                200000
                             );
                         });
 

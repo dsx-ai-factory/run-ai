@@ -42,20 +42,28 @@ func (a CASecret) Execute(ctx context.Context, deps orchestrator2.Deps) (orchest
 	if err != nil {
 		return orchestrator2.ActionResult{}, err
 	}
-	labels := map[string]string{"app.kubernetes.io/managed-by": "Helm"}
+
+	labels := map[string]string{}
+
+	var annotations map[string]string
+
+	if a.HelmRelease != "" {
+		labels["app.kubernetes.io/managed-by"] = "Helm"
+		annotations = map[string]string{
+			"meta.helmclient.sh/release-name":      a.HelmRelease,
+			"meta.helmclient.sh/release-namespace": a.Namespace,
+		}
+	}
 	for k, v := range a.Labels {
 		labels[k] = v
 	}
 	secret := &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{Kind: "Secret", APIVersion: "v1"},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      a.SecretName,
-			Namespace: a.Namespace,
-			Labels:    labels,
-			Annotations: map[string]string{
-				"meta.helmclient.sh/release-name":      a.HelmRelease,
-				"meta.helmclient.sh/release-namespace": a.Namespace,
-			},
+			Name:        a.SecretName,
+			Namespace:   a.Namespace,
+			Labels:      labels,
+			Annotations: annotations,
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{"runai-ca.pem": caData},

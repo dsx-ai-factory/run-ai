@@ -25,8 +25,8 @@ type WorkloadV2MetadataUpdateParams struct {
 	// Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value.
 	Priority NullableString `json:"priority,omitempty" validate:"regexp=.*"`
 	// Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform.
-	Category      NullableString                  `json:"category,omitempty" validate:"regexp=.*"`
-	Configuration NullableWorkloadV2Configuration `json:"configuration,omitempty"`
+	Category      NullableString                                `json:"category,omitempty" validate:"regexp=.*"`
+	Configuration NullableWorkloadV2MetadataUpdateConfiguration `json:"configuration,omitempty"`
 }
 
 // NewWorkloadV2MetadataUpdateParams instantiates a new WorkloadV2MetadataUpdateParams object
@@ -133,9 +133,9 @@ func (o *WorkloadV2MetadataUpdateParams) UnsetCategory() {
 }
 
 // GetConfiguration returns the Configuration field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *WorkloadV2MetadataUpdateParams) GetConfiguration() WorkloadV2Configuration {
+func (o *WorkloadV2MetadataUpdateParams) GetConfiguration() WorkloadV2MetadataUpdateConfiguration {
 	if o == nil || IsNil(o.Configuration.Get()) {
-		var ret WorkloadV2Configuration
+		var ret WorkloadV2MetadataUpdateConfiguration
 		return ret
 	}
 	return *o.Configuration.Get()
@@ -144,7 +144,7 @@ func (o *WorkloadV2MetadataUpdateParams) GetConfiguration() WorkloadV2Configurat
 // GetConfigurationOk returns a tuple with the Configuration field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *WorkloadV2MetadataUpdateParams) GetConfigurationOk() (*WorkloadV2Configuration, bool) {
+func (o *WorkloadV2MetadataUpdateParams) GetConfigurationOk() (*WorkloadV2MetadataUpdateConfiguration, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -160,8 +160,8 @@ func (o *WorkloadV2MetadataUpdateParams) HasConfiguration() bool {
 	return false
 }
 
-// SetConfiguration gets a reference to the given NullableWorkloadV2Configuration and assigns it to the Configuration field.
-func (o *WorkloadV2MetadataUpdateParams) SetConfiguration(v WorkloadV2Configuration) {
+// SetConfiguration gets a reference to the given NullableWorkloadV2MetadataUpdateConfiguration and assigns it to the Configuration field.
+func (o *WorkloadV2MetadataUpdateParams) SetConfiguration(v WorkloadV2MetadataUpdateConfiguration) {
 	o.Configuration.Set(&v)
 }
 

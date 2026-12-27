@@ -392,7 +392,7 @@ const NodePoolIndex = defineComponent({
     appStore.setPageLoading(false);
     countNodePools(filterBy.value);
     return {
-      editSteps: stepsToSelectOptions(getNodePoolWizardSteps("identity")),
+      editSteps: stepsToSelectOptions(getNodePoolWizardSteps()),
       setFilterBy,
       clearFilters,
       refreshList,

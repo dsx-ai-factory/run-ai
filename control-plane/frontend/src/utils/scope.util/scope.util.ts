@@ -4,14 +4,27 @@
  */
 
 import type { IScopeModel, IUIAssetCreationMeta } from "@/models/global.model";
+import type { IUISuperWorkloadCreationRequest } from "@/models/workload.model";
 import { Scope } from "@/swagger-models/assets-service-client";
 import { ScopeType } from "@/swagger-models/authorization-client";
 
 export const scopeUtil = {
+  getGpuInventoryProject,
   updateScope,
   getScopeId,
   getScopeModelFromTypeAndId,
 };
+
+function getGpuInventoryProject(
+  model: Pick<IUISuperWorkloadCreationRequest, "projectId" | "scopeId" | "scopeType">,
+  isTemplate: boolean,
+): string | undefined {
+  if (isTemplate && model.scopeType) {
+    if (model.scopeType !== ScopeType.Project) return undefined;
+    return (model.scopeId ?? model.projectId)?.toString() || undefined;
+  }
+  return model.projectId?.toString() || undefined;
+}
 
 function updateScope(assetCreationMeta: IUIAssetCreationMeta, updatedScope: IScopeModel): IUIAssetCreationMeta {
   assetCreationMeta.scope = updatedScope.scope;

@@ -152,8 +152,7 @@ func (wc *WorkflowComposer) composeStorageRefInputs(ref *workloadsApi.WorkflowS3
 			input := &ref.Inputs[inputIndex]
 			mountPath := path.Clean(convutils.Deref(input.MountPath.Get(), ""))
 			// Argo downloads an input into the main container's volume that contains its path. Argo downloads the files
-			// readable only by root, so the Run:ai init container will mount this volume to make them readable by all
-			// users.
+			// readable only by root, so the Run:ai init container mounts this volume to make them readable by all users.
 			folder := path.Dir(mountPath)
 			if _, exists := inputsVolumes[folder]; !exists {
 				if mountsPath(container, folder) {

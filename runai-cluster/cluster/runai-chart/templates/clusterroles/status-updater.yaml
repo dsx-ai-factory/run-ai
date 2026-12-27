@@ -37,6 +37,7 @@ rules:
     resources:
       - resourceclaims
       - resourceclaimtemplates
+      - resourceslices
     verbs:
       - get
       - list
@@ -196,6 +197,7 @@ rules:
     resources:
       - resourceclaims
       - resourceclaimtemplates
+      - resourceslices
     verbs:
       - get
       - list

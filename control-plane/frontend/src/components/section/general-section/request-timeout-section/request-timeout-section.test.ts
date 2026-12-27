@@ -66,7 +66,23 @@ describe("request-timeout-section.vue", () => {
     expect(reqInput.props("disable")).toBe(false);
     expect(reqInput.props("policyRules")).toEqual(defaultPolicyRules.requestTimeoutSeconds);
     expect(reqInput.props("min")).toBe(5);
-    expect(reqInput.props("max")).toBe(600);
+    expect(reqInput.props("max")).toBeNull();
+  });
+
+  it.each([
+    { name: "no policy maximum", max: undefined, value: 1200, valid: true },
+    { name: "system policy maximum", max: 600, value: 1200, valid: false },
+    { name: "raised policy maximum", max: 1800, value: 1200, valid: true },
+    { name: "policy boundary", max: 1800, value: 1800, valid: true },
+    { name: "above policy maximum", max: 1800, value: 1801, valid: false },
+  ])("validates request timeout against $name", ({ max, value, valid }) => {
+    const wrapper = mountCmp({
+      modelValue: { ...defaultModelValue, requestTimeoutSeconds: value },
+      policyRules: { requestTimeoutSeconds: { max } },
+    });
+    const inputs = wrapper.findAllComponents(DurationInputSection);
+    expect(inputs[1].vm.rangeRule() === true).toBe(valid);
+    expect(inputs[0].vm.maxSecondsAllowedValue).toBe(43200);
   });
 
   it("disables DurationInputSection if disable prop is true", () => {

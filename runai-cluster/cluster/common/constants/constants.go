@@ -13,6 +13,10 @@ const (
 	WorkloadOwnerUIDAnnotation        = "run.ai/workload-owner-uid"
 	WorkloadLabel                     = "run.ai/workload" // this label is used to identify new workloads in the cluster that were created by the agent from the backend
 
+	// AnnotationsBackendWorkloadBaseGeneration is the WorkloadRunner generation that the agent replaced when it
+	// wrote the current update counter. Only a condition observed at a higher generation can describe that update.
+	AnnotationsBackendWorkloadBaseGeneration = "run.ai/workload-update-base-generation"
+
 	AdditionalNIMWorkload  = "nimWorkload"
 	AdditionalVLLMWorkload = "vllmWorkload"
 

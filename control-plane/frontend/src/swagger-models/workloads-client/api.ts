@@ -3189,10 +3189,10 @@ export interface DistributedInferenceCommonDefaultsV2 {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonDefaultsV2
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -3256,10 +3256,10 @@ export interface DistributedInferenceCommonRulesV2 {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -3323,10 +3323,10 @@ export interface DistributedInferenceCommonRulesV2AllOf {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof DistributedInferenceCommonRulesV2AllOf
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -3372,10 +3372,10 @@ export interface DistributedInferenceCommonSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -3439,10 +3439,10 @@ export interface DistributedInferenceCommonSpecAllOf {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceCommonSpecAllOf
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -5359,10 +5359,10 @@ export interface DistributedInferenceSpecSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceSpecSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -5635,10 +5635,10 @@ export interface DistributedInferenceTemplateSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof DistributedInferenceTemplateSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -12065,6 +12065,255 @@ export interface ListWorkloadTypes200Response {
     'types': Array<WorkloadTypeConfig>;
 }
 /**
+ * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
+ * @export
+ * @interface LoadAwareRouting
+ */
+export interface LoadAwareRouting {
+    /**
+     * Turns load-aware routing on.
+     * @type {boolean}
+     * @memberof LoadAwareRouting
+     */
+    'enabled'?: boolean | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingProfile}
+     * @memberof LoadAwareRouting
+     */
+    'profile'?: LoadAwareRoutingProfile | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingWeights}
+     * @memberof LoadAwareRouting
+     */
+    'weights'?: LoadAwareRoutingWeights | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServer}
+     * @memberof LoadAwareRouting
+     */
+    'modelServer'?: LoadAwareRoutingModelServer | null;
+}
+/**
+ * The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.  Possible values: - `vllm`: vLLM, in a version that exports vllm:kv_cache_usage_perc. (Default) - `sglang`: SGLang, run with --enable-metrics. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingModelServer = {
+    Vllm: 'vllm',
+    Sglang: 'sglang'
+} as const;
+
+export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[keyof typeof LoadAwareRoutingModelServer];
+
+
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerOptions
+ */
+export interface LoadAwareRoutingModelServerOptions {
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingModelServerOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingModelServerOptions
+     */
+    'options'?: Array<LoadAwareRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerOptionsOptionsInner
+ */
+export interface LoadAwareRoutingModelServerOptionsOptionsInner {
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServer}
+     * @memberof LoadAwareRoutingModelServerOptionsOptionsInner
+     */
+    'value': LoadAwareRoutingModelServer | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof LoadAwareRoutingModelServerOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingModelServerRules
+ */
+export interface LoadAwareRoutingModelServerRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingModelServerOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingModelServerRules
+     */
+    'options'?: Array<LoadAwareRoutingModelServerOptionsOptionsInner> | null;
+}
+/**
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * @export
+ * @enum {string}
+ */
+
+export const LoadAwareRoutingProfile = {
+    Balanced: 'balanced',
+    LeastLoaded: 'leastLoaded',
+    CacheAffinity: 'cacheAffinity',
+    Custom: 'custom'
+} as const;
+
+export type LoadAwareRoutingProfile = typeof LoadAwareRoutingProfile[keyof typeof LoadAwareRoutingProfile];
+
+
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileOptions
+ */
+export interface LoadAwareRoutingProfileOptions {
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingProfileOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingProfileOptions
+     */
+    'options'?: Array<LoadAwareRoutingProfileOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileOptionsOptionsInner
+ */
+export interface LoadAwareRoutingProfileOptionsOptionsInner {
+    /**
+     * 
+     * @type {LoadAwareRoutingProfile}
+     * @memberof LoadAwareRoutingProfileOptionsOptionsInner
+     */
+    'value': LoadAwareRoutingProfile | null;
+    /**
+     * Textual description of the value
+     * @type {string}
+     * @memberof LoadAwareRoutingProfileOptionsOptionsInner
+     */
+    'displayed'?: string | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingProfileRules
+ */
+export interface LoadAwareRoutingProfileRules {
+    /**
+     * 
+     * @type {SourceOfRule}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'sourceOfRule'?: SourceOfRule | null;
+    /**
+     * Whether the field is mandatory, default to false.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'required'?: boolean | null;
+    /**
+     * Whether the value of the field is editable, default to true
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'canEdit'?: boolean | null;
+    /**
+     * Blocks the field to prevent workloads from specifying any value for it.
+     * @type {boolean}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'blocked'?: boolean | null;
+    /**
+     * 
+     * @type {Array<LoadAwareRoutingProfileOptionsOptionsInner>}
+     * @memberof LoadAwareRoutingProfileRules
+     */
+    'options'?: Array<LoadAwareRoutingProfileOptionsOptionsInner> | null;
+}
+/**
+ * 
+ * @export
+ * @interface LoadAwareRoutingRules
+ */
+export interface LoadAwareRoutingRules {
+    /**
+     * 
+     * @type {BooleanRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'enabled'?: BooleanRules | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingProfileRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'profile'?: LoadAwareRoutingProfileRules | null;
+    /**
+     * 
+     * @type {LoadAwareRoutingModelServerRules}
+     * @memberof LoadAwareRoutingRules
+     */
+    'modelServer'?: LoadAwareRoutingModelServerRules | null;
+}
+/**
+ * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
+ * @export
+ * @interface LoadAwareRoutingWeights
+ */
+export interface LoadAwareRoutingWeights {
+    /**
+     * Prefer replicas with fewer queued requests.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'queue'?: number | null;
+    /**
+     * Prefer replicas with more free KV cache.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'kvCache'?: number | null;
+    /**
+     * Prefer replicas that already hold the beginning of the prompt.
+     * @type {number}
+     * @memberof LoadAwareRoutingWeights
+     */
+    'prefixCache'?: number | null;
+}
+/**
  * 
  * @export
  * @interface ManifestSnapshotRequest
@@ -12140,6 +12389,31 @@ export interface ManifestSnapshotRequest {
      * Outgoing plugin settings encoded as a JSON object, when present.
      * @type {string}
      * @memberof ManifestSnapshotRequest
+     */
+    'configuration'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface ManifestSnapshotResponse
+ */
+export interface ManifestSnapshotResponse {
+    /**
+     * Saved raw manifest encoded as a JSON object.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
+     */
+    'rawManifest': string;
+    /**
+     * Saved effective manifest encoded as a JSON object.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
+     */
+    'effectiveManifest': string;
+    /**
+     * Saved plugin settings encoded as a JSON object, when present.
+     * @type {string}
+     * @memberof ManifestSnapshotResponse
      */
     'configuration'?: string;
 }
@@ -16941,10 +17215,10 @@ export interface SupersetDefaults {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof SupersetDefaults
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -17784,10 +18058,10 @@ export interface SupersetRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof SupersetRules
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -18784,10 +19058,10 @@ export interface SupersetSpec {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof SupersetSpec
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -19745,7 +20019,7 @@ export interface SyncRevisions207Response {
     'failedRevisions': Array<string>;
 }
 /**
- * Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+ * Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group\'s groupPort.
  * @export
  * @interface SynchronizedStart
  */
@@ -19757,13 +20031,7 @@ export interface SynchronizedStart {
      */
     'enabled'?: boolean | null;
     /**
-     * The port that the tasks of the group use to reach each other before they start. It must be a port that the group\'s tasks don\'t use. (mandatory when enabled)
-     * @type {number}
-     * @memberof SynchronizedStart
-     */
-    'port'?: number | null;
-    /**
-     * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
+     * How long, in seconds, each task waits for the group\'s other tasks. The default is 600.
      * @type {number}
      * @memberof SynchronizedStart
      */
@@ -19802,13 +20070,13 @@ export interface TaskExitCodeRange {
     'to'?: number | null;
 }
 /**
- * When and how many times the task is retried. Each retry runs the task again as a new attempt. Retrying a task that decides its group\'s result restarts the whole group.
+ * When and how many times the task is retried. The task of a group with a single task is retried as a new attempt, in a new pod. In a group with a leader, each task other than the leader is retried in its own container, which runs the task\'s command again, and a retry of the leader restarts the whole group, in new pods. In a group of several tasks without a leader, a retry of any task restarts the whole group, in new pods.
  * @export
  * @interface TaskRetry
  */
 export interface TaskRetry {
     /**
-     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`, when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption.
+     * The maximum number of retries. The task is retried when it ends with one of `onExitCodes`. The task of a group with a single task is also retried when it\'s preempted, and after an infrastructure error such as a lost node. 0 means that the task isn\'t retried, and fails on its first failure or preemption. In a group of several tasks without a leader, the group restarts up to the sum of its tasks\' limits, whichever task asks to be retried.
      * @type {number}
      * @memberof TaskRetry
      */
@@ -21910,10 +22178,10 @@ export interface UnifiedPolicyInfoPerReplicaTypeDefaults {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof UnifiedPolicyInfoPerReplicaTypeDefaults
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -22236,10 +22504,10 @@ export interface UnifiedPolicyInfoPerReplicaTypeRules {
     'category'?: StringRules | null;
     /**
      * 
-     * @type {BooleanRules}
+     * @type {LoadAwareRoutingRules}
      * @memberof UnifiedPolicyInfoPerReplicaTypeRules
      */
-    'loadAwareRouting'?: BooleanRules;
+    'loadAwareRouting'?: LoadAwareRoutingRules | null;
     /**
      * 
      * @type {ArrayRules}
@@ -22803,10 +23071,10 @@ export interface UnifiedSpecWorker {
     'category'?: string | null;
     /**
      * 
-     * @type {boolean}
+     * @type {LoadAwareRouting}
      * @memberof UnifiedSpecWorker
      */
-    'loadAwareRouting'?: boolean;
+    'loadAwareRouting'?: LoadAwareRouting | null;
     /**
      * A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available.
      * @type {Array<string>}
@@ -23359,6 +23627,38 @@ export interface Workflow {
     'spec'?: WorkflowSpecSpec;
 }
 /**
+ * The IDs and action to perform on up to 100 native workflows.
+ * @export
+ * @interface WorkflowBatch
+ */
+export interface WorkflowBatch {
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof WorkflowBatch
+     */
+    'ids': Array<string>;
+    /**
+     * 
+     * @type {WorkflowBatchAction}
+     * @memberof WorkflowBatch
+     */
+    'action': WorkflowBatchAction;
+}
+/**
+ * The action to perform on workflows submitted through the workflows API.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowBatchAction = {
+    Cancel: 'cancel'
+} as const;
+
+export type WorkflowBatchAction = typeof WorkflowBatchAction[keyof typeof WorkflowBatchAction];
+
+
+/**
  * 
  * @export
  * @interface WorkflowComputeProfile
@@ -23536,13 +23836,19 @@ export interface WorkflowGroupFields {
      */
     'dependsOn'?: Array<string> | null;
     /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupFields
+     */
+    'groupPort'?: number | null;
+    /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}
      * @memberof WorkflowGroupFields
      */
     'leader'?: string | null;
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
      * @type {string}
      * @memberof WorkflowGroupFields
      */
@@ -23573,13 +23879,19 @@ export interface WorkflowGroupsInner {
      */
     'dependsOn'?: Array<string> | null;
     /**
+     * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+     * @type {number}
+     * @memberof WorkflowGroupsInner
+     */
+    'groupPort'?: number | null;
+    /**
      * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
      * @type {string}
      * @memberof WorkflowGroupsInner
      */
     'leader'?: string | null;
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The name of the group. It must be unique in the workflow, begin with a letter, and end with a letter or a digit. (mandatory)
      * @type {string}
      * @memberof WorkflowGroupsInner
      */
@@ -23640,6 +23952,227 @@ export interface WorkflowPlacementProfile {
      * @memberof WorkflowPlacementProfile
      */
     'tolerations'?: Array<Toleration> | null;
+}
+/**
+ * A group of a workflow, an attempt of the group, or a task of the attempt, with its status.
+ * @export
+ * @interface WorkflowProgressEntry
+ */
+export interface WorkflowProgressEntry {
+    /**
+     * The name of the entry\'s group, then the number of an attempt in parentheses, then the name of a task after a dot. A group\'s path is its name, such as train. An attempt\'s path adds the attempt\'s number, which starts at 1, such as train(1), and is the same as the attempt field, which only an attempt\'s entry has. A task\'s path adds the task\'s name to its attempt\'s path, such as train(1).worker, and a task that has no attempt yet has no number in its path, such as train.worker. 
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'path': string;
+    /**
+     * 
+     * @type {WorkflowProgressEntryType}
+     * @memberof WorkflowProgressEntry
+     */
+    'type': WorkflowProgressEntryType;
+    /**
+     * The name of the group or the task. An attempt has the name of its group.
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'name': string;
+    /**
+     * The path of the group of an attempt, or of the attempt of a task. A task that has no attempt yet has its group as its parent. 
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'parentPath'?: string | null;
+    /**
+     * The paths of the groups that a group depends on, which are the groups\' names.
+     * @type {Array<string>}
+     * @memberof WorkflowProgressEntry
+     */
+    'dependsOn'?: Array<string> | null;
+    /**
+     * The number of an attempt, starting at 1.
+     * @type {number}
+     * @memberof WorkflowProgressEntry
+     */
+    'attempt'?: number | null;
+    /**
+     * 
+     * @type {WorkflowProgressEntryStatus}
+     * @memberof WorkflowProgressEntry
+     */
+    'status': WorkflowProgressEntryStatus;
+    /**
+     * The reason for the status, if any.
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'message'?: string | null;
+    /**
+     * The time that the entry started.
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'startedAt'?: string | null;
+    /**
+     * The time that the entry ended.
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'finishedAt'?: string | null;
+    /**
+     * The ID of the pod of a task. Each attempt of a task is also a workload of its own, whose ID is the ID of its pod. 
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'podId'?: string | null;
+    /**
+     * The name of the node that the pod of a task runs on.
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'nodeName'?: string | null;
+    /**
+     * The exit code of a task\'s command.
+     * @type {number}
+     * @memberof WorkflowProgressEntry
+     */
+    'exitCode'?: number | null;
+    /**
+     * The action that a task\'s exit code asks for. COMPLETE - the exit code is 0 or one of the task\'s successExitCodes. RESCHEDULE - the exit code is one of the task\'s retry.onExitCodes, or the task was stopped, such as when it was preempted, so it\'s retried while it has retries left. FAIL - any other exit code. 
+     * @type {string}
+     * @memberof WorkflowProgressEntry
+     */
+    'action'?: string | null;
+}
+/**
+ * The status of the entry. NotStarted - the group or the task hasn\'t started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won\'t run, since a group that it depends on failed. Preempted - the scheduler evicted the entry\'s pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn\'t mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed. 
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowProgressEntryStatus = {
+    NotStarted: 'NotStarted',
+    Pending: 'Pending',
+    Running: 'Running',
+    Completed: 'Completed',
+    Failed: 'Failed',
+    Omitted: 'Omitted',
+    Preempted: 'Preempted'
+} as const;
+
+export type WorkflowProgressEntryStatus = typeof WorkflowProgressEntryStatus[keyof typeof WorkflowProgressEntryStatus];
+
+
+/**
+ * Whether the entry is a group, an attempt of a group, or a task of an attempt.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowProgressEntryType = {
+    Group: 'group',
+    Attempt: 'attempt',
+    Task: 'task'
+} as const;
+
+export type WorkflowProgressEntryType = typeof WorkflowProgressEntryType[keyof typeof WorkflowProgressEntryType];
+
+
+/**
+ * 
+ * @export
+ * @interface WorkflowProgressResponse
+ */
+export interface WorkflowProgressResponse {
+    /**
+     * Offset for the next page of results. Present only when there are more entries beyond the current page (i.e., the number of returned entries equals the limit). 
+     * @type {number}
+     * @memberof WorkflowProgressResponse
+     */
+    'next'?: number;
+    /**
+     * The groups, attempts and tasks of the workflow, ordered by their paths. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+     * @type {Array<WorkflowProgressEntry>}
+     * @memberof WorkflowProgressResponse
+     */
+    'entries': Array<WorkflowProgressEntry>;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowProgressSyncRequest
+ */
+export interface WorkflowProgressSyncRequest {
+    /**
+     * The ID of the workflow.
+     * @type {string}
+     * @memberof WorkflowProgressSyncRequest
+     */
+    'workloadId': string;
+    /**
+     * All the entries of the workflow. The workflow\'s entries that aren\'t sent are deleted.
+     * @type {Array<WorkflowProgressEntry>}
+     * @memberof WorkflowProgressSyncRequest
+     */
+    'entries': Array<WorkflowProgressEntry>;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowProgressSyncResponse
+ */
+export interface WorkflowProgressSyncResponse {
+    /**
+     * 
+     * @type {Array<string>}
+     * @memberof WorkflowProgressSyncResponse
+     */
+    'successfullySyncedWorkloads': Array<string>;
+    /**
+     * The workflows whose progress wasn\'t synced, such as workflows that aren\'t in the control plane yet.
+     * @type {Array<string>}
+     * @memberof WorkflowProgressSyncResponse
+     */
+    'failedWorkloads': Array<string>;
+}
+/**
+ * 
+ * @export
+ * @interface WorkflowProgressUpdateRequest
+ */
+export interface WorkflowProgressUpdateRequest {
+    /**
+     * The entries to add or update, by their paths.
+     * @type {Array<WorkflowProgressEntry>}
+     * @memberof WorkflowProgressUpdateRequest
+     */
+    'entries': Array<WorkflowProgressEntry>;
+}
+/**
+ * Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+ * @export
+ * @enum {string}
+ */
+
+export const WorkflowRunState = {
+    Cancel: 'cancel'
+} as const;
+
+export type WorkflowRunState = typeof WorkflowRunState[keyof typeof WorkflowRunState];
+
+
+/**
+ * 
+ * @export
+ * @interface WorkflowRunStateRequest
+ */
+export interface WorkflowRunStateRequest {
+    /**
+     * 
+     * @type {WorkflowRunState}
+     * @memberof WorkflowRunStateRequest
+     */
+    'value': WorkflowRunState;
 }
 /**
  * 
@@ -23753,7 +24286,7 @@ export interface WorkflowS3StorageRef {
     'output'?: WorkflowS3StorageRefOutput | null;
 }
 /**
- * The folder in which the task writes its output. Its files are kept in the storage, in a folder of the task\'s own.
+ * The folder in which the task writes its output. When the task ends, its files are copied to the storage\'s bucket, under <namespace>/<workflow>/<group>/<task>/0/, where the namespace is the project\'s namespace. Every attempt of the task copies its files to the same folder.
  * @export
  * @interface WorkflowS3StorageRefOutput
  */
@@ -23884,13 +24417,13 @@ export interface WorkflowStorageProfile {
  */
 export interface WorkflowStorageRefInput {
     /**
-     * The name of the group. It must be unique in the workflow, and begin with a letter. (mandatory)
+     * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. (mandatory)
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
     'group'?: string | null;
     /**
-     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
      * @type {string}
      * @memberof WorkflowStorageRefInput
      */
@@ -23982,7 +24515,7 @@ export interface WorkflowTask {
      */
     'labels'?: Array<Label> | null;
     /**
-     * The name of the task. It must be unique in its group, and begin with a letter. It can be omitted in a group with a single task, which then takes the group\'s name.
+     * The name of the task. It must be unique in its group, begin with a letter, and end with a letter or a digit. It can be omitted in a group with a single task, which then takes the group\'s name.
      * @type {string}
      * @memberof WorkflowTask
      */
@@ -24561,7 +25094,8 @@ export const WorkloadActionType = {
     Update: 'update',
     Delete: 'delete',
     Suspend: 'suspend',
-    Resume: 'resume'
+    Resume: 'resume',
+    Cancel: 'cancel'
 } as const;
 
 export type WorkloadActionType = typeof WorkloadActionType[keyof typeof WorkloadActionType];
@@ -25620,7 +26154,7 @@ export interface WorkloadMeta {
     'warnings'?: Array<SubmissionWarning>;
 }
 /**
- * Specify which metric data to request.
+ * Specify which metric data to request.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one result for the requested `start` to `end` period, so `numberOfSamples` does not apply. The period must be at least one second.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period. - `VLLM_CACHED_PROMPT_TOKENS_TOTAL` - Input tokens served from the prefix cache in the period, already included in `VLLM_PROMPT_TOKENS_TOTAL`. Requires vLLM 0.16.0 or later. - `VLLM_FINISHED_ENGINE_REQUEST_COUNT` - Engine requests that finished in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_AVG`, `VLLM_GENERATION_TOKENS_PER_REQUEST_AVG` - Average input or output tokens per finished engine request in the period. - `VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES`, `VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES` - Approximate p50, p95 and p99 input or output tokens per finished engine request in the period.  All values are in tokens, except the request count. 
  * @export
  * @enum {string}
  */
@@ -25663,6 +26197,14 @@ export const WorkloadMetricType = {
     VllmRequestPrefillTimeSecondsPercentiles: 'VLLM_REQUEST_PREFILL_TIME_SECONDS_PERCENTILES',
     VllmRequestDecodeTimeSecondsPercentiles: 'VLLM_REQUEST_DECODE_TIME_SECONDS_PERCENTILES',
     VllmInterTokenLatencySecondsPercentiles: 'VLLM_INTER_TOKEN_LATENCY_SECONDS_PERCENTILES',
+    VllmPromptTokensTotal: 'VLLM_PROMPT_TOKENS_TOTAL',
+    VllmGenerationTokensTotal: 'VLLM_GENERATION_TOKENS_TOTAL',
+    VllmCachedPromptTokensTotal: 'VLLM_CACHED_PROMPT_TOKENS_TOTAL',
+    VllmFinishedEngineRequestCount: 'VLLM_FINISHED_ENGINE_REQUEST_COUNT',
+    VllmPromptTokensPerRequestAvg: 'VLLM_PROMPT_TOKENS_PER_REQUEST_AVG',
+    VllmGenerationTokensPerRequestAvg: 'VLLM_GENERATION_TOKENS_PER_REQUEST_AVG',
+    VllmPromptTokensPerRequestPercentiles: 'VLLM_PROMPT_TOKENS_PER_REQUEST_PERCENTILES',
+    VllmGenerationTokensPerRequestPercentiles: 'VLLM_GENERATION_TOKENS_PER_REQUEST_PERCENTILES',
     NvlinkBandwidthTotal: 'NVLINK_BANDWIDTH_TOTAL'
 } as const;
 
@@ -26339,6 +26881,12 @@ export interface WorkloadSyncFields {
     'conditions'?: Array<Condition>;
     /**
      * 
+     * @type {WorkloadSyncFieldsUpdateResult}
+     * @memberof WorkloadSyncFields
+     */
+    'updateResult'?: WorkloadSyncFieldsUpdateResult | null;
+    /**
+     * 
      * @type {string}
      * @memberof WorkloadSyncFields
      */
@@ -26524,6 +27072,49 @@ export interface WorkloadSyncFieldsTopology {
      * @memberof WorkloadSyncFieldsTopology
      */
     'requiredPlacement'?: string;
+}
+/**
+ * 
+ * @export
+ * @interface WorkloadSyncFieldsUpdateResult
+ */
+export interface WorkloadSyncFieldsUpdateResult {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'runnerUid': string;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'updateCount': number;
+    /**
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+     * @type {number}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'observedGeneration'?: number | null;
+    /**
+     * 
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'reason'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadSyncFieldsUpdateResult
+     */
+    'message'?: string;
 }
 /**
  * Select a telemetry type.
@@ -27192,6 +27783,65 @@ export interface WorkloadTypesForSync {
      */
     'workloadTypes'?: Array<WorkloadTypeForSync>;
 }
+/**
+ * Cluster-sync\'s observation of a control-plane-managed WorkloadRunner.
+ * @export
+ * @interface WorkloadUpdateReport
+ */
+export interface WorkloadUpdateReport {
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'runnerUid': string;
+    /**
+     * 
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'updateCount': number;
+    /**
+     * Generation observed by the condition that established Accepted or AttemptFailed. Omitted for Pending and Delivered.
+     * @type {number}
+     * @memberof WorkloadUpdateReport
+     */
+    'observedGeneration'?: number | null;
+    /**
+     * 
+     * @type {WorkloadUpdateReportState}
+     * @memberof WorkloadUpdateReport
+     */
+    'state': WorkloadUpdateReportState;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'reason'?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof WorkloadUpdateReport
+     */
+    'message'?: string;
+}
+/**
+ * 
+ * @export
+ * @enum {string}
+ */
+
+export const WorkloadUpdateReportState = {
+    Pending: 'Pending',
+    Delivered: 'Delivered',
+    Accepted: 'Accepted',
+    AttemptFailed: 'AttemptFailed'
+} as const;
+
+export type WorkloadUpdateReportState = typeof WorkloadUpdateReportState[keyof typeof WorkloadUpdateReportState];
+
+
 /**
  * Quantity of an extended resource.
  * @export
@@ -35021,7 +35671,47 @@ export class UnifiedApi extends BaseAPI {
 export const WorkflowsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Create a workflow using container related fields.
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows: async (workflowBatch: WorkflowBatch, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workflowBatch' is not null or undefined
+            assertParamExists('batchWorkflows', 'workflowBatch', workflowBatch)
+            const localVarPath = `/api/v1/workflows/batch`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowBatch, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35134,6 +35824,182 @@ export const WorkflowsApiAxiosParamCreator = function (configuration?: Configura
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+         * @summary Get the progress of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getWorkflowProgress: async (workloadId: string, offset?: number, limit?: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('getWorkflowProgress', 'workloadId', workloadId)
+            const localVarPath = `/api/v1/workflows/{workloadId}/progress`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (offset !== undefined) {
+                localVarQueryParameter['offset'] = offset;
+            }
+
+            if (limit !== undefined) {
+                localVarQueryParameter['limit'] = limit;
+            }
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setWorkflowRunState: async (workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('setWorkflowRunState', 'workloadId', workloadId)
+            // verify required parameter 'workflowRunStateRequest' is not null or undefined
+            assertParamExists('setWorkflowRunState', 'workflowRunStateRequest', workflowRunStateRequest)
+            const localVarPath = `/api/v1/workflows/{workloadId}/runState`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowRunStateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
+         * @summary Sync the progress of workflows from the cluster.
+         * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        syncWorkflowProgress: async (workflowProgressSyncRequest: Array<WorkflowProgressSyncRequest>, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workflowProgressSyncRequest' is not null or undefined
+            assertParamExists('syncWorkflowProgress', 'workflowProgressSyncRequest', workflowProgressSyncRequest)
+            const localVarPath = `/api/v1/workflows/progress-sync`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowProgressSyncRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
+         * @summary Update entries of a workflow\'s progress from the cluster.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateWorkflowProgress: async (workloadId: string, workflowProgressUpdateRequest: WorkflowProgressUpdateRequest, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('updateWorkflowProgress', 'workloadId', workloadId)
+            // verify required parameter 'workflowProgressUpdateRequest' is not null or undefined
+            assertParamExists('updateWorkflowProgress', 'workflowProgressUpdateRequest', workflowProgressUpdateRequest)
+            const localVarPath = `/api/v1/workloads/{workloadId}/workflow-progress`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(workflowProgressUpdateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -35145,7 +36011,18 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = WorkflowsApiAxiosParamCreator(configuration)
     return {
         /**
-         * Create a workflow using container related fields.
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<BatchResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.batchWorkflows(workflowBatch, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35177,6 +36054,54 @@ export const WorkflowsApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getWorkflow(workloadId, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
+        /**
+         * Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+         * @summary Get the progress of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getWorkflowProgress(workloadId: string, offset?: number, limit?: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<WorkflowProgressResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getWorkflowProgress(workloadId, offset, limit, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<HttpResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.setWorkflowRunState(workloadId, workflowRunStateRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
+         * @summary Sync the progress of workflows from the cluster.
+         * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async syncWorkflowProgress(workflowProgressSyncRequest: Array<WorkflowProgressSyncRequest>, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.syncWorkflowProgress(workflowProgressSyncRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
+         * @summary Update entries of a workflow\'s progress from the cluster.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateWorkflowProgress(workloadId: string, workflowProgressUpdateRequest: WorkflowProgressUpdateRequest, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateWorkflowProgress(workloadId, workflowProgressUpdateRequest, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
     }
 };
 
@@ -35188,7 +36113,17 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
     const localVarFp = WorkflowsApiFp(configuration)
     return {
         /**
-         * Create a workflow using container related fields.
+         * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+         * @summary Workflow batch operations.
+         * @param {WorkflowBatch} workflowBatch 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchWorkflows(workflowBatch: WorkflowBatch, options?: any): AxiosPromise<BatchResponse> {
+            return localVarFp.batchWorkflows(workflowBatch, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
          * @summary Create a workflow.
          * @param {WorkflowCreationRequest} [workflowCreationRequest] 
          * @param {*} [options] Override http request option.
@@ -35217,6 +36152,50 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
         getWorkflow(workloadId: string, options?: any): AxiosPromise<Workflow> {
             return localVarFp.getWorkflow(workloadId, options).then((request) => request(axios, basePath));
         },
+        /**
+         * Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+         * @summary Get the progress of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} [offset] The offset of the first item returned in the collection.
+         * @param {number} [limit] The maximum number of entries to return.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getWorkflowProgress(workloadId: string, offset?: number, limit?: number, options?: any): AxiosPromise<WorkflowProgressResponse> {
+            return localVarFp.getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+         * @summary Set the run state of a workflow.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: any): AxiosPromise<HttpResponse> {
+            return localVarFp.setWorkflowRunState(workloadId, workflowRunStateRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
+         * @summary Sync the progress of workflows from the cluster.
+         * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        syncWorkflowProgress(workflowProgressSyncRequest: Array<WorkflowProgressSyncRequest>, options?: any): AxiosPromise<void> {
+            return localVarFp.syncWorkflowProgress(workflowProgressSyncRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
+         * @summary Update entries of a workflow\'s progress from the cluster.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateWorkflowProgress(workloadId: string, workflowProgressUpdateRequest: WorkflowProgressUpdateRequest, options?: any): AxiosPromise<void> {
+            return localVarFp.updateWorkflowProgress(workloadId, workflowProgressUpdateRequest, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -35228,7 +36207,19 @@ export const WorkflowsApiFactory = function (configuration?: Configuration, base
  */
 export class WorkflowsApi extends BaseAPI {
     /**
-     * Create a workflow using container related fields.
+     * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+     * @summary Workflow batch operations.
+     * @param {WorkflowBatch} workflowBatch 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public batchWorkflows(workflowBatch: WorkflowBatch, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).batchWorkflows(workflowBatch, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.
      * @param {WorkflowCreationRequest} [workflowCreationRequest] 
      * @param {*} [options] Override http request option.
@@ -35261,6 +36252,58 @@ export class WorkflowsApi extends BaseAPI {
      */
     public getWorkflow(workloadId: string, options?: AxiosRequestConfig) {
         return WorkflowsApiFp(this.configuration).getWorkflow(workloadId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Retrieve the groups of a workflow, the attempts of each group and the tasks of each attempt, with their statuses. The groups that haven\'t started yet, and their tasks, come from the workflow\'s spec. 
+     * @summary Get the progress of a workflow.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {number} [offset] The offset of the first item returned in the collection.
+     * @param {number} [limit] The maximum number of entries to return.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public getWorkflowProgress(workloadId: string, offset?: number, limit?: number, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).getWorkflowProgress(workloadId, offset, limit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+     * @summary Set the run state of a workflow.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {WorkflowRunStateRequest} workflowRunStateRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public setWorkflowRunState(workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).setWorkflowRunState(workloadId, workflowRunStateRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Replace the progress of each given workflow: add or update its sent entries by their paths, and delete its entries that weren\'t sent. 
+     * @summary Sync the progress of workflows from the cluster.
+     * @param {Array<WorkflowProgressSyncRequest>} workflowProgressSyncRequest The whole progress of each workflow.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public syncWorkflowProgress(workflowProgressSyncRequest: Array<WorkflowProgressSyncRequest>, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).syncWorkflowProgress(workflowProgressSyncRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Add or update the given entries of the workflow\'s progress by their paths, and keep its other entries.
+     * @summary Update entries of a workflow\'s progress from the cluster.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {WorkflowProgressUpdateRequest} workflowProgressUpdateRequest The entries of the workflow\&#39;s progress that changed.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkflowsApi
+     */
+    public updateWorkflowProgress(workloadId: string, workflowProgressUpdateRequest: WorkflowProgressUpdateRequest, options?: AxiosRequestConfig) {
+        return WorkflowsApiFp(this.configuration).updateWorkflowProgress(workloadId, workflowProgressUpdateRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
@@ -40528,6 +41571,48 @@ export const WorkloadsApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
+         * 
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalGetManifestSnapshot: async (workloadId: string, updateCount: number, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'workloadId' is not null or undefined
+            assertParamExists('internalGetManifestSnapshot', 'workloadId', workloadId)
+            // verify required parameter 'updateCount' is not null or undefined
+            assertParamExists('internalGetManifestSnapshot', 'updateCount', updateCount)
+            const localVarPath = `/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}`
+                .replace(`{${"workloadId"}}`, encodeURIComponent(String(workloadId)))
+                .replace(`{${"updateCount"}}`, encodeURIComponent(String(updateCount)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
          * @summary List the workloads referencing a resource claim template (Internal API).
          * @param {InternalResourceClaimTemplateWorkloadsRequest} internalResourceClaimTemplateWorkloadsRequest 
@@ -41295,6 +42380,18 @@ export const WorkloadsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
+         * 
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ManifestSnapshotResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.internalGetManifestSnapshot(workloadId, updateCount, options);
+            return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
+        },
+        /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
          * @summary List the workloads referencing a resource claim template (Internal API).
          * @param {InternalResourceClaimTemplateWorkloadsRequest} internalResourceClaimTemplateWorkloadsRequest 
@@ -41659,6 +42756,17 @@ export const WorkloadsApiFactory = function (configuration?: Configuration, base
          */
         internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest: InternalEnrichOrgUnitRankingRequest, options?: any): AxiosPromise<InternalEnrichOrgUnitRankingResponse> {
             return localVarFp.internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Get the archived YAML configuration for a workload and queue count.
+         * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+         * @param {number} updateCount Queue count assigned to the archived configuration.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: any): AxiosPromise<ManifestSnapshotResponse> {
+            return localVarFp.internalGetManifestSnapshot(workloadId, updateCount, options).then((request) => request(axios, basePath));
         },
         /**
          * Lists the workloads in the given scope whose pods reference the ResourceClaimTemplate with the given name, with the pods that use it and the ResourceClaim each pod is bound to. Standalone ResourceClaims are never included. Results are limited to the workloads the caller is permitted to read. Used by assets-service to serve the workloads view of a managed resource claim template. 
@@ -42046,6 +43154,19 @@ export class WorkloadsApi extends BaseAPI {
      */
     public internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest: InternalEnrichOrgUnitRankingRequest, options?: AxiosRequestConfig) {
         return WorkloadsApiFp(this.configuration).internalEnrichOrgUnitRanking(internalEnrichOrgUnitRankingRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Get the archived YAML configuration for a workload and queue count.
+     * @param {string} workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param {number} updateCount Queue count assigned to the archived configuration.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof WorkloadsApi
+     */
+    public internalGetManifestSnapshot(workloadId: string, updateCount: number, options?: AxiosRequestConfig) {
+        return WorkloadsApiFp(this.configuration).internalGetManifestSnapshot(workloadId, updateCount, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

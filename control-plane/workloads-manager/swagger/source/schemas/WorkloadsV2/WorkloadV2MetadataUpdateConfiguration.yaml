@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+type: object
+description: |
+  Specifies the features configuration to apply to a workload update.
+  When this object is supplied, public workload updates preserve omitted networking.
+  Other configuration fields replace their stored values.
+properties:
+  mnnvl:
+    allOf:
+      - $ref: "./MnnvlMode.yaml"
+      - default: None
+    type: string
+    nullable: true
+  networking:
+    x-internal: true
+    $ref: "./Networking/NetworkingConfiguration.yaml"
+  userCredentials:
+    $ref: "./WorkloadV2UpdateConfigurationUserCredentials.yaml"
+  pvcs:
+    type: array
+    nullable: true
+    maxItems: 1000
+    description: PVCs to create and reconcile alongside the workload.
+    items:
+      $ref: "./WorkloadV2UpdateConfigurationPvc.yaml"
+  pvcsConfig:
+    nullable: true
+    description: Configuration applied to PVCs that are created and reconciled alongside the workload.
+    $ref: "./WorkloadV2UpdateConfigurationPvcsConfig.yaml"
+  inferenceRouting:
+    x-internal: true
+    $ref: "./WorkloadV2ConfigurationInferenceRouting.yaml"

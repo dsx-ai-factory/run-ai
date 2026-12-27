@@ -71,6 +71,11 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
         return policyName;
     }
 
+    async function openInferenceWithModel(): Promise<void> {
+        await inferenceFlatUIUtil.openAndFillInferenceFirstStep(inferenceMeta, IInferenceType.Nim);
+        await inferenceFlatUIUtil.fillNimModelData({ modelName: nimModelName, apiKey });
+    }
+
     async function initBrowser(): Promise<BrowserEngine> {
         // Initialize browser once for all tests with video recording AND tracing support
         await browserEngine.start();
@@ -539,10 +544,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridComputeSection = hybridForm.hybridComputeSection;
                     const policyDefaults = policyRequest.policy.defaults;
@@ -566,15 +568,10 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     //     hybridComputeSection.nodeAffinityInput,
                     //     policyDefaults.nodeType
                     // );
-                    await elementValidationUtils.expectElementValueToContain(
-                        `.node-pools-resource-section [aid="node-pool-${policyRequest.policy.defaults.nodePools[0]}-list-item"]`,
-                        policyRequest.policy.defaults.nodePools[0]
-                    );
+                    await expect(
+                        hybridForm.locator(hybridForm.nodePoolSection.nodePoolItem(nodePoolName))
+                    ).toContainText(nodePoolName);
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     inferenceWorkload = await workloadsCrudUtils.getInferenceByName(
@@ -621,10 +618,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridComputeSection = hybridForm.hybridComputeSection;
                     const policyDefaults = policyRequest.policy.defaults;
@@ -645,10 +639,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         hybridComputeSection.autoScaling.metricThresholdInput,
                         policyDefaults.autoscaling.metricThreshold.toString()
                     );
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     inferenceWorkload = await workloadsCrudUtils.getInferenceByName(
@@ -691,10 +681,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridComputeSection = hybridForm.hybridComputeSection;
                     const policyDefaults = policyRequest.policy.defaults;
@@ -707,10 +694,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         hybridComputeSection.autoScaling.scaleDownSelect,
                         'After 1 minute of inactivity'
                     );
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     inferenceWorkload = await workloadsCrudUtils.getInferenceByName(
@@ -749,10 +732,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridComputeSection = hybridForm.hybridComputeSection;
                     const policyDefaults = policyRequest.policy.defaults;
@@ -772,10 +752,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         inMinutes.toString()
                     );
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     // check the created workload
@@ -819,10 +795,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     const maxReplicas = 2;
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridFormPage = hybridForm.page;
                     const hybridComputeSection = hybridForm.hybridComputeSection;
@@ -861,10 +834,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         policyDefaults.autoscaling.metric
                     );
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     // check the created workload
@@ -926,10 +895,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
                     const hybridDataSourceSection = hybridForm.hybridDataSourceSection;
                     const policyDefaults = policyRequest.policy.defaults.storage.pvc.instances[0];
 
@@ -958,10 +924,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         policyDefaults.path
                     );
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     // check the created workload
@@ -1352,10 +1314,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridFormPage = hybridForm.page;
                     const hybridComputeSection = hybridForm.hybridComputeSection;
@@ -1369,10 +1328,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         hybridFormPage.locator(hybridComputeSection.cpuCoresLimitInput)
                     ).toBeDisabled();
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     inferenceWorkload = await workloadsCrudUtils.getInferenceByName(
@@ -1439,10 +1394,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
 
                     const hybridFormPage = hybridForm.page;
                     const hybridComputeSection = hybridForm.hybridComputeSection;
@@ -1466,10 +1418,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                         )
                     ).toBeDisabled();
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     // check the created workload
@@ -1583,10 +1531,7 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     };
 
                     await workloadUtils.createInferencePolicy(policyRequest);
-                    await inferenceFlatUIUtil.openAndFillInferenceFirstStep(
-                        inferenceMeta,
-                        IInferenceType.Nim
-                    );
+                    await openInferenceWithModel();
                     const hybridFormPage = hybridForm.page;
                     const hybridDataSourceSection = hybridForm.hybridDataSourceSection;
                     const policyDefaults = policyRequest.policy.defaults.storage.pvc.instances[0];
@@ -1606,10 +1551,6 @@ test.describe(`Inferences NIM Policy  UI, tags: ${tags.tool.ui} ${tags.resource.
                     // ); // the disabled attribute is on the label and not where the aid is located
                     await expect(hybridFormPage.locator(hybridDataSourceSection.pvc.path)).toBeDisabled();
 
-                    await inferenceFlatUIUtil.fillNimModelData({
-                        modelName: nimModelName,
-                        apiKey
-                    });
                     await inferenceFlatUIUtil.clickOnSubmitInferenceBtn(inferenceName);
 
                     // check the created workload

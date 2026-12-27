@@ -60,6 +60,8 @@ type ClusterSyncConfig struct {
 	NvidiaGPULabel                      string `mapstructure:"NVIDIA_GPU_LABEL"`
 	NodeLabelNvidiaContainerToolkit     string `mapstructure:"NODE_LABEL_NVIDIA_CONTAINER_TOOLKIT"`
 	NodeLabelNvidiaDcgmExporter         string `mapstructure:"NODE_LABEL_NVIDIA_DCGM_EXPORTER"`
+	NodeLabelNvidiaDraDriver            string `mapstructure:"NODE_LABEL_NVIDIA_DRA_DRIVER"`
+	NodeLabelNvidiaDcgmExporterDra      string `mapstructure:"NODE_LABEL_NVIDIA_DCGM_EXPORTER_DRA"`
 	EnableNodeNvidiaComponentsReadiness bool   `mapstructure:"ENABLE_NODE_NVIDIA_COMPONENTS_READINESS"`
 
 	SyncPodsWithWorkloads bool `mapstructure:"SYNC_PODS_WITH_WORKLOADS"`
@@ -101,6 +103,8 @@ func (a *ClusterSyncConfig) SetDefaults() {
 	a.SyncPodsWithWorkloads = false
 	a.NodeLabelNvidiaContainerToolkit = "nvidia.com/gpu.deploy.container-toolkit"
 	a.NodeLabelNvidiaDcgmExporter = "nvidia.com/gpu.deploy.dcgm-exporter"
+	a.NodeLabelNvidiaDraDriver = "nvidia.com/gpu.deploy.dra-driver"
+	a.NodeLabelNvidiaDcgmExporterDra = "nvidia.com/gpu.deploy.dcgm-exporter-dra"
 	a.EnableNodeNvidiaComponentsReadiness = false
 	a.RateLimiterWorkloadsDelaySeconds = 10
 	a.RateLimiterWorkloadsNumOfWorkers = 3

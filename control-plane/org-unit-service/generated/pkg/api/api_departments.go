@@ -1829,7 +1829,7 @@ func (c *DepartmentsAPIController) GetDepartmentsRanking(w http.ResponseWriter, 
 
 }
 
-// DepartmentsResetResources - Reset resources of a specific nodepool for all departments in the cluster.
+// DepartmentsResetResources - Reset department resources for selected node pools
 func (c *DepartmentsAPIController) DepartmentsResetResources(w http.ResponseWriter, r *http.Request) {
 	var departmentsResourcesResetRequestParam DepartmentsResourcesResetRequest
 	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
@@ -2177,7 +2177,14 @@ func (c *DepartmentsAPIController) SumDepartmentNodePoolResources(w http.Respons
 		}
 		////////////////////////// RUNAI END /////////////////////////////////
 	}
-	result, err := c.service.SumDepartmentNodePoolResources(r.Context(), nodepoolIdParam, filterByParam)
+	var groupByParam string
+	if query.Has("groupBy") {
+		param := query.Get("groupBy")
+
+		groupByParam = param
+	} else {
+	}
+	result, err := c.service.SumDepartmentNodePoolResources(r.Context(), nodepoolIdParam, filterByParam, groupByParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

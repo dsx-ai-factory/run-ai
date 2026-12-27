@@ -27,7 +27,7 @@ func (DepartmentNodePoolResources) FilterByFieldsToColumnForSum() queryapi.APIFi
 	return queryapi.APIFieldsMapping{
 		"orgUnitName": queryapi.NewFieldMapping("org_unit_name"),
 		"orgUnitId":   queryapi.NewFieldMapping("org_unit_id"),
-		"rank":        queryapi.NewFieldMapping("rank"),
+		RankField:     queryapi.NewFieldMapping(SchedulerRankColumn),
 		"clusterId":   queryapi.NewFieldMapping("cluster_id", queryapi.UUIDValidator{}),
 	}
 }
@@ -38,7 +38,7 @@ func (DepartmentNodePoolResources) FilterByFieldsToColumn() queryapi.APIFieldsMa
 		"orgUnitId":    queryapi.NewFieldMapping("org_unit_id"),
 		"nodePoolName": queryapi.NewFieldMapping(ResourcesNodePoolNameColumn),
 		"nodePoolId":   queryapi.NewFieldMapping(ResourcesNodePoolIdColumn),
-		"rank":         queryapi.NewFieldMapping("rank"),
+		RankField:      queryapi.NewFieldMapping(SchedulerRankColumn),
 		"clusterId":    queryapi.NewFieldMapping("cluster_id", queryapi.UUIDValidator{}),
 		"gpuLimit":     queryapi.NewFieldMapping(gpuLimitOrUnlimitedColumn),
 	}

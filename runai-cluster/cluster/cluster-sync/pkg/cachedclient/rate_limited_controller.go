@@ -44,6 +44,9 @@ type rateLimiterConfigurationSettings struct {
 	workloadsScale bool
 	// if it's a deprecated resource, we set the num of workers to 1
 	deprecated bool
+	// regularDelay gives a resource of workloads scale the regular delay, when its changes already reach cluster-sync
+	// late: Argo updates a Workflow from its pods' changes only after its own requeue time, 10 seconds by default
+	regularDelay bool
 }
 
 type RateLimiterName string
@@ -85,6 +88,7 @@ var (
 	ApplicationRL                   RateLimiterName = "Application"
 	KartaRL                         RateLimiterName = "Karta"
 	WorkloadRunnerRL                RateLimiterName = "WorkloadRunner"
+	WorkflowProgressRL              RateLimiterName = "WorkflowProgress"
 
 	rateLimitersConfigurations = map[RateLimiterName]rateLimiterConfigurationSettings{
 		ClusterInfoRL:                   {},
@@ -123,6 +127,7 @@ var (
 		ApplicationRL:                   {},
 		KartaRL:                         {},
 		WorkloadRunnerRL:                {workloadsScale: true},
+		WorkflowProgressRL:              {workloadsScale: true, regularDelay: true},
 	}
 )
 
@@ -219,6 +224,9 @@ func getRateLimiterConf(resourceName RateLimiterName) (int, time.Duration) {
 
 	if confSettings.workloadsScale {
 		delay = time.Second * time.Duration(config.Config().RateLimiterWorkloadsDelaySeconds)
+		if confSettings.regularDelay {
+			delay = time.Second * time.Duration(config.Config().RateLimiterRegularDelaySeconds)
+		}
 		if !confSettings.deprecated {
 			workers = config.Config().RateLimiterWorkloadsNumOfWorkers
 		} else {

@@ -89,8 +89,6 @@ export default defineComponent({
     resourceSettings(): IResourceSectionSettings {
       return {
         projectsOverDepartmentQuota: this.getSettingValue(SettingKeys.LimitQuotaOverSubscription),
-        cpuOverQuota: this.getSettingValue(SettingKeys.CPUResourcesQuota),
-        overQuotaPriority: this.getSettingValue(SettingKeys.ProjectManualOverQuota),
         gpuOptimization: this.getSettingValue(SettingKeys.GpuOverProvisioning),
       };
     },

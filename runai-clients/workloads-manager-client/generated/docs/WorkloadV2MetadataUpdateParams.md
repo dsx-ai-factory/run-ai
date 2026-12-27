@@ -6,7 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Priority** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
 **Category** | Pointer to **NullableString** | Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform. | [optional] 
-**Configuration** | Pointer to [**NullableWorkloadV2Configuration**](WorkloadV2Configuration.md) |  | [optional] 
+**Configuration** | Pointer to [**NullableWorkloadV2MetadataUpdateConfiguration**](WorkloadV2MetadataUpdateConfiguration.md) |  | [optional]
 
 ## Methods
 
@@ -99,20 +99,20 @@ HasCategory returns a boolean if a field has been set.
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
 ### GetConfiguration
 
-`func (o *WorkloadV2MetadataUpdateParams) GetConfiguration() WorkloadV2Configuration`
+`func (o *WorkloadV2MetadataUpdateParams) GetConfiguration() WorkloadV2MetadataUpdateConfiguration`
 
 GetConfiguration returns the Configuration field if non-nil, zero value otherwise.
 
 ### GetConfigurationOk
 
-`func (o *WorkloadV2MetadataUpdateParams) GetConfigurationOk() (*WorkloadV2Configuration, bool)`
+`func (o *WorkloadV2MetadataUpdateParams) GetConfigurationOk() (*WorkloadV2MetadataUpdateConfiguration, bool)`
 
 GetConfigurationOk returns a tuple with the Configuration field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetConfiguration
 
-`func (o *WorkloadV2MetadataUpdateParams) SetConfiguration(v WorkloadV2Configuration)`
+`func (o *WorkloadV2MetadataUpdateParams) SetConfiguration(v WorkloadV2MetadataUpdateConfiguration)`
 
 SetConfiguration sets Configuration field to given value.
 

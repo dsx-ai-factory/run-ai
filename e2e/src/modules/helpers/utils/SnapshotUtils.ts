@@ -10,6 +10,17 @@ import { CustomResourceDefinition } from '../models/customResourceDefinition';
 
 // The opt-in: an annotation on the workload, which Run:ai copies to its pods as a label.
 export const SNAPSHOT_OPT_IN = 'run.ai/snapshot';
+// Mandatory with the opt-in. Files: the server signals through Snapshot's sentinel files.
+const SNAPSHOT_PROFILE_ANNOTATION = 'run.ai/snapshot-profile';
+const SNAPSHOT_PROFILE_FILES = 'files';
+// Custom: the workload names its two signals, and args for its capture pod only.
+const SNAPSHOT_PROFILE_CUSTOM = 'custom';
+const CAPTURE_ARGS_ANNOTATION = 'run.ai/snapshot-capture-args';
+const READY_ANNOTATION = 'run.ai/snapshot-ready';
+const RESUME_ANNOTATION = 'run.ai/snapshot-resume';
+const CAPTURE_ARG = '--capture';
+const READY_FILE = '/tmp/ready-to-checkpoint';
+const RESUME_FILE = '/tmp/resume';
 export const SNAPSHOT_KEY_LABEL = 'run.ai/snapshot-key';
 const CAPTURE_TIMEOUT_ANNOTATION = 'run.ai/snapshot-capture-timeout-seconds';
 // On the workload's replicas, and on its SnapshotJobs and PodSnapshots.
@@ -50,6 +61,43 @@ open(os.path.join(control, "server-restore-ready"), "w").close()
 serve()
 `;
 
+// The same server for the custom profile. It serves unless it starts with the
+// capture arg, so it is captured only if Run:ai gives that arg to the capture pod
+// and to no replica, and it signals through the two files the workload names.
+const CUSTOM_SERVER = `
+import http.server, os, sys, time
+
+def serve():
+    http.server.HTTPServer(("", ${PORT}), http.server.SimpleHTTPRequestHandler).serve_forever()
+
+if "${CAPTURE_ARG}" not in sys.argv:
+    serve()
+
+# Capture pod: say it is safe to capture.
+open("${READY_FILE}", "w").close()
+
+# Captured here. A restored replica continues once Snapshot creates the file.
+while not os.path.exists("${RESUME_FILE}"):
+    time.sleep(0.2)
+serve()
+`;
+
+const PROFILES = {
+    files: {
+        annotations: { [SNAPSHOT_PROFILE_ANNOTATION]: SNAPSHOT_PROFILE_FILES },
+        server: SERVER
+    },
+    custom: {
+        annotations: {
+            [SNAPSHOT_PROFILE_ANNOTATION]: SNAPSHOT_PROFILE_CUSTOM,
+            [CAPTURE_ARGS_ANNOTATION]: CAPTURE_ARG,
+            [READY_ANNOTATION]: `file:${READY_FILE}`,
+            [RESUME_ANNOTATION]: `file:${RESUME_FILE}`
+        },
+        server: CUSTOM_SERVER
+    }
+};
+
 export type WithConditions = KubernetesObject & {
     spec?: { activeDeadlineSeconds?: number };
     status?: { conditions?: { type: string; status: string; reason?: string }[] };
@@ -64,7 +112,11 @@ export interface SnapshotManifestOptions {
     // stuck capture ends as Failed with a reason.
     captureTimeoutSeconds?: number;
     // False for a server that never says it can be captured, so its capture times out.
+    // The files profile only.
     signalsReady?: boolean;
+    // Custom for a server that signals through two files of its own, and that only
+    // the capture arg makes wait to be captured.
+    profile?: keyof typeof PROFILES;
 }
 
 export function snapshotManifest(
@@ -74,7 +126,8 @@ export function snapshotManifest(
         version = 'v1',
         optIn = true,
         captureTimeoutSeconds = 420,
-        signalsReady = true
+        signalsReady = true,
+        profile = 'files'
     }: SnapshotManifestOptions = {}
 ): { [key: string]: any } {
     return {
@@ -85,6 +138,7 @@ export function snapshotManifest(
             annotations: optIn
                 ? {
                       [SNAPSHOT_OPT_IN]: 'true',
+                      ...PROFILES[profile].annotations,
                       [CAPTURE_TIMEOUT_ANNOTATION]: String(captureTimeoutSeconds)
                   }
                 : {}
@@ -100,14 +154,15 @@ export function snapshotManifest(
                         {
                             name: 'server',
                             image: IMAGE,
-                            command: ['python3', '-u', '-c', SERVER],
+                            command: ['python3', '-u', '-c', PROFILES[profile].server],
                             env: [
                                 { name: 'APP_VERSION', value: version },
                                 { name: 'SIGNALS_READY', value: String(signalsReady) }
                             ],
                             ports: [{ containerPort: PORT }],
                             // For replicas: only a cold or a restored server listens. Snapshot gives the
-                            // capture pod its own probe, on ready-for-snapshot.
+                            // files profile's capture pod its own probe, on ready-for-snapshot. The
+                            // custom profile's keeps this one, and is captured without being Ready.
                             readinessProbe: { tcpSocket: { port: PORT }, periodSeconds: 2 },
                             // Snapshot captures the container that requests a GPU.
                             resources: { limits: { 'nvidia.com/gpu': '1' } }
@@ -128,6 +183,7 @@ export function uncapturableInferenceSpec(): { [key: string]: any } {
         command: `python3 -m http.server ${PORT}`,
         annotations: [
             { name: SNAPSHOT_OPT_IN, value: 'true' },
+            { name: SNAPSHOT_PROFILE_ANNOTATION, value: SNAPSHOT_PROFILE_FILES },
             { name: CAPTURE_TIMEOUT_ANNOTATION, value: '60' }
         ],
         compute: { gpuDevicesRequest: 1 },

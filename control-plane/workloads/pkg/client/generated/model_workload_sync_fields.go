@@ -46,6 +46,7 @@ type WorkloadSyncFields struct {
 	Phase                Phase                            `json:"phase"`
 	Source               Source                           `json:"source"`
 	Conditions           []Condition                      `json:"conditions,omitempty"`
+	UpdateResult         NullableWorkloadUpdateReport     `json:"updateResult,omitempty"`
 	PhaseMessage         *string                          `json:"phaseMessage,omitempty"`
 	K8sPhase             string                           `json:"k8sPhase"`
 	RequestedPods        *RequestedPods                   `json:"requestedPods,omitempty"`
@@ -658,6 +659,49 @@ func (o *WorkloadSyncFields) HasConditions() bool {
 // SetConditions gets a reference to the given []Condition and assigns it to the Conditions field.
 func (o *WorkloadSyncFields) SetConditions(v []Condition) {
 	o.Conditions = v
+}
+
+// GetUpdateResult returns the UpdateResult field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *WorkloadSyncFields) GetUpdateResult() WorkloadUpdateReport {
+	if o == nil || IsNil(o.UpdateResult.Get()) {
+		var ret WorkloadUpdateReport
+		return ret
+	}
+	return *o.UpdateResult.Get()
+}
+
+// GetUpdateResultOk returns a tuple with the UpdateResult field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *WorkloadSyncFields) GetUpdateResultOk() (*WorkloadUpdateReport, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.UpdateResult.Get(), o.UpdateResult.IsSet()
+}
+
+// HasUpdateResult returns a boolean if a field has been set.
+func (o *WorkloadSyncFields) HasUpdateResult() bool {
+	if o != nil && o.UpdateResult.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetUpdateResult gets a reference to the given NullableWorkloadUpdateReport and assigns it to the UpdateResult field.
+func (o *WorkloadSyncFields) SetUpdateResult(v WorkloadUpdateReport) {
+	o.UpdateResult.Set(&v)
+}
+
+// SetUpdateResultNil sets the value for UpdateResult to be an explicit nil
+func (o *WorkloadSyncFields) SetUpdateResultNil() {
+	o.UpdateResult.Set(nil)
+}
+
+// UnsetUpdateResult ensures that no value is present for UpdateResult, not even an explicit nil
+func (o *WorkloadSyncFields) UnsetUpdateResult() {
+	o.UpdateResult.Unset()
 }
 
 // GetPhaseMessage returns the PhaseMessage field value if set, zero value otherwise.
@@ -1638,6 +1682,9 @@ func (o WorkloadSyncFields) ToMap() (map[string]interface{}, error) {
 	toSerialize["source"] = o.Source
 	if !IsNil(o.Conditions) {
 		toSerialize["conditions"] = o.Conditions
+	}
+	if o.UpdateResult.IsSet() {
+		toSerialize["updateResult"] = o.UpdateResult.Get()
 	}
 	if !IsNil(o.PhaseMessage) {
 		toSerialize["phaseMessage"] = o.PhaseMessage

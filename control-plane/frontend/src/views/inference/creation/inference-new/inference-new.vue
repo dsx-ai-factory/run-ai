@@ -184,6 +184,7 @@ export default defineComponent({
       isClusterSectionValid: false as boolean,
       disabledClusterOptions: {} as Record<string, string>,
       loadingTemplate: false as boolean,
+      templateLoadId: 0,
       inferenceNewModel: getEmptyInferenceNewModel(),
       lastSelectedServerType: EServerType.Nim,
     };
@@ -347,29 +348,35 @@ export default defineComponent({
       }
     },
     async loadTemplates(applyOffset = false, amountRequired?: number): Promise<void> {
+      const projectId = this.inferenceNewModel.projectId;
+      const loadId = ++this.templateLoadId;
+      const isCurrent = () => loadId === this.templateLoadId && projectId === this.inferenceNewModel.projectId;
       try {
         this.loadingTemplate = true;
-        await this.list(
-          WorkloadType.Inference,
-          this.inferenceNewModel.projectId.toString(),
-          applyOffset,
-          amountRequired,
-        );
+        if (projectId === PROJECT_AS_UNSELECTED) return;
 
-        if (this.flatTemplates.length === 0 && !this.inferenceNewModel.templateId) {
+        await this.list(WorkloadType.Inference, projectId.toString(), applyOffset, amountRequired, isCurrent);
+
+        if (isCurrent() && this.showTemplates && this.flatTemplates.length === 0 && !this.inferenceNewModel.templateId) {
           this.inferenceNewModel.templateId = TEMPLATE_AS_START_FROM_SCRATCH;
         }
       } catch (error: unknown) {
-        const errorAlert = new ErrorAlert({
-          generalMessage: "Failed to load templates",
-        });
-        this.$q.notify(errorAlert.getNotification(error));
-        this.setTemplates([]);
+        if (isCurrent()) {
+          const errorAlert = new ErrorAlert({
+            generalMessage: "Failed to load templates",
+          });
+          this.$q.notify(errorAlert.getNotification(error));
+          this.setTemplates([]);
+        }
       } finally {
-        this.loadingTemplate = false;
+        if (isCurrent()) this.loadingTemplate = false;
       }
     },
     async onSelectedProject(projectId: number | null): Promise<void> {
+      const previousProjectId = this.inferenceNewModel.projectId;
+      if (previousProjectId !== PROJECT_AS_UNSELECTED && previousProjectId !== projectId) {
+        this.inferenceNewModel.templateId = null;
+      }
       this.inferenceNewModel.projectId = projectId || PROJECT_AS_UNSELECTED;
       if (this.inferenceNewModel.projectId === PROJECT_AS_UNSELECTED || !this.showTemplates) return;
       await this.loadTemplates();

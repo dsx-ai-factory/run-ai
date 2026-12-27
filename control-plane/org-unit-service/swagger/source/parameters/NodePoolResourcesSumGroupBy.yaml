@@ -1,0 +1,8 @@
+name: groupBy
+in: query
+required: false
+description: Also return the sums for each rank, in `ranks`.
+schema:
+  type: string
+  enum:
+    - rank

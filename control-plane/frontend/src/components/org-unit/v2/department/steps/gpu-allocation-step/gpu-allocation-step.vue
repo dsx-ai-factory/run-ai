@@ -1,0 +1,292 @@
+<!--
+  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+<template>
+  <div ref="stepRef" class="gpu-allocation-step" :aid="`department-gpu-allocation-${nodePoolName}`">
+    <capacity-overview
+      aid="pool-gpu-capacity"
+      :title="ECapacityHeaderTitle.Pool"
+      :value="String(resources?.gpus ?? 'Unknown')"
+      :loading="isCapacityLoading"
+      loading-label="Loading node pool capacity"
+    />
+    <runai-section-title flat class="capacity-description" :title="description" />
+    <node-pool-department-table
+      :pool-id="nodePoolId"
+      :department-pages="departmentPages"
+      :rows="rows"
+      :baseline-rows="rows"
+      :draft="draft"
+      :aggregates="aggregates"
+      :ranks="ranks"
+      :rank-counts="rankCounts"
+      :capacity="resources?.gpus"
+      :readonly="readOnly || saving"
+      :can-view="permissions.view"
+      :settings-open="showSettings"
+      :totals-complete="totalsComplete"
+      :raw-weights-available="capabilities?.adjustableWeights === true"
+      :saved-capabilities="capabilities"
+      :can-edit-department="canEditDepartment"
+      :loading="loading"
+      :has-error="!!loadError"
+      :show-error-state="showsErrorState"
+      :search-term="search"
+      :rank-filter="rank"
+      :load-quota-context="loadQuotaContext"
+      :current-department-id="departmentId"
+      hide-new-department
+      :own-row-only="ownRowOnly"
+      settings-readonly
+      :loading-rows="loadingRows"
+      @edit="applyEdit"
+      @search="search = $event"
+      @filter-rank="rank = $event"
+      @discard="discard"
+      @advanced-settings="showSettings = !showSettings"
+      @close-settings="showSettings = false"
+    >
+      <template #settings
+        ><node-pool-scheduling-settings
+          v-if="showSettings"
+          :draft="draft"
+          readonly
+          inherited
+          :saved-max-allocation="!!capabilities?.limits"
+          :saved-cpu-quota="!!capabilities?.cpuQuota"
+          @close="showSettings = false"
+      /></template>
+    </node-pool-department-table>
+    <div v-if="showSaveButton" class="allocation-actions row items-center justify-end no-wrap">
+      <p v-if="message" class="allocation-message text-negative q-mb-none" role="alert">{{ message }}</p>
+      <!-- By design, Save stays enabled without edits. The save handler skips unchanged data. -->
+      <runai-btn
+        aid="save-gpu-allocation"
+        flat
+        color="primary"
+        label="Save"
+        :loading="saving"
+        :disable="(!permissions.edit && !isOrderDirty) || !!validationError || loading || showsErrorState"
+        @click="saveFromCard"
+      />
+    </div>
+    <p v-else-if="message" class="allocation-message text-negative" role="alert">{{ message }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref, toRef, watch } from "vue";
+import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
+import { RunaiSectionTitle } from "@/components/common/runai-section-title";
+import { NodePoolDepartmentTable } from "@/components/org-unit/v2/common/node-pool-department-table";
+import { NodePoolSchedulingSettings } from "@/components/node-pools/node-pool-scheduling-settings";
+import { useNodePoolSchedulingData } from "@/composables/node-pool/use-node-pool-scheduling-data.composable";
+import { useOrgUnitSchedulingEdits } from "@/composables/org-unit/use-org-unit-scheduling-edits.composable";
+import { CapacityOverview } from "@/components/org-unit/v2/common/capacity-overview";
+import {
+  ECapacityHeaderTitle,
+  EOrgUnitSchedulingEntity,
+  toSchedulingCapabilities,
+  type SchedulingDraft,
+} from "@/models/node-pool-scheduling.model";
+import { ENTITY_PRIORITY_SELECT_OPTIONS } from "@/models/org-unit.model";
+import { getGpuSchedulingFields } from "@/models/scheduling-mode.model";
+import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { IDepartmentPoolValues } from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.util";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
+import {
+  DepartmentNodePoolResourcesFilterSortFields,
+  type DepartmentNodePoolResources,
+} from "@/swagger-models/org-unit-service-client";
+import type { Nodepool, NodepoolMinimal } from "@/swagger-models/cluster-service-client";
+import { filterUtil } from "@/utils/filter.util/filter.util";
+
+export interface Props {
+  departmentId: string;
+  nodePoolId: string;
+  nodePoolName: string;
+  readOnly?: boolean;
+  isOnlyNodePool?: boolean;
+  // The pool's settings from the node pool list, so the columns are right before the pool itself loads.
+  minimalNodePool?: NodepoolMinimal;
+  // Rows the previous pool's table showed; pools list the same departments, so the placeholder keeps the height.
+  loadingRows?: number;
+  // The pool order is edited in the form's node pool list, but this card's Save saves it too.
+  isOrderDirty?: boolean;
+  saveOrder?: () => Promise<void>;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  readOnly: false,
+  isOnlyNodePool: false,
+  loadingRows: 5,
+  isOrderDirty: false,
+  saveOrder: undefined,
+});
+
+const emit = defineEmits<{
+  "update:department-values": [nodePoolName: string, values: IDepartmentPoolValues | undefined];
+  "update:table-rows": [count: number];
+  saved: [];
+}>();
+
+const {
+  snapshot: pool,
+  baselineRows,
+  departmentPages,
+  aggregates,
+  rankCounts,
+  resources,
+  permissions,
+  totalsComplete,
+  canEditDepartment,
+  loadError,
+  loading,
+  search,
+  rank,
+  refresh,
+  loadQuotaContext,
+} = useNodePoolSchedulingData(toRef(props, "nodePoolId"), {
+  fallbackPool: () => props.minimalNodePool as Nodepool | undefined,
+});
+
+const ranks = ENTITY_PRIORITY_SELECT_OPTIONS.map((option) => option.value).reverse();
+const showSettings = ref(false);
+
+const isCapacityLoading = computed(() => loading.value && resources.value?.gpus == null);
+const description = computed(() =>
+  props.isOnlyNodePool
+    ? "Set how GPU capacity is split between departments"
+    : "Set how GPU capacity is split between departments in this node pool",
+);
+
+const capabilities = computed(() => pool.value?.schedulingCapabilities ?? props.minimalNodePool?.schedulingCapabilities);
+
+const savedDraft = computed<SchedulingDraft>(() =>
+  savedSchedulingDraft(capabilities.value, pool.value?.schedulingConfiguration),
+);
+
+// The department being edited may sit beyond the loaded pages; fetch its row so it can lead the table.
+// Checked after every completed load: a reload can replace the pages that held it, and with minimal pool
+// access the pool object is reused, so the pool alone doesn't show that a load happened.
+const currentRow = ref<DepartmentNodePoolResources>();
+const hasCurrentRowError = ref(false);
+let currentRowRequest = 0;
+watch(
+  [pool, loading],
+  async ([loadedPool, isLoading]) => {
+    if (isLoading) return;
+    const request = ++currentRowRequest;
+    hasCurrentRowError.value = false;
+    if (!loadedPool || baselineRows.value.some((row) => row.orgUnitId === props.departmentId)) {
+      currentRow.value = undefined;
+      return;
+    }
+    try {
+      const page = await orgUnitService.getDepartmentNodePoolResources(
+        [
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.ClusterId, loadedPool.clusterId),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.NodePoolId, loadedPool.id),
+          filterUtil.getEqualsFilterString(DepartmentNodePoolResourcesFilterSortFields.OrgUnitId, props.departmentId),
+        ],
+        DepartmentNodePoolResourcesFilterSortFields.OrgUnitId,
+        "asc",
+        0,
+        1,
+      );
+      // Every department has a row in each of its cluster's node pools, so an empty result is a failed lookup.
+      const row = page.nodePoolResources[0];
+      if (!row) throw new Error("The department's row is missing");
+      if (request === currentRowRequest) currentRow.value = row;
+    } catch {
+      if (request !== currentRowRequest) return;
+      currentRow.value = undefined;
+      hasCurrentRowError.value = true;
+    }
+  },
+  { immediate: true },
+);
+// Other departments without the one being edited would read as if it had no allocation in this node pool.
+const showsErrorState = computed(() => !!loadError.value || hasCurrentRowError.value);
+// The separately fetched row can arrive after the list already includes it; counting it twice skews the totals.
+const rows = computed(() =>
+  currentRow.value && !baselineRows.value.some((row) => row.orgUnitId === currentRow.value?.orgUnitId)
+    ? [currentRow.value, ...baselineRows.value]
+    : baselineRows.value,
+);
+
+const { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard } =
+  useOrgUnitSchedulingEdits({
+    entity: EOrgUnitSchedulingEntity.Department,
+    pool,
+    savedDraft,
+    rows,
+    readOnly: () => props.readOnly,
+    canEdit: (id) => canEditDepartment(id) !== false,
+    refresh,
+    batchPatch: (request) => orgUnitService.batchPatchDepartmentNodePoolResources(request, { resolveRowFailures: true }),
+    validateBeforeSave: validateProjectQuotas,
+    onSaved: () => emit("saved"),
+    order: props,
+  });
+
+const stepRef = ref<HTMLElement>();
+watch(
+  () => loading.value,
+  async (isLoading) => {
+    if (isLoading) return;
+    await nextTick();
+    const count = stepRef.value?.querySelectorAll(".scheduling-table tbody tr").length ?? 0;
+    if (count) emit("update:table-rows", count);
+  },
+);
+
+// A user who can read only this department in the cluster sees just its row.
+const ownRowOnly = computed(
+  () =>
+    !loading.value &&
+    totalsComplete.value === false &&
+    rows.value.length > 0 &&
+    rows.value.every((row) => row.orgUnitId === props.departmentId),
+);
+// With one node pool, or only its own row, there's a single thing to save, so the form's footer saves it.
+const savesInFooter = computed(() => !props.readOnly && (ownRowOnly.value || props.isOnlyNodePool));
+const showSaveButton = computed(() => !props.readOnly && permissions.value.view && !savesInFooter.value);
+
+const currentDepartmentValues = computed<IDepartmentPoolValues | undefined>(() => {
+  const row = rows.value.find((candidate) => candidate.orgUnitId === props.departmentId);
+  if (!row) return undefined;
+  const edit = draft.value.departments[props.departmentId];
+  const gpu = row.resources.gpu;
+  return {
+    quota: edit?.quota ?? gpu?.deserved ?? undefined,
+    rank: edit?.rank ?? row.rank,
+    weight: edit?.weight ?? gpu?.overQuotaWeight ?? undefined,
+    limit: edit?.limit !== undefined ? edit.limit : gpu?.limit,
+  };
+});
+// Until the rows load, the summary keeps the department's saved values for this pool.
+watch(
+  [currentDepartmentValues, loading],
+  ([values, isLoading]) => {
+    if (!isLoading) emit("update:department-values", props.nodePoolName, values);
+  },
+  { immediate: true },
+);
+
+async function validateProjectQuotas(edits: SchedulingDraft): Promise<void> {
+  if (!getGpuSchedulingFields(toSchedulingCapabilities(edits)).guaranteedGpus) return;
+  for (const edit of Object.values(edits.departments)) {
+    if (edit.quota === undefined) continue;
+    const context = await loadQuotaContext(edit.id);
+    if (context.enforceChildQuota && (context.childQuotaSum == null || edit.quota < context.childQuotaSum))
+      throw new Error("Guaranteed GPUs cannot be below the child project quota sum.");
+  }
+}
+
+defineExpose({ save, discard, isDirty, savesInFooter });
+</script>
+
+<style scoped lang="scss" src="../../../common/gpu-allocation-step.scss"></style>

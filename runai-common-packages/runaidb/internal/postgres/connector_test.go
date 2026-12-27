@@ -163,3 +163,31 @@ func TestRegisterSerializers_WithInvalidEncryptionKey(t *testing.T) {
 	err := c.registerSerializers(conf)
 	require.EqualError(t, err, "failed to create symmetric encryption serializer: encryption key must be 16, 24, or 32 bytes, got: 11")
 }
+
+func TestBuildHostList_Hostname(t *testing.T) {
+	require.Equal(t, "db:5432", buildHostList("db", 5432))
+}
+
+func TestBuildHostList_HostnameWithPort(t *testing.T) {
+	require.Equal(t, "db:6543", buildHostList("db:6543", 5432))
+}
+
+func TestBuildHostList_IPv4(t *testing.T) {
+	require.Equal(t, "10.0.0.5:5432", buildHostList("10.0.0.5", 5432))
+}
+
+func TestBuildHostList_BareIPv6(t *testing.T) {
+	require.Equal(t, "[2600:1f18::5]:5432", buildHostList("2600:1f18::5", 5432))
+}
+
+func TestBuildHostList_BracketedIPv6(t *testing.T) {
+	require.Equal(t, "[2600:1f18::5]:5432", buildHostList("[2600:1f18::5]", 5432))
+}
+
+func TestBuildHostList_BracketedIPv6WithPort(t *testing.T) {
+	require.Equal(t, "[2600:1f18::5]:6543", buildHostList("[2600:1f18::5]:6543", 5432))
+}
+
+func TestBuildHostList_MixedList(t *testing.T) {
+	require.Equal(t, "r1:5432,[2600:1f18::5]:5432,10.0.0.5:7000", buildHostList("r1, 2600:1f18::5 ,10.0.0.5:7000", 5432))
+}

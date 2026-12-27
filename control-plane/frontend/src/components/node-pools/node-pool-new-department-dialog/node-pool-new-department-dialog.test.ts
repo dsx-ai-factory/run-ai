@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createPinia } from "pinia";
 import { Quasar, Notify, QSelect } from "quasar";
 import Dialog from "@/components/node-pools/node-pool-new-department-dialog/node-pool-new-department-dialog.vue";
 import { SchedulingDepartmentNameFields } from "@/components/node-pools/scheduling-department-name-fields";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import { InternalServerError } from "@/models/http-response.model";
 vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   orgUnitService: {
     isDepartmentNameUnique: vi.fn().mockResolvedValue(true),
@@ -16,13 +17,14 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", () => ({
   },
 }));
 vi.mock("@/stores/permissions.store/index", () => ({ usePermissionStore: () => ({ hasPermission: () => true }) }));
-vi.mock("@/composables/node-pool/use-access-rule-roles.composable", async () => {
+const loadRoles = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/org-unit/use-access-rule-roles.composable", async () => {
   const { ref } = await import("vue");
   return {
     useAccessRuleRoles: () => ({
       roleOptions: ref([{ label: "Department administrator", value: 7 }]),
       canAssignRoles: ref(true),
-      loadRoles: vi.fn(),
+      loadRoles,
       validateRole: (role: unknown) => !!role,
       loading: ref(false),
     }),
@@ -44,6 +46,7 @@ vi.mock("@/services/control-plane/user.service/user.service", () => ({
 }));
 let wrapper: VueWrapper;
 beforeEach(() => {
+  loadRoles.mockReset().mockResolvedValue(undefined);
   vi.mocked(orgUnitService.isDepartmentNameUnique).mockReset().mockResolvedValue(true);
   vi.mocked(orgUnitService.createDepartment)
     .mockReset()
@@ -82,15 +85,35 @@ describe("new department creation", () => {
     expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
     expect(wrapper.emitted("close")).toBeUndefined();
   });
+  it("uses safe copy when department name validation fails", async () => {
+    vi.mocked(orgUnitService.isDepartmentNameUnique).mockRejectedValue(
+      new InternalServerError("Database lookup failed"),
+    );
+    const name = await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => {
+      notify.mockRestore();
+      log.mockRestore();
+    });
+    await name.setValue("department-preview");
+    await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "negative", message: "Failed to validate department name" }),
+    );
+    expect(orgUnitService.createDepartment).not.toHaveBeenCalled();
+  });
   it("defaults the administrator row to the eligible API-backed department administrator role", async () => {
     await render();
-    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
+    (document.querySelector('[aid="add-administrator"]') as HTMLButtonElement).click();
     await flushPromises();
     const role = wrapper.findAllComponents(RunaiSelect).find((select) => select.props("label") === "Role");
     expect(role?.props("modelValue")).toEqual({ label: "Department administrator", value: 7 });
   });
-  it("creates a real department and emits it for table refresh", async () => {
+  it("refreshes the table and confirms the created department once", async () => {
     const name = await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
@@ -102,12 +125,17 @@ describe("new department creation", () => {
       resources: [],
     });
     expect(wrapper.emitted("created")?.[0][0]).toMatchObject({ id: "new" });
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
   it("shows a named failure toast and keeps the form available to retry", async () => {
     vi.mocked(orgUnitService.createDepartment).mockRejectedValueOnce(new Error("Creation failed"));
     const name = await render();
     const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
@@ -122,6 +150,10 @@ describe("new department creation", () => {
     (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
     await flushPromises();
     expect(wrapper.emitted("created")).toHaveLength(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
   it("retries only incomplete role assignments without creating another department", async () => {
@@ -133,9 +165,11 @@ describe("new department creation", () => {
         }),
     );
     const name = await render();
+    const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+    onTestFinished(() => notify.mockRestore());
     await name.setValue("department-preview");
     await new Promise((resolve) => setTimeout(resolve, 350));
-    (document.querySelector('[aid="add-department-administrator"]') as HTMLButtonElement).click();
+    (document.querySelector('[aid="add-administrator"]') as HTMLButtonElement).click();
     await flushPromises();
     const selects = wrapper.findAllComponents(RunaiSelect);
     selects[0].vm.$emit("update:modelValue", { label: "User", value: "user" });
@@ -159,14 +193,33 @@ describe("new department creation", () => {
     finishCreation();
     await flushPromises();
     expect(wrapper.emitted("close")).toBeUndefined();
-    expect(document.querySelector(".department-save-error")?.textContent).toContain("Department created");
-    expect(assignmentControls.every((select) => select.props("disable"))).toBe(true);
-    (document.querySelector('[aid="create-department"]') as HTMLButtonElement).click();
+    const submit = document.querySelector<HTMLButtonElement>('[aid="create-department"]');
+    expect(submit?.textContent).toContain("Retry role assignments");
+    expect(notify).toHaveBeenCalledOnce();
+    expect(document.querySelector(".department-save-error")).toBeNull();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "negative",
+        message: "Access rules couldn't be created",
+        actions: [expect.objectContaining({ icon: "ph-bold ph-x" })],
+      }),
+    );
+    expect(assignmentControls.every((select) => !select.props("disable"))).toBe(true);
+    wrapper
+      .findComponent(SubjectAddableMultiSelect)
+      .vm.$emit("update:selected-subjects", [{ label: "c@test.com", value: "c@test.com" }]);
+    await flushPromises();
+    submit?.click();
     await flushPromises();
     expect(orgUnitService.createDepartment).toHaveBeenCalledTimes(1);
     expect(accessRuleService.createAccessRule).toHaveBeenCalledTimes(3);
+    expect(wrapper.emitted("created")).toHaveLength(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "positive", message: "Department department-preview created" }),
+    );
     expect(vi.mocked(accessRuleService.createAccessRule).mock.calls[2][0]).toMatchObject({
-      subjectId: "b@test.com",
+      subjectId: "c@test.com",
       roleId: 7,
       scopeId: "new",
       scopeType: "department",

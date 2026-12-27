@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <section class="inference-submit-form column items-center q-pt-md">
+  <compute-summary-layout
+    class="inference-submit-form"
+    :spec="modelValue.spec"
+    :template-mode="uiState.isWorkloadTemplate"
+    :cluster-id="modelValue.clusterId"
+    :project="project"
+  >
     <workload-form-wrapper
       ref="formWrapperRef"
       :form-state="modelValue"
@@ -159,11 +165,12 @@
             :policy="policy?.policyData"
             :support-multi-fraction-gpu="supportMultiFractionGpu"
             :cluster-id="modelValue.clusterId"
+            :project-id="gpuInventoryProjectId"
             :auto-scale-options="clusterConfig.autoScaleOptions"
             :support-tolerations="supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
-            section-sub-title="Set the resources for each replica"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
             @reset="
@@ -227,10 +234,11 @@
       @create-new="handleDrawerAction({ action: EInferenceSubmitFormDrawerActionType.CreateNew, createNewData: $event })"
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType, type DefineComponent } from "vue";
 
 // components
@@ -336,6 +344,7 @@ function applyItemModificationsAfterLoaded(
 const InferenceSubmitForm = defineComponent({
   name: "inference-submit-form",
   components: {
+    ComputeSummaryLayout,
     TitleAndBackSection,
     WorkloadFormWrapper,
     WorkloadNameSection,
@@ -445,6 +454,9 @@ const InferenceSubmitForm = defineComponent({
     }
   },
   computed: {
+    gpuInventoryProjectId(): string | undefined {
+      return scopeUtil.getGpuInventoryProject(this.modelValue, !!this.uiState.isWorkloadTemplate);
+    },
     allowedScopes(): PermittedScopes {
       return this.workloadTemplateStore.actionPermissionsByScopes[Action.Create];
     },

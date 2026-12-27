@@ -128,6 +128,11 @@ type WorkloadSyncFields struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//UpdateResult *WorkloadUpdateReport `json:"updateResult,omitempty"`
+	UpdateResult *WorkloadUpdateReport `json:"updateResult,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//PhaseMessage string `json:"phaseMessage,omitempty"`
 	PhaseMessage string `json:"phaseMessage,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -305,6 +310,11 @@ func AssertWorkloadSyncFieldsRequired(obj WorkloadSyncFields) error {
 			return err
 		}
 	}
+	if obj.UpdateResult != nil {
+		if err := AssertWorkloadUpdateReportRequired(*obj.UpdateResult); err != nil {
+			return err
+		}
+	}
 	if err := AssertRequestedPodsRequired(obj.RequestedPods); err != nil {
 		return err
 	}
@@ -473,6 +483,16 @@ func AssertWorkloadSyncFieldsConstraints(obj WorkloadSyncFields) error {
 	//////////////////////// RUNAI END //////////////////////////
 	for _, el := range obj.Conditions {
 		if err := AssertConditionConstraints(el); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.UpdateResult != nil {
+		if err := AssertWorkloadUpdateReportConstraints(*obj.UpdateResult); err != nil {
 			return err
 		}
 	}

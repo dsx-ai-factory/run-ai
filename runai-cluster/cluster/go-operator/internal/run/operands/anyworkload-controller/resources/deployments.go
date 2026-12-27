@@ -8,6 +8,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,6 +112,20 @@ func (d *DeploymentResource) Object(ctx context.Context) (client.Object, error) 
 	if err != nil {
 		return nil, fmt.Errorf("build anyworkload-controller environment: %w", err)
 	}
+	snapshotOperator := d.snapshotOperator(ctx)
+	envVars = append(envVars,
+		v1.EnvVar{
+			// Whether Snapshot sets its seccomp profile on capture pods. The restore
+			// webhook sets it on restore pods only then.
+			Name:  "SNAPSHOT_SECCOMP_PROFILE_APPLIED",
+			Value: strconv.FormatBool(snapshotSeccompProfileApplied(snapshotOperator)),
+		},
+		v1.EnvVar{
+			// The installed Snapshot release, which a snapshot profile can be too
+			// new for. Empty when the operator isn't labelled with it.
+			Name:  "SNAPSHOT_VERSION",
+			Value: snapshotOperator.Labels[snapshotVersionLabel],
+		})
 
 	deployment.Spec.Template.Spec = v1.PodSpec{
 		ServiceAccountName: name,
@@ -193,6 +208,42 @@ func (d *DeploymentResource) snapshotSettings(ctx context.Context) (bool, string
 	return true, nodeSelector
 }
 
+// snapshotSourcePodSeccompFlag is the Snapshot operator's argument naming the
+// seccomp profile it sets on capture pods. The Snapshot chart writes it empty
+// with seccomp.applyToSourcePods off, and shows that value nowhere else the
+// operator can read.
+const snapshotSourcePodSeccompFlag = "--source-pod-seccomp-profile="
+
+// snapshotVersionLabel is where the Snapshot chart puts the release it installs.
+const snapshotVersionLabel = "app.kubernetes.io/version"
+
+// snapshotOperator is the Snapshot operator's Deployment, read here rather than
+// published in runai-public: only this deployment uses what it says. One that
+// cannot be read comes back empty, and so says nothing.
+func (d *DeploymentResource) snapshotOperator(ctx context.Context) *appsv1.Deployment {
+	cfg := d.runaiConfig.Spec.Snapshot
+	snapshotOperator := &appsv1.Deployment{}
+	key := types.NamespacedName{Name: cfg.OperatorDeploymentName(), Namespace: cfg.GetNamespace()}
+	if err := d.k8sReader.Get(ctx, key, snapshotOperator); err != nil {
+		return &appsv1.Deployment{}
+	}
+	return snapshotOperator
+}
+
+// snapshotSeccompProfileApplied reports whether Snapshot sets its seccomp
+// profile on capture pods. A Snapshot operator without the argument counts as
+// setting it: that is what a Snapshot operator does when not told otherwise.
+func snapshotSeccompProfileApplied(snapshotOperator *appsv1.Deployment) bool {
+	for _, container := range snapshotOperator.Spec.Template.Spec.Containers {
+		for _, arg := range container.Args {
+			if profile, found := strings.CutPrefix(arg, snapshotSourcePodSeccompFlag); found {
+				return profile != ""
+			}
+		}
+	}
+	return true
+}
+
 func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.AnyworkloadController, internal *runv1_internal.Internal,
 	snapshotCRDInstalled bool, snapshotAgentNodeSelector string) ([]v1.EnvVar, error) {
 	isOpenShift := internal != nil &&
@@ -266,9 +317,22 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 			},
 		},
 		{
+			Name: constants.ArgoSetupSigningKeyEnv,
+			ValueFrom: &v1.EnvVarSource{
+				SecretKeyRef: &v1.SecretKeySelector{
+					LocalObjectReference: v1.LocalObjectReference{Name: argoSetupSecretName},
+					Key:                  argoSetupSecretKey,
+				},
+			},
+		},
+		{
 			Name:  "GODEBUG",
 			Value: outils.FipsGodebugValue(d.runaiConfig, "off"),
 		},
+	}
+
+	if trustedController := os.Getenv(constants.ArgoSetupTrustedControllerEnv); trustedController != "" {
+		envVars = append(envVars, v1.EnvVar{Name: constants.ArgoSetupTrustedControllerEnv, Value: trustedController})
 	}
 
 	// The agent and runtime-rules also update runners while restart ownership is active.

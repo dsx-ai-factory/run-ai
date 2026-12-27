@@ -15,6 +15,7 @@ import (
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/reconcile"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/pkg/testutil"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/test"
 	. "github.com/onsi/gomega"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
@@ -577,6 +578,81 @@ func TestDynamoWithoutGPUsAndMNNVLDisabled(t *testing.T) {
 			plugin := newTestPlugin(false)
 			g.Expect(plugin.HandleAdditionalResources(ctx, runner, obj, dynamoKarta(false), cl, state)).To(Succeed())
 			g.Expect(state.Issues()).To(BeEmpty())
+		})
+	}
+}
+
+func TestDynamoRoleTemplates(t *testing.T) {
+	definition, err := test.NewDynamoV1beta1Karta()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, worker string
+		nodes        int
+	}{
+		{
+			name:   "shared multinode template",
+			worker: `{"replicas":2,"multinode":{"nodeCount":3},"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}`,
+			nodes:  6,
+		},
+		{
+			name: "role-only GPU templates",
+			worker: `{"replicas":1,"multinode":{"nodeCount":2},"roles":[
+				{"name":"leader","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"leader:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}},
+				{"name":"worker","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}
+			]}`,
+			nodes: 2,
+		},
+		{
+			name: "GPU workers and CPU leader with replica defaults",
+			worker: `{"replicas":2,"multinode":{"nodeCount":4},"roles":[
+				{"name":"leader","podTemplate":{"spec":{"containers":[{"name":"main","image":"leader:test"}]}}},
+				{"name":"worker","podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}
+			]}`,
+			nodes: 6,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			ctx := context.Background()
+			obj := dynamoResource(t, true, tc.worker)
+			original := obj.DeepCopy()
+			plugin := newTestPlugin(false)
+			runner := newTestRunner(testWorkloadName, testNamespace, newMnnvlConfig(dromosv1alpha1.MnnvlModeRequired, testGPULabel))
+			cl := testutil.WithSSASupport(fake.NewClientBuilder().WithScheme(scheme.Scheme).Build())
+			state := reconcile.New()
+			g.Expect(plugin.HandleAdditionalResources(ctx, runner, obj, definition, cl, state)).To(Succeed())
+			g.Expect(state.Issues()).To(BeEmpty())
+			domains := &nvapi.ComputeDomainList{}
+			g.Expect(cl.List(ctx, domains)).To(Succeed())
+			g.Expect(domains.Items).To(HaveLen(1))
+			g.Expect(domains.Items[0].Spec.NumNodes).To(Equal(tc.nodes))
+			for range 2 {
+				g.Expect(plugin.MutateResource(ctx, runner, obj, definition, state)).To(Succeed())
+				g.Expect(state.Issues()).To(BeEmpty())
+				worker := dynamoComponent(t, obj, true, "w")
+				roles, hasRoles := worker["roles"].([]interface{})
+				if hasRoles {
+					g.Expect(worker).NotTo(HaveKey("podTemplate"))
+				} else {
+					roles = []interface{}{map[string]interface{}{"podTemplate": worker["podTemplate"]}}
+				}
+				for _, role := range roles {
+					value := role.(map[string]interface{})
+					var template corev1.PodTemplateSpec
+					g.Expect(runtime.DefaultUnstructuredConverter.FromUnstructured(value["podTemplate"].(map[string]interface{}), &template)).To(Succeed())
+					if !hasGPUResources(template.Spec.Containers[0].Resources) {
+						g.Expect(template.Spec.ResourceClaims).To(BeEmpty())
+						continue
+					}
+					g.Expect(template.Spec.ResourceClaims).To(HaveLen(1))
+					g.Expect(template.Spec.Containers[0].Resources.Claims).To(HaveLen(1))
+					g.Expect(template.Spec.ResourceClaims[0].ResourceClaimTemplateName).To(Equal(ptr.To("cd-wlr-" + runner.Name)))
+				}
+				g.Expect(dynamoComponent(t, obj, true, "frontend")).To(Equal(dynamoComponent(t, original, true, "frontend")))
+				assertNoIntroducedNulls(t, original.Object, obj.Object, "")
+			}
 		})
 	}
 }

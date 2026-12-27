@@ -22,7 +22,7 @@ import (
 	nimv1alpha1 "github.com/NVIDIA/k8s-nim-operator/api/apps/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
 	"github.com/ghodss/yaml"
-	kairesources "github.com/kai-scheduler/KAI-scheduler/pkg/common/resources"
+	kairesources "github.com/kai-scheduler/api/utilities/resources"
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"

@@ -273,7 +273,9 @@ var _ = Describe("GetTest", func() {
 
 			Expect(actualRespDeptA.Meta.Name).To(Equal("empty-policy-department-111"))
 			Expect(*actualRespDeptA.Policy).To(Equal(api.WorkspacePolicyDefaultsAndRulesV2{}))
-			testutils.Expect(*actualRespDeptA.Effective).ToEqual(dao.SystemPolicy.Policy)
+			expectedSystemPolicy := &api.WorkspacePolicyDefaultsAndRulesV2{}
+			dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+			testutils.Expect(*actualRespDeptA.Effective).ToEqual(expectedSystemPolicy)
 		})
 	})
 

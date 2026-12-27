@@ -1,9 +1,9 @@
 description: The outputs of another task that the task reads.
 properties:
   group:
-    $ref: "./GroupName.yaml"
+    $ref: "./WorkflowStorageRefInputGroup.yaml"
   task:
-    $ref: "./TaskName.yaml"
+    $ref: "./WorkflowStorageRefInputTask.yaml"
   mountPath:
     $ref: "./WorkflowS3MountPath.yaml"
 nullable: true

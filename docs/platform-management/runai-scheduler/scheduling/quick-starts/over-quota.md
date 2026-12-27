@@ -10,14 +10,6 @@ This quick start provides a step-by-step walkthrough of the core scheduling conc
 * You have created two [projects](../../../aiinitiatives/organization/projects.md) - team-a and team-b - or have them created for you.
 * Each project has an assigned quota of 2 GPUs. In this example, we have 4 GPUs on 2 machines with 2 GPUs each.
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ## Step 1: Logging In
 
 <Tabs>
@@ -49,7 +41,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 ## Step 2: Submitting the First Training Workload (team-a)
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -69,41 +61,6 @@ To use the API, you will need to obtain a token as shown in [API authentication]
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
       * Optional: set the **CPU memory** per pod - 100 MB (default)
 12. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload Manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select under which **cluster** to create the workload
-4. Select the **project** named team-a
-5. Under **Workload architecture**, select **Standard**
-6. Select **Start from scratch** to launch a new training quickly
-7. Enter **a1** as the workload **name**
-8. Click **CONTINUE**\
-   In the next step:
-9.  Create a new environment:
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter quick-start as the **name** for the environment. The name must be unique.
-    * Enter the **Image URL** - `kubeflow/pytorch-dist-mnist:latest`
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and enter the arguments - `--epochs 100`
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-10. Select the **‘one-gpu’** compute resource for your workload
-
-    * If ‘one-gpu’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter one-gpu as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 1
-      * Optional: set the **CPU compute** per pod - 0.1 cores (default)
-      * Optional: set the **CPU memory** per pod - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-11. Click **CREATE TRAINING**
 
 </Tab>
 
@@ -159,7 +116,7 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
 ## Step 3: Submitting the Second Training Workload (team-a)
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload Manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -178,33 +135,6 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
       * Optional: set the **CPU memory** per pod - 100 MB (default)
 12. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload Manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select the **cluster** where the previous training workload was created
-4. Select the **project** named team-a
-5. Under **Workload architecture**, select **Standard**
-6. Select **Start from scratch** to launch a new training quickly
-7. Enter **a2** as the workload **name**
-8. Click **CONTINUE**\
-   In the next step:
-9. Select the environment created in [Step 2](over-quota.md#i3c9jpfzerlq)
-10. Select the **‘two-gpus’** compute resource for your workload
-
-    * If ‘two-gpus’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter two-gpus as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 2
-      * Optional: set the **CPU compute per pod** - 0.1 cores (default)
-      * Optional: set the **CPU memory per pod** - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-11. Click **CREATE TRAINING**
 
 </Tab>
 
@@ -260,7 +190,7 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
 ## Step 4: Submitting the First Training Workload (team-b)
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload Manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -280,41 +210,6 @@ The above API snippet runs with NVIDIA Run:ai clusters of 2.18 and above only.
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
       * Optional: set the **CPU memory** per pod - 100 MB (default)
 12. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload Manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select the **cluster** where the previous training was created
-4. Select the **project** named team-b
-5. Under **Workload architecture**, select **Standard**
-6. Select **Start from scratch** to launch a new training quickly
-7. Enter **b1** as the workload **name**
-8. Click **CONTINUE**\
-   In the next step:
-9.  Create a new environment:
-
-    * Click **+NEW ENVIRONMENT**
-    * Enter quick-start as the **name** for the environment. The name must be unique.
-    * Enter the **Image URL** - `kubeflow/pytorch-dist-mnist:latest`
-    * Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and enter the arguments - `--epochs 100`
-    * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-10. Select the **‘one-gpu’** compute resource for your workload
-
-    * If ‘one-gpu’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter one-gpu as the **name** for the compute resource. The name must be unique.
-      * Set **GPU devices** per pod - 1
-      * Optional: set the **CPU compute** per pod - 0.1 cores (default)
-      * Optional: set the **CPU memory** per pod - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
-11. Click **CREATE TRAINING**
 
 </Tab>
 
@@ -412,7 +307,7 @@ curl --location 'https://<COMPANY-URL>/api/v1/workloads' \
 ## Step 5: Submitting the Second Training Workload (team-b)
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload Manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Training**
@@ -432,23 +327,6 @@ curl --location 'https://<COMPANY-URL>/api/v1/workloads' \
       * Optional: set the **CPU compute** per pod - 0.1 cores (default)
       * Optional: set the **CPU memory** per pod - 100 MB (default)
 12. Click **CREATE TRAINING**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload Manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Training**
-3. Select the **cluster** where the previous training was created
-4. Select the **project** named team-b
-5. Under **Workload architecture**, select **Standard**
-6. Select **Start from scratch** to launch a new training quickly
-7. Enter **b2** as the workload **name**
-8. Click **CONTINUE**\
-   In the next step:
-9. Select the environment created in [Step 4](over-quota.md#i3c9jpfzerlq-2)
-10. Select the compute resource created in [Step 4](over-quota.md#i3c9jpfzerlq-2)
-11. Click **CREATE TRAINING**
 
 </Tab>
 

@@ -60,7 +60,8 @@ export const departmentRoutes: RunaiRouteRecord = {
         requestToLeave: true,
         backPageName: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_INDEX,
         resourceType: ResourceType.Department,
-        minPermittedActions: [Action.Update],
+        // Readers may follow a shared edit link; the view sends anyone who can't edit this department to review.
+        minPermittedActions: [Action.Read],
         parentSubject: EMenuSubjectNames.ORGANIZATION,
         requiresAuth: true,
         hideVersion: true,

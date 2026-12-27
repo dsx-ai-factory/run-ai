@@ -24,6 +24,21 @@ function mountCard(data: SupersetTemplate) {
 }
 
 describe("template-card-v2.vue", () => {
+  it.each([
+    [EWorkloadType.Distributed, "GPU resources per worker"],
+    [EWorkloadType.Inference, "GPU resources per replica"],
+    [EWorkloadType.Workspace, "Total requested GPU resources"],
+    [EWorkloadType.Training, "Total requested GPU resources"],
+  ] as const)("labels the displayed GPU amount for a %s template", (type, label) => {
+    const data = createTemplate(type, "test");
+    data.spec = { ...data.spec, compute: { gpuDevicesRequest: 1, gpuRequestType: "portion", gpuPortionRequest: 0.5 } };
+    const wrapper = mountCard(data);
+    const resources = wrapper.get(".template-card-compute-resources").text();
+
+    expect(resources).toContain(label);
+    expect(resources).toContain("0.50 GPUs");
+  });
+
   describe("TGI deprecation indicator", () => {
     it.each([
       {

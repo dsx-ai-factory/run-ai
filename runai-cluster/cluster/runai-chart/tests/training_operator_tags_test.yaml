@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: Training operator version detection
+templates:
+  - templates/training-operator-tags-config-map.yaml
+tests:
+  - it: recognizes the installer default training operator for suspend support
+    set:
+      operands.trainingOperator.enabled: true
+    asserts:
+      - equal:
+          path: data["v1-93c5489"]
+          value: 1.9.4

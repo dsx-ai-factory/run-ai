@@ -47,7 +47,7 @@ validate-package-imports: ## Ensure services don't import the run-ai/runai-(appl
 # Services leave this empty so all local replaces are rejected. validate-replaces.sh
 # matches this against the whole module path, so runai-common-packages/logging does
 # not also exempt .../logging-extra.
-VALIDATE_PACKAGE_REPLACE_ALLOWED := github.com/dsx-ai-factory/run-ai/runai-common-packages/(auth|safemapcache)
+VALIDATE_PACKAGE_REPLACE_ALLOWED := github.com/dsx-ai-factory/run-ai/runai-common-packages/auth
 ifneq ($(filter runai-common-packages runai-application-packages,$(firstword $(subst /, ,$(PKG_MODULE_REL)))),)
 VALIDATE_PACKAGE_REPLACE_ALLOWED := github\.com/dsx-ai-factory/run-ai/$(PKG_MODULE_REL)
 endif

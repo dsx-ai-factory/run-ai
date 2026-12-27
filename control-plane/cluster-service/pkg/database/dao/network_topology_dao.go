@@ -28,12 +28,19 @@ import (
 	"github.com/lib/pq"
 )
 
+type NetworkTopologyDao struct {
+}
+
+func NewNetworkTopologyDao() *NetworkTopologyDao {
+	return &NetworkTopologyDao{}
+}
+
 const (
 	NetworkTopologiesRunAiSource   = "Run.ai"
 	NetworkTopologiesClusterSource = "Cluster"
 )
 
-func SyncNetworkTopologies(ctx context.Context, tenantId int32, subjectId string, clusterUuid uuid.UUID, request api.NetworkTopologySyncRequest) *api.Error {
+func (d *NetworkTopologyDao) SyncNetworkTopologies(ctx context.Context, tenantId int32, subjectId string, clusterUuid uuid.UUID, request api.NetworkTopologySyncRequest) *api.Error {
 	if request.FullSync {
 		return fullSyncNetworkTopologies(ctx, tenantId, subjectId, clusterUuid, request)
 	}
@@ -41,12 +48,12 @@ func SyncNetworkTopologies(ctx context.Context, tenantId int32, subjectId string
 	return syncActionNetworkTopologies(ctx, tenantId, subjectId, clusterUuid, request)
 }
 
-func DeleteNetworkTopology(ctx context.Context, tenantId int32, clusterUuid uuid.UUID, networkTopologyId string) *api.Error {
+func (d *NetworkTopologyDao) DeleteNetworkTopology(ctx context.Context, tenantId int32, clusterUuid uuid.UUID, networkTopologyId string) *api.Error {
 	tx := runaidb.DB().WithContext(ctx)
 	return deleteNetworkTopology(ctx, tx, tenantId, clusterUuid, &networkTopologyId, nil)
 }
 
-func CreateNetworkTopology(ctx context.Context, networkTopology models.NetworkTopology) (*models.NetworkTopology, *api.Error) {
+func (d *NetworkTopologyDao) CreateNetworkTopology(ctx context.Context, networkTopology models.NetworkTopology) (*models.NetworkTopology, *api.Error) {
 	_, err := runaidb.DB().WithContext(ctx).
 		Table(models.NetworkTopologyTable).
 		Create(&networkTopology)
@@ -63,7 +70,7 @@ func CreateNetworkTopology(ctx context.Context, networkTopology models.NetworkTo
 	return &networkTopology, nil
 }
 
-func GetNetworkTopologiesView(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter) ([]models.NetworkTopologyView, *api.Error) {
+func (d *NetworkTopologyDao) GetNetworkTopologiesView(ctx context.Context, tenantId int32, permittedScopes *openapi.PermittedScopes, filterBy []queryapi.Filter) ([]models.NetworkTopologyView, *api.Error) {
 	query := runaidb.DB().WithContext(ctx).
 		Model(&models.NetworkTopologyView{}).
 		Where("tenant_id = ?", tenantId)
@@ -84,7 +91,7 @@ func GetNetworkTopologiesView(ctx context.Context, tenantId int32, permittedScop
 	return networkTopologiesView, nil
 }
 
-func GetNetworkTopologyById(ctx context.Context, tenantId int32, networkTopologyId string) (*models.NetworkTopology, *api.Error) {
+func (d *NetworkTopologyDao) GetNetworkTopologyById(ctx context.Context, tenantId int32, networkTopologyId string) (*models.NetworkTopology, *api.Error) {
 	var networkTopology models.NetworkTopology
 	err := runaidb.DB().WithContext(ctx).
 		Where("tenant_id = ?", tenantId).
@@ -102,7 +109,7 @@ func GetNetworkTopologyById(ctx context.Context, tenantId int32, networkTopology
 	return &networkTopology, nil
 }
 
-func GetNetworkTopologyViewById(ctx context.Context, tenantId int32, networkTopologyId string) (*models.NetworkTopologyView, *api.Error) {
+func (d *NetworkTopologyDao) GetNetworkTopologyViewById(ctx context.Context, tenantId int32, networkTopologyId string) (*models.NetworkTopologyView, *api.Error) {
 	var networkTopologyView models.NetworkTopologyView
 	err := runaidb.DB().WithContext(ctx).
 		Model(&models.NetworkTopologyView{}).
@@ -119,7 +126,7 @@ func GetNetworkTopologyViewById(ctx context.Context, tenantId int32, networkTopo
 	return &networkTopologyView, nil
 }
 
-func CountNetworkTopologies(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter) (int64, *api.Error) {
+func (d *NetworkTopologyDao) CountNetworkTopologies(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes, filterBy []queryapi.Filter) (int64, *api.Error) {
 	query := runaidb.DB().WithContext(ctx).
 		Model(&models.NetworkTopology{}).
 		Where("tenant_id = ?", tenantId).
