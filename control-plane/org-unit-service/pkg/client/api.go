@@ -26,9 +26,9 @@ type IOrgUnitExternalClient interface {
 
 type IOrgUnitClient interface {
 	IOrgUnitExternalClient
-	NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error
+	NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities) error
 	NodePoolDeleted(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error
-	DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error
+	DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities) error
 	ClusterDeleted(ctx context.Context, clusterId string) error
 	GetProjectById(ctx context.Context, projectId string) (*openapi.Project, *openapi.Error)
 	GetOrgUnits(ctx context.Context, scopeType *openapi.ScopeType, scopeId *string) ([]openapi.OrgUnit, *openapi.Error)
@@ -45,7 +45,6 @@ type IOrgUnitClient interface {
 	GetOrgTree(ctx context.Context) ([]openapi.OrgUnit, *openapi.Error)
 	UpdateOrgUnitSettings(ctx context.Context, name string, value string) error
 	NodePoolSummary(ctx context.Context, nodePoolId string, summaryType openapi.OrgUnitsNodepoolSummaryType) ([]openapi.OrgUnitsNodepoolSummaryInner, error)
-	NodePoolSchedulingSummary(ctx context.Context, nodePoolId string) (*openapi.NodePoolSchedulingSummary, error)
 	NodePoolResetResources(ctx context.Context, clusterId string, nodePoolId string, action openapi.NodepoolResourcesResetAction) error
 }
 
