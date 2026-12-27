@@ -6,11 +6,11 @@ require (
 	github.com/Rican7/retry v0.3.1
 	github.com/aws/smithy-go v1.32.1
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/client-utils v1.0.7
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.19
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub v1.6.17
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.40
 	github.com/google/uuid v1.6.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -21,7 +21,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.16 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.17 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
