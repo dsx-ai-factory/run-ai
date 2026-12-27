@@ -1,0 +1,5 @@
+groups:
+- name: runai-prepare
+  tasks:
+  - image: busybox:1.37
+    command: "true"

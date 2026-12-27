@@ -1,0 +1,18 @@
+groups:
+- name: train
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: echo
+    placementRef: h100
+placement:
+- name: h100
+  tolerations:
+  - key: gpu
+    operator: Exists
+    effect: NoSchedule
+- name: h100
+  tolerations:
+  - key: arch
+    operator: Exists
+    effect: NoSchedule

@@ -9,7 +9,7 @@ import (
 	"context"
 	"fmt"
 
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -42,9 +42,10 @@ func convertNodePoolController(ctx context.Context, k8sReader client.Reader,
 			Enabled:   config.Enabled,
 			Resources: (*kaicommon.Resources)(config.Resources),
 			Affinity:  config.Affinity,
+			Image:     krmServiceImage(config.Image),
 			// This controller has no client-rate configuration in RunaiConfig.
-			// Image is KRM's own, and PodDisruptionBudget stays at KRM's default
-			// of disabled, matching runai, which creates none.
+			// PodDisruptionBudget stays at KRM's default of disabled, matching
+			// runai, which creates none.
 		},
 		ControllerService: &kaiv1alpha1.NodePoolControllerService{
 			Metrics:         metricsPortMapping(config.Metrics),

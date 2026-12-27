@@ -18,7 +18,7 @@ Workload assets enable organizations to:
 
 ## Workload Asset Types
 
-There are four workload asset types used by the workload:
+There are five workload asset types used by the workload:
 
 * [Environments](environments.md)\
   The container image, tools and connections for the workload
@@ -28,6 +28,8 @@ There are four workload asset types used by the workload:
   The compute specification, including GPU and CPU compute and memory
 * [Credentials](credentials.md)\
   The secrets to be used to access sensitive data, services, and applications such as docker registry or S3 buckets
+* [Resource claim templates](resource-claim-templates.md)\
+  The Kubernetes `ResourceClaimTemplate` objects that workloads use to request GPUs and other devices through Dynamic Resource Allocation (DRA)
 
 ## Asset Scope
 

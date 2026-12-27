@@ -18,6 +18,9 @@ set -euo pipefail
 krm_version="${1:?usage: $0 <KRM release whose KAI to target, for example v0.1.0>}"
 krm_chart="oci://ghcr.io/kai-scheduler/kai-resource-management/kai-resource-management"
 module="github.com/kai-scheduler/KAI-scheduler"
+api_module="github.com/kai-scheduler/api"
+krm_module="github.com/kai-scheduler/kai-resource-management"
+krm_api_module="github.com/kai-scheduler/kai-resource-management-api"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/../.." && pwd)"
 
@@ -39,10 +42,21 @@ yq --version 2>/dev/null | grep -q mikefarah || fail "yq must be mikefarah/yq v4
 # fails cleanly instead of leaving half the modules bumped.
 krm_metadata="$(helm show chart "${krm_chart}" --version "${krm_version}")" ||
   fail "KRM chart ${krm_version} is not published to ${krm_chart} yet"
-kai_version="$(yq '.dependencies[] | select(.name == "kai-scheduler").version' - <<<"${krm_metadata}")"
+kai_dep="$(yq '.dependencies[] | select(.name == "kai-scheduler")' - <<<"${krm_metadata}")"
+kai_version="$(yq '.version' - <<<"${kai_dep}")"
 
-if [[ -z "${kai_version}" || "${kai_version}" == "null" ]]; then
+if [[ -z "${kai_dep}" || -z "${kai_version}" || "${kai_version}" == "null" ]]; then
   fail "KRM ${krm_version} declares no kai-scheduler dependency"
+fi
+
+# KRM may declare KAI as a range (for example ~0.18.0) rather than an exact
+# version. Helm resolves a range to the newest matching tag, which is what a
+# KRM chart build would deploy, so ask it instead of treating the range as a tag.
+if [[ ! "${kai_version}" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  kai_repo="$(yq '.repository' - <<<"${kai_dep}")"
+  kai_range="${kai_version}"
+  kai_version="$(helm show chart "${kai_repo}/kai-scheduler" --version "${kai_range}" | yq '.version' -)" ||
+    fail "no kai-scheduler chart satisfies ${kai_range} in ${kai_repo}"
 fi
 
 tmp_mod_dir="$(mktemp -d)"
@@ -53,7 +67,19 @@ commit_hash="$(
   go list -m -f '{{.Origin.Hash}}' "${module}@${kai_version}"
 )" || fail "KAI Go module ${kai_version} is not resolvable yet"
 
-echo "KRM ${krm_version} bundles KAI ${kai_version} (${commit_hash})"
+# KAI's API types live in their own module, and the KRM API module is versioned
+# by KRM. Both pins come from the go.mod of the release they must match.
+required_version() {
+  local release="$1" dep="$2" gomod
+  gomod="$(cd "${tmp_mod_dir}" && go mod download -json "${release}" | yq '.GoMod')"
+  go mod edit -json "${gomod}" | yq ".Require[] | select(.Path == \"${dep}\").Version"
+}
+api_version="$(required_version "${module}@${kai_version}" "${api_module}")"
+krm_api_version="$(required_version "${krm_module}@${krm_version}" "${krm_api_module}")"
+[[ -n "${api_version}" && -n "${krm_api_version}" ]] ||
+  fail "could not resolve the ${api_module} or ${krm_api_module} version from KAI ${kai_version} / KRM ${krm_version}"
+
+echo "KRM ${krm_version} bundles KAI ${kai_version} (${commit_hash}), API ${api_version}, KRM API ${krm_api_version}"
 
 # Prints the absolute directory of every local replace target in a go.mod.
 local_replace_targets() {
@@ -64,7 +90,7 @@ local_replace_targets() {
   done
 }
 
-direct="$(grep -rl --include=go.mod "${module}" "${repo_root}" | xargs -n1 dirname | sort -u)"
+direct="$(grep -rlE --include=go.mod "${module}|${api_module}|${krm_api_module}" "${repo_root}" | xargs -n1 dirname | sort -u)"
 
 # A module that reaches KAI only through a local replace never names it, yet
 # inherits the bumped requirements and fails "go: updates to go.mod needed"
@@ -89,8 +115,21 @@ while :; do
 done
 
 while IFS= read -r module_dir; do
+  echo "Pinning ${module_dir}"
+  pins=()
+  grep -q "${module} " "${module_dir}/go.mod" && pins+=("${module}@${kai_version}")
+  # Code that imported KAI's old pkg/apis now imports the API module, so a module
+  # that names either one needs the API pin; tidy drops it where it is unused.
+  grep -qE "(${module}|${api_module}) " "${module_dir}/go.mod" && pins+=("${api_module}@${api_version}")
+  grep -q "${krm_api_module} " "${module_dir}/go.mod" && pins+=("${krm_api_module}@${krm_api_version}")
+  (cd "${module_dir}" && go get "${pins[@]}")
+done <<<"${direct}"
+
+# Tidy only after every module is pinned: modules reach each other through local
+# replaces, so tidying one before its siblings move still sees the old versions.
+while IFS= read -r module_dir; do
   echo "Updating ${module_dir}"
-  (cd "${module_dir}" && go get "${module}@${kai_version}" && go mod tidy)
+  (cd "${module_dir}" && go mod tidy)
 done <<<"${direct}"
 
 while IFS= read -r module_dir; do
@@ -100,7 +139,13 @@ while IFS= read -r module_dir; do
 done <<<"${dependents}"
 
 # A tidy can leave an earlier module stale when a later one moves a shared
-# requirement, so confirm the end state rather than trusting the order above.
+# requirement, so tidy everything once more before confirming.
+while IFS= read -r module_dir; do
+  [[ -n "${module_dir}" ]] || continue
+  (cd "${module_dir}" && go mod tidy)
+done <<<"${direct}"$'\n'"${dependents}"
+
+# Confirm the end state rather than trusting the order above.
 untidy=""
 while IFS= read -r module_dir; do
   [[ -n "${module_dir}" ]] || continue

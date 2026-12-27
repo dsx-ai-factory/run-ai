@@ -12,13 +12,6 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { NODE_POOL_ROUTE_NAMES } from "@/router/node-pool.routes/node-pool.routes.names";
 import NodePoolIndex from "./node-pool-index.vue";
 
-const flag = vi.hoisted(() => ({ enabled: true }));
-vi.mock("@/constants/node-pool.constants", () => ({
-  get ENABLE_NODE_POOL_CREATE_FLOW() {
-    return flag.enabled;
-  },
-}));
-
 async function renderGrid() {
   vi.spyOn(clusterService, "countNodepools").mockResolvedValue(1);
   vi.spyOn(clusterService, "getNodepools").mockResolvedValue([]);
@@ -49,7 +42,6 @@ async function renderGrid() {
 }
 
 afterEach(() => {
-  flag.enabled = true;
   vi.restoreAllMocks();
 });
 
@@ -73,19 +65,6 @@ describe("node pool grid Edit action", () => {
       items.find((item) => item.textContent?.trim() === label)?.click();
       await flushPromises();
       expect(router.currentRoute.value.fullPath).toBe(`/node-pools/edit/100000?stepName=${stepName}`);
-    } finally {
-      wrapper.unmount();
-    }
-  });
-
-  it("opens the original editor directly when the new wizard is off", async () => {
-    flag.enabled = false;
-    const { wrapper, router } = await renderGrid();
-    try {
-      await wrapper.get('[aid="node-pool-edit-btn"]').trigger("click");
-      await flushPromises();
-      expect(document.querySelector('[role="menuitem"]')).toBeNull();
-      expect(router.currentRoute.value.fullPath).toBe("/node-pools/edit/100000");
     } finally {
       wrapper.unmount();
     }

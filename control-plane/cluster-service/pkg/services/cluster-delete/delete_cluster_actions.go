@@ -17,7 +17,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	extapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
 	events "github.com/dsx-ai-factory/run-ai/runai-application-packages/async-events"
@@ -46,14 +45,23 @@ type ClusterDeleterImpl struct {
 	orgUnitClient       org_unit_client.IOrgUnitClient
 	authorizationClient authorization_client.IAuthorizationClient
 	nodepoolsService    api.NodePoolsAPIServicer
+	clusterDao          ClusterDao
+	clusterConfigDao    ClusterConfigDao
+	nodeDao             NodeDao
+	nodepoolDao         NodepoolDao
 }
 
 func NewClusterDeleter(authClient authorization_client.IAuthorizationClient, orgUnitClient org_unit_client.IOrgUnitClient, nodepoolsService api.NodePoolsAPIServicer,
+	clusterDao ClusterDao, clusterConfigDao ClusterConfigDao, nodeDao NodeDao, nodepoolDao NodepoolDao,
 ) ClusterDeleter {
 	return &ClusterDeleterImpl{
 		orgUnitClient:       orgUnitClient,
 		authorizationClient: authClient,
 		nodepoolsService:    nodepoolsService,
+		clusterDao:          clusterDao,
+		clusterConfigDao:    clusterConfigDao,
+		nodeDao:             nodeDao,
+		nodepoolDao:         nodepoolDao,
 	}
 }
 
@@ -67,11 +75,11 @@ func (s *ClusterDeleterImpl) isPubsubEnabled() bool {
 
 func (s *ClusterDeleterImpl) DeleteTenantClusters(ctx context.Context, tenantId int) error {
 	var errs error
-	if err := dao.HardDeleteAllTenantClusters(ctx, int32(tenantId)); err != nil {
+	if err := s.clusterDao.HardDeleteAllTenantClusters(ctx, int32(tenantId)); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("error on tenant deletion. tenant id: {%d}, service {%s}, asset {clusters}, error: {%v}", tenantId, "cluster-service", err)
 		errs = errors.Join(errs, err)
 	}
-	if err := dao.HardDeleteAllTenantNodes(ctx, int32(tenantId)); err != nil {
+	if err := s.nodeDao.HardDeleteAllTenantNodes(ctx, int32(tenantId)); err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("error on tenant deletion. tenant id: {%d}, service {%s}, asset {nodes}, error: {%v}", tenantId, "cluster-service", err)
 		errs = errors.Join(errs, err)
 	}
@@ -83,7 +91,7 @@ func (s *ClusterDeleterImpl) DeleteTenantClusters(ctx context.Context, tenantId 
 }
 
 func (s *ClusterDeleterImpl) AttemptToGracefullyDeleteCluster(ctx context.Context, cluster *models.Cluster) *api.Error {
-	if err := dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster.ID.String(), cluster.TenantId, time.Now()); err != nil {
+	if err := s.clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster.ID.String(), cluster.TenantId, time.Now()); err != nil {
 		return err
 	}
 	pubsubEnabled := s.isPubsubEnabled()
@@ -104,7 +112,7 @@ func (s *ClusterDeleterImpl) AttemptToGracefullyDeleteCluster(ctx context.Contex
 
 func (s *ClusterDeleterImpl) ForceDeleteCluster(ctx context.Context, cluster *models.Cluster) *api.Error {
 	if cluster.DeleteRequestedAt == nil {
-		if err := dao.UpdateClusterDeleteRequestTimestamp(ctx, cluster.ID.String(), cluster.TenantId, time.Now()); err != nil {
+		if err := s.clusterDao.UpdateClusterDeleteRequestTimestamp(ctx, cluster.ID.String(), cluster.TenantId, time.Now()); err != nil {
 			return err
 		}
 	}
@@ -143,7 +151,7 @@ func (s *ClusterDeleterImpl) NonAsyncDelete(ctx context.Context, cluster *models
 }
 
 func (s *ClusterDeleterImpl) DeleteClusterFromDB(ctx context.Context, clusterId string, tenantId int32) error {
-	_, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, extapi.VerbosityMetadata)
+	_, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterId, tenantId, extapi.VerbosityMetadata)
 	if apiErr != nil {
 		if apiErr.Code == http.StatusNotFound {
 			return nil
@@ -151,16 +159,16 @@ func (s *ClusterDeleterImpl) DeleteClusterFromDB(ctx context.Context, clusterId 
 			return fmt.Errorf("failed to check cluster existence  %s: %v", clusterId, apiErr)
 		}
 	}
-	if err := dao.DeleteCluster(ctx, clusterId, tenantId); err != nil {
+	if err := s.clusterDao.DeleteCluster(ctx, clusterId, tenantId); err != nil {
 		return fmt.Errorf("failed to delete cluster %s: %v", clusterId, err)
 	}
-	if daoErr := dao.DeleteClusterNodepools(ctx, tenantId, "", clusterId); daoErr != nil {
+	if daoErr := s.nodepoolDao.DeleteClusterNodepools(ctx, tenantId, "", clusterId); daoErr != nil {
 		return fmt.Errorf("failed to delete cluster %s nodepools: %v", clusterId, daoErr)
 	}
-	if daoErr := dao.DeleteClusterConfig(ctx, tenantId, clusterId); daoErr != nil {
+	if daoErr := s.clusterConfigDao.DeleteClusterConfig(ctx, tenantId, clusterId); daoErr != nil {
 		return fmt.Errorf("failed to delete cluster config %s: %v", clusterId, daoErr)
 	}
-	if daoErr := dao.DeleteClusterNodes(ctx, tenantId, clusterId); daoErr != nil {
+	if daoErr := s.nodeDao.DeleteClusterNodes(ctx, tenantId, clusterId); daoErr != nil {
 		return fmt.Errorf("failed to delete cluster %s nodes: %v", clusterId, daoErr)
 	}
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Cluster: [%s] and its Nodepools and Nodes of Tenant:[%d] successfully deleted", clusterId, tenantId)

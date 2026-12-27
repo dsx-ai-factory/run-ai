@@ -20,6 +20,7 @@ export const gpuRequestTypeOptions = [
 export interface IUIComputeResourceCreation {
   meta: IUIAssetCreationMeta;
   spec: {
+    gpuType?: string | null;
     gpuDevicesRequest: number;
     gpuRequestType?: GpuRequestType | null;
     gpuPortionRequest?: number | null;
@@ -55,6 +56,7 @@ export interface IGpuMemory {
   limit?: string | null | undefined;
 }
 export interface IResourcesSectionModel {
+  gpuType?: string | null;
   gpuDevicesRequest: number;
   gpuRequestType?: GpuRequestType | null;
   gpuPortionRequest?: number | null;
@@ -68,6 +70,7 @@ export interface IResourcesSectionModel {
 }
 
 export interface IGpuRequestModel {
+  gpuType?: string | null;
   gpuDevicesRequest: number;
   gpuRequestType?: GpuRequestType | null;
   gpuPortionRequest?: number | null;

@@ -1,0 +1,10 @@
+groups:
+- name: serve
+  tasks:
+  - image: nvcr.io/nvidia/tritonserver:25.01-py3
+    command: tritonserver
+    probes:
+      readiness:
+        handler:
+          httpGet:
+            path: /v2/health/ready

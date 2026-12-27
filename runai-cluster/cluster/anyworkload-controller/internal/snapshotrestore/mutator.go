@@ -13,6 +13,7 @@ import (
 	"github.com/ai-dynamo/snapshot/api/podcontract"
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/internal/snapshotkey"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/anyworkload-controller/plugins/snapshots/profiles"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -40,11 +41,19 @@ type Mutator struct {
 
 	// Where Snapshot's agent runs; only those nodes can take a restore pod.
 	agentNodeSelector map[string]string
+
+	// The seccomp profile a restore pod names. Empty when Snapshot sets none
+	// on capture pods: a restored replica runs as the pod it was captured from.
+	seccompProfile string
 }
 
 // NewMutator returns the restore webhook handler.
-func NewMutator(apiReader client.Reader, agentNodeSelector map[string]string) *Mutator {
-	return &Mutator{apiReader: apiReader, agentNodeSelector: agentNodeSelector}
+func NewMutator(apiReader client.Reader, agentNodeSelector map[string]string, seccompProfileApplied bool) *Mutator {
+	mutator := &Mutator{apiReader: apiReader, agentNodeSelector: agentNodeSelector}
+	if seccompProfileApplied {
+		mutator.seccompProfile = podcontract.DefaultSeccompLocalhostProfile
+	}
+	return mutator
 }
 
 // Handle stamps the key and restores from a ready snapshot, or admits the pod
@@ -126,7 +135,7 @@ func (m *Mutator) restore(ctx context.Context, pod *corev1.Pod, key string) (*co
 	restored, err := podcontract.Build(pod,
 		podcontract.Request{SnapshotName: snapshot.Name, SourceContainer: target},
 		podcontract.Options{
-			SeccompProfile: podcontract.DefaultSeccompLocalhostProfile,
+			SeccompProfile: m.seccompProfile,
 			// Withhold readiness until the restore completes.
 			EnableStartupGate: true,
 		})
@@ -140,7 +149,25 @@ func (m *Mutator) restore(ctx context.Context, pod *corev1.Pod, key string) (*co
 		return nil, err
 	}
 
+	// Without what its profile adds the replica would never resume, so it
+	// starts cold.
+	if err := enrichRestoreByProfile(restored, target, snapshot.Annotations); err != nil {
+		return nil, err
+	}
+
 	return restored, nil
+}
+
+// enrichRestoreByProfile adds to a restore pod what the profile that captured
+// its snapshot needs. recorded are the snapshot's annotations, where the
+// capture named its profile.
+func enrichRestoreByProfile(pod *corev1.Pod, target string, recorded map[string]string) error {
+	named, known := profiles.Lookup(recorded[profiles.Annotation])
+	if !known {
+		// Captured before a capture recorded its profile, when none added anything.
+		return nil
+	}
+	return named.EnrichRestore(pod, target, recorded)
 }
 
 // hasOwnStartupProbe reports whether the target brings a probe the restore

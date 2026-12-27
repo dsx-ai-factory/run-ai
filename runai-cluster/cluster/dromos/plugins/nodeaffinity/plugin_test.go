@@ -7,6 +7,7 @@ package nodeaffinity
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -16,6 +17,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
+	kartaresource "github.com/run-ai/karta/pkg/resource"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -362,6 +364,53 @@ var _ = Describe("NodeAffinity Plugin", func() {
 					To(Equal([]string{"node-a", "node-b", "node-c"}))
 			})
 		}),
+	)
+
+	DescribeTable("applies node affinity to every Dynamo pod template",
+		func(workerJSON string, instanceCount int, roleTemplates bool) {
+			definition, err := test.NewDynamoV1beta1Karta()
+			Expect(err).NotTo(HaveOccurred())
+			var worker map[string]any
+			Expect(json.Unmarshal([]byte(workerJSON), &worker)).To(Succeed())
+			object := &unstructured.Unstructured{Object: map[string]any{
+				"apiVersion": "nvidia.com/v1beta1", "kind": "DynamoGraphDeployment",
+				"metadata": map[string]any{"name": testWorkloadName, "namespace": testNamespace},
+				"spec":     map[string]any{"components": []any{worker}},
+			}}
+			component, err := kartaresource.NewComponentFactoryFromObject(definition, object).GetComponent("component")
+			Expect(err).NotTo(HaveOccurred())
+			original, err := component.GetExtractedInstances(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			runner := newRunner(exclusionAffinity("node-a"))
+			for range 2 {
+				Expect(plugin.MutateResource(ctx, runner, object, definition, state)).To(Succeed())
+				Expect(state.Issues()).To(BeEmpty())
+				component, err = kartaresource.NewComponentFactoryFromObject(definition, object).GetComponent("component")
+				Expect(err).NotTo(HaveOccurred())
+				instances, err := component.GetExtractedInstances(ctx)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(instances).To(HaveLen(instanceCount))
+				for id, instance := range instances {
+					template := instance.PodTemplateSpec
+					Expect(template.Spec.Affinity.NodeAffinity).To(Equal(runner.Spec.Instructions.NodeAffinity.NodeAffinity))
+					Expect(template.Spec.Containers).To(Equal(original[id].PodTemplateSpec.Spec.Containers))
+					Expect(template.Labels).To(Equal(original[id].PodTemplateSpec.Labels))
+				}
+				components, _, err := unstructured.NestedSlice(object.Object, "spec", "components")
+				Expect(err).NotTo(HaveOccurred())
+				if roleTemplates {
+					Expect(components[0].(map[string]any)).NotTo(HaveKey("podTemplate"))
+				} else {
+					Expect(components[0].(map[string]any)).NotTo(HaveKey("roles"))
+				}
+			}
+		},
+		Entry("single-node shared template", `{"name":"Worker","replicas":1,"podTemplate":{"metadata":{"labels":{"original":"preserved"}},"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}`, 1, false),
+		Entry("multinode shared template", `{"name":"Worker","replicas":1,"multinode":{"nodeCount":2},"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}`, 2, false),
+		Entry("role-only templates", `{"name":"Worker","replicas":1,"multinode":{"nodeCount":2},"roles":[
+			{"name":"leader","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"leader:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}},
+			{"name":"worker","replicas":1,"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test","resources":{"limits":{"nvidia.com/gpu":"1"}}}]}}}
+		]}`, 2, true),
 	)
 
 	Describe("MutateResource", func() {

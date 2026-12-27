@@ -4,6 +4,7 @@
  */
 
 import http from 'http';
+import type { SchedulingPool } from '../models/orgUnitScheduling';
 import {
     crds,
     CustomResourceDefinition,
@@ -49,9 +50,12 @@ import {
     NodepoolGPUNetworkAccelerationDetection,
     NodepoolMinimal,
     NodepoolPhase,
+    NodePoolSettingsGetResponse,
     NodepoolUpdateFields,
     PlacementStrategy,
     SchedulingConfiguration,
+    SchedulingCapabilities,
+    SchedulingCapabilitiesNullable,
     SyncNodepoolsStatusRequest
 } from '../../api/apis/clusterApi';
 import { get, isEmpty, isNil } from 'lodash-es';
@@ -108,6 +112,121 @@ export type GpuNetworkAccelerationDetection = {
 };
 
 export class NodePoolUtils {
+    getExpectedDefaultNodePoolCapabilities(settings: NodePoolSettingsGetResponse): SchedulingCapabilities {
+        return {
+            quota: true,
+            ranks: true,
+            limits: true,
+            adjustableWeights: settings.projectManualOverQuota.enabled,
+            cpuQuota: settings.cpuResourcesQuota.enabled
+        };
+    }
+
+    async createSchedulingPools(
+        capabilities: SchedulingCapabilities[],
+        labelKey: string,
+        createdPools: { nodePoolId: string; nodePoolName: string }[]
+    ): Promise<SchedulingPool[]> {
+        const pools: SchedulingPool[] = [];
+        for (const poolCapabilities of capabilities) {
+            pools.push(await this.createSchedulingPool(poolCapabilities, labelKey, createdPools));
+        }
+        return pools;
+    }
+
+    async createSchedulingPool(
+        capabilities: SchedulingCapabilitiesNullable | undefined,
+        labelKey: string,
+        createdPools: { nodePoolId: string; nodePoolName: string }[],
+        name = objectGenerator.generateShortNameByPrefix('np-cap-pool', 5)
+    ): Promise<SchedulingPool & { statusCode: number }> {
+        const result = await this.createClusterNodePoolWithRequest({
+            name,
+            clusterId: flowRootState.cluster.uuid,
+            labelKey,
+            labelValue: name,
+            schedulingCapabilities: capabilities
+        });
+        const pool = {
+            nodePoolId: result.body.id,
+            nodePoolName: name,
+            labelKey,
+            labelValue: name
+        };
+        createdPools.push(pool);
+        return { ...pool, statusCode: result.response.statusCode };
+    }
+
+    async updateCapabilities(
+        pool: SchedulingPool,
+        capabilities: Partial<SchedulingCapabilities> | undefined,
+        method: 'PATCH' | 'PUT' = 'PATCH',
+        accessToken?: string
+    ): Promise<{ response: http.IncomingMessage; body?: Nodepool }> {
+        if (method === 'PATCH') {
+            return await this.patchClusterNodePool(
+                pool.nodePoolId,
+                { schedulingCapabilities: capabilities },
+                accessToken
+            );
+        }
+        const labels =
+            pool.labelKey === undefined || pool.labelValue === undefined
+                ? (await this.getNodePoolById(pool.nodePoolId, accessToken)).body
+                : pool;
+        return await this.updateClusterNodePool(
+            pool.nodePoolId,
+            {
+                labelKey: labels.labelKey,
+                labelValue: labels.labelValue,
+                schedulingCapabilities: capabilities
+            },
+            accessToken
+        );
+    }
+
+    async updateCapabilitiesForPools(
+        pools: readonly SchedulingPool[],
+        capabilities: Partial<SchedulingCapabilities>
+    ): Promise<void> {
+        for (const pool of pools) {
+            await this.updateCapabilities(pool, capabilities);
+        }
+    }
+
+    async cleanupSchedulingPool(
+        pool: { nodePoolId: string; nodePoolName: string },
+        timeout = 120
+    ): Promise<void> {
+        clusterApi.nodepoolsApi.accessToken = flowRootState.users.system_administrator.accessToken;
+        await clusterApi.nodepoolsApi.deleteNodepool(pool.nodePoolId);
+        await Promise.all([
+            this.waitForDeletedNodePool(pool.nodePoolId),
+            this.waitForNodePoolCrd(pool.nodePoolName, timeout, false),
+            waitUtils.waitForNodePoolQueuesToBeDeleted(pool.nodePoolName, timeout)
+        ]);
+    }
+
+    async cleanupSchedulingPools(
+        pools: { nodePoolId: string; nodePoolName: string }[],
+        timeout = 120
+    ): Promise<void> {
+        await Promise.all(
+            [...pools].map(async (pool) => {
+                try {
+                    await this.cleanupSchedulingPool(pool, timeout);
+                    const index = pools.indexOf(pool);
+                    if (index >= 0) {
+                        pools.splice(index, 1);
+                    }
+                    logger.info(`Deleted pool ${pool.nodePoolName}`);
+                } catch (error) {
+                    logger.error(`Failed deleting pool ${pool.nodePoolName}`, error);
+                }
+            })
+        );
+    }
+
     RunaiNodeTypeLabelKey = 'run.ai/type';
 
     DefaultNodePoolName = 'default';
@@ -126,6 +245,13 @@ export class NodePoolUtils {
     ): Promise<any> {
         clusterApi.nodepoolsApi.accessToken = accessToken;
         return await clusterApi.nodepoolsApi.getNodepool(nodePoolId);
+    }
+
+    async getNodePoolSettings(
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<{ response: http.IncomingMessage; body: NodePoolSettingsGetResponse }> {
+        clusterApi.settingsApi.accessToken = accessToken;
+        return await clusterApi.settingsApi.getNodePoolSettings();
     }
 
     async getNodeWithGpus(excludeNodeNames = []): Promise<V1Node> {
@@ -571,6 +697,15 @@ export class NodePoolUtils {
         return await clusterApi.nodepoolsApi.createNodepool(nodePoolCreateRequest);
     }
 
+    async patchClusterNodePool(
+        nodePoolId: string,
+        fields: NodepoolUpdateFields,
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<{ response: http.IncomingMessage; body: Nodepool }> {
+        clusterApi.nodepoolsApi.accessToken = accessToken;
+        return await clusterApi.nodepoolsApi.patchNodepool(nodePoolId, fields);
+    }
+
     async createClusterNodePool(
         nodePoolName: string,
         nodePoolLabelKey: string,
@@ -999,14 +1134,13 @@ export class NodePoolUtils {
     }
 
     async getAllNodePoolsByClusterAndValidate(
-        accessToken = flowRootState.users.system_administrator.accessToken
+        accessToken = flowRootState.users.system_administrator.accessToken,
+        clusterId = flowRootState.cluster.uuid
     ): Promise<Array<Nodepool>> {
         clusterApi.nodepoolsApi.accessToken = accessToken;
-        const getResponse = await clusterApi.nodepoolsApi.getNodepools([
-            'clusterId==' + flowRootState.cluster.uuid
-        ]);
+        const getResponse = await clusterApi.nodepoolsApi.getNodepools(['clusterId==' + clusterId]);
         expect(getResponse.response.statusCode.valueOf()).equal(StatusCodes.OK);
-        return getResponse.body.nodepools;
+        return getResponse.body.nodepools ?? [];
     }
 
     async getDefaultNodePoolFromCluster(): Promise<Nodepool> {
@@ -1442,6 +1576,7 @@ export class NodePoolUtils {
             return;
         }
         try {
+            clusterApi.nodepoolsApi.accessToken = flowRootState.users.system_administrator.accessToken;
             await clusterApi.nodepoolsApi.deleteNodepool(nodePoolCreated.nodePoolId);
             await this.waitForDeletedNodePool(nodePoolCreated.nodePoolId);
         } catch (e) {

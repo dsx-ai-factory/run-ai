@@ -1,0 +1,16 @@
+groups:
+- name: train
+  tasks:
+  - name: train
+    image: busybox:1.37
+    command: echo
+placement:
+- name: thor
+  tolerations:
+  - key: arch
+    operator: Exists
+    effect: NoSchedule
+- tolerations:
+  - key: gpu
+    operator: Exists
+    effect: NoSchedule

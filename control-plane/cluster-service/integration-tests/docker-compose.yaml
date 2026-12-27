@@ -36,6 +36,8 @@ services:
     build:
       context: ../
       dockerfile: Dockerfile
+      args:
+        BIN_DIR: bin/integration
     env_file: config/cluster-service/config.yaml
     volumes:
       - ./config/cluster-service/secrets:/etc/secrets

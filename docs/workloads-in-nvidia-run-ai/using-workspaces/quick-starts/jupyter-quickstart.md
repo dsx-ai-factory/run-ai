@@ -11,14 +11,6 @@ Before you start, make sure:
 * You have created a [project](../../../platform-management/aiinitiatives/organization/projects.md) or have one created for you.
 * The project has an assigned quota of at least 1 GPU.
 
-<Note>
-
-**Note**
-
-Flexible workload submission is enabled by default. If unavailable, contact your administrator to enable it under **General settings** → Workloads → Flexible workload submission.
-
-</Note>
-
 ## Step 1: Logging In
 
 <Tabs>
@@ -51,7 +43,7 @@ To use the API, you will need to obtain a token as shown in [API authentication]
 
 <Tabs>
 
-<Tab title="UI - Flexible">
+<Tab title="UI">
 
 1. Go to the Workload manager → Workloads
 2. Click **+NEW WORKLOAD** and select **Workspace**
@@ -79,50 +71,6 @@ To use the API, you will need to obtain a token as shown in [API authentication]
      * Set **GPU devices** per pod - 1
      * Optional: set the **CPU compute** per pod - 0.1 cores (default)
      * Optional: set the **CPU memory** per pod - 100 MB (default)
-10. Click **CREATE WORKSPACE**
-
-</Tab>
-
-<Tab title="UI - Original">
-
-1. Go to the Workload manager → Workloads
-2. Click **+NEW WORKLOAD** and select **Workspace**
-3. Select under which **cluster** to create the workload
-4. Select the **project** in which your workspace will run
-5. Select **Start from scratch** to launch a new workspace quickly
-6. Enter a **name** for the workspace (if the name already exists in the project, you will be requested to submit a different name)
-7.  Click **CONTINUE**
-
-    In the next step:
-8.  Select the **‘jupyter-lab’** environment for your workspace (Image URL: `quay.io/jupyter/scipy-notebook`)
-
-    * If ‘jupyter-lab’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW ENVIRONMENT**
-      * Enter jupyter-lab as the **name** for the environment. The name must be unique.
-      * Enter the jupyter-lab **Image URL** - `quay.io/jupyter/scipy-notebook`
-      * Tools - Set the connection for your tool
-        * Click **+TOOL**
-        * Select **Jupyter** tool from the list
-      *   Set the runtime settings for the environment. Click **+COMMAND & ARGUMENTS** and add the following:
-
-          * Enter the command - `start-notebook.sh`
-          * Enter the arguments - `--NotebookApp.token=''`
-
-          **Note:** If [path-based routing](../../../installation-and-configuration/configuration/networking/external-access-to-containers.md#access-to-the-running-workloads-container) is enabled on the cluster, enter `--NotebookApp.base_url=/${RUNAI_PROJECT}/${RUNAI_JOB_NAME} --NotebookApp.token=''`.
-      * Click **CREATE ENVIRONMENT**
-
-    The newly created environment will be selected automatically
-9.  Select the **‘one-gpu’** compute resource for your workspace
-
-    * If ‘one-gpu’ is not displayed in the gallery, follow the below steps:
-      * Click **+NEW COMPUTE RESOURCE**
-      * Enter one-gpu as the **name** for the compute resource. The name must be unique
-      * Set **GPU devices** per pod - 1
-      * Optional: set the **CPU compute per pod** - 0.1 cores (default)
-      * Optional: set the **CPU memory per pod** - 100 MB (default)
-      * Click **CREATE COMPUTE RESOURCE**
-
-    The newly created compute resource will be selected automatically
 10. Click **CREATE WORKSPACE**
 
 </Tab>

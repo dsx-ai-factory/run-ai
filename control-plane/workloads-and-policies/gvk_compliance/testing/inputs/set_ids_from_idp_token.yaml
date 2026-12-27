@@ -1,0 +1,53 @@
+policy:
+  effectiveRules:
+    - field: runAsUser
+      specSelector: allContainers
+      enforcements:
+        - set: {fromIdpToken: uid}
+    - field: runAsGroup
+      specSelector: allContainers
+      enforcements:
+        - set: {fromIdpToken: gid}
+    - field: supplementalGroups
+      specSelector: podSpec
+      enforcements:
+        - set: {fromIdpToken: supplementalGroups}
+    - field: supplementalGroups
+      specSelector: optionalPodSpec
+      enforcements:
+        - set: {fromIdpToken: supplementalGroups}
+  breakdown:
+    specSelectors:
+      allContainers:
+        query: (.spec.containers[]?, .spec.initContainers[]?) | select(.)
+      podSpec:
+        query: .spec
+      optionalPodSpec:
+        query: .spec.optionalPodSpec
+        dependency: {path: spec.optionalPodSpec}
+    fields:
+      runAsUser:
+        - specSelectors: [allContainers]
+          specRef: securityContext.runAsUser
+          formatter: {builtin: KeyValue}
+      runAsGroup:
+        - specSelectors: [allContainers]
+          specRef: securityContext.runAsGroup
+          formatter: {builtin: KeyValue, arrayKey: null}
+      supplementalGroups:
+        - specSelectors: [podSpec, optionalPodSpec]
+          specRef: securityContext.supplementalGroups
+          formatter: {builtin: KeyValue}
+workload:
+  apiVersion: v1
+  kind: Pod
+  spec:
+    securityContext:
+      supplementalGroups: [77]
+      fsGroup: 4000
+    containers:
+      - name: main
+        args: ["--existing"]
+        securityContext: {runAsUser: 11, runAsGroup: 12, readOnlyRootFilesystem: true}
+    initContainers:
+      - name: init

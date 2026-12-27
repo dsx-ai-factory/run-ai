@@ -13,7 +13,6 @@ import (
 
 	extapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	clusterconfig "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-config"
 	status_post_update_handlers "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-config/status-post-update-handlers"
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
@@ -27,11 +26,15 @@ import (
 
 type ClusterConfigApiService struct {
 	compositeHandler *status_post_update_handlers.CompositeHandler
+	clusterDao       ClusterDao
+	clusterConfigDao ClusterConfigDao
 }
 
-func NewClusterConfigApiService(compositeHandler *status_post_update_handlers.CompositeHandler) api.ClusterConfigAPIServicer {
+func NewClusterConfigApiService(compositeHandler *status_post_update_handlers.CompositeHandler, clusterDao ClusterDao, clusterConfigDao ClusterConfigDao) api.ClusterConfigAPIServicer {
 	return &ClusterConfigApiService{
 		compositeHandler: compositeHandler,
+		clusterDao:       clusterDao,
+		clusterConfigDao: clusterConfigDao,
 	}
 }
 
@@ -57,7 +60,7 @@ func (s *ClusterConfigApiService) PatchClusterConfig(ctx context.Context, cluste
 		return *response, nil
 	}
 	mergedClusterConfig := clusterconfig.MergeClusterConfig(patchClusterConfigRequest.Config, clusterConfig.Config.UserConfig)
-	_, err := dao.SetClusterUserConfig(ctx, clusterConfig.TenantID, clusterUuid, mergedClusterConfig)
+	_, err := s.clusterConfigDao.SetClusterUserConfig(ctx, clusterConfig.TenantID, clusterUuid, mergedClusterConfig)
 	if err != nil {
 		baseErr := fmt.Sprintf("Failed to update cluster config, cluster:[%s], tenantId:[%d]", clusterUuid, clusterConfig.TenantID)
 		return NewErrorResponse(TranslateDaoError(err, baseErr)), nil
@@ -66,11 +69,11 @@ func (s *ClusterConfigApiService) PatchClusterConfig(ctx context.Context, cluste
 }
 
 func (s *ClusterConfigApiService) PutClusterConfig(ctx context.Context, clusterUuid string, putClusterConfigRequest api.PutClusterConfigRequest) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, clusterUuid)
+	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
-	clusterSystemConfig, err := dao.SetClusterUserConfig(ctx, tenantId, clusterUuid, &putClusterConfigRequest.Config)
+	clusterSystemConfig, err := s.clusterConfigDao.SetClusterUserConfig(ctx, tenantId, clusterUuid, &putClusterConfigRequest.Config)
 	if err != nil {
 		baseErr := fmt.Sprintf("Failed to update cluster user config, cluster:[%s], tenantId:[%d]", clusterUuid, tenantId)
 		return NewErrorResponse(TranslateDaoError(err, baseErr)), nil
@@ -79,7 +82,7 @@ func (s *ClusterConfigApiService) PutClusterConfig(ctx context.Context, clusterU
 }
 
 func (s *ClusterConfigApiService) PutClusterConfigStatus(ctx context.Context, clusterUuid string, putClusterConfigStatusRequest api.PutClusterConfigStatusRequest) (api.ImplResponse, error) {
-	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, clusterUuid)
+	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
@@ -87,7 +90,7 @@ func (s *ClusterConfigApiService) PutClusterConfigStatus(ctx context.Context, cl
 		ActualConfig: putClusterConfigStatusRequest.Status.ActualConfig,
 		Conditions:   putClusterConfigStatusRequest.Status.Conditions,
 	}
-	_, err := dao.SetClusterConfigStatus(ctx, tenantId, clusterUuid, clusterStatus)
+	_, err := s.clusterConfigDao.SetClusterConfigStatus(ctx, tenantId, clusterUuid, clusterStatus)
 	if err != nil {
 		baseErr := fmt.Sprintf("Failed to update cluster status, tenantId:[%d], cluster:[%s]", tenantId, clusterUuid)
 		return NewErrorResponse(TranslateDaoError(err, baseErr)), nil
@@ -97,11 +100,11 @@ func (s *ClusterConfigApiService) PutClusterConfigStatus(ctx context.Context, cl
 }
 
 func (s *ClusterConfigApiService) getClusterConfig(ctx context.Context, clusterUuid string) (clusterConfig *models.ClusterConfig, apiResponse *api.ImplResponse) {
-	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, clusterUuid)
+	tenantId, apiErr := extractTenantIdFromCtxAndValidateClusterExistence(ctx, s.clusterDao, clusterUuid)
 	if apiErr != nil {
 		return nil, ptr.To(NewErrorResponse(apiErr))
 	}
-	clusterConfig, err := dao.GetClusterConfigByClusterId(ctx, tenantId, clusterUuid)
+	clusterConfig, err := s.clusterConfigDao.GetClusterConfigByClusterId(ctx, tenantId, clusterUuid)
 	if err != nil {
 		baseErr := fmt.Sprintf("Failed to get cluster config, cluster:[%s], tenantId:[%d]", clusterUuid, tenantId)
 		apiResponse = ptr.To(NewErrorResponse(TranslateDaoError(err, baseErr)))
@@ -157,12 +160,12 @@ func clusterConfigToClusterConfigResponse(icc *models.ClusterConfig) api.GetPutP
 func (s *ClusterConfigApiService) postStatusUpdateHandlersRun(ctx context.Context, clusterUuid string, tenantId int32) {
 	copyCtxMap := runaictx.ToMap(ctx)
 	ctx = runaictx.FromMap(context.Background(), copyCtxMap)
-	clusterConfig, err := dao.GetClusterConfigByClusterId(ctx, tenantId, clusterUuid)
+	clusterConfig, err := s.clusterConfigDao.GetClusterConfigByClusterId(ctx, tenantId, clusterUuid)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Could not find get cluster config, tenantId:<%d>, clusterUId:<%s>. err: %v", tenantId, clusterUuid, err)
 		return
 	}
-	cluster, apiErr := dao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, extapi.VerbosityMetadata)
+	cluster, apiErr := s.clusterDao.GetClusterByIdAndTenantId(ctx, clusterUuid, tenantId, extapi.VerbosityMetadata)
 	if apiErr != nil {
 		if apiErr.Code == http.StatusNotFound {
 			logging.WithCtx(runaictx.LoggerHook(ctx)).Debugf("Cluster not found in the db probably already deleted, tenantId: <%d>, clusterUId:<%s>", tenantId, clusterUuid)

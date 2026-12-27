@@ -8,6 +8,11 @@
 // longer machine-generated: we only carry the few types the handler reads.
 package v1alpha1
 
+import (
+	"maps"
+	"slices"
+)
+
 func (in *Workflow) DeepCopyInto(out *Workflow) {
 	*out = *in
 	out.TypeMeta = in.TypeMeta
@@ -58,8 +63,13 @@ func (in *WorkflowSpec) DeepCopyInto(out *WorkflowSpec) {
 
 func (in *Template) DeepCopyInto(out *Template) {
 	*out = *in
+	out.Metadata.Labels = maps.Clone(in.Metadata.Labels)
 	if in.Container != nil {
 		out.Container = in.Container.DeepCopy()
+	}
+	if in.Daemon != nil {
+		daemon := *in.Daemon
+		out.Daemon = &daemon
 	}
 }
 
@@ -68,5 +78,22 @@ func (in *WorkflowStatus) DeepCopyInto(out *WorkflowStatus) {
 	if in.Conditions != nil {
 		out.Conditions = make(Conditions, len(in.Conditions))
 		copy(out.Conditions, in.Conditions)
+	}
+	if in.Nodes != nil {
+		out.Nodes = make(Nodes, len(in.Nodes))
+		for id, node := range in.Nodes {
+			var copied NodeStatus
+			node.DeepCopyInto(&copied)
+			out.Nodes[id] = copied
+		}
+	}
+}
+
+func (in *NodeStatus) DeepCopyInto(out *NodeStatus) {
+	*out = *in
+	in.FinishedAt.DeepCopyInto(&out.FinishedAt)
+	out.Children = slices.Clone(in.Children)
+	if in.Outputs != nil {
+		out.Outputs = &Outputs{Parameters: slices.Clone(in.Outputs.Parameters)}
 	}
 }

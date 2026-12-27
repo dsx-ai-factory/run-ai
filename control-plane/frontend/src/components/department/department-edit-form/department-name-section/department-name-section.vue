@@ -12,13 +12,13 @@
     </template>
     <div class="row">
       <div class="col-7">
-        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" tooltip-text="This can't be modified">
+        <runai-tooltip-wrapper :display-tooltip="isInputDisabled" :tooltip-text="disabledTooltipText" follow-pointer>
           <runai-name-validation
             aid="department-name-input"
             :disable="isInputDisabled"
             :model-value="departmentName"
             @update:model-value="$emit('update:departmentName', $event)"
-            :rules="[isValidEntityName, isNameUnique]"
+            :rules="[validateEntityName, isNameUnique]"
           />
         </runai-tooltip-wrapper>
       </div>
@@ -44,7 +44,7 @@
 import { RunaiExpansionItem } from "@/components/common/runai-expansion-item";
 import { RunaiNameValidation } from "@/components/common/runai-name-validation";
 import { defineComponent, type PropType } from "vue";
-import { isValidEntityName } from "@/common/form.validators";
+import { isValidEntityName, validateEntityName } from "@/common/form.validators";
 import { errorMessages } from "@/common/error-message.constant";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { ErrorAlert } from "@/utils/error-alert.util";
@@ -79,6 +79,10 @@ export default defineComponent({
       type: Boolean as PropType<boolean>,
       default: false,
     },
+    disabledTooltipText: {
+      type: String as PropType<string>,
+      default: "This can't be modified",
+    },
   },
   data() {
     return {
@@ -94,9 +98,7 @@ export default defineComponent({
     },
   },
   methods: {
-    isValidEntityName(name: string): boolean | string {
-      return isValidEntityName(name) || errorMessages.VALID_FORMAT;
-    },
+    validateEntityName,
     async isNameUnique(name: string): Promise<boolean | string> {
       try {
         const isNameUnique = await orgUnitService.isDepartmentNameUnique(this.clusterId, name);

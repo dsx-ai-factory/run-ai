@@ -160,6 +160,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AcceleratorSelection](docs/AcceleratorSelection.md)
  - [ActivationReplicasField](docs/ActivationReplicasField.md)
  - [AllowOverride](docs/AllowOverride.md)
  - [Annotation](docs/Annotation.md)
@@ -375,6 +376,17 @@ Class | Method | HTTP request | Description
  - [Label](docs/Label.md)
  - [LabelsDefaults](docs/LabelsDefaults.md)
  - [ListGvkPoliciesResp](docs/ListGvkPoliciesResp.md)
+ - [LoadAwareRouting](docs/LoadAwareRouting.md)
+ - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
+ - [LoadAwareRoutingModelServerOptions](docs/LoadAwareRoutingModelServerOptions.md)
+ - [LoadAwareRoutingModelServerOptionsOptionsInner](docs/LoadAwareRoutingModelServerOptionsOptionsInner.md)
+ - [LoadAwareRoutingModelServerRules](docs/LoadAwareRoutingModelServerRules.md)
+ - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
+ - [LoadAwareRoutingProfileOptions](docs/LoadAwareRoutingProfileOptions.md)
+ - [LoadAwareRoutingProfileOptionsOptionsInner](docs/LoadAwareRoutingProfileOptionsOptionsInner.md)
+ - [LoadAwareRoutingProfileRules](docs/LoadAwareRoutingProfileRules.md)
+ - [LoadAwareRoutingRules](docs/LoadAwareRoutingRules.md)
+ - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [Mapping](docs/Mapping.md)
  - [MappingCreUpdRequest](docs/MappingCreUpdRequest.md)
  - [MappingDeleteSpecSelectorsReq](docs/MappingDeleteSpecSelectorsReq.md)

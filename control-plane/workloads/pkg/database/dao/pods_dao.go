@@ -58,6 +58,23 @@ func applyPodsCompletedFilter(query orm.DB, completed string) orm.DB {
 	}
 }
 
+func applyPodsFilters(query orm.DB, filters []queryapi.Filter) orm.DB {
+	for _, filter := range filters {
+		if filter.Field == fmt.Sprintf("%s.%s", PodsTableName, models.PodsColumnWorkloadId) && filter.Operator == "=" && len(filter.Values) > 0 {
+			query = applyPodsWorkloadFilter(query, filter.Values)
+		} else {
+			query = query.WithEnricher(querydbenrich.Filters([]queryapi.Filter{filter}))
+		}
+	}
+	return query
+}
+
+func applyPodsWorkloadFilter(query orm.DB, workloadIDs []string) orm.DB {
+	// A workflow task has the pod's ID, while the pod's workload_id belongs to the workflow.
+	return query.Where(fmt.Sprintf("(%s.%s IN ? OR %s.%s IN ?)",
+		PodsTableName, models.PodsColumnWorkloadId, PodsTableName, models.PodsColumnId), workloadIDs, workloadIDs)
+}
+
 func DbCountPods(ctx context.Context, tenantId uint, deleted bool, filterBy []queryapi.Filter, search string, completed string, permittedScopes *openapi.PermittedScopes) (int64, *api.Error) {
 	dbErr := api.NewError(http.StatusInternalServerError, "Failed to count pods", nil)
 
@@ -101,7 +118,7 @@ func DbCountPods(ctx context.Context, tenantId uint, deleted bool, filterBy []qu
 
 	query = applyPodsCompletedFilter(query, completed)
 
-	query = query.WithEnricher(querydbenrich.Filters(filterBy))
+	query = applyPodsFilters(query, filterBy)
 
 	if needsElementJoin {
 		query = query.Distinct("pods.id")
@@ -179,7 +196,7 @@ func DbListPods(ctx context.Context, tenantId uint, deleted bool, offset int32, 
 
 	query = query.Preload("Containers").Preload("Elements")
 
-	query = query.WithEnricher(querydbenrich.Filters(filterBy))
+	query = applyPodsFilters(query, filterBy)
 
 	if sortBy != "" {
 		query = query.Order(querydbenrich.FormatSortClause(sortBy, sortOrder))
@@ -268,9 +285,11 @@ func DbGetRevisionPods(ctx context.Context, tenantId uint, revisionId string, de
 // resolve the row.
 func DbGetPod(ctx context.Context, tenantId uint, workloadId uuid.UUID, podId uuid.UUID) (*models.Pod, *api.Error) {
 	var pod models.Pod
-	err := runaidb.DB().WithContext(ctx).
+	query := runaidb.DB().WithContext(ctx).
 		Table(PodsTableName).
-		Where("pods.tenant_id = ? AND pods.workload_id = ? AND pods.id = ?", tenantId, workloadId, podId).
+		Where(fmt.Sprintf("%s.%s = ?", PodsTableName, models.PodsColumnTenantId), tenantId)
+	query = applyPodsWorkloadFilter(query, []string{workloadId.String()})
+	err := query.Where(fmt.Sprintf("%s.%s = ?", PodsTableName, models.PodsColumnId), podId).
 		Preload("Containers").
 		Preload("Elements").
 		First(&pod)
@@ -554,9 +573,8 @@ func DbGetPodClusterId(ctx context.Context, tenantId uint, workloadId string, po
 	pod := &models.Pod{}
 	query := tx.Table(PodsTableName).
 		Select("cluster_id").
-		Where("tenant_id = ?", tenantId).
-		Where("workload_id = ?", workloadId).
-		Where("id = ?", podId)
+		Where("tenant_id = ?", tenantId)
+	query = applyPodsWorkloadFilter(query, []string{workloadId}).Where("id = ?", podId)
 
 	err := query.First(pod)
 	if err != nil {

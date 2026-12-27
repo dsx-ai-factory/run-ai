@@ -1287,6 +1287,104 @@ func (_c *IClusterClient_GetNodepoolMinimal_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// GetNodesInternal provides a mock function for the type IClusterClient
+func (_mock *IClusterClient) GetNodesInternal(ctx context.Context, clusterID string, poolIDs []string, labelKey string, labelValue string, offset int32, limit int32) ([]openapi.NodeSummary, error) {
+	ret := _mock.Called(ctx, clusterID, poolIDs, labelKey, labelValue, offset, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNodesInternal")
+	}
+
+	var r0 []openapi.NodeSummary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, string, string, int32, int32) ([]openapi.NodeSummary, error)); ok {
+		return returnFunc(ctx, clusterID, poolIDs, labelKey, labelValue, offset, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, string, string, int32, int32) []openapi.NodeSummary); ok {
+		r0 = returnFunc(ctx, clusterID, poolIDs, labelKey, labelValue, offset, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]openapi.NodeSummary)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string, string, string, int32, int32) error); ok {
+		r1 = returnFunc(ctx, clusterID, poolIDs, labelKey, labelValue, offset, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// IClusterClient_GetNodesInternal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNodesInternal'
+type IClusterClient_GetNodesInternal_Call struct {
+	*mock.Call
+}
+
+// GetNodesInternal is a helper method to define mock.On call
+//   - ctx context.Context
+//   - clusterID string
+//   - poolIDs []string
+//   - labelKey string
+//   - labelValue string
+//   - offset int32
+//   - limit int32
+func (_e *IClusterClient_Expecter) GetNodesInternal(ctx any, clusterID any, poolIDs any, labelKey any, labelValue any, offset any, limit any) *IClusterClient_GetNodesInternal_Call {
+	return &IClusterClient_GetNodesInternal_Call{Call: _e.mock.On("GetNodesInternal", ctx, clusterID, poolIDs, labelKey, labelValue, offset, limit)}
+}
+
+func (_c *IClusterClient_GetNodesInternal_Call) Run(run func(ctx context.Context, clusterID string, poolIDs []string, labelKey string, labelValue string, offset int32, limit int32)) *IClusterClient_GetNodesInternal_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		var arg5 int32
+		if args[5] != nil {
+			arg5 = args[5].(int32)
+		}
+		var arg6 int32
+		if args[6] != nil {
+			arg6 = args[6].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+			arg6,
+		)
+	})
+	return _c
+}
+
+func (_c *IClusterClient_GetNodesInternal_Call) Return(nodeSummarys []openapi.NodeSummary, err error) *IClusterClient_GetNodesInternal_Call {
+	_c.Call.Return(nodeSummarys, err)
+	return _c
+}
+
+func (_c *IClusterClient_GetNodesInternal_Call) RunAndReturn(run func(ctx context.Context, clusterID string, poolIDs []string, labelKey string, labelValue string, offset int32, limit int32) ([]openapi.NodeSummary, error)) *IClusterClient_GetNodesInternal_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PutClusterConfigStatus provides a mock function for the type IClusterClient
 func (_mock *IClusterClient) PutClusterConfigStatus(ctx context.Context, clusterUUID string, putClusterConfigStatusRequest *openapi.PutClusterConfigStatusRequest) error {
 	ret := _mock.Called(ctx, clusterUUID, putClusterConfigStatusRequest)

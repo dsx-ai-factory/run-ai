@@ -203,7 +203,7 @@ type DepartmentsAPIServicer interface {
 	GetDepartmentNodePoolResources(context.Context, []string, DepartmentNodePoolResourcesFilterSortFields, string, int32, int32, string) (ImplResponse, error)
 	CountDepartmentNodePoolResources(context.Context, []string, string) (ImplResponse, error)
 	BatchPatchDepartmentNodePoolResources(context.Context, BatchPatchNodePoolResourcesRequest) (ImplResponse, error)
-	SumDepartmentNodePoolResources(context.Context, string, []string) (ImplResponse, error)
+	SumDepartmentNodePoolResources(context.Context, string, []string, string) (ImplResponse, error)
 }
 
 // DepartmentsV1APIServicer defines the api actions for the DepartmentsV1API service
@@ -249,7 +249,7 @@ type NodeTypesAPIServicer interface {
 // while the service implementation can be ignored with the .openapi-generator-ignore file
 // and updated with the logic required for the API.
 type NotificationsAPIServicer interface {
-	NodePoolUpdated(context.Context, bool, NodePool) (ImplResponse, error)
+	NodePoolUpdated(context.Context, bool, NodePool, *bool, *bool) (ImplResponse, error)
 	ClusterDeleted(context.Context, string) (ImplResponse, error)
 }
 
@@ -296,7 +296,7 @@ type ProjectsAPIServicer interface {
 	GetProjectNodePoolResources(context.Context, []string, ProjectNodePoolResourcesFilterSortFields, string, int32, int32, string) (ImplResponse, error)
 	CountProjectNodePoolResources(context.Context, []string, string) (ImplResponse, error)
 	BatchPatchProjectNodePoolResources(context.Context, BatchPatchNodePoolResourcesRequest) (ImplResponse, error)
-	SumProjectNodePoolResources(context.Context, string, []string) (ImplResponse, error)
+	SumProjectNodePoolResources(context.Context, string, []string, string) (ImplResponse, error)
 }
 
 // ProjectsV1APIServicer defines the api actions for the ProjectsV1API service

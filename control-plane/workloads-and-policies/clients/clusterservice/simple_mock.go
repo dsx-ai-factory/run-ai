@@ -236,3 +236,9 @@ func (smc *SimpleMock) WithNodeNetworkTopologyLabelValues(clusterUuid string, no
 	smc.nodeNetworkTopologyLabelValues[clusterUuid][nodeName] = labels
 	return smc
 }
+
+func (smc *SimpleMock) GetNodesInternal(
+	ctx context.Context, clusterID string, poolIDs []string, labelKey, labelValue string, offset, limit int32,
+) ([]openapi.NodeSummary, error) {
+	return []openapi.NodeSummary{}, nil
+}

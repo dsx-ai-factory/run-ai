@@ -35,6 +35,14 @@ func marshalShardArgs(schedulerConfig *runai_scheduler.RunAIScheduler, nodeAffin
 
 func buildShardArgs(config *runai_scheduler.RunAIScheduler, nodeAffinity *global.NodeAffinity) map[string]string {
 	args := map[string]string{}
+	// Seeded first so every typed or derived key below overwrites a conflicting extraArgs entry.
+	if config != nil && config.Args != nil {
+		for k, v := range config.Args.ExtraArgs {
+			if k != "" {
+				args[k] = v
+			}
+		}
+	}
 	if nodeAffinity != nil {
 		args[schedulingshardargs.RestrictNodeScheduling] = strconv.FormatBool(nodeAffinity.RestrictScheduling)
 	}

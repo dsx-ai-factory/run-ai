@@ -1,0 +1,220 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: repeated-dependency
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: repeated-dependency
+    name: repeated-dependency
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: repeated-dependency
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+        - arguments: {}
+          name: fit
+          template: task-1-fit
+        - arguments: {}
+          dependencies:
+          - fit
+          - prepare
+          name: evaluate
+          template: task-2-evaluate
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
+        - prepare
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
+      name: task-0-prepare
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
+        - train
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: train
+          run.ai/workflow-task: fit
+      name: task-1-fit
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
+        - evaluate
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: evaluate
+          run.ai/workflow-task: evaluate
+      name: task-2-evaluate
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+  status:
+    finishedAt: null
+    startedAt: null

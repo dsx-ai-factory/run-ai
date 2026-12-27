@@ -521,7 +521,9 @@ var _ = Describe("ApplyTest", Ordered, func() {
 
 			Expect(emptyPolicy.Policy.Defaults).To(BeNil())
 			Expect(emptyPolicy.Policy.Rules).To(BeNil())
-			testutils.Expect(emptyPolicy.Effective).ToEqual(dao.SystemPolicy.Policy)
+			expectedSystemPolicy := &api.WorkspacePolicyDefaultsAndRulesV2{}
+			dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+			testutils.Expect(emptyPolicy.Effective).ToEqual(expectedSystemPolicy)
 
 			//
 			//   now apply a policy to the tenant
@@ -616,6 +618,8 @@ var _ = Describe("ApplyTest", Ordered, func() {
 			err = json.Unmarshal(response.Body.Bytes(), &actualResp)
 			Expect(err).To(BeNil())
 			Expect(*actualResp.Policy.Defaults.Security.Privileged).To(Equal(*addBody.Policy.Defaults.Security.Privileged))
+			Expect(*actualResp.Effective.Defaults.Security.Privileged).To(BeFalse())
+			Expect(*actualResp.Effective.Rules.Security.Privileged.CanEdit).To(BeFalse())
 		})
 	})
 

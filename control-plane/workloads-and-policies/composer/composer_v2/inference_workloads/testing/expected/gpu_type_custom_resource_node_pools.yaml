@@ -1,0 +1,63 @@
+Config: {}
+Service:
+  apiVersion: serving.knative.dev/v1
+  kind: Service
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: service
+      createdBy: Service
+      project: team-a
+      release: my-llm
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Inference
+      workloadName: my-llm
+    name: my-llm
+    namespace: runai-team-a
+  spec:
+    template:
+      metadata:
+        annotations:
+          runai-nodepools: default research
+        labels:
+          app: service
+          createdBy: Service
+          project: team-a
+          release: my-llm
+          workloadKind: Inference
+          workloadName: my-llm
+      spec:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+              - matchExpressions:
+                - key: hardware.example.com/model
+                  operator: In
+                  values:
+                  - Model-X
+                - key: runai/node-pool
+                  operator: DoesNotExist
+              - matchExpressions:
+                - key: hardware.example.com/model
+                  operator: In
+                  values:
+                  - Model-X
+                - key: runai/node-pool
+                  operator: In
+                  values:
+                  - research
+        containers:
+        - image: my-llm:latest
+          name: my-llm
+          ports:
+          - containerPort: 8080
+          resources:
+            limits:
+              vendor.example/device: "2"
+            requests:
+              vendor.example/device: "2"
+        schedulerName: runai-scheduler
+  status: {}

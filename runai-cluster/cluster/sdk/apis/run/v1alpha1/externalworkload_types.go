@@ -14,6 +14,9 @@ import (
 const (
 	ExternalWorkloadKind = "ExternalWorkload"
 
+	// WorkflowTaskType identifies external workloads representing workflow tasks.
+	WorkflowTaskType = "Task"
+
 	// DefaultNodeAffinitySpecName is the SpecName used for ExternalWorkloads with a
 	// single pod template (Deployment, StatefulSet, etc.). Multi-template workloads
 	// (e.g. Ray head/worker, kubeflow master/worker) supply their own SpecName.

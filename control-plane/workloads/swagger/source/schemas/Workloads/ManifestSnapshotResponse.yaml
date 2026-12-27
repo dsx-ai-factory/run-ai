@@ -1,0 +1,15 @@
+type: object
+required: [rawManifest, effectiveManifest]
+properties:
+  rawManifest:
+    type: string
+    format: json
+    description: Saved raw manifest encoded as a JSON object.
+  effectiveManifest:
+    type: string
+    format: json
+    description: Saved effective manifest encoded as a JSON object.
+  configuration:
+    type: string
+    format: json
+    description: Saved plugin settings encoded as a JSON object, when present.

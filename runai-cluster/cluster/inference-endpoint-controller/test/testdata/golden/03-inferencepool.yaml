@@ -18,4 +18,4 @@ spec:
     name: llama3-epp                  # Service in 04-epp.yaml
     port:
       number: 9002                    # agentgateway requires the port to be explicit
-    failureMode: FailOpen             # if the EPP is down, fall back to plain routing instead of 5xx
+    failureMode: FailClose            # if the EPP is down, fail requests; v1 has no fallback to plain routing

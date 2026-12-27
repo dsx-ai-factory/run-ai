@@ -219,14 +219,16 @@ import { alertUtil } from "@/utils/alert.util";
 import { orgUnitUtil } from "@/utils/org-unit.util";
 import { policyUtil, type IPolicyScopeProperties } from "@/utils/policy.util/policy.util";
 import { enrichScopeEntityWithAccessRules } from "@/utils/rbac.util/access-rule.util/access-rule.util";
-import { computed, defineComponent, ref, type DefineComponent } from "vue";
+import { computed, defineComponent, ref, watch, type DefineComponent } from "vue";
 import { useRoute } from "vue-router";
 import { filterUtil } from "@/utils/filter.util/filter.util";
-import { PROJECT_FORM_WIZARD_STEPS } from "@/models/org-unit-forms.model";
 import type { ISelectOption } from "@/models/global.model";
-import { filterOrgUnitSteps, stepsToSelectOptions } from "@/utils/wizard-steps.util";
+import { filterProjectFormV3Steps, stepsToSelectOptions, type IStepFilterContext } from "@/utils/wizard-steps.util";
 import { RunaiSelectMenu } from "@/components/common/runai-select-menu";
-import { useNodepoolSchedulingCapabilities } from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
+import {
+  hasCpuQuotaInClusters,
+  useNodepoolSchedulingCapabilities,
+} from "@/composables/org-unit/use-nodepool-scheduling-capabilities.composable";
 
 const DEFAULT_WORKLOADS_MODAL_OPTIONS: IWorkloadListModalOptions = {
   entityFilter: "",
@@ -293,7 +295,6 @@ const ProjectsIndex = defineComponent({
     };
   },
   setup() {
-    const settingStore = useSettingStore();
     const clusterStore = useClusterStore();
     const permissionStore = usePermissionStore();
     const nodePoolStore = useNodePoolStore();
@@ -308,10 +309,26 @@ const ProjectsIndex = defineComponent({
       loadCapabilities: loadNodepoolCapabilities,
     } = useNodepoolSchedulingCapabilities();
 
+    // The table's cluster filter, set once the filters exist; empty means all clusters. The store's selected
+    // cluster keeps the last single cluster picked, so it can't tell which clusters the table shows.
+    const filteredClusterId = ref<string>();
+    const shownClusterIds = computed<string[]>(() => {
+      if (!clusterStore.isMultiCluster || filteredClusterId.value === undefined) {
+        return clusterStore.selectedClusterId ? [clusterStore.selectedClusterId] : [];
+      }
+      return filteredClusterId.value
+        ? [filteredClusterId.value]
+        : clusterStore.clusterList.map((cluster) => cluster.uuid);
+    });
+    // CPU quota is a node pool setting, so the CPU columns follow the shown clusters' pools.
+    const showCpuColumns = computed<boolean>(() =>
+      hasCpuQuotaInClusters(nodepoolCapabilitiesByClusterId, shownClusterIds.value),
+    );
+
     const columns = computed<ITableColumn[]>(() => {
       return projectIndexColumns.filter((col: ITableColumn) => {
         if (projectDependentColumns.cpu.has(col.name)) {
-          return settingStore.isCPUResourcesQuotaEnabled;
+          return showCpuColumns.value;
         }
         if (projectDependentColumns.accessRules.has(col.name)) {
           return permissionStore.hasPermission(ResourceType.AccessRules, Action.Read);
@@ -455,6 +472,15 @@ const ProjectsIndex = defineComponent({
     }
     initTableFilter();
 
+    // Watching starts once the stored filter is restored, so capabilities aren't requested for clusters the
+    // table won't show.
+    watch(
+      () => filterBy.value.clusterUuid,
+      (clusterUuid) => (filteredClusterId.value = clusterUuid ?? ""),
+      { immediate: true },
+    );
+    watch(shownClusterIds, (ids) => ids.forEach((id) => loadNodepoolCapabilities(id)), { immediate: true });
+
     initCustomColumnsHeader();
 
     checkIfOnlyDefaultNodePool();
@@ -483,7 +509,6 @@ const ProjectsIndex = defineComponent({
       columns,
       updateCellContent,
       removeRow,
-      settingStore,
       clusterStore,
       permissionStore,
       nodePoolStore,
@@ -619,12 +644,11 @@ const ProjectsIndex = defineComponent({
     availableEditSteps(): ISelectOption[] {
       if (!this.selectedProject?.clusterId) return [];
 
-      const filteredSteps = filterOrgUnitSteps(PROJECT_FORM_WIZARD_STEPS, {
+      const context: IStepFilterContext = {
         nodepoolCapabilities: this.nodepoolCapabilitiesByClusterId[this.selectedProject.clusterId],
         hasPermission: (r, a) => this.permissionStore.hasPermission(r, a),
-      });
-
-      return stepsToSelectOptions(filteredSteps);
+      };
+      return stepsToSelectOptions(filterProjectFormV3Steps(context));
     },
   },
   methods: {
@@ -747,6 +771,7 @@ const ProjectsIndex = defineComponent({
       this.isDeleting = true;
       try {
         await orgUnitService.deleteProject(project.id, deleteType, force);
+        this.$q.notify(alertUtil.getSuccess(`Project ${project.name} deleted`));
         this.clearLastCreated();
         await this.refreshList();
 
@@ -763,6 +788,7 @@ const ProjectsIndex = defineComponent({
     displayProjectNodePools(project: IProjectTable): void {
       this.isNodePoolsModalOpen = true;
       this.nodePoolsModalOptions.header = `Node Pools Associated with Project ${project.name}`;
+      this.nodePoolsModalOptions.clusterId = project.clusterId;
       this.nodePoolsModalOptions.resources = project.resources;
       this.nodePoolsModalOptions.nodePoolQuotaStatuses = project.status?.nodePoolQuotaStatuses || [];
       this.nodePoolsModalOptions.defaultNodePools = project.effective?.defaultNodePools || [];

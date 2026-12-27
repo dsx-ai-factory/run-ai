@@ -31,6 +31,7 @@ type Input struct {
 	Pods              []corev1.Pod
 	BuildError        *string
 	MarkedForDeletion bool
+	RevisionFailure   string
 }
 
 type Result struct {
@@ -70,7 +71,7 @@ func Calculate(input Input) Result {
 	allReady := allPodsReady(input.Pods)
 	issue, failed := analyzeConditions(input.Service.Conditions)
 	updating := ready != "" && (ready != created || input.BuildError != nil)
-	failureMessage := failureMessage(input.BuildError, issue, failed, updating)
+	failureMessage := failureMessage(input.BuildError, input.RevisionFailure, issue, failed, updating)
 
 	phase := statuscontract.Pending
 	switch {
@@ -131,7 +132,7 @@ func analyzeConditions(conditions []ServiceCondition) (serviceIssue, bool) {
 	return issue, failed
 }
 
-func failureMessage(buildError *string, issue serviceIssue, failed, updating bool) string {
+func failureMessage(buildError *string, revisionFailure string, issue serviceIssue, failed, updating bool) string {
 	if buildError != nil {
 		message := normalizePrerequisiteError(*buildError)
 		if updating {
@@ -145,6 +146,10 @@ func failureMessage(buildError *string, issue serviceIssue, failed, updating boo
 
 	message := "Timed out waiting for the workload to become ready."
 	switch issue {
+	case serviceIssueTimeout:
+		if revisionFailure != "" {
+			message = revisionFailure
+		}
 	case serviceIssueImagePull:
 		message = "Failed to pull container image."
 	case serviceIssueNameLong:

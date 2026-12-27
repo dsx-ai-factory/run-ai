@@ -68,8 +68,8 @@ export default defineComponent({
       required: true,
     },
     max: {
-      type: Number,
-      required: true,
+      type: [Number, null] as PropType<number | null>,
+      default: null,
     },
     disable: {
       type: Boolean as PropType<boolean>,
@@ -102,6 +102,9 @@ export default defineComponent({
       return errorMessages.CANT_BE_MODIFIED_POLICY;
     },
     timeframeErrorMessage(): string {
+      if (this.maxSecondsAllowedValue === null) {
+        return errorMessages.VALID_TIME_FRAME.replace("0", `${this.minSecondsAllowedValue}`);
+      }
       const maxInMinutes = Math.floor(this.maxSecondsAllowedValue / 60);
       return errorMessagesUtils.TIMEFRAME_BETWEEN_MIN_SECONDS_AND_MAX_MINUTES(this.minSecondsAllowedValue, maxInMinutes);
     },
@@ -112,7 +115,7 @@ export default defineComponent({
 
       return this.policyRules.min;
     },
-    maxSecondsAllowedValue(): number {
+    maxSecondsAllowedValue(): number | null {
       if (this.policyRules?.max === undefined || this.policyRules?.max === null) {
         return this.max;
       }
@@ -125,7 +128,8 @@ export default defineComponent({
       if (this.modelValue === null || this.modelValue === undefined) {
         return true;
       }
-      return this.modelValue >= this.minSecondsAllowedValue && this.modelValue <= this.maxSecondsAllowedValue
+      return this.modelValue >= this.minSecondsAllowedValue &&
+        (this.maxSecondsAllowedValue === null || this.modelValue <= this.maxSecondsAllowedValue)
         ? true
         : this.timeframeErrorMessage;
     },

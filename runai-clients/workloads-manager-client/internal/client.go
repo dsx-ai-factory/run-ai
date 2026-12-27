@@ -157,3 +157,20 @@ func (wc *WorkloadsManagerClient) UpdateWorkloadInternal(ctx context.Context, wo
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("%s", formattedErr)
 	return nil, openapi.NewError(http.StatusServiceUnavailable, formattedErr)
 }
+
+func (wc *WorkloadsManagerClient) ReportWorkloadV2UpdateResults(ctx context.Context, clusterId string, reports []openapi.WorkloadUpdateReportEntry) *openapi.Error {
+	response, err := wc.ApiClient.WorkloadsV2API.ReportWorkloadV2UpdateResults(ctx).
+		ClusterId(clusterId).WorkloadUpdateReportEntry(reports).Execute()
+	if response == nil {
+		return openapi.NewError(http.StatusServiceUnavailable, fmt.Sprintf("sending the workload update results failed: %v", err))
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNoContent && err == nil {
+		return nil
+	}
+	status := response.StatusCode
+	if status < http.StatusBadRequest {
+		status = http.StatusBadGateway
+	}
+	return openapi.NewError(int32(status), fmt.Sprintf("sending the workload update results returned HTTP %d", response.StatusCode))
+}

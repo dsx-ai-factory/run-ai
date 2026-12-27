@@ -8,6 +8,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { Quasar, Notify } from "quasar";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Step from "./node-pool-topology-step.vue";
+import { DOCS } from "@/constants/docs";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import {
@@ -15,6 +16,8 @@ import {
   type Nodepool,
 } from "@/swagger-models/cluster-service-client";
 import Radio from "@/components/common/runai-radio-options/runai-radio-options.vue";
+import { UnsavedChangesDialog } from "@/components/org-unit/v2/common/unsaved-changes-dialog";
+import { useNodePoolStore } from "@/stores/node-pool.store";
 const pool = {
   ...nodePoolUtil.createNodePoolDraft("cluster"),
   id: "pool",
@@ -53,8 +56,46 @@ describe("node pool topology step", () => {
     const wrapper = await render();
     try {
       await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
       expect(wrapper.emitted("open-identity")).toHaveLength(1);
       expect(patchNodepool).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it.each([
+    {
+      trigger: ".mnnvl-section .runai-section-title button",
+      text: "high-bandwidth GPU interconnects",
+      href: DOCS.TOPOLOGIES.GB200,
+      guide: "Using GB200 NVL72 and Multi-Node NVLink Domains guide",
+    },
+    {
+      trigger: ".numa-section button",
+      text: "without considering NUMA topology",
+      href: DOCS.NODE_POOLS.NUMA_AWARE_SCHEDULING,
+      guide: "Configuring NUMA-Aware Scheduling guide",
+    },
+  ])("shows the $guide only inside the interactive tooltip", async ({ trigger, text, href, guide }) => {
+    const wrapper = await render();
+    try {
+      expect(wrapper.get(".topology-fields").text()).not.toContain("For more information");
+      expect(wrapper.get('.mnnvl-section [role="radiogroup"]').attributes("aria-label")).toBe(
+        "Define whether MNNVL is present on this node pool",
+      );
+      const button = wrapper.get(trigger);
+      await button.trigger("focusin");
+      await vi.waitFor(() => {
+        const tooltip = document.querySelector(".q-tooltip.all-pointer-events");
+        expect(tooltip?.textContent).toContain(text);
+        const link = tooltip?.querySelector("a");
+        expect(link?.textContent?.trim()).toBe(guide);
+        expect(link?.getAttribute("href")).toBe(href);
+        expect(link?.target).toBe("_blank");
+        expect(link?.rel).toBe("noopener noreferrer");
+      });
+      await button.trigger("keydown", { key: "Tab" });
+      expect(document.activeElement?.textContent?.trim()).toBe(guide);
     } finally {
       wrapper.unmount();
     }
@@ -106,6 +147,43 @@ describe("node pool topology step", () => {
       await flushPromises();
       expect(patchNodepool).not.toHaveBeenCalled();
       expect(wrapper.emitted("saved")).toEqual([[pool]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it("toasts once and invalidates cached pools when Save & close succeeds", async () => {
+    const wrapper = await render();
+    try {
+      const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+      await wrapper.get('[aid="topology-mnnvl-label"]').setValue("example.com/Edited");
+      await wrapper.get('[aid="topology-save-close"]').trigger("click");
+      await flushPromises();
+      expect(wrapper.emitted("pool-saved")).toEqual([[pool]]);
+      expect(wrapper.emitted("saved")).toEqual([[pool]]);
+      expect(useNodePoolStore().removeNodePoolsByClusterId).toHaveBeenCalledExactlyOnceWith(pool.clusterId);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "positive", message: "Node pool Training saved" }),
+      );
+    } finally {
+      wrapper.unmount();
+    }
+  });
+  it("toasts and invalidates cached pools when saved from the unsaved-changes dialog", async () => {
+    const wrapper = await render();
+    try {
+      const notify = vi.spyOn(wrapper.vm.$q, "notify").mockImplementation(() => () => {});
+      await wrapper.get('[aid="topology-mnnvl-label"]').setValue("example.com/Edited");
+      await wrapper.get('[aid="wizard-step-item-identity"]').trigger("click");
+      await flushPromises();
+      wrapper.getComponent(UnsavedChangesDialog).vm.$emit("save");
+      await flushPromises();
+      expect(patchNodepool).toHaveBeenCalledWith(pool.id, { gpuNetworkAccelerationLabelKey: "example.com/Edited" });
+      expect(wrapper.emitted("open-identity")).toHaveLength(1);
+      expect(wrapper.emitted("saved")).toBeUndefined();
+      expect(useNodePoolStore().removeNodePoolsByClusterId).toHaveBeenCalledExactlyOnceWith(pool.clusterId);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: "positive", message: "Node pool Training saved" }),
+      );
     } finally {
       wrapper.unmount();
     }

@@ -12,7 +12,6 @@ import { catalogServiceSettingsService } from "@/services/control-plane/catalog-
 import { datavolumesServiceSettingsService } from "@/services/control-plane/datavolumes-service-settings.service/datavolumes-service-settings.service";
 import { clusterServiceSettingsService } from "@/services/control-plane/cluster-service-settings.service/cluster-service-settings.service";
 import { orgUnitSettingsService } from "@/services/control-plane/org-unit-settings.service/org-unit-settings.service";
-import { nodePoolSettingsService } from "@/services/control-plane/node-pool-settings.service/node-pool-settings.service";
 import { SettingKeys } from "@/models/setting.model";
 import type {
   TSettingValue,
@@ -27,8 +26,6 @@ import type {
   IEnableDataVolumesSetting,
   IEnableAdvancedGpuMetricsSetting,
   ILimitQuotaOverSubscriptionSetting,
-  IProjectManualOverQuotaSetting,
-  ICPUResourcesQuotaSetting,
 } from "@/models/setting.model";
 import type { Setting } from "@/models/setting.model";
 import { unleashService } from "@/services/infra/unleash.service/unleash.service";
@@ -56,8 +53,6 @@ interface SettingStoreState {
   enableDataVolumes: IEnableDataVolumesSetting;
   enableAdvancedGpuMetrics: IEnableAdvancedGpuMetricsSetting;
   limitQuotaOverSubscription: ILimitQuotaOverSubscriptionSetting;
-  projectManualOverQuota: IProjectManualOverQuotaSetting;
-  cpuResourcesQuota: ICPUResourcesQuotaSetting;
 }
 
 const bffSettingsState: Record<string, keyof SettingStoreState> = {
@@ -71,8 +66,6 @@ const bffSettingsState: Record<string, keyof SettingStoreState> = {
   [SettingKeys.EnableDataVolumes]: "enableDataVolumes",
   [SettingKeys.AdvancedGPUMetrics]: "enableAdvancedGpuMetrics",
   [SettingKeys.LimitQuotaOverSubscription]: "limitQuotaOverSubscription",
-  [SettingKeys.ProjectManualOverQuota]: "projectManualOverQuota",
-  [SettingKeys.CPUResourcesQuota]: "cpuResourcesQuota",
 };
 
 type BffSettingUpdater = (value: boolean) => Promise<void>;
@@ -87,8 +80,6 @@ const bffSettingsUpdaters: Record<string, (store: ReturnType<typeof useSettingSt
   [SettingKeys.EnableDataVolumes]: (store) => (value) => store.updateEnableDataVolumes(value),
   [SettingKeys.AdvancedGPUMetrics]: (store) => (value) => store.updateEnableAdvancedGpuMetrics(value),
   [SettingKeys.LimitQuotaOverSubscription]: (store) => (value) => store.updateLimitQuotaOverSubscription(value),
-  [SettingKeys.ProjectManualOverQuota]: (store) => (value) => store.updateProjectManualOverQuota(value),
-  [SettingKeys.CPUResourcesQuota]: (store) => (value) => store.updateCpuResourcesQuota(value),
 };
 
 type MigratedSettingRefresher = (store: ReturnType<typeof useSettingStore>) => Promise<void>;
@@ -112,12 +103,6 @@ const migratedSettingsRefreshers: Record<string, MigratedSettingRefresher> = {
   [SettingKeys.LimitQuotaOverSubscription]: async (store) => {
     store.limitQuotaOverSubscription = await orgUnitSettingsService.getLimitQuotaOverSubscription();
   },
-  [SettingKeys.ProjectManualOverQuota]: async (store) => {
-    store.projectManualOverQuota = await nodePoolSettingsService.getProjectManualOverQuota();
-  },
-  [SettingKeys.CPUResourcesQuota]: async (store) => {
-    store.cpuResourcesQuota = await nodePoolSettingsService.getCpuResourcesQuota();
-  },
 };
 
 export const useSettingStore = defineStore("Setting", {
@@ -138,21 +123,13 @@ export const useSettingStore = defineStore("Setting", {
     enableDataVolumes: { value: false },
     enableAdvancedGpuMetrics: { value: false },
     limitQuotaOverSubscription: { value: false },
-    projectManualOverQuota: { value: false },
-    cpuResourcesQuota: { value: false },
   }),
   getters: {
     settingList(): Array<Setting> {
       return Array.from(this.settings.values());
     },
-    isCPUResourcesQuotaEnabled(): boolean {
-      return this.cpuResourcesQuota?.value || false;
-    },
     isLimitQuotaOverSubscriptionEnabled(): boolean {
       return this.limitQuotaOverSubscription?.value || false;
-    },
-    isOverQuotaPriorityEnabled(): boolean {
-      return this.projectManualOverQuota?.value || false;
     },
     isAdvancedGpuMetricsEnabled(): boolean {
       return this.enableAdvancedGpuMetrics?.value || false;
@@ -283,15 +260,6 @@ export const useSettingStore = defineStore("Setting", {
         console.warn("Failed to load org unit service settings:", error);
       }
     },
-    async loadNodePoolServiceSettings(): Promise<void> {
-      try {
-        const settings = await nodePoolSettingsService.getAll();
-        this.projectManualOverQuota = settings.projectManualOverQuota;
-        this.cpuResourcesQuota = settings.cpuResourcesQuota;
-      } catch (error) {
-        console.warn("Failed to load node pool service settings:", error);
-      }
-    },
     async updateEnablePolicies(enabled: boolean): Promise<void> {
       const original = this.enablePolicies;
       this.enablePolicies = { ...this.enablePolicies, value: enabled };
@@ -352,26 +320,6 @@ export const useSettingStore = defineStore("Setting", {
         throw err;
       }
     },
-    async updateProjectManualOverQuota(enabled: boolean): Promise<void> {
-      const original = this.projectManualOverQuota;
-      this.projectManualOverQuota = { ...this.projectManualOverQuota, value: enabled };
-      try {
-        await nodePoolSettingsService.updateProjectManualOverQuota(enabled);
-      } catch (err) {
-        this.projectManualOverQuota = original;
-        throw err;
-      }
-    },
-    async updateCpuResourcesQuota(enabled: boolean): Promise<void> {
-      const original = this.cpuResourcesQuota;
-      this.cpuResourcesQuota = { ...this.cpuResourcesQuota, value: enabled };
-      try {
-        await nodePoolSettingsService.updateCpuResourcesQuota(enabled);
-      } catch (err) {
-        this.cpuResourcesQuota = original;
-        throw err;
-      }
-    },
     async loadBannerConfig(): Promise<void> {
       try {
         const response = await appearanceSettingsService.getBannerConfig();
@@ -394,7 +342,6 @@ export const useSettingStore = defineStore("Setting", {
         this.loadDatavolumesServiceSettings(),
         this.loadClusterServiceSettings(),
         this.loadOrgUnitServiceSettings(),
-        this.loadNodePoolServiceSettings(),
       ]);
       this.settings = settings;
       this.yamlSubmissionSetting = yamlSubmissionSetting;

@@ -1,0 +1,6 @@
+groups:
+- name: prepare
+  nodePools: ["{{workflow.name}}"]
+  tasks:
+  - image: busybox:1.37
+    command: echo

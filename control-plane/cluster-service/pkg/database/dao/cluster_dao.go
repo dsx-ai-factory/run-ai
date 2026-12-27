@@ -29,7 +29,19 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 )
 
-func GetClusterByIdAndTenantId(ctx context.Context, clusterId string, tenantId int32, verbosity ext_api.Verbosity) (*models.Cluster, *api.Error) {
+type ClusterDao struct {
+	clusterConfigDao     *ClusterConfigDao
+	clustersHistoriesDao *ClustersHistoriesDao
+}
+
+func NewClusterDao() *ClusterDao {
+	return &ClusterDao{
+		clusterConfigDao:     NewClusterConfigDao(),
+		clustersHistoriesDao: NewClustersHistoriesDao(),
+	}
+}
+
+func (d *ClusterDao) GetClusterByIdAndTenantId(ctx context.Context, clusterId string, tenantId int32, verbosity ext_api.Verbosity) (*models.Cluster, *api.Error) {
 	var cluster *models.Cluster
 	var err error
 
@@ -69,7 +81,7 @@ func GetClusterByIdAndTenantId(ctx context.Context, clusterId string, tenantId i
 	return cluster, nil
 }
 
-func GetClusterDomainById(ctx context.Context, clusterId string) (string, *api.Error) {
+func (d *ClusterDao) GetClusterDomainById(ctx context.Context, clusterId string) (string, *api.Error) {
 	var cluster models.Cluster
 	tx := runaidb.DB().WithContext(ctx)
 
@@ -81,7 +93,7 @@ func GetClusterDomainById(ctx context.Context, clusterId string) (string, *api.E
 }
 
 // GetClusterCountGroupBySubdomain returns the count of clusters grouped by subdomain
-func GetClusterCountGroupBySubdomain(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes) (*models.ClustersCountSubdomainStatus, *api.Error) {
+func (d *ClusterDao) GetClusterCountGroupBySubdomain(ctx context.Context, tenantId int32, permittedScopes openapi.PermittedScopes) (*models.ClustersCountSubdomainStatus, *api.Error) {
 	var clustersCount models.ClustersCountSubdomainStatus
 
 	_, err := runaidb.DB().WithContext(ctx).Model(&models.ClustersCountSubdomainStatus{}).
@@ -101,7 +113,7 @@ func GetClusterCountGroupBySubdomain(ctx context.Context, tenantId int32, permit
 	return &clustersCount, nil
 }
 
-func GetClusters(ctx context.Context, tenantId int32, verbosity ext_api.Verbosity, permittedScopes openapi.PermittedScopes, tenantIdsFilter []string, includeRequestedForDelete bool, includeDeleted bool,
+func (d *ClusterDao) GetClusters(ctx context.Context, tenantId int32, verbosity ext_api.Verbosity, permittedScopes openapi.PermittedScopes, tenantIdsFilter []string, includeRequestedForDelete bool, includeDeleted bool,
 	offset int32, limit int32, filters []queryapi.Filter,
 ) (*[]models.Cluster, *api.Error) {
 	var err error
@@ -163,7 +175,7 @@ func GetClusters(ctx context.Context, tenantId int32, verbosity ext_api.Verbosit
 	return clusters, nil
 }
 
-func CreateCluster(ctx context.Context, cluster *models.Cluster) (*models.Cluster, *api.Error) {
+func (d *ClusterDao) CreateCluster(ctx context.Context, cluster *models.Cluster) (*models.Cluster, *api.Error) {
 	apiErr := checkClusterNameUniqueness(ctx, cluster)
 	if apiErr != nil {
 		return nil, apiErr
@@ -198,27 +210,7 @@ func CreateCluster(ctx context.Context, cluster *models.Cluster) (*models.Cluste
 	return cluster, nil
 }
 
-func checkClusterNameUniqueness(ctx context.Context, cluster *models.Cluster) *api.Error {
-	count := int64(0)
-
-	err := runaidb.DB().WithContext(ctx).Model(cluster).
-		Where("tenant_id = ?", cluster.TenantId).
-		Where("name = ?", cluster.Name).
-		Where("delete_requested_at IS NULL").
-		Count(&count)
-	if err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Error while validating cluster details, error: %v", err)
-		return api.NewError(http.StatusInternalServerError, fmt.Sprintf("Failed to check if cluster creation valid for tenant <%d>", cluster.TenantId), err)
-	}
-	if count > 0 {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Cluster with the given name: <%s> already exist for tenant: <%d>", cluster.Name, cluster.TenantId)
-		msg := fmt.Sprintf("Cluster with the given name: <%s> already exist for tenant: <%d>", cluster.Name, cluster.TenantId)
-		return api.NewError(http.StatusConflict, msg, errors.New(msg))
-	}
-	return nil
-}
-
-func DeleteCluster(ctx context.Context, clusterId string, tenantId int32) *api.Error {
+func (d *ClusterDao) DeleteCluster(ctx context.Context, clusterId string, tenantId int32) *api.Error {
 	defer invalidateAllClustersMetadataAndLog(ctx, tenantId)
 
 	dbErr := api.NewError(http.StatusInternalServerError,
@@ -245,11 +237,11 @@ func DeleteCluster(ctx context.Context, clusterId string, tenantId int32) *api.E
 	return nil
 }
 
-func HardDeleteAllTenantClusters(ctx context.Context, tenantId int32) error {
+func (d *ClusterDao) HardDeleteAllTenantClusters(ctx context.Context, tenantId int32) error {
 	permittedScopes := openapi.PermittedScopes{
 		Tenants: []string{strconv.Itoa(int(tenantId))},
 	}
-	clusters, err := GetClusters(ctx, tenantId, ext_api.VerbosityMetadata, permittedScopes, nil, true, false, 0, 0, nil)
+	clusters, err := d.GetClusters(ctx, tenantId, ext_api.VerbosityMetadata, permittedScopes, nil, true, false, 0, 0, nil)
 	if err != nil {
 		return fmt.Errorf("failed to load tenant clusters: %v", err)
 	}
@@ -271,7 +263,7 @@ func HardDeleteAllTenantClusters(ctx context.Context, tenantId int32) error {
 	return nil
 }
 
-func UpdateClusterName(ctx context.Context, cluster *models.Cluster) *api.Error {
+func (d *ClusterDao) UpdateClusterName(ctx context.Context, cluster *models.Cluster) *api.Error {
 	apiErr := checkClusterNameUniqueness(ctx, cluster)
 	if apiErr != nil {
 		return apiErr
@@ -295,7 +287,7 @@ func UpdateClusterName(ctx context.Context, cluster *models.Cluster) *api.Error 
 	return nil
 }
 
-func UpdateClusterLiveness(ctx context.Context, clusterId string, tenantId int32, liveness time.Time) *api.Error {
+func (d *ClusterDao) UpdateClusterLiveness(ctx context.Context, clusterId string, tenantId int32, liveness time.Time) *api.Error {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to update liveness of cluster <%s> of tenant <%d>", clusterId, tenantId), nil)
 
@@ -312,7 +304,7 @@ func UpdateClusterLiveness(ctx context.Context, clusterId string, tenantId int32
 	return nil
 }
 
-func UpdateClusterInfo(ctx context.Context, c *models.Cluster) *api.Error {
+func (d *ClusterDao) UpdateClusterInfo(ctx context.Context, c *models.Cluster) *api.Error {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to update cluster-info for cluster <%s> of tenant <%d>", c.ID, c.TenantId), nil)
 
@@ -341,7 +333,7 @@ func UpdateClusterInfo(ctx context.Context, c *models.Cluster) *api.Error {
 			"status":  c.Status,
 		})
 
-	err := InsertClusterHistory(ctx, c)
+	err := d.clustersHistoriesDao.InsertClusterHistory(ctx, c)
 	if err != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to create cluster history %s, error: %v",
 			c.ID, err)
@@ -355,7 +347,7 @@ func UpdateClusterInfo(ctx context.Context, c *models.Cluster) *api.Error {
 	return nil
 }
 
-func GetClusterVersions(ctx context.Context, tenantId int32, clusterIds []string) ([]string, *api.Error) {
+func (d *ClusterDao) GetClusterVersions(ctx context.Context, tenantId int32, clusterIds []string) ([]string, *api.Error) {
 	versions := []string{}
 	isMgmtTenant := runaictx.IsManagementTenant(ctx)
 
@@ -386,8 +378,8 @@ func GetClusterVersions(ctx context.Context, tenantId int32, clusterIds []string
 // row matches the requested id+tenant. Detect with errors.Is.
 var ErrClusterNotFound = errors.New("cluster not found")
 
-func GetClusterVersion(ctx context.Context, tenantId int32, clusterId uuid.UUID) (string, error) {
-	vers, apiErr := GetClusterVersions(ctx, tenantId, []string{clusterId.String()})
+func (d *ClusterDao) GetClusterVersion(ctx context.Context, tenantId int32, clusterId uuid.UUID) (string, error) {
+	vers, apiErr := d.GetClusterVersions(ctx, tenantId, []string{clusterId.String()})
 	if apiErr != nil {
 		return "", errors.New(apiErr.Message)
 	}
@@ -397,7 +389,7 @@ func GetClusterVersion(ctx context.Context, tenantId int32, clusterId uuid.UUID)
 	return vers[0], nil
 }
 
-func UpdateClusterDeleteRequestTimestamp(ctx context.Context, clusterId string, tenantId int32, deleteRequestTimestamp time.Time) *api.Error {
+func (d *ClusterDao) UpdateClusterDeleteRequestTimestamp(ctx context.Context, clusterId string, tenantId int32, deleteRequestTimestamp time.Time) *api.Error {
 	dbErr := api.NewError(http.StatusInternalServerError,
 		fmt.Sprintf("Failed to update delete request timestamp of cluster <%s> of tenant <%d>", clusterId, tenantId), nil)
 	tx := runaidb.DB().WithContext(ctx).Begin()
@@ -412,14 +404,14 @@ func UpdateClusterDeleteRequestTimestamp(ctx context.Context, clusterId string, 
 			clusterId, tenantId, err)
 		return dbErr.WithDetailsFromDbResult(rowsAffected, err)
 	}
-	clusterConfigEntity, clusterConfigErr := GetClusterConfigByClusterId(ctx, tenantId, clusterId)
+	clusterConfigEntity, clusterConfigErr := d.clusterConfigDao.GetClusterConfigByClusterId(ctx, tenantId, clusterId)
 	if clusterConfigErr != nil {
 		return api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to get cluster config for tenantId: [%d], cluster uuid: [%s]", tenantId, clusterId), clusterConfigErr)
 	}
 	clusterConfig := &clusterConfigEntity.Config
 	clusterConfig.SystemConfig.Deactivated = true
-	_, clusterConfigErr = SetClusterConfig(ctx, tenantId, clusterId, clusterConfig)
+	_, clusterConfigErr = d.clusterConfigDao.SetClusterConfig(ctx, tenantId, clusterId, clusterConfig)
 	if clusterConfigErr != nil {
 		return api.NewError(http.StatusInternalServerError,
 			fmt.Sprintf("Failed to update cluster config, with cluster deactivated flag=true for tenantId: [%d], cluster uuid: [%s]", tenantId, clusterId), clusterConfigErr)
@@ -431,7 +423,7 @@ func UpdateClusterDeleteRequestTimestamp(ctx context.Context, clusterId string, 
 	return nil
 }
 
-func GetPendingDeletionClusters(ctx context.Context) ([]models.Cluster, *api.Error) {
+func (d *ClusterDao) GetPendingDeletionClusters(ctx context.Context) ([]models.Cluster, *api.Error) {
 	var clusters []models.Cluster
 
 	err := runaidb.DB().WithContext(ctx).
@@ -444,4 +436,54 @@ func GetPendingDeletionClusters(ctx context.Context) ([]models.Cluster, *api.Err
 		return nil, apiErr.WithDetails(err)
 	}
 	return clusters, nil
+}
+
+func (d *ClusterDao) GetTenantsWithConnectedClusters(ctx context.Context) ([]string, error) {
+	tx := runaidb.DB().WithContext(ctx)
+
+	tenantIds := []string{}
+
+	// Pluck is not part of the orm.DB interface - drop to the raw handle.
+	result := tx.Table(models.ClusterTable).
+		Where("deleted_at IS NULL").
+		Distinct("tenant_id").
+		Actual().
+		Pluck("tenant_id", &tenantIds)
+
+	return tenantIds, result.Error
+}
+
+func (d *ClusterDao) GetClustersWithoutDefaultNodepool(ctx context.Context, tenantIds []string) ([]models.Cluster, error) {
+	tx := runaidb.DB().WithContext(ctx)
+
+	var clusters []models.Cluster
+	err := tx.
+		Table(models.ClusterTable).
+		Joins(fmt.Sprintf("left join %s ON %s.id = %s.cluster_id AND %s.is_default AND %s.deleted_at IS NULL", models.NodepoolTable, models.ClusterTable, models.NodepoolTable, models.NodepoolTable, models.NodepoolTable)).
+		Where(fmt.Sprintf("%s.tenant_id IN ?", models.ClusterTable), tenantIds).
+		Where(fmt.Sprintf("%s.deleted_at IS NULL", models.ClusterTable)).
+		Where(fmt.Sprintf("%s.id IS NULL", models.NodepoolTable)). // Default nodepool of this cluster does not exist
+		Find(&clusters)
+
+	return clusters, err
+}
+
+func checkClusterNameUniqueness(ctx context.Context, cluster *models.Cluster) *api.Error {
+	count := int64(0)
+
+	err := runaidb.DB().WithContext(ctx).Model(cluster).
+		Where("tenant_id = ?", cluster.TenantId).
+		Where("name = ?", cluster.Name).
+		Where("delete_requested_at IS NULL").
+		Count(&count)
+	if err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Error while validating cluster details, error: %v", err)
+		return api.NewError(http.StatusInternalServerError, fmt.Sprintf("Failed to check if cluster creation valid for tenant <%d>", cluster.TenantId), err)
+	}
+	if count > 0 {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Cluster with the given name: <%s> already exist for tenant: <%d>", cluster.Name, cluster.TenantId)
+		msg := fmt.Sprintf("Cluster with the given name: <%s> already exist for tenant: <%d>", cluster.Name, cluster.TenantId)
+		return api.NewError(http.StatusConflict, msg, errors.New(msg))
+	}
+	return nil
 }

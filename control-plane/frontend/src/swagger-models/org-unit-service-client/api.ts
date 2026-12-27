@@ -1882,7 +1882,7 @@ export interface DepartmentStatusUpdateRequest {
  */
 export interface DepartmentSumResponse {
     /**
-     * 
+     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof DepartmentSumResponse
      */
@@ -1893,6 +1893,12 @@ export interface DepartmentSumResponse {
      * @memberof DepartmentSumResponse
      */
     'deservedSum': number;
+    /**
+     * The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
+     * @type {Array<NodePoolResourcesRankSum>}
+     * @memberof DepartmentSumResponse
+     */
+    'ranks'?: Array<NodePoolResourcesRankSum>;
 }
 /**
  * 
@@ -3681,6 +3687,37 @@ export interface NodePoolResourcesPatchRequest {
 /**
  * 
  * @export
+ * @interface NodePoolResourcesRankSum
+ */
+export interface NodePoolResourcesRankSum {
+    /**
+     * The rank the scheduler uses. A stored rank it doesn\'t know is counted in the default rank.
+     * @type {string}
+     * @memberof NodePoolResourcesRankSum
+     */
+    'rank': string;
+    /**
+     * The number of rows in the rank.
+     * @type {number}
+     * @memberof NodePoolResourcesRankSum
+     */
+    'count': number;
+    /**
+     * The rank\'s sum of GPU over-quota weights, counted as in the total.
+     * @type {number}
+     * @memberof NodePoolResourcesRankSum
+     */
+    'weightsSum': number;
+    /**
+     * The rank\'s sum of guaranteed GPU quotas, or -1 when any of them is unlimited.
+     * @type {number}
+     * @memberof NodePoolResourcesRankSum
+     */
+    'deservedSum': number;
+}
+/**
+ * 
+ * @export
  * @interface NodeType
  */
 export interface NodeType {
@@ -3806,7 +3843,8 @@ export interface NodeTypesPerWorkload {
 export const NodepoolResourcesResetAction = {
     CpuQuotasToDefault: 'CPU_QUOTAS_TO_DEFAULT',
     LimitsToDefault: 'LIMITS_TO_DEFAULT',
-    NegativeWeightsToDefault: 'NEGATIVE_WEIGHTS_TO_DEFAULT'
+    NegativeWeightsToDefault: 'NEGATIVE_WEIGHTS_TO_DEFAULT',
+    WeightsFromQuota: 'WEIGHTS_FROM_QUOTA'
 } as const;
 
 export type NodepoolResourcesResetAction = typeof NodepoolResourcesResetAction[keyof typeof NodepoolResourcesResetAction];
@@ -4100,7 +4138,7 @@ export const OrgUnitsNodepoolSummaryInnerTypeEnum = {
 export type OrgUnitsNodepoolSummaryInnerTypeEnum = typeof OrgUnitsNodepoolSummaryInnerTypeEnum[keyof typeof OrgUnitsNodepoolSummaryInnerTypeEnum];
 
 /**
- * 
+ * HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank.
  * @export
  * @enum {string}
  */
@@ -7466,11 +7504,23 @@ export interface SubmissionError {
  */
 export interface SumResponse {
     /**
-     * 
+     * The sum of the GPU over-quota weights the scheduler uses. With adjustable weights, a weight that isn\'t set counts as 1 and a negative weight counts as 0. In a node pool with guaranteed quota and without adjustable weights, each weight follows the guaranteed GPU quota: a quota of 0 counts as 0.01, an unlimited quota counts as 0, and a quota that isn\'t set counts as 1.
      * @type {number}
      * @memberof SumResponse
      */
     'weightsSum': number;
+    /**
+     * The sum of the guaranteed GPU quotas, or -1 when any of them is unlimited.
+     * @type {number}
+     * @memberof SumResponse
+     */
+    'deservedSum': number;
+    /**
+     * The sums for each rank that has at least one row, or an empty list when no row matches. Returned only when groupBy is rank.
+     * @type {Array<NodePoolResourcesRankSum>}
+     * @memberof SumResponse
+     */
+    'ranks'?: Array<NodePoolResourcesRankSum>;
 }
 /**
  * 
@@ -7869,8 +7919,8 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all departments in the cluster.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -8459,10 +8509,11 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
          * @summary sum departments node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        sumDepartmentNodePoolResources: async (nodepoolId: string, filterBy?: Array<string>, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        sumDepartmentNodePoolResources: async (nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'nodepoolId' is not null or undefined
             assertParamExists('sumDepartmentNodePoolResources', 'nodepoolId', nodepoolId)
             const localVarPath = `/api/v1/org-unit/departments/node-pool-resources/sum`;
@@ -8487,6 +8538,10 @@ export const DepartmentsApiAxiosParamCreator = function (configuration?: Configu
 
             if (filterBy) {
                 localVarQueryParameter['filterBy'] = filterBy.join(COLLECTION_FORMATS.csv);
+            }
+
+            if (groupBy !== undefined) {
+                localVarQueryParameter['groupBy'] = groupBy;
             }
 
 
@@ -8699,8 +8754,8 @@ export const DepartmentsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all departments in the cluster.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -8851,11 +8906,12 @@ export const DepartmentsApiFp = function(configuration?: Configuration) {
          * @summary sum departments node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DepartmentSumResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.sumDepartmentNodePoolResources(nodepoolId, filterBy, options);
+        async sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DepartmentSumResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.sumDepartmentNodePoolResources(nodepoolId, filterBy, groupBy, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -8956,8 +9012,8 @@ export const DepartmentsApiFactory = function (configuration?: Configuration, ba
             return localVarFp.deleteDepartment(departmentId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all departments in the cluster.
+         * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset department resources for selected node pools
          * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -9097,11 +9153,12 @@ export const DepartmentsApiFactory = function (configuration?: Configuration, ba
          * @summary sum departments node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: any): AxiosPromise<DepartmentSumResponse> {
-            return localVarFp.sumDepartmentNodePoolResources(nodepoolId, filterBy, options).then((request) => request(axios, basePath));
+        sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: any): AxiosPromise<DepartmentSumResponse> {
+            return localVarFp.sumDepartmentNodePoolResources(nodepoolId, filterBy, groupBy, options).then((request) => request(axios, basePath));
         },
         /**
          * Update department by Id
@@ -9208,8 +9265,8 @@ export class DepartmentsApi extends BaseAPI {
     }
 
     /**
-     * 
-     * @summary Reset resources of a specific nodepool for all departments in the cluster.
+     * Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+     * @summary Reset department resources for selected node pools
      * @param {DepartmentsResourcesResetRequest} departmentsResourcesResetRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -9371,12 +9428,13 @@ export class DepartmentsApi extends BaseAPI {
      * @summary sum departments node pool resources
      * @param {string} nodepoolId The unique id identifying the Node Pool.
      * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+     * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof DepartmentsApi
      */
-    public sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: AxiosRequestConfig) {
-        return DepartmentsApiFp(this.configuration).sumDepartmentNodePoolResources(nodepoolId, filterBy, options).then((request) => request(this.axios, this.basePath));
+    public sumDepartmentNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: AxiosRequestConfig) {
+        return DepartmentsApiFp(this.configuration).sumDepartmentNodePoolResources(nodepoolId, filterBy, groupBy, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -10370,10 +10428,12 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        nodePoolUpdated: async (_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter '_default' is not null or undefined
             assertParamExists('nodePoolUpdated', '_default', _default)
             // verify required parameter 'nodePool' is not null or undefined
@@ -10396,6 +10456,14 @@ export const NotificationsApiAxiosParamCreator = function (configuration?: Confi
 
             if (_default !== undefined) {
                 localVarQueryParameter['default'] = _default;
+            }
+
+            if (quota !== undefined) {
+                localVarQueryParameter['quota'] = quota;
+            }
+
+            if (adjustableWeights !== undefined) {
+                localVarQueryParameter['adjustableWeights'] = adjustableWeights;
             }
 
 
@@ -10438,11 +10506,13 @@ export const NotificationsApiFp = function(configuration?: Configuration) {
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, options);
+        async nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
     }
@@ -10470,11 +10540,13 @@ export const NotificationsApiFactory = function (configuration?: Configuration, 
          * @summary Node pool updated
          * @param {boolean} _default is created/deleted nodepool is default nodepool
          * @param {NodePool} nodePool Node pool
+         * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+         * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: any): AxiosPromise<void> {
-            return localVarFp.nodePoolUpdated(_default, nodePool, options).then((request) => request(axios, basePath));
+        nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: any): AxiosPromise<void> {
+            return localVarFp.nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -10503,12 +10575,14 @@ export class NotificationsApi extends BaseAPI {
      * @summary Node pool updated
      * @param {boolean} _default is created/deleted nodepool is default nodepool
      * @param {NodePool} nodePool Node pool
+     * @param {boolean} [quota] Saved quota capability on creation. Older senders omit both capabilities.
+     * @param {boolean} [adjustableWeights] Saved adjustable weights capability on creation.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof NotificationsApi
      */
-    public nodePoolUpdated(_default: boolean, nodePool: NodePool, options?: AxiosRequestConfig) {
-        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, options).then((request) => request(this.axios, this.basePath));
+    public nodePoolUpdated(_default: boolean, nodePool: NodePool, quota?: boolean, adjustableWeights?: boolean, options?: AxiosRequestConfig) {
+        return NotificationsApiFp(this.configuration).nodePoolUpdated(_default, nodePool, quota, adjustableWeights, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
@@ -12128,8 +12202,8 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all projects in the cluster.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -12172,10 +12246,11 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
          * @summary sum projects node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        sumProjectNodePoolResources: async (nodepoolId: string, filterBy?: Array<string>, options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
+        sumProjectNodePoolResources: async (nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options: AxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'nodepoolId' is not null or undefined
             assertParamExists('sumProjectNodePoolResources', 'nodepoolId', nodepoolId)
             const localVarPath = `/api/v1/org-unit/projects/node-pool-resources/sum`;
@@ -12200,6 +12275,10 @@ export const ProjectsApiAxiosParamCreator = function (configuration?: Configurat
 
             if (filterBy) {
                 localVarQueryParameter['filterBy'] = filterBy.join(COLLECTION_FORMATS.csv);
+            }
+
+            if (groupBy !== undefined) {
+                localVarQueryParameter['groupBy'] = groupBy;
             }
 
 
@@ -12625,8 +12704,8 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all projects in the cluster.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -12640,11 +12719,12 @@ export const ProjectsApiFp = function(configuration?: Configuration) {
          * @summary sum projects node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SumResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.sumProjectNodePoolResources(nodepoolId, filterBy, options);
+        async sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: AxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SumResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.sumProjectNodePoolResources(nodepoolId, filterBy, groupBy, options);
             return createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration);
         },
         /**
@@ -12920,8 +13000,8 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.patchProjectResources(projectId, resourcesNullable, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Reset resources of a specific nodepool for all projects in the cluster.
+         * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+         * @summary Reset project resources for selected node pools
          * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -12934,11 +13014,12 @@ export const ProjectsApiFactory = function (configuration?: Configuration, baseP
          * @summary sum projects node pool resources
          * @param {string} nodepoolId The unique id identifying the Node Pool.
          * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+         * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: any): AxiosPromise<SumResponse> {
-            return localVarFp.sumProjectNodePoolResources(nodepoolId, filterBy, options).then((request) => request(axios, basePath));
+        sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: any): AxiosPromise<SumResponse> {
+            return localVarFp.sumProjectNodePoolResources(nodepoolId, filterBy, groupBy, options).then((request) => request(axios, basePath));
         },
         /**
          * 
@@ -13243,8 +13324,8 @@ export class ProjectsApi extends BaseAPI {
     }
 
     /**
-     * 
-     * @summary Reset resources of a specific nodepool for all projects in the cluster.
+     * Specify parentId to reset only projects in one department. Before resetting department quotas, omit parentId and reset project quotas in all departments on the same node pools. Before using QUOTAS_TO_DEFAULT, check GPU usage by non-preemptible workloads on the selected node pools. The reset can set GPU quotas to zero even while those workloads are using GPUs. It also clears CPU and memory quotas and limits and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
+     * @summary Reset project resources for selected node pools
      * @param {ProjectsResourcesResetRequest} projectsResourcesResetRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -13259,12 +13340,13 @@ export class ProjectsApi extends BaseAPI {
      * @summary sum projects node pool resources
      * @param {string} nodepoolId The unique id identifying the Node Pool.
      * @param {Array<string>} [filterBy] Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
+     * @param {'rank'} [groupBy] Also return the sums for each rank, in &#x60;ranks&#x60;.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ProjectsApi
      */
-    public sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, options?: AxiosRequestConfig) {
-        return ProjectsApiFp(this.configuration).sumProjectNodePoolResources(nodepoolId, filterBy, options).then((request) => request(this.axios, this.basePath));
+    public sumProjectNodePoolResources(nodepoolId: string, filterBy?: Array<string>, groupBy?: 'rank', options?: AxiosRequestConfig) {
+        return ProjectsApiFp(this.configuration).sumProjectNodePoolResources(nodepoolId, filterBy, groupBy, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

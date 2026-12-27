@@ -7,6 +7,7 @@ package install_v2_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,9 +15,49 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/installconfig"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/orchestrator2"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/specrun"
+	pkgvalidation "github.com/dsx-ai-factory/run-ai/runai-installer/installer/pkg/validation"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 )
+
+func TestConnectedInstall_OpenShift_CustomCAMonitoring(t *testing.T) {
+	const monitoringNamespace = "openshift-monitoring"
+
+	helm := harness.NewFakeHelmWithReleases()
+	k8s := &harness.FakeK8sExecutor{}
+	seedOpenShiftPrereqs(k8s)
+
+	_, provider := harness.NewFakeRunAIClientProvider(helm)
+	deps := orchestrator2.Deps{K8sExecutor: k8s, HelmInstaller: helm, RunAIClientProvider: provider, ClusterProbe: okProbe()}
+
+	eventsPath := filepath.Join(t.TempDir(), "events.ndjson")
+	cfg, opts := connectedConfig(t, eventsPath, false)
+	cfg.Install.KubernetesDistribution = pkgvalidation.KubernetesDistributionOpenShift
+	cfg.ExternalConnection = nil
+	skipPrometheus(cfg)
+
+	caPath := filepath.Join(t.TempDir(), "ca.crt")
+	require.NoError(t, os.WriteFile(caPath, []byte("test-ca"), 0o600))
+	cfg.ControlPlane.TLS.CAChainPath = caPath
+	cfg.Cluster.TLS.CAChainPath = caPath
+	term, _, _ := newTestTerminal()
+
+	require.NoError(t, specrun.Execute(context.Background(), cfg.ToSpec(opts), deps, term, execOpts()))
+
+	requireCASecret(t, k8s, "runai-backend", caPath)
+	requireCASecret(t, k8s, "runai", caPath)
+	requireCASecret(t, k8s, monitoringNamespace, caPath)
+
+	for _, call := range k8s.CallsByVerb("apply") {
+		if call.Namespace == monitoringNamespace && call.Name == "runai-ca-cert" {
+			secret, ok := call.Object.(*corev1.Secret)
+			require.True(t, ok)
+			assert.NotContains(t, secret.Labels, "app.kubernetes.io/managed-by")
+			assert.Empty(t, secret.Annotations, "the monitoring secret belongs to no Run:ai Helm release")
+		}
+	}
+}
 
 // skipPrometheus disables the Prometheus prerequisite on a config built from
 // connectedConfig (which enables it). Installing Prometheus is rejected on

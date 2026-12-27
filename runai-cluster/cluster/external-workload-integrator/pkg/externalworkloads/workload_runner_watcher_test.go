@@ -9,6 +9,7 @@ import (
 	"context"
 
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/metrics"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -204,5 +205,36 @@ var _ = Describe("enqueueWorkloadsForWorkloadRunner with no external workload", 
 			"an existing external workload must still take the child-keyed update path")
 		Expect(task.Key.Name).To(Equal("training"))
 		q.Done(task)
+	})
+})
+
+var _ = Describe("unregistered child update cleanup", func() {
+	It("clears stale EWI status for an unregistered Kubeflow kind enqueued by the runner watcher", func() {
+		ctx := context.Background()
+		scheme := runtime.NewScheme()
+		Expect(v1alpha1.AddToScheme(scheme)).To(Succeed())
+		ew := ewForRunner("ew-custom", "wlr-1", "custom-job", "CustomJob")
+		ew.Spec.Group = kubeflowGroup
+		ew.Spec.OriginalWorkloadKind = "CustomJob"
+		ew.Annotations = map[string]string{commonconstants.EwiStatusAnnotation: "true"}
+		c := fakeclient.NewClientBuilder().WithScheme(scheme).WithObjects(ew).Build()
+		q := workqueue.NewTypedRateLimitingQueue[utils.ExternalWorkloadTask](
+			workqueue.DefaultTypedControllerRateLimiter[utils.ExternalWorkloadTask]())
+		defer q.ShutDown()
+		handler := &ExternalWorkloadHandler{
+			cachedClient: c, tasksQueue: q, metricsExporter: metrics.GetMetricsExporter(),
+		}
+		runner := &dromosv1alpha1.WorkloadRunner{
+			ObjectMeta: metav1.ObjectMeta{Name: "wlr-1", Namespace: ew.Namespace},
+			Status:     dromosv1alpha1.WorkloadRunnerStatus{Phase: dromosv1alpha1.WorkloadRunnerPhaseFailed},
+		}
+		enqueueWorkloadsForWorkloadRunner(ctx, c, handler, runner)
+		Expect(q.Len()).To(Equal(1))
+
+		Expect(processNextItem(ctx, handler)).To(BeTrue())
+
+		stored := &v1alpha1.ExternalWorkload{}
+		Expect(c.Get(ctx, client.ObjectKeyFromObject(ew), stored)).To(Succeed())
+		Expect(stored.Annotations).NotTo(HaveKey(commonconstants.EwiStatusAnnotation))
 	})
 })

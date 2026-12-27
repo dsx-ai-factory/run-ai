@@ -968,7 +968,9 @@ var _ = Describe("DeleteTest", func() {
 			actualRespGetProjAfterDelete := getWorkspacePolicyForTest(router, 1, fmt.Sprintf("%s?scope=project&projectId=1111", urlPolicyWorkspace))
 
 			testutils.Expect(*actualRespGetProjAfterDelete.Policy).ToEqual(api.WorkspacePolicyDefaultsAndRulesV2{})
-			testutils.Expect(*actualRespGetProjAfterDelete.Effective).ToEqual(dao.SystemPolicy.Policy)
+			expectedSystemPolicy := &api.WorkspacePolicyDefaultsAndRulesV2{}
+			dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+			testutils.Expect(*actualRespGetProjAfterDelete.Effective).ToEqual(expectedSystemPolicy)
 
 			//
 			//   Part 3 - Create cluster policy

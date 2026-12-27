@@ -70,7 +70,7 @@ and bundled into [`swagger/_build/`](swagger/_build).
 │   ├── services/               # API service implementations
 │   ├── settings/               # Typed setting definitions + managers
 │   ├── sync/                   # Node-pool sync loop
-│   ├── test/                   # DB/service integration-style Ginkgo tests
+│   ├── test/                   # Service-level tests against mocks
 │   └── utils/
 ├── internal/
 │   ├── generated/              # OpenAPI-generated server stubs (do not edit)
@@ -147,12 +147,14 @@ To iterate on just the control-plane (rebuild + redeploy, reuse the cluster):
 
 | Target | Description |
 |--------|-------------|
-| `make test` | `test-ginkgo` — run the Ginkgo unit/DB test suites (`GINKGO_PROCS=4`, `GINKGO_COMPILERS=4`) |
+| `make test` | `test-go` + `integration-tests` — unit tests with `go test`, then the docker-compose integration suite |
+| `make test-go` | Unit tests only, with `go test` on `./pkg/... ./internal/... ./cmd/...` |
+| `make integration-tests` | Build and run the docker-compose environment (Postgres, NATS, cluster-service) and the integration tests |
 | `make coverage` | Open the HTML coverage report (`go tool cover`) |
 
-Tests are Ginkgo suites; the DB-backed suites under `pkg/test` and
-`pkg/database` spin up test containers, so a working container runtime is
-required to run them locally.
+Unit tests need no database: business code runs against mockery mocks and DAOs
+against sqlmock. Real Postgres behaviour is covered by the docker-compose suite
+in `integration-tests`, which needs a container runtime.
 
 ## Configuration
 
@@ -184,6 +186,7 @@ The registered configuration sections and their notable keys/defaults:
 | Installation | `cluster_installation_helm_registry_url` / `_username` / `_password_placeholder` | — |
 | Installation | `installation_type` (`selfhosted`/`launchpad`/`airgap`/`saas`) | `selfhosted` |
 | Installation | `cluster_installation_fips_mode` (`off`/`on`/`only`) | `off` |
+| Installation | `cluster_installation_custom_ca_enabled` (bool; adds `global.customCA.enabled=true` to the generated install command) | `false` |
 | Environment | `environment_identifier`, `environment_release_name`, `fips_mode` | `environment=production`, `fips_mode=off` |
 | CloudFormation | `aws_elb_suffix` | `lb.example.com` |
 | Sync | `nodepool_sync_interval_minutes` | `180` |

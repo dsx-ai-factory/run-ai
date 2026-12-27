@@ -237,3 +237,53 @@ func pod(phase corev1.PodPhase, ready bool, calculatedPhase, waitingReason strin
 func stringPointer(value string) *string {
 	return &value
 }
+
+func TestCalculateWithRevisionFailure(t *testing.T) {
+	const diagnostic = "ExitCode0: Container failed with: container exited with no error"
+	tests := []struct {
+		name       string
+		service    *ServiceState
+		buildError *string
+		want       Result
+	}{
+		{
+			name:       "build error overrides revision failure",
+			service:    failedService("rev-1", "", "revision failed"),
+			buildError: stringPointer("admission denied"),
+			want:       Result{Phase: statuscontract.Failed, Message: "Failed to create workload: admission denied"},
+		},
+		{
+			name:    "image pull error overrides revision failure",
+			service: failedService("rev-1", "", "unable to fetch image"),
+			want:    Result{Phase: statuscontract.Failed, Message: "Failed to pull container image."},
+		},
+		{
+			name:    "name length error overrides revision failure",
+			service: failedService("rev-1", "", "name part must be no more than 63 characters"),
+			want:    Result{Phase: statuscontract.Failed, Message: "The workload name is too long and causes derived resource names to exceed Kubernetes 63 character limit. Please use a shorter workload name."},
+		},
+		{
+			name:    "failed update leaves older revision ready",
+			service: failedService("rev-1", "rev-0", "revision failed"),
+			want:    Result{Phase: statuscontract.Ready, Message: "Workload is ready. Update failed: " + diagnostic},
+		},
+		{
+			name:    "failure degrades the serving revision",
+			service: failedService("rev-1", "rev-1", "revision failed"),
+			want:    Result{Phase: statuscontract.Degraded, Message: diagnostic},
+		},
+		{
+			name:    "revision failure alone leaves workload pending",
+			service: &ServiceState{LatestCreatedRevision: "rev-1"},
+			want:    Result{Phase: statuscontract.Pending},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Calculate(Input{Service: tt.service, BuildError: tt.buildError, RevisionFailure: diagnostic})
+			if got.Phase != tt.want.Phase || got.Message != tt.want.Message {
+				t.Fatalf("Calculate() = (%q, %q), want (%q, %q)", got.Phase, got.Message, tt.want.Phase, tt.want.Message)
+			}
+		})
+	}
+}

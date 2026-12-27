@@ -326,6 +326,7 @@ paths:
         - $ref: '#/components/parameters/ClusterUuid'
         - $ref: '#/components/parameters/ClusterVersion'
         - $ref: '#/components/parameters/ClusterRemoteURL'
+        - $ref: '#/components/parameters/ClusterInstallationType'
       responses:
         '200':
           description: Executed successfully.
@@ -333,6 +334,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterInstallationInfoResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -2873,6 +2876,10 @@ components:
           nullable: true
           description: indicates if Gateway API HTTPRoute resources should be created for workload external URLs
           example: false
+        workflowWrapperImage:
+          type: string
+          nullable: true
+          description: The fully qualified workflow wrapper image reference resolved by the cluster operator. Omitted by older clusters. Reporting this image does not enable workflow injection.
         gitSyncImage:
           type: string
           nullable: true
@@ -3356,6 +3363,40 @@ components:
           description: GPU devices currently allocated to workloads on this NUMA node.
           example: 2
       x-schema-name: NumaNodeDetails
+    SchedulingCapabilitiesNullable:
+      type: object
+      description: On creation quota and ranks default to true, limits to quota, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.
+      properties:
+        adjustableWeights:
+          type: boolean
+          description: Whether to allow adjustable weights for the nodepool's resources.
+          example: true
+          nullable: true
+        ranks:
+          type: boolean
+          description: Whether to allow ranks for the nodepool's resources.
+          example: false
+          nullable: true
+        quota:
+          type: boolean
+          description: Whether to allow GPU quota for the nodepool's resources.
+          example: false
+          nullable: true
+        cpuQuota:
+          type: boolean
+          description: Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.
+          example: false
+          nullable: true
+        limits:
+          type: boolean
+          description: Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.
+          example: false
+          nullable: true
+    DefaultNodepoolConfig:
+      type: object
+      properties:
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
     ClusterCreationRequest:
       type: object
       required:
@@ -3373,6 +3414,8 @@ components:
           type: string
           minLength: 0
           maxLength: 50
+        defaultNodepoolConfig:
+          $ref: '#/components/schemas/DefaultNodepoolConfig'
     ClustersMinimalData:
       type: object
       required:
@@ -3506,6 +3549,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GroupedMeasurementResponse'
+    SchedulingCapabilities:
+      type: object
+      required:
+        - adjustableWeights
+        - ranks
+        - quota
+        - cpuQuota
+        - limits
+      properties:
+        adjustableWeights:
+          type: boolean
+          description: Whether to allow adjustable weights for the nodepool's resources.
+          example: true
+        ranks:
+          type: boolean
+          description: Whether to allow ranks for the nodepool's resources.
+          example: false
+        quota:
+          type: boolean
+          description: Whether to allow GPU quota for the nodepool's resources.
+          example: false
+        cpuQuota:
+          type: boolean
+          description: Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.
+          example: false
+        limits:
+          type: boolean
+          description: Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.
+          example: false
     NodepoolGPUNetworkAccelerationDetection:
       type: string
       enum:
@@ -3709,6 +3781,8 @@ components:
           type: string
           format: uuid
           example: d73a738f-fab3-430a-8fa3-5241493d7128
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilities'
         gpuNetworkAccelerationLabelKey:
           description: Label key by which to determine GPUNetworkAccelerationDetection nodes
           type: string
@@ -4051,6 +4125,16 @@ components:
         - cloud.provider.com/topology-block
         - cloud.provider.com/topology-rack
         - kubernetes.io/hostname
+    ClusterInstallationTypeEnum:
+      type: string
+      enum:
+        - installer
+        - helm
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      default: helm
+      example: helm
     ClusterInstallationInfoResponse:
       type: object
       required:
@@ -4061,6 +4145,8 @@ components:
       properties:
         installationStr:
           type: string
+          description: |
+            The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.
         repositoryName:
           type: string
         chartRepoURL:
@@ -5456,6 +5542,7 @@ components:
         - nodepools-minimal
         - clusters-minimal
         - users-minimal
+        - workflows
     PermissionAction:
       type: string
       enum:
@@ -6447,6 +6534,15 @@ components:
       schema:
         type: string
         example: https://cluster.runai
+    ClusterInstallationType:
+      name: installationType
+      in: query
+      required: false
+      description: |
+        Selects which installation instructions are returned in installationStr.
+        helm returns the Helm commands. installer returns the runai-installer script, which requires cluster version 3.0 or above.
+      schema:
+        $ref: '#/components/schemas/ClusterInstallationTypeEnum'
     FilterByCluster:
       name: clusterId
       in: query

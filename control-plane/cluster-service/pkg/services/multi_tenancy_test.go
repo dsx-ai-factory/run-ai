@@ -9,8 +9,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
-	"time"
 
 	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	pubsub "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub"
@@ -18,20 +18,24 @@ import (
 
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
+	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services"
-	cd "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete"
+	cdmocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-delete/mocks"
 	clusterinstall "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/cluster-installation/mocks"
+	daomocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/services/mocks"
 
-	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	bc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/clients/backend"
 	smocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/services"
 	csc_mocks "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/mocks/pkg/services/cluster-state-calculator"
+	ext_api "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/api"
 	cluster_config "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	idm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client/mocks"
 	org_unit_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/mocks"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/mock"
@@ -45,6 +49,9 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		orgUnitClient               *org_unit_client.IOrgUnitClient
 		pubsub                      *pubsubmocks.PubSuber
 		clusterAccessControlCreator *smocks.ClusterAccessControlManager
+		clusterDeleter              *cdmocks.ClusterDeleter
+		clusterDao                  *daomocks.ClusterDao
+		nodeDao                     *daomocks.NodeDao
 	}
 
 	const (
@@ -61,27 +68,12 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		otherCtx           context.Context
 		mgmtCtx            context.Context
 
-		clusters []api.DisplayedCluster
+		clusters []models.Cluster
 	)
 
 	cluster1Name := clusterNameGenerator.Generate("multi-tenancy")
 	cluster2Name := clusterNameGenerator.Generate("multi-tenancy")
 	BeforeAll(func() {
-		// Setup empty mocks
-		mocks = &Mocks{
-			clusterStateCalculator:      &csc_mocks.ClusterStateCalculator{},
-			tenantSettingsClient:        &bc_mocks.TenantSettingsClient{},
-			idmClient:                   &idm_client.IIdm{},
-			orgUnitClient:               &org_unit_client.IOrgUnitClient{},
-			pubsub:                      &pubsubmocks.PubSuber{},
-			clusterAccessControlCreator: &smocks.ClusterAccessControlManager{},
-		}
-		pubsub.SetMock(mocks.pubsub)
-		mocks.pubsub.On("Publish", mock.Anything, mock.Anything).Return(nil)
-		mocks.clusterStateCalculator.On("CalculateState", mock.Anything).Return("")
-		mocks.clusterAccessControlCreator.On("CreateAccessControl", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-
-		// Enable async cluster deletion
 		runai_config.Set(&config.Service{PubsubInitialized: true})
 		runai_config.Set(&cluster_config.AsyncClusterDelete{Enabled: true})
 
@@ -107,33 +99,58 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 		})
 		mgmtCtx = addAuditToCtx(mgmtCtx)
 
-		// Setup service
-		clusterDeleter := cd.NewClusterDeleter(authorization_client.NewAuthorizationClient(), mocks.orgUnitClient, nil)
-		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
-		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil)
-
-		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, clusterDeleter, clusterInstall, nil, nodepoolService, mocks.orgUnitClient,
-			mocks.clusterAccessControlCreator)
-		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil)
-
-		clusters = []api.DisplayedCluster{
-			createCluster(ctx, clustersApiService, cluster1Name, "cluster-1", ""),
-			createCluster(otherCtx, clustersApiService, cluster2Name, "cluster-2", ""),
+		clusters = []models.Cluster{
+			{ID: uuid.New(), Name: cluster1Name, Domain: "cluster-1", TenantId: tenantId},
+			{ID: uuid.New(), Name: cluster2Name, Domain: "cluster-2", TenantId: otherTenantId},
 		}
 	})
 
-	AfterAll(func() {
-		// Returning to zero state
-		mocks.orgUnitClient.On("ClusterDeleted", mock.Anything, mock.Anything).Return(nil)
-		deleteAllClusters(ctx, clustersApiService)
+	BeforeEach(func() {
+		mocks = &Mocks{
+			clusterStateCalculator:      &csc_mocks.ClusterStateCalculator{},
+			tenantSettingsClient:        &bc_mocks.TenantSettingsClient{},
+			idmClient:                   &idm_client.IIdm{},
+			orgUnitClient:               &org_unit_client.IOrgUnitClient{},
+			pubsub:                      &pubsubmocks.PubSuber{},
+			clusterAccessControlCreator: &smocks.ClusterAccessControlManager{},
+			clusterDeleter:              cdmocks.NewClusterDeleter(GinkgoT()),
+			clusterDao:                  daomocks.NewClusterDao(GinkgoT()),
+			nodeDao:                     daomocks.NewNodeDao(GinkgoT()),
+		}
+		pubsub.SetMock(mocks.pubsub)
+		mocks.pubsub.On("Publish", mock.Anything, mock.Anything).Return(nil)
+		mocks.clusterStateCalculator.On("CalculateState", mock.Anything).Return("")
+
+		nodepoolDao := daomocks.NewNodepoolDao(GinkgoT())
+		networkTopologyDao := daomocks.NewNetworkTopologyDao(GinkgoT())
+		nodeNumaDao := daomocks.NewNodeNumaDao(GinkgoT())
+		clusterInstall := clusterinstall.NewClusterInstallService(GinkgoT())
+		nodepoolService := services.NewNodePoolsApiService(mocks.tenantSettingsClient, mocks.orgUnitClient, nil, mocks.clusterDao, nodepoolDao, mocks.nodeDao, networkTopologyDao)
+
+		clustersApiService = services.NewClustersApiService(mocks.clusterStateCalculator, mocks.idmClient, mocks.clusterDeleter, clusterInstall, nil, nodepoolService, mocks.orgUnitClient,
+			mocks.clusterAccessControlCreator, mocks.clusterDao)
+		nodeService = services.NewNodeService(mocks.tenantSettingsClient, nil, mocks.clusterDao, mocks.nodeDao, nodeNumaDao)
 	})
+
+	expectGetClusters := func(callerTenantId int32, permittedScopes authorization_api.PermittedScopes, tenantIdsFilter []string, result []models.Cluster) {
+		mocks.clusterDao.On("GetClusters", mock.Anything, callerTenantId, ext_api.VerbosityFull, permittedScopes, tenantIdsFilter, false, false, int32(0), int32(0), []queryapi.Filter{}).
+			Return(&result, nil).Once()
+	}
+
+	expectGetCluster := func(clusterId string, lookupTenantId int32, cluster *models.Cluster) {
+		call := mocks.clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterId, lookupTenantId, ext_api.VerbosityFull).Once()
+		if cluster == nil {
+			call.Return(nil, api.NewError(http.StatusNotFound, "cluster not found", nil))
+			return
+		}
+		call.Return(cluster, nil)
+	}
 
 	Describe("Clusters", func() {
 		It("Should return correct cluster based on authentication and authorization", func() {
-			Expect(clusters[0].Name).To(Equal(cluster1Name))
-			Expect(clusters[1].Name).To(Equal(cluster2Name))
+			expectGetClusters(mgmtTenantId, authorization_api.PermittedScopes{Tenants: []string{"1", "3"}}, []string{}, []models.Cluster{clusters[0]})
+			expectGetClusters(otherTenantId, authorization_api.PermittedScopes{Tenants: []string{"1", "2"}}, []string{}, []models.Cluster{clusters[1]})
 
-			// Check that we can see the clusters in mgmt scope - only permitted once (first tenant only)
 			resp, err := clustersApiService.GetClusters(mgmtCtx, "full", []string{}, false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
@@ -144,7 +161,6 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Expect(displayedClusters[0].Name).To(Equal(cluster1Name))
 			Expect(*displayedClusters[0].Domain).To(Equal("cluster-1"))
 
-			// Check that we can see the clusters in other scope - sees only his own even if he has permitted scopes, since he is not a mgmt tenant
 			resp, err = clustersApiService.GetClusters(otherCtx, "full", []string{}, false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
@@ -156,10 +172,10 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Expect(*displayedClusters[0].Domain).To(Equal("cluster-2"))
 		})
 		It("Filter by tenant id", func() {
-			Expect(clusters[0].Name).To(Equal(cluster1Name))
-			Expect(clusters[1].Name).To(Equal(cluster2Name))
+			mgmtScopes := authorization_api.PermittedScopes{Tenants: []string{"1", "3"}}
+			expectGetClusters(mgmtTenantId, mgmtScopes, []string{strconv.Itoa(tenantId)}, []models.Cluster{clusters[0]})
+			expectGetClusters(mgmtTenantId, mgmtScopes, []string{strconv.Itoa(mgmtTenantId)}, []models.Cluster{})
 
-			// get the tenant data using the filter
 			resp, err := clustersApiService.GetClusters(mgmtCtx, "full", []string{strconv.Itoa(tenantId)}, false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
@@ -170,110 +186,90 @@ var _ = Describe("ApiClustersService", Ordered, func() {
 			Expect(displayedClusters[0].Name).To(Equal(cluster1Name))
 			Expect(*displayedClusters[0].Domain).To(Equal("cluster-1"))
 
-			// filter out the tenantId data
 			resp, err = clustersApiService.GetClusters(mgmtCtx, "full", []string{strconv.Itoa(mgmtTenantId)}, false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
 			Expect(resp.Body).To(HaveLen(0))
 		})
 		It("Tenant cannot delete cluster of another tenant but can delete their own", func() {
-			// Create a new cluster for tenant 1
-			clusterName := clusterNameGenerator.Generate("tenant-1")
-			newCluster := createCluster(ctx, clustersApiService, clusterName, "cluster-tenant-1", "")
+			newCluster := &models.Cluster{ID: uuid.New(), Name: clusterNameGenerator.Generate("tenant-1"), Domain: "cluster-tenant-1", TenantId: tenantId}
+			expectGetCluster(newCluster.ID.String(), otherTenantId, nil)
+			expectGetCluster(newCluster.ID.String(), tenantId, newCluster)
+			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, newCluster).Return(nil).Once()
 
-			// Verify the cluster exists for tenant 1
-			resp, err := clustersApiService.GetClusters(ctx, "full", []string{}, false)
-			Expect(err).ShouldNot(HaveOccurred())
-			Expect(resp.Code).To(Equal(200))
-			displayedClusters, ok := resp.Body.([]api.DisplayedCluster)
-			Expect(ok).To(BeTrue())
-			Expect(len(displayedClusters)).To(Equal(2)) // Existing cluster + new cluster
-
-			// Attempt to delete it using other tenant context
-			resp, err = clustersApiService.DeleteCluster(otherCtx, newCluster.Uuid, true)
+			resp, err := clustersApiService.DeleteCluster(otherCtx, newCluster.ID.String(), true)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(http.StatusNotFound))
 
-			// Verify the cluster still exists
-			resp, err = clustersApiService.GetClusterByUuid(ctx, newCluster.Uuid, "full")
-			Expect(err).ShouldNot(HaveOccurred())
-			Expect(resp.Code).To(Equal(http.StatusOK))
-
-			// Attempt to delete it using correct tenant context
-			mocks.orgUnitClient.On("ClusterDeleted", mock.Anything, mock.Anything).Return(nil)
-			resp, err = clustersApiService.DeleteCluster(ctx, newCluster.Uuid, false)
+			resp, err = clustersApiService.DeleteCluster(ctx, newCluster.ID.String(), false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(http.StatusAccepted))
 		})
 		It("Management tenant can delete cluster in its permitted scope", func() {
-			// Create a new cluster for tenant 1 using ctx
-			clusterName := clusterNameGenerator.Generate("tenant-1")
-			newCluster := createCluster(ctx, clustersApiService, clusterName, "cluster-tenant-1", "")
+			newCluster := &models.Cluster{ID: uuid.New(), Name: clusterNameGenerator.Generate("tenant-1"), Domain: "cluster-tenant-1", TenantId: tenantId}
+			expectGetCluster(newCluster.ID.String(), mgmtTenantId, newCluster)
+			expectGetCluster(newCluster.ID.String(), tenantId, newCluster)
+			mocks.clusterDeleter.On("AttemptToGracefullyDeleteCluster", mock.Anything, newCluster).Return(nil).Once()
 
-			// Verify the cluster's tenantId is tenantId (1)
-			Expect(newCluster.TenantId).To(Equal(int32(tenantId)))
-
-			// Attempt to delete it using mgmtCtx
-			resp, err := clustersApiService.DeleteCluster(mgmtCtx, newCluster.Uuid, false)
+			resp, err := clustersApiService.DeleteCluster(mgmtCtx, newCluster.ID.String(), false)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(http.StatusAccepted))
 		})
 		It("Management tenant cannot delete cluster outside its permitted scope", func() {
-			// Create a new cluster for tenant 2 (otherTenantId) using otherCtx
-			clusterName := clusterNameGenerator.Generate("tenant-2")
-			newCluster := createCluster(otherCtx, clustersApiService, clusterName, "cluster-tenant-2", "")
+			newCluster := &models.Cluster{ID: uuid.New(), Name: clusterNameGenerator.Generate("tenant-2"), Domain: "cluster-tenant-2", TenantId: otherTenantId}
+			expectGetCluster(newCluster.ID.String(), mgmtTenantId, newCluster)
+			expectGetCluster(newCluster.ID.String(), otherTenantId, newCluster)
+			mocks.clusterDeleter.On("ForceDeleteCluster", mock.Anything, newCluster).Return(nil).Once()
 
-			// Verify the cluster's tenantId is otherTenantId
-			Expect(newCluster.TenantId).To(Equal(int32(otherTenantId)))
-
-			// Attempt to delete it using mgmtCtx (should fail)
-			resp, err := clustersApiService.DeleteCluster(mgmtCtx, newCluster.Uuid, true)
+			resp, err := clustersApiService.DeleteCluster(mgmtCtx, newCluster.ID.String(), true)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(http.StatusForbidden))
 
-			// Attempt to delete it using otherCtx (should succeed)
-			resp, err = clustersApiService.DeleteCluster(otherCtx, newCluster.Uuid, true)
+			resp, err = clustersApiService.DeleteCluster(otherCtx, newCluster.ID.String(), true)
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(http.StatusAccepted))
 		})
 	})
 	Describe("Nodes", func() {
 		It("Should return correct nodes based on authentication and authorization", func() {
-			nodeService.UpsertNode(ctx, clusters[0].Uuid, "node-1", api.NodeInfo{
-				Status:    "Ready",
-				NodePool:  "default",
-				CreatedAt: time.Now(),
-			})
-			nodeService.UpsertNode(otherCtx, clusters[1].Uuid, "node-2", api.NodeInfo{
-				Status:    "Ready",
-				NodePool:  "default",
-				CreatedAt: time.Now(),
-			})
+			byCluster := func(clusterId string) interface{} {
+				return mock.MatchedBy(func(filters []queryapi.Filter) bool {
+					return len(filters) == 1 && slices.Contains(filters[0].Values, clusterId)
+				})
+			}
+			mgmtScopes := &authorization_api.PermittedScopes{Tenants: []string{"1", "3"}}
+			otherScopes := &authorization_api.PermittedScopes{Tenants: []string{"1", "2"}}
+			node1 := []models.Node{{Name: "node-1", ClusterUuid: clusters[0].ID.String(), TenantId: tenantId}}
+			node2 := []models.Node{{Name: "node-2", ClusterUuid: clusters[1].ID.String(), TenantId: otherTenantId}}
+			mocks.nodeDao.On("GetNodes", mock.Anything, int32(mgmtTenantId), mgmtScopes, byCluster(clusters[0].ID.String()), mock.Anything, "", int32(0), int32(0), "").
+				Return(&node1, nil).Once()
+			mocks.nodeDao.On("GetNodes", mock.Anything, int32(otherTenantId), otherScopes, byCluster(clusters[0].ID.String()), mock.Anything, "", int32(0), int32(0), "").
+				Return(&[]models.Node{}, nil).Twice()
+			mocks.nodeDao.On("GetNodes", mock.Anything, int32(otherTenantId), otherScopes, byCluster(clusters[1].ID.String()), mock.Anything, "", int32(0), int32(0), "").
+				Return(&node2, nil).Once()
 
-			// Check that we can see the nodes in mgmt scope - only permitted once (first tenant only)
-			resp, err := nodeService.GetTenantNodes(mgmtCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].Uuid)}, "", "", 0, 0, "")
+			resp, err := nodeService.GetTenantNodes(mgmtCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].ID)}, "", "", 0, 0, "")
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
 			nodes, ok := resp.Body.(api.Nodes)
 			Expect(ok).To(BeTrue())
 
 			Expect(nodes.Nodes).To(HaveLen(1))
-			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].Uuid)}, "", "", 0, 0, "")
+			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].ID)}, "", "", 0, 0, "")
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
 			nodes, ok = resp.Body.(api.Nodes)
 			Expect(ok).To(BeTrue())
 			Expect(nodes.Nodes).To(HaveLen(0))
 
-			// Check that we can see the nodes in other scope - sees only his own even if he has permitted scopes, since he is not a mgmt tenant
-			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[1].Uuid)}, "", "", 0, 0, "")
+			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[1].ID)}, "", "", 0, 0, "")
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
 			nodes, ok = resp.Body.(api.Nodes)
 			Expect(ok).To(BeTrue())
 			Expect(nodes.Nodes).To(HaveLen(1))
 
-			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].Uuid)}, "", "", 0, 0, "")
+			resp, err = nodeService.GetTenantNodes(otherCtx, []string{fmt.Sprintf("clusterUuid==%s", clusters[0].ID)}, "", "", 0, 0, "")
 			Expect(err).ShouldNot(HaveOccurred())
 			Expect(resp.Code).To(Equal(200))
 			nodes, ok = resp.Body.(api.Nodes)

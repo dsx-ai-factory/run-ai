@@ -117,6 +117,7 @@ service, run `/write-service-docs <path>` to document it and add it below.
 - [runai-cluster/cluster/status-updater](runai-cluster/cluster/status-updater)
 - [runai-cluster/cluster/valkey](runai-cluster/cluster/valkey)
 - [runai-cluster/cluster/workload-exporter](runai-cluster/cluster/workload-exporter)
+- [runai-cluster/cluster/workflow-wrapper](runai-cluster/cluster/workflow-wrapper)
 
 **runai-cluster** (helm)
 - [runai-cluster/cluster/runai-chart](runai-cluster/cluster/runai-chart)

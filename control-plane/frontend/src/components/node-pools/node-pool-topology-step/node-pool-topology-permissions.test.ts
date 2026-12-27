@@ -8,7 +8,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { Quasar } from "quasar";
 import { describe, expect, it, vi } from "vitest";
 import Step from "./node-pool-topology-step.vue";
-import Selector from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
+import Selector from "./network-topology-selection/network-topology-selection.vue";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { nodePoolUtil } from "@/utils/node-pool.util/node-pool.util";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
@@ -68,7 +68,9 @@ describe("permissions changing during topology creation", () => {
       await pending;
       await flushPromises();
       expect(wrapper.findComponent(Selector).exists()).toBe(false);
-      expect(wrapper.text()).toContain("permission to view network topologies");
+      expect(wrapper.get('.topology-fields > [role="status"]').text()).toBe(
+        "You do not have permission to view network topologies.",
+      );
       expect(wrapper.emitted("saving")?.at(-1)).toEqual([false]);
     } finally {
       wrapper.unmount();

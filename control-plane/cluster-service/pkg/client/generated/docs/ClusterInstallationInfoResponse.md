@@ -4,7 +4,7 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**InstallationStr** | **string** |  | 
+**InstallationStr** | **string** | The installation commands for the requested installationType. For helm, the Helm commands. For installer, a script that generates cluster.yaml with the cluster name, version, UID, bootstrap token, control plane URL, and domain, and runs runai-installer install.  | 
 **RepositoryName** | **string** |  | 
 **ChartRepoURL** | **string** |  | 
 **BootstrapToken** | **string** | Short-lived JWT (2h TTL) for the installer service account. Pass to the Helm hook via --set controlPlane.bootstrapToken&#x3D;&lt;token&gt;.  | 

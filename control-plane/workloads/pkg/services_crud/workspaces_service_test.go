@@ -40,6 +40,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	testing "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/test"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
 	. "github.com/onsi/ginkgo/v2"
@@ -182,13 +183,27 @@ var _ = Describe("workspaces service validations", func() {
 		DeferCleanup(func() { anyWorkloadSubmitters[Workspace] = original })
 		anyWorkloadSubmitters[Workspace] = &fakeAnyWorkloadSubmitter{methods: SubmissionMethods{AnyWorkload: true}, submission: &Submission{}}
 		id := uuid.NewString()
-		workloadsMgrClient.SetMock(&workloadsMgrMock{createResponse: &workloads_mgr_api.WorkloadV2{DesiredPhase: workloads_mgr_api.DESIREDPHASE_RUNNING, Metadata: workloads_mgr_api.WorkloadV2Metadata{Id: id, Name: "manager-normalized-workspace", ProjectId: randoms.ProjectIdStr, ClusterId: randoms.ClusterId}}})
+		originalManager := workloadsMgrClient.Get()
+		DeferCleanup(func() { workloadsMgrClient.SetMock(originalManager) })
+		workloadsMgrClient.SetMock(&workloadsMgrMock{createResponse: &workloads_mgr_api.WorkloadV2{
+			DesiredPhase: workloads_mgr_api.DESIREDPHASE_RUNNING,
+			Metadata: workloads_mgr_api.WorkloadV2Metadata{
+				Id:          id,
+				Name:        "manager-normalized-workspace",
+				ProjectId:   randoms.ProjectIdStr,
+				ClusterId:   randoms.ClusterId,
+				UpdateCount: convutils.Ref(int64(120)),
+			},
+		}})
 		response, err := workspacesService.CreateWorkspace(ctx, *createWorkspaceRequest("manager-workspace", randoms.ProjectIdStr, randoms.ClusterId, "", ""))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(response.Code).To(Equal(http.StatusAccepted))
 		created := response.Body.(workloadsApi.SupersetWorkload)
 		Expect(created.WorkloadId).To(Equal(id))
 		Expect(created.Name).To(Equal("manager-workspace"))
+		snapshot, dbErr := dao_crud.DbGetWorkloadV2Snapshot(ctx, randoms.TenantId, Workspace, id, nil)
+		Expect(dbErr).To(BeNil())
+		Expect(snapshot.UpdateCount).To(Equal(int64(120)))
 		rows, _, apiErr := dao.DbGetWorkloadActions(ctx, uuid.MustParse(id), 0, 0, "desc", "accepted_at", nil, "")
 		Expect(apiErr).To(BeNil())
 		Expect(rows).To(HaveLen(1))

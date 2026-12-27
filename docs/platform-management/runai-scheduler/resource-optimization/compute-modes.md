@@ -76,11 +76,11 @@ GPU compute modes require the following on every GPU node in the cluster. GPU no
 
 ## Setting the GPU Compute Mode
 
-The compute mode is set per workload with the `nvidia.com/container.<container-name>.gpu-compute.mode` annotation, whether you submit through the UI, the CLI, the API, or directly in YAML. Set this in addition to the [GPU memory fraction](memory-fractions.md) or [dynamic GPU memory fraction](dynamic-memory-fractions.md) request - the compute mode has no effect without a memory fraction already requested on the same container. After the workload is submitted, the compute mode is visible in the workload's [YAML tab](../../../workloads-in-nvidia-run-ai/workloads.md#yaml). For a full step-by-step walkthrough of each interface, refer to [Launching Workloads with GPU Compute Modes](quick-starts/compute-modes-quickstart.md).
+The compute mode is set per workload. For native workloads, set it when you submit through the UI, the CLI, or the API. For workloads submitted directly in YAML, set it with the `nvidia.com/container.<container-name>.gpu-compute.mode` annotation. Set this in addition to the [GPU memory fraction](memory-fractions.md) or [dynamic GPU memory fraction](dynamic-memory-fractions.md) request - the compute mode has no effect without a memory fraction already requested on the same container. After the workload is submitted, the compute mode is visible in the workload's [YAML tab](../../../workloads-in-nvidia-run-ai/workloads.md#yaml). For a full step-by-step walkthrough of each interface, refer to [Launching Workloads with GPU Compute Modes](quick-starts/compute-modes-quickstart.md).
 
 ### Annotation Reference
 
-Substitute `<container-name>` with the name of the container receiving the GPU memory fraction. A GPU fraction is always allocated to a single container, and NVIDIA Run:ai currently supports one fractional container per pod. This is the same container named by `gpu-fraction-container-name`, or the first container in the pod when that annotation is omitted. If both are used, the container names must be identical or the request is rejected.
+Use the annotation when you submit a workload directly in YAML, or when you submit a workload [outside of NVIDIA Run:ai](../../../workloads-in-nvidia-run-ai/workload-types/supported-features.md#externally-submitted-kubernetes-workloads). Substitute `<container-name>` with the name of the container receiving the GPU memory fraction. A GPU fraction is always allocated to a single container, and NVIDIA Run:ai currently supports one fractional container per pod. This is the same container named by `gpu-fraction-container-name`, or the first container in the pod when that annotation is omitted. If both are used, the container names must be identical or the request is rejected.
 
 | Value | Behavior |
 |---|---|
@@ -101,7 +101,7 @@ This annotation applies the same way to [supported workload types](../../../work
 
 ### Enforcing a Compute Mode with a Policy
 
-Administrators can also control the compute mode centrally with a [workload policy](../../policies/policies-and-rules.md). A policy can supply a default compute mode for workloads that do not set one, or enforce a specific mode so that users cannot change it. This is available for both [native workloads](../../policies/native-workload-policies.md) and [supported workload types](../../policies/supported-workload-type-policies.md).
+Administrators can also control the compute mode centrally with a [workload policy](../../policies/policies-and-rules.md). A policy can supply a default compute mode for workloads that do not set one, or enforce a specific mode so that users cannot change it. This is available for both [native workloads](../../policies/native-workload-policies.md) and [supported workload types](../../policies/supported-workload-type-policies.md). The policy field is `gpuComputeMode`. For more information, see the [Policy YAML reference](../../policies/policy-yaml-reference.md).
 
 <Note>
 

@@ -14,6 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 )
 
@@ -138,6 +139,22 @@ var _ = Describe("Prometheus types", func() {
 			Expect(remoteWrite[0].BasicAuth.Password.Key).To(Equal("remoteWritePassword-runai"))
 
 			Expect(remoteWrite[1].BasicAuth).To(BeNil())
+		})
+
+		It("should default the ServiceMonitor selector to an empty selector without name allow-listing", func() {
+			prom.SetDefaultsWhereNeeded(internalSpec, nil, nil)
+
+			Expect(prom.Spec.ServiceMonitorSelector).NotTo(BeNil())
+			Expect(prom.Spec.ServiceMonitorSelector.MatchExpressions).To(BeEmpty())
+			Expect(prom.Spec.ServiceMonitorSelector.MatchLabels).To(BeEmpty())
+		})
+
+		It("should keep an explicitly set ServiceMonitor selector", func() {
+			prom.Spec.ServiceMonitorSelector = &metav1.LabelSelector{MatchLabels: map[string]string{"a": "b"}}
+
+			prom.SetDefaultsWhereNeeded(internalSpec, nil, nil)
+
+			Expect(prom.Spec.ServiceMonitorSelector.MatchLabels).To(Equal(map[string]string{"a": "b"}))
 		})
 	})
 	Describe("SetDefaultsWhereNeededMultipleRemoteWrites", func() {

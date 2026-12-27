@@ -16,6 +16,8 @@ export enum AiApplicationSource {
 }
 
 export class AiApplicationPage extends BaseV2Page {
+    aiApplicationSection: string;
+
     // table page elements
     newAIpplicationBtn: string;
 
@@ -67,6 +69,7 @@ export class AiApplicationPage extends BaseV2Page {
         this.mainPageTab = '[aid="menu-icon-ai-applications"]';
         this.subjectItem = `[aid="${MENU_SUBJECT_NAMES.WorkloadsManager}"]`;
         this.subMenuItem = `[aid="${MENU_SUB_ITEMS.AiApplications}"]`;
+        this.aiApplicationSection = '.ai-application-index';
 
         // table page
         this.newAIpplicationBtn = '[aid="primary-cta-btn"]';
@@ -99,8 +102,17 @@ export class AiApplicationPage extends BaseV2Page {
 
     // --- Table page actions ---
 
+    async waitForWorkloadTableLoaded(): Promise<void> {
+        // rowsNumber enables server-side pagination before the table can safely be sorted.
+        await this.page.waitForURL(
+            (url) => url.pathname === '/ai-applications' && url.searchParams.has('rowsNumber'),
+            { timeout: 30000 }
+        );
+        await this.page.locator(this.aiApplicationSection).locator('.q-table__bottom').waitFor({ state: 'visible' });
+    }
+
     async clickNewAiApplicationBtn(): Promise<void> {
-        await this.page.locator(this.newAIpplicationBtn).click();
+        await this.page.locator(this.aiApplicationSection).locator(this.newAIpplicationBtn).click();
     }
 
     async clickRefreshBtn(): Promise<void> {

@@ -13,7 +13,7 @@ Name | Type | Description | Notes
 **ImagePullPolicy** | Pointer to [**NullableImagePullPolicyRules**](ImagePullPolicyRules.md) |  | [optional] 
 **ImagePullSecrets** | Pointer to [**NullableImagePullSecretsRules**](ImagePullSecretsRules.md) |  | [optional] 
 **Labels** | Pointer to [**NullableInstancesRules**](InstancesRules.md) |  | [optional] 
-**LoadAwareRouting** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRoutingRules**](LoadAwareRoutingRules.md) |  | [optional] 
 **ModelStore** | Pointer to [**NullableNimServiceRulesAllOfModelStore**](NimServiceRulesAllOfModelStore.md) |  | [optional] 
 **MultiNode** | Pointer to [**NullableNimServiceMultiNodeRules**](NimServiceMultiNodeRules.md) |  | [optional] 
 **NgcAuthSecret** | Pointer to [**NullableStringRules**](StringRules.md) |  | [optional] 
@@ -362,20 +362,20 @@ HasLabels returns a boolean if a field has been set.
 UnsetLabels ensures that no value is present for Labels, not even an explicit nil
 ### GetLoadAwareRouting
 
-`func (o *NimServiceRules) GetLoadAwareRouting() BooleanRules`
+`func (o *NimServiceRules) GetLoadAwareRouting() LoadAwareRoutingRules`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *NimServiceRules) GetLoadAwareRoutingOk() (*BooleanRules, bool)`
+`func (o *NimServiceRules) GetLoadAwareRoutingOk() (*LoadAwareRoutingRules, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *NimServiceRules) SetLoadAwareRouting(v BooleanRules)`
+`func (o *NimServiceRules) SetLoadAwareRouting(v LoadAwareRoutingRules)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 

@@ -1,0 +1,14 @@
+type: object
+required:
+  - workloadId
+  - entries
+properties:
+  workloadId:
+    type: string
+    format: uuid
+    description: The ID of the workflow.
+  entries:
+    type: array
+    description: All the entries of the workflow. The workflow's entries that aren't sent are deleted.
+    items:
+      $ref: './WorkflowProgressEntry.yaml'

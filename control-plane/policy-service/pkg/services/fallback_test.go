@@ -48,6 +48,56 @@ var _ = Describe("ApplyTest", func() {
 		})
 	})
 
+	Context("inference request timeout", func() {
+		It("inherits the default maximum from the system policy", func() {
+			policy := getInferencePolicyForTest(router, 2, urlPolicyInference+"?scope=project&projectId=2111")
+			rule := policy.Effective.Rules.ServingConfiguration.RequestTimeoutSeconds
+			Expect(*rule.Max).To(Equal(int32(600)))
+			Expect(rule.SourceOfRule.Scope).To(Equal(api.SCOPETYPE_SYSTEM))
+		})
+
+		DescribeTable("overrides the system maximum through an inference policy", func(maximum int32) {
+			body := &api.InferencePolicyOverwriteRequestV2{
+				Meta: api.PolicyCreationFields{Scope: api.SCOPETYPE_TENANT, Name: "request-timeout"},
+				Policy: &api.InferencePolicyDefaultsAndRulesV2{
+					Rules: &api.InferencePolicyRulesV2{
+						ServingConfiguration: &api.ServingConfigurationRules{
+							RequestTimeoutSeconds: &api.IntegerRules{Max: convutils.Ref(maximum)},
+						},
+					},
+				},
+			}
+			overwriteInferencePolicyForTest(router, body, 2)
+
+			policy := getInferencePolicyForTest(router, 2, urlPolicyInference+"?scope=project&projectId=2111")
+			rule := policy.Effective.Rules.ServingConfiguration.RequestTimeoutSeconds
+			Expect(*rule.Max).To(Equal(maximum))
+			Expect(rule.SourceOfRule.Scope).To(Equal(api.SCOPETYPE_TENANT))
+		},
+			Entry("allows a higher maximum", int32(1800)),
+			Entry("allows a lower maximum", int32(300)),
+		)
+
+		It("overrides the system maximum through a fallback policy", func() {
+			body := api.FallbackPolicyOverwriteRequest{
+				Meta: api.PolicyCreationFields{Scope: api.SCOPETYPE_TENANT, Name: "request-timeout"},
+				Policy: &api.FallbackPolicyDefaultsAndRules{
+					Rules: &api.SupersetRules{
+						ServingConfiguration: &api.ServingConfigurationRules{
+							RequestTimeoutSeconds: &api.IntegerRules{Max: convutils.Ref(int32(1800))},
+						},
+					},
+				},
+			}
+			applyPolicyForTest(router, urlPolicyFallback, makePayload(body), 2, http.MethodPut)
+
+			policy := getInferencePolicyForTest(router, 2, urlPolicyInference+"?scope=project&projectId=2111")
+			rule := policy.Effective.Rules.ServingConfiguration.RequestTimeoutSeconds
+			Expect(*rule.Max).To(Equal(int32(1800)))
+			Expect(rule.SourceOfRule.Scope).To(Equal(api.SCOPETYPE_TENANT))
+		})
+	})
+
 	Context("fallback policy created in tenant level", func() {
 		It("if it affecting the entire matrix", func() {
 			tenantId := int32(2)
@@ -82,26 +132,28 @@ var _ = Describe("ApplyTest", func() {
 			}))
 
 			for _, scope := range []string{"tenant", "department&departmentId=211", "project&projectId=2111"} {
+				var expected api.TrainingPolicyDefaultsAndRulesV2
+				Expect(convutils.CopySpecs(&expected, fallbackPolicy.Effective)).To(Succeed())
 
 				trainingPolicy := getTrainingPolicyForTest(router, tenantId, fmt.Sprintf("%s?scope=%s", urlPolicyTraining, scope))
 				Expect(trainingPolicy.Policy.Defaults).To(BeNil())
 				Expect(trainingPolicy.Policy.Rules).To(BeNil())
 				testutils.Expect(trainingPolicy.Effective.Defaults).ToEqual(fallbackPolicy.Effective.Defaults)
-				testutils.Expect(trainingPolicy.Effective.Rules).ToEqual(fallbackPolicy.Effective.Rules)
+				testutils.Expect(trainingPolicy.Effective.Rules).ToEqual(expected.Rules)
 
 				workspacePolicy := getWorkspacePolicyForTest(router, tenantId, fmt.Sprintf("%s?scope=%s", urlPolicyWorkspace, scope))
 				Expect(workspacePolicy.Policy.Defaults).To(BeNil())
 				Expect(workspacePolicy.Policy.Rules).To(BeNil())
 				testutils.Expect(workspacePolicy.Effective.Defaults).ToEqual(fallbackPolicy.Effective.Defaults)
-				testutils.Expect(workspacePolicy.Effective.Rules).ToEqual(fallbackPolicy.Effective.Rules)
+				testutils.Expect(workspacePolicy.Effective.Rules).ToEqual(expected.Rules)
 
 				distributedPolicy := getDistributedPolicyForTest(router, tenantId, fmt.Sprintf("%s?scope=%s", urlPolicyDistributed, scope))
 				Expect(distributedPolicy.Policy.Defaults).To(BeNil())
 				Expect(distributedPolicy.Policy.Rules).To(BeNil())
 				testutils.Expect(*distributedPolicy.Effective.Defaults.Master).ToEqual(fallbackPolicy.Effective.Defaults)
-				testutils.Expect(*distributedPolicy.Effective.Rules.Master).ToEqual(fallbackPolicy.Effective.Rules)
+				testutils.Expect(*distributedPolicy.Effective.Rules.Master).ToEqual(expected.Rules)
 				testutils.Expect(*distributedPolicy.Effective.Defaults.Worker).ToEqual(fallbackPolicy.Effective.Defaults)
-				testutils.Expect(*distributedPolicy.Effective.Rules.Worker).ToEqual(fallbackPolicy.Effective.Rules)
+				testutils.Expect(*distributedPolicy.Effective.Rules.Worker).ToEqual(expected.Rules)
 
 				var inferenceExpected api.InferencePolicyDefaultsAndRulesV2
 				copyErr := convutils.CopySpecs(&inferenceExpected, fallbackPolicy.Effective)
@@ -168,7 +220,9 @@ var _ = Describe("ApplyTest", func() {
 				Expect(trainPolicy.Policy.Defaults).To(BeNil())
 				Expect(trainPolicy.Policy.Rules).To(BeNil())
 				testutils.Expect(trainPolicy.Effective.Defaults).ToEqual(fallbackPolicy[idx].Effective.Defaults)
-				testutils.Expect(trainPolicy.Effective.Rules).ToEqual(fallbackPolicy[idx].Effective.Rules)
+				var expected api.TrainingPolicyRulesV2
+				Expect(convutils.CopySpecs(&expected, fallbackPolicy[idx].Effective.Rules)).To(Succeed())
+				testutils.Expect(trainPolicy.Effective.Rules).ToEqual(expected)
 
 			}
 		})
@@ -216,7 +270,9 @@ var _ = Describe("ApplyTest", func() {
 				Expect(trainingPolicy.Policy.Defaults).To(BeNil())
 				Expect(trainingPolicy.Policy.Rules).To(BeNil())
 				testutils.Expect(trainingPolicy.Effective.Defaults).ToEqual(fallbackPolicyDept.Effective.Defaults)
-				testutils.Expect(trainingPolicy.Effective.Rules).ToEqual(fallbackPolicyDept.Effective.Rules)
+				var expected api.TrainingPolicyRulesV2
+				Expect(convutils.CopySpecs(&expected, fallbackPolicyDept.Effective.Rules)).To(Succeed())
+				testutils.Expect(trainingPolicy.Effective.Rules).ToEqual(expected)
 			}
 
 			// delete the fallback policy
@@ -227,7 +283,9 @@ var _ = Describe("ApplyTest", func() {
 				trainingPolicy := getTrainingPolicyForTest(router, tenantId, fmt.Sprintf("%s?scope=%s", urlPolicyTraining, scope))
 				Expect(trainingPolicy.Policy.Defaults).To(BeNil())
 				Expect(trainingPolicy.Policy.Rules).To(BeNil())
-				testutils.Expect(trainingPolicy.Effective).ToEqual(dao.SystemPolicy.Policy)
+				expectedSystemPolicy := &api.TrainingPolicyDefaultsAndRulesV2{}
+				dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+				testutils.Expect(trainingPolicy.Effective).ToEqual(expectedSystemPolicy)
 			}
 		})
 	})
@@ -687,7 +745,9 @@ var _ = Describe("ApplyTest", func() {
 			Expect(*workspacePolicy.Effective.Defaults.Master.Image).To(Equal("fallback"))
 			Expect(*workspacePolicy.Effective.Defaults.Worker.Image).To(Equal("distributed/worker"))
 			Expect(*workspacePolicy.Effective.Rules.Master.Args.SourceOfRule).To(Equal(sourceDistributed))
-			testutils.Expect(workspacePolicy.Effective.Rules.Worker).ToEqual(dao.SystemPolicy.Policy.Rules)
+			var expectedSystemRules api.DistributedPolicyRulesV2Worker
+			Expect(convutils.CopySpecs(&expectedSystemRules, dao.SystemPolicy.Policy.Rules)).To(Succeed())
+			testutils.Expect(workspacePolicy.Effective.Rules.Worker).ToEqual(expectedSystemRules)
 		})
 
 		It("fallback only rules, distributed: master defaults/worker rules", func() {

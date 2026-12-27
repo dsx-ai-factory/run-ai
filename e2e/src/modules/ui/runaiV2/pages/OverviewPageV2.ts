@@ -7,7 +7,7 @@ import { BaseV2Page } from './BaseV2Page';
 import { Locator, Page } from 'playwright';
 import { MENU_SUB_ITEMS, MENU_SUBJECT_NAMES } from '../../utils/sidenavUtils';
 import { QTable } from '../components/QTable';
-import { logger, settings } from '../../../helpers';
+import { logger, settings, waitUtils } from '../../../helpers';
 import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 
@@ -85,6 +85,8 @@ export class OverviewPageV2 extends BaseV2Page {
     workloadsByStatusNameDiv: string;
 
     orgUnitRankingWidget: string;
+
+    orgUnitRankingTable: string;
 
     orgUnitRankingSelect: string;
 
@@ -216,6 +218,7 @@ export class OverviewPageV2 extends BaseV2Page {
 
         // Projects/Departments table widget
         this.orgUnitRankingWidget = '[aid="org-unit-ranking-widget"]';
+        this.orgUnitRankingTable = '[aid="ranking-table"]';
         this.orgUnitRankingSelect = '[aid="ranking-entity-select"]';
         this.orgRankingMetricSelect = '[aid="ranking-metric-select"]';
         this.highestAvgGpuAllocationOption = AvgGpuMetricSelectLabels.HIGHEST_AVG_GPU_ALLOC;
@@ -672,7 +675,26 @@ export class OverviewPageV2 extends BaseV2Page {
     }
 
     async getProjectsDepartmentsTableData(): Promise<Array<Record<string, string>>> {
-        return await this.projDepmtTable.getTableData();
+        const table = this.page.locator(this.orgUnitRankingTable);
+        const nextPage = table.getByRole('button', { name: 'Next page', exact: true });
+        const pageRange = table.getByText(/^\d+–\d+ of \d+$/);
+        const rows = await this.projDepmtTable.getTableData();
+        if (!(await pageRange.isVisible())) {
+            return rows;
+        }
+
+        while ((await nextPage.isVisible()) && (await nextPage.isEnabled())) {
+            const range = await pageRange.innerText();
+            await nextPage.click();
+            await waitUtils.waitForCondition(
+                async () => (await pageRange.innerText()) !== range,
+                'Wait for ranking table next page',
+                true,
+                30
+            );
+            rows.push(...(await this.projDepmtTable.readTableData()));
+        }
+        return rows;
     }
 
     async getIdleWorkloadsTableData(): Promise<Array<Record<string, string>>> {

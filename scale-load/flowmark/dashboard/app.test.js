@@ -1,0 +1,91 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const SCRIPT = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+const PUBLISHED = 'https://dsx-ai-factory.github.io/run-ai/flowmark';
+const FIXTURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'manifest.json'), 'utf8')).runs;
+
+function element() {
+  return {
+    textContent: '', innerHTML: '', value: '', dataset: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {},
+    querySelectorAll: () => [],
+  };
+}
+
+async function open(search) {
+  const requests = [];
+  const elements = {};
+  const context = {
+    URLSearchParams,
+    location: { search, hash: '', pathname: '/flowmark/' },
+    history: { replaceState() {} },
+    document: {
+      getElementById: (id) => (elements[id] ||= element()),
+      querySelectorAll: () => [],
+    },
+    fetch: async (url) => {
+      requests.push(url);
+      const file = path.join(__dirname, 'fixtures', path.basename(url));
+      return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(file, 'utf8')) };
+    },
+  };
+  vm.runInNewContext(SCRIPT, context);
+  await new Promise((resolve) => setImmediate(resolve));
+  return { requests, notice: (elements.notice || element()).textContent };
+}
+
+function dataQuery(value) {
+  return `?data=${encodeURIComponent(value)}`;
+}
+
+const supported = [
+  ['', '.'],
+  ['?data=', '.'],
+  ['?cluster=kwok', '.'],
+  [dataQuery('fixtures'), 'fixtures'],
+  [dataQuery('fixtures/'), 'fixtures'],
+  [dataQuery(PUBLISHED), PUBLISHED],
+  [dataQuery(`${PUBLISHED}/`), PUBLISHED],
+];
+
+for (const [search, base] of supported) {
+  test(`reads the results from ${base} for ${JSON.stringify(search)}`, async () => {
+    const page = await open(search);
+    assert.deepEqual(page.requests, [`${base}/manifest.json`, ...FIXTURES.map((file) => `${base}/${file}`)]);
+    assert.equal(page.notice, '');
+  });
+}
+
+const unsupported = [
+  'my-results',
+  'Fixtures',
+  './fixtures',
+  'fixtures/2026',
+  '.',
+  '/',
+  'https://example.com/flowmark',
+  '//example.com/flowmark',
+  'http://localhost:8000/fixtures',
+  `${PUBLISHED}/archive`,
+  `${PUBLISHED}.example.com`,
+];
+
+for (const value of unsupported) {
+  test(`sends no request for ?data=${value}`, async () => {
+    const page = await open(dataQuery(value));
+    assert.deepEqual(page.requests, []);
+    assert.equal(page.notice, `Could not load the results: ?data= must be one of: fixtures, ${PUBLISHED}`);
+  });
+}

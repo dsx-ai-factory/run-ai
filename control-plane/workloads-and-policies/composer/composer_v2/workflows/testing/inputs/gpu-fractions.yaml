@@ -1,0 +1,25 @@
+groups:
+- name: portion
+  tasks:
+  - name: portion
+    image: busybox:1.37
+    command: nvidia-smi
+    computeRef: half-gpu
+- name: memory
+  tasks:
+  - name: memory
+    image: busybox:1.37
+    command: nvidia-smi
+    computeRef: gpu-memory
+compute:
+- name: half-gpu
+  gpuDevicesRequest: 1
+  gpuRequestType: portion
+  gpuMemoryPortionRequest: 0.5
+  gpuMemoryPortionLimit: 0.8
+  gpuComputeMode: sm-sharing
+- name: gpu-memory
+  gpuDevicesRequest: 1
+  gpuRequestType: memory
+  gpuMemoryRequest: 4Gi
+  gpuMemoryLimit: 8Gi

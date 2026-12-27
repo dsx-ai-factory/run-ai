@@ -17,5 +17,6 @@ import { RequestFile } from './models';
 */
 export enum NodepoolResourcesResetAction {
     CpuQuotasToDefault = <any> 'CPU_QUOTAS_TO_DEFAULT',
-    LimitsToDefault = <any> 'LIMITS_TO_DEFAULT'
+    LimitsToDefault = <any> 'LIMITS_TO_DEFAULT',
+    NegativeWeightsToDefault = <any> 'NEGATIVE_WEIGHTS_TO_DEFAULT'
 }

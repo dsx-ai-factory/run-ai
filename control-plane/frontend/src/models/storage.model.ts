@@ -20,4 +20,7 @@ export const STORAGE_KEYS = {
   OVERVIEW_TOUR_SEEN: "overview-tour-seen",
   PROJECT_TOUR_SEEN: "project-tour-seen",
   DEPARTMENT_TOUR_SEEN: "department-tour-seen",
+  NODE_POOL_TOUR_SEEN: "node-pool-tour-seen",
+  DEPARTMENT_V3_TOUR_SEEN: "department-v3-tour-seen",
+  PROJECT_V3_TOUR_SEEN: "project-v3-tour-seen",
 };

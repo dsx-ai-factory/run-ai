@@ -8,7 +8,7 @@ Name | Type | Description | Notes
 **Workers** | Pointer to **NullableInt32** | Specifies the number of worker nodes to run. If set to 0, only the leader node will run, and no worker pods will be created. In this case, worker spec is not required. | [optional] [default to 0]
 **Replicas** | Pointer to **NullableInt32** | Specifies the number of leader-worker sets to deploy. Each replica represents a group consisting of one leader pod and multiple worker pods.  For example, setting replicas: 3 will create 3 independent groups, each with its own leader and corresponding set of workers.  | [optional] [default to 1]
 **Category** | Pointer to **NullableString** | Specify the workload category assigned to the workload. Categories are used to classify and monitor different types of workloads within the NVIDIA Run:ai platform. | [optional] 
-**LoadAwareRouting** | Pointer to **NullableBool** | Route requests to the serving port through the endpoint picker, which picks a Pod by load. It can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster. | [optional] 
+**LoadAwareRouting** | Pointer to [**NullableLoadAwareRouting**](LoadAwareRouting.md) |  | [optional] 
 **NodePools** | Pointer to **[]string** | A prioritized list of node pools for the scheduler to run the workload on. The scheduler will always try to use the first node pool before moving to the next one if the first is not available. | [optional] 
 **Preemptibility** | Pointer to [**NullablePreemptibility**](Preemptibility.md) |  | [optional] 
 **PriorityClass** | Pointer to **NullableString** | Specifies the priority class for the workload, which determines its scheduling behavior. Valid values are: very-low, low, medium-low, medium, medium-high, high, and very-high. Each workload type has a default priority. To view the default priority for each workload type, use the GET /workload-types endpoint. Once you change the priority from the default value defined for that workload type, the preemptibility field is not automatically updated. Make sure to set the desired preemptibility value. | [optional] 
@@ -176,20 +176,20 @@ HasCategory returns a boolean if a field has been set.
 UnsetCategory ensures that no value is present for Category, not even an explicit nil
 ### GetLoadAwareRouting
 
-`func (o *DistributedInferenceCommonDefaultsV2) GetLoadAwareRouting() bool`
+`func (o *DistributedInferenceCommonDefaultsV2) GetLoadAwareRouting() LoadAwareRouting`
 
 GetLoadAwareRouting returns the LoadAwareRouting field if non-nil, zero value otherwise.
 
 ### GetLoadAwareRoutingOk
 
-`func (o *DistributedInferenceCommonDefaultsV2) GetLoadAwareRoutingOk() (*bool, bool)`
+`func (o *DistributedInferenceCommonDefaultsV2) GetLoadAwareRoutingOk() (*LoadAwareRouting, bool)`
 
 GetLoadAwareRoutingOk returns a tuple with the LoadAwareRouting field if it's non-nil, zero value otherwise
 and a boolean to check if the value has been set.
 
 ### SetLoadAwareRouting
 
-`func (o *DistributedInferenceCommonDefaultsV2) SetLoadAwareRouting(v bool)`
+`func (o *DistributedInferenceCommonDefaultsV2) SetLoadAwareRouting(v LoadAwareRouting)`
 
 SetLoadAwareRouting sets LoadAwareRouting field to given value.
 

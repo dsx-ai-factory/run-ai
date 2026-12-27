@@ -16,7 +16,7 @@ test: typecheck ## Run lightweight tests (type-check only for e2e).
 .PHONY: test
 
 lint: ## Run linter and type-check.
-	${DOCKER_NODEJS_COMMAND} /bin/sh -c 'npm i --save-dev && mkdir -p reports && ./node_modules/.bin/eslint . --ignore-path .eslintignore --quiet --format json --output-file reports/linter-result.json --ext .ts && npm run typecheck'
+	${DOCKER_NODEJS_COMMAND} /bin/sh -c 'npm i --save-dev && mkdir -p reports && npm run lint -- --format json --output-file reports/linter-result.json && npm run typecheck'
 .PHONY: lint
 
 validate: ## Run validate (no-op for e2e).

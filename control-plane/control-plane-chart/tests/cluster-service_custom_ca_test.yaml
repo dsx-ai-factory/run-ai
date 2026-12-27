@@ -1,0 +1,27 @@
+suite: cluster-service custom CA install flag
+templates:
+  - templates/cluster-service/configmap.yaml
+
+tests:
+  - it: exposes custom CA as disabled by default
+    set:
+      fullnameOverride: runai-backend
+      clusterService:
+        enabled: true
+        name: cluster-service
+    asserts:
+      - matchRegex:
+          path: data.CLUSTER_INSTALLATION_CUSTOM_CA_ENABLED
+          pattern: "^false$"
+
+  - it: exposes custom CA as enabled when global.customCA.enabled is true
+    set:
+      fullnameOverride: runai-backend
+      global.customCA.enabled: true
+      clusterService:
+        enabled: true
+        name: cluster-service
+    asserts:
+      - matchRegex:
+          path: data.CLUSTER_INSTALLATION_CUSTOM_CA_ENABLED
+          pattern: "^true$"

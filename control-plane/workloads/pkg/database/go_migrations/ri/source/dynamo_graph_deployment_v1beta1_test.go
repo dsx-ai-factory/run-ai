@@ -12,8 +12,10 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	karta "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
+	"github.com/run-ai/karta/pkg/instructions"
 	"github.com/run-ai/karta/pkg/resource"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -40,8 +42,8 @@ var _ = Describe("Dynamo v1beta1 Karta", func() {
         ]`)
 		instances, err := component.GetExtractedInstances(context.Background())
 		Expect(err).NotTo(HaveOccurred())
-		Expect(instances).To(HaveKey("worker"))
-		template := instances["worker"].PodTemplateSpec
+		Expect(instances).To(HaveKey("worker/leader"))
+		template := instances["worker/leader"].PodTemplateSpec
 		Expect(template).NotTo(BeNil())
 		Expect(template.Labels).To(HaveKeyWithValue("app", "chatbot"))
 		Expect(template.Annotations).To(HaveKeyWithValue("example.com/test", "value"))
@@ -60,7 +62,8 @@ var _ = Describe("Dynamo v1beta1 Karta", func() {
 		Expect(template.Spec.InitContainers[0].Resources.Requests.Memory().String()).To(Equal("4Gi"))
 		Expect(template.Spec.InitContainers[1].RestartPolicy).NotTo(BeNil())
 		Expect(*template.Spec.InitContainers[1].RestartPolicy).To(Equal(corev1.ContainerRestartPolicyAlways))
-		Expect(*instances["worker"].Scale.Replicas).To(Equal(int32(6)))
+		Expect(*instances["worker/leader"].Scale.Replicas).To(Equal(int32(2)))
+		Expect(*instances["worker/worker"].Scale.Replicas).To(Equal(int32(4)))
 	})
 
 	It("keeps component identities aligned when a legacy template or main container is absent", func() {
@@ -99,16 +102,150 @@ var _ = Describe("Dynamo v1beta1 Karta", func() {
 		Expect(updated["worker"]).To(Equal(template))
 	})
 
+	It("extracts role templates without counting their component a second time", func() {
+		factory := dynamoV1beta1Factory(`[
+			{"name":"Frontend","podTemplate":{"spec":{"containers":[{"name":"main","image":"frontend:test"}]}}},
+			{"name":"Worker","replicas":2,"multinode":{"nodeCount":4},"roles":[
+				{"name":"leader","podTemplate":{"spec":{"containers":[{"name":"main","image":"leader:test"},{"name":"metrics","image":"metrics:test"}]}}},
+				{"name":"worker","replicas":3,"podTemplate":{"spec":{"containers":[{"name":"main","image":"worker:test"}],"initContainers":[{"name":"download","image":"download:test"}]}}}
+			]},
+			{"name":"Other","multinode":{},"roles":[
+				{"name":"leader","podTemplate":{"spec":{"containers":[{"name":"main","image":"other:test"}]}}},
+				{"name":"worker","podTemplate":{"spec":{"containers":[{"name":"main","image":"other:test"}]}}}
+			]}
+		]`)
+		component, err := factory.GetComponent("component")
+		Expect(err).NotTo(HaveOccurred())
+		instances, err := component.GetExtractedInstances(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(instances).To(HaveLen(5))
+		Expect(instances).To(HaveKey("Frontend"))
+		Expect(instances).NotTo(HaveKey("Worker"))
+		Expect(instances).NotTo(HaveKey("Other"))
+		Expect(*instances["Worker/leader"].Scale.Replicas).To(Equal(int32(2)))
+		Expect(*instances["Worker/worker"].Scale.Replicas).To(Equal(int32(6)))
+		Expect(*instances["Other/leader"].Scale.Replicas).To(Equal(int32(1)))
+		Expect(*instances["Other/worker"].Scale.Replicas).To(Equal(int32(1)))
+		Expect(instances["Worker/leader"].PodTemplateSpec.Spec.Containers).To(HaveLen(2))
+		Expect(instances["Worker/worker"].PodTemplateSpec.Spec.InitContainers).To(HaveLen(1))
+
+		templates, err := component.GetPodTemplateSpec(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		for id, template := range templates {
+			template.Labels = map[string]string{"test-role": id}
+			templates[id] = template
+		}
+		Expect(component.UpdatePodTemplateSpec(context.Background(), templates)).To(Succeed())
+		updated, err := component.GetPodTemplateSpec(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(updated).To(Equal(templates))
+		object, err := factory.GetResource()
+		Expect(err).NotTo(HaveOccurred())
+		data, err := json.Marshal(object)
+		Expect(err).NotTo(HaveOccurred())
+		var result unstructured.Unstructured
+		Expect(json.Unmarshal(data, &result.Object)).To(Succeed())
+		components, _, err := unstructured.NestedSlice(result.Object, "spec", "components")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(components[1].(map[string]any)).NotTo(HaveKey("podTemplate"))
+		Expect(components[2].(map[string]any)).NotTo(HaveKey("podTemplate"))
+	})
+
+	DescribeTable("keeps role replicas aligned with their component",
+		func(replicas, multinode, roleReplicas string, leader, worker int32) {
+			factory := dynamoV1beta1Factory(`[{"name":"Worker",` + replicas + multinode + `"roles":[
+				{"name":"leader","podTemplate":{}},
+				{"name":"worker",` + roleReplicas + `"podTemplate":{}}
+			]}]`)
+			roles, err := factory.GetComponent("component")
+			Expect(err).NotTo(HaveOccurred())
+			scales, err := roles.GetScale(context.Background())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(*scales["Worker/leader"].Replicas).To(Equal(leader))
+			Expect(*scales["Worker/worker"].Replicas).To(Equal(worker))
+		},
+		Entry("defaults before admission", "", `"multinode":{},`, "", int32(1), int32(1)),
+		Entry("node count before admission", `"replicas":2,`, `"multinode":{"nodeCount":4},`, "", int32(2), int32(6)),
+		Entry("explicit role replicas", `"replicas":3,`, `"multinode":{"nodeCount":4},`, `"replicas":3,`, int32(3), int32(9)),
+		Entry("zero component replicas", `"replicas":0,`, `"multinode":{"nodeCount":4},`, `"replicas":3,`, int32(0), int32(0)),
+	)
+
+	It("partitions the shared template cardinality when roles only configure provider overrides", func() {
+		factory := dynamoV1beta1Factory(`[{"name":"Worker","replicas":2,"multinode":{"nodeCount":4},"podTemplate":{},"roles":[{"name":"leader"},{"name":"worker"}]}]`)
+		component, err := factory.GetComponent("component")
+		Expect(err).NotTo(HaveOccurred())
+		instances, err := component.GetExtractedInstances(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(instances).To(HaveLen(2))
+		Expect(*instances["Worker/leader"].Scale.Replicas).To(Equal(int32(2)))
+		Expect(*instances["Worker/worker"].Scale.Replicas).To(Equal(int32(6)))
+	})
+
+	DescribeTable("matches provider pods to their component and role",
+		func(labels map[string]string, want string) {
+			factory := dynamoV1beta1Factory(`[{"name":"Worker","multinode":{},"roles":[{"name":"leader","podTemplate":{}},{"name":"worker","podTemplate":{}}]}]`)
+			roles, err := factory.GetComponent("component")
+			Expect(err).NotTo(HaveOccurred())
+			ids, err := roles.GetInstanceIds(context.Background())
+			Expect(err).NotTo(HaveOccurred())
+			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Labels: labels}}
+			definition := BuildDynamoGraphDeploymentV1beta1()
+			summary, err := instructions.NewStructureSummary(&karta.Karta{Spec: definition.Spec})
+			Expect(err).NotTo(HaveOccurred())
+			componentName, err := instructions.InferPodComponent(context.Background(), resource.NewPodQuerier(pod), summary)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(componentName).To(Equal("component"))
+			id, err := resource.NewPodQuerier(pod).GetMatchingInstanceId(context.Background(), roles.GetPodSelector().ComponentInstanceSelector, ids)
+			if want == "" {
+				Expect(err).To(HaveOccurred())
+			} else {
+				Expect(err).NotTo(HaveOccurred())
+				Expect(id).To(Equal(want))
+			}
+		},
+		Entry("Grove leader", map[string]string{"nvidia.com/dynamo-component": "Worker", "grove.io/podcliquescalinggroup": "graph-0-worker", "grove.io/podclique": "graph-0-worker-0-worker-ldr"}, "Worker/leader"),
+		Entry("Grove worker", map[string]string{"nvidia.com/dynamo-component": "Worker", "grove.io/podcliquescalinggroup": "graph-0-worker", "grove.io/podclique": "graph-0-worker-0-worker-wkr"}, "Worker/worker"),
+		Entry("Grove ranked worker", map[string]string{"nvidia.com/dynamo-component": "Worker", "grove.io/podcliquescalinggroup": "graph-0-worker", "grove.io/podclique": "graph-0-worker-0-worker-wkr-2"}, "Worker/worker"),
+		Entry("LWS leader", map[string]string{"nvidia.com/dynamo-component": "Worker", "leaderworkerset.sigs.k8s.io/worker-index": "0"}, "Worker/leader"),
+		Entry("LWS worker", map[string]string{"nvidia.com/dynamo-component": "Worker", "leaderworkerset.sigs.k8s.io/worker-index": "2"}, "Worker/worker"),
+		Entry("unrelated component", map[string]string{"nvidia.com/dynamo-component": "Other", "grove.io/podcliquescalinggroup": "graph-0-worker", "grove.io/podclique": "graph-0-other-0-other-ldr"}, ""),
+		Entry("missing labels", nil, ""),
+	)
+
+	DescribeTable("keeps single-node component identities with provider names resembling roles",
+		func(componentName, clique string, scalingGroup bool) {
+			factory := dynamoV1beta1Factory(`[{"name":"` + componentName + `","podTemplate":{}}]`)
+			labels := map[string]string{
+				"nvidia.com/dynamo-component": componentName,
+				"grove.io/podclique":          clique,
+			}
+			if scalingGroup {
+				labels["grove.io/podcliquescalinggroup"] = "graph-0-worker"
+			}
+			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Labels: labels}}
+			instance, err := instructions.InferPodComponentInstance(context.Background(), resource.NewPodQuerier(pod), "component", factory)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(instance).NotTo(BeNil())
+			Expect(*instance).To(Equal(componentName))
+		},
+		Entry("single PodClique with a role suffix", "Worker-ldr", "graph-0-worker-ldr", false),
+		Entry("forced scaling group", "Worker", "graph-0-worker-0-worker", true),
+		Entry("forced scaling group with a role suffix", "Worker-ldr", "graph-0-worker-ldr-0-worker-ldr", true),
+	)
+
 	DescribeTable("reads replicas without inventing autoscaling bounds",
 		func(componentJSON string, replicas int32) {
 			component := dynamoV1beta1Component("[" + componentJSON + "]")
 			scales, err := component.GetScale(context.Background())
 			Expect(err).NotTo(HaveOccurred())
-			Expect(scales).To(HaveKey("worker"))
-			Expect(scales["worker"].Replicas).NotTo(BeNil())
-			Expect(*scales["worker"].Replicas).To(Equal(replicas))
-			Expect(scales["worker"].MinReplicas).To(BeNil())
-			Expect(scales["worker"].MaxReplicas).To(BeNil())
+			var total int32
+			for _, scale := range scales {
+				Expect(scale.Replicas).NotTo(BeNil())
+				total += *scale.Replicas
+				Expect(scale.MinReplicas).To(BeNil())
+				Expect(scale.MaxReplicas).To(BeNil())
+			}
+			Expect(total).To(Equal(replicas))
 		},
 		Entry("omitted replicas", `{"name":"worker"}`, int32(1)),
 		Entry("zero replicas", `{"name":"worker","replicas":0}`, int32(0)),

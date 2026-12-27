@@ -1,0 +1,171 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: outputs-to-different-endpoints
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: outputs-to-different-endpoints
+    name: outputs-to-different-endpoints
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: outputs-to-different-endpoints
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: prepare
+          template: task-0-prepare
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - container:
+        args:
+        - --exit-markers-dir
+        - /runai
+        - --
+        - echo
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /mnt/https
+          name: s3-out-0
+        - mountPath: /mnt/https-on-http-port
+          name: s3-out-1
+        - mountPath: /mnt/http
+          name: s3-out-2
+        - mountPath: /mnt/http-on-other-port
+          name: s3-out-3
+        - mountPath: /mnt/ipv6
+          name: s3-out-4
+        - mountPath: /mnt/ipv6-on-other-port
+          name: s3-out-5
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow-group: prepare
+          run.ai/workflow-task: prepare
+      name: task-0-prepare
+      outputs:
+        artifacts:
+        - archive:
+            none: {}
+          name: s3-out-0
+          path: /mnt/https
+          s3:
+            bucket: robotics-data
+            endpoint: storage.example.com
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        - archive:
+            none: {}
+          name: s3-out-1
+          path: /mnt/https-on-http-port
+          s3:
+            bucket: robotics-data
+            endpoint: storage.example.com:80
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        - archive:
+            none: {}
+          name: s3-out-2
+          path: /mnt/http
+          s3:
+            bucket: robotics-data
+            endpoint: minio.s3-test
+            insecure: true
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        - archive:
+            none: {}
+          name: s3-out-3
+          path: /mnt/http-on-other-port
+          s3:
+            bucket: robotics-data
+            endpoint: minio.s3-test:9000
+            insecure: true
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        - archive:
+            none: {}
+          name: s3-out-4
+          path: /mnt/ipv6
+          s3:
+            bucket: robotics-data
+            endpoint: '[::1]'
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        - archive:
+            none: {}
+          name: s3-out-5
+          path: /mnt/ipv6-on-other-port
+          s3:
+            bucket: robotics-data
+            endpoint: '[::1]:9000'
+            key: '{{workflow.namespace}}/{{workflow.name}}/prepare/prepare/0/'
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      volumes:
+      - emptyDir: {}
+        name: s3-out-0
+      - emptyDir: {}
+        name: s3-out-1
+      - emptyDir: {}
+        name: s3-out-2
+      - emptyDir: {}
+        name: s3-out-3
+      - emptyDir: {}
+        name: s3-out-4
+      - emptyDir: {}
+        name: s3-out-5
+      - emptyDir: {}
+        name: runai-wrapper
+  status:
+    finishedAt: null
+    startedAt: null

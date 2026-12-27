@@ -887,7 +887,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					Name:      nodePool3Name,
 					ClusterId: clusterId,
 					Operation: services.CreatedOperation,
-				})
+				}, nil, nil)
 				Expect(err).To(BeNil())
 				Expect(updated.Code).To(Equal(http.StatusOK))
 			})
@@ -953,7 +953,7 @@ var _ = Describe("Org unit tests", Ordered, func() {
 					Name:      nodePool3Name,
 					ClusterId: clusterId,
 					Operation: services.DeletedOperation,
-				})
+				}, nil, nil)
 				Expect(err).To(BeNil())
 				Expect(updated.Code).To(Equal(http.StatusOK))
 			})
@@ -1074,6 +1074,55 @@ var _ = Describe("Org unit tests", Ordered, func() {
 				api.NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT)).To(Succeed())
 			Expect(departmentGpuWeight(depA.Id, nodePoolId2)).To(Equal(models.DefaultOverQuotaWeight))
 			Expect(departmentGpuWeight(depB.Id, nodePoolId2)).To(Equal(float64(5)))
+		})
+
+		It("NodepoolResetResources WEIGHTS_FROM_QUOTA sets every weight from its quota on the target nodepool", func() {
+			type weights struct {
+				Gpu    *float64
+				Cpu    *float64
+				Memory *float64
+			}
+			type quota struct {
+				gpu, cpu, memory *float64
+				units            *string
+			}
+			setResources := func(table, orgUnitId, nodePoolId string, q quota) {
+				_, err := runaidb.DB().Exec(fmt.Sprintf(`UPDATE resources SET gpu_deserved = ?, cpu_deserved = ?, memory_deserved = ?,
+					memory_units = ?, gpu_over_quota_weight = 7, cpu_over_quota_weight = 7, memory_over_quota_weight = 7 FROM %s
+					WHERE %s.org_unit_data_id = resources.org_unit_data_id AND %s.id = ? AND resources.node_pool_id = ?`, table, table, table),
+					q.gpu, q.cpu, q.memory, q.units, orgUnitId, nodePoolId)
+				Expect(err).To(BeNil())
+			}
+			storedWeights := func(table, orgUnitId, nodePoolId string) weights {
+				var w weights
+				Expect(runaidb.DB().Actual().Raw(fmt.Sprintf(`SELECT gpu_over_quota_weight AS gpu, cpu_over_quota_weight AS cpu,
+					memory_over_quota_weight AS memory FROM resources JOIN %s ON %s.org_unit_data_id = resources.org_unit_data_id
+					WHERE %s.id = ? AND resources.node_pool_id = ? AND resources.deleted_at IS NULL`, table, table, table),
+					orgUnitId, nodePoolId).Scan(&w).Error).To(BeNil())
+				return w
+			}
+			defaultNodePool := fmt.Sprint(defaultNodePoolId)
+
+			setResources(models.DepartmentTable, depA.Id, nodePoolId2, quota{gpu: ptr.To(0.0), cpu: ptr.To(-1.0)})
+			setResources(models.DepartmentTable, depB.Id, nodePoolId2, quota{gpu: ptr.To(5.0), cpu: ptr.To(0.0), memory: ptr.To(4.0), units: ptr.To("GB")})
+			setResources(models.DepartmentTable, depB.Id, defaultNodePool, quota{gpu: ptr.To(-1.0), memory: ptr.To(4.0), units: ptr.To("GB")})
+			setResources(models.ProjectTable, projA.Id, nodePoolId2, quota{gpu: ptr.To(0.0), cpu: ptr.To(3.0), memory: ptr.To(1000.0), units: ptr.To("MB")})
+			setResources(models.ProjectTable, projB.Id, nodePoolId2, quota{gpu: ptr.To(-1.0), memory: ptr.To(10.0), units: ptr.To("Mib")})
+			dao.InvalidateAllCache(ctx, TestTenant, clusterId)
+
+			Expect(dao.NodepoolResetResources(ctx, TestTenant, clusterId, nodePoolId2,
+				api.NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA)).To(Succeed())
+
+			Expect(storedWeights(models.DepartmentTable, depA.Id, nodePoolId2)).To(Equal(
+				weights{Gpu: ptr.To(models.MinOverQuotaWeight), Cpu: ptr.To(models.DefaultOverQuotaWeight)}))
+			Expect(storedWeights(models.DepartmentTable, depB.Id, nodePoolId2)).To(Equal(
+				weights{Gpu: ptr.To(5.0), Cpu: ptr.To(models.MinOverQuotaWeight), Memory: ptr.To(4000.0)}))
+			Expect(storedWeights(models.DepartmentTable, depB.Id, defaultNodePool)).To(Equal(
+				weights{Gpu: ptr.To(7.0), Cpu: ptr.To(7.0), Memory: ptr.To(7.0)}))
+			Expect(storedWeights(models.ProjectTable, projA.Id, nodePoolId2)).To(Equal(
+				weights{Gpu: ptr.To(models.MinOverQuotaWeight), Cpu: ptr.To(3.0), Memory: ptr.To(1000.0)}))
+			Expect(storedWeights(models.ProjectTable, projB.Id, nodePoolId2)).To(Equal(
+				weights{Gpu: ptr.To(models.DefaultOverQuotaWeight), Memory: ptr.To(10.486)}))
 		})
 
 		Context("test invalid requests", func() {

@@ -98,7 +98,9 @@ type DepartmentsAPI interface {
 	DeleteDepartmentExecute(r ApiDeleteDepartmentRequest) (*http.Response, error)
 
 	/*
-		DepartmentsResetResources Reset resources of a specific nodepool for all departments in the cluster.
+		DepartmentsResetResources Reset department resources for selected node pools
+
+		Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
 
 		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 		@return ApiDepartmentsResetResourcesRequest
@@ -1120,7 +1122,9 @@ func (r ApiDepartmentsResetResourcesRequest) Execute() (*http.Response, error) {
 }
 
 /*
-DepartmentsResetResources Reset resources of a specific nodepool for all departments in the cluster.
+DepartmentsResetResources Reset department resources for selected node pools
+
+Applies to all departments in the cluster, including the default department. Before using QUOTAS_TO_DEFAULT, reset project quotas in every department on the same node pools. Omit parentId in the project reset request to cover all departments. Resetting projects in only one department can leave other departments with zero quota while their projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero, clears CPU and memory quotas and limits, and preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save the current resource settings first. Changing the scheduling mode back does not restore them.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiDepartmentsResetResourcesRequest
@@ -3095,6 +3099,7 @@ type ApiSumDepartmentNodePoolResourcesRequest struct {
 	ApiService DepartmentsAPI
 	nodepoolId *string
 	filterBy   *[]string
+	groupBy    *string
 }
 
 // The unique id identifying the Node Pool.
@@ -3106,6 +3111,12 @@ func (r ApiSumDepartmentNodePoolResourcesRequest) NodepoolId(nodepoolId string) 
 // Filter results by a parameter. Use the format field-name operator value. Operators are &#x3D;&#x3D; Equals, !&#x3D; Not equals, &lt;&#x3D; Less than or equal, &gt;&#x3D; Greater than or equal, &#x3D;@ contains, !@ Does not contains, &#x3D;^ Starts with and &#x3D;$ Ends with. Dates are in ISO 8601 timestamp format and available for operators &#x3D;&#x3D;, !&#x3D;, &lt;&#x3D; and &gt;&#x3D;.
 func (r ApiSumDepartmentNodePoolResourcesRequest) FilterBy(filterBy []string) ApiSumDepartmentNodePoolResourcesRequest {
 	r.filterBy = &filterBy
+	return r
+}
+
+// Also return the sums for each rank, in &#x60;ranks&#x60;.
+func (r ApiSumDepartmentNodePoolResourcesRequest) GroupBy(groupBy string) ApiSumDepartmentNodePoolResourcesRequest {
+	r.groupBy = &groupBy
 	return r
 }
 
@@ -3157,6 +3168,9 @@ func (a *DepartmentsAPIService) SumDepartmentNodePoolResourcesExecute(r ApiSumDe
 	parameterAddToHeaderOrQuery(localVarQueryParams, "nodepoolId", r.nodepoolId, "form", "")
 	if r.filterBy != nil {
 		parameterAddToHeaderOrQuery(localVarQueryParams, "filterBy", r.filterBy, "form", "csv")
+	}
+	if r.groupBy != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "groupBy", r.groupBy, "form", "")
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}

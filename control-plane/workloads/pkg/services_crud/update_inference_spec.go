@@ -17,12 +17,14 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
+	orgUnitApi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/composer_v1/runai_workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/workloadutils"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	clients "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/backend"
+	orgUnit "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/clients/org_unit"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models_crud"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_utils"
@@ -141,14 +143,6 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 		return api.Response(int(checkErr.Code), checkErr), nil
 	}
 
-	err := services_utils.CheckKnativeAvailable(ctx, clusterId, services_utils.KnativeFeatures{
-		ScaleToZero: isScaleToZeroWorkload(request.Spec.Autoscaling),
-		NodeType:    isNodeTypeConfigured(request.Spec.NodeType), //nolint:staticcheck // NodeType is deprecated but still supported for backward compatibility
-	})
-	if err != nil {
-		return api.Response(int(err.Code), err), nil
-	}
-
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Updating inference spec for workload id <%s>", workloadId)
 
 	// For native path (workload from DB)
@@ -165,6 +159,10 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 			apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 			apiErr = redactSensitiveValuesFromResponse(apiErr, sensitiveRequestValues)
 			return api.Response(int(apiErr.Code), apiErr), nil
+		}
+
+		if err := checkInferenceKnativeFeatures(ctx, clusterId, nativeWorkload.Spec); err != nil {
+			return api.Response(int(err.Code), err), nil
 		}
 
 		// validate policy
@@ -227,9 +225,36 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 		apiErr := NewSubmissionErrorWithDetails(copyErr.Code, copyErr.Message, copyErr.Details)
 		return api.Response(int(apiErr.Code), apiErr), nil
 	}
+	if err := checkInferenceKnativeFeatures(ctx, clusterId, mergedWorkload.Spec); err != nil {
+		return api.Response(int(err.Code), err), nil
+	}
+	var defaultsProject *orgUnitApi.Project
+	if pools := request.Spec.NodePools; pools != nil && len(*pools) == 0 {
+		project, err := orgUnit.Get().GetProjectById(ctx, mergedWorkload.ProjectId)
+		if err != nil {
+			return api.Response(int(err.Code), workloadsApi.NewSubmissionErrorV2(err.Code, err.Message)), nil
+		}
+		defaultsProject = project
+		mergedWorkload.Spec.NodePools = getDefaultNodepools(project)
+	}
 	if _, policyErr := validatePolicy(ctx, mergedWorkload); policyErr != nil {
 		policyErr = redactSensitiveValuesFromResponse(policyErr, sensitiveRequestValues)
 		return api.Response(int(policyErr.Code), policyErr), nil
+	}
+	var warnings []workloadsApi.SubmissionWarning
+	if request.Spec.GpuType != nil || request.Spec.Accelerator != nil || request.Spec.NodePools != nil {
+		var selectionErr *workloadsApi.SubmissionErrorV2
+		getProject := func() *orgUnitApi.Project {
+			if defaultsProject != nil {
+				return defaultsProject
+			}
+			project, _ := orgUnit.Get().GetProjectById(ctx, mergedWorkload.ProjectId)
+			return project
+		}
+		warnings, selectionErr = resolveWorkloadAccelerators(ctx, getProject, mergedWorkload.ClusterId, mergedWorkload.Spec, nil)
+		if selectionErr != nil {
+			return api.Response(int(selectionErr.Code), selectionErr), nil
+		}
 	}
 	// Mutates mergedWorkload.Spec, so it must run before the submitter recomposes.
 	if scErr := workloadutils.ValidateAndHandelServingConfigurationFields(ctx, mergedWorkload.Spec, mergedWorkload.ClusterId); scErr != nil {
@@ -275,7 +300,9 @@ func UpdateInferenceSpec(ctx context.Context, workloadId string, tenantSettingsC
 	// the workload update already succeeded in workloads-manager, so a snapshot failure must
 	// not turn a successful update into an error response - log it and preserve the success.
 	snapshot.Spec = mergedWorkload.Spec
+	snapshot.UpdateCount = updatedWorkload.Metadata.GetUpdateCount()
 	response := workloadFromV2Snapshot(snapshot, workloadsApi.WorkloadDesiredPhase(updatedWorkload.DesiredPhase))
+	response.Warnings = warnings
 
 	if updatedBy := runaictx.GetString(ctx, runaictx.CfSubjectID); updatedBy != nil {
 		snapshot.UpdatedBy = *updatedBy

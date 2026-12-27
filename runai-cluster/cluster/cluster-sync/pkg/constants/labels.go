@@ -33,4 +33,9 @@ const (
 	// Pod task roles for distributed workloads
 	PodTaskLeader = "leader"
 	PodTaskWorker = "worker"
+
+	// The labels of the templates of a Run:ai workflow's tasks, and Argo's label of a Workflow's pods
+	WorkflowGroupLabelKey = "run.ai/workflow-group"
+	WorkflowTaskLabelKey  = "run.ai/workflow-task"
+	ArgoWorkflowLabelKey  = "workflows.argoproj.io/workflow"
 )

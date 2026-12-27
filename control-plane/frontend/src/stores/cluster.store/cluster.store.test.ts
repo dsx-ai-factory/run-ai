@@ -8,6 +8,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { useClusterStore } from "./cluster.store";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import type { DisplayedCluster } from "@/swagger-models/cluster-service-client";
+import { ClusterInstallationTypeEnum } from "@/swagger-models/cluster-service-client";
+import { getSavedInstallationType, saveInstallationType } from "@/utils/cluster-install.util";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
@@ -90,11 +92,13 @@ describe("ClusterStore", () => {
       const store = useClusterStore();
 
       store.clusters = [{ uuid: "cluster-to-delete", name: "test", tenantId: 1 }];
+      saveInstallationType("cluster-to-delete", ClusterInstallationTypeEnum.Helm);
       expect(store.clusters).toHaveLength(1);
 
       await store.deleteCluster("cluster-to-delete");
 
       expect(store.clusters).toHaveLength(0);
+      expect(getSavedInstallationType("cluster-to-delete")).toBeUndefined();
     });
   });
 

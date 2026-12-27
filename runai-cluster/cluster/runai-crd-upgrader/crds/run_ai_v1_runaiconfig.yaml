@@ -467,6 +467,11 @@ spec:
                     description: Image is the configuration of the accessrule-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -598,6 +603,11 @@ spec:
                     description: Image is the configuration of the admission controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -712,6 +722,11 @@ spec:
                     description: Image is the configuration of the advice-restart-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -880,6 +895,11 @@ spec:
                   image:
                     description: Image is the configuration of the agent image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1168,6 +1188,11 @@ spec:
                     description: GitSyncImage specifies the image used by the git-sync
                       injected container.
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1195,6 +1220,11 @@ spec:
                     description: Image is the configuration of the anyworkload-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1323,6 +1353,11 @@ spec:
                     description: RunaiOauth2ProxyImage specifies the image of oauth2-proxy,
                       which is used to authenticate users for external URL workloads.
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1359,6 +1394,11 @@ spec:
                       image of the username loader side container that is used by
                       oauth2-proxy.
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1390,6 +1430,11 @@ spec:
                     description: S3FileSystemImage specifies the image used by the
                       S3 filesystem injected container.
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1447,6 +1492,11 @@ spec:
                     description: Image is the configuration of the application-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1632,6 +1682,11 @@ spec:
                   image:
                     description: Image is the configuration of the binder image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -1663,6 +1718,11 @@ spec:
                         description: Image specifies the configuration of the resource-reservation
                           image
                         properties:
+                          digest:
+                            description: Digest pins the image by content digest,
+                              in the form sha256:<64 hex characters>.
+                            pattern: ^sha256:[a-f0-9]{64}$
+                            type: string
                           env:
                             description: |-
                               DEPRECATED: Use Registry instead
@@ -1951,6 +2011,11 @@ spec:
                   image:
                     description: Image is the configuration of the cluster-api image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -2285,6 +2350,11 @@ spec:
                   image:
                     description: Image specifies the redis image to use
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -2550,6 +2620,11 @@ spec:
                   image:
                     description: Image is the configuration of the cluster-sync image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -2911,6 +2986,11 @@ spec:
                   image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -3157,6 +3237,11 @@ spec:
                     description: Image is the configuration of the external-workload-integrator
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5142,6 +5227,11 @@ spec:
                   image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5263,6 +5353,11 @@ spec:
                   image:
                     description: Image is the configuration of the init-ca image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5444,6 +5539,11 @@ spec:
                     description: Image is the configuration of the metrics-exporter
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5695,6 +5795,11 @@ spec:
                   image:
                     description: Image specifies the mps server image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5747,6 +5852,11 @@ spec:
                     description: Image is the configuration of the node scale adjuster
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5834,6 +5944,11 @@ spec:
                     description: ScalingPodImage is the image to use for the scaling
                       pod
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -5882,6 +5997,11 @@ spec:
                     description: Image is the configuration of the nodepool-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -7101,6 +7221,10 @@ spec:
                       image:
                         description: Image is the configuration of the service image
                         properties:
+                          digest:
+                            description: Digest pins the image to an immutable manifest,
+                              for example sha256:<hex>.
+                            type: string
                           name:
                             description: Name is the name of the image
                             type: string
@@ -7274,6 +7398,11 @@ spec:
                     description: Image is the configuration of the project controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -7536,6 +7665,11 @@ spec:
                     description: Image is the configuration of the pod-group-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -7774,6 +7908,11 @@ spec:
                   image:
                     description: Image is the configuration of the pod-grouper image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -8066,6 +8205,11 @@ spec:
                     description: Image is the configuration of the project controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -21734,6 +21878,11 @@ spec:
                     description: Image is the configuration of the queue-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22042,6 +22191,11 @@ spec:
                     description: Image is the configuration of the researcher-service
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22374,6 +22528,11 @@ spec:
                   image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22400,6 +22559,11 @@ spec:
                   init-container-image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22522,6 +22686,11 @@ spec:
                   sidecar-image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22565,6 +22734,11 @@ spec:
                   image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22591,6 +22765,11 @@ spec:
                   reservation-pod-image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22690,6 +22869,11 @@ spec:
                   image:
                     description: ImageSpec is a struct describing a container image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -22840,6 +23024,15 @@ spec:
                         description: DefaultStalenessGracePeriod specifies the default
                           staleness grace period for jobs
                         type: string
+                      extraArgs:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          ExtraArgs sets arbitrary KAI scheduler flags that have no typed field above.
+                          Keys are the KAI scheduler flag names without the leading "--" and values are strings,
+                          e.g. update-pod-eviction-condition: "true".
+                          A typed field wins over the same flag set here.
+                        type: object
                       fullHierarchyFairness:
                         description: FullHierarchyFairness specifies whether fairness
                           is enforced across projects and departments levels
@@ -22875,6 +23068,11 @@ spec:
                   image:
                     description: Image specifies the image configuration for the runai-scheduler
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -23148,6 +23346,11 @@ spec:
                   image:
                     description: Image is the configuration of the runtime-rules image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -23406,6 +23609,11 @@ spec:
                     description: Image is the configuration of the shared-objects-controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -23688,6 +23896,11 @@ spec:
                     description: Image is the configuration of the project controller
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead
@@ -23909,6 +24122,44 @@ spec:
                         type: object
                     type: object
                 type: object
+              workflow-wrapper:
+                description: |-
+                  WorkflowWrapper selects the image used to install the Run:ai task wrapper in workflow pods.
+                  The wrapper launches the task's application command. This setting does not enable pod injection.
+                properties:
+                  image:
+                    description: Image is the container image containing the Run:ai
+                      workflow task wrapper.
+                    properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
+                      env:
+                        description: |-
+                          DEPRECATED: Use Registry instead
+                          Env is the repository suffix for the image
+                        type: string
+                      name:
+                        description: Name is the name of the image
+                        type: string
+                      pullPolicy:
+                        description: PullPolicy is the pull policy of the image
+                        type: string
+                      registry:
+                        description: Registry is the registry of the image
+                        type: string
+                      repository:
+                        description: |-
+                          DEPRECATED: Use Registry instead
+                          Repository is the repository prefix for the image
+                        type: string
+                      tag:
+                        description: Tag is the tag of the image
+                        type: string
+                    type: object
+                type: object
               workload-exporter:
                 description: WorkloadExporter specifies configuration for the workload-exporter
                 properties:
@@ -23925,6 +24176,11 @@ spec:
                     description: Image is the configuration of the workload-exporter
                       image
                     properties:
+                      digest:
+                        description: Digest pins the image by content digest, in the
+                          form sha256:<64 hex characters>.
+                        pattern: ^sha256:[a-f0-9]{64}$
+                        type: string
                       env:
                         description: |-
                           DEPRECATED: Use Registry instead

@@ -36,6 +36,7 @@
 </template>
 
 <script lang="ts">
+import { useComputeSummary } from "@/components/workload-creation/compute-summary/compute-summary-key";
 import { defineComponent, type PropType } from "vue";
 
 // components
@@ -128,6 +129,9 @@ export default defineComponent({
       isGreedy: false,
     };
   },
+  setup() {
+    return { hasComputeSummary: useComputeSummary() };
+  },
   mounted() {
     if (this.triggerValidationOnStartUp) {
       this.isGreedy = true;
@@ -198,6 +202,7 @@ export default defineComponent({
       };
     },
     shouldShowQuotaWarning(): boolean {
+      if (this.hasComputeSummary) return false;
       if (!this.features.supportPriorityClass) return false;
 
       if (this.features.supportPreemptibility) {

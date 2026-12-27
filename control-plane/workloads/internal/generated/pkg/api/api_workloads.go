@@ -359,6 +359,32 @@ func (c *WorkloadsAPIController) Routes() Routes {
 			),
 			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
 		},
+		"InternalGetManifestSnapshot": Route{
+			strings.ToUpper("Get"),
+			"/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}",
+			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
+			BuildHandlerChain(
+				func(next http.HandlerFunc) http.HandlerFunc {
+					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
+					return c.InternalGetManifestSnapshot
+					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
+				},
+			),
+			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
+		},
+		"InternalSaveManifestSnapshot": Route{
+			strings.ToUpper("Put"),
+			"/internal/workloads/{workloadId}/manifest-snapshots/{updateCount}",
+			////////////////////////////// RUNAI START (11.4) ///////////////////////////////
+			BuildHandlerChain(
+				func(next http.HandlerFunc) http.HandlerFunc {
+					////////////////////////////// RUNAI END (11.4) ///////////////////////////////
+					return c.InternalSaveManifestSnapshot
+					////////////////////////////// RUNAI START (11.5) ///////////////////////////////
+				},
+			),
+			////////////////////////////// RUNAI END (11.5) ///////////////////////////////
+		},
 		"CountWorkloads": Route{
 			strings.ToUpper("Get"),
 			"/api/v1/workloads/count",
@@ -448,8 +474,8 @@ func (c *WorkloadsAPIController) Routes() Routes {
 						next,
 						"workloads",
 						"read",
-						false,
-						"",
+						true,
+						"workloadId",
 					)
 				},
 				func(next http.HandlerFunc) http.HandlerFunc {
@@ -1663,6 +1689,132 @@ func (c *WorkloadsAPIController) InternalPatchWorkloadPhase(w http.ResponseWrite
 		return
 	}
 	result, err := c.service.InternalPatchWorkloadPhase(r.Context(), workloadIdParam, workloadPatchFieldsParam)
+	// If an error occurred, encode the error with the status code
+	if err != nil {
+		c.errorHandler(w, r, err, &result, nil)
+		return
+	}
+	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
+
+	////////////////////////////// RUNAI END ///////////////////////////////
+
+	// If no error, encode the body and the result code
+	EncodeJSONResponse(result.Body, &result.Code, w)
+
+}
+
+// InternalGetManifestSnapshot - Get the archived YAML configuration for a workload and queue count.
+func (c *WorkloadsAPIController) InternalGetManifestSnapshot(w http.ResponseWriter, r *http.Request) {
+	workloadIdParam := chi.URLParam(r, "workloadId")
+	if workloadIdParam == "" {
+		c.errorHandler(w, r, &RequiredError{"workloadId"}, nil, nil)
+		return
+	}
+	updateCountParam, err := parseNumericParameter[int64](
+		chi.URLParam(r, "updateCount"),
+		WithRequire[int64](parseInt64),
+		WithMinimum[int64](1),
+	)
+	if err != nil {
+		c.errorHandler(w, r, &ParsingError{Param: "updateCount", Err: err}, nil, nil)
+		return
+	}
+	result, err := c.service.InternalGetManifestSnapshot(r.Context(), workloadIdParam, updateCountParam)
+	// If an error occurred, encode the error with the status code
+	if err != nil {
+		c.errorHandler(w, r, err, &result, nil)
+		return
+	}
+	////////////////////////////// RUNAI START (9.3) ///////////////////////////////
+
+	if result.Code == 200 {
+		// generated from status code: 200
+		acceptHeader := r.Header.Get("Accept")
+		acceptTypes := strings.Split(acceptHeader, ",")
+
+		var contentTypeHandler func(interface{}, *int, http.ResponseWriter) error
+
+		for _, acceptType := range acceptTypes {
+			// Trim spaces and handle quality values (e.g., "text/html;q=0.9")
+			acceptType = strings.TrimSpace(strings.Split(acceptType, ";")[0])
+
+			switch acceptType {
+			case "*/*":
+				// fallback to default server defined value
+				contentTypeHandler = nil
+			case "application/json", "application/*":
+				contentTypeHandler = EncodeJSONResponse
+			}
+
+			if contentTypeHandler != nil {
+				break
+			}
+		}
+
+		// If no acceptable content type was found, default to server defined default
+		if contentTypeHandler == nil {
+		}
+
+		// If no default content type was found, default to application/json
+		if contentTypeHandler == nil {
+			contentTypeHandler = EncodeJSONResponse
+		}
+		contentTypeHandler(result.Body, &result.Code, w)
+
+		return
+	}
+
+	////////////////////////////// RUNAI END ///////////////////////////////
+
+	// If no error, encode the body and the result code
+	EncodeJSONResponse(result.Body, &result.Code, w)
+
+}
+
+// InternalSaveManifestSnapshot - Save the outgoing YAML configuration before its queue row is replaced.
+func (c *WorkloadsAPIController) InternalSaveManifestSnapshot(w http.ResponseWriter, r *http.Request) {
+	workloadIdParam := chi.URLParam(r, "workloadId")
+	if workloadIdParam == "" {
+		c.errorHandler(w, r, &RequiredError{"workloadId"}, nil, nil)
+		return
+	}
+	updateCountParam, err := parseNumericParameter[int64](
+		chi.URLParam(r, "updateCount"),
+		WithRequire[int64](parseInt64),
+		WithMinimum[int64](1),
+	)
+	if err != nil {
+		c.errorHandler(w, r, &ParsingError{Param: "updateCount", Err: err}, nil, nil)
+		return
+	}
+	var manifestSnapshotRequestParam ManifestSnapshotRequest
+	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////
+	// payloadBody is a per-request local slice, never a shared controller field,
+	// so concurrent requests on the singleton controller cannot race on it.
+	payloadBody, readError := io.ReadAll(r.Body)
+	if readError != nil {
+		// Handle the error
+		http.Error(w, "Failed to read request body", http.StatusServiceUnavailable)
+		return
+	}
+	jsonReader := bytes.NewReader(payloadBody)
+	d := json.NewDecoder(jsonReader)
+	//d := json.NewDecoder(r.Body)
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+	d.DisallowUnknownFields()
+	if err := d.Decode(&manifestSnapshotRequestParam); err != nil {
+		c.errorHandler(w, r, &ParsingError{Err: err}, nil, payloadBody)
+		return
+	}
+	if err := AssertManifestSnapshotRequestRequired(manifestSnapshotRequestParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	if err := AssertManifestSnapshotRequestConstraints(manifestSnapshotRequestParam); err != nil {
+		c.errorHandler(w, r, err, nil, nil)
+		return
+	}
+	result, err := c.service.InternalSaveManifestSnapshot(r.Context(), workloadIdParam, updateCountParam, manifestSnapshotRequestParam)
 	// If an error occurred, encode the error with the status code
 	if err != nil {
 		c.errorHandler(w, r, err, &result, nil)

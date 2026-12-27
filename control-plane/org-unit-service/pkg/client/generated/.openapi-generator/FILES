@@ -112,6 +112,7 @@ docs/NodePoolAssignedResourcesV1.md
 docs/NodePoolAssignedResourcesV1Response.md
 docs/NodePoolAssignedResourcesV1ResponseNodePool.md
 docs/NodePoolResourcesPatchRequest.md
+docs/NodePoolResourcesRankSum.md
 docs/NodeType.md
 docs/NodeTypeCreateRequest.md
 docs/NodeTypeUpdateRequest.md
@@ -329,6 +330,7 @@ model_node_pool_assigned_resources_v1.go
 model_node_pool_assigned_resources_v1_response.go
 model_node_pool_assigned_resources_v1_response_node_pool.go
 model_node_pool_resources_patch_request.go
+model_node_pool_resources_rank_sum.go
 model_node_type.go
 model_node_type_create_request.go
 model_node_type_update_request.go

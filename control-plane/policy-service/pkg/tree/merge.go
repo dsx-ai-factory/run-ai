@@ -85,6 +85,10 @@ func mergeRules(fieldPrefix string, toMap dbmodels.JsonBMap, fromMap dbmodels.Js
 		//
 		sourceOfRulesFromGivenPolicy := convutils.MapMe(rulesFromGivenPolicy)[policyCompliance.PolicySourceOfRule]
 		if sourceOfRulesFromGivenPolicy != nil {
+			// An inherited system default must not replace an explicit fallback rule.
+			if isRuleFromSystem(rulesFromGivenPolicy) && !isRuleFromSystem(toMap[field]) {
+				continue
+			}
 			fromParent := rulesFromParent[fullFieldName]
 			if !fromParent {
 				toMap[field] = rulesFromGivenPolicy

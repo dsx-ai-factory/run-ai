@@ -20,13 +20,19 @@ Config:
                 path: /
                 pathType: Prefix
     services:
-    - spec:
+    - authorization:
+        authorizationType: authorizedUsers
+        authorizedUsers:
+        - user-a@example.com
+        - user-b@example.com
+        forceJsonResponse: true
+      spec:
         name: dinfw-test-lws-sp-0
         ports:
         - name: serving-port
           port: 80
           protocol: TCP
-          targetPort: 4180
+          targetPort: 8081
         selector:
           leaderworkerset.sigs.k8s.io/name: test-lws-1234
           leaderworkerset.sigs.k8s.io/worker-index: "0"
@@ -217,75 +223,10 @@ LeaderWorkerSet:
             - mountPath: /home/runai-home
               name: user-data
             workingDir: /home/leader-folder
-          - args:
-            - --provider=keycloak-oidc
-            - --upstream=http://localhost:8081
-            - --redirect-url=https://my-distributed-inference.example.com/oauth2/callback
-            - --oidc-issuer-url=https://mock-q7z3k.example.com/auth/realms/runai
-            - --scope=openid
-            - --http-address=0.0.0.0:4180
-            - --proxy-prefix=/oauth2
-            - --skip-provider-button=true
-            - --whitelist-domain=my-distributed-inference.example.com
-            - --cookie-domain=my-distributed-inference.example.com
-            - --cookie-httponly=true
-            - --cookie-secure=true
-            - --code-challenge-method=S256
-            - --cookie-refresh=10m
-            - --cookie-samesite=lax
-            - --skip-jwt-bearer-tokens=true
-            - --extra-jwt-issuers=https://mock-q7z3k.example.com/auth/realms/runai=runai
-            - --custom-templates-dir=/usr/share/oauth2-proxy
-            - --pass-authorization-header=false
-            - --cookie-name=dinfw-test-lws-sp-0
-            - --session-store-type=redis
-            - --redis-connection-url=redis://redis.runai-backend.svc.cluster.local
-            - --force-json-errors=true
-            - --authenticated-emails-file=/etc/runai/auth/users/c2VydmluZy1wb3J0
-            env:
-            - name: OAUTH2_PROXY_COOKIE_PATH
-            envFrom:
-            - secretRef:
-                name: runai-auth-secret
-            image: test.registry/oauth2-proxy:latest
-            imagePullPolicy: IfNotPresent
-            name: runai-oauth2-proxy-0
-            ports:
-            - containerPort: 4180
-            resources: {}
-            securityContext:
-              allowPrivilegeEscalation: false
-              runAsNonRoot: true
-            volumeMounts:
-            - mountPath: /etc/runai/auth/users
-              name: runai-auth
           imagePullSecrets:
           - name: registry-secret
           - name: pc-test-lws-leader-user-credential
           - name: shared-registry
-          initContainers:
-          - command:
-            - sh
-            - -c
-            - echo -e "dXNlci1hQGV4YW1wbGUuY29tCnVzZXItYkBleGFtcGxlLmNvbQ==" | base64
-              -d > /etc/runai/auth/users/c2VydmluZy1wb3J0
-            image: test.registry/username-loader:latest
-            imagePullPolicy: IfNotPresent
-            name: runai-auth-user-loader
-            resources:
-              limits:
-                cpu: 100m
-                memory: 100Mi
-              requests:
-                cpu: 50m
-                memory: 50Mi
-            securityContext:
-              allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUser: 65534
-            volumeMounts:
-            - mountPath: /etc/runai/auth/users
-              name: runai-auth
           nodeSelector:
             run.ai/node-type: my-node-type
           priorityClassName: low
@@ -315,8 +256,6 @@ LeaderWorkerSet:
               claimName: generated-pvc-1
           - emptyDir: {}
             name: user-data
-          - emptyDir: {}
-            name: runai-auth
       restartPolicy: RecreateGroupOnPodRestart
       size: 4
       workerTemplate:

@@ -708,6 +708,12 @@ function applyElementStyling(element: Element, step: TourStep, config: TourConfi
   }
 }
 
+const sideAlignVertical = (align: TourAlignment): string => {
+  if (align === "start") return "top";
+  if (align === "end") return "bottom";
+  return "center";
+};
+
 /**
  * Maps tour side and alignment to Quasar menu anchor
  */
@@ -721,9 +727,9 @@ function mapSideToAnchor(side: TourSide, align: TourAlignment): MenuAnchor {
     case "bottom":
       return `bottom ${alignText}` as MenuAnchor;
     case "left":
-      return "center left" as MenuAnchor;
+      return `${sideAlignVertical(align)} left` as MenuAnchor;
     case "right":
-      return "center right" as MenuAnchor;
+      return `${sideAlignVertical(align)} right` as MenuAnchor;
     default:
       return `bottom ${alignText}` as MenuAnchor;
   }
@@ -742,9 +748,9 @@ function mapSideToSelf(side: TourSide, align: TourAlignment): MenuAnchor {
     case "bottom":
       return `top ${alignText}` as MenuAnchor;
     case "left":
-      return "center right" as MenuAnchor;
+      return `${sideAlignVertical(align)} right` as MenuAnchor;
     case "right":
-      return "center left" as MenuAnchor;
+      return `${sideAlignVertical(align)} left` as MenuAnchor;
     default:
       return `top ${alignText}` as MenuAnchor;
   }
@@ -1336,6 +1342,8 @@ function lockScrolling(config: TourConfig, state: TourState): void {
 
   // Create keydown handler for preventing navigation keys
   const keydownHandler = (e: Event) => {
+    // A focused control uses these keys itself, e.g. Space activates the popup's Next button.
+    if (e.target instanceof Element && e.target.closest(INTERACTIVE_CONTROL_SELECTOR)) return;
     if (
       ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", " "].includes(
         (e as KeyboardEvent).key,
@@ -1362,6 +1370,9 @@ function lockScrolling(config: TourConfig, state: TourState): void {
   document.body.style.left = `-${scrollX}px`;
   document.body.style.width = "100%";
 }
+
+const INTERACTIVE_CONTROL_SELECTOR =
+  "button, input, textarea, select, [contenteditable='true'], [role='button'], [role='switch'], [role='checkbox'], [role='radio'], [role='option'], [role='menuitem'], [role='tab'], [role='slider'], [role='combobox']";
 
 /**
  * Unlocks page scrolling and restores original scroll position

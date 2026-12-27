@@ -19,6 +19,7 @@ import (
 	workloadconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/config"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -154,6 +155,7 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		k8sClient = testutil.WithSSASupport(fake.NewClientBuilder().
 			WithScheme(inferenceTestScheme()).
 			WithRESTMapper(inferenceTestMapper(true)).
+			WithInterceptorFuncs(interceptor.Funcs{Create: createWithUID}).
 			Build())
 		plugin = newOwnershipTestPlugin(k8sClient)
 		state = reconcile.New()
@@ -184,7 +186,34 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		Expect(k8sClient.List(ctx, list)).To(Succeed())
 		return list.Items
 	}
-	markReady := func(status metav1.ConditionStatus) {
+	// expectInferenceAuthProxy checks that the auth proxy named name sends allowed
+	// requests to the EPP's Envoy, that the InferenceEndpoint routes through it, and
+	// that the InferenceEndpoint owns it, so its Pod is not scheduled with the workload.
+	// The endpoint label keeps it from being reported as a workload of its own.
+	expectInferenceAuthProxy := func(name string) {
+		obj, err := getInferenceEndpoint()
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+
+		proxy := &appsv1.Deployment{}
+		ExpectWithOffset(1, k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: name}, proxy)).To(Succeed())
+		ExpectWithOffset(1, proxy.Spec.Template.Spec.Containers[0].Args).To(ContainElements(
+			"--upstream=http://"+testInferenceEndpointID+"-epp."+testNamespace+".svc.cluster.local:8081",
+			"--upstream-timeout=300s",
+		))
+		ExpectWithOffset(1, isOwnedBy(proxy, obj)).To(BeTrue(), "the InferenceEndpoint owns the auth proxy Deployment")
+		ExpectWithOffset(1, proxy.Labels).To(HaveKeyWithValue(endpoints.InferenceEndpointLabel, obj.GetName()))
+		proxyService := &corev1.Service{}
+		ExpectWithOffset(1, k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: name}, proxyService)).To(Succeed())
+		ExpectWithOffset(1, isOwnedBy(proxyService, obj)).To(BeTrue(), "the InferenceEndpoint owns the auth proxy Service")
+
+		authProxy, _, err := unstructured.NestedMap(obj.Object, "spec", "routing", "authProxy")
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		ExpectWithOffset(1, authProxy).To(Equal(map[string]any{
+			"serviceRef":  map[string]any{"name": name, "port": int64(AuthProxyServicePort)},
+			"podSelector": map[string]any{"matchLabels": map[string]any{LabelApp: name, LabelWorkloadRunner: runner.Name}},
+		}))
+	}
+	markReadyWithReason := func(status metav1.ConditionStatus, reason, message string) {
 		obj, err := getInferenceEndpoint()
 		Expect(err).NotTo(HaveOccurred())
 		obj.SetGeneration(1)
@@ -192,10 +221,13 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 			"observedGeneration": int64(1),
 			"conditions": []any{map[string]any{
 				"type": "Ready", "status": string(status), "observedGeneration": int64(1),
-				"reason": "RouteAccepted", "message": "routing ready", "lastTransitionTime": "2026-11-02T00:00:00Z",
+				"reason": reason, "message": message, "lastTransitionTime": "2026-11-02T00:00:00Z",
 			}},
 		}
 		Expect(k8sClient.Update(ctx, obj)).To(Succeed())
+	}
+	markReady := func(status metav1.ConditionStatus) {
+		markReadyWithReason(status, "RouteAccepted", "routing ready")
 	}
 
 	It("creates an InferenceEndpoint with the derived spec instead of the HTTPRoute", func() {
@@ -218,10 +250,106 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		Expect(again.GetResourceVersion()).To(Equal(rv))
 	})
 
-	It("does not support service auth with inference routing", func() {
+	It("puts the auth proxy in front of the EPP's Envoy for a protected endpoint", func() {
 		runner = runnerFromEndpoints(inferenceEndpointConfig(true, 8000, inferenceTestBlock()))
+		runner.Generation = 2
 		_, errs := plugin.WebhookValidate(ctx, nil, runner)
-		Expect(errs.ToAggregate()).To(MatchError(ContainSubstring("does not support services[0].auth")))
+		Expect(errs).To(BeEmpty())
+		Expect(reconcileRunner()).To(Succeed())
+
+		expectInferenceAuthProxy("llama-chat-leader-auth-proxy")
+		Expect(httpRoutes()).To(BeEmpty())
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: "llama-chat-leader"}, &corev1.Service{})).To(Succeed())
+
+		// The status pass builds the same desired spec, auth proxy included, so a
+		// Ready endpoint makes the workload Ready and reports its URL.
+		markReady(metav1.ConditionTrue)
+		status := newPluginStatus()
+		Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
+		Expect(findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition).Status).To(Equal(metav1.ConditionTrue))
+		access := findEndpointsCondition(status, ExternalAccessReadyConditionName)
+		Expect(access.Status).To(Equal(metav1.ConditionTrue))
+		Expect(access.Message).To(HaveSuffix(", url: https://" + testInferenceHost + "/"))
+	})
+
+	It("keeps a protected endpoint unchanged on the next reconcile", func() {
+		runner = runnerFromEndpoints(inferenceEndpointConfig(true, 8000, inferenceTestBlock()))
+		runner.Generation = 2
+		Expect(reconcileRunner()).To(Succeed())
+		obj, err := getInferenceEndpoint()
+		Expect(err).NotTo(HaveOccurred())
+		rv := obj.GetResourceVersion()
+
+		// The proxy's ownership check now passes through the InferenceEndpoint on
+		// every reconcile; a failure there would delete the endpoint.
+		state = reconcile.New()
+		Expect(reconcileRunner()).To(Succeed())
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		again, err := getInferenceEndpoint()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(again.GetResourceVersion()).To(Equal(rv))
+		expectInferenceAuthProxy("llama-chat-leader-auth-proxy")
+	})
+
+	It("adds and removes the auth proxy on the InferenceEndpoint when auth changes", func() {
+		authProxy := func() map[string]any {
+			obj, err := getInferenceEndpoint()
+			ExpectWithOffset(1, err).NotTo(HaveOccurred())
+			proxy, _, err := unstructured.NestedMap(obj.Object, "spec", "routing", "authProxy")
+			ExpectWithOffset(1, err).NotTo(HaveOccurred())
+			return proxy
+		}
+		Expect(reconcileRunner()).To(Succeed())
+		Expect(authProxy()).To(BeNil())
+
+		setRunnerEndpoints(runner, inferenceEndpointConfig(true, 8000, inferenceTestBlock()))
+		Expect(reconcileRunner()).To(Succeed())
+		expectInferenceAuthProxy("llama-chat-leader-auth-proxy")
+
+		setRunnerEndpoints(runner, inferenceEndpointConfig(false, 8000, inferenceTestBlock()))
+		Expect(reconcileRunner()).To(Succeed())
+		Expect(authProxy()).To(BeNil(), "the route goes back to the InferencePool")
+	})
+
+	It("does not route a protected endpoint to an auth proxy Service it does not own", func() {
+		runner = runnerFromEndpoints(inferenceEndpointConfig(true, 8000, inferenceTestBlock()))
+		runner.Generation = 2
+		foreignProxy := func() *corev1.Service {
+			return &corev1.Service{ObjectMeta: metav1.ObjectMeta{
+				Namespace: testNamespace, Name: "llama-chat-leader-auth-proxy",
+			}}
+		}
+		// A settled ownership denial is reported as a plugin issue, not returned.
+		expectDenied := func() {
+			ExpectWithOffset(1, state.PluginIssues(plugin)).To(ContainElement(WithTransform(
+				func(i issue.Issue) string { return i.Error() },
+				ContainSubstring("auth proxy service "+testNamespace+"/llama-chat-leader-auth-proxy is not owned by WorkloadRunner"),
+			)))
+		}
+
+		By("refusing to create the InferenceEndpoint while a foreign Service has the proxy name")
+		Expect(k8sClient.Create(ctx, foreignProxy())).To(Succeed())
+		Expect(reconcileRunner()).To(Succeed())
+		expectDenied()
+		_, err := getInferenceEndpoint()
+		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "no InferenceEndpoint routes to the foreign Service")
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(foreignProxy()), &corev1.Service{})).To(Succeed())
+
+		By("deleting the InferenceEndpoint once a foreign Service replaces the proxy")
+		Expect(k8sClient.Delete(ctx, foreignProxy())).To(Succeed())
+		state = reconcile.New()
+		Expect(reconcileRunner()).To(Succeed())
+		Expect(state.PluginIssues(plugin)).To(BeEmpty())
+		expectInferenceAuthProxy("llama-chat-leader-auth-proxy")
+		Expect(k8sClient.Delete(ctx, foreignProxy())).To(Succeed())
+		Expect(k8sClient.Create(ctx, foreignProxy())).To(Succeed())
+		state = reconcile.New()
+		Expect(reconcileRunner()).To(Succeed())
+		expectDenied()
+		_, err = getInferenceEndpoint()
+		Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the InferenceEndpoint no longer routes to the foreign Service")
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(foreignProxy()), &corev1.Service{})).To(Succeed())
+		Expect(httpRoutes()).To(BeEmpty())
 	})
 
 	It("switches between the composed HTTPRoute and the InferenceEndpoint when inference is added or removed", func() {
@@ -366,6 +494,95 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		Expect(findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition).Status).To(Equal(metav1.ConditionFalse))
 	})
 
+	Context("when the EPP is not available", func() {
+		// statusAfter runs Status with the previous plugin status on the runner, as
+		// the runner controller stores it between reconciles.
+		statusAfter := func(previous *dromosv1alpha1.PluginStatus) *dromosv1alpha1.PluginStatus {
+			runner.Status.Plugins = map[string]*dromosv1alpha1.PluginStatus{PluginName: previous}
+			status := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
+			return status
+		}
+
+		It("keeps a starting endpoint initializing", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			status := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
+			Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseInitializing))
+			Expect(findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal("EndpointNotReady"))
+		})
+
+		It("fails the workload once a ready endpoint loses its EPP, and recovers with it", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReady(metav1.ConditionTrue)
+			ready := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, ready, state)).To(Succeed())
+			Expect(ready.Phase).To(Equal(dromosv1alpha1.PluginPhaseReady))
+
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			failed := statusAfter(ready)
+			Expect(failed.Phase).To(Equal(dromosv1alpha1.PluginPhaseFailed))
+			condition := findEndpointsCondition(failed, endpoints.InferenceEndpointReadyCondition)
+			Expect(condition.Reason).To(Equal(RoutingComponentFailedReason))
+			Expect(condition.Message).To(Equal("Load-aware routing component failed: EPP Deployment has 0 available replicas"))
+
+			By("staying failed while the EPP is still not available")
+			Expect(statusAfter(failed).Phase).To(Equal(dromosv1alpha1.PluginPhaseFailed))
+
+			By("recovering when the EPP is available again")
+			markReady(metav1.ConditionTrue)
+			Expect(statusAfter(failed).Phase).To(Equal(dromosv1alpha1.PluginPhaseReady))
+		})
+
+		It("fails the workload when the EPP is lost after another not-ready result", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReady(metav1.ConditionTrue)
+			ready := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, ready, state)).To(Succeed())
+			Expect(findEndpointsCondition(ready, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionTrue))
+
+			markReadyWithReason(metav1.ConditionFalse, "RouteNotAccepted", "parent runai/runai-gateway: NotAllowedByListeners")
+			gatewayNotReady := statusAfter(ready)
+			Expect(findEndpointsCondition(gatewayNotReady, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal(GatewayNotReadyReason))
+			Expect(findEndpointsCondition(gatewayNotReady, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionTrue))
+
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			failed := statusAfter(gatewayNotReady)
+			Expect(failed.Phase).To(Equal(dromosv1alpha1.PluginPhaseFailed))
+			Expect(findEndpointsCondition(failed, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal(RoutingComponentFailedReason))
+		})
+
+		It("keeps the endpoint initializing while the EPP of a changed spec starts", func() {
+			Expect(reconcileRunner()).To(Succeed())
+			markReady(metav1.ConditionTrue)
+			ready := newPluginStatus()
+			Expect(plugin.Status(ctx, runner, k8sClient, ready, state)).To(Succeed())
+
+			setRunnerEndpoints(runner, inferenceEndpointConfig(false, 9000, inferenceTestBlock()))
+			pending := statusAfter(ready)
+			Expect(findEndpointsCondition(pending, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal("Pending"))
+			Expect(findEndpointsCondition(pending, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionFalse))
+
+			Expect(reconcileRunner()).To(Succeed())
+			markReadyWithReason(metav1.ConditionFalse, "EppNotAvailable", "EPP Deployment has 0 available replicas")
+			starting := statusAfter(pending)
+			Expect(starting.Phase).To(Equal(dromosv1alpha1.PluginPhaseInitializing))
+			Expect(findEndpointsCondition(starting, endpoints.InferenceEndpointReadyCondition).Reason).To(Equal("EndpointNotReady"))
+		})
+	})
+
+	It("reports a route the Gateway did not accept as an inactive routing issue", func() {
+		Expect(reconcileRunner()).To(Succeed())
+		markReadyWithReason(metav1.ConditionFalse, "RouteNotAccepted", "parent runai/runai-gateway: NotAllowedByListeners")
+		status := newPluginStatus()
+		Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
+		Expect(status.Phase).To(Equal(dromosv1alpha1.PluginPhaseInitializing))
+		condition := findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition)
+		Expect(condition.Reason).To(Equal(GatewayNotReadyReason))
+		Expect(condition.Message).To(Equal("Load-aware routing is not active: the inference gateway is not ready. parent runai/runai-gateway: NotAllowedByListeners"))
+	})
+
 	It("does not trust Ready on an InferenceEndpoint it does not control", func() {
 		Expect(reconcileRunner()).To(Succeed())
 		markReady(metav1.ConditionTrue)
@@ -385,12 +602,16 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		status.SetCondition(metav1.Condition{
 			Type: endpoints.InferenceEndpointReadyCondition, Status: metav1.ConditionTrue, Reason: "Ready",
 		})
+		status.SetCondition(metav1.Condition{
+			Type: InferenceEndpointHasServedCondition, Status: metav1.ConditionTrue, Reason: "Served",
+		})
 		runner.Status.Plugins = map[string]*dromosv1alpha1.PluginStatus{PluginName: status}
 		setRunnerEndpoints(runner, inferenceEndpointConfig(false, 8000, nil))
 		Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
 		condition := findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition)
 		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
 		Expect(condition.Reason).To(Equal("Disabled"))
+		Expect(findEndpointsCondition(status, InferenceEndpointHasServedCondition).Status).To(Equal(metav1.ConditionFalse))
 	})
 
 	It("does not report the condition for endpoints without inference", func() {
@@ -500,7 +721,7 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 
 	authenticatedUsers := &endpoints.AuthConfig{AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers}
 
-	DescribeTable("admits a referenced Service with inference routing only when it is public",
+	DescribeTable("admits a referenced Service with inference routing, public or protected",
 		func(cfg *endpoints.Config, expected string) {
 			setRunnerEndpoints(runner, cfg)
 			_, errs := plugin.WebhookValidate(ctx, nil, runner)
@@ -515,7 +736,7 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		Entry("public referenced Service without inference",
 			nimEndpointConfig(nil, nil), "auth is required when using service reference"),
 		Entry("protected referenced Service with inference",
-			nimEndpointConfig(authenticatedUsers, inferenceTestBlock()), "does not support services[0].auth"),
+			nimEndpointConfig(authenticatedUsers, inferenceTestBlock()), ""),
 	)
 
 	Context("with a referenced NIM Service", func() {
@@ -563,6 +784,17 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 			Expect(plugin.Status(ctx, runner, k8sClient, status, state)).To(Succeed())
 			Expect(findEndpointsCondition(status, endpoints.InferenceEndpointReadyCondition).Message).
 				To(Equal("waiting for current InferenceEndpoint generation"))
+		})
+
+		It("puts the auth proxy in front of the EPP's Envoy for a protected NIMService", func() {
+			setRunnerEndpoints(runner, nimEndpointConfig(
+				&endpoints.AuthConfig{AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers}, inferenceTestBlock(),
+			))
+			Expect(reconcileRunner()).To(Succeed())
+			Expect(state.PluginIssues(plugin)).To(BeEmpty())
+
+			expectInferenceAuthProxy(testNIMServiceName + "-auth-proxy")
+			Expect(httpRoutes()).To(BeEmpty())
 		})
 
 		It("selects only the leader Pods of a multi-node NIMService", func() {

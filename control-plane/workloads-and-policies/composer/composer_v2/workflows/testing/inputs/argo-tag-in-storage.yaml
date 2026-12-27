@@ -1,0 +1,10 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storage:
+      hostPath:
+      - name: data
+        path: /data
+        mountPath: "/mnt/{{workflow.name}}"

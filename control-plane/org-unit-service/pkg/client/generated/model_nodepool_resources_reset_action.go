@@ -26,6 +26,7 @@ const (
 	NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT       NodepoolResourcesResetAction = "CPU_QUOTAS_TO_DEFAULT"
 	NODEPOOLRESOURCESRESETACTION_LIMITS_TO_DEFAULT           NodepoolResourcesResetAction = "LIMITS_TO_DEFAULT"
 	NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT NodepoolResourcesResetAction = "NEGATIVE_WEIGHTS_TO_DEFAULT"
+	NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA          NodepoolResourcesResetAction = "WEIGHTS_FROM_QUOTA"
 )
 
 // All allowed values of NodepoolResourcesResetAction enum
@@ -33,6 +34,7 @@ var AllowedNodepoolResourcesResetActionEnumValues = []NodepoolResourcesResetActi
 	"CPU_QUOTAS_TO_DEFAULT",
 	"LIMITS_TO_DEFAULT",
 	"NEGATIVE_WEIGHTS_TO_DEFAULT",
+	"WEIGHTS_FROM_QUOTA",
 }
 
 func (v *NodepoolResourcesResetAction) UnmarshalJSON(src []byte) error {

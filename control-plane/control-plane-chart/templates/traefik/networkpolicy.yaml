@@ -1,0 +1,17 @@
+{{- $networkPolicyEnabled := (.Values.global.networkPolicy).enabled -}}
+{{- if and .Values.traefik.enabled (or (not (kindIs "bool" $networkPolicyEnabled)) $networkPolicyEnabled) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "common.fullname" . }}-traefik
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.traefik.name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.traefik.service.port | default 8080 }}
+{{- end }}

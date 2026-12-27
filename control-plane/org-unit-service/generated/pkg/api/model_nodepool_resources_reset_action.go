@@ -32,6 +32,7 @@ const (
 	NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT       NodepoolResourcesResetAction = "CPU_QUOTAS_TO_DEFAULT"
 	NODEPOOLRESOURCESRESETACTION_LIMITS_TO_DEFAULT           NodepoolResourcesResetAction = "LIMITS_TO_DEFAULT"
 	NODEPOOLRESOURCESRESETACTION_NEGATIVE_WEIGHTS_TO_DEFAULT NodepoolResourcesResetAction = "NEGATIVE_WEIGHTS_TO_DEFAULT"
+	NODEPOOLRESOURCESRESETACTION_WEIGHTS_FROM_QUOTA          NodepoolResourcesResetAction = "WEIGHTS_FROM_QUOTA"
 )
 
 // AllowedNodepoolResourcesResetActionEnumValues is all the allowed values of NodepoolResourcesResetAction enum
@@ -39,6 +40,7 @@ var AllowedNodepoolResourcesResetActionEnumValues = []NodepoolResourcesResetActi
 	"CPU_QUOTAS_TO_DEFAULT",
 	"LIMITS_TO_DEFAULT",
 	"NEGATIVE_WEIGHTS_TO_DEFAULT",
+	"WEIGHTS_FROM_QUOTA",
 }
 
 // validNodepoolResourcesResetActionEnumValue provides a map of NodepoolResourcesResetActions for fast verification of use input
@@ -46,6 +48,7 @@ var validNodepoolResourcesResetActionEnumValues = map[NodepoolResourcesResetActi
 	"CPU_QUOTAS_TO_DEFAULT":       {},
 	"LIMITS_TO_DEFAULT":           {},
 	"NEGATIVE_WEIGHTS_TO_DEFAULT": {},
+	"WEIGHTS_FROM_QUOTA":          {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

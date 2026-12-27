@@ -1,1 +1,4 @@
-Notification Channels are the medium through which notifications are sent.
+Notification channels are the medium through which notifications are sent. NVIDIA Run:ai supports email, Slack, and system notifications displayed in the user interface.
+For further information see, [Notifications](/run-ai/self-hosted/documentation/settings/general-settings/notifications).
+
+Use the Notification Channels endpoints to list the supported channels, and to create, retrieve, update, patch, delete, and validate a notification channel.

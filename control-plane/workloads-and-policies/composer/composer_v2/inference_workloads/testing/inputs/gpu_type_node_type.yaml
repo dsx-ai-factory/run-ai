@@ -1,0 +1,8 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+nodeType: research
+gpuType: H100
+compute:
+  gpuDevicesRequest: 1

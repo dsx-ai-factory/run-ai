@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/versions"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
@@ -69,7 +68,8 @@ var clusterVersionCache = otter.Must(&otter.Options[string, string]{
 // that the default checker uses. Cluster versions are cached in memory to
 // avoid hitting the database on every capability check.
 type localClusterCapabilityChecker struct {
-	clusterUuid string
+	clusterUuid          string
+	clusterVersionGetter ClusterVersionGetter
 }
 
 func (c *localClusterCapabilityChecker) ValidateClusterCapability(ctx context.Context, capabilityToCheck int) (bool, error) {
@@ -113,7 +113,7 @@ func (c *localClusterCapabilityChecker) getClusterVersionCached(ctx context.Cont
 		return version, nil
 	}
 
-	version, err := dao.GetClusterVersion(ctx, tenantId, clusterID)
+	version, err := c.clusterVersionGetter.GetClusterVersion(ctx, tenantId, clusterID)
 	if err != nil {
 		return "", err
 	}
@@ -125,8 +125,8 @@ func (c *localClusterCapabilityChecker) getClusterVersionCached(ctx context.Cont
 	return version, nil
 }
 
-// LocalClusterCapabilityCheckerFactory returns a checker that reads the cluster
-// version from the local database instead of making an HTTP call.
-func LocalClusterCapabilityCheckerFactory(clusterUuid string) ClusterCapabilityChecker {
-	return &localClusterCapabilityChecker{clusterUuid: clusterUuid}
+func NewLocalClusterCapabilityCheckerFactory(clusterVersionGetter ClusterVersionGetter) ClusterCapabilityCheckerFactory {
+	return func(clusterUuid string) ClusterCapabilityChecker {
+		return &localClusterCapabilityChecker{clusterUuid: clusterUuid, clusterVersionGetter: clusterVersionGetter}
+	}
 }

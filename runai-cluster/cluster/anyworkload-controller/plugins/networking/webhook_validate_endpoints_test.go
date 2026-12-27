@@ -329,7 +329,7 @@ var _ = Describe("WebhookValidate (annotation path)", func() {
 			Expect(errs.ToAggregate().Error()).To(ContainSubstring("supported values"))
 		})
 
-		It("rejects auth without externalAccess", func() {
+		It("accepts auth without externalAccess", func() {
 			svc := minimalEndpointService("jupyter", 8888)
 			svc.Auth = &endpoints.AuthConfig{
 				AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
@@ -338,8 +338,47 @@ var _ = Describe("WebhookValidate (annotation path)", func() {
 				Endpoints: []endpoints.Endpoint{{Services: []endpoints.Service{svc}}},
 			})
 			_, errs := plugin.WebhookValidate(ctx, nil, runner)
+			Expect(errs).To(BeEmpty())
+		})
+
+		DescribeTable("still rejects an invalid endpoint that has auth and no externalAccess",
+			func(mutate func(*endpoints.Endpoint), expected string) {
+				svc := minimalEndpointService("jupyter", 8888)
+				svc.Auth = &endpoints.AuthConfig{
+					AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
+				}
+				endpoint := endpoints.Endpoint{Services: []endpoints.Service{svc}}
+				mutate(&endpoint)
+				runner := runnerWithEndpoints(&endpoints.Config{Endpoints: []endpoints.Endpoint{endpoint}})
+				_, errs := plugin.WebhookValidate(ctx, nil, runner)
+				Expect(errs).NotTo(BeEmpty())
+				Expect(errs.ToAggregate().Error()).To(ContainSubstring(expected))
+			},
+			Entry("missing authorizationType", func(e *endpoints.Endpoint) {
+				e.Services[0].Auth.AuthorizationType = ""
+			}, "authorizationType is required when auth is enabled"),
+			Entry("authorizedUsers type without users", func(e *endpoints.Endpoint) {
+				e.Services[0].Auth.AuthorizationType = endpoints.AuthorizationTypeAuthorizedUsers
+			}, "authorizedUsers is required when authorizationType is authorizedUsers"),
+			Entry("created Service without a selector", func(e *endpoints.Endpoint) {
+				e.Services[0].Create.Spec.Selector = nil
+			}, "spec.selector is required"),
+		)
+
+		It("rejects an internal-only endpoint whose generated auth-proxy name collides with another endpoint's Service", func() {
+			authSvc := minimalEndpointService("api", 8888)
+			authSvc.Auth = &endpoints.AuthConfig{
+				AuthorizationType: endpoints.AuthorizationTypeAuthenticatedUsers,
+			}
+			runner := runnerWithEndpoints(&endpoints.Config{
+				Endpoints: []endpoints.Endpoint{
+					{Services: []endpoints.Service{authSvc}},
+					{Services: []endpoints.Service{minimalEndpointService("api-auth-proxy", 9000)}},
+				},
+			})
+			_, errs := plugin.WebhookValidate(ctx, nil, runner)
 			Expect(errs).NotTo(BeEmpty())
-			Expect(errs.ToAggregate().Error()).To(ContainSubstring("externalAccess is required when service auth is enabled"))
+			Expect(errs.ToAggregate().Error()).To(ContainSubstring("service names must be unique"))
 		})
 
 		It("rejects an ingress backend that doesn't match the endpoint's service", func() {

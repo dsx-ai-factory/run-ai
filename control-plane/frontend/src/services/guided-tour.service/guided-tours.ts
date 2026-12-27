@@ -7,9 +7,14 @@ import type { TourStep } from "@/components/common/guided-tour-popup/guided-tour
 import { useGuidedTourStore } from "@/stores/guided-tour.store";
 import { guidedTourService } from "./guided-tour.service";
 
-// Re-export project and department tours
-export { getProjectGuidedTourSteps, type ProjectTourOptions } from "./tours";
-export { getDepartmentGuidedTourSteps, type DepartmentTourOptions } from "./tours";
+export { getNodePoolGuidedTourSteps, type INodePoolTourOptions } from "./tours";
+export { getProjectV3GuidedTourSteps, PROJECT_V3_TOUR_SELECTORS, type IProjectV3TourOptions } from "./tours";
+export {
+  getDepartmentV3GuidedTourSteps,
+  DEPARTMENT_V3_TOUR_SELECTORS,
+  EDepartmentTourVariant,
+  type IDepartmentV3TourOptions,
+} from "./tours";
 
 // Example of how to configure scroll locking for a guided tour
 // You can disable scroll locking for specific tours if needed:
@@ -281,7 +286,7 @@ export const OVERVIEW_GUIDED_TOUR_STEPS: TourStep[] = [
       description:
         "Let's explore the dashboard and help you get the most of it. <br/> <br/> Filter to monitor and investigate by node pool. ",
       side: "right",
-      align: "end",
+      align: "center",
       offset: [20, 20],
       showProgress: true,
     },

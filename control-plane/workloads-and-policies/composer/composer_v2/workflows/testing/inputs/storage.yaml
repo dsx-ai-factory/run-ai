@@ -1,0 +1,75 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: ./prepare.sh
+    storageRef:
+    - name: data
+      type: s3
+      output:
+        mountPath: /mnt/out
+- name: hil
+  dependsOn: [prepare]
+  tasks:
+  - name: train
+    image: nvcr.io/nvidia/pytorch:25.01-py3
+    command: python
+    args: train.py
+    storageRef:
+    - name: data
+      type: s3
+      inputs:
+      - group: prepare
+        mountPath: /mnt/in/prepare
+      output:
+        mountPath: /mnt/out
+    - name: logs
+      type: s3
+      output:
+        mountPath: /mnt/logs/
+  - name: monitor
+    image: busybox:1.37
+    command: echo
+    args: monitor
+- name: evaluate
+  dependsOn: [hil]
+  tasks:
+  - image: nvcr.io/nvidia/pytorch:25.01-py3
+    command: python
+    args: evaluate.py
+    storageRef:
+    - name: data
+      type: s3
+      inputs:
+      - group: hil
+        task: train
+        mountPath: /mnt/in/train
+      - group: prepare
+        task: prepare
+        mountPath: /mnt/in/prepare
+    - name: logs
+      type: s3
+      inputs:
+      - group: hil
+        task: train
+        mountPath: /mnt/logs-in/train
+    - name: results
+      type: s3
+      output:
+        mountPath: /mnt/results
+storage:
+  s3:
+  - name: data
+    bucket: robotics-data
+    accessKeySecret: robotics-s3
+  - name: logs
+    bucket: logs
+    url: http://minio.storage:9000
+    accessKeySecret: minio-creds
+    secretKeyOfAccessKeyId: user
+    secretKeyOfSecretKey: password
+  - name: results
+    bucket: public-results
+    url: https://storage.example.com
+  - name: old
+    exclude: true
