@@ -1797,6 +1797,35 @@ fields:
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
           - WorkflowTaskSpec
+  hostUsers:
+    name: security.hostUsers
+    variants:
+      - spec: security/HostUsers.yaml
+        defaults: security/HostUsers.yaml
+        rules: ../policy_rules/BooleanRules.yaml
+        targets:
+          - SupersetSpec
+          - SupersetDefaults
+          - SupersetRules
+          - TrainingSpec
+          - TrainingTemplateSpec
+          - TrainingDefaults
+          - TrainingRules
+          - WorkspaceDefaults
+          - WorkspaceSpec
+          - WorkspaceTemplateSpec
+          - WorkspaceRules
+          - DistributedSpec
+          - DistributedTemplateSpec
+          - MasterSpec
+          - MasterTemplateSpec
+          - ReplicaDefaults
+          - ReplicaRules
+          - DinfLeaderWorkerSpec
+          - DinfLeaderWorkerTemplateSpec
+          - DinfLeaderWorkerDefaults
+          - DinfLeaderWorkerRules
+          - WorkflowTaskSpec
   allowPrivilegeEscalation:
     name: security.allowPrivilegeEscalation
     variants:

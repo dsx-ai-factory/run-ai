@@ -32,6 +32,7 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processSecurityFields(
 		runner := &composer.StepRunner{}
 		runner.Batch(
 			dinfComposer.fc.CopyBoolean(src.HostIpc.Get(), &podSpec.HostIPC, composer.BoolToBool, nil),
+			dinfComposer.fc.CopyBoolean(src.HostUsers.Get(), &podSpec.HostUsers, composer.BoolToBool, nil),
 			dinfComposer.fc.CopyBoolean(src.HostNetwork.Get(), &podSpec.HostNetwork, composer.BoolToBool, nil),
 			dinfComposer.fc.ComposeDnsPolicy(src.HostNetwork.Get(), &podSpec.DNSPolicy, composer.StringToString, nil),
 			dinfComposer.fc.CopyBoolean(src.Privileged.Get(), &container.SecurityContext.Privileged, composer.BoolToBool, nil),

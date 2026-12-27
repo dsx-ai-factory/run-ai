@@ -76,6 +76,7 @@ DistributedTarget:
               dnsPolicy: ClusterFirstWithHostNet
               hostIPC: true
               hostNetwork: true
+              hostUsers: false
               priorityClassName: build
               schedulerName: runai-scheduler
               securityContext:

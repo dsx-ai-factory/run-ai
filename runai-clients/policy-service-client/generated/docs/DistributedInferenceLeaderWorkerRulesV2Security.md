@@ -7,6 +7,7 @@ Name | Type | Description | Notes
 **Capabilities** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **HostIpc** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **HostNetwork** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**HostUsers** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Privileged** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **ReadOnlyRootFilesystem** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **RunAsGid** | Pointer to [**NullableIntegerRulesOptional**](IntegerRulesOptional.md) |  | [optional] 
@@ -140,6 +141,41 @@ HasHostNetwork returns a boolean if a field has been set.
 `func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetHostNetwork()`
 
 UnsetHostNetwork ensures that no value is present for HostNetwork, not even an explicit nil
+### GetHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetHostUsers() BooleanRules`
+
+GetHostUsers returns the HostUsers field if non-nil, zero value otherwise.
+
+### GetHostUsersOk
+
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetHostUsersOk() (*BooleanRules, bool)`
+
+GetHostUsersOk returns a tuple with the HostUsers field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetHostUsers(v BooleanRules)`
+
+SetHostUsers sets HostUsers field to given value.
+
+### HasHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) HasHostUsers() bool`
+
+HasHostUsers returns a boolean if a field has been set.
+
+### SetHostUsersNil
+
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetHostUsersNil(b bool)`
+
+ SetHostUsersNil sets the value for HostUsers to be an explicit nil
+
+### UnsetHostUsers
+`func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetHostUsers()`
+
+UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
 ### GetPrivileged
 
 `func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetPrivileged() BooleanRules`

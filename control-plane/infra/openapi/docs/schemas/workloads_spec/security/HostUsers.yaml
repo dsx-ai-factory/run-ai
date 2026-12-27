@@ -1,0 +1,4 @@
+description: Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+type: boolean
+example: false
+nullable: true

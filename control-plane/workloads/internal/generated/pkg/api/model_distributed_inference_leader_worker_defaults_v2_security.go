@@ -34,6 +34,12 @@ type DistributedInferenceLeaderWorkerDefaultsV2Security struct {
 	HostIpc *bool `json:"hostIpc,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//HostUsers *bool `json:"hostUsers,omitempty"`
+	HostUsers *bool `json:"hostUsers,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Whether to enable host networking. Default to false.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//HostNetwork *bool `json:"hostNetwork,omitempty"`
@@ -94,6 +100,11 @@ func AssertDistributedInferenceLeaderWorkerDefaultsV2SecurityRequired(obj Distri
 
 // AssertDistributedInferenceLeaderWorkerDefaultsV2SecurityConstraints checks if the values respects the defined constraints
 func AssertDistributedInferenceLeaderWorkerDefaultsV2SecurityConstraints(obj DistributedInferenceLeaderWorkerDefaultsV2Security) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

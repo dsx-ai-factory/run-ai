@@ -5034,6 +5034,127 @@
         }
       }
     },
+    "/api/v1/workflows/batch": {
+      "post": {
+        "summary": "Workflow batch operations.",
+        "description": "Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.",
+        "operationId": "batch_workflows",
+        "x-service": "workloads",
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workflows",
+          "action": "update"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Cancellation requests accepted with a result for each workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{workloadId}/runState": {
+      "patch": {
+        "summary": "Set the run state of a workflow.",
+        "description": "Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.",
+        "operationId": "set_workflow_run_state",
+        "x-service": "workloads",
+        "x-test-coverage": [
+          "control-plane/workloads/pkg/services_crud/workflows_service_test.go"
+        ],
+        "x-authorize": {
+          "resource-type": "workflows",
+          "action": "update",
+          "resource-id": "workloadId"
+        },
+        "tags": [
+          "Workflows"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkloadId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowRunStateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/202Accepted"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workflows/{workloadId}": {
       "delete": {
         "summary": "Delete a workflow.",
@@ -10425,7 +10546,8 @@
           "update",
           "delete",
           "suspend",
-          "resume"
+          "resume",
+          "cancel"
         ]
       },
       "WorkloadActionAcceptedAt": {
@@ -15284,6 +15406,12 @@
         "example": false,
         "nullable": true
       },
+      "HostUsers": {
+        "description": "Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).",
+        "type": "boolean",
+        "example": false,
+        "nullable": true
+      },
       "Privileged": {
         "description": "Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.",
         "type": "boolean",
@@ -16416,6 +16544,9 @@
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
                   },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
+                  },
                   "privileged": {
                     "allOf": [
                       {
@@ -16735,6 +16866,9 @@
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
+          },
+          "hostUsers": {
+            "$ref": "#/components/schemas/HostUsers"
           },
           "hostNetwork": {
             "$ref": "#/components/schemas/HostNetwork"
@@ -17748,6 +17882,9 @@
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
                   },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
+                  },
                   "privileged": {
                     "allOf": [
                       {
@@ -18028,6 +18165,9 @@
               },
               "hostNetwork": {
                 "$ref": "#/components/schemas/HostNetwork"
+              },
+              "hostUsers": {
+                "$ref": "#/components/schemas/HostUsers"
               },
               "privileged": {
                 "allOf": [
@@ -18385,6 +18525,9 @@
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
                   },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
+                  },
                   "privileged": {
                     "allOf": [
                       {
@@ -18670,6 +18813,9 @@
                   },
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
+                  },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
                   },
                   "privileged": {
                     "allOf": [
@@ -20173,6 +20319,9 @@
               "hostNetwork": {
                 "$ref": "#/components/schemas/HostNetwork"
               },
+              "hostUsers": {
+                "$ref": "#/components/schemas/HostUsers"
+              },
               "privileged": {
                 "allOf": [
                   {
@@ -20473,6 +20622,118 @@
             "$ref": "#/components/schemas/WorkflowSpec"
           }
         ]
+      },
+      "WorkflowBatchAction": {
+        "type": "string",
+        "description": "The action to perform on workflows submitted through the workflows API.",
+        "enum": [
+          "cancel"
+        ]
+      },
+      "WorkflowBatch": {
+        "type": "object",
+        "description": "The IDs and action to perform on up to 100 native workflows.",
+        "required": [
+          "ids",
+          "action"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "action": {
+            "$ref": "#/components/schemas/WorkflowBatchAction"
+          }
+        }
+      },
+      "BatchId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "The ID of the batch operation."
+      },
+      "IdsList": {
+        "type": "array",
+        "description": "List of ids to perform the action on.",
+        "items": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Id to perform the action on."
+        },
+        "minLength": 1
+      },
+      "ErrorCode": {
+        "type": "integer",
+        "format": "int32",
+        "description": "A numeric code representing the error type."
+      },
+      "ErrorMessage": {
+        "type": "string",
+        "description": "The error message."
+      },
+      "BatchResponseFailureItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ErrorMessage"
+          }
+        }
+      },
+      "BatchResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/BatchId"
+          },
+          "succeeded": {
+            "$ref": "#/components/schemas/IdsList"
+          },
+          "failed": {
+            "type": "array",
+            "description": "The IDs that failed to update.",
+            "items": {
+              "$ref": "#/components/schemas/BatchResponseFailureItem"
+            }
+          }
+        }
+      },
+      "WorkflowRunState": {
+        "type": "string",
+        "description": "Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.",
+        "enum": [
+          "cancel"
+        ]
+      },
+      "WorkflowRunStateRequest": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/WorkflowRunState"
+          }
+        }
       },
       "WorkflowProgressResponse": {
         "type": "object",
@@ -20839,6 +21100,9 @@
               "hostNetwork": {
                 "$ref": "#/components/schemas/HostNetwork"
               },
+              "hostUsers": {
+                "$ref": "#/components/schemas/HostUsers"
+              },
               "privileged": {
                 "allOf": [
                   {
@@ -21197,6 +21461,9 @@
                   },
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
+                  },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
                   },
                   "privileged": {
                     "allOf": [
@@ -21649,6 +21916,9 @@
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
                   },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
+                  },
                   "privileged": {
                     "allOf": [
                       {
@@ -22002,6 +22272,9 @@
                   },
                   "hostNetwork": {
                     "$ref": "#/components/schemas/HostNetwork"
+                  },
+                  "hostUsers": {
+                    "$ref": "#/components/schemas/HostUsers"
                   },
                   "privileged": {
                     "allOf": [
@@ -23010,6 +23283,9 @@
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
           },
+          "hostUsers": {
+            "$ref": "#/components/schemas/HostUsers"
+          },
           "hostNetwork": {
             "$ref": "#/components/schemas/HostNetwork"
           },
@@ -23303,6 +23579,9 @@
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
+          },
+          "hostUsers": {
+            "$ref": "#/components/schemas/HostUsers"
           },
           "hostNetwork": {
             "$ref": "#/components/schemas/HostNetwork"
@@ -24789,6 +25068,9 @@
               "hostNetwork": {
                 "$ref": "#/components/schemas/BooleanRules"
               },
+              "hostUsers": {
+                "$ref": "#/components/schemas/BooleanRules"
+              },
               "privileged": {
                 "allOf": [
                   {
@@ -25473,6 +25755,9 @@
           "hostIpc": {
             "$ref": "#/components/schemas/BooleanRules"
           },
+          "hostUsers": {
+            "$ref": "#/components/schemas/BooleanRules"
+          },
           "hostNetwork": {
             "$ref": "#/components/schemas/BooleanRules"
           },
@@ -25973,16 +26258,6 @@
           }
         }
       },
-      "IdsList": {
-        "type": "array",
-        "description": "List of ids to perform the action on.",
-        "items": {
-          "type": "string",
-          "format": "uuid",
-          "description": "Id to perform the action on."
-        },
-        "minLength": 1
-      },
       "Action": {
         "type": "string",
         "description": "The action to perform on the list of ids.",
@@ -26005,61 +26280,6 @@
           },
           "action": {
             "$ref": "#/components/schemas/Action"
-          }
-        }
-      },
-      "BatchId": {
-        "type": "string",
-        "format": "uuid",
-        "description": "The ID of the batch operation."
-      },
-      "ErrorCode": {
-        "type": "integer",
-        "format": "int32",
-        "description": "A numeric code representing the error type."
-      },
-      "ErrorMessage": {
-        "type": "string",
-        "description": "The error message."
-      },
-      "BatchResponseFailureItem": {
-        "type": "object",
-        "required": [
-          "id",
-          "code",
-          "message"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "$ref": "#/components/schemas/ErrorCode"
-          },
-          "message": {
-            "$ref": "#/components/schemas/ErrorMessage"
-          }
-        }
-      },
-      "BatchResponse": {
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/BatchId"
-          },
-          "succeeded": {
-            "$ref": "#/components/schemas/IdsList"
-          },
-          "failed": {
-            "type": "array",
-            "description": "The IDs that failed to update.",
-            "items": {
-              "$ref": "#/components/schemas/BatchResponseFailureItem"
-            }
           }
         }
       },

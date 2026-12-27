@@ -259,6 +259,7 @@ LeaderWorkerSet:
             volumeMounts:
             - mountPath: /etc/runai/auth/users
               name: runai-auth
+          hostUsers: false
           imagePullSecrets:
           - name: registry-secret
           - name: pc-test-lws-leader-user-credential

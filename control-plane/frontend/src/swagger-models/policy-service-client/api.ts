@@ -2344,6 +2344,12 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2Security {
      */
     'hostIpc'?: boolean | null;
     /**
+     * Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+     * @type {boolean}
+     * @memberof DistributedInferenceLeaderWorkerDefaultsV2Security
+     */
+    'hostUsers'?: boolean | null;
+    /**
      * Whether to enable host networking. Default to false.
      * @type {boolean}
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2Security
@@ -2580,6 +2586,12 @@ export interface DistributedInferenceLeaderWorkerRulesV2Security {
      * @memberof DistributedInferenceLeaderWorkerRulesV2Security
      */
     'hostNetwork'?: BooleanRules | null;
+    /**
+     * 
+     * @type {BooleanRules}
+     * @memberof DistributedInferenceLeaderWorkerRulesV2Security
+     */
+    'hostUsers'?: BooleanRules | null;
     /**
      * 
      * @type {DistributedInferenceLeaderWorkerRulesV2SecurityPrivileged}
@@ -16475,6 +16487,12 @@ export interface SupersetDefaultsAllOfSecurity {
      */
     'hostIpc'?: boolean | null;
     /**
+     * Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+     * @type {boolean}
+     * @memberof SupersetDefaultsAllOfSecurity
+     */
+    'hostUsers'?: boolean | null;
+    /**
      * Whether to enable host networking. Default to false.
      * @type {boolean}
      * @memberof SupersetDefaultsAllOfSecurity
@@ -17383,6 +17401,12 @@ export interface SupersetRulesAllOfSecurity {
      * @memberof SupersetRulesAllOfSecurity
      */
     'hostIpc'?: BooleanRules | null;
+    /**
+     * 
+     * @type {BooleanRules}
+     * @memberof SupersetRulesAllOfSecurity
+     */
+    'hostUsers'?: BooleanRules | null;
     /**
      * 
      * @type {BooleanRules}

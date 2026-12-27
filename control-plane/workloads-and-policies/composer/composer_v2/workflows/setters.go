@@ -54,6 +54,7 @@ type imagePullSecretsTarget struct {
 // the pod: a corev1.PodSpec, for example, would patch the pod's containers with null.
 type podSpecPatch struct {
 	HostIPC                       bool             `json:"hostIPC,omitempty"`
+	HostUsers                     *bool            `json:"hostUsers,omitempty"`
 	HostNetwork                   bool             `json:"hostNetwork,omitempty"`
 	DNSPolicy                     corev1.DNSPolicy `json:"dnsPolicy,omitempty"`
 	Hostname                      string           `json:"hostname,omitempty"`

@@ -223,6 +223,7 @@ LeaderWorkerSet:
             - mountPath: /home/runai-home
               name: user-data
             workingDir: /home/leader-folder
+          hostUsers: false
           imagePullSecrets:
           - name: registry-secret
           - name: pc-test-lws-leader-user-credential

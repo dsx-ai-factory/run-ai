@@ -9408,6 +9408,7 @@ paths:
     post:
       summary: Create a workflow.
       operationId: create_workflow
+      x-runai-raw-request-body: true
       description: |
         Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
       tags:
@@ -20995,6 +20996,11 @@ components:
       minLength: 1
       maxLength: 63
       example: NVIDIA-H100-80GB-HBM3
+    HostUsers:
+      description: Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+      type: boolean
+      example: false
+      nullable: true
     DistributedInferenceLeaderWorkerSpecSecurity:
       title: DistributedInferenceLeaderWorkerSpecSecurity
       nullable: true
@@ -21003,6 +21009,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         readOnlyRootFilesystem:
@@ -21993,6 +22001,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -22177,6 +22187,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             readOnlyRootFilesystem:
               $ref: '#/components/schemas/ReadOnlyRootFileSystem'
             runAsGid:
@@ -22493,6 +22505,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         readOnlyRootFilesystem:
@@ -22677,6 +22691,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         readOnlyRootFilesystem:
@@ -23669,6 +23685,8 @@ components:
               $ref: '#/components/schemas/BooleanRules'
             hostNetwork:
               $ref: '#/components/schemas/BooleanRules'
+            hostUsers:
+              $ref: '#/components/schemas/BooleanRules'
             readOnlyRootFilesystem:
               $ref: '#/components/schemas/BooleanRules'
             runAsGid:
@@ -24097,6 +24115,8 @@ components:
         capabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
+          $ref: '#/components/schemas/BooleanRules'
+        hostUsers:
           $ref: '#/components/schemas/BooleanRules'
         hostNetwork:
           $ref: '#/components/schemas/BooleanRules'
@@ -30924,6 +30944,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -31263,6 +31285,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -31438,6 +31462,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -32176,6 +32202,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             readOnlyRootFilesystem:
               $ref: '#/components/schemas/ReadOnlyRootFileSystem'
             runAsGid:
@@ -32594,6 +32622,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             readOnlyRootFilesystem:
               $ref: '#/components/schemas/ReadOnlyRootFileSystem'
             runAsGid:
@@ -32801,6 +32831,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -33068,6 +33100,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:
@@ -33274,6 +33308,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 readOnlyRootFilesystem:
                   $ref: '#/components/schemas/ReadOnlyRootFileSystem'
                 runAsGid:

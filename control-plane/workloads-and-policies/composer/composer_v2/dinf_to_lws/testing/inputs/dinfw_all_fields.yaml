@@ -57,6 +57,7 @@ leader:
         uidGidSource: custom
         runAsUid: 1000
         runAsGid: 1000
+        hostUsers: false
         capabilities:
             - KILL
             - CHOWN

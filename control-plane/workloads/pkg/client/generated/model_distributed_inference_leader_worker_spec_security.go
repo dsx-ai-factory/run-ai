@@ -26,6 +26,8 @@ type DistributedInferenceLeaderWorkerSpecSecurity struct {
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	// Whether to enable host IPC. Defaults to false.
 	HostIpc NullableBool `json:"hostIpc,omitempty"`
+	// Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+	HostUsers NullableBool `json:"hostUsers,omitempty"`
 	// Whether to enable host networking. Default to false.
 	HostNetwork NullableBool `json:"hostNetwork,omitempty"`
 	// Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.
@@ -135,6 +137,49 @@ func (o *DistributedInferenceLeaderWorkerSpecSecurity) SetHostIpcNil() {
 // UnsetHostIpc ensures that no value is present for HostIpc, not even an explicit nil
 func (o *DistributedInferenceLeaderWorkerSpecSecurity) UnsetHostIpc() {
 	o.HostIpc.Unset()
+}
+
+// GetHostUsers returns the HostUsers field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) GetHostUsers() bool {
+	if o == nil || IsNil(o.HostUsers.Get()) {
+		var ret bool
+		return ret
+	}
+	return *o.HostUsers.Get()
+}
+
+// GetHostUsersOk returns a tuple with the HostUsers field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) GetHostUsersOk() (*bool, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.HostUsers.Get(), o.HostUsers.IsSet()
+}
+
+// HasHostUsers returns a boolean if a field has been set.
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) HasHostUsers() bool {
+	if o != nil && o.HostUsers.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetHostUsers gets a reference to the given NullableBool and assigns it to the HostUsers field.
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) SetHostUsers(v bool) {
+	o.HostUsers.Set(&v)
+}
+
+// SetHostUsersNil sets the value for HostUsers to be an explicit nil
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) SetHostUsersNil() {
+	o.HostUsers.Set(nil)
+}
+
+// UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
+func (o *DistributedInferenceLeaderWorkerSpecSecurity) UnsetHostUsers() {
+	o.HostUsers.Unset()
 }
 
 // GetHostNetwork returns the HostNetwork field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -539,6 +584,9 @@ func (o DistributedInferenceLeaderWorkerSpecSecurity) ToMap() (map[string]interf
 	}
 	if o.HostIpc.IsSet() {
 		toSerialize["hostIpc"] = o.HostIpc.Get()
+	}
+	if o.HostUsers.IsSet() {
+		toSerialize["hostUsers"] = o.HostUsers.Get()
 	}
 	if o.HostNetwork.IsSet() {
 		toSerialize["hostNetwork"] = o.HostNetwork.Get()

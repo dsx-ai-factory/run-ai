@@ -28,6 +28,7 @@ func (wc *WorkflowComposer) composeSecurity(src *workloadsApi.WorkspaceSpecSpecA
 		runner := &composer.StepRunner{}
 		runner.Batch(
 			wc.fc.CopyBoolean(src.HostIpc.Get(), &patch.HostIPC, composer.BoolToBool, nil),
+			wc.fc.CopyBoolean(src.HostUsers.Get(), &patch.HostUsers, composer.BoolToBool, nil),
 			wc.fc.CopyBoolean(src.HostNetwork.Get(), &patch.HostNetwork, composer.BoolToBool, nil),
 			wc.fc.ComposeDnsPolicy(src.HostNetwork.Get(), &patch.DNSPolicy, composer.StringToString, nil),
 			wc.fc.CopyBoolean(src.Privileged.Get(), &containerSecurity.Privileged, composer.BoolToBool, nil),

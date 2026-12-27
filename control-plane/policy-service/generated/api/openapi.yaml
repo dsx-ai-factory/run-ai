@@ -8961,6 +8961,13 @@ components:
       example: false
       nullable: true
       type: boolean
+    HostUsers:
+      description: "Whether the pod uses the user namespace of the host. Set to false\
+        \ to run the pod in a new user namespace, where root in a container is not\
+        \ root on the host. When not set, the Kubernetes default applies (true)."
+      example: false
+      nullable: true
+      type: boolean
     HostNetwork:
       description: Whether to enable host networking. Default to false.
       example: false
@@ -9053,6 +9060,14 @@ components:
           type: array
         hostIpc:
           description: Whether to enable host IPC. Defaults to false.
+          example: false
+          nullable: true
+          type: boolean
+        hostUsers:
+          description: "Whether the pod uses the user namespace of the host. Set to\
+            \ false to run the pod in a new user namespace, where root in a container\
+            \ is not root on the host. When not set, the Kubernetes default applies\
+            \ (true)."
           example: false
           nullable: true
           type: boolean
@@ -10961,20 +10976,21 @@ components:
       type: boolean
     SupersetDefaultsAllOfSecurity:
       example:
-        privileged: ""
         capabilities:
         - CHOWN
         - KILL
         uidGidSource: fromTheImage
         hostNetwork: false
         hostIpc: false
+        runAsNonRoot: true
+        runAsUid: 500
+        readOnlyRootFilesystem: false
+        privileged: ""
+        hostUsers: false
         runAsGid: 30
         supplementalGroups: "2,3,5,8"
         allowPrivilegeEscalation: false
-        runAsNonRoot: true
-        runAsUid: 500
         seccompProfileType: RuntimeDefault
-        readOnlyRootFilesystem: false
       nullable: true
       properties:
         allowPrivilegeEscalation:
@@ -10996,6 +11012,14 @@ components:
           type: array
         hostIpc:
           description: Whether to enable host IPC. Defaults to false.
+          example: false
+          nullable: true
+          type: boolean
+        hostUsers:
+          description: "Whether the pod uses the user namespace of the host. Set to\
+            \ false to run the pod in a new user namespace, where root in a container\
+            \ is not root on the host. When not set, the Kubernetes default applies\
+            \ (true)."
           example: false
           nullable: true
           type: boolean
@@ -14794,7 +14818,6 @@ components:
       type: object
     SupersetRulesAllOfSecurity:
       example:
-        privileged: ""
         capabilities:
           sourceOfRule:
             scope: project
@@ -14830,6 +14853,36 @@ components:
             projectId: 3
           canEdit: true
           required: true
+        runAsNonRoot:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          canEdit: true
+          required: true
+        runAsUid:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          min: 5
+          max: 9
+          defaultFrom:
+            field: field
+            factor: 6.84685269835264
+          canEdit: true
+          step: 9
+        readOnlyRootFilesystem:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          canEdit: true
+          required: true
+        privileged: ""
+        hostUsers:
+          sourceOfRule:
+            scope: project
+            projectId: 3
+          canEdit: true
+          required: true
         runAsGid:
           sourceOfRule:
             scope: project
@@ -14859,23 +14912,6 @@ components:
             projectId: 3
           canEdit: true
           required: true
-        runAsNonRoot:
-          sourceOfRule:
-            scope: project
-            projectId: 3
-          canEdit: true
-          required: true
-        runAsUid:
-          sourceOfRule:
-            scope: project
-            projectId: 3
-          min: 5
-          max: 9
-          defaultFrom:
-            field: field
-            factor: 6.84685269835264
-          canEdit: true
-          step: 9
         seccompProfileType:
           sourceOfRule:
             scope: project
@@ -14888,12 +14924,6 @@ components:
           - displayed: displayed
             value: null
           required: true
-        readOnlyRootFilesystem:
-          sourceOfRule:
-            scope: project
-            projectId: 3
-          canEdit: true
-          required: true
       nullable: true
       properties:
         allowPrivilegeEscalation:
@@ -14901,6 +14931,8 @@ components:
         capabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
+          $ref: '#/components/schemas/BooleanRules'
+        hostUsers:
           $ref: '#/components/schemas/BooleanRules'
         hostNetwork:
           $ref: '#/components/schemas/BooleanRules'
@@ -17011,20 +17043,21 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
+          hostUsers: false
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
           instances:
           - seconds: 1
@@ -18293,20 +18326,21 @@ components:
           preemptibility: null
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
+            hostUsers: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
             instances:
@@ -19395,20 +19429,21 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
+            hostUsers: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
             instances:
             - seconds: 1
@@ -20721,7 +20756,6 @@ components:
             value: null
           required: true
         security:
-          privileged: ""
           capabilities:
             sourceOfRule:
               scope: project
@@ -20757,6 +20791,36 @@ components:
               projectId: 3
             canEdit: true
             required: true
+          runAsNonRoot:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
+          runAsUid:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            min: 5
+            max: 9
+            defaultFrom:
+              field: field
+              factor: 6.84685269835264
+            canEdit: true
+            step: 9
+          readOnlyRootFilesystem:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
+          privileged: ""
+          hostUsers:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
           runAsGid:
             sourceOfRule:
               scope: project
@@ -20786,23 +20850,6 @@ components:
               projectId: 3
             canEdit: true
             required: true
-          runAsNonRoot:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            canEdit: true
-            required: true
-          runAsUid:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            min: 5
-            max: 9
-            defaultFrom:
-              field: field
-              factor: 6.84685269835264
-            canEdit: true
-            step: 9
           seccompProfileType:
             sourceOfRule:
               scope: project
@@ -20814,12 +20861,6 @@ components:
               value: null
             - displayed: displayed
               value: null
-            required: true
-          readOnlyRootFilesystem:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            canEdit: true
             required: true
         tolerations:
           instances:
@@ -22259,7 +22300,6 @@ components:
               value: null
             required: true
           security:
-            privileged: ""
             capabilities:
               sourceOfRule:
                 scope: project
@@ -22295,6 +22335,36 @@ components:
                 projectId: 3
               canEdit: true
               required: true
+            runAsNonRoot:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
+            runAsUid:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              min: 5
+              max: 9
+              defaultFrom:
+                field: field
+                factor: 6.84685269835264
+              canEdit: true
+              step: 9
+            readOnlyRootFilesystem:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
+            privileged: ""
+            hostUsers:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
             runAsGid:
               sourceOfRule:
                 scope: project
@@ -22324,23 +22394,6 @@ components:
                 projectId: 3
               canEdit: true
               required: true
-            runAsNonRoot:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              canEdit: true
-              required: true
-            runAsUid:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              min: 5
-              max: 9
-              defaultFrom:
-                field: field
-                factor: 6.84685269835264
-              canEdit: true
-              step: 9
             seccompProfileType:
               sourceOfRule:
                 scope: project
@@ -22352,12 +22405,6 @@ components:
                 value: null
               - displayed: displayed
                 value: null
-              required: true
-            readOnlyRootFilesystem:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              canEdit: true
               required: true
           slotsPerWorker:
             sourceOfRule:
@@ -23748,7 +23795,6 @@ components:
               value: null
             required: true
           security:
-            privileged: ""
             capabilities:
               sourceOfRule:
                 scope: project
@@ -23784,6 +23830,36 @@ components:
                 projectId: 3
               canEdit: true
               required: true
+            runAsNonRoot:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
+            runAsUid:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              min: 5
+              max: 9
+              defaultFrom:
+                field: field
+                factor: 6.84685269835264
+              canEdit: true
+              step: 9
+            readOnlyRootFilesystem:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
+            privileged: ""
+            hostUsers:
+              sourceOfRule:
+                scope: project
+                projectId: 3
+              canEdit: true
+              required: true
             runAsGid:
               sourceOfRule:
                 scope: project
@@ -23813,23 +23889,6 @@ components:
                 projectId: 3
               canEdit: true
               required: true
-            runAsNonRoot:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              canEdit: true
-              required: true
-            runAsUid:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              min: 5
-              max: 9
-              defaultFrom:
-                field: field
-                factor: 6.84685269835264
-              canEdit: true
-              step: 9
             seccompProfileType:
               sourceOfRule:
                 scope: project
@@ -23841,12 +23900,6 @@ components:
                 value: null
               - displayed: displayed
                 value: null
-              required: true
-            readOnlyRootFilesystem:
-              sourceOfRule:
-                scope: project
-                projectId: 3
-              canEdit: true
               required: true
           tolerations:
             instances:
@@ -25020,20 +25073,21 @@ components:
             preemptibility: null
             cleanPodPolicy: None
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
+              hostUsers: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             tolerations:
               instances:
@@ -26122,20 +26176,21 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
+              hostUsers: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
               instances:
               - seconds: 1
@@ -27477,7 +27532,6 @@ components:
                 value: null
               required: true
             security:
-              privileged: ""
               capabilities:
                 sourceOfRule:
                   scope: project
@@ -27513,6 +27567,36 @@ components:
                   projectId: 3
                 canEdit: true
                 required: true
+              runAsNonRoot:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
+              runAsUid:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                min: 5
+                max: 9
+                defaultFrom:
+                  field: field
+                  factor: 6.84685269835264
+                canEdit: true
+                step: 9
+              readOnlyRootFilesystem:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
+              privileged: ""
+              hostUsers:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
               runAsGid:
                 sourceOfRule:
                   scope: project
@@ -27542,23 +27626,6 @@ components:
                   projectId: 3
                 canEdit: true
                 required: true
-              runAsNonRoot:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                canEdit: true
-                required: true
-              runAsUid:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                min: 5
-                max: 9
-                defaultFrom:
-                  field: field
-                  factor: 6.84685269835264
-                canEdit: true
-                step: 9
               seccompProfileType:
                 sourceOfRule:
                   scope: project
@@ -27570,12 +27637,6 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
-                required: true
-              readOnlyRootFilesystem:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                canEdit: true
                 required: true
             slotsPerWorker:
               sourceOfRule:
@@ -28966,7 +29027,6 @@ components:
                 value: null
               required: true
             security:
-              privileged: ""
               capabilities:
                 sourceOfRule:
                   scope: project
@@ -29002,6 +29062,36 @@ components:
                   projectId: 3
                 canEdit: true
                 required: true
+              runAsNonRoot:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
+              runAsUid:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                min: 5
+                max: 9
+                defaultFrom:
+                  field: field
+                  factor: 6.84685269835264
+                canEdit: true
+                step: 9
+              readOnlyRootFilesystem:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
+              privileged: ""
+              hostUsers:
+                sourceOfRule:
+                  scope: project
+                  projectId: 3
+                canEdit: true
+                required: true
               runAsGid:
                 sourceOfRule:
                   scope: project
@@ -29031,23 +29121,6 @@ components:
                   projectId: 3
                 canEdit: true
                 required: true
-              runAsNonRoot:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                canEdit: true
-                required: true
-              runAsUid:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                min: 5
-                max: 9
-                defaultFrom:
-                  field: field
-                  factor: 6.84685269835264
-                canEdit: true
-                step: 9
               seccompProfileType:
                 sourceOfRule:
                   scope: project
@@ -29059,12 +29132,6 @@ components:
                   value: null
                 - displayed: displayed
                   value: null
-                required: true
-              readOnlyRootFilesystem:
-                sourceOfRule:
-                  scope: project
-                  projectId: 3
-                canEdit: true
                 required: true
             tolerations:
               instances:
@@ -30233,20 +30300,21 @@ components:
                 preemptibility: null
                 cleanPodPolicy: None
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 slotsPerWorker: null
                 tolerations:
                   instances:
@@ -31335,20 +31403,21 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 tolerations:
                   instances:
                   - seconds: 1
@@ -32690,7 +32759,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -32726,6 +32794,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -32755,23 +32853,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -32783,12 +32864,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 slotsPerWorker:
                   sourceOfRule:
@@ -34179,7 +34254,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -34215,6 +34289,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -34244,23 +34348,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -34272,12 +34359,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 tolerations:
                   instances:
@@ -35428,20 +35509,21 @@ components:
                 preemptibility: null
                 cleanPodPolicy: None
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 slotsPerWorker: null
                 tolerations:
                   instances:
@@ -36530,20 +36612,21 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 tolerations:
                   instances:
                   - seconds: 1
@@ -37885,7 +37968,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -37921,6 +38003,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -37950,23 +38062,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -37978,12 +38073,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 slotsPerWorker:
                   sourceOfRule:
@@ -39374,7 +39463,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -39410,6 +39498,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -39439,23 +39557,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -39467,12 +39568,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 tolerations:
                   instances:
@@ -41092,20 +41187,21 @@ components:
               preemptibility: null
               cleanPodPolicy: None
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               tolerations:
                 instances:
@@ -42194,20 +42290,21 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
                 instances:
                 - seconds: 1
@@ -43549,7 +43646,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -43585,6 +43681,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -43614,23 +43740,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -43642,12 +43751,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               slotsPerWorker:
                 sourceOfRule:
@@ -45038,7 +45141,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -45074,6 +45176,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -45103,23 +45235,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -45131,12 +45246,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               tolerations:
                 instances:
@@ -46289,20 +46398,21 @@ components:
               preemptibility: null
               cleanPodPolicy: None
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               tolerations:
                 instances:
@@ -47391,20 +47501,21 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
                 instances:
                 - seconds: 1
@@ -48746,7 +48857,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -48782,6 +48892,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -48811,23 +48951,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -48839,12 +48962,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               slotsPerWorker:
                 sourceOfRule:
@@ -50235,7 +50352,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -50271,6 +50387,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -50300,23 +50446,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -50328,12 +50457,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               tolerations:
                 instances:
@@ -51496,20 +51619,21 @@ components:
               preemptibility: null
               cleanPodPolicy: None
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               tolerations:
                 instances:
@@ -52598,20 +52722,21 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
                 instances:
                 - seconds: 1
@@ -53953,7 +54078,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -53989,6 +54113,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -54018,23 +54172,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -54046,12 +54183,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               slotsPerWorker:
                 sourceOfRule:
@@ -55442,7 +55573,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -55478,6 +55608,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -55507,23 +55667,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -55535,12 +55678,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               tolerations:
                 instances:
@@ -56697,20 +56834,21 @@ components:
               preemptibility: null
               cleanPodPolicy: None
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               tolerations:
                 instances:
@@ -57799,20 +57937,21 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
                 instances:
                 - seconds: 1
@@ -59154,7 +59293,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -59190,6 +59328,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -59219,23 +59387,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -59247,12 +59398,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               slotsPerWorker:
                 sourceOfRule:
@@ -60643,7 +60788,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -60679,6 +60823,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -60708,23 +60882,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -60736,12 +60893,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               tolerations:
                 instances:
@@ -63557,20 +63708,21 @@ components:
                 preemptibility: null
                 cleanPodPolicy: None
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 slotsPerWorker: null
                 tolerations:
                   instances:
@@ -64659,20 +64811,21 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 tolerations:
                   instances:
                   - seconds: 1
@@ -66014,7 +66167,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -66050,6 +66202,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -66079,23 +66261,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -66107,12 +66272,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 slotsPerWorker:
                   sourceOfRule:
@@ -67503,7 +67662,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -67539,6 +67697,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -67568,23 +67756,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -67596,12 +67767,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 tolerations:
                   instances:
@@ -68754,20 +68919,21 @@ components:
                 preemptibility: null
                 cleanPodPolicy: None
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 slotsPerWorker: null
                 tolerations:
                   instances:
@@ -69856,20 +70022,21 @@ components:
                   gpuPortionLimit: 0.5
                 preemptibility: preemptible
                 security:
-                  privileged: ""
                   capabilities:
                   - CHOWN
                   - KILL
                   uidGidSource: fromTheImage
                   hostNetwork: false
                   hostIpc: false
+                  runAsNonRoot: true
+                  runAsUid: 500
+                  readOnlyRootFilesystem: false
+                  privileged: ""
+                  hostUsers: false
                   runAsGid: 30
                   supplementalGroups: "2,3,5,8"
                   allowPrivilegeEscalation: false
-                  runAsNonRoot: true
-                  runAsUid: 500
                   seccompProfileType: RuntimeDefault
-                  readOnlyRootFilesystem: false
                 tolerations:
                   instances:
                   - seconds: 1
@@ -71211,7 +71378,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -71247,6 +71413,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -71276,23 +71472,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -71304,12 +71483,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 slotsPerWorker:
                   sourceOfRule:
@@ -72700,7 +72873,6 @@ components:
                     value: null
                   required: true
                 security:
-                  privileged: ""
                   capabilities:
                     sourceOfRule:
                       scope: project
@@ -72736,6 +72908,36 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
+                  runAsNonRoot:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  runAsUid:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    min: 5
+                    max: 9
+                    defaultFrom:
+                      field: field
+                      factor: 6.84685269835264
+                    canEdit: true
+                    step: 9
+                  readOnlyRootFilesystem:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
+                  privileged: ""
+                  hostUsers:
+                    sourceOfRule:
+                      scope: project
+                      projectId: 3
+                    canEdit: true
+                    required: true
                   runAsGid:
                     sourceOfRule:
                       scope: project
@@ -72765,23 +72967,6 @@ components:
                       projectId: 3
                     canEdit: true
                     required: true
-                  runAsNonRoot:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
-                    required: true
-                  runAsUid:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    min: 5
-                    max: 9
-                    defaultFrom:
-                      field: field
-                      factor: 6.84685269835264
-                    canEdit: true
-                    step: 9
                   seccompProfileType:
                     sourceOfRule:
                       scope: project
@@ -72793,12 +72978,6 @@ components:
                       value: null
                     - displayed: displayed
                       value: null
-                    required: true
-                  readOnlyRootFilesystem:
-                    sourceOfRule:
-                      scope: project
-                      projectId: 3
-                    canEdit: true
                     required: true
                 tolerations:
                   instances:
@@ -76599,6 +76778,8 @@ components:
           $ref: '#/components/schemas/BooleanRules'
         hostNetwork:
           $ref: '#/components/schemas/BooleanRules'
+        hostUsers:
+          $ref: '#/components/schemas/BooleanRules'
         privileged:
           allOf:
           - $ref: '#/components/schemas/BooleanRules'
@@ -77978,20 +78159,21 @@ components:
         preemptibility: null
         cleanPodPolicy: None
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
+          hostUsers: false
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         slotsPerWorker: null
         tolerations:
           instances:
@@ -79361,7 +79543,6 @@ components:
             value: null
           required: true
         security:
-          privileged: ""
           capabilities:
             sourceOfRule:
               scope: project
@@ -79397,6 +79578,36 @@ components:
               projectId: 3
             canEdit: true
             required: true
+          runAsNonRoot:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
+          runAsUid:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            min: 5
+            max: 9
+            defaultFrom:
+              field: field
+              factor: 6.84685269835264
+            canEdit: true
+            step: 9
+          readOnlyRootFilesystem:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
+          privileged: ""
+          hostUsers:
+            sourceOfRule:
+              scope: project
+              projectId: 3
+            canEdit: true
+            required: true
           runAsGid:
             sourceOfRule:
               scope: project
@@ -79426,23 +79637,6 @@ components:
               projectId: 3
             canEdit: true
             required: true
-          runAsNonRoot:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            canEdit: true
-            required: true
-          runAsUid:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            min: 5
-            max: 9
-            defaultFrom:
-              field: field
-              factor: 6.84685269835264
-            canEdit: true
-            step: 9
           seccompProfileType:
             sourceOfRule:
               scope: project
@@ -79454,12 +79648,6 @@ components:
               value: null
             - displayed: displayed
               value: null
-            required: true
-          readOnlyRootFilesystem:
-            sourceOfRule:
-              scope: project
-              projectId: 3
-            canEdit: true
             required: true
         slotsPerWorker:
           sourceOfRule:
@@ -80706,20 +80894,21 @@ components:
               preemptibility: null
               cleanPodPolicy: None
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               tolerations:
                 instances:
@@ -81808,20 +81997,21 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
+                hostUsers: false
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
                 instances:
                 - seconds: 1
@@ -83163,7 +83353,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -83199,6 +83388,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -83228,23 +83447,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -83256,12 +83458,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               slotsPerWorker:
                 sourceOfRule:
@@ -84652,7 +84848,6 @@ components:
                   value: null
                 required: true
               security:
-                privileged: ""
                 capabilities:
                   sourceOfRule:
                     scope: project
@@ -84688,6 +84883,36 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
+                runAsNonRoot:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                runAsUid:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  min: 5
+                  max: 9
+                  defaultFrom:
+                    field: field
+                    factor: 6.84685269835264
+                  canEdit: true
+                  step: 9
+                readOnlyRootFilesystem:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
+                privileged: ""
+                hostUsers:
+                  sourceOfRule:
+                    scope: project
+                    projectId: 3
+                  canEdit: true
+                  required: true
                 runAsGid:
                   sourceOfRule:
                     scope: project
@@ -84717,23 +84942,6 @@ components:
                     projectId: 3
                   canEdit: true
                   required: true
-                runAsNonRoot:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
-                  required: true
-                runAsUid:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  min: 5
-                  max: 9
-                  defaultFrom:
-                    field: field
-                    factor: 6.84685269835264
-                  canEdit: true
-                  step: 9
                 seccompProfileType:
                   sourceOfRule:
                     scope: project
@@ -84745,12 +84953,6 @@ components:
                     value: null
                   - displayed: displayed
                     value: null
-                  required: true
-                readOnlyRootFilesystem:
-                  sourceOfRule:
-                    scope: project
-                    projectId: 3
-                  canEdit: true
                   required: true
               tolerations:
                 instances:

@@ -5624,6 +5624,12 @@
         "example": false,
         "nullable": true
       },
+      "HostUsers": {
+        "description": "Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).",
+        "type": "boolean",
+        "example": false,
+        "nullable": true
+      },
       "HostNetwork": {
         "description": "Whether to enable host networking. Default to false.",
         "type": "boolean",
@@ -5698,6 +5704,9 @@
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
+          },
+          "hostUsers": {
+            "$ref": "#/components/schemas/HostUsers"
           },
           "hostNetwork": {
             "$ref": "#/components/schemas/HostNetwork"
@@ -7080,6 +7089,9 @@
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
+          },
+          "hostUsers": {
+            "$ref": "#/components/schemas/HostUsers"
           },
           "hostNetwork": {
             "$ref": "#/components/schemas/HostNetwork"
@@ -9060,6 +9072,9 @@
               "hostNetwork": {
                 "$ref": "#/components/schemas/BooleanRules"
               },
+              "hostUsers": {
+                "$ref": "#/components/schemas/BooleanRules"
+              },
               "privileged": {
                 "allOf": [
                   {
@@ -9742,6 +9757,9 @@
             "$ref": "#/components/schemas/ArrayRules"
           },
           "hostIpc": {
+            "$ref": "#/components/schemas/BooleanRules"
+          },
+          "hostUsers": {
             "$ref": "#/components/schemas/BooleanRules"
           },
           "hostNetwork": {

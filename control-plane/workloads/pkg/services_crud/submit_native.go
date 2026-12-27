@@ -38,6 +38,9 @@ func composeNative(ctx context.Context, wc *workloadContext) (composer.WorkloadR
 			return composer.WorkloadRequirements{}, err
 		}
 	}
+	if err := validateNativeHostUsers(wc); err != nil {
+		return composer.WorkloadRequirements{}, err
+	}
 	switch wc.workloadType {
 	case DistributedInference:
 		return composeDistributedInferenceNative(ctx, wc)

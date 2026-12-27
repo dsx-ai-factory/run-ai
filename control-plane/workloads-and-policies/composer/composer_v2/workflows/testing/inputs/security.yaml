@@ -17,6 +17,7 @@ groups:
       - NET_ADMIN
       seccompProfileType: RuntimeDefault
       hostIpc: true
+      hostUsers: false
       hostNetwork: true
 - name: sim
   tasks:

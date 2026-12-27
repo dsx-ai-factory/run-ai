@@ -13,6 +13,7 @@ terminationGracePeriodSeconds: 55
 
 security:
   hostIpc:        true
+  hostUsers: false
   hostNetwork:    true
   allowPrivilegeEscalation: true
   uidGidSource:            custom
