@@ -3,11 +3,11 @@ module github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.29
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.30
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/stretchr/testify v1.12.1
 )
 
