@@ -10,7 +10,7 @@ native KAI `SchedulingShard` per Run:ai node pool.
 
 ## Which KRM ships
 
-`cluster/runai-chart/Chart.yaml` declares KRM as a version range (`~0.18.0`),
+`cluster/runai-chart/Chart.yaml` declares KRM as a version range (`~0.22.0`),
 not an exact version, so every build takes the newest KRM patch of that minor.
 A KRM patch therefore reaches a release without a pull request here, and nothing
 in this repository records which one shipped.
@@ -31,12 +31,14 @@ KAI's Go module, and those types must not drift ahead of the scheduler that is
 actually deployed.
 
 ```bash
-./update-krm-version.sh v0.18.6
+./update-krm-version.sh v0.22.0
 ```
 
 The script reads that KRM release's chart metadata, takes the `kai-scheduler`
 version it bundles, and re-pins our KAI Go module to match across every module
-that names it — including modules that reach KAI only through a local
+that names it. It also pins `github.com/kai-scheduler/api` to the version that KAI
+release requires, and `kai-resource-management-api` to the version the KRM release
+requires — including modules that reach KAI only through a local
 `replace`, which are tidied as well. It does not touch `Chart.yaml`. It needs
 `go`, `helm` and mikefarah's `yq` v4, and it edits nothing until both the KRM
 chart and the KAI Go module resolve.
