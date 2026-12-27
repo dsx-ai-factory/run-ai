@@ -13,6 +13,8 @@ groups:
       runAsNonRoot: true
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
+      dropCapabilities:
+        - ALL
       capabilities:
       - NET_ADMIN
       seccompProfileType: RuntimeDefault

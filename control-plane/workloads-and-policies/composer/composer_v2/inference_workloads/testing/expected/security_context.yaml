@@ -38,6 +38,8 @@ Service:
               add:
               - AUDIT_CONTROL
               - IPC_LOCK
+              drop:
+              - ALL
             readOnlyRootFilesystem: true
             runAsGroup: 20
             runAsNonRoot: true

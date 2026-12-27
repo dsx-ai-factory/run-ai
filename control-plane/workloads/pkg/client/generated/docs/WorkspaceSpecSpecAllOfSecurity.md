@@ -6,6 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **AllowPrivilegeEscalation** | Pointer to **NullableBool** | Allow the container running the workload and all launched processes to gain additional privileges after the workload starts. For more information consult the [User Identity in Container guide](/run-ai/self-hosted/documentation/installation-and-configuration/configuration/security/user-identity-in-containers) | [optional] 
 **Capabilities** | Pointer to [**[]Capability**](Capability.md) | Add POSIX capabilities to running containers. Defaults to the default set of capabilities granted by the container runtime. | [optional] 
+**DropCapabilities** | Pointer to [**[]DropCapability**](DropCapability.md) | POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard. | [optional] 
 **HostIpc** | Pointer to **NullableBool** | Whether to enable host IPC. Defaults to false. | [optional] 
 **HostNetwork** | Pointer to **NullableBool** | Whether to enable host networking. Default to false. | [optional] 
 **Privileged** | Pointer to **NullableBool** | Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host. | [optional] 
@@ -106,6 +107,41 @@ HasCapabilities returns a boolean if a field has been set.
 `func (o *WorkspaceSpecSpecAllOfSecurity) UnsetCapabilities()`
 
 UnsetCapabilities ensures that no value is present for Capabilities, not even an explicit nil
+### GetDropCapabilities
+
+`func (o *WorkspaceSpecSpecAllOfSecurity) GetDropCapabilities() []DropCapability`
+
+GetDropCapabilities returns the DropCapabilities field if non-nil, zero value otherwise.
+
+### GetDropCapabilitiesOk
+
+`func (o *WorkspaceSpecSpecAllOfSecurity) GetDropCapabilitiesOk() (*[]DropCapability, bool)`
+
+GetDropCapabilitiesOk returns a tuple with the DropCapabilities field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDropCapabilities
+
+`func (o *WorkspaceSpecSpecAllOfSecurity) SetDropCapabilities(v []DropCapability)`
+
+SetDropCapabilities sets DropCapabilities field to given value.
+
+### HasDropCapabilities
+
+`func (o *WorkspaceSpecSpecAllOfSecurity) HasDropCapabilities() bool`
+
+HasDropCapabilities returns a boolean if a field has been set.
+
+### SetDropCapabilitiesNil
+
+`func (o *WorkspaceSpecSpecAllOfSecurity) SetDropCapabilitiesNil(b bool)`
+
+ SetDropCapabilitiesNil sets the value for DropCapabilities to be an explicit nil
+
+### UnsetDropCapabilities
+`func (o *WorkspaceSpecSpecAllOfSecurity) UnsetDropCapabilities()`
+
+UnsetDropCapabilities ensures that no value is present for DropCapabilities, not even an explicit nil
 ### GetHostIpc
 
 `func (o *WorkspaceSpecSpecAllOfSecurity) GetHostIpc() bool`

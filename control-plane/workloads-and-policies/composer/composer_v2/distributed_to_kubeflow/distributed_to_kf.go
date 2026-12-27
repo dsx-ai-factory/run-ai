@@ -967,6 +967,7 @@ func (dkc *DistributedToKubeflowComposer) processSecurityFields(_ context.Contex
 			dkc.fc.ComposeAllowPrivilegeEscalation(src.AllowPrivilegeEscalation.Get(), src.Privileged.Get(), &container.SecurityContext.AllowPrivilegeEscalation, composer.BoolToBool, nil),
 			dkc.fc.ComposeRunAsNonRoot(src.RunAsNonRoot.Get(), src.Privileged.Get(), &container.SecurityContext.RunAsNonRoot, composer.BoolToBool, nil),
 			dkc.fc.ComposeCapabilities(src.Capabilities, &container.SecurityContext.Capabilities, composer.MapToK8sCapabilities, nil),
+			dkc.fc.ComposeDropCapabilities(src.DropCapabilities, &container.SecurityContext.Capabilities, composer.MapToK8sDropCapabilities, nil),
 		)
 
 		var runAsUser bool

@@ -38,6 +38,12 @@ func composeNative(ctx context.Context, wc *workloadContext) (composer.WorkloadR
 			return composer.WorkloadRequirements{}, err
 		}
 	}
+	// A nil pointer marshals to null, so the specs of other workload types pass.
+	for _, spec := range []any{wc.spec, wc.masterSpec, wc.inferenceSpec, wc.distributedInferenceSpec} {
+		if err := validateNativeDropCapabilities(spec); err != nil {
+			return composer.WorkloadRequirements{}, err
+		}
+	}
 	switch wc.workloadType {
 	case DistributedInference:
 		return composeDistributedInferenceNative(ctx, wc)

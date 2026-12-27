@@ -9408,6 +9408,7 @@ paths:
     post:
       summary: Create a workflow.
       operationId: create_workflow
+      x-runai-raw-request-body: true
       description: |
         Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
       tags:
@@ -9430,6 +9431,72 @@ paths:
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/batch:
+    post:
+      summary: Workflow batch operations.
+      description: Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+      operationId: batch_workflows
+      tags:
+        - Workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+      responses:
+        '202':
+          description: Cancellation requests accepted with a result for each workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}/runState:
+    patch:
+      summary: Set the run state of a workflow.
+      description: Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+      operationId: set_workflow_run_state
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workflows/{workloadId}:
@@ -20929,12 +20996,64 @@ components:
       minLength: 1
       maxLength: 63
       example: NVIDIA-H100-80GB-HBM3
+    DropCapability:
+      type: string
+      enum:
+        - ALL
+        - AUDIT_CONTROL
+        - AUDIT_READ
+        - AUDIT_WRITE
+        - BLOCK_SUSPEND
+        - CHOWN
+        - DAC_OVERRIDE
+        - DAC_READ_SEARCH
+        - FOWNER
+        - FSETID
+        - IPC_LOCK
+        - IPC_OWNER
+        - KILL
+        - LEASE
+        - LINUX_IMMUTABLE
+        - MAC_ADMIN
+        - MAC_OVERRIDE
+        - MKNOD
+        - NET_ADMIN
+        - NET_BIND_SERVICE
+        - NET_BROADCAST
+        - NET_RAW
+        - SETGID
+        - SETFCAP
+        - SETPCAP
+        - SETUID
+        - SYS_ADMIN
+        - SYS_BOOT
+        - SYS_CHROOT
+        - SYS_MODULE
+        - SYS_NICE
+        - SYS_PACCT
+        - SYS_PTRACE
+        - SYS_RAWIO
+        - SYS_RESOURCE
+        - SYS_TIME
+        - SYS_TTY_CONFIG
+        - SYSLOG
+        - WAKE_ALARM
+    DropCapabilities:
+      description: POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+      type: array
+      items:
+        $ref: '#/components/schemas/DropCapability'
+      example:
+        - ALL
+      nullable: true
     DistributedInferenceLeaderWorkerSpecSecurity:
       title: DistributedInferenceLeaderWorkerSpecSecurity
       nullable: true
       properties:
         capabilities:
           $ref: '#/components/schemas/Capabilities'
+        dropCapabilities:
+          $ref: '#/components/schemas/DropCapabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
         hostNetwork:
@@ -21923,6 +22042,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -22107,6 +22228,8 @@ components:
               $ref: '#/components/schemas/AllowPrivilegeEscalation'
             capabilities:
               $ref: '#/components/schemas/Capabilities'
+            dropCapabilities:
+              $ref: '#/components/schemas/DropCapabilities'
             hostIpc:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
@@ -22425,6 +22548,8 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/Capabilities'
+        dropCapabilities:
+          $ref: '#/components/schemas/DropCapabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
         hostNetwork:
@@ -22609,6 +22734,8 @@ components:
           $ref: '#/components/schemas/AllowPrivilegeEscalation'
         capabilities:
           $ref: '#/components/schemas/Capabilities'
+        dropCapabilities:
+          $ref: '#/components/schemas/DropCapabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
         hostNetwork:
@@ -23599,6 +23726,8 @@ components:
           properties:
             capabilities:
               $ref: '#/components/schemas/ArrayRules'
+            dropCapabilities:
+              $ref: '#/components/schemas/ArrayRules'
             hostIpc:
               $ref: '#/components/schemas/BooleanRules'
             hostNetwork:
@@ -24029,6 +24158,8 @@ components:
         allowPrivilegeEscalation:
           $ref: '#/components/schemas/BooleanRules'
         capabilities:
+          $ref: '#/components/schemas/ArrayRules'
+        dropCapabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
           $ref: '#/components/schemas/BooleanRules'
@@ -25190,6 +25321,8 @@ components:
               properties:
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -25355,6 +25488,8 @@ components:
               nullable: true
               properties:
                 capabilities:
+                  $ref: '#/components/schemas/ArrayRules'
+                dropCapabilities:
                   $ref: '#/components/schemas/ArrayRules'
                 hostIpc:
                   $ref: '#/components/schemas/BooleanRules'
@@ -29261,6 +29396,7 @@ components:
         - delete
         - suspend
         - resume
+        - cancel
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
       type: string
@@ -30853,6 +30989,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -31192,6 +31330,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -31367,6 +31507,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -31575,6 +31717,8 @@ components:
               properties:
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -32105,6 +32249,8 @@ components:
               $ref: '#/components/schemas/AllowPrivilegeEscalation'
             capabilities:
               $ref: '#/components/schemas/Capabilities'
+            dropCapabilities:
+              $ref: '#/components/schemas/DropCapabilities'
             hostIpc:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
@@ -32296,6 +32442,39 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowBatchAction:
+      type: string
+      description: The action to perform on workflows submitted through the workflows API.
+      enum:
+        - cancel
+    WorkflowBatch:
+      type: object
+      description: The IDs and action to perform on up to 100 native workflows.
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+    WorkflowRunState:
+      type: string
+      description: Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+      enum:
+        - cancel
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
     WorkflowProgressResponse:
       type: object
       required:
@@ -32490,6 +32669,8 @@ components:
               $ref: '#/components/schemas/AllowPrivilegeEscalation'
             capabilities:
               $ref: '#/components/schemas/Capabilities'
+            dropCapabilities:
+              $ref: '#/components/schemas/DropCapabilities'
             hostIpc:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
@@ -32697,6 +32878,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -32964,6 +33147,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -33170,6 +33355,8 @@ components:
                   $ref: '#/components/schemas/AllowPrivilegeEscalation'
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
@@ -33389,6 +33576,8 @@ components:
               properties:
                 capabilities:
                   $ref: '#/components/schemas/Capabilities'
+                dropCapabilities:
+                  $ref: '#/components/schemas/DropCapabilities'
                 hostIpc:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:

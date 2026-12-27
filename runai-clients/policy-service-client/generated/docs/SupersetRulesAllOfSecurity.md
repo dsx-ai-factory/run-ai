@@ -6,6 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **AllowPrivilegeEscalation** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Capabilities** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
+**DropCapabilities** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **HostIpc** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **HostNetwork** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Privileged** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
@@ -106,6 +107,41 @@ HasCapabilities returns a boolean if a field has been set.
 `func (o *SupersetRulesAllOfSecurity) UnsetCapabilities()`
 
 UnsetCapabilities ensures that no value is present for Capabilities, not even an explicit nil
+### GetDropCapabilities
+
+`func (o *SupersetRulesAllOfSecurity) GetDropCapabilities() ArrayRules`
+
+GetDropCapabilities returns the DropCapabilities field if non-nil, zero value otherwise.
+
+### GetDropCapabilitiesOk
+
+`func (o *SupersetRulesAllOfSecurity) GetDropCapabilitiesOk() (*ArrayRules, bool)`
+
+GetDropCapabilitiesOk returns a tuple with the DropCapabilities field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDropCapabilities
+
+`func (o *SupersetRulesAllOfSecurity) SetDropCapabilities(v ArrayRules)`
+
+SetDropCapabilities sets DropCapabilities field to given value.
+
+### HasDropCapabilities
+
+`func (o *SupersetRulesAllOfSecurity) HasDropCapabilities() bool`
+
+HasDropCapabilities returns a boolean if a field has been set.
+
+### SetDropCapabilitiesNil
+
+`func (o *SupersetRulesAllOfSecurity) SetDropCapabilitiesNil(b bool)`
+
+ SetDropCapabilitiesNil sets the value for DropCapabilities to be an explicit nil
+
+### UnsetDropCapabilities
+`func (o *SupersetRulesAllOfSecurity) UnsetDropCapabilities()`
+
+UnsetDropCapabilities ensures that no value is present for DropCapabilities, not even an explicit nil
 ### GetHostIpc
 
 `func (o *SupersetRulesAllOfSecurity) GetHostIpc() BooleanRules`

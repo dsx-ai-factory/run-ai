@@ -36,6 +36,7 @@ func (wc *WorkflowComposer) composeSecurity(src *workloadsApi.WorkspaceSpecSpecA
 				composer.BoolToBool, nil),
 			wc.fc.ComposeRunAsNonRoot(src.RunAsNonRoot.Get(), src.Privileged.Get(), &containerSecurity.RunAsNonRoot, composer.BoolToBool, nil),
 			wc.fc.ComposeCapabilities(src.Capabilities, &containerSecurity.Capabilities, composer.MapToK8sCapabilities, nil),
+			wc.fc.ComposeDropCapabilities(src.DropCapabilities, &containerSecurity.Capabilities, composer.MapToK8sDropCapabilities, nil),
 			wc.fc.ComposeSeccompProfile(src.SeccompProfileType.Get(), nil, &containerSecurity.SeccompProfile, composer.StringToSeccompProfile, nil),
 		)
 

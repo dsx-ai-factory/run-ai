@@ -271,6 +271,7 @@ Class | Method | HTTP request | Description
  - [DistributedPolicyRulesV2](docs/DistributedPolicyRulesV2.md)
  - [DistributedPolicyRulesV2Worker](docs/DistributedPolicyRulesV2Worker.md)
  - [DistributedPolicyV2](docs/DistributedPolicyV2.md)
+ - [DropCapability](docs/DropCapability.md)
  - [EffectiveRules](docs/EffectiveRules.md)
  - [EffectiveRulesEffectiveRulesInner](docs/EffectiveRulesEffectiveRulesInner.md)
  - [EmptyDir](docs/EmptyDir.md)

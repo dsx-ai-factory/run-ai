@@ -350,6 +350,7 @@ func (itc *InterTrainToJobComposer) processSecurityFields(_ context.Context, src
 			itc.fc.ComposeAllowPrivilegeEscalation(src.AllowPrivilegeEscalation.Get(), src.Privileged.Get(), &container.SecurityContext.AllowPrivilegeEscalation, composer.BoolToBool, nil),
 			itc.fc.ComposeRunAsNonRoot(src.RunAsNonRoot.Get(), src.Privileged.Get(), &container.SecurityContext.RunAsNonRoot, composer.BoolToBool, nil),
 			itc.fc.ComposeCapabilities(src.Capabilities, &container.SecurityContext.Capabilities, composer.MapToK8sCapabilities, nil),
+			itc.fc.ComposeDropCapabilities(src.DropCapabilities, &container.SecurityContext.Capabilities, composer.MapToK8sDropCapabilities, nil),
 			itc.fc.ComposeSeccompProfile(src.SeccompProfileType.Get(), nil, &container.SecurityContext.SeccompProfile, composer.StringToSeccompProfile, nil),
 		)
 

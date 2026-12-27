@@ -28,6 +28,12 @@ type InferencePolicyDefaultsV2AllOfSecurity struct {
 	Capabilities *[]Capability `json:"capabilities,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//DropCapabilities *[]DropCapability `json:"dropCapabilities,omitempty"`
+	DropCapabilities *[]DropCapability `json:"dropCapabilities,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Whether to enable host IPC. Defaults to false.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//HostIpc *bool `json:"hostIpc,omitempty"`
@@ -88,6 +94,11 @@ func AssertInferencePolicyDefaultsV2AllOfSecurityRequired(obj InferencePolicyDef
 
 // AssertInferencePolicyDefaultsV2AllOfSecurityConstraints checks if the values respects the defined constraints
 func AssertInferencePolicyDefaultsV2AllOfSecurityConstraints(obj InferencePolicyDefaultsV2AllOfSecurity) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

@@ -315,6 +315,7 @@ Class | Method | HTTP request | Description
  - [DockerRegistryListResponse](docs/DockerRegistryListResponse.md)
  - [DockerRegistrySpec](docs/DockerRegistrySpec.md)
  - [DockerRegistryUpdateRequest](docs/DockerRegistryUpdateRequest.md)
+ - [DropCapability](docs/DropCapability.md)
  - [EmptyDir](docs/EmptyDir.md)
  - [EmptyDirInstance](docs/EmptyDirInstance.md)
  - [EncryptionKeyId](docs/EncryptionKeyId.md)

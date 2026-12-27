@@ -15,6 +15,7 @@ type mapValue interface {
 	string |
 		workloadsApi.Connection |
 		workloadsApi.Capability |
+		workloadsApi.DropCapability |
 		workloadsApi.ExtendedResource |
 		workloadsApi.HostPathInstance |
 		workloadsApi.NfsInstance |

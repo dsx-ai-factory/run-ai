@@ -60,6 +60,8 @@ Workflow:
           capabilities:
             add:
             - NET_ADMIN
+            drop:
+            - ALL
           readOnlyRootFilesystem: true
           runAsGroup: 2000
           runAsNonRoot: true

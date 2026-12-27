@@ -167,6 +167,7 @@ pkg/api/model_docker_registry_creation_spec.go
 pkg/api/model_docker_registry_list_response.go
 pkg/api/model_docker_registry_spec.go
 pkg/api/model_docker_registry_update_request.go
+pkg/api/model_drop_capability.go
 pkg/api/model_empty_dir.go
 pkg/api/model_empty_dir_instance.go
 pkg/api/model_encryption_key_id.go

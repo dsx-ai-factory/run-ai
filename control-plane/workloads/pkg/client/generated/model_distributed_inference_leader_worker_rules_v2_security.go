@@ -23,6 +23,7 @@ var _ MappedNullable = &DistributedInferenceLeaderWorkerRulesV2Security{}
 // DistributedInferenceLeaderWorkerRulesV2Security struct for DistributedInferenceLeaderWorkerRulesV2Security
 type DistributedInferenceLeaderWorkerRulesV2Security struct {
 	Capabilities           NullableArrayRules              `json:"capabilities,omitempty"`
+	DropCapabilities       NullableArrayRules              `json:"dropCapabilities,omitempty"`
 	HostIpc                NullableBooleanRules            `json:"hostIpc,omitempty"`
 	HostNetwork            NullableBooleanRules            `json:"hostNetwork,omitempty"`
 	Privileged             NullableBooleanRules            `json:"privileged,omitempty"`
@@ -93,6 +94,49 @@ func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetCapabilitiesNil() {
 // UnsetCapabilities ensures that no value is present for Capabilities, not even an explicit nil
 func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetCapabilities() {
 	o.Capabilities.Unset()
+}
+
+// GetDropCapabilities returns the DropCapabilities field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetDropCapabilities() ArrayRules {
+	if o == nil || IsNil(o.DropCapabilities.Get()) {
+		var ret ArrayRules
+		return ret
+	}
+	return *o.DropCapabilities.Get()
+}
+
+// GetDropCapabilitiesOk returns a tuple with the DropCapabilities field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetDropCapabilitiesOk() (*ArrayRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.DropCapabilities.Get(), o.DropCapabilities.IsSet()
+}
+
+// HasDropCapabilities returns a boolean if a field has been set.
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) HasDropCapabilities() bool {
+	if o != nil && o.DropCapabilities.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetDropCapabilities gets a reference to the given NullableArrayRules and assigns it to the DropCapabilities field.
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetDropCapabilities(v ArrayRules) {
+	o.DropCapabilities.Set(&v)
+}
+
+// SetDropCapabilitiesNil sets the value for DropCapabilities to be an explicit nil
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetDropCapabilitiesNil() {
+	o.DropCapabilities.Set(nil)
+}
+
+// UnsetDropCapabilities ensures that no value is present for DropCapabilities, not even an explicit nil
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetDropCapabilities() {
+	o.DropCapabilities.Unset()
 }
 
 // GetHostIpc returns the HostIpc field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -537,6 +581,9 @@ func (o DistributedInferenceLeaderWorkerRulesV2Security) ToMap() (map[string]int
 	toSerialize := map[string]interface{}{}
 	if o.Capabilities.IsSet() {
 		toSerialize["capabilities"] = o.Capabilities.Get()
+	}
+	if o.DropCapabilities.IsSet() {
+		toSerialize["dropCapabilities"] = o.DropCapabilities.Get()
 	}
 	if o.HostIpc.IsSet() {
 		toSerialize["hostIpc"] = o.HostIpc.Get()

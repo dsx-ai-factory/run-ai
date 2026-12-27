@@ -415,6 +415,7 @@ Class | Method | HTTP request | Description
  - [DistributedTemplatesListResponse](docs/DistributedTemplatesListResponse.md)
  - [DistributedTemplatesListResponseItem](docs/DistributedTemplatesListResponseItem.md)
  - [DistributedWorkload](docs/DistributedWorkload.md)
+ - [DropCapability](docs/DropCapability.md)
  - [ElementMetricType](docs/ElementMetricType.md)
  - [EmptyDir](docs/EmptyDir.md)
  - [EmptyDirInstance](docs/EmptyDirInstance.md)

@@ -7684,6 +7684,7 @@ paths:
       summary: Create a workflow.
       tags:
       - Workflows
+      x-runai-raw-request-body: true
       x-service: workloads
       x-test-coverage:
       - control-plane/workloads/pkg/services_crud/workflows_service_test.go
@@ -28047,6 +28048,58 @@ components:
         $ref: '#/components/schemas/Capability'
       nullable: true
       type: array
+    DropCapability:
+      enum:
+      - ALL
+      - AUDIT_CONTROL
+      - AUDIT_READ
+      - AUDIT_WRITE
+      - BLOCK_SUSPEND
+      - CHOWN
+      - DAC_OVERRIDE
+      - DAC_READ_SEARCH
+      - FOWNER
+      - FSETID
+      - IPC_LOCK
+      - IPC_OWNER
+      - KILL
+      - LEASE
+      - LINUX_IMMUTABLE
+      - MAC_ADMIN
+      - MAC_OVERRIDE
+      - MKNOD
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - NET_BROADCAST
+      - NET_RAW
+      - SETGID
+      - SETFCAP
+      - SETPCAP
+      - SETUID
+      - SYS_ADMIN
+      - SYS_BOOT
+      - SYS_CHROOT
+      - SYS_MODULE
+      - SYS_NICE
+      - SYS_PACCT
+      - SYS_PTRACE
+      - SYS_RAWIO
+      - SYS_RESOURCE
+      - SYS_TIME
+      - SYS_TTY_CONFIG
+      - SYSLOG
+      - WAKE_ALARM
+      type: string
+    DropCapabilities:
+      description: "POSIX capabilities to remove from running containers. Use ALL\
+        \ to drop every capability, as required by the Kubernetes restricted Pod Security\
+        \ Standard."
+      example:
+      - ALL
+      items:
+        $ref: '#/components/schemas/DropCapability'
+      nullable: true
+      type: array
     HostIpc:
       description: Whether to enable host IPC. Defaults to false.
       example: false
@@ -29684,20 +29737,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -30657,20 +30712,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -31745,20 +31802,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -32252,6 +32311,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:
@@ -34028,20 +34097,22 @@ components:
           toolType: pytorch
           toolName: my-pytorch
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         slotsPerWorker: null
         distributedFramework: MPI
         probes:
@@ -34761,20 +34832,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: null
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -36010,20 +36083,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: null
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -37281,20 +37356,22 @@ components:
             toolType: pytorch
             toolName: my-pytorch
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           distributedFramework: MPI
           probes:
@@ -37993,20 +38070,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: null
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -39264,20 +39343,22 @@ components:
               toolType: pytorch
               toolName: my-pytorch
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             distributedFramework: MPI
             probes:
@@ -39987,20 +40068,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -41258,20 +41341,22 @@ components:
                 toolType: pytorch
                 toolName: my-pytorch
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               distributedFramework: MPI
               probes:
@@ -41968,20 +42053,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: null
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -43239,20 +43326,22 @@ components:
                 toolType: pytorch
                 toolName: my-pytorch
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               slotsPerWorker: null
               distributedFramework: MPI
               probes:
@@ -44046,20 +44135,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -45021,20 +45112,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -45988,20 +46081,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -47041,20 +47136,22 @@ components:
         preemptibility: preemptible
         cleanPodPolicy: None
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         slotsPerWorker: null
         tolerations:
         - seconds: 1
@@ -48033,20 +48130,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: null
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -48990,20 +49089,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -49961,20 +50062,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: null
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -50915,20 +51018,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -52302,6 +52407,8 @@ components:
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
@@ -53273,6 +53380,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -54236,6 +54345,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -56317,20 +56428,22 @@ components:
           name: h100
           type: s3
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         placementRef: h100
         environmentVariables:
         - podFieldRef:
@@ -57583,20 +57696,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -57972,20 +58087,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -58361,20 +58478,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -58750,20 +58869,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -59139,20 +59260,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -59540,20 +59663,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -59929,20 +60054,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -60318,20 +60445,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -60707,20 +60836,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -61096,20 +61227,22 @@ components:
               name: h100
               type: s3
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             placementRef: h100
             environmentVariables:
             - podFieldRef:
@@ -62911,20 +63044,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -63300,20 +63435,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -63689,20 +63826,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -64078,20 +64217,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -64467,20 +64608,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -64868,20 +65011,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -65257,20 +65402,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -65646,20 +65793,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -66035,20 +66184,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -66424,20 +66575,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -68238,20 +68391,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -68627,20 +68782,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -69016,20 +69173,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -69405,20 +69564,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -69794,20 +69955,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -70195,20 +70358,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -70584,20 +70749,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -70973,20 +71140,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -71362,20 +71531,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -71751,20 +71922,22 @@ components:
                 name: h100
                 type: s3
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               placementRef: h100
               environmentVariables:
               - podFieldRef:
@@ -74090,20 +74263,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -75251,20 +75426,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -76250,20 +76427,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -77551,20 +77730,22 @@ components:
             toolType: pytorch
             toolName: my-pytorch
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           distributedFramework: MPI
           probes:
@@ -78225,20 +78406,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -79495,20 +79678,22 @@ components:
             toolType: pytorch
             toolName: my-pytorch
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           distributedFramework: MPI
           probes:
@@ -80183,20 +80368,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -81484,20 +81671,22 @@ components:
               toolType: pytorch
               toolName: my-pytorch
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             distributedFramework: MPI
             probes:
@@ -82158,20 +82347,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -83428,20 +83619,22 @@ components:
               toolType: pytorch
               toolName: my-pytorch
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             distributedFramework: MPI
             probes:
@@ -84095,20 +84288,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -85396,20 +85591,22 @@ components:
               toolType: pytorch
               toolName: my-pytorch
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             distributedFramework: MPI
             probes:
@@ -86070,20 +86267,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -87340,20 +87539,22 @@ components:
               toolType: pytorch
               toolName: my-pytorch
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             distributedFramework: MPI
             probes:
@@ -88100,20 +88301,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -89075,20 +89278,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -90009,20 +90214,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -90978,20 +91185,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -91912,20 +92121,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -92879,20 +93090,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -93813,20 +94026,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -94777,20 +94992,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -95711,20 +95928,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -96715,20 +96934,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -97691,20 +97912,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -98690,20 +98913,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -99700,20 +99925,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: preemptible
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -100673,20 +100900,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -101609,20 +101838,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -102580,20 +102811,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -103516,20 +103749,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -104485,20 +104720,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -105421,20 +105658,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -106387,20 +106626,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -107323,20 +107564,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -108289,20 +108532,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -109242,20 +109487,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -110199,20 +110446,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -111226,20 +111475,22 @@ components:
         preemptibility: preemptible
         cleanPodPolicy: None
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         slotsPerWorker: null
         tolerations:
         - seconds: 1
@@ -112186,20 +112437,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -113147,20 +113400,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -114094,20 +114349,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -115047,20 +115304,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -115992,20 +116251,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: preemptible
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -116960,20 +117221,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -117907,20 +118170,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -118860,20 +119125,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -119803,20 +120070,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -120771,20 +121040,22 @@ components:
             preemptibility: preemptible
             cleanPodPolicy: None
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             tolerations:
             - seconds: 1
@@ -121718,20 +121989,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -122671,20 +122944,22 @@ components:
             preemptibility: preemptible
             cleanPodPolicy: None
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             tolerations:
             - seconds: 1
@@ -123611,20 +123886,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -124579,20 +124856,22 @@ components:
             preemptibility: preemptible
             cleanPodPolicy: None
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             tolerations:
             - seconds: 1
@@ -125526,20 +125805,22 @@ components:
                 gpuPortionLimit: 0.5
               preemptibility: preemptible
               security:
-                privileged: ""
                 capabilities:
                 - CHOWN
                 - KILL
                 uidGidSource: fromTheImage
                 hostNetwork: false
+                dropCapabilities:
+                - ALL
                 hostIpc: false
+                runAsNonRoot: true
+                runAsUid: 500
+                readOnlyRootFilesystem: false
+                privileged: ""
                 runAsGid: 30
                 supplementalGroups: "2,3,5,8"
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUid: 500
                 seccompProfileType: RuntimeDefault
-                readOnlyRootFilesystem: false
               tolerations:
               - seconds: 1
                 effect: NoSchedule
@@ -126479,20 +126760,22 @@ components:
             preemptibility: preemptible
             cleanPodPolicy: None
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             slotsPerWorker: null
             tolerations:
             - seconds: 1
@@ -127461,20 +127744,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -128408,20 +128693,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -129371,20 +129658,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -130318,20 +130607,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -131285,20 +131576,22 @@ components:
           preemptibility: preemptible
           cleanPodPolicy: None
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           tolerations:
           - seconds: 1
@@ -132232,20 +132525,22 @@ components:
               gpuPortionLimit: 0.5
             preemptibility: preemptible
             security:
-              privileged: ""
               capabilities:
               - CHOWN
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
+              runAsNonRoot: true
+              runAsUid: 500
+              readOnlyRootFilesystem: false
+              privileged: ""
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
               allowPrivilegeEscalation: false
-              runAsNonRoot: true
-              runAsUid: 500
               seccompProfileType: RuntimeDefault
-              readOnlyRootFilesystem: false
             tolerations:
             - seconds: 1
               effect: NoSchedule
@@ -133217,6 +133512,8 @@ components:
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
@@ -134188,6 +134485,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -135120,6 +135419,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -136087,6 +136388,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -137019,6 +137322,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -137984,6 +138289,8 @@ components:
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
@@ -138916,6 +139223,8 @@ components:
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
@@ -139878,6 +140187,8 @@ components:
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
@@ -140810,6 +141121,8 @@ components:
               - KILL
               uidGidSource: fromTheImage
               hostNetwork: false
+              dropCapabilities:
+              - ALL
               hostIpc: false
               runAsGid: 30
               supplementalGroups: "2,3,5,8"
@@ -141773,6 +142086,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -142723,6 +143038,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -143677,6 +143994,8 @@ components:
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
@@ -145058,6 +145377,16 @@ components:
             $ref: '#/components/schemas/Capability'
           nullable: true
           type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
+          nullable: true
+          type: array
         hostIpc:
           description: Whether to enable host IPC. Defaults to false.
           example: false
@@ -145373,6 +145702,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:
@@ -146682,6 +147021,8 @@ components:
         allowPrivilegeEscalation:
           $ref: '#/components/schemas/BooleanRules'
         capabilities:
+          $ref: '#/components/schemas/ArrayRules'
+        dropCapabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
           $ref: '#/components/schemas/BooleanRules'
@@ -153321,20 +153662,22 @@ components:
       type: object
     WorkspaceSpecSpec_allOf_security:
       example:
-        privileged: ""
         capabilities:
         - CHOWN
         - KILL
         uidGidSource: fromTheImage
         hostNetwork: false
+        dropCapabilities:
+        - ALL
         hostIpc: false
+        runAsNonRoot: true
+        runAsUid: 500
+        readOnlyRootFilesystem: false
+        privileged: ""
         runAsGid: 30
         supplementalGroups: "2,3,5,8"
         allowPrivilegeEscalation: false
-        runAsNonRoot: true
-        runAsUid: 500
         seccompProfileType: RuntimeDefault
-        readOnlyRootFilesystem: false
       nullable: true
       properties:
         allowPrivilegeEscalation:
@@ -153352,6 +153695,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:
@@ -154070,6 +154423,8 @@ components:
         - KILL
         uidGidSource: fromTheImage
         hostNetwork: false
+        dropCapabilities:
+        - ALL
         hostIpc: false
         runAsGid: 30
         supplementalGroups: "2,3,5,8"
@@ -154087,6 +154442,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:
@@ -155410,20 +155775,22 @@ components:
             name: h100
             type: s3
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           placementRef: h100
           environmentVariables:
           - podFieldRef:
@@ -155799,20 +156166,22 @@ components:
             name: h100
             type: s3
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           placementRef: h100
           environmentVariables:
           - podFieldRef:
@@ -156188,20 +156557,22 @@ components:
             name: h100
             type: s3
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           placementRef: h100
           environmentVariables:
           - podFieldRef:
@@ -156577,20 +156948,22 @@ components:
             name: h100
             type: s3
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           placementRef: h100
           environmentVariables:
           - podFieldRef:
@@ -156966,20 +157339,22 @@ components:
             name: h100
             type: s3
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           placementRef: h100
           environmentVariables:
           - podFieldRef:
@@ -157255,6 +157630,8 @@ components:
       nullable: true
       properties:
         capabilities:
+          $ref: '#/components/schemas/ArrayRules'
+        dropCapabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
           $ref: '#/components/schemas/BooleanRules'

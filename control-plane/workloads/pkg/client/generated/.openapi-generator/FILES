@@ -194,6 +194,7 @@ docs/DistributedTemplateUpdateRequest.md
 docs/DistributedTemplatesListResponse.md
 docs/DistributedTemplatesListResponseItem.md
 docs/DistributedWorkload.md
+docs/DropCapability.md
 docs/ElementMetricType.md
 docs/EmptyDir.md
 docs/EmptyDirInstance.md
@@ -870,6 +871,7 @@ model_distributed_template_update_request.go
 model_distributed_templates_list_response.go
 model_distributed_templates_list_response_item.go
 model_distributed_workload.go
+model_drop_capability.go
 model_element_metric_type.go
 model_empty_dir.go
 model_empty_dir_instance.go
