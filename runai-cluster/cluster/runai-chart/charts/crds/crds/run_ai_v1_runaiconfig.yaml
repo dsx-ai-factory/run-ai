@@ -333,6 +333,8 @@ spec:
                                 description: |-
                                   SectionName is the name of the Gateway listener to attach the route to.
                                   When empty, the route attaches to every compatible listener of the Gateway.
+                                maxLength: 253
+                                pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
                                 type: string
                             type: object
                             x-kubernetes-validations:
@@ -343,7 +345,8 @@ spec:
                                 && self.__namespace__ != '''')'
                             - message: sectionName requires name and namespace in
                                 a gatewayAPI override
-                              rule: '!has(self.sectionName) || has(self.name)'
+                              rule: '!has(self.sectionName) || self.sectionName ==
+                                '''' || has(self.name)'
                           mgmtPrometheusIngress:
                             description: Ingress defines configuration of the researcher-service
                               ingress
@@ -1992,6 +1995,8 @@ spec:
                         description: |-
                           SectionName is the name of the Gateway listener to attach the route to.
                           When empty, the route attaches to every compatible listener of the Gateway.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
                         type: string
                     type: object
                     x-kubernetes-validations:
@@ -2002,7 +2007,8 @@ spec:
                         != '''')'
                     - message: sectionName requires name and namespace in a gatewayAPI
                         override
-                      rule: '!has(self.sectionName) || has(self.name)'
+                      rule: '!has(self.sectionName) || self.sectionName == '''' ||
+                        has(self.name)'
                   idleTimeout:
                     description: IdleTimeout specifies the time in seconds for router
                       idle timeout
@@ -3745,6 +3751,8 @@ spec:
                         description: |-
                           SectionName is the name of the Gateway listener to attach routes to.
                           When empty, routes attach to every compatible listener of the Gateway.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
                         type: string
                     type: object
                     x-kubernetes-validations:
@@ -22176,6 +22184,8 @@ spec:
                         description: |-
                           SectionName is the name of the Gateway listener to attach the route to.
                           When empty, the route attaches to every compatible listener of the Gateway.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
                         type: string
                     type: object
                     x-kubernetes-validations:
@@ -22186,7 +22196,8 @@ spec:
                         != '''')'
                     - message: sectionName requires name and namespace in a gatewayAPI
                         override
-                      rule: '!has(self.sectionName) || has(self.name)'
+                      rule: '!has(self.sectionName) || self.sectionName == '''' ||
+                        has(self.name)'
                   image:
                     description: Image is the configuration of the researcher-service
                       image

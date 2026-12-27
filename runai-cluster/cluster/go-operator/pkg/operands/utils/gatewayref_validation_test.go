@@ -16,6 +16,7 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	structuralschema "k8s.io/apiextensions-apiserver/pkg/apiserver/schema"
 	"k8s.io/apiextensions-apiserver/pkg/apiserver/schema/cel"
+	"k8s.io/apiextensions-apiserver/pkg/apiserver/validation"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	celconfig "k8s.io/apiserver/pkg/apis/cel"
 	"sigs.k8s.io/yaml"
@@ -45,19 +46,41 @@ func findGatewayRefSchema(s *apiextensionsv1.JSONSchemaProps) *apiextensionsv1.J
 	return nil
 }
 
-// validateGatewayRef runs the generated GatewayRef CEL rules against obj.
-func validateGatewayRef(obj map[string]interface{}) field.ErrorList {
+// loadRunaiConfigSchema reads the OpenAPI schema of the generated RunaiConfig CRD.
+func loadRunaiConfigSchema() *apiextensionsv1.JSONSchemaProps {
 	raw, err := os.ReadFile(runaiConfigCRDPath)
 	Expect(err).NotTo(HaveOccurred())
 	crd := &apiextensionsv1.CustomResourceDefinition{}
 	Expect(yaml.Unmarshal(raw, crd)).To(Succeed())
+	return crd.Spec.Versions[0].Schema.OpenAPIV3Schema
+}
 
-	v1Schema := findGatewayRefSchema(crd.Spec.Versions[0].Schema.OpenAPIV3Schema)
+func toInternalSchema(s *apiextensionsv1.JSONSchemaProps) *apiextensions.JSONSchemaProps {
+	internal := &apiextensions.JSONSchemaProps{}
+	Expect(apiextensionsv1.Convert_v1_JSONSchemaProps_To_apiextensions_JSONSchemaProps(s, internal, nil)).To(Succeed())
+	return internal
+}
+
+// validateSchemaAt runs the OpenAPI constraints of the property at path against value.
+func validateSchemaAt(path []string, value string) field.ErrorList {
+	schema := *loadRunaiConfigSchema()
+	for _, name := range path {
+		child, ok := schema.Properties[name]
+		Expect(ok).To(BeTrue(), "property %q not found in CRD schema", name)
+		schema = child
+	}
+
+	validator, _, err := validation.NewSchemaValidator(toInternalSchema(&schema))
+	Expect(err).NotTo(HaveOccurred())
+	return validation.ValidateCustomResource(field.NewPath(path[0], path[1:]...), value, validator)
+}
+
+// validateGatewayRef runs the generated GatewayRef CEL rules against obj.
+func validateGatewayRef(obj map[string]interface{}) field.ErrorList {
+	v1Schema := findGatewayRefSchema(loadRunaiConfigSchema())
 	Expect(v1Schema).NotTo(BeNil())
 
-	internal := &apiextensions.JSONSchemaProps{}
-	Expect(apiextensionsv1.Convert_v1_JSONSchemaProps_To_apiextensions_JSONSchemaProps(v1Schema, internal, nil)).To(Succeed())
-	structural, err := structuralschema.NewStructural(internal)
+	structural, err := structuralschema.NewStructural(toInternalSchema(v1Schema))
 	Expect(err).NotTo(HaveOccurred())
 
 	validator := cel.NewValidator(structural, false, celconfig.PerCallLimit)
@@ -80,4 +103,36 @@ var _ = Describe("GatewayRef CEL validation", func() {
 	It("rejects sectionName without name and namespace", func() {
 		Expect(validateGatewayRef(map[string]interface{}{"sectionName": "https"})).NotTo(BeEmpty())
 	})
+
+	It("accepts an explicitly empty sectionName without name and namespace", func() {
+		Expect(validateGatewayRef(map[string]interface{}{"sectionName": ""})).To(BeEmpty())
+	})
+})
+
+var _ = Describe("sectionName schema validation", func() {
+	for _, path := range [][]string{
+		{"spec", "global", "gatewayAPI", "sectionName"},
+		{"spec", "cluster-api", "gatewayAPI", "sectionName"},
+		{"spec", "researcher-service", "gatewayAPI", "sectionName"},
+		{"spec", "__internal", "global", "nmc", "mgmtPrometheusGatewayAPI", "sectionName"},
+	} {
+		path := path
+
+		DescribeTable(strings.Join(path, "."),
+			func(value string, valid bool) {
+				errs := validateSchemaAt(path, value)
+				if valid {
+					Expect(errs).To(BeEmpty())
+					return
+				}
+				Expect(errs).NotTo(BeEmpty())
+			},
+			Entry("accepts an empty value", "", true),
+			Entry("accepts a listener name", "https", true),
+			Entry("accepts a dotted listener name", "https.internal-1", true),
+			Entry("rejects upper case", "HTTPS", false),
+			Entry("rejects underscores", "https_internal", false),
+			Entry("rejects more than 253 characters", strings.Repeat("a", 254), false),
+		)
+	}
 })
