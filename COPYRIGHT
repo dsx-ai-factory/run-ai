@@ -8092,6 +8092,7 @@ Components:
   github.com/cenkalti/backoff/v4 v4.3.0
   github.com/cenkalti/backoff/v5 v5.0.3
   github.com/cenkalti/backoff/v7 v7.1.1
+  github.com/cenkalti/backoff/v7 v7.1.5
 
 The MIT License (MIT)
 
@@ -14362,8 +14363,8 @@ Copyright Jack Christensen - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/jackc/pgx/v5 v5.11.0
-  github.com/jackc/pgx/v5 v5.13.0
   github.com/jackc/pgx/v5 v5.14.0
+  github.com/jackc/pgx/v5 v5.14.1
 
 Copyright (c) 2013-2021 Jack Christensen
 
@@ -22987,7 +22988,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261223222334-3b7f6ad2bc9f
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261227202828-30133907b1a5
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -23541,6 +23542,7 @@ Components:
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
   github.com/go-openapi/jsonpointer v1.0.4
+  github.com/go-openapi/jsonpointer v1.0.5
   github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1 v0.1.3
   github.com/kserve/kserve/pkg v0.17.1
   github.com/mattermost/xml-roundtrip-validator v0.1.0
@@ -23878,6 +23880,7 @@ License Text(http://www.apache.org/licenses/LICENSE-2.0)
 Components:
   cel.dev/expr v0.25.2
   cel.dev/expr v0.25.3
+  cel.dev/expr v0.27.0
   cloud.google.com/go/auth v0.23.2
   cloud.google.com/go/auth v0.24.8
   cloud.google.com/go/auth/oauth2adapt v0.2.8
@@ -32968,6 +32971,7 @@ Components:
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.4
+  github.com/go-openapi/jsonpointer v1.0.5
 
 Copyright 2015-2025 go-swagger maintainers
 
