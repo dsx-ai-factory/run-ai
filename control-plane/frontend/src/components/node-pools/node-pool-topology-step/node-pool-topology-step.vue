@@ -228,7 +228,7 @@ import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-t
 import { SchedulingSectionTitle } from "@/components/node-pools/scheduling-section-title";
 import RunaiFoldingSubSection from "@/components/common/runai-folding-sub-section/runai-folding-sub-section.vue";
 import RunaiBtn from "@/components/common/runai-btn/runai-btn.vue";
-import NetworkTopologySelection from "@/components/node-pools/node-pool-edit-form/node-pool-network-section/network-topology-selection/network-topology-selection.vue";
+import NetworkTopologySelection from "./network-topology-selection/network-topology-selection.vue";
 import NodePoolWizardSummary from "@/components/node-pools/node-pool-wizard-summary/node-pool-wizard-summary.vue";
 import {
   completedNodePoolSteps,
