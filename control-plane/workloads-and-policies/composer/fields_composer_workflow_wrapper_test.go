@@ -20,20 +20,9 @@ func workflowWrapperConfig(image string) ClusterStorageConfig {
 	return NewClusterStorageConfigFromCluster(ClusterWithConfig(reported))
 }
 
+// The reported image and the options are covered by the workflow composer's input VS expected tests, which always have
+// an image.
 var _ = Describe("ComposeWorkflowWrapper", func() {
-	It("passes the reported image and the options to the setter", func() {
-		image := "registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-		fc := &FieldsComposer{ClusterStorageConfig: workflowWrapperConfig(image)}
-		options := []string{"--complete", "1-2"}
-		var received *WorkflowWrapperInfo
-		setter := func(src *WorkflowWrapperInfo, _ any, _ any) *workloadsApi.Error {
-			received = src
-			return nil
-		}
-		Expect(fc.ComposeWorkflowWrapper(options, nil, setter, nil)()).To(BeNil())
-		Expect(received).To(Equal(&WorkflowWrapperInfo{Image: image, Options: options}))
-	})
-
 	DescribeTable("rejects missing cluster images before invoking the setter", func(config ClusterStorageConfig) {
 		fc := &FieldsComposer{ClusterStorageConfig: config}
 		called := false

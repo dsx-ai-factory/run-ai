@@ -15,7 +15,7 @@
       :variant="ENotificationBarVariant.Warning"
     >
       The total assigned quota exceeds {{ isProject ? "the department's quota" : "the node pool's total" }} by
-      {{ quotaExcess }} GPUs. {{ entityTitle }}s may not receive their full guaranteed quota.
+      {{ formatGpuCount(quotaExcess) }}. {{ entityTitle }}s may not receive their full guaranteed quota.
     </notification-alert-bar>
     <runai-page-actions
       class="scheduling-actions"
@@ -42,7 +42,6 @@
           :filter-by="{ ...filters, searchTerm }"
           :ranked="ranked"
           :name-label="entityTitle"
-          :node-pool-wizard="nodePoolWizard"
           @update-filter-by="updateFilters"
         />
       </template>
@@ -55,9 +54,21 @@
           :disable="readonly"
           @click="emit('new-org-unit')"
       /></template>
-      <template #selected-rows-actions
-        ><runai-action-button btn-action="moveToRank" :aid="`move-${entityName}s`" @click="showMove = true"
-      /></template>
+      <template #selected-rows-actions>
+        <span
+          class="inline-flex"
+          :tabindex="moveUnsupported ? 0 : undefined"
+          :aria-label="moveUnsupported ? moveHint : undefined"
+        >
+          <runai-action-button
+            btn-action="moveToRank"
+            :aid="`move-${entityName}s`"
+            :disable="moveUnsupported"
+            @click="showMove = true"
+          />
+          <q-tooltip v-if="moveUnsupported">{{ moveHint }}</q-tooltip>
+        </span>
+      </template>
       <template #right-actions>
         <q-btn
           v-if="showToolbarActions"
@@ -300,14 +311,13 @@
                   "
                   :tabindex="simulation ? undefined : 0"
                   class="result-bar"
-                  :class="{ 'simulation-bar': simulation, 'wizard-quota': wizardQuota }"
+                  :class="{ 'simulation-bar': simulation, 'guaranteed-mode': guaranteedMode }"
                   :style="{ '--max-allocation': maxAllocationPosition(row) }"
                   :aria-busy="simulation && simulationStatus === 'loading'"
                 >
                   <simulation-result-bar
                     v-if="simulation && simulationResults?.[row.id]"
-                    :hide-allocation-marker="wizardQuota"
-                    :independent-labels="nodePoolWizard"
+                    :hide-allocation-marker="guaranteedMode"
                     :allocated="simulationResults[row.id].allocated"
                     :unmet="simulationResults[row.id].unmet"
                     :capacity="capacity ?? 0"
@@ -322,7 +332,7 @@
                     aria-hidden="true"
                   />
                   <span
-                    v-else-if="!simulation && wizardQuota && row.quota > 0 && capacityShare(row.quota)"
+                    v-else-if="!simulation && guaranteedMode && row.quota > 0 && capacityShare(row.quota)"
                     class="guaranteed-allocation"
                     aria-hidden="true"
                     :style="{ width: capacityShare(row.quota) }"
@@ -355,7 +365,7 @@
                     </div>
                   </template>
                   <span
-                    v-if="(wizardQuota || simulation) && maxAllocationPosition(row)"
+                    v-if="(guaranteedMode || simulation) && maxAllocationPosition(row)"
                     class="max-allocation-marker"
                     aria-hidden="true"
                   />
@@ -368,7 +378,7 @@
                     min="0"
                     :max="maximumDemand"
                     :value="sliderDemand(row)"
-                    :aria-valuetext="demandText(row)"
+                    :aria-valuetext="formatGpuCount(sliderDemand(row))"
                     :disabled="!canView || simulationCapacity == null"
                     :aria-label="`Simulated GPU demand for ${row.name}`"
                     class="demand-slider"
@@ -379,8 +389,7 @@
                     class="demand-chip"
                     :style="{ '--demand-fraction': capacity ? sliderDemand(row) / capacity : 0 }"
                   >
-                    <strong>{{ sliderDemand(row) }}</strong
-                    >{{ sliderDemand(row) === 1 ? " GPU" : " GPUs" }}
+                    <strong>{{ sliderDemand(row) }}</strong> {{ gpuUnit(sliderDemand(row)) }}
                   </q-chip>
                 </scheduling-result-hover>
               </q-td>
@@ -441,6 +450,11 @@ import {
 import { EOrgUnitSchedulingEntity, EResourceEditorKind } from "@/models/node-pool-scheduling.model";
 
 import { NotificationAlertBar, ENotificationBarVariant } from "@/components/common/notification-alert-bar/index";
+import { MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK } from "@/common/version.constant";
+import { useClusterStore } from "@/stores/cluster.store";
+import { isNewerVersion } from "@/utils/version.util";
+import { usePermissionStore } from "@/stores/permissions.store";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
 import SchedulingResultHover from "./scheduling-result-hover.vue";
 import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
@@ -475,6 +489,8 @@ import type { SchedulingCapabilitiesNullable } from "@/swagger-models/cluster-se
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 import {
   DEPARTMENT_PAGE_SIZE,
+  formatGpuCount,
+  gpuUnit,
   schedulingTotalsWithEdits,
   effectiveDepartmentEdit,
   adjustableSchedulerWeight,
@@ -591,6 +607,15 @@ const baseline = computed(() => {
 const selected = ref(new Set<string>());
 const expanded = ref(new Set<string>([ENTITY_PRIORITY_DEFAULT_VALUE]));
 const showMove = ref(false);
+const clusterStore = useClusterStore();
+const moveHint = `Move to Rank requires cluster version ${MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK} or higher.`;
+const moveUnsupported = computed(() => {
+  if (props.nodePoolWizard) return false;
+  const clusterId = props.baselineRows?.[0]?.clusterId ?? props.rows[0]?.clusterId;
+  if (!clusterId) return true;
+  const version = clusterStore.getClusterVersion(clusterId);
+  return !version || !isNewerVersion(version, MIN_CLUSTER_VERSION_FOR_MOVE_TO_RANK);
+});
 // A saved pool whose settings match no mode keeps its saved fields; before a new pool's mode is chosen,
 // the table shows weights only.
 const gpuFields = computed<IGpuSchedulingFields>(() => {
@@ -600,7 +625,7 @@ const gpuFields = computed<IGpuSchedulingFields>(() => {
     : { ...getGpuSchedulingFields({ quota: false, ranks: false, limits: false }), weight: true };
 });
 const hasQuota = computed(() => gpuFields.value.guaranteedGpus);
-const wizardQuota = computed(() => props.nodePoolWizard && props.draft.mode === ESchedulingMode.Guaranteed);
+const guaranteedMode = computed(() => props.draft.mode === ESchedulingMode.Guaranteed);
 const maxAllocation = computed(() => gpuFields.value.maxGpuAllocation);
 const ranked = computed(() => gpuFields.value.rank);
 const automatic = computed(() => gpuFields.value.automaticWeight);
@@ -696,16 +721,15 @@ const currentRank = computed(() => {
 });
 const headerTooltips = computed<Record<string, string>>(() => {
   const name = entityName.value;
-  const minimumWeightHint = props.nodePoolWizard ? "" : ` (<0.1%${isProject.value && ranked.value ? " share" : ""})`;
   return {
     selection: "The numbers indicate the order in which the Scheduler considers resource allocation in real time.",
     quota: `These GPUs are guaranteed to the ${name} and allocated before any sharing whenever its workloads request them. Cluster conditions such as fragmentation can occasionally prevent the full quota from being allocated. ${isProject.value ? "Across all projects, quota can’t exceed the department’s quota." : "Across all departments, quota can’t exceed the node pool’s capacity."}`,
     department: `The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select ${name}s to move them to another rank.`,
     weight: ranked.value
-      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
+      ? `The weight determines each ${name}’s proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%${isProject.value ? " share" : ""}) and receives resources only when higher ranks or other ${name}s in its rank leave capacity unused.`
       : automatic.value && !props.settingsReadonly
         ? `Automatic weight is derived from the ${name}’s Guaranteed GPU quota. Zero-quota ${name}s receive a small minimum weight. Custom weights can be set in Advanced settings.`
-        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight${minimumWeightHint} and receives resources only when others leave them unused.`,
+        : `The weight determines each ${name}’s proportional share of the resources. A ${name} with 0 guaranteed GPUs gets the minimum weight (<0.1%) and receives resources only when others leave them unused.`,
     limit: hasQuota.value
       ? `This is the upper limit of GPUs a ${name} can consume from a node pool, combining assigned quota and over-quota.`
       : `The maximum number of GPUs a ${name} can use from this node pool.`,
@@ -766,11 +790,14 @@ const currentDepartmentRank = computed(
 );
 const NO_PERMISSION_TOOLTIP = "You don’t have permission to perform this action";
 const cannotEdit = (id: string) => props.canEditDepartment?.(id) === false;
+const canEditPool = computed(() => usePermissionStore().hasPermission(ResourceType.Nodepools, Action.Update));
 function weightTooltip(id: string) {
   const rowReadOnly = cannotEdit(id);
   if (automatic.value && (props.nodePoolWizard || !rowReadOnly)) {
-    const action =
-      props.settingsReadonly || rowReadOnly ? "contact your administrator" : "select Custom in Advanced settings";
+    let action = "contact your administrator";
+    if (!rowReadOnly && !props.settingsReadonly) action = "select Custom in Advanced settings";
+    else if (!props.nodePoolWizard && canEditPool.value)
+      action = "select Custom in Advanced settings on the node pool’s form";
     return `The ${entityName.value}’s weight is proportional to its assigned GPU quota. To set a custom value, ${action}.`;
   }
   return rowReadOnly ? NO_PERMISSION_TOOLTIP : "";
@@ -967,7 +994,7 @@ function resultLegend(row: IDepartmentSchedulingEdit) {
   const result = simulation.value ? simulationResults.value?.[row.id] : undefined;
   if (result) {
     const display = integerSimulationValues(result);
-    if (hasQuota.value && !wizardQuota.value)
+    if (hasQuota.value && !guaranteedMode.value)
       entries.push({
         label: "Expected guaranteed GPU allocation",
         value: display.guaranteed,
@@ -1017,12 +1044,12 @@ function rowWeightPercentage(row: IDepartmentSchedulingEdit): number | undefined
 function percentage(row: IDepartmentSchedulingEdit) {
   const value = rowWeightPercentage(row);
   if (value == null || !Number.isFinite(value)) return "Unknown";
-  if (!props.nodePoolWizard && value > 0 && value < 0.1) return "<0.1%";
-  return `${formatUtil.roundToDecimal(value, 2)}%`;
+  const rounded = formatUtil.roundToDecimal(value, 2);
+  return value > 0 && rounded === 0 ? "<0.01%" : `${rounded}%`;
 }
 function showWeightMarker(row: IDepartmentSchedulingEdit) {
   if (
-    !wizardQuota.value &&
+    !guaranteedMode.value &&
     simulation.value &&
     (simulationResults.value?.[row.id] || simulationStatus.value === "loading")
   )
@@ -1048,10 +1075,6 @@ function sliderDemand({ id }: IDepartmentSchedulingEdit) {
       serverResults.value?.[id]?.demand ??
       defaultSimulationDemand(props.capacity ?? 0),
   );
-}
-function demandText(row: IDepartmentSchedulingEdit) {
-  const value = sliderDemand(row);
-  return `${value} ${value === 1 ? "GPU" : "GPUs"}`;
 }
 function previewDemand(row: IDepartmentSchedulingEdit, event: Event) {
   const input = event.target as HTMLInputElement;
@@ -1393,14 +1416,11 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   padding: 0 15px;
   font-size: 14px;
   border-radius: 3px;
+  border-color: var(--border-default);
 }
-.scheduling-table :deep(.cell--disabled .cell-trigger) {
-  color: var(--text-disabled);
-  border-color: var(--interactive-secondary-disabled-border);
-}
+.scheduling-table :deep(.cell--disabled .cell-trigger),
 .scheduling-table :deep(.unlimited-allocation .cell-trigger) {
   color: var(--text-disabled);
-  border-color: var(--interactive-secondary-disabled-border);
 }
 .department-section--view-only {
   :deep([aid="new-department"]:disabled) {
@@ -1478,16 +1498,16 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   pointer-events: none;
 }
 // The demand thumb can land directly on a marker. Keep both visible and let clicks reach the slider.
-.wizard-quota .weight-track,
-.wizard-quota .max-allocation-marker {
+.guaranteed-mode .weight-track,
+.guaranteed-mode .max-allocation-marker {
   z-index: 1;
 }
-.wizard-quota .weight-track {
+.guaranteed-mode .weight-track {
   // Keep the full 4px marker visible even at zero and 100%.
   inset-inline: 3px 1px;
   overflow: visible;
 }
-.wizard-quota .weight-track .weight-marker {
+.guaranteed-mode .weight-track .weight-marker {
   height: 100%;
 }
 .simulation-bar {

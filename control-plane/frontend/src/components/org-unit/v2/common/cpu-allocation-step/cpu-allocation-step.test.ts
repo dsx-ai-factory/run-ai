@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
-import { Quasar } from "quasar";
+import { Notify, Quasar } from "quasar";
 import CpuAllocationStep from "./cpu-allocation-step.vue";
 import { CpuQuotaInput } from "@/components/org-unit/v2/common/cpu-quota-input";
 import { CpuMemoryQuotaInput } from "@/components/org-unit/v2/common/cpu-memory-quota-input";
@@ -49,7 +49,7 @@ const mountStep = async (props: Record<string, unknown> = {}, overSubscription =
     },
     global: {
       plugins: [
-        Quasar,
+        [Quasar, { plugins: { Notify } }],
         createTestingPinia({
           createSpy: vi.fn,
           initialState: {
@@ -76,7 +76,11 @@ const savedRowPage = async () => {
   const saved = (wrapper.props() as { resources: Resources[] }).resources.find(
     (candidate) => candidate.nodePool?.id === POOL.id,
   );
-  return { nodePoolResources: saved ? [{ resources: { gpu: saved.gpu, cpu: saved.cpu, memory: saved.memory } }] : [] };
+  return {
+    nodePoolResources: saved
+      ? [{ orgUnitName: "vision", resources: { gpu: saved.gpu, cpu: saved.cpu, memory: saved.memory } }]
+      : [],
+  };
 };
 const latestRow = (resources: Partial<Resources>) => ({
   nodePoolResources: [{ resources: { ...resource(), ...resources } }],
@@ -84,6 +88,7 @@ const latestRow = (resources: Partial<Resources>) => ({
 
 describe("CpuAllocationStep", () => {
   beforeEach(() => {
+    document.querySelectorAll(".q-notification").forEach((element) => element.remove());
     vi.mocked(orgUnitService.batchPatchDepartmentNodePoolResources)
       .mockReset()
       .mockResolvedValue({ failed: [], totalFailed: 0 } as never);
@@ -116,6 +121,16 @@ describe("CpuAllocationStep", () => {
     expect(memoryInput().props()).toMatchObject({ modelValue: null, unit: Units.Gb });
   });
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-cpu-allocation"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    await flushPromises();
+    expect(orgUnitService.batchPatchDepartmentNodePoolResources).not.toHaveBeenCalled();
+    expect(wrapper.emitted("saved")).toBeUndefined();
+  });
+
   it("saves the CPU and memory quotas with unlimited limits while GPU over-quota is on", async () => {
     await mountStep();
     await setCpu(6);
@@ -143,6 +158,7 @@ describe("CpuAllocationStep", () => {
       { resolveRowFailures: true },
     );
     expect(wrapper.emitted("saved")).toHaveLength(1);
+    expect(document.querySelector(".q-notification__message")?.textContent).toBe("Department vision saved");
   });
 
   it("sends an unlimited quota as -1, since the server skips a null one", async () => {
@@ -177,7 +193,7 @@ describe("CpuAllocationStep", () => {
 
     expect(step().isDirty).toBe(false);
     expect(cpuInput().props("modelValue")).toBe(6);
-    expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.get('[aid="save-cpu-allocation"]').attributes("disabled")).toBeUndefined();
   });
 
   it("keeps the edit and shows why when the server rejects it", async () => {
@@ -625,6 +641,7 @@ describe("CpuAllocationStep", () => {
       mountStep({ entityType: EQuotaEntity.project, orgUnitId: "project-1", ...props }, overSubscription);
 
     beforeEach(() => {
+      document.querySelectorAll(".q-notification").forEach((element) => element.remove());
       vi.mocked(orgUnitService.batchPatchProjectNodePoolResources)
         .mockReset()
         .mockResolvedValue({ failed: [], totalFailed: 0 } as never);

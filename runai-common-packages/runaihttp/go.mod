@@ -7,7 +7,7 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb v1.0.29
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/stretchr/testify v1.12.1
 )
 

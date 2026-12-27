@@ -4,3 +4,4 @@ groups:
   - image: busybox:1.37
     command: echo
     args: "{{workflow.name}}"
+    workingDir: "{{workflow.uid}}"

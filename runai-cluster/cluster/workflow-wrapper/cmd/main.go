@@ -120,12 +120,14 @@ func main() {
 
 func run(args []string) (int, error) {
 	if len(args) > 0 && args[0] == "--install" {
-		// Older hello-world installers reject the extra argument, so a newer composer
-		// cannot silently run a wrapper that discards the application command.
-		if len(args) != 2 && (len(args) != 3 || args[2] != "--require-command-handover") {
-			return 0, fmt.Errorf("usage: runai-wrapper --install <destination> [--require-command-handover]")
+		destination, inputs, err := parseInstallArgs(args[1:])
+		if err != nil {
+			return 0, err
 		}
-		return 0, install(args[1])
+		if err := install(destination); err != nil {
+			return 0, err
+		}
+		return 0, prepareInputs(inputs)
 	}
 
 	if len(args) == 0 {
@@ -502,6 +504,75 @@ func hasTerminal() bool {
 	}
 	_ = terminal.Close()
 	return true
+}
+
+// installUsage is the installer's usage, which an invalid installer argument returns.
+const installUsage = "usage: runai-wrapper --install <destination> [--require-command-handover] [--input <path> ...]"
+
+// parseInstallArgs returns the installer's destination, and the task's inputs (--input), which the installer prepares
+// after it installs the wrapper. Older hello-world installers reject --require-command-handover, so a newer composer
+// cannot silently run a wrapper that discards the application command.
+func parseInstallArgs(args []string) (string, []string, error) {
+	if len(args) == 0 || strings.HasPrefix(args[0], "--") {
+		return "", nil, errors.New(installUsage)
+	}
+	destination := args[0]
+	args = args[1:]
+	var inputs []string
+	for len(args) > 0 {
+		switch {
+		case args[0] == "--require-command-handover":
+			args = args[1:]
+		case args[0] == "--input" && len(args) > 1 && filepath.IsAbs(args[1]):
+			inputs = append(inputs, args[1])
+			args = args[2:]
+		default:
+			return "", nil, errors.New(installUsage)
+		}
+	}
+	return destination, inputs, nil
+}
+
+// prepareInputs creates the folder of each of the task's inputs, and makes the inputs readable by all users, as
+// chmod -R a+rX does. Argo skips an input whose task wrote nothing, without creating its folder, and downloads the
+// other inputs readable only by its own user, root, so a task that runs as another user couldn't read them. The inputs
+// stay read-only: only read permission is added, and execute permission to folders and to files that a user can already
+// execute. Symbolic links aren't followed, and the input is opened as a root that no path can leave, so that nothing
+// outside of the inputs changes.
+func prepareInputs(inputs []string) error {
+	for _, input := range inputs {
+		if err := os.MkdirAll(input, 0755); err != nil { // #nosec G301,G703 -- The composer supplies the input's folder, which tasks of any user must read.
+			return fmt.Errorf("create input folder %s: %w", input, err)
+		}
+		root, err := os.OpenRoot(input) // #nosec G703 -- The composer supplies the input's folder.
+		if err != nil {
+			return fmt.Errorf("open input %s: %w", input, err)
+		}
+		err = fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() && !entry.Type().IsRegular() {
+				return nil
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			mode := info.Mode().Perm() | 0444
+			if entry.IsDir() || mode&0111 != 0 {
+				mode |= 0111
+			}
+			return root.Chmod(path, mode)
+		})
+		if err = errors.Join(err, root.Close()); err != nil {
+			return fmt.Errorf("make input %s readable: %w", input, err)
+		}
+	}
+	if len(inputs) > 0 {
+		logger.Info("Prepared the inputs", "inputs", inputs)
+	}
+	return nil
 }
 
 func install(destination string) error {

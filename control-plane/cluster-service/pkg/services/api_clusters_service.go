@@ -316,6 +316,9 @@ func (s *ClustersApiService) CreateCluster(ctx context.Context, ClusterCreationR
 	if apiErr != nil {
 		return NewErrorResponse(apiErr), nil
 	}
+	if err := validateSchedulingCapabilities(ClusterCreationRequest.DefaultNodepoolConfig.SchedulingCapabilities); err != nil {
+		return NewErrorResponse(api.NewError(http.StatusBadRequest, err.Error(), nil)), nil
+	}
 
 	cluster := s.clusterApiToDao(ClusterCreationRequest)
 	cluster.TenantId = tenantId
