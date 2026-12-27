@@ -894,6 +894,32 @@ var _ = Describe("test compliance", func() {
 				"security.capabilities -> [required] value must be provided for required fields",
 			}))
 		})
+
+		It("must reject an empty array", func() {
+			samplePolicy.Rules = &api.WorkspacePolicyRulesV2{
+				Security: &api.SupersetRulesAllOfSecurity{
+					Capabilities: &api.ArrayRules{
+						Required: convutils.Ref(true),
+					},
+				},
+			}
+
+			finalPolicy := loadEffectivePolicy(samplePolicy)
+
+			values := openapi.SupersetSpec{
+				Security: *openapi.NewNullableWorkspaceSpecSpecAllOfSecurity(&openapi.WorkspaceSpecSpecAllOfSecurity{
+					Capabilities: []openapi.Capability{},
+				}),
+			}
+
+			valuesAsMap, _ := gojsonq.LoadJson(values)
+			Expect(valuesAsMap["security"]).To(HaveKeyWithValue("capabilities", BeEmpty()))
+
+			complianceErrors := ValidateWorkload(&finalPolicy.EffectivePolicy, valuesAsMap)
+			Expect(complianceErrors.AsSortedArray()).To(Equal([]string{
+				"security.capabilities -> [required] value must be provided for required fields",
+			}))
+		})
 	})
 
 	Context("compliance errors to string", func() {

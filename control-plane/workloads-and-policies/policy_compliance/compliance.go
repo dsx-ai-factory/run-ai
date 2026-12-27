@@ -211,7 +211,10 @@ func ValidateCompliance(fieldPrefix string, rulesToCheck map[string]interface{},
 
 			switch ruleKind {
 			case string(PolicyRequired):
-				continue // there is a value, so required is satisfied
+				if options.PolicySelfValidation || options.IgnoreRequiredFields {
+					continue
+				}
+				err = validateRequiredValue(ruleDetails, value)
 			case string(PolicyMin):
 				_, err = IsOk(validation.Validate(value, validation.Min(ruleDetails)))
 			case string(PolicyMax):
@@ -269,6 +272,19 @@ func ValidateCompliance(fieldPrefix string, rulesToCheck map[string]interface{},
 			}
 		}
 	}
+}
+
+// validateRequiredValue checks a value that is present against the required rule. A mandatory array
+// must include at least one item, so an empty one does not satisfy it. The policy defaults are not
+// consulted, because an explicit empty array overrides them.
+func validateRequiredValue(ruleDetails interface{}, value interface{}) error {
+	if !convutils.BoolMe(ruleDetails, DefaultForRequired) {
+		return nil
+	}
+	if items, isArray := value.([]interface{}); isArray && len(items) == 0 {
+		return fmt.Errorf("value must be provided for required fields")
+	}
+	return nil
 }
 
 // ValidateGivenPolicyDefaults checks the defaults of the given policy. the only validation we need is the
