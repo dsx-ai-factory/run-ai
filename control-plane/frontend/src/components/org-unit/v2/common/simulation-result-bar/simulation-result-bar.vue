@@ -32,7 +32,6 @@ const props = defineProps<{
   demand: number;
   capacity: number;
   hideAllocationMarker?: boolean;
-  independentLabels?: boolean;
 }>();
 const allocatedSegment = ref<HTMLElement>();
 const unmetSegment = ref<HTMLElement>();
@@ -52,13 +51,11 @@ function measure() {
   // Check both the rendered width during a transition and the final share of the bar.
   const fits = (segment: HTMLElement, label: HTMLElement, value: number) =>
     label.getBoundingClientRect().width + 8 <= Math.min(segment.clientWidth, (barWidth * width(value)) / 100);
-  const allocatedFits = fits(allocatedSegment.value, allocatedLabel.value, props.allocated);
-  const unmetFits = fits(unmetSegment.value, unmetLabel.value, props.unmet);
-  showAllocated.value = allocatedFits && (props.independentLabels || unmetFits);
-  showUnmet.value = unmetFits && (props.independentLabels || allocatedFits);
+  showAllocated.value = fits(allocatedSegment.value, allocatedLabel.value, props.allocated);
+  showUnmet.value = fits(unmetSegment.value, unmetLabel.value, props.unmet);
 }
 watch(
-  () => [props.allocated, props.unmet, props.demand, props.capacity, props.independentLabels],
+  () => [props.allocated, props.unmet, props.demand, props.capacity],
   () => void nextTick(measure),
   { flush: "post" },
 );
