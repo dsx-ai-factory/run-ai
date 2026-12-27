@@ -220,3 +220,33 @@ var _ = Describe("GPU mode uses ordinary optional enum policy rules", func() {
 		Entry("locked conflicting value", "other", "allowed", "canEdit", "canEdit"),
 	)
 })
+
+var _ = Describe("a locked dropCapabilities default", func() {
+	DescribeTable("cannot be replaced by the workload",
+		func(security map[string]interface{}, wantIssue bool) {
+			defaults := map[string]interface{}{"security": map[string]interface{}{"dropCapabilities": []interface{}{"ALL"}}}
+			rules := map[string]interface{}{"security": map[string]interface{}{"dropCapabilities": map[string]interface{}{"canEdit": false}}}
+			values := map[string]interface{}{"security": security}
+			merged := map[string]interface{}{}
+			Expect(convutils.CopySpecs(&merged, defaults)).To(Succeed())
+			Expect(ApplyDefaults(values, merged, nil)).To(BeNil())
+
+			_, issues, err := ValidateWorkloadCompliance(rules, defaults, merged, workloadsApi.WORKLOADTYPE_WORKSPACE)
+
+			Expect(err).NotTo(HaveOccurred())
+			if wantIssue {
+				Expect(issues).To(HaveLen(1))
+				Expect(*issues[0].Rule).To(Equal(PolicyCanEdit))
+				return
+			}
+			Expect(issues).To(BeEmpty())
+			Expect(convutils.MapMe(merged["security"])["dropCapabilities"]).To(Equal([]interface{}{"ALL"}))
+		},
+		Entry("omitted", map[string]interface{}{}, false),
+		Entry("null", map[string]interface{}{"dropCapabilities": nil}, false),
+		Entry("same list", map[string]interface{}{"dropCapabilities": []interface{}{"ALL"}}, false),
+		Entry("empty list", map[string]interface{}{"dropCapabilities": []interface{}{}}, true),
+		Entry("another list", map[string]interface{}{"dropCapabilities": []interface{}{"NET_RAW"}}, true),
+		Entry("longer list", map[string]interface{}{"dropCapabilities": []interface{}{"ALL", "NET_RAW"}}, true),
+	)
+})
