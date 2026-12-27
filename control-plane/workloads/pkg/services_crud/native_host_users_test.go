@@ -31,6 +31,10 @@ func TestNativeSubmissionRejectsHostUsersFalse(t *testing.T) {
 	for name, wc := range map[string]*workloadContext{
 		"workload": {spec: spec(false)},
 		"master":   {masterSpec: &workloadsApi.MasterSpec{Security: *workloadsApi.NewNullableWorkspaceSpecSpecAllOfSecurity(masterSecurity)}},
+		"superset leader": {spec: &workloadsApi.SupersetSpec{
+			Leader: *workloadsApi.NewNullableDistributedInferenceLeaderWorkerSpec(role)}},
+		"superset worker": {spec: &workloadsApi.SupersetSpec{
+			Worker: *workloadsApi.NewNullableDistributedInferenceLeaderWorkerSpec(role)}},
 		"leader": {distributedInferenceSpec: &workloadsApi.DistributedInferenceSpecSpec{
 			Leader: *workloadsApi.NewNullableDistributedInferenceLeaderWorkerSpec(role)}},
 		"worker": {distributedInferenceSpec: &workloadsApi.DistributedInferenceSpecSpec{
