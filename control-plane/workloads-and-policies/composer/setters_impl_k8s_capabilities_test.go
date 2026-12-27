@@ -6,6 +6,8 @@
 package composer
 
 import (
+	"net/http"
+
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -44,6 +46,17 @@ var _ = Describe("drop capabilities", func() {
 		Expect(composeDrop(workloadsApi.DROPCAPABILITY_ALL)).To(BeNil())
 		Expect(target.Add).To(Equal([]corev1.Capability{"NET_BIND_SERVICE"}))
 		Expect(target.Drop).To(Equal([]corev1.Capability{"ALL"}))
+	})
+
+	It("rejects a value outside the enum", func() {
+		err := composeDrop(workloadsApi.DropCapability("INVALID"))
+		Expect(err).ToNot(BeNil())
+		Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
+		Expect(target).To(BeNil())
+	})
+
+	It("rejects a target of the wrong type even with nothing to drop", func() {
+		Expect(MapToK8sDropCapabilities(nil, &corev1.PodSpec{}, nil)).ToNot(BeNil())
 	})
 
 	It("rejects a target of the wrong type", func() {

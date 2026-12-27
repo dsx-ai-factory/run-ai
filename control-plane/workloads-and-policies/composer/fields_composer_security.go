@@ -119,6 +119,9 @@ func (fc *FieldsComposer) ComposeDropCapabilities(src []workloadsApi.DropCapabil
 		capaMap := make(map[string]*workloadsApi.DropCapability)
 
 		for idx, capability := range src {
+			if !capability.IsValid() {
+				return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("security.dropCapabilities: unsupported value %q", capability))
+			}
 			// zero-padded so that the sorted keys keep the requested order
 			key := fmt.Sprintf("capability-%03d", idx)
 			capaMap[key] = &capability
