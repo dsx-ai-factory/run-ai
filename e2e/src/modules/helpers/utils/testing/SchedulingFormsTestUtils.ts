@@ -246,14 +246,7 @@ export async function openNewProject(page: Page, department: Department, name: s
     await page.goto(new URL('/projects', config.tenantUrl).href);
     await projectPage.clickOnAddNewProjectBtn();
     await new OrgUnitsForm(page).closeTourModalIfAppear();
-    await page.getByTestId('scope-tree-btn').click();
-    await page.getByTestId('org-tree-search-input').fill(department.name);
-    const checkbox = page
-        .locator('.q-tree__node-header')
-        .filter({ has: page.getByText(department.name, { exact: true }) })
-        .getByRole('checkbox');
-    await checkbox.check();
-    await page.getByTestId('org-tree-modal-select-btn').click();
+    await projectPage.assetsScopeSection.selectDepartmentByPath(flowRootState.cluster.name, department.name);
     await projectPage.fillProjectName(name);
     return projectPage;
 }
