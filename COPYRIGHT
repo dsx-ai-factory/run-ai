@@ -8091,7 +8091,6 @@ Components:
   github.com/cenkalti/backoff/v3 v3.2.2
   github.com/cenkalti/backoff/v4 v4.3.0
   github.com/cenkalti/backoff/v5 v5.0.3
-  github.com/cenkalti/backoff/v7 v7.1.1
   github.com/cenkalti/backoff/v7 v7.1.5
 
 The MIT License (MIT)
@@ -14364,7 +14363,6 @@ Copyright Jack Christensen - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
   github.com/jackc/pgx/v5 v5.11.0
-  github.com/jackc/pgx/v5 v5.14.0
   github.com/jackc/pgx/v5 v5.14.1
 
 Copyright (c) 2013-2021 Jack Christensen
@@ -19850,7 +19848,7 @@ Components:
   github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.40.5
+  github.com/onsi/ginkgo/v2 v2.41.0
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
@@ -24106,9 +24104,11 @@ Components:
   k8s.io/utils v0.0.0-20260626114624-be93311217bd
   k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
+  k8s.io/utils v0.0.0-20261228143213-df350c747765
   k8s.io/utils/ptr v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/ptr v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
+  k8s.io/utils/ptr v0.0.0-20261228143213-df350c747765
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20260626114624-be93311217bd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261209134722-0fdc4ec4e9cd
   knative.dev/serving/pkg v0.48.1
@@ -24784,7 +24784,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.32.1
   github.com/aws/smithy-go/ptr v1.33.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.2
@@ -28769,6 +28768,7 @@ Components:
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261209134722-0fdc4ec4e9cd
+  k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20261228143213-df350c747765
 
 Copyright (c) 2012 The Go Authors. All rights reserved.
 
@@ -32809,7 +32809,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.32.1
   github.com/aws/smithy-go v1.33.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
