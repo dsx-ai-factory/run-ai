@@ -121,11 +121,31 @@ func (w *WorkloadsV2Handler) MetricLabel() string {
 
 func (w *WorkloadsV2Handler) Handle() error {
 	var err error
+	syncFailedWorkloads := false
+	agentConfig, cmErr := configmaps.GetAgentConfig(w.cachedClient)
+	if cmErr != nil {
+		log.Warn().Msgf("read agent config for workload sync failed, not syncing failed workloads: %v", cmErr)
+	} else {
+		syncFailedWorkloads = agentConfig.WorkloadsSyncFailed
+	}
+	if syncFailedWorkloads {
+		log.Info().Msgf("%s is set, this sync also retries the workloads that failed to sync", configmaps.WorkloadsSyncFailed)
+		// The control plane pages a retry by the reported batch, so a batch of a normal
+		// sync is reported on its own. The response is dropped: the retry returns it again.
+		if syncReport.numWorkloads > 0 {
+			if _, flushErr := w.getBackendWorkloads(w.updateCount, false); flushErr != nil {
+				return flushErr
+			}
+			syncReport.numWorkloads = 0
+		}
+		syncReport.theReport.Updates = nil
+	}
+
 	var prevHighestUpdate int64
 	numWorkers := maxNumWorkloadsV2Workers
 
 	for {
-		backendWorkloads, innerErr := w.getBackendWorkloads(w.updateCount)
+		backendWorkloads, innerErr := w.getBackendWorkloads(w.updateCount, syncFailedWorkloads)
 		if innerErr != nil {
 			log.Error().Msgf("Had an error while requesting workloads from backend, update count > %d, error: %s", w.updateCount, innerErr.Error())
 			return innerErr
@@ -179,6 +199,11 @@ func (w *WorkloadsV2Handler) Handle() error {
 		}
 	}
 
+	if syncFailedWorkloads {
+		if resetErr := configmaps.ResetWorkloadsSyncFailed(w.runaiClient); resetErr != nil {
+			err = multierror.Append(err, fmt.Errorf("reset %s: %w", configmaps.WorkloadsSyncFailed, resetErr))
+		}
+	}
 	if err != nil {
 		log.Error().Msgf("Failed to handle some of cluster workloads v2 (create or update), error: %s", err.Error())
 		return err
@@ -188,7 +213,7 @@ func (w *WorkloadsV2Handler) Handle() error {
 	return nil
 }
 
-func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*workloadsManagerApi.WorkloadsV2Updates, error) {
+func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64, syncFailedWorkloads bool) (*workloadsManagerApi.WorkloadsV2Updates, error) {
 	var syncResponse *workloadsManagerApi.WorkloadsV2Updates
 	var res *http.Response
 	var err error
@@ -197,8 +222,12 @@ func (w *WorkloadsV2Handler) getBackendWorkloads(prevHighestUpdate int64) (*work
 	request = request.ClusterId(config.Config().ClusterUuid)
 	request = request.UpdatesAfter(prevHighestUpdate)
 
-	if syncReport.numWorkloads > 0 {
-		request = request.ClusterSyncReport(syncReport.theReport)
+	if syncFailedWorkloads || syncReport.numWorkloads > 0 {
+		report := syncReport.theReport
+		if syncFailedWorkloads {
+			report.SetSyncFailedWorkloads(true)
+		}
+		request = request.ClusterSyncReport(report)
 	}
 
 	syncResponse, res, err = request.Execute()
@@ -234,7 +263,9 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 	}
 
 	for i := 0; i < numWorkers; i++ {
-		wg.Add(1)
+		// ProcessWorkloads releases one count when it returns. The worker holds the other one
+		// until its report entries are written, so the report is complete when wg.Wait returns.
+		wg.Add(2)
 		// Calculate the start and end indices for each worker's chunk
 		start := i * chunkSize
 		end := (i + 1) * chunkSize
@@ -246,6 +277,7 @@ func (w *WorkloadsV2Handler) ProcessWorkloadConcurrently(numWorkloads int, numWo
 
 		log.Debug().Msgf("Worker %d: start processing, start: %v, end: %v", i, start, end)
 		go func() {
+			defer wg.Done()
 			perWorkloadError, innerErr := w.ProcessWorkloads(workloads.Workloads[start:end], &wg)
 			if innerErr != nil {
 				err = multierror.Append(err, innerErr)
@@ -423,6 +455,10 @@ func (w *WorkloadsV2Handler) getWorkloadObject(objectName types.NamespacedName, 
 }
 
 func (w *WorkloadsV2Handler) setSyncCounter(highestUpdate int64) error {
+	// Retried workloads may be older than the saved counter.
+	if highestUpdate <= w.updateCount {
+		return nil
+	}
 	w.updateCount = highestUpdate
 
 	err := configmaps.UpdateWorkloadsV2SyncCounter(w.runaiClient, w.cachedClient, highestUpdate)

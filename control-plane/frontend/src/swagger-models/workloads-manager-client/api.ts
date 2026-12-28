@@ -240,7 +240,7 @@ export interface ClaimInfo {
     'addedAttrValues'?: Array<PvcAddedAttrValue>;
 }
 /**
- * allow cluster to report about success/failures of sync updates
+ * Reports the results of the previous workload sync and requests the next batch.
  * @export
  * @interface ClusterSyncReport
  */
@@ -251,6 +251,12 @@ export interface ClusterSyncReport {
      * @memberof ClusterSyncReport
      */
     'updates'?: Array<ClusterSyncReportUpdate>;
+    /**
+     * Whether the agent requests a retry of failed workload syncs.
+     * @type {boolean}
+     * @memberof ClusterSyncReport
+     */
+    'syncFailedWorkloads'?: boolean;
 }
 /**
  * success/failure report of a single update attempt of the cluster

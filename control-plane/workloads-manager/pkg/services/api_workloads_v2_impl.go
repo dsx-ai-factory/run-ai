@@ -989,12 +989,19 @@ func (w *WorkloadsV2Impl) GetWorkloadV2Updates(ctx context.Context, clusterId st
 	notificationCtx := context.WithoutCancel(ctx)
 	go notifySyncIssues(notificationCtx, clusterId, &clusterReport)
 
-	//
-	//   now that we processed the cluster issues, time to send a new bulk of updates to the agent
-	//
-	workloadsToSend, dbErr := dao.DbListUpdates(ctx, clusterId, syncAfter, int(limit))
+	// The agent reports every item in the preceding batch. Its highest count
+	// pages through older failures while syncAfter stays at the persisted counter.
+	var lastReportedUpdate int64
+	if clusterReport.SyncFailedWorkloads {
+		for _, update := range clusterReport.Updates {
+			lastReportedUpdate = max(lastReportedUpdate, update.UpdateCount)
+		}
+	}
+	workloadsToSend, dbErr := dao.DbListUpdates(ctx, clusterId, syncAfter, int(limit),
+		clusterReport.SyncFailedWorkloads, lastReportedUpdate)
 	if dbErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("failed to list update for cluster %s", clusterId)
+		return nil, dbErr
 	}
 
 	response := api.WorkloadsV2Updates{
