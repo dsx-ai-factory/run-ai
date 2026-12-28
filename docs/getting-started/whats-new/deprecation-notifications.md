@@ -20,16 +20,17 @@ The **CPU quota** and **Over quota weight** settings in General Settings are dep
 
 **Deprecated Flags**
 
-| Deprecated Flag | Replacement Flag |
-| --------------- | ---------------- |
-| `--gpu-portion-request` | `--gpu-memory-portion-request` to request a fraction of GPU memory, or `--gpu-devices-request` to request whole GPUs |
-| `--gpu-portion-limit` | `--gpu-memory-portion-limit` |
-| `--master-gpu-portion-request` | `--master-gpu-memory-portion-request` to request a fraction of GPU memory, or `--master-gpu-devices-request` to request whole GPUs |
-| `--master-gpu-portion-limit` | `--master-gpu-memory-portion-limit` |
-| `--worker-gpu-portion-request` | `--worker-gpu-memory-portion-request` to request a fraction of GPU memory, or `--worker-gpu-devices-request` to request whole GPUs |
-| `--worker-gpu-portion-limit` | `--worker-gpu-memory-portion-limit` |
-| `--master-environment` | `--master-environment-variable` |
-| `--worker-environment` | `--worker-environment-variable` |
+| Deprecated Flag | Commands | Replacement Flag |
+| --------------- | -------- | ---------------- |
+| `--gpu-portion-request` | <ul><li><code>runai workspace submit</code></li><li><code>runai training standard submit</code></li><li><code>runai training pytorch submit</code></li><li><code>runai training tensorflow submit</code></li><li><code>runai training xgboost submit</code></li><li><code>runai training jax submit</code></li><li><code>runai training mpi submit</code></li><li><code>runai inference standard submit</code></li><li><code>runai inference nim submit</code></li><li><code>runai inference distributed submit</code></li><li><code>runai inference standard update</code></li><li><code>runai inference nim update</code></li></ul> | `--gpu-memory-portion-request` to request a fraction of GPU memory, or `--gpu-devices-request` to request whole GPUs |
+| `--gpu-portion-limit` | <ul><li><code>runai workspace submit</code></li><li><code>runai training standard submit</code></li><li><code>runai training pytorch submit</code></li><li><code>runai training tensorflow submit</code></li><li><code>runai training xgboost submit</code></li><li><code>runai training jax submit</code></li><li><code>runai training mpi submit</code></li><li><code>runai inference standard submit</code></li><li><code>runai inference nim submit</code></li><li><code>runai inference distributed submit</code></li><li><code>runai inference standard update</code></li><li><code>runai inference nim update</code></li></ul> | `--gpu-memory-portion-limit` |
+| `--master-gpu-portion-request` | <ul><li><code>runai training pytorch submit</code></li><li><code>runai training tensorflow submit</code></li><li><code>runai training xgboost submit</code></li></ul> | `--master-gpu-memory-portion-request` to request a fraction of GPU memory, or `--master-gpu-devices-request` to request whole GPUs |
+| `--master-gpu-portion-limit` | <ul><li><code>runai training pytorch submit</code></li><li><code>runai training tensorflow submit</code></li><li><code>runai training xgboost submit</code></li></ul> | `--master-gpu-memory-portion-limit` |
+| <ul><li><code>--master-gpu-portion-request</code></li><li><code>--master-gpu-portion-limit</code></li></ul> | <ul><li><code>runai training mpi submit</code></li></ul> | N/A. GPU resources are not supported on the MPI master pod. |
+| `--master-environment` | <ul><li><code>runai training pytorch submit</code></li><li><code>runai training tensorflow submit</code></li><li><code>runai training xgboost submit</code></li><li><code>runai training mpi submit</code></li></ul> | `--master-environment-variable` |
+| `--worker-gpu-portion-request` | <ul><li><code>runai inference distributed submit</code></li></ul> | `--worker-gpu-memory-portion-request` to request a fraction of GPU memory, or `--worker-gpu-devices-request` to request whole GPUs |
+| `--worker-gpu-portion-limit` | <ul><li><code>runai inference distributed submit</code></li></ul> | `--worker-gpu-memory-portion-limit` |
+| `--worker-environment` | <ul><li><code>runai inference distributed submit</code></li></ul> | `--worker-environment-variable` |
 
 ### API Deprecation Notifications <a href="#api-deprecation-notifications" id="api-deprecation-notifications"></a>
 
@@ -43,12 +44,33 @@ The **CPU quota** and **Over quota weight** settings in General Settings are dep
 
 ## Removed in Version 3.1
 
-The following features and APIs are removed in version 3.1.
+The following features, CLI flags and commands, and APIs are removed in version 3.1 and are no longer available.
 
-* **Legacy Templates** - The legacy Templates feature is removed, including the Templates UI, the `GET` and `POST /api/v1/asset/workload-template` and `GET /api/v1/asset/workload-template/{AssetId}` endpoints, and the related CLI commands. Use workload templates for flexible workload submission instead.
-* **Asset-based workload submission** - The legacy asset-based workload submission flow is removed from the UI. Use flexible workload submission instead.
-* **`--environment` variable assignments in the CLI** - The `--environment KEY=VALUE` form is no longer accepted in the submit and update commands and returns an error. Use `--environment-variable KEY=VALUE` or `-e` instead. The `--environment <asset-name>` form, which selects an environment asset, is unchanged.
-* **TGI inference server** - Text Generation Inference (TGI) is removed as an inference server option for Hugging Face inference workloads. Use vLLM instead.
-* **`runai login app` command** - The `runai login app` command, deprecated and hidden since an earlier release, is removed. Use `runai login access-key` instead.
-* **`externalConnections` and `urls` fields in the workloads API** - [TBD #3489. Development has not started, so this may not make 3.1. Do not write until engineering confirms.]
-* **Node types** - [TBD #2948. Development has not started, so this may not make 3.1. Do not write until engineering confirms.]
+### Legacy Templates
+
+The legacy Templates feature is removed, including the Templates UI and the related CLI commands. Use workload templates for flexible workload submission instead.
+
+### Asset-Based Workload Submission
+
+The legacy asset-based workload submission flow is removed from the UI. Use flexible workload submission instead.
+
+### TGI Inference Server
+
+Text Generation Inference (TGI) is removed as an inference server option for Hugging Face inference workloads. Use vLLM instead.
+
+### CLI Removals
+
+**Removed Flags and Commands**
+
+| Removed Flag or Command | Replacement |
+| ----------------------- | ----------- |
+| `--environment KEY=VALUE` in the submit and update commands. The form is no longer accepted and returns an error. The `--environment <asset-name>` form, which selects an environment asset, is unchanged. | `--environment-variable KEY=VALUE` or `-e` |
+| `runai login app` | `runai login access-key` |
+
+### API Removals
+
+**Removed Endpoints**
+
+| Removed Endpoint | Replacement Endpoint |
+| ---------------- | -------------------- |
+| <ul><li><code>GET /api/v1/asset/workload-template</code></li><li><code>POST /api/v1/asset/workload-template</code></li><li><code>GET /api/v1/asset/workload-template/{AssetId}</code></li></ul> | `/api/v1/workload-templates` |
