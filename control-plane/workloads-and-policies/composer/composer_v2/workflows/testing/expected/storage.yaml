@@ -76,6 +76,8 @@ Workflow:
         volumeMounts:
         - mountPath: /mnt/out
           name: s3-out-0
+        - mountPath: /mnt/in
+          name: s3-in-0
         - mountPath: /runai
           name: runai-wrapper
       initContainers:
@@ -83,6 +85,8 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/robots
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -93,11 +97,26 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-      inputs: {}
+        - mountPath: /mnt/in
+          name: s3-in-0
+      inputs:
+        artifacts:
+        - name: s3-in-0-0
+          path: /mnt/in/robots
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: datasets/robots
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
       metadata:
         labels:
           run.ai/workflow-group: prepare
@@ -130,6 +149,8 @@ Workflow:
       volumes:
       - emptyDir: {}
         name: s3-out-0
+      - emptyDir: {}
+        name: s3-in-0
       - emptyDir: {}
         name: runai-wrapper
     - inputs: {}

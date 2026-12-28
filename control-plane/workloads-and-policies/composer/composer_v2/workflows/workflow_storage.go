@@ -57,7 +57,8 @@ func (wc *WorkflowComposer) composeTaskStorage(src *workloadsApi.WorkflowTaskSto
 
 // composeStorageRefs composes the workflow's storage that the task references, which passes the outputs of tasks to the
 // tasks that read them, by copy: Argo uploads the task's output folder to a key of the task's own after the task ends,
-// and downloads the outputs of the tasks that it reads before it starts.
+// and downloads the outputs of the tasks that it reads, and the directories of the bucket that it reads, before it
+// starts.
 func (wc *WorkflowComposer) composeStorageRefs(group *workloadsApi.WorkflowGroupsInner, task *workloadsApi.WorkflowTask,
 	profiles *workflowProfiles, template *wfv1.Template,
 ) func() *workloadsApi.Error {
@@ -134,10 +135,10 @@ func (wc *WorkflowComposer) composeStorageRefOutput(ref *workloadsApi.WorkflowS3
 	}
 }
 
-// composeStorageRefInputs composes the outputs of other tasks that the task reads, which Argo downloads from the bucket
-// before the task starts. It takes the target's container to check the folders against the volumes that the task
-// already mounts. A folder of inputs gets a single volume, also when inputs of the task's other storage refs are in it,
-// so inputsVolumes keeps the volumes of the folders across the task's storage refs.
+// composeStorageRefInputs composes the outputs of other tasks, and the directories in the bucket, that the task reads,
+// which Argo downloads from the bucket before the task starts. It takes the target's container to check the folders
+// against the volumes that the task already mounts. A folder of inputs gets a single volume, also when inputs of the
+// task's other storage refs are in it, so inputsVolumes keeps the folders' volumes across the task's storage refs.
 func (wc *WorkflowComposer) composeStorageRefInputs(ref *workloadsApi.WorkflowS3StorageRef, refIndex int, bucket *wfv1.S3Bucket,
 	groups map[string]*workloadsApi.WorkflowGroupsInner, inputsVolumes map[string]string, container *corev1.Container,
 	target any, setter fnS3InputsSetter, cookie any,
@@ -163,13 +164,23 @@ func (wc *WorkflowComposer) composeStorageRefInputs(ref *workloadsApi.WorkflowS3
 				info.Folders = append(info.Folders, s3FolderInfo{VolumeName: inputsVolumes[folder], Path: folder})
 			}
 
-			inputGroup := convutils.Deref(input.Group.Get(), "")
-			info.Artifacts = append(info.Artifacts, s3ArtifactInfo{
+			artifact := s3ArtifactInfo{
 				Name:   fmt.Sprintf("%s%d-%d", s3InputsPrefix, refIndex, inputIndex),
 				Path:   mountPath,
 				Bucket: *bucket,
-				Key:    s3Key(inputGroup, inputTaskName(groups[inputGroup], input)),
-			})
+			}
+			if directory := convutils.Deref(input.Directory.Get(), ""); directory != "" {
+				// The directory is there before the workflow starts, so a missing directory fails the task.
+				artifact.Key = s3Directory(directory)
+			} else {
+				// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
+				// creating its folder. The Run:ai init container creates the folder (mkdir -p), so that the input is an
+				// empty folder.
+				inputGroup := convutils.Deref(input.Group.Get(), "")
+				artifact.Key = s3Key(inputGroup, inputTaskName(groups[inputGroup], input))
+				artifact.Optional = true
+			}
+			info.Artifacts = append(info.Artifacts, artifact)
 		}
 		return setter(info, target, cookie)
 	}
@@ -208,6 +219,15 @@ func s3EndpointIdentity(endpoint string, insecure bool) string {
 // projects can have the same name and share a bucket. Until tasks have replicas, each task has only replica 0.
 func s3Key(group, task string) string {
 	return fmt.Sprintf("{{workflow.namespace}}/{{workflow.name}}/%s/%s/0/", group, task)
+}
+
+// s3Directory is the key of a directory in the bucket, a path from the bucket's root without slashes at its ends. It's
+// cleaned of empty, "." and ".." elements, as Argo cleans the prefix that it lists, so that the key is the directory
+// that Argo reads. Argo first tries to download the key as a file, and the AWS console creates a folder as an empty
+// file named with a slash at its end, which Argo would download instead of the folder. Without the slash, Argo finds no
+// file, and downloads the folder without the console's empty file.
+func s3Directory(directory string) string {
+	return strings.Trim(path.Clean("/"+directory), "/")
 }
 
 // inputTaskName is the name of the task whose outputs the input reads, which the input can omit when the task is the

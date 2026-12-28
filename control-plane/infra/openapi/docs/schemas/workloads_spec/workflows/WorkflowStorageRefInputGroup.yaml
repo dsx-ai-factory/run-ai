@@ -1,5 +1,5 @@
 description: The group of the task whose output the task reads. It must be a group that the task's group depends on,
-  directly or through other groups. (mandatory)
+  directly or through other groups. Either `group` or `directory` must be set.
 type: string
 minLength: 1
 maxLength: 63

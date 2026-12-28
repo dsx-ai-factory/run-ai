@@ -71,16 +71,18 @@ type s3BucketInfo struct {
 	SecretAccessKeyKey string
 }
 
-// s3ArtifactInfo is a folder of the task that Argo copies to the key in the storage, or from it.
+// s3ArtifactInfo is a folder of the task that Argo copies to the key in the storage, or from it. Argo skips an optional
+// input whose key doesn't exist, and fails the task on any other.
 type s3ArtifactInfo struct {
-	Name   string
-	Path   string
-	Bucket wfv1.S3Bucket
-	Key    string
+	Name     string
+	Path     string
+	Bucket   wfv1.S3Bucket
+	Key      string
+	Optional bool
 }
 
-// s3InputsInfo are the outputs of other tasks that the task reads from a storage, with the folders that get a volume
-// for Argo to download them into.
+// s3InputsInfo are the outputs of other tasks, and the directories in the bucket, that the task reads from a storage,
+// with the folders that get a volume for Argo to download them into.
 type s3InputsInfo struct {
 	Folders   []s3FolderInfo
 	Artifacts []s3ArtifactInfo
@@ -179,12 +181,9 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 	}
 	for _, input := range src.Artifacts {
 		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
-			Name: input.Name,
-			Path: input.Path,
-			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
-			// creating its folder. The Run:ai init container creates the folder (mkdir -p), so that the input is an empty
-			// folder.
-			Optional:         true,
+			Name:             input.Name,
+			Path:             input.Path,
+			Optional:         input.Optional,
 			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
 		})
 	}
