@@ -77,7 +77,7 @@ Name | Type | Description  | Notes
 
 ## NodePoolUpdated
 
-> NodePoolUpdated(ctx).Default_(default_).NodePool(nodePool).Execute()
+> NodePoolUpdated(ctx).Default_(default_).NodePool(nodePool).Quota(quota).AdjustableWeights(adjustableWeights).Execute()
 
 Node pool updated
 
@@ -96,10 +96,12 @@ import (
 func main() {
 	default_ := true // bool | is created/deleted nodepool is default nodepool
 	nodePool := *openapiclient.NewNodePool("71f69d83-ba66-4822-adf5-55ce55efd210", "Operation_example") // NodePool | Node pool
+	quota := true // bool | Saved quota capability on creation. Older senders omit both capabilities. (optional)
+	adjustableWeights := true // bool | Saved adjustable weights capability on creation. (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
-	r, err := apiClient.NotificationsAPI.NodePoolUpdated(context.Background()).Default_(default_).NodePool(nodePool).Execute()
+	r, err := apiClient.NotificationsAPI.NodePoolUpdated(context.Background()).Default_(default_).NodePool(nodePool).Quota(quota).AdjustableWeights(adjustableWeights).Execute()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error when calling `NotificationsAPI.NodePoolUpdated``: %v\n", err)
 		fmt.Fprintf(os.Stderr, "Full HTTP response: %v\n", r)
@@ -120,6 +122,8 @@ Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **default_** | **bool** | is created/deleted nodepool is default nodepool | 
  **nodePool** | [**NodePool**](NodePool.md) | Node pool | 
+ **quota** | **bool** | Saved quota capability on creation. Older senders omit both capabilities. | 
+ **adjustableWeights** | **bool** | Saved adjustable weights capability on creation. | 
 
 ### Return type
 

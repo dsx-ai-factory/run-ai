@@ -16,7 +16,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/cluster-sync/pkg/constants"
 	runaiJobV1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	kaiv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kaiv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"

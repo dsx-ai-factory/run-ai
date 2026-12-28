@@ -24,7 +24,7 @@ var dummyWorkflowProgressEntryStatus = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkflowProgressEntryStatus : The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed.
+// WorkflowProgressEntryStatus : The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed. Stopped - the entry ended when the workflow was canceled, rather than failing on its own.
 type WorkflowProgressEntryStatus string
 
 // List of WorkflowProgressEntryStatus
@@ -36,6 +36,7 @@ const (
 	WORKFLOWPROGRESSENTRYSTATUS_FAILED      WorkflowProgressEntryStatus = "Failed"
 	WORKFLOWPROGRESSENTRYSTATUS_OMITTED     WorkflowProgressEntryStatus = "Omitted"
 	WORKFLOWPROGRESSENTRYSTATUS_PREEMPTED   WorkflowProgressEntryStatus = "Preempted"
+	WORKFLOWPROGRESSENTRYSTATUS_STOPPED     WorkflowProgressEntryStatus = "Stopped"
 )
 
 // AllowedWorkflowProgressEntryStatusEnumValues is all the allowed values of WorkflowProgressEntryStatus enum
@@ -47,6 +48,7 @@ var AllowedWorkflowProgressEntryStatusEnumValues = []WorkflowProgressEntryStatus
 	"Failed",
 	"Omitted",
 	"Preempted",
+	"Stopped",
 }
 
 // validWorkflowProgressEntryStatusEnumValue provides a map of WorkflowProgressEntryStatuss for fast verification of use input
@@ -58,6 +60,7 @@ var validWorkflowProgressEntryStatusEnumValues = map[WorkflowProgressEntryStatus
 	"Failed":     {},
 	"Omitted":    {},
 	"Preempted":  {},
+	"Stopped":    {},
 }
 
 // IsValid return true if the value is valid for the enum, false otherwise

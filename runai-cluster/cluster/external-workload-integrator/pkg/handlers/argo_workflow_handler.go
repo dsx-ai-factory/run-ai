@@ -63,14 +63,9 @@ func (h *ArgoWorkflowTopOwnerHandler) ShouldTriggerTopOwnerHandlerAsWell(trigger
 
 func (h *ArgoWorkflowTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 	externalWorkload *v1alpha1.ExternalWorkload) error {
-	marshaled, err := json.Marshal(object)
+	argoWorkflow, err := toWorkflow(object)
 	if err != nil {
-		return fmt.Errorf("failed marshaling workflow.Workflow object: %v", err)
-	}
-	argoWorkflow := &workflow.Workflow{}
-	err = json.Unmarshal(marshaled, argoWorkflow)
-	if err != nil {
-		return fmt.Errorf("failed unmarshaling workflow.Workflow object: %v", err)
+		return err
 	}
 
 	externalWorkload.Spec.PriorityClassName, externalWorkload.Spec.Preemptibility = commonparsers.CalculatePriorityClassNameAndPreemptibility(ctx, h.cachedClient, argoWorkflow.Labels,
@@ -123,15 +118,28 @@ func (h *ArgoWorkflowTopOwnerHandler) HandleDeletedOwnedObject(ctx context.Conte
 		return nil
 	}
 	_, recordErr := h.recordEvictions(ctx, topOwner, []corev1.Pod{*pod})
-	if endErr := h.endTaskAttempt(ctx, pod); recordErr != nil || endErr != nil {
+	if endErr := h.endTaskAttempt(ctx, topOwner, pod); recordErr != nil || endErr != nil {
 		return multierror.Append(recordErr, endErr)
 	}
 	return nil
 }
 
+// toWorkflow converts a Workflow, which the scheme knows only as unstructured, to its type.
+func toWorkflow(object client.Object) (*workflow.Workflow, error) {
+	marshaled, err := json.Marshal(object)
+	if err != nil {
+		return nil, fmt.Errorf("marshal workflow <%s/%s>: %w", object.GetNamespace(), object.GetName(), err)
+	}
+	argoWorkflow := &workflow.Workflow{}
+	if err := json.Unmarshal(marshaled, argoWorkflow); err != nil {
+		return nil, fmt.Errorf("unmarshal workflow <%s/%s>: %w", object.GetNamespace(), object.GetName(), err)
+	}
+	return argoWorkflow, nil
+}
+
 // endTaskAttempt sets the final status of the ExternalWorkload of a task's attempt from its deleted pod's last state,
 // since the ExternalWorkload outlives its pod, and nothing updates it once the pod is gone.
-func (h *ArgoWorkflowTopOwnerHandler) endTaskAttempt(ctx context.Context, pod *corev1.Pod) error {
+func (h *ArgoWorkflowTopOwnerHandler) endTaskAttempt(ctx context.Context, topOwner client.Object, pod *corev1.Pod) error {
 	if pod.Labels[constants.WorkflowLabelKey] == "" {
 		return nil
 	}
@@ -143,9 +151,15 @@ func (h *ArgoWorkflowTopOwnerHandler) endTaskAttempt(ctx context.Context, pod *c
 		return fmt.Errorf("get the ExternalWorkload of pod <%s/%s>: %w", pod.Namespace, pod.Name, err)
 	}
 
+	argoWorkflow, err := toWorkflow(topOwner)
+	if err != nil {
+		return err
+	}
+
 	ended := externalWorkload.DeepCopy()
 	setPodObservedStatus(&pod.Status, &ended.Status.ObservedStatus)
 	setWorkflowTaskStatus(pod, true, &ended.Status.ObservedStatus)
+	setCanceledTaskStatus(argoWorkflow, pod, &ended.Status.ObservedStatus)
 	if equality.Semantic.DeepEqual(ended.Status, externalWorkload.Status) {
 		return nil
 	}
