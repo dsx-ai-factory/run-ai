@@ -12,7 +12,6 @@ import (
 
 	"k8s.io/utils/ptr"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/secrets"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
@@ -24,6 +23,12 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/pointer"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	RunaiAdsEncryptionKeyEnvVar = "RUNAI_ADS_ENCRYPTION_KEY"
+	RunaiAdsEncryptionKeyName   = "key"
+	RunaiAdsSecretName          = "runai-ads-key" // #nosec G101 -- Kubernetes object name, not a credential.
 )
 
 const (
@@ -156,13 +161,13 @@ func handleEnvVars(runaiConfig *runaiv1.RunaiConfig) []v1.EnvVar {
 			Value: outils.FipsGodebugValue(runaiConfig, "off"),
 		},
 		{
-			Name: constants.RunaiAdsEncryptionKeyEnvVar,
+			Name: RunaiAdsEncryptionKeyEnvVar,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
 					LocalObjectReference: v1.LocalObjectReference{
-						Name: constants.RunaiAdsSecretName,
+						Name: RunaiAdsSecretName,
 					},
-					Key: constants.RunaiAdsEncryptionKeyName,
+					Key: RunaiAdsEncryptionKeyName,
 				},
 			},
 		},

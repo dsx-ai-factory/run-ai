@@ -1,7 +1,7 @@
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 h1:wM6aAWthNcJgKAfc0pqOzsL8Bu68upe2GMajwBTPgKw=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8/go.mod h1:UYnElGQEo54CMSQFOIp3Z83XsRDTUD0ZdP9b0oCtnws=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26 h1:6vsZ2q5SxfMNVyqEV0J7tjAtquH0e61/GDjwa55iqNM=
-github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26/go.mod h1:iU0dNG3T6nc1yqP++B+9s1IgmKCdf6/ZuM3hEU13SIs=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9 h1:bf8HDeN/569YpyIOFynhdpdqgVPRCPRv1853EZ7DHUE=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9/go.mod h1:cgoANg3cNFvx5NyUD/n2D0588KoJ5zNbsI8Zisc0QOA=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27 h1:HvY7lu8eANsBALxvr+aS1pYHNBIr13K7KBCBQCVhsoQ=
+github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27/go.mod h1:QM166Z/kawWmKiKzAwe6pU90qCI7PPSaZO5KbaB1S/Q=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=

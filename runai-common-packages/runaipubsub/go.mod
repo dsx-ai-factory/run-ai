@@ -6,11 +6,11 @@ require (
 	github.com/Rican7/retry v0.3.1
 	github.com/ThreeDotsLabs/watermill v1.5.3
 	github.com/ThreeDotsLabs/watermill-redisstream v1.4.5
-	github.com/aws/smithy-go v1.32.0
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.16
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
+	github.com/aws/smithy-go v1.33.0
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.17
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.19
 	github.com/google/uuid v1.6.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/pkg/errors v0.9.1

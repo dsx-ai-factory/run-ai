@@ -3,12 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type {
-  RankingMetricType,
-  RankingOrderType,
-  BatchPatchNodePoolResourcesRequest,
-  NodePoolResourcesPatchRequest,
-} from "@/swagger-models/org-unit-service-client";
+import type { RankingMetricType, RankingOrderType } from "@/swagger-models/org-unit-service-client";
 import {
   type Department,
   type DepartmentCreationRequest,
@@ -31,8 +26,6 @@ import {
   Units,
 } from "@/swagger-models/org-unit-service-client";
 import {
-  EOverQuotaPriority,
-  OVER_QUOTA_DISABLED_VALUE,
   OVER_QUOTA_ENABLED_VALUE,
   RESOURCE_MAX_ALLOWED_INFINITE_VALUE,
   RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC,
@@ -77,11 +70,8 @@ export const orgUnitUtil = {
   getNodePoolNameByResource,
   getNodePoolIdByResource,
   convertMemoryValue,
-  removeOverQuotaWeightFields,
   getProjectUpdateRequest,
   getDepartmentUpdateRequest,
-  updateLimitOrOverQuota,
-  enrichResourcesWithCpuAndMemory,
   isGpuOverQuotaAllowedByLimit,
   updateSchedulingRules,
   initSchedulingRules,
@@ -97,11 +87,7 @@ export const orgUnitUtil = {
   getAllocationRatioDisplayValue,
   mapRankingMetricToMetricTypeAndOrder,
   getProgressColOptions,
-  isResourceOverQuotaEnabled,
-  isOverQuotaValueValid,
   mapStringToPriorityLabel,
-  buildNodePoolRankBatchPatchRequest,
-  buildNodePoolWeightBatchPatchRequest,
 };
 
 function getEmptyProjectModel(config: IEmptyProjectModelConfig): ProjectCreationRequest {
@@ -174,19 +160,6 @@ function getEmptyResourcesModel(
       cpu: getEmptyResourcesCpu(isCpuEnabled),
       memory: getEmptyResourcesMemory(isCpuEnabled, memoryUnits),
     };
-  });
-}
-
-function enrichResourcesWithCpuAndMemory(resources: Resources[]): Resources[] {
-  return resources.map((resource) => {
-    if (!resource.cpu) {
-      resource.cpu = getEmptyResourcesCpu(true);
-    }
-    if (!resource.memory) {
-      resource.memory = getEmptyResourcesMemory(true);
-    }
-
-    return resource;
   });
 }
 
@@ -264,30 +237,6 @@ function getNodePoolIdByResource(resources: Resources): string {
   return resources?.nodePool?.id || "";
 }
 
-function removeOverQuotaWeightFields(resources: Resources[]): Resources[] {
-  return resources.map((resource) => {
-    return {
-      ...resource,
-      gpu: {
-        ...resource.gpu,
-        overQuotaWeight: undefined,
-      },
-      cpu: resource.cpu
-        ? {
-            ...resource.cpu,
-            overQuotaWeight: undefined,
-          }
-        : undefined,
-      memory: resource.memory
-        ? {
-            ...resource.memory,
-            overQuotaWeight: undefined,
-          }
-        : undefined,
-    };
-  });
-}
-
 function getProjectUpdateRequest(project: Project): ProjectUpdateRequest {
   return {
     description: project.description,
@@ -307,149 +256,9 @@ function getDepartmentUpdateRequest(department: Department): DepartmentUpdateReq
     defaultNodePools: department.defaultNodePools,
   };
 }
-/****** Over Quota Weight *****/
-
-/**
- * Determines if the over quota feature is enabled for a given resource.
- *
- * @param {Resources} resource - The resource to check.
- * @param {boolean} isOverQuotaPriorityEnabled - Flag indicating if the over quota priority feature is enabled.
- * @returns {boolean} - Returns `true` if the over quota feature is enabled for the resource, otherwise `false`.
- */
-function isResourceOverQuotaEnabled(resource: Resources, isOverQuotaPriorityEnabled: boolean): boolean {
-  if (isOverQuotaPriorityEnabled) return resource.gpu?.overQuotaWeight !== EOverQuotaPriority.None;
-  return resource.gpu?.overQuotaWeight !== OVER_QUOTA_DISABLED_VALUE;
-}
-
-/**
- * Validates if the given value is a valid over quota value for the specified GPU resource.
- *
- * @param {number | null | undefined} value - The value to validate.
- * @param {ResourcesGpu} resourceGpu - The GPU resource to compare against.
- * @param {boolean} isOverQuotaEnabled - Flag indicating if the over quota feature is enabled.
- * @returns {boolean} - Returns `true` if the value is valid, otherwise `false`.
- */
-function isOverQuotaValueValid(
-  value: number | null | undefined,
-  resourceGpu: ResourcesGpu,
-  isOverQuotaEnabled: boolean,
-): boolean {
-  if (isOverQuotaEnabled) {
-    return (
-      value === RESOURCE_MAX_ALLOWED_INFINITE_VALUE ||
-      value === RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC ||
-      value === undefined ||
-      value > resourceGpu.deserved
-    );
-  }
-  return value === resourceGpu.deserved;
-}
-
-/**** limit and over quota weight update functions ****/
-
-/**
- * Updates the overQuotaWeight of resources based on their limit.
- *
- * @param {Resources[]} resources - The array of resources to be updated.
- * @returns {Resources[]} - The updated array of resources.
- */
-function updateOverQuotaWeightByLimit(resources: Resources[]): Resources[] {
-  return resources.map((resource: Resources) => {
-    const updatedResource = { ...resource };
-    if (updatedResource.gpu.overQuotaWeight === EOverQuotaPriority.None) {
-      updatedResource.gpu.limit = updatedResource.gpu.deserved;
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.limit = updatedResource.cpu.deserved;
-        updatedResource.memory.limit = updatedResource.memory.deserved;
-      }
-    } else {
-      // over quota is enabled
-      if (updatedResource.gpu.limit === undefined) {
-        updatedResource.gpu.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE;
-      }
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE;
-        updatedResource.memory.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE;
-      }
-    }
-    return updatedResource;
-  });
-}
-
-/**
- * Updates the limit or deserved values of resources based on the over quota status.
- *
- * @param {Resources[]} resources - The array of resources to be updated.
- * @returns {Resources[]} - The updated array of resources.
- */
-function updateLimitOrDeservedByOverQuota(resources: Resources[]): Resources[] {
-  return resources.map((resource) => {
-    const updatedResource = { ...resource };
-    const isOverQuotaEnabled = updatedResource.gpu.overQuotaWeight === OVER_QUOTA_ENABLED_VALUE;
-
-    /**
-     * Updates the limit values to RESOURCE_MAX_ALLOWED_INFINITE_VALUE.
-     */
-    const updateLimitToOverQuota = () => {
-      if (updatedResource.gpu.limit === undefined) {
-        updatedResource.gpu.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE_NUMERIC;
-      }
-
-      //CPU FF is enabled
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE;
-        updatedResource.memory.limit = RESOURCE_MAX_ALLOWED_INFINITE_VALUE;
-      }
-    };
-
-    /**
-     * Updates the limit values to the deserved values.
-     */
-    const updateLimitToDeserved = () => {
-      updatedResource.gpu.limit = updatedResource.gpu.deserved;
-
-      //CPU FF is enabled
-      if (updatedResource?.cpu && updatedResource?.memory) {
-        updatedResource.cpu.limit = updatedResource.cpu?.deserved;
-        updatedResource.memory.limit = updatedResource.memory?.deserved;
-      }
-    };
-
-    if (isOverQuotaEnabled) {
-      updateLimitToOverQuota();
-    } else {
-      updateLimitToDeserved();
-    }
-    return resource;
-  });
-}
-
 /** Priority **/
 function mapStringToPriorityLabel(value: string): EEntityPriorityLabel {
   return entityPriorityMap[value] || ENTITY_PRIORITY_DEFAULT_VALUE;
-}
-
-/**
- * we have two states in our app, over quota weight feature is disable (binary choice enabled/disabled) and over quota weight feature is enabled.
- * for the first state, we have two options for overQuotaWeight, OVER_QUOTA_ENABLED_VALUE and OVER_QUOTA_DISABLED_VALUE, and we update the overQuotaWeight based on the limit, on load, and  update limit or deserved values on submit.
- * for the second state, we have multiple options for overQuotaWeight, (None, Lowest, Low, Medium, High) none means no over quota so limit = deserved.
- * @param resources
- * @param isOverQuotaPriorityEnabled
- */
-function updateLimitOrOverQuota(resources: Resources[], isOverQuotaPriorityEnabled: boolean): Resources[] {
-  let updatedResources: Resources[];
-  if (isOverQuotaPriorityEnabled) {
-    updatedResources = updateOverQuotaWeightByLimit(resources);
-  } else {
-    updatedResources = updateLimitOrDeservedByOverQuota(resources);
-  }
-
-  return updatedResources.map((resource) => {
-    if (resource?.gpu.limit === RESOURCE_MAX_ALLOWED_INFINITE_VALUE) {
-      resource.gpu.limit = null;
-    }
-    return resource;
-  });
 }
 
 function isGpuOverQuotaAllowedByLimit(resource: Resources): boolean {
@@ -634,59 +443,6 @@ function ensureLimitsNotBelowDeserved(resources: Resources[]): Resources[] {
 
     return updated;
   });
-}
-
-/**
- * Build batch patch request for rank changes
- * Used in GPU over quota step to update peer org unit ranks (projects/departments)
- */
-function buildNodePoolRankBatchPatchRequest(
-  rankChanges: Array<{
-    orgUnitId: string;
-    nodePoolId: string;
-    newRank: string;
-    originalRank: string;
-  }>,
-): BatchPatchNodePoolResourcesRequest {
-  const patchRequests: NodePoolResourcesPatchRequest[] = rankChanges.map((change) => {
-    return {
-      orgUnitId: change.orgUnitId,
-      nodePoolId: change.nodePoolId,
-      rank: change.newRank,
-    };
-  });
-
-  return {
-    patchRequests,
-  };
-}
-
-/**
- * Build batch patch request for peer org unit weights (projects/departments)
- */
-function buildNodePoolWeightBatchPatchRequest(
-  weightChanges: Array<{
-    orgUnitId: string;
-    nodePoolId: string;
-    newWeight: number;
-    originalWeight: number | null;
-  }>,
-): BatchPatchNodePoolResourcesRequest {
-  const patchRequests: NodePoolResourcesPatchRequest[] = weightChanges.map((change) => {
-    return {
-      orgUnitId: change.orgUnitId,
-      nodePoolId: change.nodePoolId,
-      resources: {
-        gpu: {
-          overQuotaWeight: change.newWeight,
-        },
-      },
-    };
-  });
-
-  return {
-    patchRequests,
-  };
 }
 
 /** Over time data **/
@@ -919,8 +675,6 @@ function getProgressColOptions(value: number | null): IProgressColOptions {
     color: "soft-blue",
   };
 }
-
-//*** V2 forms utils ****/
 
 function convertMemoryValue(
   value: number | null | undefined,

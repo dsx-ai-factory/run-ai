@@ -51,8 +51,9 @@ test.describe(`Node pools UI wizard, tags: ${tags.tool.ui} ${tags.resource.nodep
             // The wizard waits up to 30 seconds for node discovery before navigating.
             { timeout: 35_000 }
         );
-        await expect(page.getByTestId('mode-proportional')).toBeDisabled();
-        await expect(page.getByTestId('mode-ranked')).toBeDisabled();
+        await expect(page.getByTestId('mode-proportional')).toBeChecked();
+        await expect(page.getByTestId('mode-proportional')).toBeEnabled();
+        await expect(page.getByTestId('mode-ranked')).toBeEnabled();
         await page.getByTestId('mode-guaranteed').click();
         await page.getByTestId('scheduling-save-continue').click();
         await expect(page.getByTestId('wizard-step-item-topology')).toHaveAttribute('aria-current', 'step');

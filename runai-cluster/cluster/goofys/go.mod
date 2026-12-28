@@ -12,7 +12,7 @@ require (
 	github.com/Azure/go-autorest/autorest/azure/auth v0.5.13
 	github.com/Azure/go-autorest/autorest/azure/cli v0.4.7
 	github.com/aws/aws-sdk-go v1.55.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
 	github.com/gofrs/uuid v4.4.0+incompatible
 	github.com/google/uuid v1.6.0
 	github.com/jacobsa/fuse v0.0.0-20261123163607-fc8dd07009de
@@ -32,7 +32,7 @@ require (
 
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2 // indirect
-	cel.dev/expr v0.25.3 // indirect
+	cel.dev/expr v0.27.0 // indirect
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
@@ -52,9 +52,9 @@ require (
 	github.com/cncf/xds/go v0.0.0-20261218164300-4d933fe32d2f // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
 	github.com/dimchansky/utfbom v1.2.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26 // indirect
-	github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261222144206-8d5b9cda9fb9 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27 // indirect
+	github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261227202828-30133907b1a5 // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.4 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect

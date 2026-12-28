@@ -109,7 +109,41 @@ describe("WorkloadUserActionsHistory", () => {
       "w1",
       0,
       50,
-      expect.objectContaining({ filterBy: ["action!=create", "action!=update", "action!=delete", "action!=resume"] }),
+      expect.objectContaining({
+        filterBy: ["action!=create", "action!=update", "action!=delete", "action!=resume", "action!=cancel"],
+      }),
+    );
+  });
+
+  it("displays cancellation separately from suspension and filters by cancel", async () => {
+    vi.mocked(workloadService.getWorkloadActions).mockResolvedValue({
+      actions: [
+        { ...action("cancel-action"), action: "cancel" },
+        { ...action("suspend-action"), action: "suspend" },
+      ],
+    });
+    const view = render();
+    await flushPromises();
+    expect(view.find("tbody").text()).toContain("Canceled");
+    expect(view.find("tbody").text()).toContain("Stopped");
+    const eventFilter = view
+      .findComponent(RunaiAdvancedFilters)
+      .props("filterOptions")
+      .find((filter: { name: string }) => filter.name === "action");
+    if (!eventFilter) throw new Error("Event filter option is missing");
+    expect(eventFilter.selectOptions).toContainEqual({ value: "cancel", label: "Canceled" });
+    expect(eventFilter.selectOptions).toContainEqual({ value: "suspend", label: "Stopped" });
+    view.findComponent(RunaiAdvancedFilters).vm.$emit("update-filter-by", {
+      advancedFilters: [{ ...eventFilter, selectedValues: ["cancel"] }],
+    });
+    await flushPromises();
+    expect(workloadService.getWorkloadActions).toHaveBeenLastCalledWith(
+      "w1",
+      0,
+      50,
+      expect.objectContaining({
+        filterBy: ["action!=create", "action!=update", "action!=delete", "action!=suspend", "action!=resume"],
+      }),
     );
   });
 

@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -21,7 +20,11 @@ import (
 )
 
 const (
-	mncName = constants.ManagedNodesConfigName
+	ManagedNodesConfigName = "runai-managed-nodes-config"
+)
+
+const (
+	mncName = ManagedNodesConfigName
 
 	appliedConditionType    = string(kaiv1alpha1.MNCConditionTypeApplied)
 	toBeExcludedNodesReason = string(kaiv1alpha1.MNCConditionReasonToBeExcludedNodes)

@@ -6,7 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Name** | Pointer to **NullableString** | The name of the profile, which tasks use to reference it. It must be unique among the profiles of its kind. (mandatory) | [optional] 
 **Type** | Pointer to [**NullableWorkflowStorageType**](WorkflowStorageType.md) |  | [optional] 
-**Inputs** | Pointer to [**[]WorkflowStorageRefInput**](WorkflowStorageRefInput.md) | The outputs of other tasks that the task reads. | [optional] 
+**Inputs** | Pointer to [**[]WorkflowStorageRefInput**](WorkflowStorageRefInput.md) | The outputs of other tasks, and the directories in the storage&#39;s bucket, that the task reads. | [optional] 
 **Output** | Pointer to [**NullableWorkflowS3StorageRefOutput**](WorkflowS3StorageRefOutput.md) |  | [optional] 
 
 ## Methods
