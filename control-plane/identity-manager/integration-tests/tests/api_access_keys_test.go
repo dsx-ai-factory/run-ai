@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nerzal/gocloak/v13"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
@@ -84,6 +85,74 @@ func TestAccessKey_Token_NoEmailVerifiedClaim(t *testing.T) {
 	require.True(t, ok)
 	_, hasEmailVerified := (*claims)["email_verified"]
 	require.False(t, hasEmailVerified, "access key token must not contain email_verified claim")
+}
+
+const (
+	supplementaryGroupsAttribute = "SUPPLEMENTARYGROUPS"
+)
+
+var supplementaryGroups = []string{"7001", "7002"}
+
+func TestAccessKey_Token_SupplementaryGroupsClaimIsInts(t *testing.T) {
+	t.Parallel()
+	ctx, realm, _ := TestStepsClient.NewTestContextWithRealm("ak-supp-groups")
+	username := createUserWithSupplementaryGroups(t, ctx, realm)
+	ctx = context.WithValue(ctx, runaictx.CfSubjectID, username)
+
+	resp, httpResp, err := OpenapiClient.AccessKeysAPI.CreateAccessKey(ctx).AccessKeyCreationRequest(openapi.AccessKeyCreationRequest{Name: GenerateRandomString(accessKeyNamePrefix)}).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, httpResp.StatusCode)
+
+	tokenCtx := TestStepsClient.SetFakeHostHeader(context.Background(), OpenapiClient, realm)
+	tokenResp, _, err := OpenapiClient.TokensAPI.GrantToken(tokenCtx).TokenRequest(openapi.TokenRequest{
+		GrantType:    ptr.To(openapi.TOKENREQUESTGRANTTYPEENUM_CLIENT_CREDENTIALS),
+		ClientID:     ptr.To(resp.ClientId),
+		ClientSecret: ptr.To(resp.ClientSecret),
+	}).Execute()
+	require.NoError(t, err)
+	require.NotNil(t, tokenResp.AccessToken)
+
+	parsedToken, _, err := jwt.NewParser().ParseUnverified(*tokenResp.AccessToken, &jwt.MapClaims{})
+	require.NoError(t, err)
+	claims, ok := parsedToken.Claims.(*jwt.MapClaims)
+	require.True(t, ok)
+	require.Equal(t, []any{float64(7001), float64(7002)}, (*claims)["supplementarygroups"])
+	require.Equal(t, "", (*claims)["uid"], "uid must stay a string")
+	require.Equal(t, "", (*claims)["gid"], "gid must stay a string")
+}
+
+func createUserWithSupplementaryGroups(t *testing.T, ctx context.Context, realm string) string {
+	t.Helper()
+	_, username, _, err := TestStepsClient.CreateUser(ctx, realm, nil)
+	require.NoError(t, err)
+	require.NoError(t, IamServices.UserService.ToggleUnmanagedUsersAttributes(ctx, realm, true))
+	setUserAttribute(t, ctx, realm, username, supplementaryGroupsAttribute, supplementaryGroups)
+	return username
+}
+
+func keycloakAdmin(t *testing.T, ctx context.Context) (*gocloak.GoCloak, string) {
+	t.Helper()
+	keycloakHost := iamHost + "/auth"
+	kc := gocloak.NewClient(keycloakHost)
+	kc.RestyClient().BaseURL = keycloakHost
+	adminToken, err := kc.LoginAdmin(ctx, iamUsername, iamPassword, MasterRealmName)
+	require.NoError(t, err)
+	return kc, adminToken.AccessToken
+}
+
+func setUserAttribute(t *testing.T, ctx context.Context, realm, username, attribute string, values []string) {
+	t.Helper()
+	kc, token := keycloakAdmin(t, ctx)
+	users, err := kc.GetUsers(ctx, token, realm, gocloak.GetUsersParams{Username: &username, Exact: gocloak.BoolP(true)})
+	require.NoError(t, err)
+	require.Len(t, users, 1)
+	attributes := map[string][]string{}
+	if users[0].Attributes != nil {
+		attributes = *users[0].Attributes
+	}
+	attributes[attribute] = values
+	users[0].Attributes = &attributes
+	require.NoError(t, kc.UpdateUser(ctx, token, realm, *users[0]))
 }
 
 func TestAccessKey_CreateAccessKey_InvalidName(t *testing.T) {
