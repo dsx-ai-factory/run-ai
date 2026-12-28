@@ -332,7 +332,7 @@ func (fc *FieldsComposer) ComposeContainerExtendedResources(itemPrefix string, s
 			extendedResourcesItems[extendedKey] = &src[idx]
 		}
 
-		if sizing != nil && sizing.explicitAccelerator && sizing.wholeDeviceCount() > 0 {
+		if sizing != nil && sizing.wholeDeviceCount() > 0 {
 			for _, entry := range extendedResourcesItems {
 				if !convutils.BoolIsTrue(entry.Exclude.Get()) && entry.GetResource() == sizing.ResourceName {
 					return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("compute.extendedResources duplicates the requested accelerator resource %q", sizing.ResourceName))
