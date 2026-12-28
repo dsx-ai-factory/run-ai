@@ -722,7 +722,8 @@ export class CredentialUtils {
                     (s) =>
                         s.type === 'kubernetes.io/dockerconfigjson' &&
                         (s.metadata?.labels?.['run.ai/asset-id'] === assetId ||
-                            s.metadata?.name?.includes(assetName))
+                            (!s.metadata?.labels?.['run.ai/asset-id'] &&
+                                s.metadata?.name?.includes(assetName)))
                 );
                 if (match?.metadata?.name) {
                     secretName = match.metadata.name;
