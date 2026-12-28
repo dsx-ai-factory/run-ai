@@ -6,6 +6,7 @@
 import { expect, Locator, Page, Response } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
 import { clusterApi } from '../../../api';
+import { kubeCli } from '../../../cli';
 import {
     Action,
     Permission,
@@ -15,11 +16,18 @@ import {
     ScopeType
 } from '../../../api/apis/authorizationApi/generated/model/models';
 import { UserPostResponse } from '../../../api/apis/identityManagerApi/generated/model/models';
-import { MetricsResponse, MetricsType, Nodepool, NodepoolPhase } from '../../../api/apis/clusterApi';
+import {
+    MetricsResponse,
+    MetricsType,
+    Nodepool,
+    NodepoolPhase,
+    SchedulingCapabilities
+} from '../../../api/apis/clusterApi';
 import { Department, Project } from '../../../api/apis/orgUnitApi';
 import { AuthPage } from '../../../ui/runaiV2/pages/AuthPage';
 import { DepartmentPage } from '../../../ui/runaiV2/pages/DepartmentPage';
 import { OrgUnitsForm } from '../../../ui/runaiV2/pages/OrgUnitsForm';
+import { SchedulingMode } from '../../../ui/runaiV2/pages/NodePoolPage';
 import { ProjectPage } from '../../../ui/runaiV2/pages/ProjectPage';
 import { SchedulingPool } from '../../models/orgUnitScheduling';
 import {
@@ -40,8 +48,18 @@ type OrgUnitKind = 'departments' | 'projects';
 export const ORG_UNIT_API = '/api/v1/org-unit';
 export const NODE_POOLS_API = '/api/v1/node-pools';
 
-export async function createSchedulingWizardPool(pools: SchedulingPool[], limits = false): Promise<Nodepool> {
-    const capabilities = { quota: true, cpuQuota: false, limits, ranks: true, adjustableWeights: false };
+export const schedulingModeCapabilities: Record<SchedulingMode, SchedulingCapabilities> = {
+    proportional: { quota: false, cpuQuota: false, limits: false, ranks: false, adjustableWeights: true },
+    ranked: { quota: false, cpuQuota: false, limits: false, ranks: true, adjustableWeights: true },
+    guaranteed: { quota: true, cpuQuota: false, limits: false, ranks: true, adjustableWeights: false }
+};
+
+export async function createSchedulingModePool(
+    pools: SchedulingPool[],
+    mode: SchedulingMode,
+    overrides: Partial<SchedulingCapabilities> = {}
+): Promise<Nodepool> {
+    const capabilities = { ...schedulingModeCapabilities[mode], ...overrides };
     const created = await nodePoolUtils.createSchedulingPool(
         capabilities,
         '0.e2e.run.ai/scheduling-forms',
@@ -49,11 +67,12 @@ export async function createSchedulingWizardPool(pools: SchedulingPool[], limits
     );
     expect(created.statusCode).toBe(StatusCodes.CREATED);
     const pool = await nodePoolUtils.waitForClusterNodePoolPhase(created.nodePoolId, [NodepoolPhase.Empty]);
-    expect(
-        pool.schedulingCapabilities,
-        'The API must persist scheduling capabilities for the test pool'
-    ).toMatchObject(capabilities);
+    expect(pool.schedulingCapabilities).toMatchObject(capabilities);
     return pool;
+}
+
+export async function createSchedulingWizardPool(pools: SchedulingPool[], limits = false): Promise<Nodepool> {
+    return createSchedulingModePool(pools, 'guaranteed', { limits });
 }
 
 export async function mockSchedulingGpuCapacity(
@@ -157,6 +176,7 @@ export class SchedulingFormResources {
                         }
                     }
                 }
+                this.names.projects.delete(name);
             } catch (error) {
                 errors.push(error);
             }
@@ -169,6 +189,7 @@ export class SchedulingFormResources {
                         await orgUnitUtils.deleteDepartment(department.id);
                     }
                 }
+                this.names.departments.delete(name);
             } catch (error) {
                 errors.push(error);
             }
@@ -300,6 +321,41 @@ export class NodePoolDiscoveryFixture {
 
     private readonly submissions: Promise<unknown>[] = [];
 
+    private labeledNode?: string;
+
+    async labelMatchingGpuNode(): Promise<void> {
+        const defaultPool = await nodePoolUtils.getDefaultNodePoolFromCluster(
+            flowRootState.users.system_administrator.accessToken
+        );
+        const { items } = await kubeCli.getNodes('nvidia.com/gpu.count');
+        const node = items.find(
+            (candidate) =>
+                defaultPool.status?.nodes?.includes(candidate.metadata.name) &&
+                Number(candidate.status.allocatable?.['nvidia.com/gpu']) > 0 &&
+                !candidate.spec.unschedulable &&
+                candidate.status.conditions?.some(({ type, status }) => type === 'Ready' && status === 'True')
+        );
+        expect(node, 'A Ready GPU worker on the default pool is required for discovery').toBeDefined();
+        this.labeledNode = node.metadata.name;
+        await kubeCli.labelNode(this.labeledNode, this.key, this.name);
+        expect(await kubeCli.getNodeLabels(this.labeledNode)).toHaveProperty([this.key], this.name);
+    }
+
+    async createReadySchedulingPool(capabilities: SchedulingCapabilities): Promise<Nodepool> {
+        await this.labelMatchingGpuNode();
+        const created = await nodePoolUtils.createSchedulingPool(capabilities, this.key, [], this.name);
+        expect(created.statusCode).toBe(StatusCodes.CREATED);
+        const pool = await nodePoolUtils.waitForClusterNodePoolPhase(
+            created.nodePoolId,
+            [NodepoolPhase.Ready],
+            90
+        );
+        expect(pool.phase).toBe(NodepoolPhase.Ready);
+        expect(pool.schedulingCapabilities).toMatchObject({ ...capabilities });
+        expect(pool.status.nodes).toEqual([this.labeledNode]);
+        return pool;
+    }
+
     async mockSelectorOptions(page: Page): Promise<void> {
         const clusterId = encodeURIComponent(flowRootState.cluster.uuid);
         // Expose an unused selector in the UI without modifying Kubernetes node labels.
@@ -358,14 +414,21 @@ export class NodePoolDiscoveryFixture {
     }
 
     async cleanup(): Promise<void> {
-        await Promise.allSettled(this.submissions);
-        for (const pool of await this.savedPools()) {
-            expect(pool.isDefault).toBe(false);
-            if (pool.phase !== NodepoolPhase.Deleting) {
-                await clusterApi.nodepoolsApi.deleteNodepool(pool.id);
+        try {
+            await Promise.allSettled(this.submissions);
+            for (const pool of await this.savedPools()) {
+                expect(pool.isDefault).toBe(false);
+                if (pool.phase !== NodepoolPhase.Deleting) {
+                    await clusterApi.nodepoolsApi.deleteNodepool(pool.id);
+                }
+            }
+            await expect.poll(() => this.savedPools(), { timeout: 60_000 }).toEqual([]);
+        } finally {
+            if (this.labeledNode && (await kubeCli.getNodeLabels(this.labeledNode))[this.key] === this.name) {
+                await kubeCli.unLabelNode(this.labeledNode, this.key);
+                expect(await kubeCli.getNodeLabels(this.labeledNode)).not.toHaveProperty([this.key]);
             }
         }
-        await expect.poll(() => this.savedPools(), { timeout: 60_000 }).toEqual([]);
     }
 }
 

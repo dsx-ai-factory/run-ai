@@ -13,6 +13,8 @@ import { QTable } from '../components/QTable';
 
 const WAIT_FOR_NODE_POOL_REMOVED_MSG = 'wait for node pool to remove from table';
 
+export type SchedulingMode = 'proportional' | 'ranked' | 'guaranteed';
+
 export class NodePoolPage extends BaseV2Page {
     //tabs
     nodePoolsTab: string;
@@ -247,12 +249,63 @@ export class NodePoolPage extends BaseV2Page {
         await this.openWizardEditStep(poolName, 'Scheduling mode', 'scheduling');
     }
 
+    schedulingMode(mode: SchedulingMode): Locator {
+        return this.page.locator(`[aid="mode-${mode}"]`);
+    }
+
+    async selectSchedulingMode(mode: SchedulingMode): Promise<void> {
+        const option = this.schedulingMode(mode);
+        await option.click();
+        await expect(option).toBeChecked();
+    }
+
+    async saveSchedulingAndClose(): Promise<void> {
+        await this.page.locator('[aid="scheduling-save-close"]').click();
+        await expect(this.page).toHaveURL((url) => url.pathname === '/node-pools');
+    }
+
+    async openAdvancedSchedulingSettings(): Promise<Locator> {
+        const settings = this.page.locator('aside[aria-label="Advanced settings"]');
+        if (!(await settings.isVisible())) {
+            await this.page.locator('[aid="advanced-settings"]').click();
+        }
+        await expect(settings).toBeVisible();
+        return settings;
+    }
+
+    async moveDepartmentsToRank(departments: string[], rank: string): Promise<void> {
+        for (const name of departments) {
+            await this.page.getByRole('checkbox', { name: `Select ${name}`, exact: true }).click();
+        }
+        await this.page.locator('[aid="move-departments"]').click();
+        const dialog = this.page.getByRole('dialog', { name: 'Move to Rank' });
+        await dialog.getByRole('combobox', { name: 'Destination rank' }).click();
+        await this.page.getByRole('option', { name: rank, exact: true }).click();
+        await dialog.getByRole('button', { name: /^Move \d+ Department/i }).click();
+        await expect(dialog).toBeHidden();
+    }
+
+    async expandSchedulingRanks(): Promise<void> {
+        const collapsed = await this.page
+            .locator('[aid^="rank-"][aria-expanded="false"]')
+            .evaluateAll((elements) => elements.map((element) => element.getAttribute('aid')));
+        for (const aid of collapsed) await this.page.locator(`[aid="${aid}"]`).click();
+    }
+
+    async setSimulatedGpuDemand(slider: Locator, value: number): Promise<void> {
+        await slider.evaluate((input: HTMLInputElement, gpus) => {
+            input.value = String(gpus);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, value);
+        await expect(slider).toHaveValue(String(value));
+    }
+
     async openWizardEditStep(poolName: string, menuItem: string, step: string): Promise<void> {
         await this.page.goto(new URL('/node-pools', config.tenantUrl).href);
         await this.page
-            .getByRole('row')
-            .filter({ has: this.page.getByText(poolName, { exact: true }) })
-            .getByRole('checkbox')
+            .getByRole('cell', { name: poolName, exact: true })
+            .and(this.page.locator(this.nodePoolNameCol))
             .click();
         await this.clickOnEditButton();
         await this.page.getByRole('menuitem', { name: menuItem, exact: true }).click();
@@ -268,7 +321,7 @@ export class NodePoolPage extends BaseV2Page {
 
     async openDepartmentGpuEditor(
         departmentName: string,
-        field: 'Guaranteed GPUs' | 'Max GPU allocation'
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank'
     ): Promise<Locator> {
         const row = this.page.getByRole('row').filter({ has: this.page.getByText(departmentName, { exact: true }) });
         if (!(await row.isVisible())) {

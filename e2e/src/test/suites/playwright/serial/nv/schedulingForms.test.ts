@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Locator, Page, Response, test } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
 import {
     Action,
@@ -13,9 +13,25 @@ import {
 } from '../../../../../modules/api/apis/authorizationApi/generated/model/models';
 import { UserPostResponse } from '../../../../../modules/api/apis/identityManagerApi/generated/model/models';
 import { PlacementStrategy } from '../../../../../modules/api/apis/backendClusterApi';
-import { MetricsType } from '../../../../../modules/api/apis/clusterApi';
-import { Department, FairShareSimulationResponse, Project, Units } from '../../../../../modules/api/apis/orgUnitApi';
 import {
+    MetricsType,
+    Nodepool,
+    NodepoolPhase,
+    SchedulingCapabilities
+} from '../../../../../modules/api/apis/clusterApi';
+import {
+    Department,
+    FairShareSimulationResponse,
+    Project,
+    Resources,
+    Units
+} from '../../../../../modules/api/apis/orgUnitApi';
+import { Phase } from '../../../../../modules/api/apis/workloadsApi/generated/model/phase';
+import { Preemptibility } from '../../../../../modules/api/apis/workloadsApi/generated/model/preemptibility';
+import { Training } from '../../../../../modules/api/apis/workloadsApi/generated/model/training';
+import { kubeCli } from '../../../../../modules/cli';
+import {
+    apiUtils,
     authorizationUtils,
     config,
     flowRootState,
@@ -23,12 +39,17 @@ import {
     nodePoolUtils,
     objectGenerator,
     orgUnitUtils,
-    tags
+    tags,
+    Utils,
+    waitUtils,
+    workloadsCrudUtils,
+    workloadsUtilsV2
 } from '../../../../../modules/helpers';
 import { PROPERTY_TO_ROLE_MAPPING } from '../../../../../modules/helpers/config/roleMapping';
 import { SchedulingPool } from '../../../../../modules/helpers/models/orgUnitScheduling';
 import {
     createOrgUnitThroughForm,
+    createSchedulingModePool,
     createSchedulingWizardPool,
     entityRow,
     expectAdministratorGrant,
@@ -39,15 +60,17 @@ import {
     openNewProject,
     ORG_UNIT_API,
     rejectSchedulingWrites,
+    schedulingModeCapabilities,
     SchedulingFormResources,
     SchedulingFormsPermissions,
     waitForPost,
     withSchedulingFormUser,
     wizardBootstrapGrants
 } from '../../../../../modules/helpers/utils/testing/SchedulingFormsTestUtils';
+import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrudUtils';
 import { AuthPage } from '../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../modules/ui/runaiV2/pages/BrowserEngine';
-import { NodePoolPage } from '../../../../../modules/ui/runaiV2/pages/NodePoolPage';
+import { NodePoolPage, SchedulingMode } from '../../../../../modules/ui/runaiV2/pages/NodePoolPage';
 import { OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
 
 test.use({ testIdAttribute: 'aid' });
@@ -299,27 +322,971 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
         });
     });
 
+    test.describe('Department and Project allocations across three scheduling modes', () => {
+        const pools: SchedulingPool[] = [];
+        let fixtures: SchedulingFormResources;
+        let department: Department;
+        let sibling: Project;
+        let guaranteed: Nodepool;
+        let ranked: Nodepool;
+        let proportional: Nodepool;
+
+        test.beforeAll('Prepare three modes and an existing Department and Project', async () => {
+            fixtures = new SchedulingFormResources();
+            const capabilities = [
+                { ...schedulingModeCapabilities.guaranteed, limits: true },
+                { ...schedulingModeCapabilities.ranked, limits: true },
+                { ...schedulingModeCapabilities.proportional }
+            ];
+            const created = await nodePoolUtils.createSchedulingPools(
+                capabilities,
+                '0.e2e.run.ai/scheduling-forms',
+                pools
+            );
+            [guaranteed, ranked, proportional] = await Promise.all(
+                created.map(({ nodePoolId }) =>
+                    nodePoolUtils.waitForClusterNodePoolPhase(nodePoolId, [NodepoolPhase.Empty], 90)
+                )
+            );
+            for (const [index, pool] of [guaranteed, ranked, proportional].entries()) {
+                expect(pool.schedulingCapabilities).toMatchObject(capabilities[index]);
+            }
+            department = await fixtures.createDepartment(guaranteed.id, 6);
+            sibling = await fixtures.createProject(department, guaranteed.id);
+        });
+
+        test.afterAll('Remove the mixed-mode test resources', async () => {
+            try {
+                await fixtures?.cleanup();
+            } finally {
+                await nodePoolUtils.cleanupSchedulingPools(pools);
+                expect(pools).toEqual([]);
+            }
+        });
+
+        for (const kind of ['departments', 'projects'] as const) {
+            const isDepartment = kind === 'departments';
+            const testId = isDepartment ? 'TP 03 [6736335]' : 'TP 04 [6736336]';
+
+            test(`${testId}: Save and reopen ${kind} GPU allocations across scheduling modes`, async () => {
+                const name = resources.newName(kind, 'mixed-mode');
+                if (isDepartment) await openNewDepartment(page, name);
+                else await openNewProject(page, department, name);
+                const entity = await createOrgUnitThroughForm<Department | Project>(page, kind, () =>
+                    page.getByTestId('wizard-primary-btn').click()
+                );
+                const form = new OrgUnitsForm(page);
+                const read = (): Promise<Department | Project> =>
+                    isDepartment ? orgUnitUtils.getDepartment(entity.id) : orgUnitUtils.getProject(entity.id);
+                const readControl = (): Promise<Department | Project> =>
+                    isDepartment
+                        ? orgUnitUtils.getDepartment(department.id)
+                        : orgUnitUtils.getProject(sibling.id);
+                const controlAllocations = (await readControl()).resources;
+                const variants = [
+                    { pool: guaranteed, field: 'Guaranteed GPUs', key: 'deserved', values: [2, 3] },
+                    { pool: ranked, field: 'Weight within rank', key: 'overQuotaWeight', values: [3, 5] },
+                    { pool: proportional, field: 'Weight', key: 'overQuotaWeight', values: [4, 6] }
+                ] as const;
+
+                for (const round of [0, 1] as const) {
+                    await form.openEditStep(kind, entity, 'gpu-quota');
+                    for (const { pool, field, key, values } of variants) {
+                        await test.step(`Save ${field} on ${pool.name}`, async () => {
+                            const value = values[round];
+                            await form.selectSchedulingPool(pool.name);
+                            const row = entityRow(page, entity.name);
+                            await expect(row.getByText('Current', { exact: true })).toBeVisible();
+                            if (!isDepartment) {
+                                await expect(entityRow(page, sibling.name)).toBeVisible();
+                                await expect(page.getByTestId('new-project')).toBeHidden();
+                            }
+                            const guaranteedGpu = row.getByRole('button', {
+                                name: `Guaranteed GPUs for ${name}:`
+                            });
+                            const maxGpu = row.getByRole('button', {
+                                name: `Max GPU allocation for ${name}:`
+                            });
+                            if (pool.id === guaranteed.id) {
+                                await expect(guaranteedGpu).toBeVisible();
+                                await expect(
+                                    row.getByRole('button', { name: `Weight within rank for ${name}:` })
+                                ).toBeDisabled();
+                            } else {
+                                await expect(guaranteedGpu).toBeHidden();
+                            }
+                            if (pool.id === proportional.id) await expect(maxGpu).toBeHidden();
+                            else await expect(maxGpu).toBeVisible();
+
+                            await form.editGpuAllocation(name, field, value);
+                            if (pool.id === guaranteed.id) {
+                                await form.editGpuAllocation(name, 'Max GPU allocation', round === 0 ? 7 : 8);
+                            }
+                            const saved = await form.savePoolGpuAllocation(kind);
+                            expect(saved.ok()).toBe(true);
+                            const { patchRequests } = saved.request().postDataJSON();
+                            expect(patchRequests).toHaveLength(1);
+                            expect(patchRequests[0]).toMatchObject({
+                                orgUnitId: entity.id,
+                                nodePoolId: pool.id
+                            });
+                            if (pool.id !== guaranteed.id) {
+                                expect(patchRequests[0].resources.gpu).not.toHaveProperty('deserved');
+                            }
+                            if (pool.id === proportional.id) {
+                                expect(patchRequests[0]).not.toHaveProperty('rank');
+                                expect(patchRequests[0].resources.gpu).not.toHaveProperty('limit');
+                            }
+                            if (pool.id === guaranteed.id) {
+                                expect(patchRequests[0].resources.gpu.limit).toBe(round === 0 ? 7 : 8);
+                            }
+                            await expect
+                                .poll(async () => {
+                                    const state = (await read()).resources.find(
+                                        ({ nodePool }) => nodePool.id === pool.id
+                                    );
+                                    return state?.gpu?.[key];
+                                })
+                                .toBe(value);
+                        });
+                    }
+                }
+                await form.openEditStep(kind, entity, 'gpu-quota');
+                for (const { pool, field, key, values } of variants) {
+                    await form.selectSchedulingPool(pool.name);
+                    await entityRow(page, entity.name)
+                        .getByRole('button', { name: `${field} for ${name}:` })
+                        .click();
+                    const editor = page.getByRole('dialog', { name: field, exact: true });
+                    const input = editor.getByRole('spinbutton', { name: field, exact: true });
+                    await expect(input).toHaveValue(String(values[1]));
+                    await input.press('Escape');
+                    await expect(editor).toBeHidden();
+                    expect(
+                        (await read()).resources.find(({ nodePool }) => nodePool.id === pool.id)?.gpu?.[key]
+                    ).toBe(values[1]);
+                }
+                expect((await readControl()).resources).toEqual(controlAllocations);
+            });
+        }
+
+        test('TP 07 [6736339]: Preview draft allocations in all three scheduling modes', async () => {
+            test.setTimeout(240_000);
+            const first = await resources.createDepartment(guaranteed.id);
+            const second = await resources.createDepartment(guaranteed.id);
+            const testDepartments = [first, second];
+            const rankedScope = { nodePoolId: ranked.id, nodePoolName: ranked.name };
+            await orgUnitUtils.patchPoolResources(
+                { kind: 'department', id: first.id, name: first.name },
+                rankedScope,
+                { rank: 'High' }
+            );
+            await orgUnitUtils.patchPoolResources(
+                { kind: 'department', id: second.id, name: second.name },
+                rankedScope,
+                { rank: 'Low' }
+            );
+            await nodePoolUtils.updateCapabilities(
+                { nodePoolId: proportional.id, nodePoolName: proportional.name },
+                { limits: true }
+            );
+            const before = await Promise.all(testDepartments.map(({ id }) => orgUnitUtils.getDepartment(id)));
+            const nodePools = new NodePoolPage(page);
+            const writes = await rejectSchedulingWrites(page);
+
+            for (const scenario of [
+                { pool: guaranteed, mode: 'guaranteed', demand: 6, allocations: [5, 3] },
+                { pool: ranked, mode: 'ranked', demand: 6, allocations: [2, 6] },
+                { pool: proportional, mode: 'proportional', demand: 8, allocations: [6, 2] }
+            ] as const) {
+                await test.step(`Simulate draft ${scenario.mode} allocations`, async () => {
+                    await mockSchedulingGpuCapacity(page, scenario.pool, 8);
+                    await nodePools.openSchedulingStep(scenario.pool.name);
+                    await expect(nodePools.schedulingMode(scenario.mode)).toBeChecked();
+                    if (scenario.mode === 'ranked') {
+                        await expect(page.getByTestId('rank-High')).toBeVisible();
+                        await expect(page.getByTestId('rank-Low')).toBeVisible();
+                    }
+                    const path = `${ORG_UNIT_API}/node-pools/${scenario.pool.id}/fair-share-simulation`;
+                    const results: FairShareSimulationResponse[] = [];
+                    const onResponse = async (response: Response): Promise<void> => {
+                        if (
+                            response.ok() &&
+                            response.request().method() === 'POST' &&
+                            new URL(response.url()).pathname === path
+                        ) {
+                            const result: FairShareSimulationResponse = await response.json();
+                            results.push(result);
+                        }
+                    };
+                    page.on('response', onResponse);
+                    try {
+                        const toggle = page.getByTestId('simulate-demand');
+                        await toggle.click();
+                        await expect(toggle).toHaveAttribute('aria-checked', 'true');
+                        await nodePools.expandSchedulingRanks();
+                        const sliders = testDepartments.map(({ name }) =>
+                            page.getByRole('slider', {
+                                name: `Simulated GPU demand for ${name}`,
+                                exact: true
+                            })
+                        );
+                        for (const slider of sliders) await expect(slider).toHaveValue('4');
+                        const others = page.getByRole('slider', { name: /^Simulated GPU demand for / });
+                        for (const slider of await others.all()) {
+                            const label = await slider.getAttribute('aria-label');
+                            if (
+                                testDepartments.some(
+                                    ({ name }) => label === `Simulated GPU demand for ${name}`
+                                )
+                            )
+                                continue;
+                            await nodePools.setSimulatedGpuDemand(slider, 0);
+                        }
+                        if (scenario.mode === 'guaranteed') {
+                            await nodePools.editGuaranteedGpuDraft(first.name, 5);
+                            await nodePools.editGuaranteedGpuDraft(second.name, 3);
+                        } else if (scenario.mode === 'ranked') {
+                            await nodePools.moveDepartmentsToRank([second.name], 'Highest');
+                            await expect(page.getByTestId('rank-Highest')).toBeVisible();
+                            await nodePools.expandSchedulingRanks();
+                        } else {
+                            for (const [index, department] of testDepartments.entries()) {
+                                const editor = await nodePools.openDepartmentGpuEditor(
+                                    department.name,
+                                    'Weight'
+                                );
+                                await editor.getByRole('spinbutton').fill(index === 0 ? '3' : '1');
+                                await editor.getByRole('button', { name: /^apply$/i }).click();
+                                await expect(editor).toBeHidden();
+                            }
+                        }
+                        for (const slider of sliders)
+                            await nodePools.setSimulatedGpuDemand(slider, scenario.demand);
+
+                        await expect
+                            .poll(() => {
+                                const result = results.at(-1);
+                                return testDepartments.map(
+                                    ({ id }) => result?.orgUnits.find((row) => row.id === id)?.fairShare.gpu
+                                );
+                            })
+                            .toEqual([...scenario.allocations]);
+                        const result = results.at(-1);
+                        expect(
+                            result.orgUnits.reduce((sum, row) => sum + row.fairShare.gpu, 0)
+                        ).toBeLessThanOrEqual(8);
+                        for (const row of result.orgUnits)
+                            expect(row.unmet.gpu).toBeCloseTo(row.demand.gpu - row.fairShare.gpu);
+                        for (const [index, { name }] of testDepartments.entries()) {
+                            const allocated = scenario.allocations[index];
+                            await expect(
+                                entityRow(page, name).getByRole('img', {
+                                    name: `Allocated ${allocated}, unmet ${scenario.demand - allocated}`,
+                                    exact: true
+                                })
+                            ).toBeVisible();
+                        }
+                        if (scenario.mode === 'proportional') {
+                            const limit = await nodePools.openDepartmentGpuEditor(first.name, 'Max GPU allocation');
+                            await limit.getByRole('spinbutton').fill('4');
+                            await limit.getByRole('button', { name: /^apply$/i }).click();
+                            for (const { name } of testDepartments) {
+                                await expect(
+                                    entityRow(page, name).getByRole('img', { name: 'Allocated 4, unmet 4', exact: true })
+                                ).toBeVisible();
+                            }
+                        }
+                        await page.getByTestId('reset-scheduling').click();
+                    } finally {
+                        page.off('response', onResponse);
+                    }
+                });
+            }
+            for (const { id, resources } of before)
+                expect((await orgUnitUtils.getDepartment(id)).resources).toEqual(resources);
+            expect(writes).toEqual([]);
+        });
+    });
+
+    test.describe('Node Pool scheduling mode changes', () => {
+        const pools: SchedulingPool[] = [];
+        let ranked: Nodepool;
+        let proportional: Nodepool;
+
+        test.beforeAll('Create temporary Ranked and Proportional pools', async () => {
+            ranked = await createSchedulingModePool(pools, 'ranked', { limits: true });
+            proportional = await createSchedulingModePool(pools, 'proportional');
+        });
+
+        test.afterAll('Delete temporary mode transition pools', async () => {
+            await nodePoolUtils.cleanupSchedulingPools(pools);
+            expect(pools).toEqual([]);
+        });
+
+        test('TP 27 [6736359]: Preserve the allocation draft while switching modes', async () => {
+            const department = await resources.createDepartment(ranked.id);
+            const nodePools = new NodePoolPage(page);
+            const before = (await orgUnitUtils.getDepartment(department.id)).resources;
+            const writes = await rejectSchedulingWrites(page);
+            await nodePools.openSchedulingStep(ranked.name);
+            const weight = await nodePools.openDepartmentGpuEditor(department.name, 'Weight within rank');
+            await weight.getByRole('spinbutton').fill('3');
+            await weight.getByRole('button', { name: /^apply$/i }).click();
+            const max = await nodePools.openDepartmentGpuEditor(department.name, 'Max GPU allocation');
+            await max.getByRole('spinbutton').fill('7');
+            await max.getByRole('button', { name: /^apply$/i }).click();
+
+            await nodePools.selectSchedulingMode('proportional');
+            await nodePools.selectSchedulingMode('ranked');
+            const reopenedWeight = await nodePools.openDepartmentGpuEditor(department.name, 'Weight within rank');
+            await expect(reopenedWeight.getByRole('spinbutton')).toHaveValue('3');
+            await reopenedWeight.getByRole('spinbutton').press('Escape');
+            await nodePools.selectSchedulingMode('guaranteed');
+            await nodePools.editGuaranteedGpuDraft(department.name, 2);
+            await nodePools.selectSchedulingMode('proportional');
+            const proportionalWeight = await nodePools.openDepartmentGpuEditor(department.name, 'Weight');
+            await proportionalWeight.getByRole('spinbutton').fill('5');
+            await proportionalWeight.getByRole('button', { name: /^apply$/i }).click();
+            await nodePools.selectSchedulingMode('guaranteed');
+            const quota = await nodePools.openDepartmentGpuEditor(department.name, 'Guaranteed GPUs');
+            await expect(quota.getByRole('spinbutton')).toHaveValue('2');
+            await quota.getByRole('spinbutton').press('Escape');
+            await nodePools.selectSchedulingMode('ranked');
+            const reopenedMax = await nodePools.openDepartmentGpuEditor(
+                department.name,
+                'Max GPU allocation'
+            );
+            await expect(reopenedMax.getByRole('spinbutton')).toHaveValue('7');
+            await reopenedMax.getByRole('spinbutton').press('Escape');
+            await nodePools.selectSchedulingMode('proportional');
+            const reopenedProportionalWeight = await nodePools.openDepartmentGpuEditor(
+                department.name,
+                'Weight'
+            );
+            await expect(reopenedProportionalWeight.getByRole('spinbutton')).toHaveValue('5');
+            await reopenedProportionalWeight.getByRole('spinbutton').press('Escape');
+            await page.getByTestId('wizard-step-item-topology').click();
+            await page.getByTestId('unsaved-changes-discard').click();
+            await nodePools.openSchedulingStep(ranked.name);
+            await expect(nodePools.schedulingMode('ranked')).toBeChecked();
+            expect((await orgUnitUtils.getDepartment(department.id)).resources).toEqual(before);
+            expect(writes).toEqual([]);
+        });
+
+        test('TP 20 [6736352]: Save supported mode changes and lock saved Guaranteed quota', async () => {
+            const nodePools = new NodePoolPage(page);
+            const read = async (id: string): Promise<SchedulingCapabilities> =>
+                (await nodePoolUtils.getNodePoolById(id)).body.schedulingCapabilities;
+            const saveMode = async (pool: Nodepool, mode: SchedulingMode): Promise<void> => {
+                await nodePools.openSchedulingStep(pool.name);
+                await nodePools.selectSchedulingMode(mode);
+                if (mode === 'guaranteed') {
+                    await expect(
+                        nodePools.schedulingMode('guaranteed').getByText(/^Mode can't be changed after saving$/)
+                    ).toBeVisible();
+                }
+                await nodePools.saveSchedulingAndClose();
+                await expect
+                    .poll(() => read(pool.id))
+                    .toMatchObject({
+                        quota: schedulingModeCapabilities[mode].quota,
+                        ranks: schedulingModeCapabilities[mode].ranks
+                    });
+                await nodePools.openSchedulingStep(pool.name);
+                await expect(nodePools.schedulingMode(mode)).toBeChecked();
+            };
+
+            const department = await resources.createDepartment(ranked.id);
+            const project = await resources.createProject(department, ranked.id);
+            const poolScope = { nodePoolId: ranked.id, nodePoolName: ranked.name };
+            for (const unit of [
+                { kind: 'department', id: department.id, name: department.name },
+                { kind: 'project', id: project.id, name: project.name }
+            ] as const) {
+                await test.step(`Refuse removing ranks while a ${unit.kind} has a non-default rank`, async () => {
+                    await orgUnitUtils.patchPoolResources(unit, poolScope, { rank: 'High' });
+                    try {
+                        await nodePools.openSchedulingStep(ranked.name);
+                        await nodePools.selectSchedulingMode('proportional');
+                        const [save] = await Promise.all([
+                            page.waitForResponse((response) => {
+                                const request = response.request();
+                                return (
+                                    ['PATCH', 'PUT'].includes(request.method()) &&
+                                    new URL(response.url()).pathname === `${NODE_POOLS_API}/${ranked.id}`
+                                );
+                            }),
+                            page.getByTestId('scheduling-save-close').click()
+                        ]);
+                        expect(save.ok()).toBe(false);
+                        expect(await save.text()).toMatch(/non.default rank|turn off ranks|disable ranks/i);
+                        await expect(
+                            page.getByText('Update scheduling settings failed', { exact: true })
+                        ).toBeVisible();
+                        expect(await read(ranked.id)).toMatchObject({ quota: false, ranks: true });
+                        const savedUnit =
+                            unit.kind === 'department'
+                                ? await orgUnitUtils.getDepartment(unit.id)
+                                : await orgUnitUtils.getProject(unit.id);
+                        expect(
+                            savedUnit.resources.find(({ nodePool }) => nodePool.id === ranked.id)?.rank
+                        ).toBe('High');
+                    } finally {
+                        await orgUnitUtils.patchPoolResources(unit, poolScope, { rank: 'MediumLow' });
+                    }
+                });
+            }
+
+            await test.step('Switch Proportional to Ranked and Ranked to Proportional', async () => {
+                await saveMode(proportional, 'ranked');
+                await saveMode(ranked, 'proportional');
+            });
+            for (const pool of [proportional, ranked]) {
+                await test.step(`Lock the saved Guaranteed quota mode on ${pool.name}`, async () => {
+                    await saveMode(pool, 'guaranteed');
+                    await expect(nodePools.schedulingMode('proportional')).toBeDisabled();
+                    await expect(nodePools.schedulingMode('ranked')).toBeDisabled();
+                });
+            }
+        });
+    });
+
     test.describe('Scheduling forms with isolated resource fixtures', () => {
         const pools: SchedulingPool[] = [];
         const topologyIds: string[] = [];
+        const workers: NodePoolDiscoveryFixture[] = [];
 
-        test.afterAll('Delete temporary pools and network topologies', async () => {
-            await nodePoolUtils.cleanupSchedulingPools(pools);
-            for (const id of topologyIds) {
-                await networkTopologiesUtils.deleteNetworkTopologyViaApi(id);
+        test.afterEach('Delete org units before releasing temporary pools and topologies', async () => {
+            try {
+                await resources.cleanup();
+            } finally {
+                try {
+                    for (const worker of workers.splice(0)) await worker.cleanup();
+                } finally {
+                    await nodePoolUtils.cleanupSchedulingPools(pools);
+                    for (const id of topologyIds.splice(0)) {
+                        await networkTopologiesUtils.deleteNetworkTopologyViaApi(id);
+                    }
+                    expect(pools, 'Temporary Scheduling Forms node pools could not be deleted').toEqual([]);
+                }
             }
-            expect(pools, 'Temporary Scheduling Forms node pools could not be deleted').toEqual([]);
+        });
+
+        test('TP 10 [6736342]: Confirm or cancel allocation resets on a Guaranteed quota pool', async () => {
+            const pool = await createSchedulingModePool(pools, 'guaranteed', {
+                cpuQuota: true,
+                limits: true
+            });
+            const scope = { nodePoolId: pool.id, nodePoolName: pool.name };
+            const department = await resources.createDepartment(pool.id, 4);
+            const project = await resources.createProject(department, pool.id);
+            const read = async (): Promise<Array<Resources | undefined>> => {
+                const units = await Promise.all([
+                    orgUnitUtils.getDepartment(department.id),
+                    orgUnitUtils.getProject(project.id)
+                ]);
+                return units.map(({ resources }) =>
+                    resources.find(({ nodePool }) => nodePool.id === pool.id)
+                );
+            };
+            const values = {
+                gpu: { deserved: 2, limit: 5 },
+                cpu: { deserved: 1000 },
+                memory: { deserved: 1024, units: Units.Mib }
+            };
+            expect(
+                (
+                    await orgUnitUtils.patchPoolResources(
+                        { kind: 'department', id: department.id, name: department.name },
+                        scope,
+                        values
+                    )
+                ).response.statusCode
+            ).toBe(StatusCodes.OK);
+            expect(
+                (
+                    await orgUnitUtils.patchPoolResources(
+                        { kind: 'project', id: project.id, name: project.name },
+                        scope,
+                        values
+                    )
+                ).response.statusCode
+            ).toBe(StatusCodes.OK);
+            const baseline = await read();
+            const nodePools = new NodePoolPage(page);
+
+            for (const setting of [
+                { aid: 'cpu-quota-toggle', label: 'Disable CPU Quota?', capability: 'cpuQuota' },
+                { aid: 'max-allocation-toggle', label: 'Disable Max GPU Allocation?', capability: 'limits' }
+            ] as const) {
+                await test.step(`Cancel, then confirm ${setting.label}`, async () => {
+                    const before = await read();
+                    await nodePools.openSchedulingStep(pool.name);
+                    const advanced = await nodePools.openAdvancedSchedulingSettings();
+                    const switchControl = advanced.getByTestId(setting.aid);
+                    const dialog = page.getByRole('dialog', { name: setting.label });
+                    await switchControl.click();
+                    await expect(dialog).toBeVisible();
+                    await dialog.getByTestId('keep-setting-enabled').click();
+                    await expect(dialog).toBeHidden();
+                    expect(await read()).toEqual(before);
+                    expect(
+                        (await nodePoolUtils.getNodePoolById(pool.id)).body.schedulingCapabilities[
+                            setting.capability
+                        ]
+                    ).toBe(true);
+
+                    await switchControl.click();
+                    await dialog.getByTestId('confirm-disable-setting').click();
+                    await nodePools.saveSchedulingAndClose();
+                    await expect
+                        .poll(
+                            async () =>
+                                (await nodePoolUtils.getNodePoolById(pool.id)).body.schedulingCapabilities[
+                                    setting.capability
+                                ]
+                        )
+                        .toBe(false);
+                    if (setting.capability === 'cpuQuota') {
+                        await expect
+                            .poll(async () =>
+                                (await read()).map((row) => [
+                                    row?.cpu?.deserved ?? -1,
+                                    row?.memory?.deserved ?? -1
+                                ])
+                            )
+                            .toEqual([
+                                [-1, -1],
+                                [-1, -1]
+                            ]);
+                        expect((await read()).map((row) => row?.gpu?.limit)).toEqual(
+                            baseline.map((row) => row?.gpu?.limit)
+                        );
+                    } else {
+                        await expect
+                            .poll(async () => (await read()).map((row) => row?.gpu?.limit ?? -1))
+                            .toEqual([-1, -1]);
+                        expect((await read()).map((row) => row?.gpu?.deserved)).toEqual(
+                            baseline.map((row) => row?.gpu?.deserved)
+                        );
+                    }
+                });
+            }
+        });
+
+        test('TP 19 [6736351]: Initialize Custom weights from Guaranteed GPU quota', async () => {
+            const pool = await createSchedulingModePool(pools, 'guaranteed');
+            const scope = { nodePoolId: pool.id, nodePoolName: pool.name };
+            const quotas = [2, 6];
+            const departments = await Promise.all(
+                quotas.map((quota) => resources.createDepartment(pool.id, quota))
+            );
+            for (const [index, department] of departments.entries()) {
+                const { response } = await orgUnitUtils.patchPoolResources(
+                    { kind: 'department', id: department.id, name: department.name },
+                    scope,
+                    { rank: 'High', gpu: { deserved: quotas[index] } }
+                );
+                expect(response.statusCode).toBe(StatusCodes.OK);
+            }
+            const nodePools = new NodePoolPage(page);
+            await nodePools.openSchedulingStep(pool.name);
+            const high = page.getByTestId('rank-High');
+            if ((await high.getAttribute('aria-expanded')) === 'false') await high.click();
+            const weights = departments.map((department) =>
+                entityRow(page, department.name).getByRole('button', {
+                    name: `Weight within rank for ${department.name}:`
+                })
+            );
+            await expect(weights[0]).toBeDisabled();
+            await expect(weights[1]).toBeDisabled();
+            await expect(weights[0]).toHaveText('25%');
+            await expect(weights[1]).toHaveText('75%');
+            const advanced = await nodePools.openAdvancedSchedulingSettings();
+            await advanced.getByTestId('radio-option-Custom').click();
+            await expect(weights[0]).toHaveText('25%');
+            await expect(weights[1]).toHaveText('75%');
+            await expect(weights[0]).toBeEnabled();
+            await nodePools.saveSchedulingAndClose();
+            const readWeights = async (): Promise<Array<number | undefined>> => {
+                const saved = await Promise.all(departments.map(({ id }) => orgUnitUtils.getDepartment(id)));
+                return saved.map(
+                    ({ resources }) =>
+                        resources.find(({ nodePool }) => nodePool.id === pool.id)?.gpu?.overQuotaWeight
+                );
+            };
+            await expect.poll(readWeights).toEqual([2, 6]);
+            await nodePools.openSchedulingStep(pool.name);
+            await expect(high).toBeVisible();
+            await nodePools.expandSchedulingRanks();
+            const editor = await nodePools.openDepartmentGpuEditor(departments[0].name, 'Weight within rank');
+            await editor.getByRole('spinbutton').fill('4');
+            await editor.getByRole('button', { name: /^apply$/i }).click();
+            await expect(editor).toBeHidden();
+            await nodePools.saveSchedulingAndClose();
+            await expect.poll(readWeights).toEqual([4, 6]);
+
+            await nodePools.openSchedulingStep(pool.name);
+            await (await nodePools.openAdvancedSchedulingSettings())
+                .getByTestId('radio-option-Automatic')
+                .click();
+            await nodePools.saveSchedulingAndClose();
+            await expect
+                .poll(
+                    async () =>
+                        (await nodePoolUtils.getNodePoolById(pool.id)).body.schedulingCapabilities
+                            .adjustableWeights
+                )
+                .toBe(false);
+        });
+
+        test('TP 15 [6736347]: Hide CPU allocation when the cluster has no CPU quota-enabled pools', async () => {
+            const existing = await nodePoolUtils.getAllNodePoolsByClusterAndValidate();
+            expect(existing.filter(({ schedulingCapabilities }) => schedulingCapabilities?.cpuQuota)).toEqual(
+                []
+            );
+            const pool = await createSchedulingModePool(pools, 'guaranteed', { cpuQuota: true });
+            const department = await resources.createDepartment(pool.id);
+            const project = await resources.createProject(department, pool.id);
+            const form = new OrgUnitsForm(page);
+            const cpuStep = page.getByTestId('wizard-step-item-cpu-quota');
+            const verifyForms = async (visible: boolean): Promise<void> => {
+                for (const { kind, entity } of [
+                    { kind: 'departments', entity: department },
+                    { kind: 'projects', entity: project }
+                ] as const) {
+                    await form.openEditStep(kind, entity, 'gpu-quota');
+                    if (visible) await expect(cpuStep).toBeVisible();
+                    else await expect(cpuStep).toBeHidden();
+                }
+            };
+
+            await verifyForms(true);
+            await nodePoolUtils.updateCapabilities(
+                { nodePoolId: pool.id, nodePoolName: pool.name },
+                { cpuQuota: false }
+            );
+            await expect
+                .poll(async () => {
+                    const current = await nodePoolUtils.getAllNodePoolsByClusterAndValidate();
+                    return current.every(
+                        ({ schedulingCapabilities }) => schedulingCapabilities?.cpuQuota === false
+                    );
+                })
+                .toBe(true);
+            await verifyForms(false);
+            await nodePoolUtils.updateCapabilities(
+                { nodePoolId: pool.id, nodePoolName: pool.name },
+                { cpuQuota: true }
+            );
+            await verifyForms(true);
+        });
+
+        test('TP 12 [6736344]: Validate Project CPU and memory on the selected pool', async () => {
+            const first = await createSchedulingModePool(pools, 'guaranteed', { cpuQuota: true });
+            const second = await createSchedulingModePool(pools, 'guaranteed', { cpuQuota: true });
+            const department = await resources.createDepartment(first.id);
+            const project = await resources.createProject(department, first.id);
+            const departmentScope = { kind: 'department', id: department.id, name: department.name } as const;
+            const projectScope = { kind: 'project', id: project.id, name: project.name } as const;
+            const firstPool = { nodePoolId: first.id, nodePoolName: first.name };
+            const secondPool = { nodePoolId: second.id, nodePoolName: second.name };
+            await orgUnitUtils.patchPoolResources(departmentScope, firstPool, {
+                cpu: { deserved: 16000 },
+                memory: { deserved: 32, units: Units.Gb }
+            });
+            await orgUnitUtils.patchPoolResources(departmentScope, secondPool, {
+                cpu: { deserved: 24000 },
+                memory: { deserved: 48, units: Units.Gb }
+            });
+            await orgUnitUtils.patchPoolResources(projectScope, secondPool, {
+                cpu: { deserved: 8000 },
+                memory: { deserved: 16, units: Units.Gb }
+            });
+
+            // Use a deterministic reported usage fixture while retaining real policy and save requests.
+            await page.route(`**${ORG_UNIT_API}/projects/${project.id}`, async (route) => {
+                if (route.request().method() !== 'GET') {
+                    await route.fallback();
+                    return;
+                }
+                const response = await route.fetch();
+                if (!response.ok()) {
+                    await route.fulfill({ response });
+                    return;
+                }
+                const body: Project = await response.json();
+                const others = (body.status?.nodePoolQuotaStatuses ?? []).filter(
+                    ({ nodePoolName }) => nodePoolName !== first.name
+                );
+                await route.fulfill({
+                    response,
+                    json: {
+                        ...body,
+                        status: {
+                            ...body.status,
+                            nodePoolQuotaStatuses: [
+                                ...others,
+                                {
+                                    nodePoolId: first.id,
+                                    nodePoolName: first.name,
+                                    allocatedNonPreemptible: { cpu: 2000, memory: 4000 }
+                                }
+                            ]
+                        }
+                    }
+                });
+            });
+
+            const form = new OrgUnitsForm(page);
+            const cpu = page.getByLabel('CPUs (Cores)');
+            const memory = page.getByLabel('CPU memory');
+            const save = page.getByTestId('save-cpu-allocation');
+            const read = async (id: string): Promise<Resources | undefined> =>
+                (await orgUnitUtils.getProject(project.id)).resources.find(
+                    ({ nodePool }) => nodePool.id === id
+                );
+            const openFirst = async (): Promise<void> => {
+                await form.openEditStep('projects', project, 'cpu-quota');
+                await form.selectSchedulingPool(first.name);
+            };
+            const baselinePolicy = await apiUtils.isLimitOverQuotaSubscriptionEnabled();
+            const secondBaseline = await read(second.id);
+
+            try {
+                await apiUtils.disableLimitOverQuotaSubscription();
+                await openFirst();
+                await expect(cpu).toHaveAttribute('placeholder', 'Unlimited');
+                await expect(memory).toHaveAttribute('placeholder', 'Unlimited');
+                await expect(cpu).toHaveValue('');
+                await expect(memory).toHaveValue('');
+                await form.selectCpuMemoryUnit('GB');
+                await form.fillCpusInput(6);
+                await form.fillCpuMemoryInput(12);
+                expect((await form.savePoolCpuAllocation('projects')).ok()).toBe(true);
+                await expect
+                    .poll(() => read(first.id))
+                    .toMatchObject({
+                        cpu: { deserved: 6000 },
+                        memory: { deserved: 12, units: Units.Gb }
+                    });
+                await openFirst();
+                await form.selectCpuMemoryUnit('MB');
+                await expect(memory).toHaveValue('12000');
+                expect((await form.savePoolCpuAllocation('projects')).ok()).toBe(true);
+                await expect
+                    .poll(() => read(first.id))
+                    .toMatchObject({ memory: { deserved: 12000, units: Units.Mb } });
+
+                await apiUtils.enableLimitOverQuotaSubscription();
+                await openFirst();
+                await cpu.fill('17');
+                await expect(save).toBeDisabled();
+                await cpu.fill('1');
+                await expect(save).toBeDisabled();
+                await cpu.fill('6');
+                await memory.fill('33000');
+                await expect(save).toBeDisabled();
+                await memory.fill('2000');
+                await expect(save).toBeDisabled();
+                await memory.fill('12000');
+                await expect(save).toBeEnabled();
+                await form.selectSchedulingPool(second.name);
+                await cpu.fill('17');
+                await expect(save).toBeEnabled();
+                await cpu.fill('8');
+                await form.selectSchedulingPool(first.name);
+
+                await apiUtils.disableLimitOverQuotaSubscription();
+                await openFirst();
+                await cpu.fill('17');
+                expect((await form.savePoolCpuAllocation('projects')).ok()).toBe(true);
+                await expect.poll(() => read(first.id)).toMatchObject({ cpu: { deserved: 17000 } });
+                await form.clearCpusInput();
+                await form.clearCpuMemoryInput();
+                expect((await form.savePoolCpuAllocation('projects')).ok()).toBe(true);
+                await expect
+                    .poll(() => read(first.id))
+                    .toMatchObject({ cpu: { deserved: -1 }, memory: { deserved: -1 } });
+                await openFirst();
+                await expect(cpu).toHaveValue('');
+                await expect(memory).toHaveValue('');
+                expect(await read(second.id)).toEqual(secondBaseline);
+            } finally {
+                try {
+                    await orgUnitUtils.patchPoolResources(projectScope, firstPool, {
+                        cpu: { deserved: 4000 },
+                        memory: { deserved: 8, units: Units.Gb }
+                    });
+                } finally {
+                    if (baselinePolicy) await apiUtils.enableLimitOverQuotaSubscription();
+                    else await apiUtils.disableLimitOverQuotaSubscription();
+                }
+            }
+        });
+
+        test('TP 28 [6736360]: Filter Ranked Departments and move the selected rows', async () => {
+            const pool = await createSchedulingModePool(pools, 'ranked');
+            const scope = { nodePoolId: pool.id, nodePoolName: pool.name };
+            const departments = await Promise.all([
+                resources.createDepartment(pool.id),
+                resources.createDepartment(pool.id),
+                resources.createDepartment(pool.id)
+            ]);
+            const [first, second, control] = departments;
+            for (const { id, name } of departments) {
+                const { response } = await orgUnitUtils.patchPoolResources(
+                    { kind: 'department', id, name },
+                    scope,
+                    { rank: id === control.id ? 'High' : 'Low' }
+                );
+                expect(response.statusCode).toBe(StatusCodes.OK);
+            }
+            const nodePools = new NodePoolPage(page);
+            await nodePools.openSchedulingStep(pool.name);
+            const low = page.getByTestId('rank-Low');
+            const high = page.getByTestId('rank-High');
+            await expect(low).toBeVisible();
+            await nodePools.searchByName('missing-' + first.name);
+            await expect(page.getByText('No departments match your filters', { exact: true })).toBeVisible();
+            await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+            await expect(high).toBeVisible();
+            await nodePools.expandSchedulingRanks();
+            await expect(entityRow(page, control.name)).toBeVisible();
+
+            await page.getByRole('button', { name: 'Add filter', exact: true }).click();
+            await page.getByRole('menuitem', { name: 'Department', exact: true }).click();
+            await page.getByRole('textbox', { name: 'Department', exact: true }).fill(first.name);
+            await page.getByRole('button', { name: /^apply$/i }).click();
+            await expect(high).toBeHidden();
+            await expect(low).toBeVisible();
+            await nodePools.expandSchedulingRanks();
+            await expect(entityRow(page, first.name)).toBeVisible();
+            await expect(entityRow(page, second.name)).toBeHidden();
+
+            await nodePools.openSchedulingStep(pool.name);
+            await page.getByRole('button', { name: 'Add filter', exact: true }).click();
+            await page.getByRole('menuitem', { name: 'Rank', exact: true }).click();
+            await page
+                .getByRole('group', { name: 'Rank', exact: true })
+                .getByRole('checkbox', { name: 'Low', exact: true })
+                .click();
+            await page.getByRole('button', { name: /^apply$/i }).click();
+            await expect(high).toBeHidden();
+            await expect(low).toBeVisible();
+            await nodePools.expandSchedulingRanks();
+            await expect(entityRow(page, first.name)).toBeVisible();
+            await expect(entityRow(page, second.name)).toBeVisible();
+            await expect(entityRow(page, control.name)).toBeHidden();
+
+            await nodePools.openSchedulingStep(pool.name);
+            if ((await low.getAttribute('aria-expanded')) === 'false') await low.click();
+            await nodePools.moveDepartmentsToRank([first.name, second.name], 'High');
+            await nodePools.saveSchedulingAndClose();
+            await nodePools.openSchedulingStep(pool.name);
+            if ((await high.getAttribute('aria-expanded')) === 'false') await high.click();
+            for (const { id, name } of departments) {
+                await expect(entityRow(page, name)).toBeVisible();
+                const saved = (await orgUnitUtils.getDepartment(id)).resources.find(
+                    ({ nodePool }) => nodePool.id === pool.id
+                );
+                expect(saved?.rank).toBe('High');
+            }
+        });
+
+        test('TP 29 [6736361]: Validate pool capacity and child Project quota when saving a Department', async () => {
+            const pool = await createSchedulingModePool(pools, 'guaranteed');
+            const department = await resources.createDepartment(pool.id, 4);
+            const other = await resources.createDepartment(pool.id, 3);
+            const project = await resources.createProject(department, pool.id);
+            const scope = { nodePoolId: pool.id, nodePoolName: pool.name };
+            const { response } = await orgUnitUtils.patchPoolResources(
+                { kind: 'project', id: project.id, name: project.name },
+                scope,
+                { gpu: { deserved: 3 } }
+            );
+            expect(response.statusCode).toBe(StatusCodes.OK);
+            await mockSchedulingGpuCapacity(page, pool, 8);
+            const nodePools = new NodePoolPage(page);
+            const readQuota = async ({ id }: Department): Promise<number | undefined> => {
+                const { resources } = await orgUnitUtils.getDepartment(id);
+                return resources.find(({ nodePool }) => nodePool.id === pool.id)?.gpu?.deserved;
+            };
+            const baselinePolicy = await apiUtils.isLimitOverQuotaSubscriptionEnabled();
+
+            try {
+                if (baselinePolicy) await apiUtils.disableLimitOverQuotaSubscription();
+                const existing = await orgUnitUtils.getDepartments(undefined, { allPages: true });
+                for (const { id, name } of existing) {
+                    if (id === department.id || id === other.id) continue;
+                    const { response: quotaUpdate } = await orgUnitUtils.patchPoolResources(
+                        { kind: 'department', id, name },
+                        scope,
+                        { gpu: { deserved: 0 } }
+                    );
+                    expect(quotaUpdate.statusCode).toBe(StatusCodes.OK);
+                }
+                await nodePools.openSchedulingStep(pool.name);
+                await nodePools.editGuaranteedGpuDraft(other.name, 5);
+                await expect(
+                    page.getByText(/total assigned quota exceeds the node pool's total by 1/i)
+                ).toBeVisible();
+                await nodePools.saveSchedulingAndClose();
+                await expect.poll(() => readQuota(other)).toBe(5);
+                await orgUnitUtils.patchPoolResources(
+                    { kind: 'department', id: other.id, name: other.name },
+                    scope,
+                    { gpu: { deserved: 3 } }
+                );
+
+                await apiUtils.enableLimitOverQuotaSubscription();
+                await nodePools.openSchedulingStep(pool.name);
+                const editor = await nodePools.openDepartmentGpuEditor(department.name, 'Guaranteed GPUs');
+                await editor.getByRole('spinbutton').fill('2');
+                await editor.getByRole('button', { name: /^apply$/i }).click();
+                await expect(editor.getByText(/less than the quota assigned to its subordinate projects/i)).toBeVisible();
+                expect(await readQuota(department)).toBe(4);
+
+                await apiUtils.disableLimitOverQuotaSubscription();
+                await nodePools.openSchedulingStep(pool.name);
+                const warningEditor = await nodePools.openDepartmentGpuEditor(department.name, 'Guaranteed GPUs');
+                await warningEditor.getByRole('spinbutton').fill('2');
+                await expect(warningEditor.getByRole('status')).toContainText(/less than the quota assigned to its subordinate projects/i);
+                await warningEditor.getByRole('button', { name: /^apply$/i }).click();
+                await expect(warningEditor).toBeHidden();
+                await nodePools.saveSchedulingAndClose();
+                await nodePools.openSchedulingStep(pool.name);
+                await expect(
+                    entityRow(page, department.name).getByRole('button', {
+                        name: `Guaranteed GPUs for ${department.name}: 2`,
+                        exact: true
+                    })
+                ).toBeVisible();
+                expect(await readQuota(department)).toBe(2);
+            } finally {
+                // Restore the allocations before re-enabling validation of child quotas.
+                try {
+                    await orgUnitUtils.patchPoolResources(
+                        { kind: 'department', id: department.id, name: department.name },
+                        scope,
+                        { gpu: { deserved: 4 } }
+                    );
+                } finally {
+                    if (baselinePolicy) await apiUtils.enableLimitOverQuotaSubscription();
+                    else await apiUtils.disableLimitOverQuotaSubscription();
+                }
+            }
         });
 
         test('TP 06: Save Department and Project CPU and memory for the selected pool', async () => {
             const clusterPools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate();
-            const enabled = clusterPools.find(
-                (pool) => pool.schedulingCapabilities?.cpuQuota && pool.status?.nodes?.length
-            );
-            expect(
-                enabled,
-                'A CPU quota-enabled pool with nodes and available CPU and memory is required'
-            ).toBeDefined();
+            const worker = new NodePoolDiscoveryFixture();
+            workers.push(worker);
+            const enabled = await worker.createReadySchedulingPool({
+                ...schedulingModeCapabilities.guaranteed,
+                cpuQuota: true
+            });
             const disabled =
                 clusterPools.find((pool) => pool.schedulingCapabilities?.cpuQuota === false) ??
                 (await createSchedulingWizardPool(pools));
@@ -341,15 +1308,15 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
                     kind: 'departments',
                     entity: department,
                     get: (): Promise<Department> => orgUnitUtils.getDepartment(department.id),
-                    cpu: 18,
-                    memory: 36864
+                    cpu: 6,
+                    memory: 12288
                 },
                 {
                     kind: 'projects',
                     entity: project,
                     get: (): Promise<Project> => orgUnitUtils.getProject(project.id),
-                    cpu: 5,
-                    memory: 10240
+                    cpu: 2,
+                    memory: 4096
                 }
             ] as const;
 
@@ -480,11 +1447,18 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
                 if (path.endsWith('/fair-share-simulation')) requests.push(path);
             });
 
+            await test.step('Disable simulation for a pool with no discovered nodes', async () => {
+                await nodePools.openSchedulingStep(missingMetrics.name);
+                await expect(page.getByTestId('pool-gpu-capacity')).toHaveText('Empty');
+                await expect(toggle).toBeDisabled();
+            });
+
             for (const { pool, capacity, label } of [
                 { pool: missingMetrics, capacity: undefined, label: 'Empty' },
                 { pool: measuredZero, capacity: 0, label: '0 GPUs' }
             ]) {
-                await test.step(`Disable simulation when capacity shows ${label}`, async () => {
+                const telemetryState = capacity === undefined ? 'missing GPU telemetry' : 'zero GPUs';
+                await test.step(`Disable simulation with ${telemetryState}`, async () => {
                     const responses = await mockSchedulingGpuCapacity(page, pool, capacity);
                     await nodePools.openSchedulingStep(pool.name);
                     const expectedMeasurements =
@@ -493,9 +1467,9 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
                             : [{ type: MetricsType.TotalGpu, values: [{ value: String(capacity) }] }];
                     await expect.poll(() => responses.at(-1)?.measurements).toMatchObject(expectedMeasurements);
                     await expect(entityRow(page, department.name)).toBeVisible();
-                    await expect(page.getByTestId('pool-gpu-capacity')).toHaveText(label);
+                    await expect.soft(page.getByTestId('pool-gpu-capacity')).toHaveText(label);
                     await expect(toggle).toBeDisabled();
-                    await expect(
+                    await expect.soft(
                         page.getByRole('group', { name: 'Simulate workload demand' })
                     ).toHaveAccessibleDescription(/no GPUs were found/);
                     await toggle.press('Space');
@@ -687,6 +1661,68 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
                 await permissions.cleanup();
             } finally {
                 await fixtures.cleanup();
+            }
+        });
+
+        test('TP 10 and TP 19 [6736342,6736351]: Require cluster-wide updates for Scheduling settings', async () => {
+            const pools: SchedulingPool[] = [];
+            try {
+                const pool = await createSchedulingModePool(pools, 'guaranteed', {
+                    cpuQuota: true,
+                    limits: true
+                });
+                const user = await permissions.createUser('wizard-scoped-editor');
+                const editor = (await authorizationUtils.getRoles()).find(
+                    ({ name }) => name === PROPERTY_TO_ROLE_MAPPING.editor
+                );
+                expect(editor).toBeDefined();
+                await permissions.grant(user, poolRole, ScopeType.Cluster, flowRootState.cluster.uuid);
+                await permissions.grant(
+                    user,
+                    bootstrapRole,
+                    ScopeType.Tenant,
+                    String(flowRootState.cluster.tenantId)
+                );
+                await permissions.grant(user, editor, ScopeType.Department, department.id);
+
+                await withSchedulingFormUser(
+                    page,
+                    user,
+                    async (scopedPage) => {
+                        const writes = await rejectSchedulingWrites(scopedPage);
+                        const nodePools = new NodePoolPage(scopedPage);
+                        await nodePools.openSchedulingStep(pool.name);
+                        const advanced = await nodePools.openAdvancedSchedulingSettings();
+                        await expect(advanced.getByTestId('cpu-quota-toggle')).toBeDisabled();
+                        await expect(advanced.getByTestId('max-allocation-toggle')).toBeDisabled();
+                        const custom = advanced.getByRole('radio').filter({
+                            has: scopedPage.getByTestId('radio-option-Custom')
+                        });
+                        if (await custom.isEnabled()) {
+                            await custom.click();
+                            await expect(
+                                scopedPage.getByText(
+                                    /requires update permission for all departments and projects/i
+                                )
+                            ).toBeVisible();
+                            await expect(scopedPage.getByTestId('scheduling-save-close')).toBeDisabled();
+                        } else {
+                            await expect(custom).toBeDisabled();
+                        }
+                        expect(writes).toEqual([]);
+                    },
+                    [{ resource: ResourceType.Department, action: Action.Update }]
+                );
+                expect(
+                    (await nodePoolUtils.getNodePoolById(pool.id)).body.schedulingCapabilities
+                ).toMatchObject({
+                    adjustableWeights: false,
+                    cpuQuota: true,
+                    limits: true
+                });
+            } finally {
+                await nodePoolUtils.cleanupSchedulingPools(pools);
+                expect(pools).toEqual([]);
             }
         });
 
@@ -975,6 +2011,50 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
             expect(writes).toEqual([]);
         });
 
+        for (const action of ['continue', 'close'] as const) {
+            test(`TP 13 [6736345]: Create Node Pool & ${action} defaults to Proportional`, async () => {
+                await discovery.labelMatchingGpuNode();
+                await nodePools.openCreateNodePoolForm(
+                    { name: discovery.name, labelKey: discovery.key, labelValue: discovery.name },
+                    flowRootState.cluster.name
+                );
+                const submit =
+                    action === 'continue'
+                        ? nodePools.createNodePoolContinueBtn
+                        : nodePools.createNodePoolCloseBtn;
+                const writes: string[] = [];
+                page.on('request', (request) => {
+                    if (request.method() === 'POST' && new URL(request.url()).pathname === NODE_POOLS_API) {
+                        writes.push(request.postDataJSON().name);
+                    }
+                });
+                const [created] = await Promise.all([
+                    waitForPost(page, NODE_POOLS_API),
+                    page.locator(submit).click()
+                ]);
+                expect(created.status()).toBe(StatusCodes.CREATED);
+                const pool: Nodepool = await created.json();
+                if (action === 'continue') {
+                    await expect(page.getByTestId('wizard-step-item-scheduling')).toHaveAttribute(
+                        'aria-current',
+                        'step',
+                        { timeout: 35_000 }
+                    );
+                    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeHidden();
+                } else {
+                    await expect(page).toHaveURL((url) => url.pathname === '/node-pools');
+                }
+                const saved = await nodePoolUtils.waitForClusterNodePoolPhase(pool.id, [NodepoolPhase.Ready]);
+                expect(saved.schedulingCapabilities).toMatchObject({
+                    ...schedulingModeCapabilities.proportional
+                });
+                if (action === 'close') await nodePools.openSchedulingStep(pool.name);
+                await expect(nodePools.schedulingMode('proportional')).toBeChecked();
+                expect(writes).toEqual([discovery.name]);
+                expect(await discovery.savedPools()).toHaveLength(1);
+            });
+        }
+
         test('TP 13: Continue once when Node Pool discovery reaches its timeout', async () => {
             await nodePools.openCreateNodePoolForm(
                 { name: discovery.name, labelKey: discovery.key, labelValue: discovery.name },
@@ -997,5 +2077,334 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
             expect(result.created).toHaveLength(1);
             expect(await discovery.savedPools()).toHaveLength(1);
         });
+    });
+});
+
+test.describe(`Workload scheduling on a dedicated Node Pool, tags: ${tags.teams.loong} ${tags.tool.api} ${tags.resource.nodepools}`, () => {
+    let fixture: NodePoolDiscoveryFixture;
+    let workloadResources: SchedulingFormResources;
+    let trainings: Training[];
+
+    test.beforeEach('Reserve the workload fixtures', () => {
+        fixture = new NodePoolDiscoveryFixture();
+        workloadResources = new SchedulingFormResources();
+        trainings = [];
+    });
+
+    test.afterEach('Delete workloads and org units before releasing the pool', async () => {
+        try {
+            const deleted = await Promise.allSettled(
+                trainings.map(({ workloadId }) => workloadsCrudUtils.deleteTraining(workloadId))
+            );
+            expect(deleted.filter(({ status }) => status === 'rejected')).toEqual([]);
+        } finally {
+            try {
+                await workloadResources.cleanup();
+            } finally {
+                await fixture.cleanup();
+            }
+        }
+    });
+
+    async function createPool(
+        mode: SchedulingMode
+    ): Promise<{ pool: Nodepool; capacity: number; node: string }> {
+        let pool = await fixture.createReadySchedulingPool(schedulingModeCapabilities[mode]);
+        let capacity = 0;
+        await expect
+            .poll(
+                async () => {
+                    pool = (await nodePoolUtils.getNodePoolById(pool.id)).body;
+                    capacity = (pool.gpuTypes ?? []).reduce((sum, type) => sum + type.totalDevices, 0);
+                    return capacity;
+                },
+                { message: 'The dedicated pool needs at least four schedulable GPUs', timeout: 45000 }
+            )
+            .toBeGreaterThanOrEqual(4);
+        return { pool, capacity, node: pool.status.nodes[0] };
+    }
+
+    async function createWorkloadProject(department: Department, pool: Nodepool): Promise<Project> {
+        const project = await workloadResources.createProject(department, pool.id);
+        await waitUtils.waitForNamespaceToExist(
+            project.status?.namespace || Utils.namespaceFromProjectName(project.name)
+        );
+        return project;
+    }
+
+    async function submit(
+        project: Project,
+        pool: Nodepool,
+        GPUs: number,
+        preemptibility: Preemptibility,
+        name: string
+    ): Promise<Training> {
+        const { body, response } = await workloadsCrudUtils.createTraining(
+            name,
+            true,
+            project.clusterId,
+            project.id,
+            {
+                image: config.quickStartImage.ubuntu,
+                command: 'sleep 1200',
+                nodePools: [pool.name],
+                compute: { gpuDevicesRequest: GPUs, cpuCoreRequest: 0.1 },
+                preemptibility,
+                priorityClass: 'medium'
+            }
+        );
+        trainings.push(body);
+        expect(response.statusCode).toBe(StatusCodes.ACCEPTED);
+        return body;
+    }
+
+    async function waitForPhase(training: Training, phase: Phase): Promise<void> {
+        await workloadsCrudUtils.waitForWorkloadPhase(
+            training.workloadId,
+            phase,
+            WorkloadType.TRAINING,
+            Phase.Failed,
+            90
+        );
+    }
+
+    async function expectPlacement(project: Project, training: Training, node: string): Promise<void> {
+        const namespace = (await orgUnitUtils.getProject(project.id)).status.namespace;
+        await expect
+            .poll(async () => {
+                const pods = await kubeCli.listPodsOfJob(namespace, training.name);
+                return pods
+                    .filter(({ status }) => status.phase === 'Running')
+                    .map(({ spec }) => spec.nodeName);
+            })
+            .toEqual([node]);
+    }
+
+    async function verifyNonPreemptibleWorkloads(project: Project, pool: Nodepool): Promise<void> {
+        const gpu = await submit(project, pool, 1, Preemptibility.NonPreemptible, 'mode-nonpreempt-gpu');
+        const cpu = await submit(project, pool, 0, Preemptibility.NonPreemptible, 'mode-nonpreempt-cpu');
+        await waitForPhase(cpu, Phase.Running);
+        await waitForPhase(gpu, Phase.Pending);
+    }
+
+    test('TP 24 [6736356]: Divide a Proportional pool between competing GPU workloads', async () => {
+        test.setTimeout(300_000);
+        const { pool, capacity, node } = await createPool('proportional');
+        expect(capacity % 4, 'The worker capacity must support an exact 3:1 division').toBe(0);
+        const parent = await workloadResources.createDepartment(pool.id);
+        const projects = await Promise.all([
+            createWorkloadProject(parent, pool),
+            createWorkloadProject(parent, pool)
+        ]);
+        const scope = { nodePoolId: pool.id, nodePoolName: pool.name };
+        for (const [index, project] of projects.entries()) {
+            const { response } = await orgUnitUtils.patchPoolResources(
+                { kind: 'project', id: project.id, name: project.name },
+                scope,
+                { gpu: { overQuotaWeight: index === 0 ? 3 : 1 } }
+            );
+            expect(response.statusCode).toBe(StatusCodes.OK);
+        }
+        await test.step('Check non-preemptible GPU and CPU-only workloads', () =>
+            verifyNonPreemptibleWorkloads(projects[0], pool));
+        const competing: Training[][] = [[], []];
+        for (let i = 0; i < capacity; i++) {
+            for (const [index, project] of projects.entries()) {
+                competing[index].push(
+                    await submit(project, pool, 1, Preemptibility.Preemptible, 'proportional-gpu')
+                );
+            }
+        }
+        await expect
+            .poll(
+                async () => {
+                    const phases = await Promise.all(
+                        competing.map((group) =>
+                            Promise.all(
+                                group.map(
+                                    async ({ workloadId }) =>
+                                        (await workloadsCrudUtils.getTraining(workloadId)).body.actualPhase
+                                )
+                            )
+                        )
+                    );
+                    return phases.map((group) => group.filter((phase) => phase === Phase.Running).length);
+                },
+                { timeout: 90_000 }
+            )
+            .toEqual([(capacity * 3) / 4, capacity / 4]);
+        for (const [index, project] of projects.entries()) {
+            const group = competing[index];
+            const running = await Promise.all(
+                group.map(({ workloadId }) => workloadsCrudUtils.getTraining(workloadId))
+            );
+            for (const { body } of running.filter(({ body }) => body.actualPhase === Phase.Running)) {
+                await expectPlacement(project, body, node);
+            }
+        }
+    });
+
+    test('TP 25 [6736357]: Reclaim GPUs for a High-rank Project on a full Ranked pool', async () => {
+        test.setTimeout(300_000);
+        const { pool, capacity, node } = await createPool('ranked');
+        const parent = await workloadResources.createDepartment(pool.id);
+        const [low, high] = await Promise.all([
+            createWorkloadProject(parent, pool),
+            createWorkloadProject(parent, pool)
+        ]);
+        for (const [project, rank] of [
+            [low, 'Low'],
+            [high, 'High']
+        ] as const) {
+            const { response } = await orgUnitUtils.patchPoolResources(
+                { kind: 'project', id: project.id, name: project.name },
+                { nodePoolId: pool.id, nodePoolName: pool.name },
+                { rank }
+            );
+            expect(response.statusCode).toBe(StatusCodes.OK);
+        }
+        await test.step('Check non-preemptible GPU and CPU-only workloads', () =>
+            verifyNonPreemptibleWorkloads(low, pool));
+        const occupying: Training[] = [];
+        for (let i = 0; i < capacity; i++) {
+            occupying.push(await submit(low, pool, 1, Preemptibility.Preemptible, 'ranked-low'));
+        }
+        await Promise.all(occupying.map((training) => waitForPhase(training, Phase.Running)));
+        const contender = await submit(high, pool, 1, Preemptibility.Preemptible, 'ranked-high');
+        await waitForPhase(contender, Phase.Running);
+        await expectPlacement(high, contender, node);
+        await expect
+            .poll(
+                async () => {
+                    const actual = await Promise.all(
+                        occupying.map(({ workloadId }) => workloadsCrudUtils.getTraining(workloadId))
+                    );
+                    return actual.filter(({ body }) => body.actualPhase === Phase.Running).length;
+                },
+                { timeout: 60_000 }
+            )
+            .toBe(capacity - 1);
+        await expect
+            .poll(
+                async () => {
+                    const events = await Promise.all(
+                        occupying.map(({ workloadId }) => workloadsUtilsV2.getWorkloadEvents(workloadId))
+                    );
+                    return events.some(({ body }) =>
+                        body.events?.some(({ reason, message }) =>
+                            /preempt|reclaim/i.test(`${reason} ${message}`)
+                        )
+                    );
+                },
+                { timeout: 60_000 }
+            )
+            .toBe(true);
+    });
+
+    test('TP 26 [6736358]: Start a pending workload when Guaranteed GPUs become available', async () => {
+        test.setTimeout(240_000);
+        const { pool, node } = await createPool('guaranteed');
+        const parent = await workloadResources.createDepartment(pool.id, 3);
+        const project = await createWorkloadProject(parent, pool);
+        const { response } = await orgUnitUtils.patchPoolResources(
+            { kind: 'project', id: project.id, name: project.name },
+            { nodePoolId: pool.id, nodePoolName: pool.name },
+            { gpu: { deserved: 2 } }
+        );
+        expect(response.statusCode).toBe(StatusCodes.OK);
+        const occupying = await submit(project, pool, 2, Preemptibility.NonPreemptible, 'guarantee-running');
+        await waitForPhase(occupying, Phase.Running);
+        await expectPlacement(project, occupying, node);
+        const waiting = await submit(project, pool, 1, Preemptibility.NonPreemptible, 'guarantee-pending');
+        await waitForPhase(waiting, Phase.Pending);
+        const namespace = (await orgUnitUtils.getProject(project.id)).status.namespace;
+        await expect
+            .poll(async () => {
+                const { items } = await kubeCli.CoreV1Api.listNamespacedEvent({ namespace });
+                return items.some(
+                    ({ involvedObject, message }) =>
+                        involvedObject.name?.includes(waiting.name) &&
+                        message?.includes('NonPreemptibleOverQuota')
+                );
+            }, { timeout: 45_000 })
+            .toBe(true);
+        expect((await workloadsCrudUtils.getTraining(occupying.workloadId)).body.actualPhase).toBe(
+            Phase.Running
+        );
+        expect((await workloadsCrudUtils.getTraining(waiting.workloadId)).body.actualPhase).toBe(Phase.Pending);
+        await workloadsCrudUtils.suspendTraining(occupying.workloadId);
+        await waitForPhase(waiting, Phase.Running);
+        await expectPlacement(project, waiting, node);
+    });
+
+    test('TP 07 [6736339]: Preview demand without changing a running workload', async ({}, testInfo) => {
+        test.setTimeout(240_000);
+        const { pool, node } = await createPool('guaranteed');
+        const department = await workloadResources.createDepartment(pool.id, 3);
+        const project = await createWorkloadProject(department, pool);
+        await orgUnitUtils.patchPoolResources(
+            { kind: 'project', id: project.id, name: project.name },
+            { nodePoolId: pool.id, nodePoolName: pool.name },
+            { gpu: { deserved: 2 } }
+        );
+        const active = await submit(project, pool, 1, Preemptibility.NonPreemptible, 'simulation-running');
+        await waitForPhase(active, Phase.Running);
+        await expectPlacement(project, active, node);
+        const namespace = (await orgUnitUtils.getProject(project.id)).status.namespace;
+        const podState = async (): Promise<{ uid: string; node: string; restarts: number[] }> => {
+            const pods = await kubeCli.listPodsOfJob(namespace, active.name);
+            const pod = pods.find(({ status }) => status.phase === 'Running');
+            expect(pod?.metadata.uid).toBeDefined();
+            return {
+                uid: pod.metadata.uid,
+                node: pod.spec.nodeName,
+                restarts: (pod.status.containerStatuses ?? []).map(({ restartCount }) => restartCount)
+            };
+        };
+        const initial = await podState();
+        const savedDepartment = (await orgUnitUtils.getDepartment(department.id)).resources;
+        const savedProject = (await orgUnitUtils.getProject(project.id)).resources;
+        const browser = new BrowserEngine();
+        try {
+            const page = await browser.start();
+            const admin = flowRootState.users.system_administrator;
+            await new AuthPage(page).signIn(admin.email, admin.password);
+            const writes = await rejectSchedulingWrites(page);
+            const nodePools = new NodePoolPage(page);
+            const form = new OrgUnitsForm(page);
+            const simulationPath = `${ORG_UNIT_API}/node-pools/${pool.id}/fair-share-simulation`;
+            await nodePools.openSchedulingStep(pool.name);
+            for (const surface of ['node-pool', 'department-projects', 'project-gpu'] as const) {
+                await test.step(`Preview new demand on ${surface}`, async () => {
+                    if (surface === 'department-projects') {
+                        await form.openEditStep('departments', department, 'projects');
+                        await form.selectSchedulingPool(pool.name);
+                    } else if (surface === 'project-gpu') {
+                        await form.openEditStep('projects', project, 'gpu-quota');
+                        await form.selectSchedulingPool(pool.name);
+                    }
+                    const entity = surface === 'node-pool' ? department : project;
+                    const toggle = page.getByTestId('simulate-demand');
+                    const [baseline] = await Promise.all([waitForPost(page, simulationPath), toggle.click()]);
+                    expect(baseline.ok()).toBe(true);
+                    const demand = page.getByRole('slider', { name: `Simulated GPU demand for ${entity.name}` });
+                    const [changed] = await Promise.all([
+                        waitForPost(page, simulationPath),
+                        nodePools.setSimulatedGpuDemand(demand, 3)
+                    ]);
+                    expect(changed.ok()).toBe(true);
+                    expect(await podState()).toEqual(initial);
+                    await toggle.click();
+                    await expect(demand).toBeHidden();
+                });
+            }
+            expect((await orgUnitUtils.getDepartment(department.id)).resources).toEqual(savedDepartment);
+            expect((await orgUnitUtils.getProject(project.id)).resources).toEqual(savedProject);
+            expect((await workloadsCrudUtils.getTraining(active.workloadId)).body.actualPhase).toBe(Phase.Running);
+            expect(await podState()).toEqual(initial);
+            expect(writes).toEqual([]);
+        } finally {
+            if (browser.currentPage) await browser.stopAndArchive(testInfo, 'scheduling-simulation-workload');
+        }
     });
 });

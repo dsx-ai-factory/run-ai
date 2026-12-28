@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Locator, Page } from 'playwright';
+import { Locator, Page, Response } from 'playwright';
 import { BaseV2Page } from './BaseV2Page';
 import { RoleDisplayName } from '../../../../modules/helpers/config/roleMapping';
 import { config, logger, waitUtils } from '../../../helpers';
@@ -177,6 +177,52 @@ export class OrgUnitsForm extends BaseV2Page {
             'aria-current',
             'step'
         );
+    }
+
+    async selectSchedulingPool(poolName: string): Promise<void> {
+        const pool = this.page.locator(`[aid="node-pools-priority-list-select-${poolName}"]`);
+        await pool.click();
+        await expect(pool).toHaveAttribute('aria-current', 'true');
+    }
+
+    async editGpuAllocation(
+        name: string,
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank',
+        value: number
+    ): Promise<void> {
+        const row = this.page.getByRole('row').filter({ has: this.page.getByText(name, { exact: true }) });
+        await row.getByRole('button', { name: `${field} for ${name}:` }).click();
+        const editor = this.page.getByRole('dialog', { name: field, exact: true });
+        await expect(editor.getByRole('progressbar', { name: 'Loading project quotas' })).toBeHidden();
+        await editor.getByRole('spinbutton', { name: field, exact: true }).fill(String(value));
+        await editor.getByRole('button', { name: /^apply$/i }).click();
+        await expect(editor).toBeHidden();
+    }
+
+    async savePoolGpuAllocation(kind: 'departments' | 'projects'): Promise<Response> {
+        const aid = kind === 'departments' ? 'save-gpu-allocation' : 'save-projects';
+        return this.savePoolAllocation(kind, aid);
+    }
+
+    async savePoolCpuAllocation(kind: 'departments' | 'projects'): Promise<Response> {
+        return this.savePoolAllocation(kind, 'save-cpu-allocation');
+    }
+
+    async selectCpuMemoryUnit(unit: 'GB' | 'MB' | 'MiB'): Promise<void> {
+        await this.page.getByRole('combobox', { name: 'Unit', exact: true }).click();
+        await this.page.getByRole('option', { name: unit, exact: true }).click();
+    }
+
+    private async savePoolAllocation(kind: 'departments' | 'projects', aid: string): Promise<Response> {
+        const path = `/api/v1/org-unit/${kind}/node-pool-resources/batch-patch`;
+        const [response] = await Promise.all([
+            this.page.waitForResponse(
+                (response) =>
+                    response.request().method() === 'POST' && new URL(response.url()).pathname === path
+            ),
+            this.page.locator(`[aid="${aid}"]`).click()
+        ]);
+        return response;
     }
 
     async moveNodePoolToFirst(poolName: string): Promise<boolean> {
