@@ -56,7 +56,7 @@ The following table describes how each capability changes the calculation:
 |---|---|---|
 | Guaranteed GPUs | Each department and project receives its Guaranteed GPUs, its deserved quota, in step 1. | The deserved quota is 0, so the Scheduler divides all GPUs in step 2. |
 | Rank | Step 2 serves higher ranks first. | All departments and projects share one rank. |
-| Weight within rank | You set the over-quota weight of each department and project. | The weight equals the deserved quota. A department or project with a quota of 0 gets the minimum weight of 0.01. |
+| Weight within rank | You set the over-quota weight of each department and project. | The weight is set automatically and equals the deserved quota. With automatic weights, a department or project with a quota of 0 gets the minimum weight of 0.01. |
 | Max GPU allocation | Each department and project receives no more than its Max GPU allocation. | No cap is applied. |
 
 ## How Each Mode Works

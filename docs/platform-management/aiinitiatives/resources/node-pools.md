@@ -204,8 +204,8 @@ While you set the following, you can turn on **Simulate workload demand** to pre
 
    **Note**
 
-   * When the total quota of all departments exceeds the node pool's capacity, the form shows a warning above the table. Departments may not receive their full guaranteed quota.
-   * When you enter a quota below the quota already assigned to the projects of the department, the form warns you and shows the minimum quota that you can enter to remain within the limit. When **Limit projects from exceeding department quota** is turned on in **General settings**, you cannot save a quota below that minimum.
+   * You can assign departments a total quota above the node pool's capacity, but the node pool cannot guarantee all of it. Departments may not receive their full guaranteed quota.
+   * You can set a department's quota below the total quota already assigned to its projects. When **Limit projects from exceeding department quota** is turned on in **General settings**, the quota of a department must be equal to or above the total quota of its projects.
 
    </Note>
 2. Rank departments in the order in which their workloads will be scheduled. The highest rank receives over-quota capacity first. Unused capacity flows down to the next rank, where it is distributed proportionally by weight within the rank. Select departments to move them to another rank:
@@ -215,7 +215,7 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click **MOVE \<n> DEPARTMENTS** to confirm the change
 
    To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
-3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. A department with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. By default, the weight is set automatically from the quota. To set it yourself:
+3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. With automatic weights, a department with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. By default, the weight is set automatically from the quota. To set it yourself:
    * Click **ADVANCED SETTINGS** and select **Custom** for [Weight within rank](#advanced-settings)
    * Click the **Weight within rank** value of the department
    * Enter the new value
@@ -371,17 +371,18 @@ Before you start:
 
 To switch the node pool:
 
-1. Reset the GPU quota of every project in the node pool, then of every department, including the default department. Send the request to the projects reset endpoint, then to the departments reset endpoint, with `"action": "QUOTAS_TO_DEFAULT"`, the `clusterId`, and the node pool ID in `nodePoolIds`. Each request accepts up to five node pool IDs.
-2. For **Proportional** only, reset the ranks in the same way, with `"action": "RANKS_TO_DEFAULT"`.
-3. Turn off CPU quota on the node pool. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"cpuQuota": false}}`. The Scheduler resets the CPU and memory quotas of departments and projects.
-4. Switch the mode. Send `PATCH /api/v1/node-pools/{nodepoolId}` with the `schedulingCapabilities` of the new mode:
+1. If the node pool uses automatic weights, turn on adjustable weights first. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"adjustableWeights": true}}`. This lets the Scheduler set the weights from the existing quotas before the next step clears them.
+2. Reset the GPU quota of every project in the node pool, then of every department, including the default department. Send the request to the projects reset endpoint, then to the departments reset endpoint, with `"action": "QUOTAS_TO_DEFAULT"`, the `clusterId`, and the node pool ID in `nodePoolIds`. Each request accepts up to five node pool IDs.
+3. For **Proportional** only, reset the ranks in the same way, with `"action": "RANKS_TO_DEFAULT"`.
+4. Turn off CPU quota on the node pool. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"cpuQuota": false}}`. The Scheduler resets the CPU and memory quotas of departments and projects.
+5. Switch the mode. Send `PATCH /api/v1/node-pools/{nodepoolId}` with the `schedulingCapabilities` of the new mode:
 
    | Mode | `quota` | `ranks` | `adjustableWeights` | `cpuQuota` | `limits` |
    | --- | --- | --- | --- | --- | --- |
    | **Ranked** | `false` | `true` | `true` | `false` | Keep the current value |
    | **Proportional** | `false` | `false` | `true` | `false` | Keep the current value |
 
-5. Send `GET /api/v1/node-pools/{nodepoolId}` and check that `schedulingCapabilities` shows the new mode.
+6. Send `GET /api/v1/node-pools/{nodepoolId}` and check that `schedulingCapabilities` shows the new mode.
 
 If a request is refused, it returns HTTP 400 with the departments and projects that still hold quota or ranks, and the reset action you need. Run that reset, then send the request again.
 
