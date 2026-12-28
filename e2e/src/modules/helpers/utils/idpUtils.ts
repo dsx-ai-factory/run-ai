@@ -7,7 +7,6 @@ import { identityManagerApi } from '../../api';
 import {
     MandatoryClaim,
     Mappers,
-    SettingsGetResponse,
     SettingsKeyEnum
 } from '../../api/apis/identityManagerApi/generated/api';
 import { Idp } from '../../api/apis/identityManagerApi/generated/model/idp';
@@ -17,7 +16,6 @@ import { IdpPostResponse } from '../../api/apis/identityManagerApi/generated/mod
 import { SamlCreationDataMetadataXmlTypeEnum } from '../../api/apis/identityManagerApi/generated/model/samlCreationDataMetadataXmlTypeEnum';
 import { UpdateSecuritySettingByKeyRequest } from '../../api/apis/identityManagerApi/generated/model/updateSecuritySettingByKeyRequest';
 import { IncomingMessage } from 'http';
-import { logger } from '../logger/logger';
 
 export class IdpUtils {
     async getIdp(
@@ -206,16 +204,6 @@ export class IdpUtils {
     }> {
         identityManagerApi.settingsApi.accessToken = accessToken;
         const response = await identityManagerApi.settingsApi.getSecuritySettingByKey(key);
-        return response;
-    }
-
-    async getSecuritySettings(accessToken: string): Promise<{
-        response: IncomingMessage;
-        body?: SettingsGetResponse;
-    }> {
-        identityManagerApi.settingsApi.accessToken = accessToken;
-        const response = await identityManagerApi.settingsApi.getSecuritySettings();
-        logger.info(`Security settings: ${JSON.stringify(response.body)}`);
         return response;
     }
 
