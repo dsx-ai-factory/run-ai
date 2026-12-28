@@ -36,7 +36,7 @@ NVIDIA Run:ai uses life cycle labels to indicate the maturity and stability of f
 
 ### Workflows
 
-**Multi-stage AI pipelines with workflows** - Workflows allow users to define and run multi-stage AI pipelines as a single workload, with dependencies between CPU and GPU tasks. Pipelines can include data preparation, simulation, synthetic data generation, distributed training, evaluation, and post-processing. Workflows are subject to the same project quotas and scheduling priorities as other workloads. **Workflows are supported through the API only and require Argo Workflows to be installed in the cluster.** Refer to TBD for more details. <Badge intent="tip" minimal outlined>From cluster v3.1 onward</Badge>
+**Multi-stage AI pipelines with workflows** - Workflows allow users to define and run multi-stage AI pipelines as a single workload, with dependencies between CPU and GPU tasks. Pipelines can include data preparation, simulation, synthetic data generation, distributed training, evaluation, and post-processing. Workflows are subject to the same project quotas and scheduling priorities as other workloads. Workflows are supported through the API only and require Argo Workflows to be installed in the cluster. Refer to TBD for more details. <Badge intent="tip" minimal outlined>From cluster v3.1 onward</Badge>
 
 * **Workflow configuration** - Users define task groups, individual tasks, and their dependencies in a workflow specification. NVIDIA Run:ai automatically generates the corresponding Argo Workflow and supporting resources.
 * **Task scheduling and execution** - Tasks within a group are scheduled together on the same node pool, with the option to synchronize their start times. Independent groups run in parallel, while dependent groups start only after their dependencies complete successfully. Each task has its own compute profile, allowing CPU-only and GPU tasks to run within the same workflow.
@@ -122,6 +122,7 @@ If you are upgrading to 3.1 from version 2.2x, follow the steps below. See [Plan
 NVIDIA Run:ai v3.1 updates supported versions across Kubernetes distributions, NVIDIA operators, and framework operators. Refer to [Support Matrix](../../installation-and-configuration/support-matrix.md) for the complete list of supported versions.
 
 * **NVIDIA GPU Operator 26.7.3** - The maximum supported version is now 26.7.3, and the minimum supported version is now 26.3. GPU Operator 25.10 has reached end of support.
+* **NVIDIA DRA driver 0.5.x** - The supported version is now 0.5.x. Versions 25.8 to 25.12 are no longer supported.
 * **NVIDIA Network Operator 26.10** - The maximum supported version is now 26.10, and the minimum supported version is now 26.7. Versions 25.10 and 26.1 have reached end of life.
 * **Upstream Kubernetes 1.35–1.38** - The supported range is now Kubernetes 1.35 through 1.38. The same range applies to supported managed Kubernetes distributions that track upstream Kubernetes.
 * **Red Hat OpenShift 4.20–5.0** - The supported range is now OpenShift 4.20 through 5.0. The NVIDIA Network Operator is not available on OpenShift 5.0.

@@ -17,7 +17,7 @@ The component versions listed in these tables were tested and validated with the
 | Component                            | Supported Versions   |
 | ------------------------------------- | -------------------- |
 | NVIDIA GPU Operator<sup>1</sup>       | 26.3 - 26.7.3        |
-| NVIDIA DRA driver<sup>2</sup>         | 25.8 - 25.12          |
+| NVIDIA DRA driver<sup>2</sup>         | 0.5.x                 |
 | NVIDIA Network Operator               | 26.7 - 26.10         |
 | Prometheus / Kube‑Prometheus Stack    | 3.13.1 / 88.6.5 and above |
 
