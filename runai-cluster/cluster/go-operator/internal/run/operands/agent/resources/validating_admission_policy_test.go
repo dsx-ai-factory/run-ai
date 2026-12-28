@@ -8,7 +8,6 @@ package resources
 import (
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/google/cel-go/cel"
 	"github.com/stretchr/testify/assert"
@@ -42,7 +41,7 @@ func TestAssetIdentityAdmissionPolicyDefinitions(t *testing.T) {
 		assert.Equal(t, admissionv1.NamespacedScope, *rule.Scope)
 		assert.Equal(t, []admissionv1.ValidationAction{admissionv1.Deny}, binding.Spec.ValidationActions)
 		assert.Equal(t, &metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{{
-			Key: constants.RunaiAssetLabel, Operator: metav1.LabelSelectorOpExists,
+			Key: RunaiAssetLabel, Operator: metav1.LabelSelectorOpExists,
 		}}}, binding.Spec.MatchResources.ObjectSelector)
 		require.Len(t, policy.Spec.Variables, 1)
 		assert.Equal(t, "[]", policy.Spec.Variables[0].Expression)

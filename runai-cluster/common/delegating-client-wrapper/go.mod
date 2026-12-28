@@ -19,7 +19,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
@@ -67,7 +67,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v7 v7.0.0 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
-
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils => ../../common/cert-utils
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads => ../../common/supported-workloads

@@ -1829,7 +1829,7 @@ func (c *DepartmentsAPIController) GetDepartmentsRanking(w http.ResponseWriter, 
 
 }
 
-// DepartmentsResetResources - Reset resources of a specific nodepool for all departments in the cluster.
+// DepartmentsResetResources - Reset department resources for selected node pools
 func (c *DepartmentsAPIController) DepartmentsResetResources(w http.ResponseWriter, r *http.Request) {
 	var departmentsResourcesResetRequestParam DepartmentsResourcesResetRequest
 	//////////////////////////////////// RUNAI START (12) ///////////////////////////////////////////

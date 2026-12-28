@@ -11,7 +11,6 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	v1 "k8s.io/api/core/v1"
@@ -21,14 +20,26 @@ import (
 )
 
 const (
-	workloadsAuthSecretName = constants.WorkloadAuthSecretName
+	// ClusterWideResourceLabel - customer-owned secret that
+	//          needs to be replicated to all the projects in the cluster
+	ClusterWideResourceLabel     = "run.ai/cluster-wide"
+	LabelName                    = "run.ai/name"
+	WorkloadAuthClientSecretKey  = "OAUTH2_PROXY_CLIENT_SECRET"  // #nosec G101 -- Secret key name, not a credential.
+	WorkloadAuthCookieSecretKey  = "OAUTH2_PROXY_COOKIE_SECRET"  // #nosec G101 -- Secret key name, not a credential.
+	WorkloadAuthRedisPasswordKey = "OAUTH2_PROXY_REDIS_PASSWORD" // #nosec G101 -- Secret key name, not a credential.
+	// Workloads Auth
+	WorkloadAuthSecretName = "workloads-auth" // #nosec G101 -- Kubernetes object name, not a credential.
+)
+
+const (
+	workloadsAuthSecretName = WorkloadAuthSecretName
 	clusterRedisSecretName  = "cluster-redis"
 
 	oAuthClientIDKey          = "OAUTH2_PROXY_CLIENT_ID"
-	oAuthClientSecretKey      = constants.WorkloadAuthClientSecretKey
-	oAuthProxyCookieSecretKey = constants.WorkloadAuthCookieSecretKey
+	oAuthClientSecretKey      = WorkloadAuthClientSecretKey
+	oAuthProxyCookieSecretKey = WorkloadAuthCookieSecretKey
 
-	oAuthProxyRedisPasswordKey = constants.WorkloadAuthRedisPasswordKey
+	oAuthProxyRedisPasswordKey = WorkloadAuthRedisPasswordKey
 	argoSetupSecretName        = "runai-argo-setup-signing" // #nosec G101 -- Kubernetes object name. The signing key is generated at runtime.
 	argoSetupSecretKey         = "key"
 )
@@ -115,8 +126,8 @@ func (s *SecretResource) Object(ctx context.Context) (client.Object, error) {
 	if secret.Labels == nil {
 		secret.Labels = map[string]string{}
 	}
-	secret.Labels[constants.LabelName] = secretName
-	secret.Labels[constants.ClusterWideResourceLabel] = "true"
+	secret.Labels[LabelName] = secretName
+	secret.Labels[ClusterWideResourceLabel] = "true"
 
 	cookieSecret := ""
 	if secret.Data != nil {

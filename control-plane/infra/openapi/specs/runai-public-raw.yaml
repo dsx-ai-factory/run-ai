@@ -3207,10 +3207,6 @@ paths:
                 properties:
                   orgUnitsNodepoolSummary:
                     $ref: '#/components/schemas/OrgUnitsNodepoolSummary'
-                  scheduling:
-                    nullable: true
-                    allOf:
-                      - $ref: '#/components/schemas/NodePoolSchedulingSummary'
         '400':
           $ref: '#/components/responses/400BadRequest'
         '503':
@@ -4916,11 +4912,21 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/projects/resources/reset:
-    x-internal: true
     post:
-      summary: Reset resources of a specific nodepool for all projects in the cluster.
+      summary: Reset project resources for selected node pools
+      description: >-
+        Specify parentId to reset only projects in one department. Before
+        resetting department quotas, omit parentId and reset project quotas in
+        all departments on the same node pools. Before using QUOTAS_TO_DEFAULT,
+        check GPU usage by non-preemptible workloads on the selected node pools.
+        The reset can set GPU quotas to zero even while those workloads are
+        using GPUs. It also clears CPU and memory quotas and limits and
+        preserves GPU limits. RANKS_TO_DEFAULT restores the default rank. Save
+        the current resource settings first. Changing the scheduling mode back
+        does not restore them.
       operationId: projects_reset_resources
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
         - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
@@ -4948,13 +4954,21 @@ paths:
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/org-unit/departments/resources/reset:
-    x-internal: true
     post:
-      summary: >-
-        Reset resources of a specific nodepool for all departments in the
-        cluster.
+      summary: Reset department resources for selected node pools
+      description: >-
+        Applies to all departments in the cluster, including the default
+        department. Before using QUOTAS_TO_DEFAULT, reset project quotas in
+        every department on the same node pools. Omit parentId in the project
+        reset request to cover all departments. Resetting projects in only one
+        department can leave other departments with zero quota while their
+        projects still have quota. QUOTAS_TO_DEFAULT sets GPU quotas to zero,
+        clears CPU and memory quotas and limits, and preserves GPU limits.
+        RANKS_TO_DEFAULT restores the default rank. Save the current resource
+        settings first. Changing the scheduling mode back does not restore them.
       operationId: departments_reset_resources
       x-service: org-unit-service
+      x-runai-team: Suricata
       x-test-coverage:
         - control-plane/org-unit-service/pkg/test/reset_resources_test.go
       x-authorize:
@@ -20187,6 +20201,7 @@ paths:
     post:
       summary: Create a workflow.
       operationId: create_workflow
+      x-runai-raw-request-body: true
       description: >
         Create a workflow of groups of tasks. A group starts once the groups
         that it depends on have completed, and the tasks of a group are
@@ -20217,6 +20232,92 @@ paths:
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/batch:
+    post:
+      summary: Workflow batch operations.
+      description: >-
+        Cancel workflows submitted through the workflows API, including while
+        Creating. Each workflow is checked independently; failures do not
+        prevent eligible workflows from being canceled. A single-item failure
+        returns its HTTP error, following workload batch conventions.
+      operationId: batch_workflows
+      x-service: workloads
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: update
+      tags:
+        - Workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+      responses:
+        '202':
+          description: Cancellation requests accepted with a result for each workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  '/api/v1/workflows/{workloadId}/runState':
+    patch:
+      summary: Set the run state of a workflow.
+      description: >-
+        Cancel a workflow submitted through the workflows API, including while
+        it is Creating. Canceling terminates its tasks and preserves workflow
+        history. Resume is not supported.
+      operationId: set_workflow_run_state
+      x-service: workloads
+      x-test-coverage:
+        - control-plane/workloads/pkg/services_crud/workflows_service_test.go
+      x-authorize:
+        resource-type: workflows
+        action: update
+        resource-id: workloadId
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   '/api/v1/workflows/{workloadId}':
@@ -28582,25 +28683,26 @@ components:
       x-schema-name: NumaNodesSyncRequest
     SchedulingCapabilitiesNullable:
       type: object
-      x-internal: true
+      description: >-
+        On creation quota and ranks default to true, limits to quota, and
+        adjustable weights and CPU quota inherit tenant settings. CPU quota
+        requires quota. On update, omitted or null fields retain their existing
+        values.
       properties:
         adjustableWeights:
           type: boolean
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
-          default: false
           nullable: true
         ranks:
           type: boolean
           description: Whether to allow ranks for the nodepool's resources.
           example: false
-          default: true
           nullable: true
         quota:
           type: boolean
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
-          default: true
           nullable: true
         cpuQuota:
           type: boolean
@@ -28608,7 +28710,6 @@ components:
             Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
-          default: false
           nullable: true
         limits:
           type: boolean
@@ -28616,11 +28717,9 @@ components:
             Whether to allow GPU, CPU and memory limits for the nodepool's
             resources. With quota=false, only GPU limits are allowed.
           example: false
-          default: true
           nullable: true
     DefaultNodepoolConfig:
       type: object
-      x-internal: true
       properties:
         schedulingCapabilities:
           $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
@@ -28868,7 +28967,6 @@ components:
           $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
     SchedulingCapabilities:
       type: object
-      x-internal: true
       required:
         - adjustableWeights
         - ranks
@@ -28880,31 +28978,26 @@ components:
           type: boolean
           description: Whether to allow adjustable weights for the nodepool's resources.
           example: true
-          default: false
         ranks:
           type: boolean
           description: Whether to allow ranks for the nodepool's resources.
           example: false
-          default: true
         quota:
           type: boolean
           description: Whether to allow GPU quota for the nodepool's resources.
           example: false
-          default: true
         cpuQuota:
           type: boolean
           description: >-
             Whether to allow CPU quota for the nodepool's resources. Only
             allowed when allowQuota=true.
           example: false
-          default: false
         limits:
           type: boolean
           description: >-
             Whether to allow GPU, CPU and memory limits for the nodepool's
             resources. With quota=false, only GPU limits are allowed.
           example: false
-          default: true
     NodepoolGPUNetworkAccelerationDetection:
       type: string
       enum:
@@ -30911,22 +31004,15 @@ components:
             - DELETED
     OrgUnitsNodepoolSummaryType:
       type: string
-      description: >
+      description: >-
         HAS_QUOTA and HAS_LIMIT list matching projects and departments across
         GPU, CPU and memory.
 
         NON_DEFAULT_RANK lists units with a stored non-default rank.
-
-        SCHEDULING returns aggregate scheduling flags for migration and an empty
-        unit list.
-
-        Use the GPU-only flags when CPU quota is disabled to ignore inactive CPU
-        and memory values.
       enum:
         - HAS_QUOTA
         - NON_DEFAULT_RANK
         - HAS_LIMIT
-        - SCHEDULING
     OrgUnitsNodepoolSummary:
       type: array
       description: >-
@@ -30945,36 +31031,6 @@ components:
             enum:
               - department
               - project
-    NodePoolSchedulingSummary:
-      type: object
-      description: >-
-        Scheduling signals across all active projects and departments in the
-        node pool.
-      properties:
-        hasQuota:
-          type: boolean
-          x-go-pointer: true
-          description: >-
-            A resource matches HAS_QUOTA, including CPU or memory quota or
-            limits.
-        hasGpuQuota:
-          type: boolean
-          x-go-pointer: true
-          description: >-
-            A GPU quota is nonzero, including unlimited quota. Use when CPU
-            quota is disabled.
-        hasLimit:
-          type: boolean
-          x-go-pointer: true
-          description: 'A resource matches HAS_LIMIT across GPU, CPU and memory.'
-        hasGpuLimit:
-          type: boolean
-          x-go-pointer: true
-          description: 'A GPU limit is set, including zero. Use when CPU quota is disabled.'
-        hasNonDefaultRank:
-          type: boolean
-          x-go-pointer: true
-          description: A rank recognized by the scheduler differs from the default rank.
     NodepoolResourcesResetAction:
       type: string
       description: The action to apply
@@ -32633,6 +32689,10 @@ components:
     ResourcesResetAction:
       type: string
       description: The action to apply
+      x-enum-internal:
+        - WEIGHTS_TO_DEFAULT
+        - WEIGHTS_TO_DESERVED
+        - LIMITS_TO_DEFAULT
       enum:
         - QUOTAS_TO_DEFAULT
         - RANKS_TO_DEFAULT
@@ -32665,7 +32725,7 @@ components:
             parentId:
               type: string
               description: apply only to projects under the specified department id
-              example: 15
+              example: '15'
     DepartmentNodePoolResourcesFilterSortFields:
       type: string
       enum:
@@ -51008,6 +51068,7 @@ components:
         - delete
         - suspend
         - resume
+        - cancel
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
       type: string
@@ -53461,6 +53522,8 @@ components:
         workload of a higher priority, and the message says why. On a cluster
         whose scheduler doesn't mark the pods that it evicts (its
         update-pod-eviction-condition argument), such an entry is Failed.
+        Stopped - the entry ended when the workflow was canceled, rather than
+        failing on its own.
       enum:
         - NotStarted
         - Pending
@@ -53469,6 +53532,7 @@ components:
         - Failed
         - Omitted
         - Preempted
+        - Stopped
       example: Running
     WorkflowProgressEntryMessage:
       type: string
@@ -55204,11 +55268,12 @@ components:
       pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
     SynchronizedStartTimeout:
       description: >-
-        How long, in seconds, each task waits for the group's other tasks.
-        (mandatory when enabled)
+        How long, in seconds, each task waits for the group's other tasks. The
+        default is 600.
       type: integer
       format: int32
       minimum: 1
+      default: 600
       example: 600
       nullable: true
     SynchronizedStart:
@@ -55269,7 +55334,9 @@ components:
         of `onExitCodes`. The task of a group with a single task is also retried
         when it's preempted, and after an infrastructure error such as a lost
         node. 0 means that the task isn't retried, and fails on its first
-        failure or preemption.
+        failure or preemption. In a group of several tasks without a leader, the
+        group restarts up to the sum of its tasks' limits, whichever task asks
+        to be retried.
       type: integer
       format: int32
       minimum: 0
@@ -55305,7 +55372,9 @@ components:
         When and how many times the task is retried. The task of a group with a
         single task is retried as a new attempt, in a new pod. In a group with a
         leader, each task other than the leader is retried in its own container,
-        which runs the task's command again.
+        which runs the task's command again, and a retry of the leader restarts
+        the whole group, in new pods. In a group of several tasks without a
+        leader, a retry of any task restarts the whole group, in new pods.
       properties:
         limit:
           $ref: '#/components/schemas/TaskRetryLimit'
@@ -55329,7 +55398,7 @@ components:
       description: >-
         The group of the task whose output the task reads. It must be a group
         that the task's group depends on, directly or through other groups.
-        (mandatory)
+        Either `group` or `directory` must be set.
       type: string
       minLength: 1
       maxLength: 63
@@ -55346,6 +55415,22 @@ components:
       example: prepare
       nullable: true
       pattern: '^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
+    WorkflowStorageRefInputDirectory:
+      description: >-
+        A directory in the storage's bucket that the task reads, instead of the
+        output of another task of the workflow. It is a path from the root of
+        the bucket, such as a dataset's directory, or the output of a task of an
+        earlier workflow, which is in
+        <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a
+        single replica is supported, and its number is 0. Only a directory can
+        be read, not a single file, and the task fails before it starts if the
+        directory doesn't exist. Either `group` or `directory` must be set.
+      type: string
+      minLength: 1
+      maxLength: 1024
+      example: datasets/robots
+      nullable: true
+      pattern: .*
     WorkflowS3MountPath:
       description: The path of the folder in the task's container. (mandatory)
       type: string
@@ -55355,14 +55440,22 @@ components:
       nullable: true
       pattern: .*
     WorkflowStorageRefInput:
-      description: The outputs of another task that the task reads.
+      description: >-
+        The outputs of another task, or a directory in the storage's bucket,
+        that the task reads.
       properties:
         group:
           $ref: '#/components/schemas/WorkflowStorageRefInputGroup'
         task:
           $ref: '#/components/schemas/WorkflowStorageRefInputTask'
+        directory:
+          $ref: '#/components/schemas/WorkflowStorageRefInputDirectory'
         mountPath:
           $ref: '#/components/schemas/WorkflowS3MountPath'
+      example:
+        mountPath: /mnt/data
+        task: prepare
+        group: prepare
       nullable: true
       type: object
     WorkflowS3StorageRef:
@@ -55373,7 +55466,9 @@ components:
         type:
           $ref: '#/components/schemas/WorkflowStorageType'
         inputs:
-          description: The outputs of other tasks that the task reads.
+          description: >-
+            The outputs of other tasks, and the directories in the storage's
+            bucket, that the task reads.
           type: array
           items:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
@@ -55650,6 +55745,41 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowBatchAction:
+      type: string
+      description: The action to perform on workflows submitted through the workflows API.
+      enum:
+        - cancel
+    WorkflowBatch:
+      type: object
+      description: The IDs and action to perform on up to 100 native workflows.
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+    WorkflowRunState:
+      type: string
+      description: >-
+        Cancel terminates a workflow submitted through the workflows API.
+        Resuming a canceled workflow is not supported.
+      enum:
+        - cancel
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
     WorkflowProgressResponse:
       type: object
       required:

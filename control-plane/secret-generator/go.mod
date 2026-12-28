@@ -3,12 +3,12 @@ module github.com/dsx-ai-factory/run-ai/control-plane/secret-generator
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
 	github.com/google/uuid v1.6.0
-	github.com/onsi/ginkgo/v2 v2.40.1
-	github.com/onsi/gomega v1.47.3
+	github.com/onsi/ginkgo/v2 v2.41.0
+	github.com/onsi/gomega v1.47.6
 	github.com/sethvargo/go-password v0.4.0
 	k8s.io/api v0.37.0
 	k8s.io/apimachinery v0.37.0
@@ -29,7 +29,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
@@ -50,7 +50,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/google/gnostic-models v0.7.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b // indirect
+	github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect

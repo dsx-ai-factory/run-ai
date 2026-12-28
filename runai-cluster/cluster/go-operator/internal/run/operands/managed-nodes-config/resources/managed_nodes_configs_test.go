@@ -12,7 +12,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
@@ -21,6 +20,13 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	rclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+)
+
+const (
+	// UseKaiNodePools selects which NodePool CRD the consumers read. When true they read the
+	// KAI NodePool CRD (kai.resources/v1alpha1) instead of the legacy run.ai one.
+	// Temporary dev-process toggle for the resource-management migration; flipped by the cutover release.
+	UseKaiNodePools = true
 )
 
 func TestResources(t *testing.T) {
@@ -58,11 +64,11 @@ var _ = Describe("ManagedNodesConfig", func() {
 	clientWithConditions := func(conditions []metav1.Condition) rclient.Client {
 		return fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 			&runv1alpha1.ManagedNodesConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: constants.ManagedNodesConfigName},
+				ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
 				Status:     runv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
 			},
 			&kaiv1alpha1.ManagedNodesConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: constants.ManagedNodesConfigName},
+				ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
 				Status:     kaiv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
 			},
 		).Build()
@@ -96,7 +102,7 @@ var _ = Describe("ManagedNodesConfig", func() {
 			obj, err := ManagedNodesConfigForRunaiConfig(ctx, clientWithConditions(nil), runaiConfig)
 
 			Expect(err).ToNot(HaveOccurred())
-			if constants.UseKaiNodePools {
+			if UseKaiNodePools {
 				Expect(obj).To(BeAssignableToTypeOf(&kaiv1alpha1.ManagedNodesConfig{}))
 			} else {
 				Expect(obj).To(BeAssignableToTypeOf(&runv1alpha1.ManagedNodesConfig{}))
@@ -110,7 +116,7 @@ var _ = Describe("ManagedNodesConfig", func() {
 			obj, err := ManagedNodesConfigForRunaiConfig(ctx, clientWithConditions(nil), runaiConfig)
 
 			Expect(err).ToNot(HaveOccurred())
-			Expect(obj.GetName()).To(Equal(constants.ManagedNodesConfigName))
+			Expect(obj.GetName()).To(Equal(ManagedNodesConfigName))
 			switch mnc := obj.(type) {
 			case *kaiv1alpha1.ManagedNodesConfig:
 				Expect(mnc.Spec.InclusionCriteria).To(Equal(inclusionCriteria))

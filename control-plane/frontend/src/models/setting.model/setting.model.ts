@@ -31,8 +31,6 @@ export const enum MappersKeys {
 }
 
 export enum SettingKeys {
-  ProjectManualOverQuota = "project.quota.manual_over_quota",
-  CPUResourcesQuota = "project.quota.cpu_resources",
   AllowSwap = "tenant.allow_swap",
   AllowGPT2Model = "tenant.allow_gpt2_model",
   AdvancedGPUMetrics = "tenant.enable_advanced_gpu_metrics",
@@ -152,10 +150,6 @@ export interface IEnableAdvancedGpuMetricsSetting extends IFlagSetting {}
 
 export interface ILimitQuotaOverSubscriptionSetting extends IFlagSetting {}
 
-export interface IProjectManualOverQuotaSetting extends IFlagSetting {}
-
-export interface ICPUResourcesQuotaSetting extends IFlagSetting {}
-
 export interface IAnalyticsSectionSettings {
   advancedGpuMetrics?: Setting;
 }
@@ -175,8 +169,6 @@ export interface IWorkloadsSectionSettings {
 
 export interface IResourceSectionSettings {
   projectsOverDepartmentQuota?: Setting;
-  cpuOverQuota?: Setting;
-  overQuotaPriority?: Setting;
   gpuOptimization?: Setting;
 }
 

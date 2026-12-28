@@ -33,6 +33,7 @@ const (
 	WorkloadsQueueColumnRawManifest       = "raw_manifest"
 	WorkloadsQueueColumnEffectiveManifest = "effective_manifest"
 	WorkloadsQueueColumnDesiredPhase      = "desired_phase"
+	WorkloadsQueueColumnDeletedAt         = "deleted_at"
 	WorkloadsQueueColumnUpdatedAt         = "updated_at"
 	WorkloadsQueueColumnUpdatedBy         = "updated_by"
 	WorkloadsQueueColumnTranslatedFromV1  = "translated_from_v1"

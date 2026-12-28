@@ -9,7 +9,7 @@ import (
 	"flag"
 	"os"
 
-	kubeaischedv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kubeaischedv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"

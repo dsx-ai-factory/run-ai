@@ -49,7 +49,7 @@ require (
 	github.com/google/pprof v0.0.0-20260402051712-545e8a4df936 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
-	github.com/kai-scheduler/KAI-scheduler v0.18.2 // indirect
+	github.com/kai-scheduler/api v0.4.0 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
@@ -94,7 +94,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils => ./../utils
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ./../../sdk
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ./../../../common/constants
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/profiling => ./../../../common/profiling
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ./../../../common/top-owner
 )
 

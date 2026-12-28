@@ -6,14 +6,17 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -66,6 +69,94 @@ func TestInstall(t *testing.T) {
 	}
 }
 
+func TestPrepareInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// files are created in the input, with their modes. A path that ends with / is a folder.
+		files map[string]fs.FileMode
+		// link is a symbolic link in the input to a file outside of it, readable only by its owner.
+		link bool
+		want map[string]fs.FileMode
+	}{
+		{
+			name: "missing input",
+			want: map[string]fs.FileMode{".": 0755},
+		},
+		{
+			name: "folders and files readable only by their owner",
+			files: map[string]fs.FileMode{
+				"logs/":                 0700,
+				"logs/epoch-1/":         0700,
+				"logs/epoch-1/loss.csv": 0600,
+				"model.pt":              0600,
+				"run.sh":                0700,
+			},
+			want: map[string]fs.FileMode{
+				".":                     0755,
+				"logs":                  0755,
+				"logs/epoch-1":          0755,
+				"logs/epoch-1/loss.csv": 0644,
+				"model.pt":              0644,
+				"run.sh":                0755,
+			},
+		},
+		{
+			name: "symbolic link not followed",
+			link: true,
+			want: map[string]fs.FileMode{".": 0755, "../outside": 0600},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := filepath.Join(t.TempDir(), "in", "prepare")
+			if len(tc.files) > 0 || tc.link {
+				if err := os.MkdirAll(input, 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range slices.Sorted(maps.Keys(tc.files)) {
+				file := filepath.Join(input, name)
+				var err error
+				if strings.HasSuffix(name, "/") {
+					err = os.MkdirAll(file, 0700)
+				} else {
+					err = os.WriteFile(file, []byte(name), 0600)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			// The modes are set once all the files exist, since a folder that isn't writable can't get files.
+			for name, mode := range tc.files {
+				if err := os.Chmod(filepath.Join(input, name), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.link {
+				outside := filepath.Join(input, "..", "outside")
+				if err := os.WriteFile(outside, nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, filepath.Join(input, "link")); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := prepareInputs([]string{input}); err != nil {
+				t.Fatal(err)
+			}
+			for name, want := range tc.want {
+				info, err := os.Stat(filepath.Join(input, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := info.Mode().Perm(); got != want {
+					t.Errorf("%s: mode = %o, want %o", name, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestRun(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -85,9 +176,18 @@ func TestRun(t *testing.T) {
 		{name: "exit code out of range", args: []string{"--reschedule", "256", "--", "true"}, code: 1, text: "invalid exit code range"},
 		{name: "negative retries", args: []string{"--retries", "-1", "--", "true"}, code: 1, text: "invalid number of retries"},
 		{name: "retries that aren't a number", args: []string{"--retries", "two", "--", "true"}, code: 1, text: "invalid number of retries"},
+		{name: "group port out of range", args: []string{"--group-port", "65536", "--", "true"}, code: 1, text: "invalid port"},
+		{name: "sync timeout of 0", args: []string{"--group-port", "9900", "--sync-timeout", "0", "--", "true"}, code: 1, text: "invalid number of seconds"},
+		{name: "group stop without a group port", args: []string{"--stop-group", "--", "true"}, code: 1, text: "require --group-port"},
+		{name: "group port without Argo's node name", args: []string{"--group-port", "9900", "--", "true"}, code: 1, text: "isn't Argo's node name"},
 		{name: "install verifies command handover support", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover"}, text: `msg="Installed the wrapper" runai=true`},
 		{name: "install rejects an unknown option", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--unknown"}, code: 1, text: "usage:"},
 		{name: "install requires a destination", args: []string{"--install"}, code: 1, text: "usage:"},
+		{name: "install requires a destination before its options", args: []string{"--install", "--require-command-handover"}, code: 1, text: "usage:"},
+		{name: "install prepares the inputs", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--require-command-handover",
+			"--input", filepath.Join(t.TempDir(), "in", "prepare"), "--input", filepath.Join(t.TempDir(), "in", "train")}, text: `msg="Prepared the inputs" runai=true`},
+		{name: "install requires the input's path", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--input"}, code: 1, text: "usage:"},
+		{name: "install rejects a relative input", args: []string{"--install", filepath.Join(t.TempDir(), "runai-wrapper"), "--input", "in/prepare"}, code: 1, text: "usage:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			output, err := wrapperCommand(tc.args...).CombinedOutput()
@@ -329,6 +429,22 @@ func TestWrapperProcess(t *testing.T) {
 		t.Skip("runs main in a child process to check output and exit status")
 	}
 	terminationLogPath = os.Getenv("RUNAI_WRAPPER_TEST_TERMINATION_LOG")
+	// The wrappers of a test's group share one loopback address, so each listens on a port of its own, and the DNS names
+	// of its group's other tasks resolve to their addresses, as name=address|address;name=address.
+	listenHost = os.Getenv("RUNAI_WRAPPER_TEST_LISTEN_HOST")
+	if peers := os.Getenv("RUNAI_WRAPPER_TEST_PEERS"); peers != "" {
+		addresses := map[string][]string{}
+		for _, item := range strings.Split(peers, ";") {
+			name, list, _ := strings.Cut(item, "=")
+			addresses[name] = strings.Split(list, "|")
+		}
+		peerAddresses = func(_ context.Context, peer string, _ int) ([]string, error) {
+			if list, found := addresses[peer]; found {
+				return list, nil
+			}
+			return nil, fmt.Errorf("no such host %s", peer)
+		}
+	}
 	for index, argument := range os.Args {
 		if argument == "--" {
 			os.Args = append(os.Args[:1], os.Args[index+1:]...)

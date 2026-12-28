@@ -21,7 +21,7 @@ Method | HTTP request | Description
 [**GetProjectsTelemetry**](ProjectsAPI.md#GetProjectsTelemetry) | **Get** /api/v1/org-unit/projects/telemetry | Get projects telemetry
 [**GetSyncProjects**](ProjectsAPI.md#GetSyncProjects) | **Get** /api/v1/org-unit/projects/sync | Get projects for sync
 [**PatchProjectResources**](ProjectsAPI.md#PatchProjectResources) | **Patch** /api/v1/org-unit/projects/{projectId}/resources | Patch project resources
-[**ProjectsResetResources**](ProjectsAPI.md#ProjectsResetResources) | **Post** /api/v1/org-unit/projects/resources/reset | Reset resources of a specific nodepool for all projects in the cluster.
+[**ProjectsResetResources**](ProjectsAPI.md#ProjectsResetResources) | **Post** /api/v1/org-unit/projects/resources/reset | Reset project resources for selected node pools
 [**SumProjectNodePoolResources**](ProjectsAPI.md#SumProjectNodePoolResources) | **Get** /api/v1/org-unit/projects/node-pool-resources/sum | sum projects node pool resources
 [**SyncProjects**](ProjectsAPI.md#SyncProjects) | **Post** /api/v1/org-unit/projects/sync | Sync cluster projects
 [**UpdateProject**](ProjectsAPI.md#UpdateProject) | **Put** /api/v1/org-unit/projects/{projectId} | Update project
@@ -1264,7 +1264,9 @@ Name | Type | Description  | Notes
 
 > ProjectsResetResources(ctx).ProjectsResourcesResetRequest(projectsResourcesResetRequest).Execute()
 
-Reset resources of a specific nodepool for all projects in the cluster.
+Reset project resources for selected node pools
+
+
 
 ### Example
 

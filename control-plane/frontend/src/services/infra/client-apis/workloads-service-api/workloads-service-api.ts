@@ -21,6 +21,7 @@ import {
   AIApplicationsApi,
   SettingsApi,
   WorkloadActionsApi,
+  WorkflowsApi,
 } from "@/swagger-models/workloads-client";
 import { authenticatedAxios } from "@/services/infra/https.service/auth-axios.service";
 
@@ -42,10 +43,12 @@ class WorkloadServiceApi {
   aiApplicationsApi: AIApplicationsApi;
   settingsApi: SettingsApi;
   workloadActionsApi: WorkloadActionsApi;
+  workflowsApi: WorkflowsApi;
 
   constructor() {
     this.configuration = new Configuration();
 
+    this.workflowsApi = new WorkflowsApi(this.configuration, this.baseUrl, authenticatedAxios);
     this.eventsApi = new EventsApi(this.configuration, this.baseUrl, authenticatedAxios);
     this.podsApi = new PodsApi(this.configuration, this.baseUrl, authenticatedAxios);
     this.workloadsApi = new WorkloadsApi(this.configuration, this.baseUrl, authenticatedAxios);

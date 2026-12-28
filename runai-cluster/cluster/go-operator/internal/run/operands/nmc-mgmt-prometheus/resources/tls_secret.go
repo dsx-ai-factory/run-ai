@@ -15,7 +15,6 @@ import (
 	prom_common "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/prometheus"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/shared_data"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cert-utils/pkg/generate"
 	"github.com/samber/lo"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -74,7 +73,7 @@ func (r *TLSSecretResource) Object(ctx context.Context) (client.Object, error) {
 
 	shouldRegenerate := !lo.HasKey(secret.Data, "tls.crt") || !lo.HasKey(secret.Data, "tls.key") || isCertExpiredOrExpiringSoon(secret.Data["tls.crt"])
 	if shouldRegenerate {
-		cert, key, err := generate.GenerateSelfSignedCert(prom_common.MgmtPrometheusDomain, []string{prom_common.MgmtPrometheusDomain})
+		cert, key, err := generateSelfSignedCert(prom_common.MgmtPrometheusDomain, []string{prom_common.MgmtPrometheusDomain})
 		if err != nil {
 			return nil, err
 		}

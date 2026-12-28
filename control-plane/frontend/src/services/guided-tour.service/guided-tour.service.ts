@@ -708,6 +708,12 @@ function applyElementStyling(element: Element, step: TourStep, config: TourConfi
   }
 }
 
+const sideAlignVertical = (align: TourAlignment): string => {
+  if (align === "start") return "top";
+  if (align === "end") return "bottom";
+  return "center";
+};
+
 /**
  * Maps tour side and alignment to Quasar menu anchor
  */
@@ -721,9 +727,9 @@ function mapSideToAnchor(side: TourSide, align: TourAlignment): MenuAnchor {
     case "bottom":
       return `bottom ${alignText}` as MenuAnchor;
     case "left":
-      return "center left" as MenuAnchor;
+      return `${sideAlignVertical(align)} left` as MenuAnchor;
     case "right":
-      return "center right" as MenuAnchor;
+      return `${sideAlignVertical(align)} right` as MenuAnchor;
     default:
       return `bottom ${alignText}` as MenuAnchor;
   }
@@ -742,9 +748,9 @@ function mapSideToSelf(side: TourSide, align: TourAlignment): MenuAnchor {
     case "bottom":
       return `top ${alignText}` as MenuAnchor;
     case "left":
-      return "center right" as MenuAnchor;
+      return `${sideAlignVertical(align)} right` as MenuAnchor;
     case "right":
-      return "center left" as MenuAnchor;
+      return `${sideAlignVertical(align)} left` as MenuAnchor;
     default:
       return `top ${alignText}` as MenuAnchor;
   }

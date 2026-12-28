@@ -16,17 +16,24 @@ import (
 )
 
 func InitInstance(cmd *cobra.Command) error {
+	return initInstance(cmd, true)
+}
+
+func InitControlPlaneInstance(cmd *cobra.Command) error {
+	return initInstance(cmd, false)
+}
+
+func initInstance(cmd *cobra.Command, requireClusterDomain bool) error {
 	instance := config.GetInstance()
 	txn := instance.GetTxn()
 	if txn == nil {
 		return errors.New("transaction is nil")
 	}
-	cpUrl := instance.GetConfigValue(config.ControlPlaneUrl)
-	clusterUrl := instance.GetConfigValue(config.ClusterDomain)
-
 	cmdHelper := Cmd{}
-	cmdHelper.AddValidation(validators.NewCpValidator(cpUrl))
-	cmdHelper.AddValidation(validators.NewClusterValidator(clusterUrl))
+	cmdHelper.AddValidation(validators.NewCpValidator(instance.GetConfigValue(config.ControlPlaneUrl)))
+	if requireClusterDomain {
+		cmdHelper.AddValidation(validators.NewClusterValidator(instance.GetConfigValue(config.ClusterDomain)))
+	}
 
 	if msg, err := cmdHelper.Check(); err != nil {
 		return cmdtxn.CmdErrorValidationMessage(cmd, msg, err)

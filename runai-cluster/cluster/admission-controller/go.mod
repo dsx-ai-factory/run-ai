@@ -5,10 +5,10 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261223010229-91d18f2851ba
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261223010229-91d18f2851ba
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261228021243-31e207f8b45d
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261228021243-31e207f8b45d
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
 	github.com/magiconair/properties v1.19.0
@@ -21,7 +21,7 @@ require (
 	k8s.io/client-go v0.37.4
 	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	sigs.k8s.io/controller-runtime v0.24.1
-	sigs.k8s.io/karpenter v1.15.3
+	sigs.k8s.io/karpenter v1.16.0
 )
 
 replace (
@@ -36,7 +36,8 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27 // indirect
 	github.com/emicklei/go-restful/v3 v3.14.0 // indirect
 	github.com/evanphx/json-patch/v5 v5.9.11 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
@@ -45,7 +46,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect

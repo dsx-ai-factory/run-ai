@@ -9,9 +9,9 @@ import (
 	"context"
 	"fmt"
 
-	kaiv1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
-	kaiprometheus "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
+	kaiv1 "github.com/kai-scheduler/api/kai/v1"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
+	kaiprometheus "github.com/kai-scheduler/api/kai/v1/prometheus"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"

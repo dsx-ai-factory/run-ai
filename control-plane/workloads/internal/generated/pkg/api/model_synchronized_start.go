@@ -33,7 +33,7 @@ type SynchronizedStart struct {
 	Enabled *bool `json:"enabled,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
+	// How long, in seconds, each task waits for the group's other tasks. The default is 600.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//TimeoutSeconds *int32 `json:"timeoutSeconds,omitempty"`
 	TimeoutSeconds *int32 `json:"timeoutSeconds,omitempty" gorm:""`

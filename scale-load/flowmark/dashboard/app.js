@@ -5,11 +5,14 @@
 
 'use strict';
 
+const DATA_SOURCES = ['fixtures', 'https://dsx-ai-factory.github.io/run-ai/flowmark'];
+
 const DATA_BASE = (() => {
   const fromQuery = new URLSearchParams(location.search).get('data');
   const placeholder = '__DATA_BASE_URL__';
-  const raw = fromQuery || (placeholder.startsWith('__') ? '.' : placeholder);
-  return raw.replace(/\/$/, '');
+  if (!fromQuery) return (placeholder.startsWith('__') ? '.' : placeholder).replace(/\/$/, '');
+  const requested = fromQuery.replace(/\/$/, '');
+  return DATA_SOURCES.find((source) => source === requested) ?? null;
 })();
 
 const CATEGORY_ORDER = ['scale', 'load'];
@@ -342,6 +345,7 @@ async function fetchJSON(url) {
 }
 
 async function load() {
+  if (DATA_BASE === null) throw new Error(`?data= must be one of: ${DATA_SOURCES.join(', ')}`);
   const manifest = await fetchJSON(`${DATA_BASE}/manifest.json`);
   const files = Array.isArray(manifest.runs) ? manifest.runs : [];
   const loaded = await Promise.all(files.map((file) =>

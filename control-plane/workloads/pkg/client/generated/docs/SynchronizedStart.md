@@ -5,7 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Enabled** | Pointer to **NullableBool** | Turns on the synchronized start for the group. The default is false. | [optional] [default to false]
-**TimeoutSeconds** | Pointer to **NullableInt32** | How long, in seconds, each task waits for the group&#39;s other tasks. (mandatory when enabled) | [optional] 
+**TimeoutSeconds** | Pointer to **NullableInt32** | How long, in seconds, each task waits for the group&#39;s other tasks. The default is 600. | [optional] [default to 600]
 
 ## Methods
 

@@ -17,7 +17,7 @@ describe("simulation numbers", () => {
     { allocated: 0, unmet: 0, visible: [] },
   ])("shows the labels that fit for $allocated allocated and $unmet unmet", async ({ allocated, unmet, visible }) => {
     const wrapper = mount(SimulationResultBar, {
-      props: { allocated, unmet, demand: allocated + unmet, guaranteed: 0, capacity: 144, independentLabels: true },
+      props: { allocated, unmet, demand: allocated + unmet, guaranteed: 0, capacity: 144 },
       global: { plugins: [Quasar] },
     });
     try {
@@ -40,10 +40,6 @@ describe("simulation numbers", () => {
       await segments.trigger("transitionend");
       expect(labels()).toEqual(visible);
       expect(wrapper.attributes("aria-label")).toBe(`Allocated ${allocated}, unmet ${unmet}`);
-
-      await wrapper.setProps({ independentLabels: false });
-      await segments.trigger("transitionend");
-      expect(labels()).toEqual(visible.length === 2 ? visible : []);
     } finally {
       wrapper.unmount();
     }

@@ -6,13 +6,18 @@
 package resources
 
 import (
-	kaibinder "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/binder"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	kaibinder "github.com/kai-scheduler/api/kai/v1/binder"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
 	"k8s.io/utils/ptr"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/binder"
+)
+
+const (
+	ResourceReservationAppLabelValue = "runai-reservation"
+	// Resource reservation pod attributes used by the binder's resource-reservation config.
+	ResourceReservationServiceAccountName = "runai-reservation"
 )
 
 func convertBinderConfig(runaiConfig *runaiv1.RunaiConfig) *kaibinder.Binder {
@@ -28,8 +33,8 @@ func convertBinderConfig(runaiConfig *runaiv1.RunaiConfig) *kaibinder.Binder {
 		ResourceReservation: &kaibinder.ResourceReservation{
 			Image:              convertBinderResourceReservationImage(binderConfig),
 			Namespace:          ptr.To(runaiv1.ReservationNamespace),
-			ServiceAccountName: ptr.To(clustercommonconstants.ResourceReservationServiceAccountName),
-			AppLabel:           ptr.To(clustercommonconstants.ResourceReservationAppLabelValue),
+			ServiceAccountName: ptr.To(ResourceReservationServiceAccountName),
+			AppLabel:           ptr.To(ResourceReservationAppLabelValue),
 			RuntimeClassName:   ptr.To(""),
 		},
 		MaxConcurrentReconciles:     binderArgsMaxConcurrentReconciles(binderConfig),

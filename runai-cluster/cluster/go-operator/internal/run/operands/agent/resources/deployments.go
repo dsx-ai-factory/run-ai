@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/secrets"
@@ -26,6 +25,12 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	RunaiAdsEncryptionKeyEnvVar = "RUNAI_ADS_ENCRYPTION_KEY"
+	RunaiAdsEncryptionKeyName   = "key"
+	RunaiAdsSecretName          = "runai-ads-key" // #nosec G101 -- Kubernetes object name, not a credential.
 )
 
 const (
@@ -207,11 +212,11 @@ func handleEnvVars(runaiConfig *runaiv1.RunaiConfig) []v1.EnvVar {
 			Value: strconv.FormatBool(*runaiConfig.Spec.Global.ControlPlanePoliciesEnabled),
 		},
 		{
-			Name: constants.RunaiAdsEncryptionKeyEnvVar,
+			Name: RunaiAdsEncryptionKeyEnvVar,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
-					LocalObjectReference: v1.LocalObjectReference{Name: constants.RunaiAdsSecretName},
-					Key:                  constants.RunaiAdsEncryptionKeyName,
+					LocalObjectReference: v1.LocalObjectReference{Name: RunaiAdsSecretName},
+					Key:                  RunaiAdsEncryptionKeyName,
 				},
 			},
 		},

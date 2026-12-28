@@ -17,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
 
@@ -43,12 +44,17 @@ func DbUpdateWorkloadOptimistic(ctx context.Context, record *models.WorkloadsQue
 	}
 
 	return writeWorkloadQueueRecord(ctx, record, func(tx orm.DB) *api.Error {
+		// A matching configuration count must not allow a transition out of deletion.
 		write := tx.Table(models.WorkloadsQueueTableName).
 			Where(fmt.Sprintf("%s = ? AND %s = ? AND %s = ?",
 				models.WorkloadsQueueColumnId,
 				models.WorkloadsQueueColumnUpdateCount,
 				models.WorkloadsQueueColumnTenantId),
 				record.ID, expectedUpdateCount, record.TenantId)
+		if record.TranslatedFromV1 && record.ResourceGroup == commonconstants.ArgoWorkflowGroup && record.ResourceKind == commonconstants.ArgoWorkflowKind {
+			write = write.Where(fmt.Sprintf("%s <> ? AND %s IS NULL",
+				models.WorkloadsQueueColumnDesiredPhase, models.WorkloadsQueueColumnDeletedAt), string(api.DESIREDPHASE_DELETED))
+		}
 		if record.IsPublicYAMLSubmission() {
 			write = write.Model(record).Clauses(clause.Returning{Columns: []clause.Column{{Name: models.WorkloadsQueueColumnUpdateCount}}})
 		}
@@ -208,7 +214,9 @@ func DbListByIdsToMap(ctx context.Context, ids []string, permittedScopes *author
 	return asMap, nil
 }
 
-func DbListUpdates(ctx context.Context, clusterId string, afterUpdate int64, bulkSize int) ([]models.WorkloadsQueueRecord, *api.Error) {
+func DbListUpdates(ctx context.Context, clusterId string, afterUpdate int64, bulkSize int,
+	syncFailedWorkloads bool, lastReportedUpdate int64,
+) ([]models.WorkloadsQueueRecord, *api.Error) {
 	dbErr := api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("Failed to list updates for cluster %s", clusterId), nil)
 
 	var records []models.WorkloadsQueueRecord
@@ -218,10 +226,29 @@ func DbListUpdates(ctx context.Context, clusterId string, afterUpdate int64, bul
 		ClusterId: clusterId,
 	}
 
-	_, err := runaidb.DB().WithContext(ctx).
+	query := runaidb.DB().WithContext(ctx).
 		Model(models.WorkloadsQueueRecord{}).
-		Where(&filters).
-		Where(fmt.Sprintf("%s > ?", models.WorkloadsQueueColumnUpdateCount), afterUpdate).
+		Where(&filters)
+	if syncFailedWorkloads && lastReportedUpdate < afterUpdate {
+		// A retry can fail again. Advance past the previous batch even if its
+		// failures still match, without skipping newer updates or rewriting their counts.
+		query = query.
+			Where("update_count > ?", lastReportedUpdate).
+			Where(`(update_count > ? OR EXISTS (
+				SELECT 1 FROM sync_status s
+				WHERE s.workload_id = workloads_queue.id
+				  AND s.tenant_id = workloads_queue.tenant_id
+				  AND s.cluster_id = workloads_queue.cluster_id
+				  AND s.sent_to_agent = workloads_queue.update_count
+				  AND s.processed_by_agent = s.sent_to_agent
+				  AND s.sync_message <> ''
+				  AND NOT s.deleting
+			))`, afterUpdate)
+	} else {
+		query = query.Where(fmt.Sprintf("%s > ?", models.WorkloadsQueueColumnUpdateCount), afterUpdate)
+	}
+
+	_, err := query.
 		Limit(bulkSize).
 		Order(models.WorkloadsQueueColumnUpdateCount).
 		Scan(&records)

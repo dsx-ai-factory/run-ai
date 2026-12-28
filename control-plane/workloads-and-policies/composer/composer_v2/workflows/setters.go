@@ -71,16 +71,18 @@ type s3BucketInfo struct {
 	SecretAccessKeyKey string
 }
 
-// s3ArtifactInfo is a folder of the task that Argo copies to the key in the storage, or from it.
+// s3ArtifactInfo is a folder of the task that Argo copies to the key in the storage, or from it. Argo skips an optional
+// input whose key doesn't exist, and fails the task on any other.
 type s3ArtifactInfo struct {
-	Name   string
-	Path   string
-	Bucket wfv1.S3Bucket
-	Key    string
+	Name     string
+	Path     string
+	Bucket   wfv1.S3Bucket
+	Key      string
+	Optional bool
 }
 
-// s3InputsInfo are the outputs of other tasks that the task reads from a storage, with the folders that get a volume
-// for Argo to download them into.
+// s3InputsInfo are the outputs of other tasks, and the directories in the bucket, that the task reads from a storage,
+// with the folders that get a volume for Argo to download them into.
 type s3InputsInfo struct {
 	Folders   []s3FolderInfo
 	Artifacts []s3ArtifactInfo
@@ -179,12 +181,9 @@ func s3InputsToTemplate(src *s3InputsInfo, target any, _ any) *workloadsApi.Erro
 	}
 	for _, input := range src.Artifacts {
 		template.Inputs.Artifacts = append(template.Inputs.Artifacts, wfv1.Artifact{
-			Name: input.Name,
-			Path: input.Path,
-			// A task that wrote nothing uploaded nothing, so its key doesn't exist, and Argo skips the input without
-			// creating its folder. The Run:ai init container will create the folder (mkdir -p), so that the input is an
-			// empty folder.
-			Optional:         true,
+			Name:             input.Name,
+			Path:             input.Path,
+			Optional:         input.Optional,
 			ArtifactLocation: wfv1.ArtifactLocation{S3: &wfv1.S3Artifact{S3Bucket: input.Bucket, Key: input.Key}},
 		})
 	}
@@ -254,7 +253,7 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 		}
 	}
 	container := template.Container
-	args := append(slices.Clone(src.ExitCodeOptions), "--exit-markers-dir", wrapperMountPath, "--")
+	args := append(slices.Clone(src.Options), "--exit-markers-dir", wrapperMountPath, "--")
 	args = append(args, container.Command...)
 	args = append(args, container.Args...)
 	container.Command = []string{wrapperPath}
@@ -274,7 +273,7 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 			ValueFrom: &wfv1.ValueFrom{Path: dontReschedulePath},
 		},
 	)
-	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: corev1.Container{
+	initContainer := corev1.Container{
 		Name: "runai-init", Image: src.Image,
 		Command: []string{"/runai-wrapper"}, Args: []string{"--install", wrapperPath, "--require-command-handover"},
 		// The emptyDir is writable by all users, so the image's non-root user installs the wrapper. The user is left
@@ -285,12 +284,40 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 			Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
 		},
 		VolumeMounts: []corev1.VolumeMount{{Name: wrapperVolume, MountPath: wrapperMountPath}},
-	}})
+	}
+	inputsToInitContainer(template, &initContainer)
+	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: initContainer})
 	return nil
 }
 
+// inputsToInitContainer makes the init container also prepare the task's inputs: create the folder of each input, which
+// Argo skips when its task wrote nothing, and make the inputs readable by all users, since Argo downloads them readable
+// only by root. Argo's own init container, which downloads the inputs, always runs first. The init container mounts the
+// volumes of the inputs' folders, which Argo downloads the inputs into.
+func inputsToInitContainer(template *wfv1.Template, initContainer *corev1.Container) {
+	if len(template.Inputs.Artifacts) == 0 {
+		return
+	}
+	for _, input := range template.Inputs.Artifacts {
+		initContainer.Args = append(initContainer.Args, "--input", input.Path)
+		folder := path.Dir(input.Path)
+		for _, mount := range template.Container.VolumeMounts {
+			if path.Clean(mount.MountPath) == folder && !mountsPath(initContainer, folder) {
+				initContainer.VolumeMounts = append(initContainer.VolumeMounts, mount)
+			}
+		}
+	}
+	// Argo downloads the inputs as root, so the init container runs as root to change them. As the files' owner, root
+	// needs none of the dropped capabilities. runAsNonRoot is removed, because the kubelet rejects it with user 0, and
+	// the pod's security sets none for the init container to inherit.
+	initContainer.SecurityContext.RunAsNonRoot = nil
+	initContainer.SecurityContext.RunAsUser = convutils.Ref(int64(0))
+}
+
 // taskRetryToTemplate retries the task's attempts that ended as Error: a RESCHEDULE, which the wrapper ends as Error, or
-// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried.
+// a pod deleted outside Argo, such as on a preemption. An attempt that ended as Failed isn't retried. The template of a
+// group of several tasks gets it as well, so that Argo restarts the group once all its tasks end, when its DAG ended as
+// Error.
 func taskRetryToTemplate(src *workloadsApi.TaskRetry, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil {

@@ -279,6 +279,18 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.endTaskAttempt", func() {
 		return stored.Status.ObservedStatus
 	}
 
+	// topOwner is the pod's Workflow, as the cache gives it to the handler, which a cancel shuts down.
+	topOwner := func(shutdown string) *unstructured.Unstructured {
+		object := &unstructured.Unstructured{}
+		object.SetGroupVersionKind(workflow.GroupVersion.WithKind("Workflow"))
+		object.SetName("wf")
+		object.SetNamespace("team-a")
+		if shutdown != "" {
+			Expect(unstructured.SetNestedField(object.Object, shutdown, "spec", "shutdown")).To(Succeed())
+		}
+		return object
+	}
+
 	It("ends the attempt of a pod that the scheduler evicted as Failed, with the scheduler's message", func() {
 		c, externalWorkload := storedAttempt("pod-uid", v1alpha1.ExWRunningPhase)
 		evicted := corev1.PodCondition{
@@ -290,10 +302,21 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.endTaskAttempt", func() {
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
 
-		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodRunning, evicted))).To(Succeed())
+		Expect(handler.endTaskAttempt(ctx, topOwner(""), deletedPod(corev1.PodRunning, evicted))).To(Succeed())
 		status := storedStatus(c, externalWorkload)
 		Expect(status.Phase).To(Equal(v1alpha1.ExWFailedPhase))
 		Expect(status.Message).To(Equal(preemptedMessage))
+	})
+
+	It("ends the attempt of a pod that its workflow's cancel deleted before it ended as Stopped", func() {
+		c, externalWorkload := storedAttempt("pod-uid", v1alpha1.ExWRunningPhase)
+
+		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
+
+		Expect(handler.endTaskAttempt(ctx, topOwner("Terminate"), deletedPod(corev1.PodRunning))).To(Succeed())
+		status := storedStatus(c, externalWorkload)
+		Expect(status.Phase).To(Equal(v1alpha1.ExWStoppedPhase))
+		Expect(status.Message).To(Equal(msgTaskCanceled))
 	})
 
 	It("keeps the status of an attempt that ended before its pod was deleted", func() {
@@ -301,7 +324,7 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.endTaskAttempt", func() {
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
 
-		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodSucceeded))).To(Succeed())
+		Expect(handler.endTaskAttempt(ctx, topOwner(""), deletedPod(corev1.PodSucceeded))).To(Succeed())
 		Expect(storedStatus(c, externalWorkload).Phase).To(Equal(v1alpha1.ExWCompletedPhase))
 	})
 
@@ -310,7 +333,43 @@ var _ = Describe("ArgoWorkflowTopOwnerHandler.endTaskAttempt", func() {
 
 		handler := &ArgoWorkflowTopOwnerHandler{cachedClient: c}
 
-		Expect(handler.endTaskAttempt(ctx, deletedPod(corev1.PodRunning))).To(Succeed())
+		Expect(handler.endTaskAttempt(ctx, topOwner(""), deletedPod(corev1.PodRunning))).To(Succeed())
 		Expect(storedStatus(c, externalWorkload).Phase).To(Equal(v1alpha1.ExWRunningPhase))
+	})
+})
+
+var _ = Describe("PodTopOwnerHandler.ownerWorkflow", func() {
+	ctx := context.Background()
+
+	taskPod := func(workflowName string) *corev1.Pod {
+		return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+			Name:      "wf-train",
+			Namespace: "team-a",
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: workflow.GroupVersion.String(),
+				Kind:       monorepocommonconstants.ArgoWorkflowKind,
+				Name:       workflowName,
+			}},
+		}}
+	}
+
+	It("reads the Workflow that owns the pod of a task, with its shutdown", func() {
+		object := &unstructured.Unstructured{}
+		object.SetGroupVersionKind(workflow.GroupVersion.WithKind(monorepocommonconstants.ArgoWorkflowKind))
+		object.SetName("wf")
+		object.SetNamespace("team-a")
+		Expect(unstructured.SetNestedField(object.Object, "Terminate", "spec", "shutdown")).To(Succeed())
+		handler := &PodTopOwnerHandler{cachedClient: fakeclient.NewClientBuilder().WithObjects(object).Build()}
+
+		argoWorkflow := handler.ownerWorkflow(ctx, taskPod("wf"))
+
+		Expect(argoWorkflow).NotTo(BeNil())
+		Expect(argoWorkflow.Spec.Shutdown).To(Equal("Terminate"))
+	})
+
+	It("has no Workflow when the pod's Workflow is gone, so that the attempt keeps its pod's status", func() {
+		handler := &PodTopOwnerHandler{cachedClient: fakeclient.NewClientBuilder().Build()}
+
+		Expect(handler.ownerWorkflow(ctx, taskPod("wf"))).To(BeNil())
 	})
 })

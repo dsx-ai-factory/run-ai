@@ -11,11 +11,10 @@
     }"
     :title="editorTitle"
     :trigger-aria-label="departmentName ? `${editorTitle} for ${departmentName}: ${shownValue}` : undefined"
-    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}${wizardQuota ? ' wizard-quota' : ''}`"
+    :popup-class="`scheduling-resource-popup scheduling-resource-popup--${kind}`"
     :display-value="shownValue"
     :disabled="disabled"
     :disabled-tooltip="disabledTooltip"
-    :is-submit-disabled="applyDisabled"
     :can-apply="canApply"
     @before-show="opened"
     @reset="reset"
@@ -58,10 +57,8 @@
           @beforeinput="numericBeforeInput($event, kind === EResourceEditorKind.Weight)"
           @input.capture="updateNativeValidity"
           min="0"
-          :dense="!showLimitLabel"
-          :label="showLimitLabel ? editorTitle : undefined"
-          :stack-label="showLimitLabel"
-          :hide-bottom-space="wizardQuota"
+          dense
+          :hide-bottom-space="kind === EResourceEditorKind.Quota"
           :aria-label="editorTitle"
           :max="kind === EResourceEditorKind.Weight ? 20 : undefined"
           :step="kind === EResourceEditorKind.Weight ? 1 : 'any'"
@@ -70,7 +67,6 @@
           :color="!validation.errors.length && validation.warnings.length ? 'warning' : 'primary'"
           :class="{
             'resource-input-warning': !validation.errors.length && validation.warnings.length,
-            'resource-limit-input': showLimitLabel,
           }"
           :error-message="errorMessage"
           no-error-icon
@@ -82,7 +78,6 @@
       <p
         v-if="kind === EResourceEditorKind.Quota && !loading && !validation.errors.length && !validation.warnings.length"
         class="quota-hint"
-        :class="{ 'quota-hint--wizard': nodePoolWizard }"
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
@@ -90,8 +85,8 @@
           >.<br
         /></template>
         Non-preemptible workload usage:
-        {{ context.nonPreemptibleUsage == null ? "Unknown" : `${context.nonPreemptibleUsage} GPUs` }}.<br />
-        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ context.capacity }} GPUs.</template>
+        {{ formatGpuCount(context.nonPreemptibleUsage) }}.<br />
+        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}.</template>
       </p>
       <q-spinner v-if="loading" color="primary" size="20px" role="progressbar" aria-label="Loading project quotas" />
       <template v-if="!validation.errors.length">
@@ -111,6 +106,7 @@ import { SchedulingHelpTooltip } from "@/components/node-pools/scheduling-help-t
 import { EditableCellPopup } from "@/components/common/runai-table/runai-custom-table-columns/editable-cell-popup/index";
 import {
   DEFAULT_DEPARTMENT_SCHEDULING_WEIGHT,
+  formatGpuCount,
   recommendedDepartmentQuotaMinimum,
   departmentQuotaBudget,
   validateDepartmentEdit,
@@ -137,7 +133,6 @@ const props = defineProps<{
   nodePoolWizard?: boolean;
 }>();
 const wizardQuota = computed(() => props.nodePoolWizard && props.kind === EResourceEditorKind.Quota);
-const showLimitLabel = computed(() => !props.nodePoolWizard && props.kind === EResourceEditorKind.Limit);
 const isProject = computed(() => props.entity === EOrgUnitSchedulingEntity.Project);
 const entityName = computed(() => (isProject.value ? "project" : "department"));
 const capacityLabel = computed(() => (isProject.value ? "Department’s quota" : "Node pool’s total"));
@@ -210,25 +205,25 @@ const errorMessage = computed(() =>
     .join(" "),
 );
 function limitBelowQuotaMessage() {
-  return `The ${entityName.value}’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below ${props.limit} GPUs.`;
+  return `The ${entityName.value}’s quota is above its maximum GPU device allocation. To stay within the maximum, enter a number equal to or below ${formatGpuCount(props.limit)}.`;
 }
 function childQuotaMessage() {
-  return `The department’s quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above ${context.value.childQuotaSum} GPUs.`;
+  return `The department’s quota is less than the quota assigned to its subordinate projects. To remain within the limit, enter a number equal to or above ${formatGpuCount(context.value.childQuotaSum)}.`;
 }
 function nonPreemptibleMessage() {
-  return `The project’s quota is below the GPUs its non-preemptible workloads use. To remain within the limit, enter a number equal to or above ${context.value.nonPreemptibleUsage} GPUs.`;
+  return `The project’s quota is below the GPUs its non-preemptible workloads use. To remain within the limit, enter a number equal to or above ${formatGpuCount(context.value.nonPreemptibleUsage)}.`;
 }
 function capacityMessage() {
   if (isProject.value)
     return quotaBudget.value
-      ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${quotaBudget.value.available} GPUs.`
+      ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${formatGpuCount(quotaBudget.value.available)}.`
       : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
   // Unlimited peers do not reserve a fixed GPU count. Only the wizard warning uses this upper bound.
   const budget = wizardQuota.value
     ? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true })
     : quotaBudget.value;
   return budget
-    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${budget.available} GPUs.`
+    ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${formatGpuCount(budget.available)}.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";
 }
 function warningMessage(message: string) {
@@ -273,7 +268,7 @@ const validation = computed(() => {
   );
   if (props.kind === EResourceEditorKind.Limit && isDepartmentLimitBelowQuota(value, props.quota))
     result.errors.push(
-      `The ${entityName.value}’s max GPU allocation is below its quota. To stay above the quota, enter a number equal to or above ${props.quota} GPUs.`,
+      `The ${entityName.value}’s max GPU allocation is below its quota. To stay above the quota, enter a number equal to or above ${formatGpuCount(props.quota)}.`,
     );
   if (loadError.value) result.errors.push(loadError.value);
   return result;
@@ -305,12 +300,7 @@ async function opened() {
     if (version === request) loading.value = false;
   }
 }
-const applyDisabled = computed(() => {
-  if (props.nodePoolWizard) return false;
-  if (loading.value || unchangedInheritedWeight.value) return true;
-  if (props.kind === EResourceEditorKind.Weight) return false;
-  return unchangedUnlimitedQuota.value || validation.value.errors.length > 0;
-});
+// By design, Apply stays enabled for invalid input. Block submission here so the user can correct it in place.
 function canApply() {
   return !loading.value && validation.value.errors.length === 0;
 }
@@ -372,9 +362,8 @@ p {
   margin: 12px 0 0;
 }
 
-.quota-hint--wizard {
+.quota-hint {
   min-height: 68px;
-  margin-top: 7px;
   color: var(--text-hint);
 }
 </style>
@@ -433,14 +422,10 @@ p {
 .scheduling-resource-popup .q-field__control {
   height: 38px;
 }
-.scheduling-resource-popup .resource-limit-input .q-field__control {
-  height: 53px;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__native {
-  padding-top: 19.5px;
-  line-height: 19.5px;
-}
-.scheduling-resource-popup.wizard-quota {
+.scheduling-resource-popup--quota {
+  p {
+    margin-top: 7px;
+  }
   .resource-editor-title {
     display: flex;
     line-height: 17px;
@@ -478,33 +463,5 @@ p {
 .scheduling-resource-popup .q-field__bottom {
   padding-left: 0;
   padding-right: 0;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .resource-editor-title {
-  line-height: 17px;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .popup-card > .q-card__section:nth-child(2) {
-  padding-top: 6px;
-}
-.scheduling-resource-popup:has(.resource-limit-input) .popup-card > .q-card__section:last-child {
-  padding-bottom: 10px;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__label {
-  top: 0;
-  left: 0;
-  width: 100%;
-  max-width: none;
-  height: 17px;
-  font-size: 12px;
-  line-height: 16.8px;
-  transform: none;
-}
-.scheduling-resource-popup .resource-limit-input .q-field__bottom {
-  padding-top: 7px;
-}
-.scheduling-resource-popup .resource-limit-input.q-field--error .q-field__label {
-  color: var(--feedback-error);
-}
-.scheduling-resource-popup .resource-limit-input.q-field--error .q-field__control::after {
-  height: 1px;
 }
 </style>
