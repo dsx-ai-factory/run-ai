@@ -16,6 +16,7 @@ const (
 	ListsFormatAlign     = "output.lists.format_align"
 	ListsWorkload        = "output.lists.workload"
 	ListsWorkloadColumns = "output.lists.workload.columns"
+	ListsWorkflowColumns = "output.lists.workflow.columns"
 
 	ListsProject        = "output.lists.project"
 	ListsProjectColumns = "output.lists.project.columns"
@@ -57,6 +58,7 @@ const DefaultListFormatAlign = false
 
 type Lists struct {
 	FormatAlign bool     `json:"format_align" yaml:"format_align"`
+	Workflow    Workflow `json:"workflow,omitempty" yaml:"workflow,omitempty"`
 	Workload    Workload `json:"workload,omitempty" yaml:"workload,omitempty"`
 
 	Project Project `json:"project,omitempty" yaml:"project,omitempty"`
@@ -68,6 +70,10 @@ type Lists struct {
 	Template Template `json:"template,omitempty" yaml:"template,omitempty"`
 
 	Compute Compute `json:"compute,omitempty" yaml:"compute,omitempty"`
+}
+
+type Workflow struct {
+	Columns []string `json:"columns,omitempty" yaml:"columns,omitempty"`
 }
 
 type Workload struct {
@@ -112,6 +118,7 @@ type Settings struct {
 var settingsStringMap = map[string]any{
 	ListsFormatAlign:     DefaultListFormatAlign,
 	ListsWorkloadColumns: make([]string, 0),
+	ListsWorkflowColumns: make([]string, 0),
 
 	ListsProjectColumns: make([]string, 0),
 
