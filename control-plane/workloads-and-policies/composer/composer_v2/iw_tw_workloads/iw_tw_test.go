@@ -22,7 +22,7 @@ import (
 	k8sObjectsApi "github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	"github.com/ghodss/yaml"
-	kairesources "github.com/kai-scheduler/KAI-scheduler/pkg/common/resources"
+	kairesources "github.com/kai-scheduler/api/utilities/resources"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/assert"

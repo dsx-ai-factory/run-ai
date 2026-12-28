@@ -3,19 +3,19 @@ module github.com/dsx-ai-factory/run-ai/control-plane/metric-stores-migrator
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.32
-	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.17
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.12
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.18
+	github.com/dsx-ai-factory/run-ai/control-plane/metrics-service/pkg/client v1.0.33
+	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.18
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.19
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.12.1
 )
 
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.39 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.40 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect

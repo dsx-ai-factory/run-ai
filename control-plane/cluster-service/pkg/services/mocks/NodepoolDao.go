@@ -934,6 +934,138 @@ func (_c *NodepoolDao_SetNodepoolPhase_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// SetPoolWeights provides a mock function for the type NodepoolDao
+func (_mock *NodepoolDao) SetPoolWeights(ctx context.Context, tenantID int32, poolID int32, enabled bool) error {
+	ret := _mock.Called(ctx, tenantID, poolID, enabled)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPoolWeights")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32, int32, bool) error); ok {
+		r0 = returnFunc(ctx, tenantID, poolID, enabled)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// NodepoolDao_SetPoolWeights_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPoolWeights'
+type NodepoolDao_SetPoolWeights_Call struct {
+	*mock.Call
+}
+
+// SetPoolWeights is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID int32
+//   - poolID int32
+//   - enabled bool
+func (_e *NodepoolDao_Expecter) SetPoolWeights(ctx any, tenantID any, poolID any, enabled any) *NodepoolDao_SetPoolWeights_Call {
+	return &NodepoolDao_SetPoolWeights_Call{Call: _e.mock.On("SetPoolWeights", ctx, tenantID, poolID, enabled)}
+}
+
+func (_c *NodepoolDao_SetPoolWeights_Call) Run(run func(ctx context.Context, tenantID int32, poolID int32, enabled bool)) *NodepoolDao_SetPoolWeights_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 int32
+		if args[2] != nil {
+			arg2 = args[2].(int32)
+		}
+		var arg3 bool
+		if args[3] != nil {
+			arg3 = args[3].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *NodepoolDao_SetPoolWeights_Call) Return(err error) *NodepoolDao_SetPoolWeights_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *NodepoolDao_SetPoolWeights_Call) RunAndReturn(run func(ctx context.Context, tenantID int32, poolID int32, enabled bool) error) *NodepoolDao_SetPoolWeights_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetTenantCPUQuota provides a mock function for the type NodepoolDao
+func (_mock *NodepoolDao) SetTenantCPUQuota(ctx context.Context, tenantID int32, enabled bool) error {
+	ret := _mock.Called(ctx, tenantID, enabled)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetTenantCPUQuota")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32, bool) error); ok {
+		r0 = returnFunc(ctx, tenantID, enabled)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// NodepoolDao_SetTenantCPUQuota_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetTenantCPUQuota'
+type NodepoolDao_SetTenantCPUQuota_Call struct {
+	*mock.Call
+}
+
+// SetTenantCPUQuota is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tenantID int32
+//   - enabled bool
+func (_e *NodepoolDao_Expecter) SetTenantCPUQuota(ctx any, tenantID any, enabled any) *NodepoolDao_SetTenantCPUQuota_Call {
+	return &NodepoolDao_SetTenantCPUQuota_Call{Call: _e.mock.On("SetTenantCPUQuota", ctx, tenantID, enabled)}
+}
+
+func (_c *NodepoolDao_SetTenantCPUQuota_Call) Run(run func(ctx context.Context, tenantID int32, enabled bool)) *NodepoolDao_SetTenantCPUQuota_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *NodepoolDao_SetTenantCPUQuota_Call) Return(err error) *NodepoolDao_SetTenantCPUQuota_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *NodepoolDao_SetTenantCPUQuota_Call) RunAndReturn(run func(ctx context.Context, tenantID int32, enabled bool) error) *NodepoolDao_SetTenantCPUQuota_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SyncNodepools provides a mock function for the type NodepoolDao
 func (_mock *NodepoolDao) SyncNodepools(ctx context.Context, nodepools []models.Nodepool, tenantId int32, clusterId string, deleteMissing bool) ([]string, []string, error) {
 	ret := _mock.Called(ctx, nodepools, tenantId, clusterId, deleteMissing)
@@ -1090,69 +1222,6 @@ func (_c *NodepoolDao_UpdateNodepool_Call) Return(nodepool1 models.Nodepool, err
 }
 
 func (_c *NodepoolDao_UpdateNodepool_Call) RunAndReturn(run func(ctx context.Context, nodepool models.Nodepool) (models.Nodepool, error)) *NodepoolDao_UpdateNodepool_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateSystemSettingsOnTenantNodepools provides a mock function for the type NodepoolDao
-func (_mock *NodepoolDao) UpdateSystemSettingsOnTenantNodepools(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error {
-	ret := _mock.Called(ctx, tenantId, settingsToSet)
-
-	if len(ret) == 0 {
-		panic("no return value specified for UpdateSystemSettingsOnTenantNodepools")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int32, map[string]bool) error); ok {
-		r0 = returnFunc(ctx, tenantId, settingsToSet)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateSystemSettingsOnTenantNodepools'
-type NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call struct {
-	*mock.Call
-}
-
-// UpdateSystemSettingsOnTenantNodepools is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tenantId int32
-//   - settingsToSet map[string]bool
-func (_e *NodepoolDao_Expecter) UpdateSystemSettingsOnTenantNodepools(ctx any, tenantId any, settingsToSet any) *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call {
-	return &NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call{Call: _e.mock.On("UpdateSystemSettingsOnTenantNodepools", ctx, tenantId, settingsToSet)}
-}
-
-func (_c *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call) Run(run func(ctx context.Context, tenantId int32, settingsToSet map[string]bool)) *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 int32
-		if args[1] != nil {
-			arg1 = args[1].(int32)
-		}
-		var arg2 map[string]bool
-		if args[2] != nil {
-			arg2 = args[2].(map[string]bool)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call) Return(err error) *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call) RunAndReturn(run func(ctx context.Context, tenantId int32, settingsToSet map[string]bool) error) *NodepoolDao_UpdateSystemSettingsOnTenantNodepools_Call {
 	_c.Call.Return(run)
 	return _c
 }

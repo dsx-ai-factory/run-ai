@@ -13,10 +13,18 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/admissionpolicy"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
+)
+
+const (
+	// Deprecated: use TopOwnerWorkloadIdLabel instead
+	TopOwnerUidLabel = "run.ai/top-owner-uid"
+	// TopOwnerWorkloadIdLabel - The control-plane workload ID of the top owner of the resource
+	// if the workload was created in the CP - would be the control-plane workload ID
+	// if created in the cluster - would be the k8s UID of the top owner workload object, and will be equal to ClusterTopOwnerUidLabel value
+	TopOwnerWorkloadIdLabel = "run.ai/workload-id"
 )
 
 // PodOwnershipPolicyDefinition guards existing Pod ownership labels. Creation and
@@ -30,7 +38,7 @@ func PodOwnershipPolicyDefinition(runaiConfig *runv1.RunaiConfig) admissionpolic
 	var validations []admissionv1.Validation
 	// Protect both selectors while grouping consumers still use top-owner-uid.
 	//nolint:staticcheck // Guard the deprecated label while grouping consumers still select it.
-	for _, key := range []string{constants.TopOwnerWorkloadIdLabel, constants.TopOwnerUidLabel} {
+	for _, key := range []string{TopOwnerWorkloadIdLabel, TopOwnerUidLabel} {
 		validations = append(validations, admissionv1.Validation{
 			Expression: fmt.Sprintf(`request.userInfo.username == variables.ewiUsername ||
     !has(oldObject.metadata.labels) || !('%[1]s' in oldObject.metadata.labels) ||

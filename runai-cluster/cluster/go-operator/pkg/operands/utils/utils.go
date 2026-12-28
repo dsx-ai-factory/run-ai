@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	me "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/multi-error"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -24,6 +23,13 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+)
+
+const (
+	GitSyncResourcesEnvVar        = "RUNAI_GIT_SYNC_RESOURCES"
+	OAuth2ProxyResourcesEnvVar    = "RUNAI_OAUTH2_PROXY_RESOURCES"
+	S3FileSystemResourcesEnvVar   = "RUNAI_S3_FILE_SYSTEM_RESOURCES"
+	UsernameLoaderResourcesEnvVar = "RUNAI_USERNAME_LOADER_RESOURCES"
 )
 
 const (
@@ -467,10 +473,10 @@ func AddWorkloadInjectedContainerResourcesEnvVarsIfConfigured(globalConfig *glob
 		name      string
 		resources *global.WorkloadInjectedContainerResourceRequirements
 	}{
-		{name: constants.OAuth2ProxyResourcesEnvVar, resources: resourcesFromOAuth2Proxy(injected.OAuth2Proxy)},
-		{name: constants.UsernameLoaderResourcesEnvVar, resources: resourcesFromUsernameLoader(injected.UsernameLoader)},
-		{name: constants.GitSyncResourcesEnvVar, resources: resourcesFromGitSync(injected.GitSync)},
-		{name: constants.S3FileSystemResourcesEnvVar, resources: resourcesFromS3FileSystem(injected.S3FileSystem)},
+		{name: OAuth2ProxyResourcesEnvVar, resources: resourcesFromOAuth2Proxy(injected.OAuth2Proxy)},
+		{name: UsernameLoaderResourcesEnvVar, resources: resourcesFromUsernameLoader(injected.UsernameLoader)},
+		{name: GitSyncResourcesEnvVar, resources: resourcesFromGitSync(injected.GitSync)},
+		{name: S3FileSystemResourcesEnvVar, resources: resourcesFromS3FileSystem(injected.S3FileSystem)},
 	}
 
 	for _, configuration := range configurations {

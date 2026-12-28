@@ -10,6 +10,10 @@ that build does not deploy the image or enable injection.
 - The wrapper installs itself, runs the task's command as a child process in a
   process group of its own, forwards signals to it, and maps its exit code to
   an action with exit markers. Add S3 handling only when explicitly requested.
+- With `--input`, the installer, which then runs as root, creates each input's
+  folder and makes the inputs readable by all users. It walks each input
+  through `os.Root` and skips symbolic links, so that it changes nothing
+  outside of the inputs; keep it that way.
 - With `--group-port`, the wrappers of a group's tasks reach each other over
   TCP (`cmd/group.go`): the synchronized start's barrier (`HELLO`) and the
   group stop (`STOP`). Cluster-sync and the external workload integrator parse

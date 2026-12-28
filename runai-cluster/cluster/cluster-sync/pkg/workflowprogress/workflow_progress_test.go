@@ -382,6 +382,77 @@ var _ = DescribeTable("Compute of an attempt that the wrapper rescheduled for it
 		"Rescheduled before the command started.", nil),
 )
 
+// terminatedMessage is Argo's message of a node that it failed when the Workflow was terminated.
+const terminatedMessage = "Stopped with strategy 'Terminate'"
+
+// cancelTrain cancels progressWorkflow while train's second attempt runs: Argo stops the worker, whose wrapper
+// reschedules the command that the stop signal ended, and fails the master, which hasn't started, the attempt and the
+// group.
+func cancelTrain(wf *workflow.Workflow) {
+	wf.Spec.Shutdown = "Terminate"
+	endAsError(wf, "wf-train-1-worker", "143:RESCHEDULE")
+	for _, nodeId := range []string{"wf-train-1-master", "wf-train-1", "wf-train"} {
+		node := wf.Status.Nodes[nodeId]
+		node.Phase, node.Message = workflow.NodeFailed, terminatedMessage
+		wf.Status.Nodes[nodeId] = node
+	}
+}
+
+var _ = Describe("Compute of a canceled workflow", func() {
+	It("shows the attempt that the cancel ended, its tasks and its group as Stopped, and the attempt that Argo retried "+
+		"before the cancel as it was", func() {
+		wf := progressWorkflow()
+		cancelTrain(wf)
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		for _, path := range []string{"train", "train(2)", "train(2).worker", "train(2).master"} {
+			Expect(byPath[path].Status).To(Equal(progressStopped), path)
+			Expect(byPath[path].Message).To(Equal(msgCanceled), path)
+		}
+		Expect(byPath["train(2).worker"].Action).To(Equal(exitActionReschedule))
+		Expect(byPath["train(1)"].Status).To(Equal(progressFailed))
+		Expect(byPath["train(1).worker"].Status).To(Equal(progressFailed))
+		Expect(byPath["prepare"].Status).To(Equal(progressCompleted))
+	})
+
+	It("keeps a task whose command failed before the cancel Failed, and with it its attempt and its group", func() {
+		wf := progressWorkflow()
+		cancelTrain(wf)
+		worker := wf.Status.Nodes["wf-train-1-worker"]
+		worker.Phase, worker.Message, worker.Outputs = workflow.NodeFailed, "main: Error (exit code 3)", reported("3", "3:FAIL")
+		wf.Status.Nodes["wf-train-1-worker"] = worker
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		Expect(byPath["train(2).worker"].Status).To(Equal(progressFailed))
+		Expect(byPath["train(2).worker"].Message).To(Equal("Error (exit code 3)"))
+		Expect(byPath["train(2).master"].Status).To(Equal(progressStopped))
+		Expect(byPath["train(2)"].Status).To(Equal(progressFailed))
+		Expect(byPath["train"].Status).To(Equal(progressFailed))
+	})
+
+	It("shows the attempt and the group of a single task that the cancel ended as Stopped, since they're the pod's "+
+		"node too", func() {
+		wf := progressWorkflow()
+		wf.Spec.Shutdown = "Terminate"
+		endAsError(wf, "wf-prepare", "143:RESCHEDULE")
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		for _, path := range []string{"prepare", "prepare(1)", "prepare(1).prepare"} {
+			Expect(byPath[path].Status).To(Equal(progressStopped), path)
+			Expect(byPath[path].Message).To(Equal(msgCanceled), path)
+		}
+	})
+})
+
 // leaderWorkflow is progressWorkflow whose train group has worker as its leader, so that master is a daemon.
 func leaderWorkflow() *workflow.Workflow {
 	wf := progressWorkflow()

@@ -17,12 +17,10 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/internal/generated/pkg/api"
 	clients_local "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/clients"
-	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/settings"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
-	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	setting_pkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
@@ -64,10 +62,6 @@ func isAdjustableWeightsFFOn(ctx context.Context) bool {
 	}
 
 	return setting.Enabled
-}
-
-func isEditableNodepoolCapabilitiesOn() bool {
-	return runai_config.Get[*config.EditableNodepoolCapabilities]().Enabled
 }
 
 func validateCreateParams(ctx context.Context, fields api.NodepoolCreateFields, capChecker clients_local.ClusterCapabilityChecker) error {
@@ -664,7 +658,7 @@ func setTimeBasedFairSharePatch(
 	return result
 }
 
-func setSchedulingCapabilitiesOnCreateUpdate(ctx context.Context,
+func setSchedulingCapabilitiesOnCreate(ctx context.Context,
 	nodePool *models.Nodepool,
 	fields api.SchedulingCapabilitiesNullable,
 ) {
@@ -672,9 +666,6 @@ func setSchedulingCapabilitiesOnCreateUpdate(ctx context.Context,
 		return
 	}
 
-	if !isEditableNodepoolCapabilitiesOn() {
-		fields = api.SchedulingCapabilitiesNullable{}
-	}
 	nodePool.AllowAdjustableWeights = ptr.Deref(fields.AdjustableWeights, isAdjustableWeightsFFOn(ctx))
 	nodePool.AllowQuota = ptr.Deref(fields.Quota, models.DefaultAllowQuota)
 	nodePool.AllowRanks = ptr.Deref(fields.Ranks, models.DefaultAllowRanks)
@@ -690,12 +681,12 @@ func setSchedulingCapabilitiesOnCreateUpdate(ctx context.Context,
 	}
 }
 
-func setSchedulingCapabilitiesOnPatch(dbNodepool *models.Nodepool, fields api.SchedulingCapabilitiesNullable) {
-	if dbNodepool == nil || !isEditableNodepoolCapabilitiesOn() {
+func applySchedulingCapabilities(dbNodepool *models.Nodepool, fields api.SchedulingCapabilitiesNullable) {
+	if dbNodepool == nil {
 		return
 	}
 
-	// the difference in Patch is that we only set the fields that are not nil
+	// Both PUT and PATCH retain omitted capabilities, including explicit false values stored on the pool.
 	if fields.AdjustableWeights != nil {
 		dbNodepool.AllowAdjustableWeights = *fields.AdjustableWeights
 	}

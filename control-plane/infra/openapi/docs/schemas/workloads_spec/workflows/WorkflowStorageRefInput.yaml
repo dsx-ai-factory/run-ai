@@ -1,10 +1,16 @@
-description: The outputs of another task that the task reads.
+description: The outputs of another task, or a directory in the storage's bucket, that the task reads.
 properties:
   group:
     $ref: "./WorkflowStorageRefInputGroup.yaml"
   task:
     $ref: "./WorkflowStorageRefInputTask.yaml"
+  directory:
+    $ref: "./WorkflowStorageRefInputDirectory.yaml"
   mountPath:
     $ref: "./WorkflowS3MountPath.yaml"
+example:
+  mountPath: /mnt/data
+  task: prepare
+  group: prepare
 nullable: true
 type: object

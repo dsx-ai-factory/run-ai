@@ -9408,6 +9408,7 @@ paths:
     post:
       summary: Create a workflow.
       operationId: create_workflow
+      x-runai-raw-request-body: true
       description: |
         Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together.
       tags:
@@ -9430,6 +9431,72 @@ paths:
           $ref: '#/components/responses/401Unauthorized'
         '403':
           $ref: '#/components/responses/403Forbidden'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/batch:
+    post:
+      summary: Workflow batch operations.
+      description: Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+      operationId: batch_workflows
+      tags:
+        - Workflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowBatch'
+      responses:
+        '202':
+          description: Cancellation requests accepted with a result for each workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+  /api/v1/workflows/{workloadId}/runState:
+    patch:
+      summary: Set the run state of a workflow.
+      description: Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+      operationId: set_workflow_run_state
+      tags:
+        - Workflows
+      parameters:
+        - $ref: '#/components/parameters/WorkloadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowRunStateRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/202Accepted'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
         '503':
           $ref: '#/components/responses/503ServiceUnavailable'
   /api/v1/workflows/{workloadId}:
@@ -13924,6 +13991,40 @@ components:
           description: GPU devices currently allocated to workloads on this NUMA node.
           example: 2
       x-schema-name: NumaNodeDetails
+    SchedulingCapabilitiesNullable:
+      type: object
+      description: On creation quota and ranks default to true, limits to quota, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.
+      properties:
+        adjustableWeights:
+          type: boolean
+          description: Whether to allow adjustable weights for the nodepool's resources.
+          example: true
+          nullable: true
+        ranks:
+          type: boolean
+          description: Whether to allow ranks for the nodepool's resources.
+          example: false
+          nullable: true
+        quota:
+          type: boolean
+          description: Whether to allow GPU quota for the nodepool's resources.
+          example: false
+          nullable: true
+        cpuQuota:
+          type: boolean
+          description: Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.
+          example: false
+          nullable: true
+        limits:
+          type: boolean
+          description: Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.
+          example: false
+          nullable: true
+    DefaultNodepoolConfig:
+      type: object
+      properties:
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
     ClusterCreationRequest:
       type: object
       required:
@@ -13941,6 +14042,8 @@ components:
           type: string
           minLength: 0
           maxLength: 50
+        defaultNodepoolConfig:
+          $ref: '#/components/schemas/DefaultNodepoolConfig'
     ClustersMinimalData:
       type: object
       required:
@@ -14117,6 +14220,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MeasurementResponse'
+    SchedulingCapabilities:
+      type: object
+      required:
+        - adjustableWeights
+        - ranks
+        - quota
+        - cpuQuota
+        - limits
+      properties:
+        adjustableWeights:
+          type: boolean
+          description: Whether to allow adjustable weights for the nodepool's resources.
+          example: true
+        ranks:
+          type: boolean
+          description: Whether to allow ranks for the nodepool's resources.
+          example: false
+        quota:
+          type: boolean
+          description: Whether to allow GPU quota for the nodepool's resources.
+          example: false
+        cpuQuota:
+          type: boolean
+          description: Whether to allow CPU quota for the nodepool's resources. Only allowed when allowQuota=true.
+          example: false
+        limits:
+          type: boolean
+          description: Whether to allow GPU, CPU and memory limits for the nodepool's resources. With quota=false, only GPU limits are allowed.
+          example: false
     NodepoolGPUNetworkAccelerationDetection:
       type: string
       enum:
@@ -14320,6 +14452,8 @@ components:
           type: string
           format: uuid
           example: d73a738f-fab3-430a-8fa3-5241493d7128
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilities'
         gpuNetworkAccelerationLabelKey:
           description: Label key by which to determine GPUNetworkAccelerationDetection nodes
           type: string
@@ -14560,6 +14694,8 @@ components:
         gpuNetworkAccelerationDetected:
           type: boolean
           description: Signals to all relevant parties about GPUNetworkAcceleration being detected in some nodepool's nodes
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilities'
     NodepoolSortFilterFields:
       type: string
       enum:
@@ -14608,6 +14744,8 @@ components:
           type: string
           format: uuid
           example: d73a738f-fab3-430a-8fa3-5241493d7128
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
         gpuNetworkAccelerationLabelKey:
           description: Label key by which to determine GPUNetworkAccelerationDetection nodes
           type: string
@@ -14645,6 +14783,8 @@ components:
           example: type-x
           allOf:
             - $ref: '#/components/schemas/LabelValue'
+        schedulingCapabilities:
+          $ref: '#/components/schemas/SchedulingCapabilitiesNullable'
         gpuNetworkAccelerationLabelKey:
           description: Label key by which to determine GPUNetworkAccelerationDetection nodes
           type: string
@@ -29188,6 +29328,7 @@ components:
         - delete
         - suspend
         - resume
+        - cancel
     WorkloadActionAcceptedAt:
       description: The time when the workload action was accepted.
       type: string
@@ -30470,7 +30611,7 @@ components:
     WorkflowProgressEntryStatus:
       type: string
       description: |
-        The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed.
+        The status of the entry. NotStarted - the group or the task hasn't started yet. Pending - the entry was created, and waits for resources or for its pods to start. Running - the entry is running. Completed - the entry ended successfully. Failed - the entry ended with a failure. Omitted - the group won't run, since a group that it depends on failed. Preempted - the scheduler evicted the entry's pod, for example to run a workload of a higher priority, and the message says why. On a cluster whose scheduler doesn't mark the pods that it evicts (its update-pod-eviction-condition argument), such an entry is Failed. Stopped - the entry ended when the workflow was canceled, rather than failing on its own.
       enum:
         - NotStarted
         - Pending
@@ -30479,6 +30620,7 @@ components:
         - Failed
         - Omitted
         - Preempted
+        - Stopped
       example: Running
     WorkflowProgressEntryMessage:
       type: string
@@ -31924,7 +32066,7 @@ components:
       example: s3
       nullable: true
     WorkflowStorageRefInputGroup:
-      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+      description: The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. Either `group` or `directory` must be set.
       type: string
       minLength: 1
       maxLength: 63
@@ -31939,6 +32081,14 @@ components:
       example: prepare
       nullable: true
       pattern: ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$
+    WorkflowStorageRefInputDirectory:
+      description: A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+      type: string
+      minLength: 1
+      maxLength: 1024
+      example: datasets/robots
+      nullable: true
+      pattern: .*
     WorkflowS3MountPath:
       description: The path of the folder in the task's container. (mandatory)
       type: string
@@ -31948,14 +32098,20 @@ components:
       nullable: true
       pattern: .*
     WorkflowStorageRefInput:
-      description: The outputs of another task that the task reads.
+      description: The outputs of another task, or a directory in the storage's bucket, that the task reads.
       properties:
         group:
           $ref: '#/components/schemas/WorkflowStorageRefInputGroup'
         task:
           $ref: '#/components/schemas/WorkflowStorageRefInputTask'
+        directory:
+          $ref: '#/components/schemas/WorkflowStorageRefInputDirectory'
         mountPath:
           $ref: '#/components/schemas/WorkflowS3MountPath'
+      example:
+        mountPath: /mnt/data
+        task: prepare
+        group: prepare
       nullable: true
       type: object
     WorkflowS3StorageRef:
@@ -31966,7 +32122,7 @@ components:
         type:
           $ref: '#/components/schemas/WorkflowStorageType'
         inputs:
-          description: The outputs of other tasks that the task reads.
+          description: The outputs of other tasks, and the directories in the storage's bucket, that the task reads.
           type: array
           items:
             $ref: '#/components/schemas/WorkflowStorageRefInput'
@@ -32223,6 +32379,39 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkloadMeta'
         - $ref: '#/components/schemas/WorkflowSpec'
+    WorkflowBatchAction:
+      type: string
+      description: The action to perform on workflows submitted through the workflows API.
+      enum:
+        - cancel
+    WorkflowBatch:
+      type: object
+      description: The IDs and action to perform on up to 100 native workflows.
+      required:
+        - ids
+        - action
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        action:
+          $ref: '#/components/schemas/WorkflowBatchAction'
+    WorkflowRunState:
+      type: string
+      description: Cancel terminates a workflow submitted through the workflows API. Resuming a canceled workflow is not supported.
+      enum:
+        - cancel
+    WorkflowRunStateRequest:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          $ref: '#/components/schemas/WorkflowRunState'
     WorkflowProgressResponse:
       type: object
       required:

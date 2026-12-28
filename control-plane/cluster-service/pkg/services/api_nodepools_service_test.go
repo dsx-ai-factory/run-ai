@@ -69,9 +69,9 @@ func newNodepoolsSvcFixture(clusterVersion string) *nodepoolsSvcFixture {
 	clusterUuid := uuid.New()
 	cluster := &models.Cluster{ID: clusterUuid, Name: testName, TenantId: int32(tenantId)}
 
-	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	orgClient.On("NodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	orgClient.On("NodePoolDeleted", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
-	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+	orgClient.On("DefaultNodePoolCreated", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	clusterDao.On("GetClusterVersion", mock.Anything, int32(tenantId), clusterUuid).Return(clusterVersion, nil).Maybe()
 	clusterDao.On("GetClusterByIdAndTenantId", mock.Anything, clusterUuid.String(), int32(tenantId), mock.Anything).Return(cluster, nil).Maybe()
 	nodeDao.On("GetNodepoolsGpuTypes", mock.Anything, int32(tenantId), mock.Anything, mock.Anything).Return(nil, nil).Maybe()

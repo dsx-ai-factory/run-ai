@@ -11,7 +11,7 @@ import (
 	"os"
 
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -20,7 +20,6 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
@@ -28,6 +27,19 @@ import (
 	runaicommon "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
+)
+
+const (
+	EnforceSchedulerAnnotationName = "runai/enforce-scheduler-name"
+	// NodePoolNameLabel is the label key used to associate a resource with a node pool.
+	NodePoolNameLabel = "runai/node-pool"
+	// RunaiOrgDomain is the run:ai DNS-style organization prefix used for
+	// `run.ai/*` label keys and for composing the project-controller's
+	// finalizer string (`run.ai.finalizers.project`).
+	RunaiOrgDomain    = "run.ai"
+	RunaiProjectLabel = "project"
+	RunaiQueueLabel   = "runai/queue"
+	RunaiScheduler    = "runai-scheduler"
 )
 
 const (
@@ -71,14 +83,14 @@ func KRMConfigForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 
 func convertKRMGlobal(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.GlobalConfig {
 	globalConfig := &kaiv1alpha1.GlobalConfig{
-		SchedulerName:                 ptr.To(clustercommonconstants.RunaiScheduler),
-		QueueLabelKey:                 ptr.To(clustercommonconstants.RunaiQueueLabel),
-		NodePoolLabelKey:              ptr.To(clustercommonconstants.NodePoolNameLabel),
+		SchedulerName:                 ptr.To(RunaiScheduler),
+		QueueLabelKey:                 ptr.To(RunaiQueueLabel),
+		NodePoolLabelKey:              ptr.To(NodePoolNameLabel),
 		DefaultNodePoolName:           ptr.To(runv1alpha1.DefaultNodePoolName),
-		FinalizerDomain:               ptr.To(clustercommonconstants.RunaiOrgDomain),
-		NamespaceProjectLabelKey:      ptr.To(clustercommonconstants.RunaiQueueLabel),
-		ProjectLabelKey:               ptr.To(clustercommonconstants.RunaiProjectLabel),
-		EnforceSchedulerAnnotationKey: ptr.To(clustercommonconstants.EnforceSchedulerAnnotationName),
+		FinalizerDomain:               ptr.To(RunaiOrgDomain),
+		NamespaceProjectLabelKey:      ptr.To(RunaiQueueLabel),
+		ProjectLabelKey:               ptr.To(RunaiProjectLabel),
+		EnforceSchedulerAnnotationKey: ptr.To(EnforceSchedulerAnnotationName),
 
 		ReplicaCount:                      runaiConfig.Spec.Global.ReplicaCount,
 		ImagePullSecrets:                  runaiConfig.Spec.Internal.Global.AdditionalImagePullSecrets,

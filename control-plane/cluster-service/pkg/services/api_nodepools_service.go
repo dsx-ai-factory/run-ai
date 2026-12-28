@@ -19,6 +19,7 @@ import (
 
 	audit "github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client"
 	org_unit_service_client "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client"
+	orgunitstructs "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/structs"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -189,7 +190,7 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 	if err := setSchedulingConfigurationFieldsOnCreate(ctx, &nodepoolModel, fields, capChecker); err != nil {
 		return NewErrorResponse(api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on create", err)), nil
 	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, fields.SchedulingCapabilities)
 
 	nodepoolSetDefaults(&nodepoolModel)
 
@@ -209,7 +210,8 @@ func (s *NodePoolsApiService) CreateNodepool(ctx context.Context, fields api.Nod
 			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepool.Name, nodepool.ClusterId), dbErr)), nil
 	}
 
-	notifyErr := s.orgUnitClient.NodePoolCreated(ctx, cluster.ID.String(), fmt.Sprintf("%d", nodepool.ID), nodepool.Name)
+	notifyErr := s.orgUnitClient.NodePoolCreated(ctx, cluster.ID.String(), fmt.Sprintf("%d", nodepool.ID), nodepool.Name,
+		orgunitstructs.NodePoolCapabilities{Quota: nodepool.AllowQuota, AdjustableWeights: nodepool.AllowAdjustableWeights})
 	if notifyErr != nil {
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org unit sevice on nodepool %s creation. error: %v", nodepoolModel.Name, notifyErr)
 	}
@@ -714,8 +716,7 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 		CpuPlacementStrategy:       "",
 		MinGuaranteedRuntime:       nil,
 	}
-	// the default nodepool keeps the defaults: org-unit-service gives its default department unlimited quota
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, &nodepoolModel, api.SchedulingCapabilitiesNullable{})
+	setSchedulingCapabilitiesOnCreate(ctx, &nodepoolModel, clusterNotification.SchedulingCapabilities)
 	nodepoolSetDefaults(&nodepoolModel)
 
 	nodepoolModel.ClusterId = uuid.MustParse(clusterNotification.Id)
@@ -728,9 +729,10 @@ func (s *NodePoolsApiService) createDefaultNodepool(ctx context.Context, cluster
 			fmt.Sprintf("Failed to create nodepool %s in cluster %s", nodepoolModel.Name, nodepoolModel.ClusterId), dbErr)), nil
 	}
 
-	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprintf("%d", nodepoolModel.ID))
+	notifyErr := s.orgUnitClient.DefaultNodePoolCreated(ctx, clusterNotification.Id, fmt.Sprint(nodepoolModel.ID),
+		orgunitstructs.NodePoolCapabilities{Quota: nodepoolModel.AllowQuota, AdjustableWeights: nodepoolModel.AllowAdjustableWeights})
 	if notifyErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to notify org unit sevice on default nodepool creation of cluster %s. error: %v", nodepoolModel.ClusterId, notifyErr)
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to initialize the default department for cluster %s: %v", nodepoolModel.ClusterId, notifyErr)
 	}
 
 	logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("Create default nodepool for cluster %s request completed successfuly", clusterNotification.Name)
@@ -771,11 +773,7 @@ func (s *NodePoolsApiService) mapUpdateFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnUpdate(ctx, result, updateFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, "Failed to apply scheduling configuration on update", err)
 	}
-	capabilities := updateFields.SchedulingCapabilities
-	if capabilities.AdjustableWeights == nil {
-		capabilities.AdjustableWeights = ptr.To(nodepoolModel.AllowAdjustableWeights)
-	}
-	setSchedulingCapabilitiesOnCreateUpdate(ctx, result, capabilities)
+	applySchedulingCapabilities(result, updateFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, updateFields.NetworkTopologyId)
 	if ntErr != nil {
@@ -811,7 +809,7 @@ func (s *NodePoolsApiService) mapPatchFieldsToModel(
 	if err := setSchedulingConfigurationFieldsOnPatch(ctx, result, patchFields, capChecker); err != nil {
 		return nil, api.NewError(http.StatusInternalServerError, err.Error(), err)
 	}
-	setSchedulingCapabilitiesOnPatch(result, patchFields.SchedulingCapabilities)
+	applySchedulingCapabilities(result, patchFields.SchedulingCapabilities)
 
 	ntErr := setNetworkTopology(ctx, s.networkTopologyDao, nodepoolModel.TenantId, result, patchFields.NetworkTopologyId)
 	if ntErr != nil {

@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { Quasar, QItem } from "quasar";
+import { Quasar, QItem, QTooltip } from "quasar";
 import { VueDraggable } from "vue-draggable-plus";
 import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import RunaiPriorityList, { type Props } from "./runai-priority-list.vue";
@@ -38,6 +38,28 @@ describe("RunaiPriorityList", () => {
 
     expect(wrapper.find(".priority-list-subtitle").exists()).toBe(false);
     expect(wrapper.findComponent(RunaiTooltip).exists()).toBe(false);
+  });
+
+  it("shows truncated names on the title or selection focus, but not on reorder arrows", async () => {
+    const wrapper = mountList();
+    const row = wrapper.get(".priority-list-item");
+    const title = row.get(".item-title");
+    Object.defineProperty(title.element, "scrollHeight", { value: 60 });
+    const tooltip = wrapper.getComponent(QTooltip);
+    await title.trigger("pointerenter");
+    expect(tooltip.props("modelValue")).toBe(true);
+    await title.trigger("pointerleave");
+    await row.get(".item-arrows").trigger("focusin");
+    expect(tooltip.props("modelValue")).toBe(false);
+    await row.get(".item-select").trigger("focus");
+    await title.trigger("pointerenter");
+    await title.trigger("pointerleave");
+    expect(tooltip.props("modelValue")).toBe(true);
+    await row.get(".item-select").trigger("blur");
+    expect(tooltip.props("modelValue")).toBe(false);
+    await title.trigger("pointerenter");
+    expect(tooltip.props("modelValue")).toBe(true);
+    wrapper.unmount();
   });
 
   it("lists the items in order with their number and marks the selected one", () => {

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -93,8 +92,8 @@ func TestSnapshotRestoreWebhookShape(t *testing.T) {
 	if hook.ObjectSelector == nil {
 		t.Fatal("objectSelector is nil, so every pod in a project namespace would be sent to the webhook")
 	}
-	if got := hook.ObjectSelector.MatchLabels[constants.SnapshotOptInLabel]; got != "true" {
-		t.Errorf("objectSelector[%s] = %q, want %q", constants.SnapshotOptInLabel, got, "true")
+	if got := hook.ObjectSelector.MatchLabels[SnapshotOptInLabel]; got != "true" {
+		t.Errorf("objectSelector[%s] = %q, want %q", SnapshotOptInLabel, got, "true")
 	}
 
 	if hook.NamespaceSelector == nil || len(hook.NamespaceSelector.MatchExpressions) != 1 ||
@@ -124,8 +123,8 @@ func TestSnapshotRestoreWebhookShape(t *testing.T) {
 	if got := hook.ClientConfig.Service.Name; got != "anyworkload-controller" {
 		t.Errorf("service = %q, want anyworkload-controller", got)
 	}
-	if got := ptr.Deref(hook.ClientConfig.Service.Path, ""); got != constants.SnapshotRestoreWebhookPath {
-		t.Errorf("path = %q, want %q", got, constants.SnapshotRestoreWebhookPath)
+	if got := ptr.Deref(hook.ClientConfig.Service.Path, ""); got != SnapshotRestoreWebhookPath {
+		t.Errorf("path = %q, want %q", got, SnapshotRestoreWebhookPath)
 	}
 }
 

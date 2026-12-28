@@ -1,0 +1,50 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    command: echo
+    storageRef:
+    - name: https
+      type: s3
+      output:
+        mountPath: /mnt/https
+    - name: https-on-http-port
+      type: s3
+      output:
+        mountPath: /mnt/https-on-http-port
+    - name: http
+      type: s3
+      output:
+        mountPath: /mnt/http
+    - name: http-on-other-port
+      type: s3
+      output:
+        mountPath: /mnt/http-on-other-port
+    - name: ipv6
+      type: s3
+      output:
+        mountPath: /mnt/ipv6
+    - name: ipv6-on-other-port
+      type: s3
+      output:
+        mountPath: /mnt/ipv6-on-other-port
+storage:
+  s3:
+  - name: https
+    bucket: robotics-data
+    url: https://storage.example.com
+  - name: https-on-http-port
+    bucket: robotics-data
+    url: https://storage.example.com:80
+  - name: http
+    bucket: robotics-data
+    url: http://minio.s3-test
+  - name: http-on-other-port
+    bucket: robotics-data
+    url: http://minio.s3-test:9000
+  - name: ipv6
+    bucket: robotics-data
+    url: https://[::1]
+  - name: ipv6-on-other-port
+    bucket: robotics-data
+    url: https://[::1]:9000

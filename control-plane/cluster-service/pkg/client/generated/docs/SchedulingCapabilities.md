@@ -4,11 +4,11 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**AdjustableWeights** | **bool** | Whether to allow adjustable weights for the nodepool&#39;s resources. | [default to false]
-**Ranks** | **bool** | Whether to allow ranks for the nodepool&#39;s resources. | [default to true]
-**Quota** | **bool** | Whether to allow GPU quota for the nodepool&#39;s resources. | [default to true]
-**CpuQuota** | **bool** | Whether to allow CPU quota for the nodepool&#39;s resources. Only allowed when allowQuota&#x3D;true. | [default to false]
-**Limits** | **bool** | Whether to allow GPU, CPU and memory limits for the nodepool&#39;s resources. With quota&#x3D;false, only GPU limits are allowed. | [default to true]
+**AdjustableWeights** | **bool** | Whether to allow adjustable weights for the nodepool&#39;s resources. | 
+**Ranks** | **bool** | Whether to allow ranks for the nodepool&#39;s resources. | 
+**Quota** | **bool** | Whether to allow GPU quota for the nodepool&#39;s resources. | 
+**CpuQuota** | **bool** | Whether to allow CPU quota for the nodepool&#39;s resources. Only allowed when allowQuota&#x3D;true. | 
+**Limits** | **bool** | Whether to allow GPU, CPU and memory limits for the nodepool&#39;s resources. With quota&#x3D;false, only GPU limits are allowed. | 
 
 ## Methods
 

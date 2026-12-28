@@ -78,8 +78,9 @@ func (client *OrgUnitClient) UpdateDepartmentsStatus(ctx context.Context, depart
 	return client.ApiClient.DepartmentsAPI.UpdateDepartmentStatus(ctx, departmentId).DepartmentStatusUpdateRequest(departmentStatusUpdateRequest).Execute()
 }
 
-func (client *OrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error {
-	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(false).NodePool(openapi.NodePool{
+func (client *OrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities) error {
+	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(false).
+		Quota(capabilities.Quota).AdjustableWeights(capabilities.AdjustableWeights).NodePool(openapi.NodePool{
 		Id:        &nodePoolId,
 		Name:      &nodePoolName,
 		ClusterId: clusterId,
@@ -104,22 +105,6 @@ func (client *OrgUnitClient) UpdateOrgUnitSettings(ctx context.Context, name str
 }
 
 func (client *OrgUnitClient) NodePoolSummary(ctx context.Context, nodePoolId string, summaryType openapi.OrgUnitsNodepoolSummaryType) ([]openapi.OrgUnitsNodepoolSummaryInner, error) {
-	response, err := client.nodePoolSummary(ctx, nodePoolId, summaryType)
-	if err != nil {
-		return nil, err
-	}
-	return response.OrgUnitsNodepoolSummary, nil
-}
-
-func (client *OrgUnitClient) NodePoolSchedulingSummary(ctx context.Context, nodePoolId string) (*openapi.NodePoolSchedulingSummary, error) {
-	response, err := client.nodePoolSummary(ctx, nodePoolId, openapi.ORGUNITSNODEPOOLSUMMARYTYPE_SCHEDULING)
-	if err != nil {
-		return nil, err
-	}
-	return response.Scheduling.Get(), nil
-}
-
-func (client *OrgUnitClient) nodePoolSummary(ctx context.Context, nodePoolId string, summaryType openapi.OrgUnitsNodepoolSummaryType) (*openapi.OrgsNodePoolSummary200Response, error) {
 	response, resp, err := client.ApiClient.OrgUnitAPI.OrgsNodePoolSummary(ctx, nodePoolId).
 		NodepoolSummaryType(summaryType).Execute()
 	if err != nil {
@@ -131,7 +116,7 @@ func (client *OrgUnitClient) nodePoolSummary(ctx context.Context, nodePoolId str
 	if response == nil {
 		return nil, errors.New("NodePoolSummary returned an empty response")
 	}
-	return response, nil
+	return response.OrgUnitsNodepoolSummary, nil
 }
 
 func (client *OrgUnitClient) NodePoolResetResources(ctx context.Context, clusterId string, nodePoolId string, action openapi.NodepoolResourcesResetAction) error {
@@ -160,8 +145,9 @@ func (client *OrgUnitClient) NodePoolDeleted(ctx context.Context, clusterId stri
 	return err
 }
 
-func (client *OrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error {
-	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(true).NodePool(openapi.NodePool{
+func (client *OrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities) error {
+	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(true).
+		Quota(capabilities.Quota).AdjustableWeights(capabilities.AdjustableWeights).NodePool(openapi.NodePool{
 		Id:        &nodePoolId,
 		ClusterId: clusterId,
 		Name:      ptr.To("default"),

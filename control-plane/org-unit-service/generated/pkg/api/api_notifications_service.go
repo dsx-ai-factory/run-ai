@@ -35,7 +35,7 @@ func NewNotificationsAPIService() *NotificationsAPIService {
 }
 
 // NodePoolUpdated - Node pool updated
-func (s *NotificationsAPIService) NodePoolUpdated(ctx context.Context, default_ bool, nodePool NodePool) (ImplResponse, error) {
+func (s *NotificationsAPIService) NodePoolUpdated(ctx context.Context, default_ bool, nodePool NodePool, quota *bool, adjustableWeights *bool) (ImplResponse, error) {
 	// TODO - update NodePoolUpdated with the required logic for this service method.
 	// Add api_notifications_service.go to the .openapi-generator-ignore to avoid overwriting this service implementation when updating open api generation.
 

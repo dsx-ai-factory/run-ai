@@ -38,9 +38,8 @@ const (
 	sqlNodepoolMinimalColumns    = "SELECT id,name,cluster_id,phase,status_gpu_network_acceleration_detected,allow_adjustable_weights,allow_ranks,allow_quota,allow_cpu_quota,allow_limits FROM nodepools "
 	sqlSelectNodepoolsMinimal    = sqlNodepoolMinimalColumns + "WHERE tenant_id = ? AND phase <> ? AND true AND nodepools.deleted_at IS NULL ORDER BY id DESC"
 	sqlSelectNodepoolMinimalById = sqlNodepoolMinimalColumns + "WHERE tenant_id = ? AND id = ? AND phase <> ? AND true AND nodepools.deleted_at IS NULL ORDER BY nodepools.id LIMIT ?"
-	sqlUpdateCpuQuotaEnabled     = "UPDATE nodepools SET allow_cpu_quota=CASE WHEN allow_quota = true THEN true ELSE false END,updated_at=? WHERE tenant_id = ? AND deleted_at IS NULL"
-	sqlUpdateWeightsAndCpuQuota  = "UPDATE nodepools SET allow_adjustable_weights=?,allow_cpu_quota=?,updated_at=? WHERE tenant_id = ? AND deleted_at IS NULL"
-	sqlUpdateWeights             = "UPDATE nodepools SET allow_adjustable_weights=?,updated_at=? WHERE tenant_id = ? AND deleted_at IS NULL"
+	sqlUpdateCpuQuotaEnabled     = "UPDATE nodepools SET allow_cpu_quota=allow_quota,updated_at=? WHERE tenant_id = ? AND deleted_at IS NULL"
+	sqlUpdateCpuQuotaDisabled    = "UPDATE nodepools SET allow_cpu_quota=?,updated_at=? WHERE tenant_id = ? AND deleted_at IS NULL"
 	sqlGpuTypesPrefix            = "SELECT cluster_uuid, node_pool, gpu_type, gpu_memory_bytes, COALESCE(SUM(gpu_count), 0) as total_devices, " +
 		"COALESCE(MAX(gpu_count), 0) as max_devices_per_node FROM node WHERE tenant_id = ? AND gpu_type <> '' AND "
 	sqlGpuTypesSuffix    = " AND true GROUP BY cluster_uuid,node_pool,gpu_type,gpu_memory_bytes ORDER BY gpu_type, gpu_memory_bytes"
@@ -338,40 +337,31 @@ func TestCreateNodepools_RollsBackWhenBatchFails(t *testing.T) {
 	require.ErrorIs(t, nodepoolDao.CreateNodepools(ctx, newTestNodepools(2)), errDB)
 }
 
-func TestUpdateSystemSettingsOnTenantNodepools_AllowsCpuQuotaOnlyWhereQuotaAllowed(t *testing.T) {
+func TestSetTenantCPUQuota_AllowsCpuQuotaOnlyWhereQuotaAllowed(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
 	expectExecInTx(mocker, 3, sqlUpdateCpuQuotaEnabled, dbtesting.AnyTime(), npTenantId)
 
-	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{CpuQuotaSystemSettingFlag: true}))
+	require.NoError(t, nodepoolDao.SetTenantCPUQuota(ctx, npTenantId, true))
 }
 
-func TestUpdateSystemSettingsOnTenantNodepools_DisablesCpuQuotaAndSetsAdjustableWeights(t *testing.T) {
+func TestSetTenantCPUQuota_DisablesCpuQuota(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
-	expectExecInTx(mocker, 3, sqlUpdateWeightsAndCpuQuota, true, false, dbtesting.AnyTime(), npTenantId)
+	expectExecInTx(mocker, 3, sqlUpdateCpuQuotaDisabled, false, dbtesting.AnyTime(), npTenantId)
 
-	settings := map[string]bool{CpuQuotaSystemSettingFlag: false, WeightsSystemSettingFlag: true}
-	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, settings))
+	require.NoError(t, nodepoolDao.SetTenantCPUQuota(ctx, npTenantId, false))
 }
 
-func TestUpdateSystemSettingsOnTenantNodepools_IgnoresUnknownSetting(t *testing.T) {
-	ctx := context.Background()
-	newSQLMock(t)
-	nodepoolDao := NewNodepoolDao()
-
-	require.NoError(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{"unknown": true}))
-}
-
-func TestUpdateSystemSettingsOnTenantNodepools_ReturnsErrorOnDbFailure(t *testing.T) {
+func TestSetTenantCPUQuota_ReturnsErrorOnDbFailure(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
 	nodepoolDao := NewNodepoolDao()
-	expectExecErrorInTx(mocker, sqlUpdateWeights)
+	expectExecErrorInTx(mocker, sqlUpdateCpuQuotaDisabled)
 
-	require.ErrorIs(t, nodepoolDao.UpdateSystemSettingsOnTenantNodepools(ctx, npTenantId, map[string]bool{WeightsSystemSettingFlag: true}), errDB)
+	require.ErrorIs(t, nodepoolDao.SetTenantCPUQuota(ctx, npTenantId, false), errDB)
 }
 
 func TestGetNodepoolsGpuTypes_ReturnsEmptyMapWhenNoKeys(t *testing.T) {

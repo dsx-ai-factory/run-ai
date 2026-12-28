@@ -332,8 +332,8 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profi
 		for inputIndex := range ref.Inputs {
 			input := &ref.Inputs[inputIndex]
 			inputLocation := fmt.Sprintf("%s: inputs[%d]", refLocation, inputIndex)
-			if convutils.Deref(input.Group.Get(), "") == "" {
-				return badRequest(inputLocation + ": value for 'group' must be provided")
+			if err := validateInputSource(inputLocation, input); err != nil {
+				return err
 			}
 			mountPath, err := validateMountPath(inputLocation, input.MountPath.Get())
 			if err != nil {
@@ -369,6 +369,26 @@ func validateStorageRefs(location string, task *workloadsApi.WorkflowTask, profi
 	return nil
 }
 
+// validateInputSource verifies that the input reads either the output of a task, by its group, or a directory in the
+// bucket.
+func validateInputSource(location string, input *workloadsApi.WorkflowStorageRefInput) *workloadsApi.Error {
+	group := convutils.Deref(input.Group.Get(), "")
+	directory := convutils.Deref(input.Directory.Get(), "")
+	switch {
+	case group == "" && directory == "":
+		return badRequest(location + ": value for 'group' or 'directory' must be provided")
+	case directory == "":
+		return nil
+	case group != "":
+		return badRequest(location + ": 'group' and 'directory' are mutually exclusive")
+	case convutils.Deref(input.Task.Get(), "") != "":
+		return badRequest(location + ": 'task' and 'directory' are mutually exclusive")
+	case s3Directory(directory) == "":
+		return badRequest(fmt.Sprintf("%s: directory '%s' can't be the root of the bucket", location, directory))
+	}
+	return nil
+}
+
 func validateMountPath(location string, mountPath *string) (string, *workloadsApi.Error) {
 	if isBlank(mountPath) {
 		return "", badRequest(location + ": value for 'mountPath' must be provided")
@@ -388,9 +408,10 @@ func foldersOverlap(folder, other string) bool {
 	return folder == other || strings.HasPrefix(folder, other+"/") || strings.HasPrefix(other, folder+"/")
 }
 
-// validateStorageInputs verifies that each input of a task reads the outputs of a task that ends before the task starts,
-// which is a task of a group that the task's group depends on, directly or through other groups. It runs after the
-// groups' dependencies are verified, so they exist and have no cycle.
+// validateStorageInputs verifies that each input of a task that reads the outputs of another task reads a task that ends
+// before the task starts, which is a task of a group that the task's group depends on, directly or through other groups.
+// An input of a directory in the bucket waits for no task. It runs after the groups' dependencies are verified, so they
+// exist and have no cycle.
 func validateStorageInputs(groups []workloadsApi.WorkflowGroupsInner) *workloadsApi.Error {
 	groupsByName := profilesByName(groups, groupName)
 	for groupIndex := range groups {
@@ -402,6 +423,9 @@ func validateStorageInputs(groups []workloadsApi.WorkflowGroupsInner) *workloads
 				ref := &task.StorageRef[refIndex]
 				for inputIndex := range ref.Inputs {
 					input := &ref.Inputs[inputIndex]
+					if convutils.Deref(input.Directory.Get(), "") != "" {
+						continue
+					}
 					location := fmt.Sprintf("%s: storageRef '%s': inputs[%d]", taskLocation(group, taskIndex, task), ref.GetName(), inputIndex)
 					if err := validateStorageInput(location, ref.GetName(), input, groupName(group), upstream, groupsByName); err != nil {
 						return err
