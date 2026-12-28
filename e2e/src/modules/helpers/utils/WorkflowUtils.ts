@@ -67,7 +67,7 @@ export class WorkflowUtils {
         container = 'main',
         accessToken = flowRootState.users.system_administrator.accessToken
     ): Promise<string> {
-        const baseUrl = config.tenantUrl.replace(/\/$/, '');
+        const baseUrl = config.clusterUrl.replace(/\/$/, '');
         const url = `${baseUrl}/cluster-api/api/v1/${projectName}/workloads/external/external/${externalWorkloadName}/logs/download`;
         const resp = await axios.get<string>(url, {
             params: { container },

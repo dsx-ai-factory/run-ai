@@ -707,35 +707,4 @@ export class CredentialUtils {
             timeoutSeconds
         );
     }
-
-    async waitForDockerRegistrySecretName(
-        namespace: string,
-        assetId: string,
-        assetName: string,
-        timeoutSec = 30
-    ): Promise<string> {
-        let secretName = '';
-        await waitUtils.waitForCondition(
-            async () => {
-                const secrets = await kubeCli.CoreV1Api.listNamespacedSecret({ namespace });
-                const match = secrets.items.find(
-                    (s) =>
-                        s.type === 'kubernetes.io/dockerconfigjson' &&
-                        (s.metadata?.labels?.['run.ai/asset-id'] === assetId ||
-                            (!s.metadata?.labels?.['run.ai/asset-id'] &&
-                                s.metadata?.name?.includes(assetName)))
-                );
-                if (match?.metadata?.name) {
-                    secretName = match.metadata.name;
-                    return true;
-                }
-                return false;
-            },
-            `Wait for docker-registry secret for asset ${assetName} (${assetId}) in namespace ${namespace}`,
-            true,
-            timeoutSec,
-            2
-        );
-        return secretName;
-    }
 }

@@ -320,7 +320,10 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                             sharedRetryWf.name
                         );
                         taskWorkloads = body.workloads;
-                        return taskWorkloads.length === 2;
+                        return (
+                            taskWorkloads.length === 2 &&
+                            taskWorkloads.every((w) => Boolean(w.externalWorkloadName))
+                        );
                     },
                     'Wait for both attempt task workloads in /api/v1/workloads',
                     true,
@@ -330,7 +333,9 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
                 expect(taskWorkloads).toHaveLength(2);
                 const logsByAttempt = await Promise.all(
-                    taskWorkloads.map((w) => workflowUtils.getTaskAttemptLogs(project.name, w.name))
+                    taskWorkloads.map((w) =>
+                        workflowUtils.getTaskAttemptLogs(project.name, w.externalWorkloadName as string)
+                    )
                 );
 
                 const markers = logsByAttempt.map((log) => log.match(/ATTEMPT_POD=([^\s]+)/)?.[1]);

@@ -14,6 +14,7 @@ import {
     objectGenerator,
     orgUnitUtils,
     tags,
+    waitUtils,
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
@@ -235,11 +236,9 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     }
                 });
                 createdRegistryAssetIds.push(regAsset.meta.id);
-                pullSecretName = await credentialUtils.waitForDockerRegistrySecretName(
-                    projectNs,
-                    regAsset.meta.id,
-                    pullSecretAssetName
-                );
+                pullSecretName = regAsset.clusterInfo?.resources?.[0]?.name as string;
+                expect(pullSecretName).toBeTruthy();
+                await waitUtils.waitForSecret(pullSecretName, projectNs);
             });
 
             await test.step('Submit workflow referencing imagePullSecrets, secret env, and secretVolume', async () => {
