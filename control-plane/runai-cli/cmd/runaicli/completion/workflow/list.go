@@ -15,7 +15,7 @@ import (
 func ColumnsFlagCompletion(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	current, previous, split := completion.ParseColumnsForCompletion(toComplete)
 	selected := completion.CreateSelectedColumnsMap(split)
-	columns := workflowlist.DefaultColumns()
+	columns := workflowlist.AvailableColumns()
 	names := make(map[string]string, len(columns))
 	for _, column := range columns {
 		names[column] = column

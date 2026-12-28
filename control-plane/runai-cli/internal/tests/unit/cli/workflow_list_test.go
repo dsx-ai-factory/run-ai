@@ -124,12 +124,18 @@ func TestWorkflowList(t *testing.T) {
 	first := openapi.Workload{
 		Id: "workflow-1", Name: "train-baseline", ProjectName: "context-project",
 		Type: "Workflow", Source: openapi.SOURCE_CLI, Phase: openapi.PHASE_COMPLETED,
-		CreatedAt: createdAt.Add(-2*time.Hour - 30*time.Minute),
+		CreatedAt:   createdAt.Add(-2*time.Hour - 30*time.Minute),
+		SubmittedBy: openapi.PtrString("researcher@example.com"),
 	}
+	first.SetCompletedAt(first.CreatedAt.Add(17 * time.Minute))
+	first.SetPriority(100)
 	second := first
 	second.Id = "workflow-2"
 	second.Name = "train-v1"
 	second.CreatedAt = createdAt.Add(-8*time.Minute - 30*time.Second)
+	second.CompletedAt.Set(nil)
+	second.Priority.Set(nil)
+	second.SubmittedBy = nil
 
 	type structuredOutput struct {
 		Workloads []map[string]string `json:"workloads" yaml:"workloads"`
@@ -156,6 +162,49 @@ func TestWorkflowList(t *testing.T) {
 		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
 		g.Expect(output).To(gomega.MatchRegexp(`Name\s+Project\s+Status\s+Age`))
 		g.Expect(output).To(gomega.MatchRegexp(`train-baseline\s+context-project\s+Completed\s+2h\b`))
+	})
+
+	t.Run("optional columns use workload submission data", func(t *testing.T) {
+		g := gomega.NewWithT(t)
+		running := second
+		running.Id = "workflow-3"
+		running.Name = "train-running"
+		running.Phase = openapi.PHASE_RUNNING
+		running.SetPriority(0)
+		expected := &listRequest{project: first.ProjectName, workflows: []openapi.Workload{first, second, running}}
+		const columns = "name,submittedby,createdat,duration,priority"
+
+		output, err := run(t, expected, "--columns", columns)
+		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
+		g.Expect(output).To(gomega.MatchRegexp(`Name\s+Created By\s+Creation Time\s+Duration\s+Priority`))
+		g.Expect(output).To(gomega.MatchRegexp(fmt.Sprintf(`train-baseline\s+researcher@example\.com\s+%s\s+17m\s+100\b`, first.CreatedAt.Format(time.RFC3339))))
+		g.Expect(output).To(gomega.MatchRegexp(fmt.Sprintf(`train-v1\s+-\s+%s\s+-\s+-`, second.CreatedAt.Format(time.RFC3339))))
+		g.Expect(output).To(gomega.MatchRegexp(fmt.Sprintf(`train-running\s+-\s+%s\s+8m\s+0\b`, running.CreatedAt.Format(time.RFC3339))))
+
+		prefs := settings.GetInstance()
+		previousFormat := prefs.GetListFormatAlign()
+		t.Cleanup(func() {
+			if err := prefs.SetListFormatAlign(previousFormat); err != nil {
+				t.Errorf("restore list format alignment: %v", err)
+			}
+		})
+		g.Expect(prefs.SetListFormatAlign(true)).To(gomega.Succeed())
+		output, err = run(t, expected, "--columns", columns, "--json")
+		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
+		var result structuredOutput
+		g.Expect(json.Unmarshal([]byte(output), &result)).To(gomega.Succeed())
+		g.Expect(result.Workloads).To(gomega.HaveLen(len(expected.workflows)))
+		g.Expect(result.Workloads[0]).To(gomega.Equal(map[string]string{
+			"name": first.Name, "submittedby": "researcher@example.com",
+			"createdat": first.CreatedAt.Format(time.RFC3339), "duration": "17m", "priority": "100",
+		}))
+	})
+
+	t.Run("optional columns are available in shell completion", func(t *testing.T) {
+		g := gomega.NewWithT(t)
+		output, err := cli.RunCommandStringSplit(t.Context(), []string{"__complete", "workflow", "list", "--columns", "name,"}, env)
+		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
+		g.Expect(strings.Fields(output)).To(gomega.ContainElements("name,submittedby", "name,createdat", "name,duration", "name,priority"))
 	})
 
 	t.Run("table without headers", func(t *testing.T) {

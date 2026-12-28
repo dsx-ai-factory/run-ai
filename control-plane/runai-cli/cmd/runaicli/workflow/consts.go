@@ -16,7 +16,8 @@ const (
 	listShortMsg = "List workflows"
 	listExample  = `runai workflow list -p my-project
 runai workflow list -A --status Completed --json
-runai workflow list --max-items 10`
+runai workflow list --max-items 10
+runai workflow list --columns name,submittedby,createdat,duration,priority`
 	listAllFlagUsage          = "Show workflows across accessible projects in the configured cluster. Mutually exclusive with --project."
 	listNextTokenFlag         = "next-token"
 	listStatusFlag            = "status"

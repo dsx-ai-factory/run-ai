@@ -12,6 +12,7 @@ runai workflow list [flags]
 runai workflow list -p my-project
 runai workflow list -A --status Completed --json
 runai workflow list --max-items 10
+runai workflow list --columns name,submittedby,createdat,duration,priority
 ```
 
 ### Options
