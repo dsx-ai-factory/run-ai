@@ -70,7 +70,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 ]
             });
 
-            [sharedRetryWf, sharedFourStageWf] = await Promise.all([
+            const settled = await Promise.allSettled([
                 submitCpu('wf-obs-retry', {
                     groups: [
                         {
@@ -104,6 +104,16 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     ]
                 })
             ]);
+            if (settled[0].status === 'fulfilled') {
+                sharedRetryWf = settled[0].value;
+            }
+            if (settled[1].status === 'fulfilled') {
+                sharedFourStageWf = settled[1].value;
+            }
+            const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+            if (rejected) {
+                throw rejected.reason;
+            }
             await Promise.all([
                 workloadsUtilsV2.waitForWorkloadsPhase(
                     [sharedRetryWf.workloadId],
