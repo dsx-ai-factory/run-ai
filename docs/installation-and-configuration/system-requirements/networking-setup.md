@@ -38,7 +38,7 @@ On IPv6-only clusters, the load balancer must accept IPv6 connections. In manage
 
 In NVIDIA Run:ai, this is required to support north-south traffic, including access to the NVIDIA Run:ai control plane, APIs, and UI, as well as externally exposed workloads - standard inference (Knative) endpoints, development workspaces, training, and distributed inference workloads.
 
-1. Reserve a range of IP addresses for the load balancer, taken from the nodes' subnet. For example, 256 addresses: a /24 on IPv4 (`172.20.10.0/24`) or a /120 on IPv6 (`2001:db8:10::/120`).
+1. Reserve a range of IP addresses for the load balancer, taken from the nodes' subnet. For example, 256 addresses: a /24 on IPv4 (`172.20.10.0/24`) or a /120 on IPv6 (`2001:db8:10::100/120`).
 2. Install MetalLB. If you do not specify `--version`, Helm installs the latest stable chart version. NVIDIA Run:ai does not require a specific MetalLB version. To install a specific version, add `--version <VERSION>` to the command. For more information, see the [MetalLB installation guide](https://metallb.io/installation/):
 
     ```bash
@@ -57,7 +57,7 @@ In NVIDIA Run:ai, this is required to support north-south traffic, including acc
       namespace: metallb-system
     spec:
       addresses:
-      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255 (IPv4) or 2001:db8:10::-2001:db8:10::ff (IPv6)
+      - <IPADDRESS-RANGE-START>-<IPADDRESS-RANGE-END> # for example 172.20.10.0-172.20.10.255 (IPv4) or 2001:db8:10::100-2001:db8:10::1ff (IPv6)
     ---
     apiVersion: metallb.io/v1beta1
     kind: L2Advertisement
@@ -222,9 +222,9 @@ NVIDIA Run:ai services rely on Fully Qualified Domain Names (FQDNs) to route tra
 * Exposing development workspaces, training, and distributed inference workloads via subdomains
 * Exposing standard inference workloads (Knative) via dedicated subdomains
 
-Configure domain names for each of the following, and create the DNS records in your own DNS provider before installation. You then supply the domain values to NVIDIA Run:ai as part of installation - [Guided Installation](../installation/guided-installation/README.md) accepts them as fields in the configuration file, while [Manual Helm](../installation/install-using-helm/preparations.md) applies them via Helm values.
+Configure domain names for each of the following, and create the DNS records in your own DNS provider (A records for IPv4, AAAA records for IPv6) before installation. You then supply the domain values to NVIDIA Run:ai as part of installation - [Guided Installation](../installation/guided-installation/README.md) accepts them as fields in the configuration file, while [Manual Helm](../installation/install-using-helm/preparations.md) applies them via Helm values.
 
-On IPv6-only clusters, create AAAA records instead of A records, pointing each domain to the IPv6 address of the cluster or its load balancer. The domains themselves are the same as on IPv4.
+On IPv6-only clusters, point each domain to the IPv6 address of the cluster or its load balancer. The domains themselves are the same as on IPv4.
 
 | Domain | Purpose | Example |
 |---|---|---|

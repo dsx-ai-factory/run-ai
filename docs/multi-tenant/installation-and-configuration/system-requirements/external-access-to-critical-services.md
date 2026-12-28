@@ -36,12 +36,13 @@ Ensure the inbound and outbound rules below are correctly applied to your firewa
 
 ## IPv6-Only Clusters
 
-On IPv6-only clusters, nodes and pods can reach only hosts that have an IPv6 address (an AAAA DNS record). The NVIDIA Run:ai registry (`nvcr.io`) and the third-party registries listed on this page (`docker.io`, `quay.io`, `gcr.io`, and `registry.k8s.io`) are reachable over IPv6.
+On IPv6-only clusters, nodes and pods can reach only hosts that have an IPv6 address (an AAAA DNS record). The NVIDIA Run:ai registry (`nvcr.io`, with image layers served from `layers.nvcr.io`), the NGC Helm repository (`helm.ngc.nvidia.com`), the NGC file host (`xfiles.ngc.nvidia.com`), and the third-party registries listed on this page (`docker.io`, `quay.io`, `gcr.io`, and `registry.k8s.io`) are reachable over IPv6.
 
-Some services that NVIDIA Run:ai connects to are reachable over IPv4 only:
+Some services that NVIDIA Run:ai and its workloads connect to are reachable over IPv4 only. On IPv6-only clusters, reaching them requires NAT64/DNS64 (see below):
 
 * NVIDIA NGC catalog API (`api.ngc.nvidia.com`), used to browse the NGC catalog and NIM models
-* NVIDIA Run:ai telemetry (Support-Entitled Release only)
+* NVIDIA Run:ai telemetry (`*.events.telemetry.data.nvidia.com`), Support-Entitled Release only
+* Hugging Face model file downloads by workloads (`cdn-lfs.huggingface.co`, `cas-bridge.xethub.hf.co`). Browsing Hugging Face models in NVIDIA Run:ai works over IPv6.
 * Slack notifications
 * SMTP servers and SSO identity providers, depending on your provider
 
@@ -55,8 +56,8 @@ To allow your organization's NVIDIA Run:ai users to interact with the cluster us
 
 | Name                        | Description       | Source  | Destination                | Port |
 | --------------------------- | ----------------- | ------- | --------------------------- | ---- |
-| NVIDIA Run:ai control plane | HTTPS entry point | 0.0.0.0 | NVIDIA Run:ai system nodes | 443  |
-| NVIDIA Run:ai cluster       | HTTPS entry point | 0.0.0.0 | NVIDIA Run:ai system nodes | 443  |
+| NVIDIA Run:ai control plane | HTTPS entry point | Any (`0.0.0.0/0` or `::/0`) | NVIDIA Run:ai system nodes | 443  |
+| NVIDIA Run:ai cluster       | HTTPS entry point | Any (`0.0.0.0/0` or `::/0`) | NVIDIA Run:ai system nodes | 443  |
 
 ## Outbound Rules
 
