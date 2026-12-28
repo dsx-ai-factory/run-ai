@@ -78,19 +78,19 @@ func CalcPodGpuResources(ctx context.Context, pod *v1.Pod, podMetrics *metadata.
 	case receivedTypeNone:
 		return nil
 	case receivedTypeRegular:
-		gpus, draMemoryMb, err := getPodGpuAndMemory(ctx, pod, draResolver)
+		gpus, nonDraGpus, draMemoryMb, err := getPodGpuAndMemory(ctx, pod, draResolver)
 		if err != nil {
 			return err
 		}
 		podMetrics.GPUs = gpus
 		if draMemoryMb > 0 {
 			totalMemoryMb := draMemoryMb
-			if specGpus := GetGpuRequest(pod); specGpus > 0 {
+			if nonDraGpus > 0 {
 				singleGpuMemory, err := getNodeSingleGpuMemory(ctx, pod, kubeClient)
 				if err != nil {
 					return err
 				}
-				totalMemoryMb += singleGpuMemory * specGpus
+				totalMemoryMb += singleGpuMemory * nonDraGpus
 			}
 			podMetrics.GpuMemory = int64(totalMemoryMb)
 			return nil
@@ -165,19 +165,41 @@ func GetRequestedMigDevices(pod *v1.Pod) map[string]int64 {
 	return requestedMigDevices
 }
 
-func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, error) {
+func getPodGpuAndMemory(ctx context.Context, pod *v1.Pod, draResolver DRAGpuResolver) (float64, float64, float64, error) {
 	specGpus := GetGpuRequest(pod)
-	if draResolver == nil || len(pod.Spec.ResourceClaims) == 0 {
-		return specGpus, 0, nil
+	hasSpecClaims := len(pod.Spec.ResourceClaims) > 0
+	hasExtendedClaim := pod.Status.ExtendedResourceClaimStatus != nil && specGpus > 0
+	if draResolver == nil || (!hasSpecClaims && !hasExtendedClaim) {
+		return specGpus, specGpus, 0, nil
 	}
 
-	inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+	var claimGpus, nonDraGpus, memoryBytes = int64(0), specGpus, float64(0)
+	if hasSpecClaims {
+		inventories, err := draResolver.GetPodGpuInventories(ctx, pod)
+		if err != nil {
+			return specGpus, specGpus, 0, err
+		}
+		claimGpus, memoryBytes = sumGpuInventory(inventories)
+	}
+	if !hasExtendedClaim {
+		return specGpus + float64(claimGpus), nonDraGpus, memoryBytes / ByteToMb, nil
+	}
+	// The claim Kubernetes created for the nvidia.com/gpu request is read apart from the spec claims, which a pod
+	// can have next to it (e.g. the MNNVL compute-domain claim). Its GPUs are already counted by the request, so
+	// only its memory is new.
+	extendedOnly := *pod
+	extendedOnly.Spec.ResourceClaims = nil
+	inventories, err := draResolver.GetPodGpuInventories(ctx, &extendedOnly)
 	if err != nil {
-		return specGpus, 0, err
+		return specGpus, specGpus, 0, err
 	}
-
-	draGpus, draMemoryBytes := sumGpuInventory(inventories)
-	return specGpus + float64(draGpus), draMemoryBytes / ByteToMb, nil
+	// Spec-claim GPUs without memory need the node-label fallback, which a positive total would suppress.
+	specMemoryUnknown := claimGpus > 0 && memoryBytes == 0
+	if extendedGpus, extendedMemoryBytes := sumGpuInventory(inventories); extendedMemoryBytes > 0 && !specMemoryUnknown {
+		nonDraGpus -= float64(extendedGpus)
+		memoryBytes += extendedMemoryBytes
+	}
+	return specGpus + float64(claimGpus), nonDraGpus, memoryBytes / ByteToMb, nil
 }
 
 func sumGpuInventory(inventories []dra.GpuInventory) (int64, float64) {
