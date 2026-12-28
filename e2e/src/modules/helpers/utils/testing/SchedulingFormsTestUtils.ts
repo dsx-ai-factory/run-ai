@@ -5,6 +5,7 @@
 
 import { expect, Page, Response } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
+import { chunk } from 'lodash-es';
 import {
     Action,
     Permission,
@@ -35,6 +36,13 @@ type OrgUnitKind = 'departments' | 'projects';
 
 export const ORG_UNIT_API = '/api/v1/org-unit';
 export const NODE_POOLS_API = '/api/v1/node-pools';
+
+export function schedulingCleanupError(error: unknown): string {
+    if (error instanceof Error && 'statusCode' in error && typeof error.statusCode === 'number') {
+        return `${error.name} (HTTP ${error.statusCode})`;
+    }
+    return error instanceof Error ? error.message : String(error);
+}
 
 export class SchedulingFormResources {
     private readonly names = { departments: new Set<string>(), projects: new Set<string>() };
@@ -70,7 +78,7 @@ export class SchedulingFormResources {
 
     async cleanup(): Promise<void> {
         const clusterId = flowRootState.cluster.uuid;
-        const errors: unknown[] = [];
+        const errors: string[] = [];
 
         // Look up the reserved names even when the create response or a later UI assertion fails.
         for (const name of this.names.projects) {
@@ -94,7 +102,7 @@ export class SchedulingFormResources {
                 }
                 this.names.projects.delete(name);
             } catch (error) {
-                errors.push(error);
+                errors.push(`Project ${name}: ${schedulingCleanupError(error)}`);
             }
         }
         for (const name of this.names.departments) {
@@ -102,24 +110,31 @@ export class SchedulingFormResources {
                 const departments = await orgUnitUtils.getDepartments(undefined, { name });
                 for (const department of departments) {
                     if (department.name === name && department.clusterId === clusterId) {
-                        await orgUnitUtils.deleteDepartment(department.id);
+                        await orgUnitUtils.cleanupSchedulingDepartment({
+                            kind: 'department',
+                            id: department.id,
+                            name
+                        });
                     }
                 }
                 this.names.departments.delete(name);
             } catch (error) {
-                errors.push(error);
+                errors.push(`Department ${name}: ${schedulingCleanupError(error)}`);
             }
         }
-        expect(errors, 'Temporary Scheduling Forms resources could not be deleted').toEqual([]);
+        expect(
+            { projects: [...this.names.projects], departments: [...this.names.departments], errors },
+            'Temporary Scheduling Forms resources could not be deleted'
+        ).toEqual({ projects: [], departments: [], errors: [] });
     }
 }
 
 type PermissionGrant = Pick<Permission, 'resourceType' | 'actions'>;
 
 export class SchedulingFormsPermissions {
-    private readonly users: UserPostResponse[] = [];
+    private readonly users = new Set<UserPostResponse>();
 
-    private readonly roles: Role[] = [];
+    private readonly roleIds: number[] = [];
 
     async createUser(prefix: string): Promise<UserPostResponse> {
         const email = objectGenerator.generateEmailByPrefixWithRandom(prefix, 8);
@@ -130,7 +145,7 @@ export class SchedulingFormsPermissions {
             false
         );
         expect(response.statusCode).toBe(StatusCodes.CREATED);
-        this.users.push(body);
+        this.users.add(body);
         return body;
     }
 
@@ -153,7 +168,7 @@ export class SchedulingFormsPermissions {
             String(flowRootState.cluster.tenantId),
             true
         );
-        this.roles.push(role);
+        this.roleIds.push(role.id);
         return role;
     }
 
@@ -170,31 +185,34 @@ export class SchedulingFormsPermissions {
 
     async cleanup(): Promise<void> {
         const token = flowRootState.users.system_administrator.accessToken;
-        const errors: unknown[] = [];
+        const errors: string[] = [];
         for (const user of this.users) {
             try {
                 const rules = await authorizationUtils.getAccessRulesByUserName(user.username, token);
-                for (const rule of rules ?? []) {
-                    if (rule.subjectId === user.username)
-                        await authorizationUtils.deleteAccessRule(rule, token);
+                const ruleIds = (rules ?? [])
+                    .filter((rule) => rule.subjectId === user.username)
+                    .map((rule) => String(rule.id));
+                const remainingRuleIds = new Set(ruleIds);
+                for (const batch of chunk(ruleIds, 100)) {
+                    try {
+                        const { body } = await authorizationUtils.batchDeleteAccessRules(batch, token);
+                        for (const id of body.succeeded ?? []) remainingRuleIds.delete(id);
+                    } catch (error) {
+                        errors.push(`Delete access rules for ${user.username}: ${schedulingCleanupError(error)}`);
+                    }
                 }
-            } catch (error) {
-                errors.push(error);
-            }
-            try {
+                expect([...remainingRuleIds], `Access rules still present for ${user.username}`).toEqual([]);
                 await usersManager.deleteLocalUser(token, user.id);
+                this.users.delete(user);
             } catch (error) {
-                errors.push(error);
+                errors.push(`${user.username}: ${schedulingCleanupError(error)}`);
             }
         }
-        for (const role of this.roles.reverse()) {
-            try {
-                await authorizationUtils.deleteRole(role.id, token);
-            } catch (error) {
-                errors.push(error);
-            }
-        }
-        expect(errors, 'Temporary Scheduling Forms users and roles could not be removed').toEqual([]);
+        await authorizationUtils.cleanupRoles(this.roleIds);
+        expect(
+            { users: [...this.users].map(({ username }) => username), roles: this.roleIds, errors },
+            'Temporary Scheduling Forms permissions could not be removed'
+        ).toEqual({ users: [], roles: [], errors: [] });
     }
 }
 

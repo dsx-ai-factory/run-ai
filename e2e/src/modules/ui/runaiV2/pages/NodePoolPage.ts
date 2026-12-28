@@ -11,6 +11,7 @@ import { config, logger, nodePoolUtils, waitUtils } from '../../../helpers';
 import { MENU_SUB_ITEMS, MENU_SUBJECT_NAMES } from '../../utils/sidenavUtils';
 import { QTable } from '../components/QTable';
 
+const NODE_POOLS_PATH = '/node-pools';
 const WAIT_FOR_NODE_POOL_REMOVED_MSG = 'wait for node pool to remove from table';
 
 export type SchedulingMode = 'proportional' | 'ranked' | 'guaranteed';
@@ -232,9 +233,8 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async clickOnNodePoolRowByName(name: string): Promise<void> {
-        return await this.page
-            .locator(`.runai-table-row > td${this.nodePoolNameCol}:has-text("${name}")`)
-            .click();
+        const nameCell = this.page.getByRole('cell', { name, exact: true });
+        await this.page.locator(`${this.tableRow} > td${this.nodePoolNameCol}`).and(nameCell).click();
     }
 
     async clickOnCellByRowIndex(cell: string, nodePoolIndexRow: number): Promise<void> {
@@ -261,7 +261,7 @@ export class NodePoolPage extends BaseV2Page {
 
     async saveSchedulingAndClose(): Promise<void> {
         await this.page.locator('[aid="scheduling-save-close"]').click();
-        await expect(this.page).toHaveURL((url) => url.pathname === '/node-pools');
+        await expect(this.page).toHaveURL((url) => url.pathname === NODE_POOLS_PATH);
     }
 
     async openAdvancedSchedulingSettings(): Promise<Locator> {
@@ -302,11 +302,8 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async openWizardEditStep(poolName: string, menuItem: string, step: string): Promise<void> {
-        await this.page.goto(new URL('/node-pools', config.tenantUrl).href);
-        await this.page
-            .getByRole('cell', { name: poolName, exact: true })
-            .and(this.page.locator(this.nodePoolNameCol))
-            .click();
+        await this.page.goto(new URL(NODE_POOLS_PATH, config.tenantUrl).href);
+        await this.clickOnNodePoolRowByName(poolName);
         await this.clickOnEditButton();
         await this.page.getByRole('menuitem', { name: menuItem, exact: true }).click();
         await this.page.locator(`[aid="wizard-step-item-${step}"][aria-current="step"]`).waitFor();
