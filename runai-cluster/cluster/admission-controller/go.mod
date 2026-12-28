@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261227224153-f1e0bf772097
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261227224153-f1e0bf772097
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261228021243-31e207f8b45d
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261228021243-31e207f8b45d
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
