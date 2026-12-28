@@ -6,7 +6,7 @@ require (
 	github.com/PaesslerAG/jsonpath v0.1.1
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.11
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils v1.0.16
-	github.com/onsi/ginkgo/v2 v2.40.5
+	github.com/onsi/ginkgo/v2 v2.41.0
 	github.com/onsi/gomega v1.47.6
 	sigs.k8s.io/yaml v1.6.0
 )
