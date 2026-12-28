@@ -13,7 +13,10 @@ import (
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	pod_group_assigner "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/pod-group-assigner"
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
-	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+)
+
+const (
+	AnnotationNodepools = "runai-nodepools"
 )
 
 func convertPodGroupAssigner(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.PodGroupAssigner {
@@ -43,7 +46,7 @@ func convertPodGroupAssigner(runaiConfig *runaiv1.RunaiConfig) *kaiv1alpha1.PodG
 		Args: &kaiv1alpha1.PodGroupAssignerArgs{
 			Debug:                      podGroupAssignerDebug(config),
 			UnexistingNodepoolSentinel: ptr.To(runv1alpha1.UnexistingRunaiNodePool),
-			AnnotationNodepoolsKey:     ptr.To(commonconstants.AnnotationNodepools),
+			AnnotationNodepoolsKey:     ptr.To(AnnotationNodepools),
 		},
 		Replicas: config.Replicas,
 		VPA:      convertVPA(config.VPA),
