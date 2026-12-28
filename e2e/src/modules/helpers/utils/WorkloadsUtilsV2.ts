@@ -73,13 +73,17 @@ export class WorkloadsUtilsV2 {
         return workload;
     }
 
-    async waitForWorkloadsPhase(workloadsIds: string[], expectedPhase: string, timeout = 90): Promise<void> {
+    async waitForWorkloadsPhase(
+        workloadsIds: string[],
+        expectedPhase: Phase | string,
+        timeout = 90
+    ): Promise<void> {
         const getAllWorkloadPhasesMatch = async (): Promise<boolean> => {
             try {
                 const doesPhasesMatchExpectedPhase = await Promise.all(
                     workloadsIds.map(async (id) => {
                         const phase = (await this.getWorkloadByWorkloadId(id)).body.phase;
-                        return phase.toString() === expectedPhase;
+                        return phase.toString() === expectedPhase.toString();
                     })
                 );
                 return doesPhasesMatchExpectedPhase.every(Boolean);
@@ -97,6 +101,37 @@ export class WorkloadsUtilsV2 {
             timeout,
             3
         );
+    }
+
+    async waitForWorkloadPendingReason(
+        workloadId: string,
+        expectedReasons: PhaseReason[],
+        timeoutSec = 60,
+        intervalSec = 3,
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<WorkloadDetailed> {
+        let latestWorkload: WorkloadDetailed | undefined;
+        workloadsService.workloadsApi.accessToken = accessToken;
+
+        await waitUtils.waitForCondition(
+            async () => {
+                const { body } = await workloadsService.workloadsApi.getWorkload(workloadId);
+                latestWorkload = body;
+                return (
+                    body.phase === Phase.Pending &&
+                    Boolean(body.phaseReason && expectedReasons.includes(body.phaseReason))
+                );
+            },
+            `Wait for workload ${workloadId} to be Pending with reason in [${expectedReasons.join(', ')}]`,
+            true,
+            timeoutSec,
+            intervalSec
+        );
+
+        if (!latestWorkload) {
+            throw new Error(`Workload ${workloadId} was not retrieved`);
+        }
+        return latestWorkload;
     }
 
     async getWorkloadPods(
@@ -172,7 +207,8 @@ export class WorkloadsUtilsV2 {
 
     async getAllWorkloads(
         accessToken = flowRootState.users.system_administrator.accessToken,
-        filters: string[] = []
+        filters: string[] = [],
+        search?: string
     ): Promise<{ response: http.IncomingMessage; body: GetWorkloads200Response }> {
         workloadsService.workloadsApi.accessToken = accessToken;
         return await workloadsService.workloadsApi.getWorkloads(
@@ -181,7 +217,8 @@ export class WorkloadsUtilsV2 {
             undefined,
             undefined,
             undefined,
-            filters
+            filters,
+            search
         );
     }
 
