@@ -126,7 +126,8 @@ class KubeCli extends KubeCliContextProvider {
     async execInPod(
         podName: string,
         namespace: string,
-        command: string[]
+        command: string[],
+        containerName?: string
     ): Promise<{ stdout: string; stderr: string }> {
         const pod = await this.CoreV1Api.readNamespacedPod({ name: podName, namespace });
         const exec = new k8s.Exec(this.kubeClient);
@@ -148,7 +149,7 @@ class KubeCli extends KubeCliContextProvider {
         await exec.exec(
             namespace,
             podName,
-            pod.spec?.containers?.[0]?.name,
+            containerName ?? pod.spec?.containers?.[0]?.name,
             command,
             stdout,
             stderr,
