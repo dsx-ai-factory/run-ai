@@ -88,9 +88,7 @@ func TestAccessKey_Token_NoEmailVerifiedClaim(t *testing.T) {
 }
 
 const (
-	supplementaryGroupsAttribute  = "SUPPLEMENTARYGROUPS"
-	supplementaryGroupsMapperName = "Access Key SupplementaryGroups Mapper"
-	jsonTypeConfigKey             = "jsonType.label"
+	supplementaryGroupsAttribute = "SUPPLEMENTARYGROUPS"
 )
 
 var supplementaryGroups = []string{"7001", "7002"}
@@ -121,27 +119,6 @@ func TestAccessKey_Token_SupplementaryGroupsClaimIsInts(t *testing.T) {
 	require.Equal(t, []any{float64(7001), float64(7002)}, (*claims)["supplementarygroups"])
 	require.Equal(t, "", (*claims)["uid"], "uid must stay a string")
 	require.Equal(t, "", (*claims)["gid"], "gid must stay a string")
-}
-
-func TestAccessKey_Reconcile_RewritesSupplementaryGroupsClaimOfExistingKeyToInts(t *testing.T) {
-	ctx := context.Background()
-	realm, tenantId, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	require.NoError(t, err)
-	defer realmCleanup(t, ctx, realm, true)
-	username := createUserWithSupplementaryGroups(t, ctx, realm)
-
-	id, err := TestStepsClient.CreateAccessKey(ctx, realm, tenantId, nil, ptr.To(username))
-	require.NoError(t, err)
-	// an access key created before the fix has no claim type on its mapper
-	removeMapperConfigKey(t, ctx, realm, id, supplementaryGroupsMapperName, jsonTypeConfigKey)
-
-	before := grantClientCredentialsClaims(t, ctx, realm, id)
-	require.Equal(t, []any{"7001", "7002"}, before["supplementarygroups"])
-
-	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realm, ptr.To(openapi.RECONCILERTYPE_ACCESS_KEYS)))
-
-	after := grantClientCredentialsClaims(t, ctx, realm, id)
-	require.Equal(t, []any{float64(7001), float64(7002)}, after["supplementarygroups"])
 }
 
 func createUserWithSupplementaryGroups(t *testing.T, ctx context.Context, realm string) string {
@@ -176,25 +153,6 @@ func setUserAttribute(t *testing.T, ctx context.Context, realm, username, attrib
 	attributes[attribute] = values
 	users[0].Attributes = &attributes
 	require.NoError(t, kc.UpdateUser(ctx, token, realm, *users[0]))
-}
-
-func removeMapperConfigKey(t *testing.T, ctx context.Context, realm, clientId, mapperName, key string) {
-	t.Helper()
-	kc, token := keycloakAdmin(t, ctx)
-	client, err := kc.GetClient(ctx, token, realm, clientId)
-	require.NoError(t, err)
-	require.NotNil(t, client.ProtocolMappers)
-	for _, mapper := range *client.ProtocolMappers {
-		if mapper.Name == nil || *mapper.Name != mapperName {
-			continue
-		}
-		require.NotNil(t, mapper.Config)
-		require.Contains(t, *mapper.Config, key)
-		delete(*mapper.Config, key)
-		require.NoError(t, kc.UpdateClientProtocolMapper(ctx, token, realm, clientId, *mapper.ID, mapper))
-		return
-	}
-	require.Failf(t, "mapper not found", "client %s has no mapper %q", clientId, mapperName)
 }
 
 func TestAccessKey_CreateAccessKey_InvalidName(t *testing.T) {

@@ -374,7 +374,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList(7001, 7002));
+            assertThat(token.getOtherClaims().get("user_app_groups")).isEqualTo(Arrays.asList(7001, 7002));
         }
     }
 
@@ -390,7 +390,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(3020);
+            assertThat(token.getOtherClaims().get("user_app_groups")).isEqualTo(3020);
         }
     }
 
@@ -405,7 +405,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList(7001, 7002));
+            assertThat(token.getOtherClaims().get("user_app_groups")).isEqualTo(Arrays.asList(7001, 7002));
         }
     }
 
@@ -420,7 +420,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat((List<?>) token.getOtherClaims().get("access_key_groups")).isEmpty();
+            assertThat((List<?>) token.getOtherClaims().get("user_app_groups")).isEmpty();
         }
     }
 
@@ -436,7 +436,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo("");
+            assertThat(token.getOtherClaims().get("user_app_groups")).isEqualTo("");
         }
     }
 
@@ -450,7 +450,7 @@ class AccessKeyMapperTest {
 
             mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
 
-            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList("7001", "7002"));
+            assertThat(token.getOtherClaims().get("user_app_groups")).isEqualTo(Arrays.asList("7001", "7002"));
         }
     }
 
