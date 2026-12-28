@@ -5481,8 +5481,10 @@ components:
           nullable: true
           type: string
     ClusterSyncReport:
-      description: allow cluster to report about success/failures of sync updates
+      description: Reports the results of the previous workload sync and requests
+        the next batch.
       example:
+        syncFailedWorkloads: false
         updates:
         - updateCount: 12345
           updateAttemptTime: 2024-06-06T12:09:18.211Z
@@ -5497,6 +5499,11 @@ components:
           items:
             $ref: '#/components/schemas/ClusterSyncReportUpdate'
           type: array
+        syncFailedWorkloads:
+          default: false
+          description: Whether the agent requests a retry of failed workload syncs.
+          type: boolean
+      type: object
     RequestInfo:
       description: value that the agent sent to the afterUpdate query parameter.
       example:
