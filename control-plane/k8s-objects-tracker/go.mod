@@ -35,7 +35,7 @@ require (
 	github.com/onsi/gomega v1.47.6
 	golang.org/x/exp v0.0.0-20261221221335-b60be12c2001
 	gorm.io/gorm v1.31.2
-	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
+	k8s.io/utils v0.0.0-20261228143213-df350c747765
 )
 
 require (
