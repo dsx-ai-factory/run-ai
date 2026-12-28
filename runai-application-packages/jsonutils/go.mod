@@ -3,15 +3,15 @@ module github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils
 go 1.27.5
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.26
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27
 	github.com/onsi/ginkgo v1.16.5
-	github.com/onsi/gomega v1.47.4
+	github.com/onsi/gomega v1.47.6
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
 )
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.8 // indirect
+	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect

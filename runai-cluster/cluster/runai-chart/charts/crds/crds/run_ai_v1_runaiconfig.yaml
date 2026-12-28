@@ -7200,6 +7200,10 @@ spec:
                       image:
                         description: Image is the configuration of the service image
                         properties:
+                          digest:
+                            description: Digest pins the image to an immutable manifest,
+                              for example sha256:<hex>.
+                            type: string
                           name:
                             description: Name is the name of the image
                             type: string

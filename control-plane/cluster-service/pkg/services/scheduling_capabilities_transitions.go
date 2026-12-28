@@ -31,8 +31,7 @@ const maxBlockingOrgUnitsInMessage = 10
 func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUnits(ctx context.Context,
 	before, after models.Nodepool,
 ) ([]string, *api.Error) {
-	// with the flag off a PUT can still change cpuQuota and weights from the tenant settings, unchecked as before
-	if !isEditableNodepoolCapabilitiesOn() || !schedulingCapabilitiesChanged(before, after) {
+	if !schedulingCapabilitiesChanged(before, after) {
 		return nil, nil
 	}
 
@@ -86,6 +85,13 @@ func (s *NodePoolsApiService) validateSchedulingCapabilitiesChangeAndResetOrgUni
 
 	var completedResets []string
 	if before.AllowCpuQuota && !after.AllowCpuQuota {
+		// Combined transitions already checked the same cluster-wide permissions above.
+		if !resetLimits && !resetWeights && !resetWeightsFromQuota {
+			if apiErr := s.validateCallerCanResetOrgUnits(ctx, after, fmt.Sprintf(
+				"Cannot turn off CPU quota on nodepool %s. It resets CPU and memory allocations for all departments and projects.", after.Name)); apiErr != nil {
+				return nil, apiErr
+			}
+		}
 		if apiErr := s.resetOrgUnits(ctx, after, openapi.NODEPOOLRESOURCESRESETACTION_CPU_QUOTAS_TO_DEFAULT); apiErr != nil {
 			return nil, apiErr
 		}

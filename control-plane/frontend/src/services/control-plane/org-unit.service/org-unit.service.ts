@@ -626,7 +626,7 @@ async function createNodeType(name: string, clusterId: string): Promise<NodeType
 
 /**
  * ============================================
- *  Project and Department Node Pool Resources APIs - mainly for org unit forms v2
+ *  Project and Department Node Pool Resources APIs
  * ============================================
  */
 

@@ -11,14 +11,6 @@ import (
 )
 
 func GetTenantsToMigrate(tenantsToMigrate []string, tenantsToNotMigrate []string) []models.Tenant {
-	tenants, err := ListTenants(tenantsToMigrate, tenantsToNotMigrate)
-	if err != nil {
-		logging.Fatalf("Failed to query tenants for migration. err: %v", err)
-	}
-	return tenants
-}
-
-func ListTenants(tenantsToMigrate, tenantsToNotMigrate []string) ([]models.Tenant, error) {
 	tenants := []models.Tenant{}
 	query := globalClient.Model(models.Tenant{})
 	// If both are not set, we will migrate all tenants, so SH does not need any special configuration
@@ -30,6 +22,9 @@ func ListTenants(tenantsToMigrate, tenantsToNotMigrate []string) ([]models.Tenan
 		query = query.Where("id NOT IN ?", tenantsToNotMigrate)
 	}
 
-	err := query.Find(&tenants)
-	return tenants, err
+	if err := query.Find(&tenants); err != nil {
+		logging.Fatalf("Failed to query tenants for migration. err: %v", err)
+	}
+
+	return tenants
 }

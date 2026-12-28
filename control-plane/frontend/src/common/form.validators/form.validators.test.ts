@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { errorMessages } from "../error-message.constant";
 import { describe, expect, it } from "vitest";
 import {
+  validateEntityName,
   isEmpty,
   isEmptyObject,
   isValidDirectoryPath,
@@ -527,4 +529,14 @@ describe("isValidPrivateUrl", () => {
       expect(isValidPrivateUrl("git@github.com:username/")).toBe(false);
     });
   });
+});
+
+describe("validateEntityName", () => {
+  it.each(["", "  "])("requires a name for %j", (name) => {
+    expect(validateEntityName(name)).toBe(errorMessages.NAME_NOT_EMPTY);
+  });
+  it.each(["Bad Name", "name-"])("shows the format hint for %j", (name) => {
+    expect(validateEntityName(name)).toBe(errorMessages.VALID_FORMAT);
+  });
+  it("accepts a valid name", () => expect(validateEntityName("team-1")).toBe(true));
 });
