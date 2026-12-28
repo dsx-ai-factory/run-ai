@@ -239,8 +239,8 @@ RUN set -eu; \
 # Pin each platform manifest because the Ubuntu tag can be republished.
 # Use the JRE selected by the target architecture for Allure.
 # ---------------------------------------------------------------------------
-FROM nvcr.io/nvidia/base/ubuntu@sha256:fdfe3e69644d4c52ccdf2195413d1037e17b0b2bc8ff000806c548cafdc686b6 AS ubuntu-amd64
-FROM nvcr.io/nvidia/base/ubuntu@sha256:f659db60ee772d4187d336881b4e59518eaaa53dda42908809580be1e4022706 AS ubuntu-arm64
+FROM nvcr.io/nvidia/base/ubuntu@sha256:99f38db652db62faba04303c4f680eb11ef92231895e838367560854ad1746c2 AS ubuntu-amd64
+FROM nvcr.io/nvidia/base/ubuntu@sha256:3947b8b73a0870feabb796a1bbad78d94745e8d012edd6386b3fb1a1a911f827 AS ubuntu-arm64
 FROM ubuntu-${TARGETARCH}
 ARG TARGETARCH
 RUN --mount=type=cache,id=kit-apt-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
