@@ -9,6 +9,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
@@ -57,6 +58,7 @@ func TestGetTenants_FilterByName(t *testing.T) {
 	require.Len(t, tenants, 1)
 	require.Equal(t, created.Tenant.Id, tenants[0].Id)
 	require.Equal(t, created.Tenant.Name, tenants[0].Name)
+	require.NotEmpty(t, tenants[0].ContractType)
 }
 
 func TestGetTenants_FilterByAlias(t *testing.T) {
@@ -153,29 +155,32 @@ func TestDeleteTenantById_InvalidId(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		id   string
+		name    string
+		id      string
+		wantMsg string
 	}{
-		{name: "out of range", id: "9999999999999"},
+		{name: "out of range", id: "9999999999999", wantMsg: "value out of range"},
+		{name: "not a number", id: "abc", wantMsg: "invalid syntax"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
+			query := url.Values{"isHardDelete": []string{"true"}}
 			req, err := http.NewRequestWithContext(newTestContext(), http.MethodDelete,
-				hostUrl+"/api/v1/tenants/"+tc.id+"?isHardDelete=true", nil)
+				hostUrl+"/api/v1/tenants/"+url.PathEscape(tc.id)+"?"+query.Encode(), nil)
 			require.NoError(t, err)
 			runaihttp.SetHeaders(newTestContext(), req)
 
 			resp, err := http.DefaultClient.Do(req)
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			t.Cleanup(func() { _ = resp.Body.Close() })
 			body, err := io.ReadAll(resp.Body)
 			require.NoError(t, err)
 
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-			require.Contains(t, string(body), "value out of range")
+			require.Contains(t, string(body), tc.wantMsg)
 		})
 	}
 }
