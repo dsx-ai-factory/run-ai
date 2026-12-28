@@ -65,6 +65,12 @@ export class RunaiCliV2 {
         this.cliPath = process.env.RUNAI_CLI_V2_PATH || (os.homedir() + runaiDefaultPath);
     }
 
+    withConfigPath(configPath: string): RunaiCliV2 {
+        const cli = new RunaiCliV2(undefined, configPath);
+        cli.cliPath = this.cliPath;
+        return cli;
+    }
+
     runKubectlCommand(command: string): child_process.SpawnSyncReturns<string> {
         const kubectlCommand = `kubectl ${command}`;
         return this.bashCli.execWithOutput(kubectlCommand);

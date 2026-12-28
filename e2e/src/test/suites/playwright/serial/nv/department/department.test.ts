@@ -14,7 +14,7 @@ import {
     ScopeType
 } from '../../../../../../modules/api/apis/authorizationApi/generated/model/models';
 import { Project } from '../../../../../../modules/api/apis/orgUnitApi';
-import { RunaiCliV2 } from '../../../../../../modules/cli';
+import { runaiCliV2 } from '../../../../../../modules/cli';
 import { ConfigFlags } from '../../../../../../modules/cli/tools/RunaiCliV2.constants';
 import {
     authorizationUtils,
@@ -112,7 +112,7 @@ test.describe(
                     await test.step('List the new Projects as the same Department administrator through the CLI', async () => {
                         const configPath = await mkdtemp(join(tmpdir(), 'department-cli-'));
                         try {
-                            const cli = new RunaiCliV2(undefined, configPath);
+                            const cli = runaiCliV2.withConfigPath(configPath);
                             cli.configSet(ConfigFlags.setAutoUpdate, 'disabled');
                             cli.configSet(ConfigFlags.setInteractive, 'disabled');
                             cli.configSet(ConfigFlags.setControlPlane, config.tenantUrl);
