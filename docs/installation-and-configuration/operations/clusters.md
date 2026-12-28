@@ -78,7 +78,7 @@ Use the cluster wizard to register a new NVIDIA Run:ai cluster and get the comma
 
 **Note**
 
-* With **Guided**, the cluster location is always **Same as control plane**.
+* The wizard's **Guided** option supports only installing the cluster on the same Kubernetes cluster as the control plane. To install the cluster on a different Kubernetes cluster, select **Manual Helm**, or follow the [Guided Installation](../installation/guided-installation/README.md) guide to write the installer configuration yourself.
 * After you click **CONTINUE**, the cluster is created and you can no longer go back to the setup step.
 
 </Note>
@@ -99,7 +99,7 @@ The instructions depend on the installation type you selected.
 
 <Tab title="Guided">
 
-1. Download the installer by running the command shown in the wizard. The wizard detects the operating system and CPU architecture of your browser and shows the matching command. For example, on Linux with an x86-64 (Intel or AMD) CPU:
+1. Download the installer by running the command shown in the wizard. The wizard detects the operating system and CPU architecture of your browser and shows the matching command. If you run the installer on a different machine, replace the file name at the end of the URL with the one for that machine: `runai-installer-linux-amd64`, `runai-installer-linux-arm64`, `runai-installer-darwin-amd64` (macOS, Intel) or `runai-installer-darwin-arm64` (macOS, Apple Silicon). For example, on Linux with an x86-64 (Intel or AMD) CPU:
 
    ```sh
    # Linux, x86-64 (Intel or AMD)
@@ -146,6 +146,13 @@ The instructions depend on the installation type you selected.
 
    * The ingress class in the command is the ingress class used by the control plane.
    * When FIPS mode is enabled, the command also includes a `customHelmValues` section under `cluster`, with `global.fipsMode` set to the FIPS mode.
+   * If the control plane uses a certificate signed by a local certificate authority, add the CA certificate chain to `cluster.yaml` before you run the installer. The installer creates the CA secret and enables the custom CA. For more information, see the [Guided Installation configuration reference](../installation/guided-installation/configuration-reference.md).
+
+     ```yaml
+     cluster:
+       tls:
+         caChainPath: /path/to/ca-chain.pem
+     ```
 
    </Note>
 3. Click **DONE**.
