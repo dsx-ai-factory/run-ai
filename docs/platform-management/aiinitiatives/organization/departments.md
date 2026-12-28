@@ -130,7 +130,7 @@ To create a new Department:
     * Click **CREATE DEPARTMENT & CLOSE** to create the department without assigning resources.
     * Click **CREATE DEPARTMENT & CONTINUE** to assign resources and scheduling behavior.
 
-    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. The department's quota is set to 0, which means workloads can run only when spare GPUs are available in the node pool. The following default settings are applied:</p><ul><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>Over quota weight is always applied when distributing over-quota GPUs among departments in the same rank. By default, the department’s weight is derived proportionally from its assigned GPU quota. Since the quota is set to 0, the effective weight is 0. If the node pool uses <strong>Custom</strong> weights, the department is assigned a default weight of 2.</li></ul></li></ul></Note>
+    <Note><p><strong>Note</strong></p><ul><li>The department is created and appears in the <strong>Departments</strong> grid.</li><li><p>When you select <strong>CREATE DEPARTMENT &#x26; CLOSE</strong>, the department is created without assigned resources. The department's quota is set to 0, which means workloads can run only when spare GPUs are available in the node pool. The following default settings are applied:</p><ul><li>The department is created with a <strong>Medium Low</strong> rank.</li><li>With <strong>Automatic</strong> weights, a GPU quota of 0 gives the department a minimum weight of 0.01. With <strong>Custom</strong> weights, the new department starts with a default weight of 2.</li></ul></li></ul></Note>
 
 ### Assigning GPU Quota
 
@@ -181,7 +181,7 @@ Define how workloads can consume GPUs beyond the department's assigned quota whe
        * Click **MOVE \<n> DEPARTMENTS** to confirm the change
 
        To learn more about department ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md).
-4. Assign **weights** to determine the departments' share of resources. A department’s weight determines how available over-quota GPUs are distributed between departments that have the same rank within the same node pool. With **Automatic** weights on the node pool, the department’s weight is proportional to its assigned GPU quota, displayed for reference, and cannot be edited. With **Custom** weights, all departments within the same rank are assigned a **default weight of 2**, and the value can be adjusted per department:
+4. Assign **weights** to control how departments of the same rank share spare GPUs. With **Automatic** weights, the GPU quota determines the weight, which is read-only. With **Custom** weights, you can edit the weight for each department. The form defaults to 2 for a new department. When you switch a quota-enabled node pool from **Automatic** to **Custom**, existing departments start with weights based on their GPU quotas. For example, a quota of 4 GPUs gives a weight of 4, and a quota of 0 gives a weight of 0.01.
    * Filter the list of departments:
      * Click **Add filter**
      * Select **Rank** to filter by rank level, or **Department** to filter by department name
