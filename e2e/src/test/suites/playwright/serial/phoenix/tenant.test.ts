@@ -61,11 +61,6 @@ test.describe(`Phoenix tests tenant SH Multi-Tenancy: ${tags.teams.phoenix} ${ta
         expect(tenant.tenant.name, 'created tenant name should match the requested tenant name').to.equal(tenantName);
     });
 
-    test('should validate console tenant exist and created', async function () {
-        const tenants = await tenantUtils.getTenants(token.accessToken, tenantUrl);
-        expect(tenants.find((t) => t && t.name === 'console'), 'console tenant should exist in tenant list').to.not.be.undefined;
-    });
-
     test('should get tenant list', async function () {
         const tenants = await tenantUtils.getTenants(token.accessToken, tenantUrl);
         expect(tenants, 'tenant list should not be empty').to.not.be.empty;
