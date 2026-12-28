@@ -123,6 +123,8 @@ test.describe(`General Settings Toggles UI, tags: ${tags.tool.ui} ${tags.teams.p
             await expectUI(generalSettings.page.locator(toggle)).toBeVisible();
         }
 
+        // CPU quota and over-quota weights are now configured per node pool.
+        // The tenant settings remain available through the API for backward compatibility.
         for (const toggle of [generalSettings.cpuQuotaToggle, generalSettings.overQuotaWeightToggle]) {
             await expectUI(generalSettings.page.locator(toggle)).toHaveCount(0);
         }
