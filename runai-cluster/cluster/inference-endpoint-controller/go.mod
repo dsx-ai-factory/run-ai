@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/inference-endpoint
 go 1.27.5
 
 require (
-	github.com/onsi/ginkgo/v2 v2.40.5
+	github.com/onsi/ginkgo/v2 v2.41.0
 	github.com/onsi/gomega v1.47.6
 	k8s.io/api v0.37.0
 	k8s.io/apimachinery v0.37.0
