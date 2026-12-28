@@ -29,6 +29,7 @@ type ProjectQueue struct {
 	TrainingJobMaxIdleDurationSecs               int64
 	InteractiveJobTimeLimitSecs                  int64
 	TrainingJobTimeLimitSecs                     int64
+	InferenceJobTimeLimitSecs                    int64
 
 	K8sClient         client.Client // this is nil when trying to execute a workload task
 	PromQuerier       prometheus.Querier
@@ -82,6 +83,7 @@ func (qm QueuesManager) Update(project *kaiorg.Project) {
 	currentProject.TrainingJobMaxIdleDurationSecs = util.TrainingJobMaxIdleDurationSecs(project)
 	currentProject.InteractiveJobTimeLimitSecs = util.InteractiveJobTimeLimitSecs(project)
 	currentProject.TrainingJobTimeLimitSecs = util.TrainingJobTimeLimitSecs(project)
+	currentProject.InferenceJobTimeLimitSecs = util.InferenceJobTimeLimitSecs(project)
 }
 
 // Add registers a queue for a kai.resources project, taking its limits from annotations.
@@ -102,6 +104,7 @@ func (qm QueuesManager) Add(ctx context.Context, workloadCache *util.WorkloadCac
 		TrainingJobMaxIdleDurationSecs:               util.TrainingJobMaxIdleDurationSecs(project),
 		InteractiveJobTimeLimitSecs:                  util.InteractiveJobTimeLimitSecs(project),
 		TrainingJobTimeLimitSecs:                     util.TrainingJobTimeLimitSecs(project),
+		InferenceJobTimeLimitSecs:                    util.InferenceJobTimeLimitSecs(project),
 		K8sClient:                                    k8sClient,
 		PromQuerier:                                  promQuerier,
 		Recorder:                                     recorder,
