@@ -4,7 +4,7 @@
  */
 
 import { expect } from 'chai';
-import { test } from '@playwright/test';
+import { expect as expectUI, test } from '@playwright/test';
 import { apiUtils, config, logger, tags } from '../../../../../../../modules/helpers';
 import { AuthPage } from '../../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
@@ -116,16 +116,15 @@ test.describe(`General Settings Toggles UI, tags: ${tags.tool.ui} ${tags.teams.p
         await generalSettings.openGeneralSettingsPage();
         await generalSettings.page.locator(generalSettings.resourcesSection).click({ timeout: 10000 });
 
-        const resourceToggles = [
+        for (const toggle of [
             generalSettings.limtQuotaOverSubscriptionToggle,
-            generalSettings.cpuQuotaToggle,
-            generalSettings.overQuotaWeightToggle,
             generalSettings.gpuResourceOptimizationToggle
-        ];
+        ]) {
+            await expectUI(generalSettings.page.locator(toggle)).toBeVisible();
+        }
 
-        for (const toggle of resourceToggles) {
-            const isVisible = await generalSettings.page.locator(toggle).isVisible();
-            expect(isVisible, `Toggle ${toggle} should be visible`).to.be.true;
+        for (const toggle of [generalSettings.cpuQuotaToggle, generalSettings.overQuotaWeightToggle]) {
+            await expectUI(generalSettings.page.locator(toggle)).toHaveCount(0);
         }
     });
 
