@@ -2,6 +2,8 @@
 
 GPU fractions remain supported in v3.0, now powered by NVIDIA CUDA instead of the previous proprietary engine. This makes the capability part of the standard NVIDIA stack, with broader compatibility and long-term maintenance by NVIDIA.
 
+This migration applies when you upgrade from 2.2x to 3.1 and above. If you are upgrading from 3.0 to 3.1 or later, you do not need to follow it.
+
 The upgrade affects every cluster running fractional GPU workloads. The submission method determines whether the workload's request needs to be rewritten before it is resubmitted:
 
 | Workload type | Anything else required |
@@ -158,7 +160,7 @@ Supported workload types were deleted, not suspended, in Step 1, so there is no 
 
 * Confirm all GPU nodes report CUDA driver r615 or later. A single node on an older driver accepts workloads not using GPU fractions but rejects workloads using GPU fractions, producing scheduling failures that are easy to misdiagnose. Verify this explicitly rather than assuming it from the GPU Operator version, since GPU Operator 26.7.1 does not default to r615.
 * Confirm the GPU Operator is at 26.7.1 or later, that `cdi.nriPluginEnabled` is set to `false`, and that its pods are `Running` across the cluster (`kubectl get pods -n gpu-operator`).
-* Confirm the platform reports v3.0.
+* Confirm the platform reports v3.1 or later.
 * Submit a small test workload requesting a fraction and confirm it reaches `Running` rather than remaining `Pending`.
 * For a migrated dynamic fraction workload, confirm the limit annotation is present on the pod and that the container is held to its ceiling - a missed limit annotation runs normally but without a burst ceiling, so verify explicitly rather than inferring from a successful start.
 * Resubmit and confirm production workloads using GPU fractions, including any using SM-sharing.

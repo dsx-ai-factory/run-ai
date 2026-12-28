@@ -2,6 +2,8 @@
 
 The controllers and CRDs behind native workload types (workspace, training, distributed training, standard inference, distributed inference) are removed in v3.0 and replaced by a single, unified controller and CRD. Running and pending native workloads that were submitted through a legacy workload type before upgrading are affected by the upgrade and lose some capabilities until resubmitted.
 
+This migration applies when you upgrade from 2.2x to 3.1 and above. If you are upgrading from 3.0 to 3.1 or later, you do not need to follow it.
+
 Resubmit each affected workload to restore full functionality. Workloads can be resubmitted independently, so you can resubmit them in stages after upgrading. Resubmit an affected workload either [manually](#submit-workload-via-ui-api-cli) through the NVIDIA Run:ai UI, API, or CLI, or, to reuse each workload's existing configuration instead of re-entering it by hand, [using the migration script](#submit-workload-via-migration-script) against the control plane API.
 
 ## Affected Capabilities

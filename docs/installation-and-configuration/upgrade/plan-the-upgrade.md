@@ -27,16 +27,17 @@ Before upgrading NVIDIA Run:ai, verify that your Kubernetes or OpenShift distrib
 
 | NVIDIA Run:ai version | Supported Kubernetes versions | Supported OpenShift versions |
 | --------------------- | ----------------------------- | ---------------------------- |
-| 3.0 (latest)          | 1.35 to 1.37                  | 4.20 to 4.22                 |
+| 3.1 (latest)          | 1.35 to 1.38                  | 4.20 to 5.0                  |
+| 3.0                   | 1.35 to 1.37                  | 4.20 to 4.22                 |
 | 2.26                  | 1.34 to 1.36                  | 4.18 to 4.22                 |
 | 2.25                  | 1.33 to 1.35                  | 4.18 to 4.22                 |
 | 2.24                  | 1.33 to 1.35                  | 4.17 to 4.22                 |
 
 For information on supported versions of managed Kubernetes, consult the release notes provided by your Kubernetes service provider. For an up-to-date end-of-life statement see [Kubernetes Release History](https://kubernetes.io/releases/) or [OpenShift Container Platform Life Cycle Policy](https://access.redhat.com/support/policy/updates/openshift).
 
-## Changes to Plan for in v3.0
+## Changes to Plan For
 
-The following v3.0 changes can affect your upgrade. Review each one and determine whether it applies to your environment.
+The following changes were introduced in 3.0 and apply when you upgrade from 2.2x to 3.1 and above. If you are upgrading from 3.0 to 3.1 or later, they do not apply. Review each one and determine whether it applies to your environment.
 
 ### NVIDIA CUDA-Based GPU Fractions
 

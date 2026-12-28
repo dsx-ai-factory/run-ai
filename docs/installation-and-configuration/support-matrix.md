@@ -1,6 +1,6 @@
 # Support Matrix
 
-The support matrix outlines the verified compatibility standards for NVIDIA Run:ai v3.0, and applies whether you install using the [Guided Installation](installation/guided-installation/README.md) or [Manual Helm](installation/install-using-helm/preparations.md) path. To ensure a stable and performant deployment, all infrastructure components, including Kubernetes/OpenShift distributions, NVIDIA Operators, and specialized frameworks, must align with the versions specified below. Use this matrix as a validation checklist prior to performing new installations or upgrades. Once you've confirmed your versions, continue to [System Requirements](system-requirements/README.md) to prepare your cluster infrastructure.
+The support matrix outlines the verified compatibility standards for NVIDIA Run:ai v3.1, and applies whether you install using the [Guided Installation](installation/guided-installation/README.md) or [Manual Helm](installation/install-using-helm/preparations.md) path. To ensure a stable and performant deployment, all infrastructure components, including Kubernetes/OpenShift distributions, NVIDIA Operators, and specialized frameworks, must align with the versions specified below. Use this matrix as a validation checklist prior to performing new installations or upgrades. Once you've confirmed your versions, continue to [System Requirements](system-requirements/README.md) to prepare your cluster infrastructure.
 
 ## Operator and Framework Versions <a href="#operator-and-framework-versions" id="operator-and-framework-versions"></a>
 
@@ -16,12 +16,12 @@ The component versions listed in these tables were tested and validated with the
 
 | Component                            | Supported Versions   |
 | ------------------------------------- | -------------------- |
-| NVIDIA GPU Operator<sup>1</sup>       | 25.10 - 26.7.1        |
+| NVIDIA GPU Operator<sup>1</sup>       | 26.3 - 26.7.3        |
 | NVIDIA DRA driver<sup>2</sup>         | 25.8 - 25.12          |
-| NVIDIA Network Operator               | 25.10 - 26.7         |
+| NVIDIA Network Operator               | 26.7 - 26.10         |
 | Prometheus / Kube‑Prometheus Stack    | 3.13.1 / 88.6.5 and above |
 
-<sup>1</sup> GPU Operator 26.7.1 is required to use GPU fractions, alongside CUDA driver r615 or later. GPU Operator 26.7.1 does not default to CUDA driver r615, so the driver version must be set explicitly. See [GPU Memory Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#prerequisites).
+<sup>1</sup> GPU Operator 26.7.1 or later is required to use GPU fractions, alongside CUDA driver r615 or later. GPU Operator 26.7.1 does not default to CUDA driver r615, so the driver version must be set explicitly. See [GPU Memory Fractions](../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#prerequisites).
 
 <sup>2</sup> Applies to a separately installed DRA driver, used when the GPU Operator runs in `ClusterPolicy` mode (the default). With GPU Operator 26.7 in `GPUCluster` mode, the GPU Operator deploys the DRA driver itself. See [NVIDIA Dynamic Resource Allocation (DRA) Driver](installation/guided-installation/prerequisites-and-features.md#nvidia-dynamic-resource-allocation-dra-driver).
 
@@ -59,9 +59,9 @@ Each NVIDIA Run:ai release is tested and validated against a single minor versio
 
 ## Supported NVIDIA GPUs
 
-NVIDIA Run:ai v3.0 is compatible with all Data Center GPUs supported by the NVIDIA GPU Operator. Hardware compatibility is determined by the specific version of the GPU Operator deployed within your cluster.
+NVIDIA Run:ai v3.1 is compatible with all Data Center GPUs supported by the NVIDIA GPU Operator. Hardware compatibility is determined by the specific version of the GPU Operator deployed within your cluster.
 
-* Supported operator range - NVIDIA Run:ai v3.0 supports GPU Operator versions 25.10 through 26.7.1.
+* Supported operator range - NVIDIA Run:ai v3.1 supports GPU Operator versions 26.3 through 26.7.3.
 * Hardware verification - To confirm if a specific GPU model is supported, please cross-reference your Operator version with the [Supported NVIDIA Data Center GPUs and Systems](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/platform-support.html#supported-nvidia-data-center-gpus-and-systems) documentation.
 
 <Note>
@@ -76,7 +76,7 @@ NVIDIA Run:ai v3.0 is compatible with all Data Center GPUs supported by the NVID
 
 ## NVIDIA Run:ai Compatible Distributions
 
-NVIDIA Run:ai v3.0 supports a wide range of Kubernetes distributions across on-premises, hybrid, and public cloud environments. Use the table below to verify version requirements for your specific platform.
+NVIDIA Run:ai v3.1 supports a wide range of Kubernetes distributions across on-premises, hybrid, and public cloud environments. Use the table below to verify version requirements for your specific platform.
 
 <Note>
 
@@ -88,13 +88,15 @@ For a per-version Kubernetes and OpenShift compatibility matrix, see [Kubernetes
 
 | Orchestration Platform                 | Versions                         | Engine     | x86       | ARM       |
 | -------------------------------------- | -------------------------------- | ---------- | --------- | --------- |
-| Upstream Kubernetes                    | 1.35 - 1.37                      | Containerd | Supported | Supported |
-| Red Hat OpenShift                      | 4.20 - 4.22                      | CRI-O      | Supported | Supported |
+| Upstream Kubernetes                    | 1.35 - 1.38                      | Containerd | Supported | Supported |
+| Red Hat OpenShift<sup>4</sup>          | 4.20 - 5.0                       | CRI-O      | Supported | Supported |
 | Amazon Elastic Kubernetes Service (EKS) | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Google Kubernetes Engine (GKE)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Azure Kubernetes Service (AKS)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Oracle Kubernetes Engine (OKE)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Rancher Kubernetes Engine 2 (RKE2)     | Based on the upstream Kubernetes | Containerd | Supported | Supported |
+
+<sup>4</sup> The NVIDIA Network Operator is not available on OpenShift 5.0.
 
 ## Partner-Compatible Distributions
 
