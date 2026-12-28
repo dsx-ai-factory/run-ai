@@ -11,3 +11,17 @@ const (
 	flagFile       = "file"
 	flagFileUsage  = "Path to the workload manifest YAML file (required)"
 )
+
+const (
+	listShortMsg = "List workflows"
+	listExample  = `runai workflow list -p my-project
+runai workflow list -A --status Completed --json
+runai workflow list --max-items 10
+runai workflow list --columns name,submittedby,createdat,duration,priority`
+	listAllFlagUsage          = "Show workflows across accessible projects in the configured cluster. Mutually exclusive with --project."
+	listNextTokenFlag         = "next-token"
+	listStatusFlag            = "status"
+	listStatusFlagUsage       = "Filter by workflow status"
+	failedToListWorkflows     = "failed to list workflows"
+	defaultWorkflowColumnsSet = "Default workflow columns set to: %s\n"
+)
