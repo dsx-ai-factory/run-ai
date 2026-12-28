@@ -3,7 +3,7 @@ module github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager
 go 1.27.5
 
 require (
-	github.com/aws/smithy-go v1.32.1
+	github.com/aws/smithy-go v1.33.0
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.21
 	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.1.1
 	github.com/dsx-ai-factory/run-ai/control-plane/bff-service/pkg/client v1.0.17
@@ -28,7 +28,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/lib/pq v1.12.3
 	github.com/nats-io/nats.go v1.56.0
-	github.com/onsi/ginkgo/v2 v2.40.5
+	github.com/onsi/ginkgo/v2 v2.41.0
 	github.com/onsi/gomega v1.47.6
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sync v0.25.0
