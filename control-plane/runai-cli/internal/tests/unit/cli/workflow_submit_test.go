@@ -24,6 +24,8 @@ import (
 )
 
 func TestWorkflowSubmit(t *testing.T) {
+	const returnedWorkflowName = "workflow-from-response"
+
 	originalArgs := os.Args
 	t.Cleanup(func() { os.Args = originalArgs })
 
@@ -135,7 +137,7 @@ func TestWorkflowSubmit(t *testing.T) {
 						return
 					}
 					w.WriteHeader(http.StatusAccepted)
-					fmt.Fprint(w, `{"name":"train-v1","workloadId":"workflow-id"}`)
+					fmt.Fprintf(w, `{"name":%q,"workloadId":"workflow-id"}`, returnedWorkflowName)
 				case "GET /api/v1/cli-exposer/version":
 					http.NotFound(w, r)
 				default:
@@ -155,7 +157,9 @@ func TestWorkflowSubmit(t *testing.T) {
 				}
 			} else {
 				g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
-				g.Expect(output).To(gomega.ContainSubstring(fmt.Sprintf("Submitted workflow %q in project %q.\nID: workflow-id", "train-v1", tc.projectName)))
+				wantOutput := fmt.Sprintf("Creating workflow %[1]s...\nTo track the workflow's status, run 'runai workflow describe %[1]s -p %[2]s'\n", returnedWorkflowName, tc.projectName)
+				g.Expect(output).To(gomega.ContainSubstring(wantOutput))
+				g.Expect(output).NotTo(gomega.ContainSubstring("ID: workflow-id"))
 			}
 
 			if tc.projectID == "" {
