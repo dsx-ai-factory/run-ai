@@ -215,7 +215,7 @@ While you set the following, you can turn on **Simulate workload demand** to pre
    * Click **MOVE \<n> DEPARTMENTS** to confirm the change
 
    To learn more about ranks, see [The NVIDIA Run:ai Scheduler: concepts and principles](../../runai-scheduler/scheduling/concepts-and-principles.md#project-and-department-rank).
-3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. With automatic weights, a department with 0 guaranteed GPUs gets the minimum weight and receives resources only when higher ranks or other departments in its rank leave capacity unused. The weight is shown as a percentage of the total weight in the rank. By default, the weight is set automatically from the quota. To set it yourself:
+3. Set the **Weight within rank** of each department. The weight determines each department's proportional share of the over-quota resources within its rank. Unused capacity flows down to the next rank, where it is distributed by weight. With automatic weights, a department with 0 guaranteed GPUs gets the minimum weight. The weight is shown as a percentage of the total weight in the rank. By default, the weight is set automatically from the quota. To set it yourself:
    * Click **ADVANCED SETTINGS** and select **Custom** for [Weight within rank](#advanced-settings)
    * Click the **Weight within rank** value of the department
    * Enter the new value
@@ -366,13 +366,13 @@ Switching the mode removes guaranteed GPU quota from every department and projec
 
 Before you start:
 
-* Record the current GPU quotas, GPU limits, ranks, and weights of the node pool. The reset removes the quotas and ranks. GPU limits and custom weights are kept.
+* Record the current GPU quotas, GPU limits, ranks, and weights of the node pool. Also record the CPU and memory quotas of its departments and projects, because turning off CPU quota resets them. The reset removes the GPU quotas and ranks. GPU limits and custom weights are kept.
 * You need permission to edit node pools, and permission to update departments and projects at the cluster scope or wider.
 
 To switch the node pool:
 
-1. If the node pool uses automatic weights, turn on adjustable weights first. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"adjustableWeights": true}}`. This lets the Scheduler set the weights from the existing quotas before the next step clears them.
-2. Reset the GPU quota of every project in the node pool, then of every department, including the default department. Send the request to the projects reset endpoint, then to the departments reset endpoint, with `"action": "QUOTAS_TO_DEFAULT"`, the `clusterId`, and the node pool ID in `nodePoolIds`. Each request accepts up to five node pool IDs.
+1. If the node pool uses automatic weights, turn on adjustable weights first. Send [`PATCH /api/v1/node-pools/{nodepoolId}`](api:main-api:PATCH/api/v1/node-pools/{nodepoolId}) with `{"schedulingCapabilities": {"adjustableWeights": true}}`. This lets the Scheduler set the weights from the existing quotas before the next step clears them.
+2. Reset the GPU quota of every project in the node pool, then of every department, including the default department. Send `POST /api/v1/org-unit/projects/resources/reset`, then `POST /api/v1/org-unit/departments/resources/reset`, each with `"action": "QUOTAS_TO_DEFAULT"`, the `clusterId`, and the node pool ID in `nodePoolIds`. Each request accepts up to five node pool IDs.
 3. For **Proportional** only, reset the ranks in the same way, with `"action": "RANKS_TO_DEFAULT"`.
 4. Turn off CPU quota on the node pool. Send `PATCH /api/v1/node-pools/{nodepoolId}` with `{"schedulingCapabilities": {"cpuQuota": false}}`. The Scheduler resets the CPU and memory quotas of departments and projects.
 5. Switch the mode. Send `PATCH /api/v1/node-pools/{nodepoolId}` with the `schedulingCapabilities` of the new mode:
@@ -386,7 +386,7 @@ To switch the node pool:
 
 If a request is refused, it returns HTTP 400 with the departments and projects that still hold quota or ranks, and the reset action you need. Run that reset, then send the request again.
 
-The reset cannot be undone. To go back to **Guaranteed quota**, send the same `PATCH` request with `quota` set to `true`, then set the quotas and ranks again from the values you recorded.
+The reset cannot be undone. To go back to **Guaranteed quota**, send the same `PATCH` request with `quota` set to `true` and `ranks` set to `true`, then set the quotas and ranks again from the values you recorded.
 
 ## Deleting a Node Pool
 
