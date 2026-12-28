@@ -32,6 +32,7 @@ import (
 	auth_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
+	"github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/structs"
 	internalCache "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/cache"
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam"
@@ -259,7 +260,16 @@ func (s *ServiceAccountsApiService) GetInstallerServiceAccount(ctx context.Conte
 }
 
 func (s *ServiceAccountsApiService) MintInstallerBootstrapToken(ctx context.Context, clusterId string, tenantId string) (api.ImplResponse, error) {
-	realmKey, err := s.getRealmKey(ctx, tenantId)
+	var err error
+	if tenantId != "" {
+		// The route has no AuthorizeMiddleware, so nothing has put the caller's permitted
+		// scopes in ctx, and the cross-tenant gate in getRealmKey needs them.
+		ctx, err = s.withClusterCreateScopes(ctx, clusterId)
+	}
+	var realmKey string
+	if err == nil {
+		realmKey, err = s.getRealmKey(ctx, tenantId)
+	}
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "unauthorized") {
 			return api.Response(http.StatusUnauthorized, err.Error()), utils.Error{Code: http.StatusUnauthorized, Message: "unauthorized to mint installer bootstrap token"}
@@ -474,6 +484,32 @@ func (s *ServiceAccountsApiService) getRealmKey(ctx context.Context, tenantId st
 		return realm.Realm, nil
 	}
 	return "", err
+}
+
+// withClusterCreateScopes does by hand what AuthorizeMiddleware does for an
+// x-authorize cluster/create route: it asks the authorization service to evaluate
+// cluster:create on the cluster and returns a ctx carrying the permitted scopes,
+// which authorization_utils.HasSystemPermissions reads. The mint route is not
+// annotated x-authorize, so this keeps the route (and the generated client) unchanged.
+func (s *ServiceAccountsApiService) withClusterCreateScopes(ctx context.Context, clusterId string) (context.Context, error) {
+	params := authorization_api.NewBackendEvaluationRequest()
+	params.SetResourceType(authorization_api.RESOURCETYPE_CLUSTER)
+	params.SetResourceId(clusterId)
+	params.SetRequestAction(authorization_api.ACTION_CREATE)
+
+	request := s.authzClient.EvaluatePermission(ctx).BackendEvaluationRequest(*params)
+	permittedScopes, resp, err := s.authzClient.EvaluatePermissionExecute(request)
+	if resp != nil && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized) {
+		return ctx, errors.New("unauthorized attempt to mint an installer bootstrap token without cluster create permission")
+	}
+	if err != nil {
+		return ctx, fmt.Errorf("evaluate cluster:create permission for cluster %s: %w", clusterId, err)
+	}
+	if permittedScopes == nil {
+		// No scopes returned (e.g. 204): leave ctx as is so HasSystemPermissions stays false.
+		return ctx, nil
+	}
+	return context.WithValue(ctx, structs.PermittedScopesKey, permittedScopes), nil
 }
 
 func (s *ServiceAccountsApiService) deleteServiceAccountsFromCache(ctx context.Context, realm string) {
