@@ -7,9 +7,9 @@ package main
 
 import (
 	"context"
-	"log"
 
 	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/config"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/server"
@@ -28,7 +28,7 @@ func initLogging(useDebugLogLevel bool) {
 
 func main() {
 	if err := rcpconfig.Register[*config.AdmissionControllerConfig](); err != nil {
-		log.Fatalf("Failed to register configuration: %v", err)
+		log.Fatal().Msgf("Failed to register configuration: %v", err)
 	}
 	initLogging(config.Config().UseDebugLogLevel)
 
@@ -40,6 +40,6 @@ func main() {
 	server := server.NewServer()
 	err := server.Start(ctx)
 	if err != nil {
-		log.Printf("Failed to start: %v", err)
+		log.Error().Msgf("Failed to start: %v", err)
 	}
 }
