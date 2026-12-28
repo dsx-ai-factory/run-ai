@@ -31,6 +31,7 @@ import {
     bashFlags,
     ArrayFlags,
     listFlags,
+    LoginFlags,
     loginWithUser,
     LogsFlags,
     portForwardFlags,
@@ -459,11 +460,16 @@ export class RunaiCliV2 {
         password: string,
         throwOnErr = true
     ): child_process.SpawnSyncReturns<string> {
-        const cmdOutput = this.bashCli.execWithOutput(
-            [this.cliPath, 'login', 'user', '--user', username, '--password', password],
-            throwOnErr,
-            'runai login user'
-        );
+        const loginArgs: [string, ...string[]] = [
+            this.cliPath,
+            'login',
+            'user',
+            LoginFlags.user,
+            username,
+            LoginFlags.password,
+            password
+        ];
+        const cmdOutput = this.bashCli.execWithOutput(loginArgs, throwOnErr, 'runai login user');
         logger.debug(`successfully logged in to runai CLI, with username ${username}`);
         return cmdOutput;
     }

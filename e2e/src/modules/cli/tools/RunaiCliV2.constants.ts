@@ -93,6 +93,11 @@ export enum ConfigFlags {
     setInteractive = '--interactive'
 }
 
+export enum LoginFlags {
+    user = '--user',
+    password = '--password'
+}
+
 export enum LogsFlags {
     follow = '-f ',
     project = '--project '
