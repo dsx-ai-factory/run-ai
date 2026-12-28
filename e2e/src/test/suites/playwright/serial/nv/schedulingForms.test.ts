@@ -1681,7 +1681,7 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
         });
 
         for (const { capacity, label, state } of [
-            { capacity: undefined, label: 'Empty', state: 'missing GPU metrics' },
+            { capacity: undefined, label: 'Unknown', state: 'missing GPU metrics' },
             { capacity: 0, label: '0 GPUs', state: 'measured zero GPUs' }
         ]) {
             test(`Disable GPU simulation with ${state} (T6736348)`, async () => {
