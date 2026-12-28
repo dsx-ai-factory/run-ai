@@ -6,10 +6,11 @@
 package workflow
 
 const (
-	submitShortMsg = "Submit a workflow from a YAML file"
-	submitExample  = "runai workflow submit train-v1 -f ./workflow.yaml -p my-project"
-	flagFile       = "file"
-	flagFileUsage  = "Path to the workload manifest YAML file (required)"
+	submitShortMsg    = "Submit a workflow from a YAML file"
+	submitExample     = "runai workflow submit train-v1 -f ./workflow.yaml -p my-project"
+	followingWorkflow = "To track the workflow's status, run 'runai workflow describe %s -p %s'"
+	flagFile          = "file"
+	flagFileUsage     = "Path to the workload manifest YAML file (required)"
 )
 
 const (
