@@ -100,30 +100,6 @@ func (a *AuthorizationClient) AuthorizeMiddleware(next http.Handler, resourceTyp
 	}
 }
 
-func (a *AuthorizationClient) WithPermittedScopes(ctx context.Context, resourceType authorization_api.ResourceType, resourceId string, action authorization_api.Action) (context.Context, error) {
-	params := authorization_api.NewBackendEvaluationRequest()
-	params.SetResourceType(resourceType)
-	params.SetRequestAction(action)
-	if resourceId != "" {
-		params.SetResourceId(resourceId)
-	}
-
-	permittedScopes, response, err := a.EvaluatePermission(ctx).BackendEvaluationRequest(*params).Execute()
-	if response != nil {
-		switch response.StatusCode {
-		case http.StatusUnauthorized, http.StatusForbidden:
-			return ctx, structs.ErrPermissionDenied
-		case http.StatusNoContent:
-			// Global resources are approved without scopes, so there is nothing to attach.
-			return ctx, nil
-		}
-	}
-	if err != nil {
-		return ctx, fmt.Errorf("evaluate %s permission on %s %q: %w", action, resourceType, resourceId, err)
-	}
-	return context.WithValue(ctx, structs.PermittedScopesKey, permittedScopes), nil
-}
-
 func (a *AuthorizationClient) getGroupsForTenantCached(ctx context.Context, tenantId string) ([]string, error) {
 	groupsBytes, err := a.CachedClient.HGet(ctx, fmt.Sprintf("tenant:%s", tenantId), GroupsCacheHashField).Bytes()
 	if err == nil {

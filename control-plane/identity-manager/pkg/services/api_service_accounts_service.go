@@ -264,14 +264,14 @@ func (s *ServiceAccountsApiService) MintInstallerBootstrapToken(ctx context.Cont
 	if tenantId != "" {
 		// The route has no AuthorizeMiddleware, so nothing has put the caller's permitted
 		// scopes in ctx, and the cross-tenant gate in getRealmKey needs them.
-		ctx, err = s.authzClient.WithPermittedScopes(ctx, authorization_api.RESOURCETYPE_CLUSTER, clusterId, authorization_api.ACTION_CREATE)
+		ctx, err = s.withClusterCreateScopes(ctx, clusterId)
 	}
 	var realmKey string
 	if err == nil {
 		realmKey, err = s.getRealmKey(ctx, tenantId)
 	}
 	if err != nil {
-		if errors.Is(err, structs.ErrPermissionDenied) || strings.HasPrefix(err.Error(), "unauthorized") {
+		if strings.HasPrefix(err.Error(), "unauthorized") {
 			return api.Response(http.StatusUnauthorized, err.Error()), utils.Error{Code: http.StatusUnauthorized, Message: "unauthorized to mint installer bootstrap token"}
 		}
 		return utils.HandleError(ctx, utils.ServiceAccount, utils.ClientId, clusterId, err, "failed resolving realm for installer bootstrap token")
@@ -484,6 +484,32 @@ func (s *ServiceAccountsApiService) getRealmKey(ctx context.Context, tenantId st
 		return realm.Realm, nil
 	}
 	return "", err
+}
+
+// withClusterCreateScopes does by hand what AuthorizeMiddleware does for an
+// x-authorize cluster/create route: it asks the authorization service to evaluate
+// cluster:create on the cluster and returns a ctx carrying the permitted scopes,
+// which authorization_utils.HasSystemPermissions reads. The mint route is not
+// annotated x-authorize, so this keeps the route (and the generated client) unchanged.
+func (s *ServiceAccountsApiService) withClusterCreateScopes(ctx context.Context, clusterId string) (context.Context, error) {
+	params := authorization_api.NewBackendEvaluationRequest()
+	params.SetResourceType(authorization_api.RESOURCETYPE_CLUSTER)
+	params.SetResourceId(clusterId)
+	params.SetRequestAction(authorization_api.ACTION_CREATE)
+
+	request := s.authzClient.EvaluatePermission(ctx).BackendEvaluationRequest(*params)
+	permittedScopes, resp, err := s.authzClient.EvaluatePermissionExecute(request)
+	if resp != nil && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized) {
+		return ctx, errors.New("unauthorized attempt to mint an installer bootstrap token without cluster create permission")
+	}
+	if err != nil {
+		return ctx, fmt.Errorf("evaluate cluster:create permission for cluster %s: %w", clusterId, err)
+	}
+	if permittedScopes == nil {
+		// No scopes returned (e.g. 204): leave ctx as is so HasSystemPermissions stays false.
+		return ctx, nil
+	}
+	return context.WithValue(ctx, structs.PermittedScopesKey, permittedScopes), nil
 }
 
 func (s *ServiceAccountsApiService) deleteServiceAccountsFromCache(ctx context.Context, realm string) {
