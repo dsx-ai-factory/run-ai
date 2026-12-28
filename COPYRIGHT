@@ -19849,13 +19849,13 @@ Components:
   github.com/onsi/ginkgo/v2 v2.27.2
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
-  github.com/onsi/ginkgo/v2 v2.40.2
+  github.com/onsi/ginkgo/v2 v2.40.5
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.47.4
+  github.com/onsi/gomega v1.47.6
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -23541,7 +23541,6 @@ Components:
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
   github.com/go-openapi/jsonpointer v1.0.2
-  github.com/go-openapi/jsonpointer v1.0.4
   github.com/go-openapi/jsonpointer v1.0.5
   github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1 v0.1.3
   github.com/kserve/kserve/pkg v0.17.1
@@ -23911,7 +23910,7 @@ Components:
   github.com/envoyproxy/protoc-gen-validate/validate v1.3.4
   github.com/go-jose/go-jose/v4 v4.1.6
   github.com/go-jose/go-jose/v4 v4.1.9
-  github.com/go-openapi/analysis v1.0.5
+  github.com/go-openapi/analysis v1.1.0
   github.com/go-openapi/errors v0.22.9
   github.com/go-openapi/jsonpointer v0.22.1
   github.com/go-openapi/jsonreference v0.21.2
@@ -23924,7 +23923,7 @@ Components:
   github.com/go-openapi/runtime v0.36.0
   github.com/go-openapi/runtime/server-middleware v0.36.0
   github.com/go-openapi/spec v1.0.4
-  github.com/go-openapi/strfmt v0.28.2
+  github.com/go-openapi/strfmt v0.29.0
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
@@ -23973,7 +23972,7 @@ Components:
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
   github.com/go-openapi/swag/yamlutils v0.31.0
-  github.com/go-openapi/validate v1.1.0
+  github.com/go-openapi/validate v1.2.0
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
@@ -24786,7 +24785,7 @@ Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.32.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
-  github.com/russellhaering/goxmldsig v1.6.1
+  github.com/russellhaering/goxmldsig v1.6.2
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
   github.com/xdg-go/pbkdf2 v1.0.0
@@ -32970,7 +32969,6 @@ NOTICE of github.com/go-openapi/jsonpointer
 Components:
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
-  github.com/go-openapi/jsonpointer v1.0.4
   github.com/go-openapi/jsonpointer v1.0.5
 
 Copyright 2015-2025 go-swagger maintainers
