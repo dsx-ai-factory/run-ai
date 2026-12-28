@@ -19110,7 +19110,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.32.1
   github.com/aws/smithy-go/ptr v1.33.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.2
@@ -26725,7 +26724,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.32.1
   github.com/aws/smithy-go v1.33.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
