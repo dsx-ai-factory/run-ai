@@ -40147,7 +40147,8 @@ components:
             The maximum time (in seconds) to wait for the first byte of a
             response after a request is received. idleTimeoutSeconds also
             applies during this wait, so if it is shorter, it ends the request
-            first. Must not be larger than requestTimeoutSeconds.
+            first. When requestTimeoutSeconds is set, this value must not be
+            larger than it.
           type: integer
           format: int32
           minimum: 1
@@ -40161,7 +40162,8 @@ components:
             starts, the request fails with 504. If it expires during a stream,
             the status (for example 200) has already been sent and the stream
             ends early, so clients should check for the final chunk or
-            completion marker. Must not be larger than requestTimeoutSeconds.
+            completion marker. When requestTimeoutSeconds is set, this value
+            must not be larger than it.
           type: integer
           format: int32
           minimum: 1
