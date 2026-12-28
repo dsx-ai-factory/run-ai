@@ -132,6 +132,11 @@ func (in *ProjectController) DeepCopyInto(out *ProjectController) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.DeleteNamespaceOnProjectDeletion != nil {
+		in, out := &in.DeleteNamespaceOnProjectDeletion, &out.DeleteNamespaceOnProjectDeletion
+		*out = new(bool)
+		**out = **in
+	}
 	if in.CreateRoleBindings != nil {
 		in, out := &in.CreateRoleBindings, &out.CreateRoleBindings
 		*out = new(bool)
