@@ -769,7 +769,7 @@ identityManager:
     migrationFiles: file:///migrations
     serviceAccountsVersion: v3
     internalServiceAccountsVersion: v2
-    accessKeysVersion: v5
+    accessKeysVersion: v7
     secretsMountPath: /etc/secrets
     loginTheme: 'runai-theme'
     clientCachingCleanup: 60
