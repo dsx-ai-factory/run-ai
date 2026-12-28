@@ -4,7 +4,6 @@
  */
 
 import {
-    User,
     UserPostResponse
 } from '../../../../../../../modules/api/apis/identityManagerApi/generated/api';
 import {
@@ -25,7 +24,6 @@ import { IncomingMessage } from 'http';
 test.describe(`Users Password, tags: ${tags.resource.users} ${tags.tool.api} ${tags.teams.phoenix} ${tags.suites.legacySphinx}`, { tag: [tags.services.identityManager, tags.services.notificationsService, tags.services.notificationsProxy] }, function () {
     let user: { response: IncomingMessage; body: UserPostResponse };
     let token: TokenObject;
-    let getUser: User;
 
     test.beforeEach(async function () {
         user = await usersManager.createLocalUser(
@@ -34,10 +32,6 @@ test.describe(`Users Password, tags: ${tags.resource.users} ${tags.tool.api} ${t
             false
         );
         token = await authUtils.authenticateUser(user.body.username, user.body.tempPassword);
-        getUser = await usersManager.getUserById(
-            flowRootState.users.system_administrator.accessToken,
-            user.body.id
-        );
     });
 
     test.afterEach(async function () {

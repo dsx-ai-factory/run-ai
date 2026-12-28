@@ -72,6 +72,26 @@ func TestCreateLocalUser(t *testing.T) {
 	require.NotEmpty(t, user.Id)
 }
 
+func TestCreateLocalUser_WithOIDCIdpConfigured_CanLogin(t *testing.T) {
+	t.Parallel()
+	ctx, realm, _ := TestStepsClient.NewTestContextWithRealm("local-user-with-idp")
+	_, clientId, clientSecret, idpAlias, mappers := newRandomIdpTestData(ctx, "local-user-with-idp")
+	createOidcIdp(t, ctx, idpAlias, clientId, clientSecret, mappers)
+
+	user, resp, err := OpenapiClient.UsersAPI.CreateUser(ctx).UserCreationRequest(openapi.UserCreationRequest{
+		Email:         GenerateUsername(),
+		ResetPassword: *openapi.NewNullableBool(ptr.To(false)),
+	}).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+
+	tokenCtx := TestStepsClient.SetFakeHostHeader(ctx, OpenapiClient, realm)
+	token, resp, err := OpenapiClient.TokensAPI.GrantToken(tokenCtx).TokenRequest(getUserTokenRequest(user.Username, user.TempPassword)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotEmpty(t, token.GetAccessToken())
+}
+
 func TestCreateLocalUser_InvalidEmail(t *testing.T) {
 	t.Parallel()
 	ctx := newTestContext()
@@ -493,7 +513,7 @@ func getAuthenticatedUserContext(t *testing.T) (context.Context, string, string)
 
 func TestChangeUserPassword(t *testing.T) {
 	t.Parallel()
-	userCtx, _, tempPassword := getAuthenticatedUserContext(t)
+	userCtx, username, tempPassword := getAuthenticatedUserContext(t)
 
 	req := openapi.UserChangePasswordRequest{
 		CurrentPassword: tempPassword,
@@ -502,6 +522,11 @@ func TestChangeUserPassword(t *testing.T) {
 	_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).UserChangePasswordRequest(req).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	token, resp, err := OpenapiClient.TokensAPI.GrantToken(newTestContext()).TokenRequest(getUserTokenRequest(username, req.NewPassword)).Execute()
+	require.NoError(t, err, "login with the new password should succeed")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotEmpty(t, token.GetAccessToken())
 }
 
 func TestChangeUserPassword_InvalidCurrentPassword(t *testing.T) {

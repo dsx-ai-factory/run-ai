@@ -254,6 +254,9 @@ func TestGrantUserToken_HappyFlow(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.NotNil(t, token)
+	require.NotEmpty(t, token.GetAccessToken())
+	require.NotEmpty(t, token.GetRefreshToken())
+	require.NotEmpty(t, token.GetIdToken())
 
 	parser := jwt.NewParser()
 	parsedToken, _, err := parser.ParseUnverified(*token.AccessToken, &jwt.MapClaims{})

@@ -32,8 +32,8 @@ func TestServiceAccount_CreateServiceAccount_HappyFlow(t *testing.T) {
 	require.Equal(t, http.StatusCreated, httpResp.StatusCode)
 	require.NotNil(t, resp)
 
-	require.NotNil(t, resp.Id)
-	require.NotNil(t, resp.ClientSecret)
+	require.NotEmpty(t, resp.Id)
+	require.NotEmpty(t, resp.ClientSecret)
 	require.NotNil(t, resp.ClientId)
 	require.Equal(t, name, resp.Name)
 	require.Equal(t, *resp.ClientId, resp.Name)
@@ -101,8 +101,9 @@ func TestServiceAccount_GetServiceAccountById_HappyFlow(t *testing.T) {
 	require.Equal(t, resp.CreatedBy, createdByUser)
 	require.Equal(t, *resp.TenantId, BaseTenantId)
 	require.True(t, resp.Enabled)
-	require.NotNil(t, resp.CreatedAt)
-	require.NotNil(t, resp.UpdatedAt)
+	require.NotNil(t, resp.CreatedAt.Get())
+	require.NotNil(t, resp.UpdatedAt.Get())
+	require.Nil(t, resp.LastLogin.Get(), "a service account that never authenticated has no lastLogin")
 	// Tolerate minor clock skew between the test host and the service.
 	notAfter := time.Now().Add(time.Minute)
 	require.False(t, resp.GetCreatedAt().After(notAfter), "createdAt %s must not be in the future", resp.GetCreatedAt())
@@ -161,6 +162,11 @@ func TestServiceAccount_UpdateServiceAccount_HappyFlow(t *testing.T) {
 	updatedServiceAccount, err := IamServices.ClientService.GetClient(ctx, BaseRealmName, serviceAccountId)
 	require.NoError(t, err)
 	require.False(t, *updatedServiceAccount.Enabled)
+
+	resp, httpResp, err := OpenapiClient.ServiceAccountsAPI.GetServiceAccountById(ctx, serviceAccountId).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, httpResp.StatusCode)
+	require.False(t, resp.Enabled)
 }
 
 func TestServiceAccount_UpdateServiceAccount_InvalidID(t *testing.T) {
@@ -190,7 +196,8 @@ func TestServiceAccount_RegenerateServiceAccountSecret_HappyFlow(t *testing.T) {
 	require.NotNil(t, resp)
 	require.NotNil(t, resp.ClientSecret)
 
-	require.NotEqual(t, serviceAccount.Secret, resp.ClientSecret)
+	require.NotEmpty(t, *resp.ClientSecret)
+	require.NotEqual(t, *serviceAccount.Secret, *resp.ClientSecret)
 }
 
 func TestServiceAccount_RegenerateServiceAccountSecret_InvalidID(t *testing.T) {
