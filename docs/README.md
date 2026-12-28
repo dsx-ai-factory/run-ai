@@ -113,7 +113,7 @@ NVIDIA Run:ai is available as open source. The NVIDIA Run:ai Support-Entitled Re
   <Card
     title="What's New"
     icon="sparkles"
-    href="getting-started/whats-new/whats-new-3-0.md"
+    href="getting-started/whats-new/whats-new-3-1.md"
   >
     See the features and enhancements in the latest release.
   </Card>
