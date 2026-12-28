@@ -65,9 +65,8 @@ func (p *Pager) multiPages(txn *transaction.Txn, pageOptions *list.PageOptions, 
 			return nil, nil, err
 		}
 
-		// no next, no return founded project list
-		if singleNext == nil {
-			return pa.GetList(), nil, nil
+		if singleNext == nil || pa.ReachedLimit() {
+			break
 		}
 
 		// check if current and next CreatedAt values
