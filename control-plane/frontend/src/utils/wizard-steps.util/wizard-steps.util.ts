@@ -31,7 +31,7 @@ export interface IStepFilterContext {
  *
  * @example
  * ```ts
- * const filtered = filterOrgUnitSteps(DEPARTMENT_FORM_WIZARD_STEPS, {
+ * const filtered = filterOrgUnitSteps(steps, {
  *   nodepoolCapabilities: { cpuQuota: true, quota: false },
  *   hasPermission: (r, a) => permissionStore.hasPermission(r, a),
  * });

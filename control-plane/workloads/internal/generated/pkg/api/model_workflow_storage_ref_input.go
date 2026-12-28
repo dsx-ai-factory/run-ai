@@ -20,10 +20,10 @@ var dummyWorkflowStorageRefInput = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// WorkflowStorageRefInput - The outputs of another task that the task reads.
+// WorkflowStorageRefInput - The outputs of another task, or a directory in the storage's bucket, that the task reads.
 type WorkflowStorageRefInput struct {
 
-	// The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. (mandatory)
+	// The group of the task whose output the task reads. It must be a group that the task's group depends on, directly or through other groups. Either `group` or `directory` must be set.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Group *string `json:"group,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	Group *string `json:"group,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
@@ -33,6 +33,12 @@ type WorkflowStorageRefInput struct {
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Task *string `json:"task,omitempty" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
 	Task *string `json:"task,omitempty" gorm:"" validate:"regexp=^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// A directory in the storage's bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset's directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn't exist. Either `group` or `directory` must be set.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//Directory *string `json:"directory,omitempty" validate:"regexp=.*"`
+	Directory *string `json:"directory,omitempty" gorm:"" validate:"regexp=.*"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	// The path of the folder in the task's container. (mandatory)
@@ -72,6 +78,20 @@ func AssertWorkflowStorageRefInputConstraints(obj WorkflowStorageRefInput) error
 	}
 	if maxLengthErr := runaihttp.AssertMaxLength(obj.Task, "Task", 63); maxLengthErr != nil {
 		return &ParsingError{Param: "Task", Err: maxLengthErr}
+	}
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	if patternErr := runaihttp.AssertPattern(obj.Directory, "Directory", "/.*/"); patternErr != nil {
+		return &ParsingError{Param: "Directory", Err: patternErr}
+	}
+	if minLengthErr := runaihttp.AssertMinLength(obj.Directory, "Directory", 1); minLengthErr != nil {
+		return &ParsingError{Param: "Directory", Err: minLengthErr}
+	}
+	if maxLengthErr := runaihttp.AssertMaxLength(obj.Directory, "Directory", 1024); maxLengthErr != nil {
+		return &ParsingError{Param: "Directory", Err: maxLengthErr}
 	}
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

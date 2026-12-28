@@ -12,9 +12,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	kaiv1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
-	"github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/numa_placement_exporter"
+	kaiv1 "github.com/kai-scheduler/api/kai/v1"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
+	"github.com/kai-scheduler/api/kai/v1/numa_placement_exporter"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,7 +23,6 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	admission_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/admission-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/binder"
@@ -268,7 +267,7 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 
 	It("sets the queue label key to the RunAI queue label", func() {
 		kaiConfig := buildKAIConfig(defaultRunaiConfig())
-		Expect(kaiConfig.Spec.Global.QueueLabelKey).To(Equal(ptr.To(clustercommonconstants.RunaiQueueLabel)))
+		Expect(kaiConfig.Spec.Global.QueueLabelKey).To(Equal(ptr.To(RunaiQueueLabel)))
 	})
 
 	It("selects the CUDA-native fractions mode on a cluster that can do fractions", func() {
@@ -281,8 +280,8 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		// The chart delivers the control-plane pull secret through this list.
 		runaiConfig.Spec.Internal.Global.AdditionalImagePullSecrets = []string{controlPlaneImagePullSecretName}
 		kaiConfig := buildKAIConfig(runaiConfig)
-		Expect(kaiConfig.Spec.Global.SchedulerName).To(Equal(ptr.To(clustercommonconstants.RunaiScheduler)))
-		Expect(kaiConfig.Spec.Global.NodePoolLabelKey).To(Equal(ptr.To(clustercommonconstants.NodePoolNameLabel)))
+		Expect(kaiConfig.Spec.Global.SchedulerName).To(Equal(ptr.To(RunaiScheduler)))
+		Expect(kaiConfig.Spec.Global.NodePoolLabelKey).To(Equal(ptr.To(NodePoolNameLabel)))
 		Expect(kaiConfig.Spec.Global.RequireDefaultPodAntiAffinityTerm).To(Equal(ptr.To(false)))
 		// pull secrets come from the chart-configured list; deprecated singular field unset
 		Expect(kaiConfig.Spec.Global.ImagePullSecret).To(BeNil())
@@ -309,8 +308,8 @@ var _ = Describe("KAIConfigForRunaiConfig", func() {
 		kaiConfig := buildKAIConfig(defaultRunaiConfig())
 
 		rr := kaiConfig.Spec.Binder.ResourceReservation
-		Expect(rr.ServiceAccountName).To(Equal(ptr.To(clustercommonconstants.ResourceReservationServiceAccountName)))
-		Expect(rr.AppLabel).To(Equal(ptr.To(clustercommonconstants.ResourceReservationAppLabelValue)))
+		Expect(rr.ServiceAccountName).To(Equal(ptr.To(ResourceReservationServiceAccountName)))
+		Expect(rr.AppLabel).To(Equal(ptr.To(ResourceReservationAppLabelValue)))
 		Expect(rr.RuntimeClassName).To(Equal(ptr.To("")))
 
 		adm := kaiConfig.Spec.Admission

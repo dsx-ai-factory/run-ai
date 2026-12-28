@@ -119,5 +119,6 @@ describe("OrgUnitWizardSummaryV3", () => {
     expect(
       wrapper.findAll('[aid="wizard-summary-resources"] .summary-section-value').map((line) => line.text()),
     ).toEqual(["default", "Guaranteed GPUs 3", "np-2"]);
+    expect(wrapper.findAll(".summary-pools .text-b-sub").map((name) => name.text())).toEqual(["default", "np-2"]);
   });
 });

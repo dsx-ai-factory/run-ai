@@ -15,12 +15,35 @@ import (
 	configinputs "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/inputs"
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/model"
 	k8smocks "github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/utils/k8sclient/mocks"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
+
+func TestInstallCAChainSecret_Execute_MonitoringHasNoHelmOwner(t *testing.T) {
+	k8s := newFakeClient(t)
+	caPath := filepath.Join(t.TempDir(), "ca.pem")
+	caData := []byte("test-ca")
+	require.NoError(t, os.WriteFile(caPath, caData, 0o600))
+	runaiData := &model.RunAIInstallData{
+		InstallValues: model.InstallValues{
+			Inputs: map[configinputs.InstallInputType]string{configinputs.InstallInputCAChainPath: caPath},
+		},
+	}
+	step := NewInstallCAChainSecret(RunaiClusterCAChainSecret, "openshift-monitoring", "", nil, k8s)
+	require.NoError(t, step.Execute(context.Background(), runaiData))
+
+	secret := &corev1.Secret{}
+	require.NoError(t, k8s.GetClient().Get(context.Background(), client.ObjectKey{
+		Namespace: "openshift-monitoring", Name: RunaiClusterCAChainSecret,
+	}, secret))
+	require.Equal(t, caData, secret.Data["runai-ca.pem"])
+	require.NotContains(t, secret.Labels, "app.kubernetes.io/managed-by")
+	require.Empty(t, secret.Annotations)
+}
 
 func newFakeClient(t *testing.T, objs ...runtime.Object) *k8smocks.MockK8sClients {
 	t.Helper()

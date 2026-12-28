@@ -60,7 +60,6 @@ import { Action, ResourceType, ScopeType } from "@/swagger-models/authorization-
 import { useAuthStore } from "@/stores/auth.store";
 import { permissionService } from "@/services/authorization/permission.service/permission.service";
 import { isDepartmentInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
-import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { EStepNames } from "@/models/org-unit-forms.model";
 
 export interface TourOption {
@@ -158,7 +157,6 @@ export default defineComponent({
     // Department administrators edit their departments but can't create one, so the creation tour isn't theirs.
     isDepartmentAdministrator(): boolean {
       return (
-        ENABLE_ORG_UNIT_FORMS_V3 &&
         !this.permissionStore.hasPermission(ResourceType.Department, Action.Create) &&
         this.permissionStore.hasPermission(ResourceType.Department, Action.Update) &&
         this.permissionStore.hasPermission(ResourceType.Project, Action.Read)

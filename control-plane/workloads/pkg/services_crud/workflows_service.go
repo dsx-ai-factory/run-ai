@@ -75,6 +75,14 @@ func (ws *WorkflowsService) DeleteWorkflow(ctx context.Context, workloadId strin
 	return deleteWorkflow(ctx, workloadId)
 }
 
+func (ws *WorkflowsService) BatchWorkflows(ctx context.Context, request api.WorkflowBatch) (api.ImplResponse, error) {
+	return batchWorkflows(ctx, request)
+}
+
+func (ws *WorkflowsService) SetWorkflowRunState(ctx context.Context, workloadId string, request api.WorkflowRunStateRequest) (api.ImplResponse, error) {
+	return setWorkflowRunState(ctx, workloadId, request)
+}
+
 func (ws *WorkflowsService) GetWorkflowProgress(ctx context.Context, workloadId string, offset int32, limit int32) (api.ImplResponse, error) {
 	return getWorkflowProgress(ctx, ws.WorkloadsDao, workloadId, offset, limit)
 }

@@ -45,7 +45,7 @@ import {
   mockCpuEnabledNodePool,
   mockDepartment,
   RunaiFormWrapperStub,
-} from "@/components/org-unit/v2/department/department-edit-form-v2/department-edit-form-v2.mock";
+} from "@/components/org-unit/v2/department/department-edit-form-v3/department-edit-form.mock";
 
 const mockRouteQuery: { stepName?: string; startTour?: string } = {};
 let deniedPermissions: [ResourceType, Action][] = [];

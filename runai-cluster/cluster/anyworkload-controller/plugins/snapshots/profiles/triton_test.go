@@ -31,7 +31,7 @@ var _ = Describe("Triton", func() {
 	})
 
 	enrich := func(port string) error {
-		return Triton{}.Enrich(job, map[string]string{SignalPortAnnotation: port})
+		return Triton{}.EnrichCapture(job, map[string]string{SignalPortAnnotation: port})
 	}
 
 	DescribeTable("has Snapshot capture once Triton is ready, and call nothing to resume it",

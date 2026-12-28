@@ -386,6 +386,16 @@ var _ = Describe("InferenceToKnativeComposer", func() {
 			},
 		}),
 
+		Entry("NIM requests memory on two GPU devices", composerCase{
+			specFile:     "nim_gpu_memory_two_devices",
+			expectedFile: "nim_gpu_memory_two_devices",
+		}),
+
+		Entry("NIM requests a portion of two GPU devices", composerCase{
+			specFile:     "nim_gpu_portion_two_devices",
+			expectedFile: "nim_gpu_portion_two_devices",
+		}),
+
 		// GPU memory limit paths: >= 3.0.0 emits the CUDA annotation
 		// nvidia.com/container.<workload-name>.gpu-memory.limit on the pod
 		// template; < 3.0.0 falls back to the legacy RUNAI_GPU_MEMORY_LIMIT

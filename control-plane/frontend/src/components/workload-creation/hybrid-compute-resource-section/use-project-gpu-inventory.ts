@@ -7,7 +7,11 @@ import { computed, inject } from "vue";
 import type { StringOption } from "@/swagger-models/policy-service-client";
 import type { UnifiedPolicyInfoPerReplicaType } from "@/swagger-models/workloads-client";
 import { gpuTypesForPools } from "@/utils/gpu-inventory.util/gpu-inventory.util";
-import { submissionInventoryKey, useSubmissionInventory } from "../use-submission-inventory.composable";
+import {
+  projectDefaultPoolNames,
+  submissionInventoryKey,
+  useSubmissionInventory,
+} from "../use-submission-inventory.composable";
 
 export function allowedGpuPoolNames(
   policyOptions: StringOption[] | null | undefined,
@@ -94,6 +98,10 @@ export function useProjectGpuInventory(
   return {
     nodePoolsForGpuType,
     projectPools,
+    projectDefaultPools: computed(() => {
+      const scope = source.value.project.value;
+      return scope ? projectDefaultPoolNames(scope) : [];
+    }),
     addablePoolNames,
     gpuTypes,
     inventoryLoading: computed(() => enabled.value && source.value.loading.value),

@@ -9,7 +9,7 @@ import (
 	"context"
 
 	nrtv1alpha2 "github.com/k8stopologyawareschedwg/noderesourcetopology-api/pkg/apis/topology/v1alpha2"
-	kaiv1alpha1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1alpha1"
+	kaiv1alpha1 "github.com/kai-scheduler/api/kai/v1alpha1"
 	runaikaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 
 	"go.uber.org/zap"
@@ -30,7 +30,7 @@ import (
 	twv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/trainingworkload/v2alpha1"
 	commonconsts "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	supportedworkloads "github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads"
-	kaiv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kaiv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	kartav1alpha1 "github.com/run-ai/karta/pkg/api/runai/v1alpha1"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -182,6 +182,11 @@ var (
 		Version: resourcev1.SchemeGroupVersion.Version,
 		Kind:    "DeviceClass",
 	}
+	ResourceSliceType = SupportedType{
+		Group:   resourcev1.SchemeGroupVersion.Group,
+		Version: resourcev1.SchemeGroupVersion.Version,
+		Kind:    "ResourceSlice",
+	}
 	ResourceClaimTemplateType = SupportedType{
 		Group:   resourcev1.SchemeGroupVersion.Group,
 		Version: resourcev1.SchemeGroupVersion.Version,
@@ -269,6 +274,7 @@ var (
 		InteractiveWorkloadType,
 		StorageClassType,
 		DeviceClassType,
+		ResourceSliceType,
 		ResourceClaimTemplateType,
 		ExternalWorkloadType,
 		InteractivePolicyType,
@@ -340,6 +346,7 @@ func isOptionalInformer(gvk SupportedType) bool {
 		gvk == RevisionType ||
 		gvk == NodeResourceTopologyType ||
 		gvk == DeviceClassType ||
+		gvk == ResourceSliceType ||
 		gvk == ResourceClaimTemplateType ||
 		gvk == WorkflowType ||
 		isLegacyWorkloadType(gvk) ||

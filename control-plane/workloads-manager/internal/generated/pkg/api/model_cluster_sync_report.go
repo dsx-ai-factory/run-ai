@@ -20,12 +20,18 @@ var dummyClusterSyncReport = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// ClusterSyncReport - allow cluster to report about success/failures of sync updates
+// ClusterSyncReport - Reports the results of the previous workload sync and requests the next batch.
 type ClusterSyncReport struct {
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Updates []ClusterSyncReportUpdate `json:"updates,omitempty"`
 	Updates []ClusterSyncReportUpdate `json:"updates,omitempty" gorm:"serializer:json; type:jsonb;not null;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	// Whether the agent requests a retry of failed workload syncs.
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//SyncFailedWorkloads bool `json:"syncFailedWorkloads,omitempty"`
+	SyncFailedWorkloads bool `json:"syncFailedWorkloads,omitempty" gorm:"not null;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
@@ -51,5 +57,10 @@ func AssertClusterSyncReportConstraints(obj ClusterSyncReport) error {
 			return err
 		}
 	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	return nil
 }

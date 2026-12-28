@@ -341,6 +341,8 @@ data:
           entryPoints:
           - web
           service: unleash-edge-service
+          middlewares:
+          - no-cache
           priority: 3
         keycloak-router:
           rule: "PathPrefix(`/auth`) && !PathRegexp(`^/auth(/+.*)?metrics/?$`)"
@@ -372,12 +374,16 @@ data:
           entryPoints:
           - web
           service: researcher-service
+          middlewares:
+          - no-cache
           priority: 3
         cluster-api-router:
             rule: "PathPrefix(`/cluster-api`)"
             entryPoints:
             - web
             service: cluster-api
+            middlewares:
+            - no-cache
             priority: 3
         {{- if $top.Values.thanos.enabled }}
         thanos-router:
@@ -385,6 +391,8 @@ data:
           entryPoints:
           - web
           service: thanos-service
+          middlewares:
+          - no-cache
           priority: 3
         {{- end }}
         telemetry-service-router:

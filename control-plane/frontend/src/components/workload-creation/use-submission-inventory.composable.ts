@@ -4,6 +4,7 @@
  */
 
 import { computed, ref, shallowRef, watch, type InjectionKey } from "vue";
+import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { NodepoolMinimalSortFields, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
@@ -66,6 +67,11 @@ export function useScopedData<T>(
       attempt.value++;
     },
   };
+}
+
+export function projectDefaultPoolNames(project: Project): string[] {
+  const defaults = project.effective?.defaultNodePools ?? project.defaultNodePools;
+  return defaults?.length ? defaults : [DEFAULT_NODE_POOL_NAME];
 }
 
 export interface ISubmissionInventoryScope {

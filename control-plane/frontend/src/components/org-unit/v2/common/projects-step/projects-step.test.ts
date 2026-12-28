@@ -153,6 +153,14 @@ describe("ProjectsStep", () => {
 
   afterEach(() => wrapper?.unmount());
 
+  it("keeps Save available without writing unchanged allocations", async () => {
+    await mountStep();
+    const save = wrapper.get('[aid="save-projects"]');
+    expect(save.attributes("disabled")).toBeUndefined();
+    await save.trigger("click");
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
+  });
+
   it("loads the department's projects and shows them in the projects table", async () => {
     await mountStep();
 
@@ -172,6 +180,13 @@ describe("ProjectsStep", () => {
     expect(wrapper.text()).toContain("Department / Node pool capacity");
     expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/144");
     expect(table().props("quotaCeiling")).toBe(30);
+  });
+
+  it("keeps the department quota visible when pool capacity is unavailable", async () => {
+    setData({ resources: ref(undefined) });
+    await mountStep();
+
+    expect(wrapper.get('[aid="projects-gpu-capacity"]').text()).toContain("30/Unknown");
   });
 
   it("keeps the capacity loading until the department's quota arrives, instead of showing it as unknown", async () => {
@@ -312,6 +327,16 @@ describe("ProjectsStep", () => {
     expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("The project's saved allocation in this node pool couldn't be loaded.");
     expect(step().isDirty).toBe(true);
+  });
+
+  it("saves a changed pool order from the card without patching unedited rows", async () => {
+    const saveOrder = vi.fn();
+    await mountStep({ currentProjectId: "p-1", isOrderDirty: true, saveOrder });
+    await wrapper.get('[aid="save-projects"]').trigger("click");
+    await flushPromises();
+
+    expect(saveOrder).toHaveBeenCalledOnce();
+    expect(orgUnitService.batchPatchProjectNodePoolResources).not.toHaveBeenCalled();
   });
 
   it("saves project rows with their saved GPU fields through the projects API, then clears the draft", async () => {

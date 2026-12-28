@@ -10,7 +10,6 @@ import (
 	"errors"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/extensions"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic"
 	runaiJobV1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -78,7 +77,7 @@ var _ = Describe("job extension client", func() {
 			It("should return error", func() {
 				_, err := extClient.Get(ctx, Jax)
 				Expect(err).To(HaveOccurred())
-				Expect(errors.Is(err, runaipublic.FrameworkNotFound)).To(BeTrue())
+				Expect(errors.Is(err, FrameworkNotFound)).To(BeTrue())
 			})
 		})
 		Context("List", func() {

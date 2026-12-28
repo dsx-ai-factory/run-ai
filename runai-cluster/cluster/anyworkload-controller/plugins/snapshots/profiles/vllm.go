@@ -7,6 +7,7 @@ package profiles
 
 import (
 	snapshotv1alpha1 "github.com/ai-dynamo/snapshot/api/v1alpha1"
+	corev1 "k8s.io/api/core/v1"
 )
 
 // The checkpoint routes and flag that vLLM and SGLang share.
@@ -28,11 +29,11 @@ func (Vllm) Validate(annotations map[string]string, installedSnapshot string) er
 	return checkSnapshotVersion("vLLM", installedSnapshot, release030)
 }
 
-// Enrich has the capture pod's engine prepare for a checkpoint as soon as it
-// has loaded, and Snapshot call its checkpoint routes: the status route to
-// learn it is prepared, and the restore route to resume a replica restored from
-// the snapshot.
-func (Vllm) Enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
+// EnrichCapture has the capture pod's engine prepare for a checkpoint as soon
+// as it has loaded, and Snapshot call its checkpoint routes: the status route
+// to learn it is prepared, and the restore route to resume a replica restored
+// from the snapshot.
+func (Vllm) EnrichCapture(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[string]string) error {
 	container := &snapshotJob.Spec.PodTemplate.Spec.Containers[0]
 	port, err := signalPort(container, annotations[SignalPortAnnotation])
 	if err != nil {
@@ -43,5 +44,11 @@ func (Vllm) Enrich(snapshotJob *snapshotv1alpha1.SnapshotJob, annotations map[st
 	enrich(snapshotJob, []string{prepareOnStartupArg},
 		signal{route: &route{port: port, path: checkpointStatusPath}},
 		signal{route: &route{port: port, path: checkpointRestorePath}})
+	return nil
+}
+
+// EnrichRestore adds nothing: Snapshot's own call to the restore route resumes
+// the engine.
+func (Vllm) EnrichRestore(*corev1.Pod, string, map[string]string) error {
 	return nil
 }

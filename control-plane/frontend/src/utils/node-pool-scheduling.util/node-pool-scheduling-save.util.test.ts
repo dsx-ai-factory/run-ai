@@ -12,6 +12,7 @@ import {
   buildDepartmentSchedulingPatches,
   buildSchedulingSave,
 } from "@/utils/node-pool-scheduling.util/node-pool-scheduling-save.util";
+import { savedSchedulingDraft } from "@/utils/node-pool-scheduling.util/saved-scheduling-draft.util";
 
 const pool = {
   id: "pool-1",
@@ -26,6 +27,17 @@ const draft = (departments: SchedulingDraft["departments"], mode?: ESchedulingMo
   maxAllocation: true,
   capabilities: pool.schedulingCapabilities,
   departments,
+});
+
+it("reopens a migrated pool with automatic weights and accepts its first department quota", () => {
+  const reopened = savedSchedulingDraft(pool.schedulingCapabilities);
+  expect(reopened.mode).toBe(ESchedulingMode.Guaranteed);
+  expect(reopened.automaticWeights).toBe(true);
+
+  reopened.departments = { a: { id: "a", quota: 2 } };
+  const saved = buildSchedulingSave(pool, reopened);
+  expect(saved.pool.schedulingCapabilities).toEqual(pool.schedulingCapabilities);
+  expect(saved.departments).toEqual([{ orgUnitId: "a", nodePoolId: "pool-1", resources: { gpu: { deserved: 2 } } }]);
 });
 
 describe("buildDepartmentSchedulingPatches", () => {

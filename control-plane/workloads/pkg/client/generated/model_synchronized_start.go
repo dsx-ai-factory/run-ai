@@ -20,13 +20,11 @@ import (
 // checks if the SynchronizedStart type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &SynchronizedStart{}
 
-// SynchronizedStart Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+// SynchronizedStart Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group's groupPort.
 type SynchronizedStart struct {
 	// Turns on the synchronized start for the group. The default is false.
 	Enabled NullableBool `json:"enabled,omitempty"`
-	// The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
-	Port NullableInt32 `json:"port,omitempty"`
-	// How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
+	// How long, in seconds, each task waits for the group's other tasks. The default is 600.
 	TimeoutSeconds NullableInt32 `json:"timeoutSeconds,omitempty"`
 }
 
@@ -38,6 +36,8 @@ func NewSynchronizedStart() *SynchronizedStart {
 	this := SynchronizedStart{}
 	var enabled bool = false
 	this.Enabled = *NewNullableBool(&enabled)
+	var timeoutSeconds int32 = 600
+	this.TimeoutSeconds = *NewNullableInt32(&timeoutSeconds)
 	return &this
 }
 
@@ -48,6 +48,8 @@ func NewSynchronizedStartWithDefaults() *SynchronizedStart {
 	this := SynchronizedStart{}
 	var enabled bool = false
 	this.Enabled = *NewNullableBool(&enabled)
+	var timeoutSeconds int32 = 600
+	this.TimeoutSeconds = *NewNullableInt32(&timeoutSeconds)
 	return &this
 }
 
@@ -92,49 +94,6 @@ func (o *SynchronizedStart) SetEnabledNil() {
 // UnsetEnabled ensures that no value is present for Enabled, not even an explicit nil
 func (o *SynchronizedStart) UnsetEnabled() {
 	o.Enabled.Unset()
-}
-
-// GetPort returns the Port field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SynchronizedStart) GetPort() int32 {
-	if o == nil || IsNil(o.Port.Get()) {
-		var ret int32
-		return ret
-	}
-	return *o.Port.Get()
-}
-
-// GetPortOk returns a tuple with the Port field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SynchronizedStart) GetPortOk() (*int32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Port.Get(), o.Port.IsSet()
-}
-
-// HasPort returns a boolean if a field has been set.
-func (o *SynchronizedStart) HasPort() bool {
-	if o != nil && o.Port.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetPort gets a reference to the given NullableInt32 and assigns it to the Port field.
-func (o *SynchronizedStart) SetPort(v int32) {
-	o.Port.Set(&v)
-}
-
-// SetPortNil sets the value for Port to be an explicit nil
-func (o *SynchronizedStart) SetPortNil() {
-	o.Port.Set(nil)
-}
-
-// UnsetPort ensures that no value is present for Port, not even an explicit nil
-func (o *SynchronizedStart) UnsetPort() {
-	o.Port.Unset()
 }
 
 // GetTimeoutSeconds returns the TimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -192,9 +151,6 @@ func (o SynchronizedStart) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.Enabled.IsSet() {
 		toSerialize["enabled"] = o.Enabled.Get()
-	}
-	if o.Port.IsSet() {
-		toSerialize["port"] = o.Port.Get()
 	}
 	if o.TimeoutSeconds.IsSet() {
 		toSerialize["timeoutSeconds"] = o.TimeoutSeconds.Get()

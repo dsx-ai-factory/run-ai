@@ -234,13 +234,17 @@ var _ = DescribeTable("a task's exit code and action",
 		node := progressNode("wf.prepare", workflow.NodeTypePod, phase, "wf", "task-0-prepare")
 		node.Outputs = outputs
 
-		exitCode, action, _ := taskExit(node)
+		exit := taskExit(node)
 
-		Expect(exitCode).To(Equal(expectedExitCode))
-		Expect(action).To(Equal(expectedAction))
+		Expect(exit.exitCode).To(Equal(expectedExitCode))
+		Expect(exit.action).To(Equal(expectedAction))
 	},
 	Entry("come from the wrapper on a RESCHEDULE, which Argo ends as Error", workflow.NodeError, reported("0", "6:RESCHEDULE"),
 		ptr.To(int32(6)), exitActionReschedule),
+	Entry("come from the wrapper on a RESCHEDULE for the group's restart", workflow.NodeError,
+		reported("0", "143:RESCHEDULE:monitor:stopped"), ptr.To(int32(143)), exitActionReschedule),
+	Entry("come from the wrapper without an exit code when the command didn't run", workflow.NodeError,
+		reported("0", ":RESCHEDULE:sim,monitor:timeout"), nil, exitActionReschedule),
 	Entry("come from the wrapper on a success exit code, for which the wrapper exits with 0", workflow.NodeSucceeded,
 		reported("0", "9:COMPLETE"), ptr.To(int32(9)), exitActionComplete),
 	Entry("come from Argo when the wrapper was killed before it reported them, as a RESCHEDULE, since Argo retries an Error",
@@ -351,3 +355,205 @@ var _ = Describe("Compute of rescheduled and preempted attempts", func() {
 		Expect(entries).To(Equal(expected))
 	})
 })
+
+var _ = DescribeTable("Compute of an attempt that the wrapper rescheduled for its group, or before its command started",
+	func(result, expectedMessage string, expectedExitCode *int32) {
+		wf := progressWorkflow()
+		endAsError(wf, "wf-train-0-worker", result)
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		worker := entriesByPath(entries)["train(1).worker"]
+		Expect(worker.Status).To(Equal(progressFailed))
+		Expect(worker.Message).To(Equal(expectedMessage))
+		Expect(worker.ExitCode).To(Equal(expectedExitCode))
+		Expect(worker.Action).To(Equal(exitActionReschedule))
+	},
+	Entry("explains a task that the STOP of a rescheduled task stopped", "143:RESCHEDULE:monitor",
+		"Stopped for the group's restart, when monitor asked to be rescheduled.", ptr.To(int32(143))),
+	Entry("explains a task that the STOP of a task that got a stop signal stopped", "143:RESCHEDULE:monitor:stopped",
+		"Stopped for the group's restart, when monitor was stopped.", ptr.To(int32(143))),
+	Entry("explains a task that a STOP stopped at the synchronized start's barrier, without an exit code",
+		":RESCHEDULE:monitor", "Stopped for the group's restart, when monitor asked to be rescheduled.", nil),
+	Entry("names the tasks that didn't answer at the synchronized start's barrier", ":RESCHEDULE:sim,monitor:timeout",
+		"Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: sim, monitor.", nil),
+	Entry("explains a task that a stop signal rescheduled at the synchronized start's barrier", ":RESCHEDULE",
+		"Rescheduled before the command started.", nil),
+)
+
+// terminatedMessage is Argo's message of a node that it failed when the Workflow was terminated.
+const terminatedMessage = "Stopped with strategy 'Terminate'"
+
+// cancelTrain cancels progressWorkflow while train's second attempt runs: Argo stops the worker, whose wrapper
+// reschedules the command that the stop signal ended, and fails the master, which hasn't started, the attempt and the
+// group.
+func cancelTrain(wf *workflow.Workflow) {
+	wf.Spec.Shutdown = "Terminate"
+	endAsError(wf, "wf-train-1-worker", "143:RESCHEDULE")
+	for _, nodeId := range []string{"wf-train-1-master", "wf-train-1", "wf-train"} {
+		node := wf.Status.Nodes[nodeId]
+		node.Phase, node.Message = workflow.NodeFailed, terminatedMessage
+		wf.Status.Nodes[nodeId] = node
+	}
+}
+
+var _ = Describe("Compute of a canceled workflow", func() {
+	It("shows the attempt that the cancel ended, its tasks and its group as Stopped, and the attempt that Argo retried "+
+		"before the cancel as it was", func() {
+		wf := progressWorkflow()
+		cancelTrain(wf)
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		for _, path := range []string{"train", "train(2)", "train(2).worker", "train(2).master"} {
+			Expect(byPath[path].Status).To(Equal(progressStopped), path)
+			Expect(byPath[path].Message).To(Equal(msgCanceled), path)
+		}
+		Expect(byPath["train(2).worker"].Action).To(Equal(exitActionReschedule))
+		Expect(byPath["train(1)"].Status).To(Equal(progressFailed))
+		Expect(byPath["train(1).worker"].Status).To(Equal(progressFailed))
+		Expect(byPath["prepare"].Status).To(Equal(progressCompleted))
+	})
+
+	It("keeps a task whose command failed before the cancel Failed, and with it its attempt and its group", func() {
+		wf := progressWorkflow()
+		cancelTrain(wf)
+		worker := wf.Status.Nodes["wf-train-1-worker"]
+		worker.Phase, worker.Message, worker.Outputs = workflow.NodeFailed, "main: Error (exit code 3)", reported("3", "3:FAIL")
+		wf.Status.Nodes["wf-train-1-worker"] = worker
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		Expect(byPath["train(2).worker"].Status).To(Equal(progressFailed))
+		Expect(byPath["train(2).worker"].Message).To(Equal("Error (exit code 3)"))
+		Expect(byPath["train(2).master"].Status).To(Equal(progressStopped))
+		Expect(byPath["train(2)"].Status).To(Equal(progressFailed))
+		Expect(byPath["train"].Status).To(Equal(progressFailed))
+	})
+
+	It("shows the attempt and the group of a single task that the cancel ended as Stopped, since they're the pod's "+
+		"node too", func() {
+		wf := progressWorkflow()
+		wf.Spec.Shutdown = "Terminate"
+		endAsError(wf, "wf-prepare", "143:RESCHEDULE")
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		byPath := entriesByPath(entries)
+		for _, path := range []string{"prepare", "prepare(1)", "prepare(1).prepare"} {
+			Expect(byPath[path].Status).To(Equal(progressStopped), path)
+			Expect(byPath[path].Message).To(Equal(msgCanceled), path)
+		}
+	})
+})
+
+// leaderWorkflow is progressWorkflow whose train group has worker as its leader, so that master is a daemon.
+func leaderWorkflow() *workflow.Workflow {
+	wf := progressWorkflow()
+	for i := range wf.Spec.Templates {
+		if wf.Spec.Templates[i].Name == "task-1-master" {
+			wf.Spec.Templates[i].Daemon = ptr.To(true)
+		}
+	}
+	return wf
+}
+
+var _ = DescribeTable("Compute of a task of a group with a leader other than the leader, which Argo runs as a daemon",
+	func(phase workflow.NodePhase, message string, outputs *workflow.Outputs, evicted bool, expected ProgressEntry) {
+		wf := leaderWorkflow()
+		master := wf.Status.Nodes["wf-train-0-master"]
+		master.Phase, master.Message, master.Outputs = phase, message, outputs
+		wf.Status.Nodes["wf-train-0-master"] = master
+		if evicted {
+			withEvictions(wf, map[string]string{"wf-train-0-master": preemptedMessage})
+		}
+
+		entries, err := Compute(wf, nil)
+
+		Expect(err).NotTo(HaveOccurred())
+		entry := entriesByPath(entries)["train(1).master"]
+		Expect(entry.Status).To(Equal(expected.Status))
+		Expect(entry.Message).To(Equal(expected.Message))
+		Expect(entry.ExitCode).To(Equal(expected.ExitCode))
+		Expect(entry.Action).To(Equal(expected.Action))
+	},
+	Entry("is Completed when Argo stopped it once the leader ended, without the exit code of the stop",
+		workflow.NodeSucceeded, "", reported("0", "143:RESCHEDULE"), false,
+		ProgressEntry{Status: progressCompleted, Message: msgStoppedByLeader}),
+	Entry("is Completed when its command succeeded, although Argo ends it as Failed",
+		workflow.NodeFailed, "", reported("0", "0:COMPLETE"), false,
+		ProgressEntry{Status: progressCompleted, ExitCode: ptr.To(int32(0)), Action: exitActionComplete}),
+	Entry("fails with Argo's message when its command failed, also once the wrapper ran out of retries",
+		workflow.NodeFailed, "main: Error (exit code 5)", reported("5", "5:FAIL"), false,
+		ProgressEntry{Status: progressFailed, Message: "Error (exit code 5)", ExitCode: ptr.To(int32(5)), Action: exitActionFail}),
+	Entry("fails when its pod was deleted, which stopped its container",
+		workflow.NodeError, "pod deleted", reported("0", "143:RESCHEDULE"), false,
+		ProgressEntry{Status: progressFailed, Message: msgPodDeleted, ExitCode: ptr.To(int32(143)), Action: exitActionReschedule}),
+	Entry("fails when its pod was deleted at the synchronized start's barrier, without an exit code",
+		workflow.NodeError, "pod deleted", reported("0", ":RESCHEDULE"), false,
+		ProgressEntry{Status: progressFailed, Message: msgPodDeleted, Action: exitActionReschedule}),
+	Entry("fails with the names of the tasks that didn't answer at the synchronized start's barrier",
+		workflow.NodeFailed, "", reported("0", ":RESCHEDULE:sim:timeout"), false,
+		ProgressEntry{
+			Status:  progressFailed,
+			Message: "Rescheduled: the group's other tasks did not answer within the synchronized start's timeout: sim.",
+			Action:  exitActionReschedule,
+		}),
+	Entry("fails with Argo's message when it ended as Error before the wrapper reported its exit",
+		workflow.NodeError, "init: Error (exit code 1)", nil, false,
+		ProgressEntry{Status: progressFailed, Message: "init: Error (exit code 1)", Action: exitActionReschedule}),
+	Entry("is Preempted when the scheduler evicted its pod",
+		workflow.NodeFailed, "", reported("0", "143:RESCHEDULE"), true,
+		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(143)), Action: exitActionReschedule}),
+	Entry("is Preempted when the scheduler evicted its pod as its command completed",
+		workflow.NodeFailed, "", reported("0", "0:COMPLETE"), true,
+		ProgressEntry{Status: progressPreempted, Message: preemptedMessage, ExitCode: ptr.To(int32(0)), Action: exitActionComplete}),
+	Entry("runs while Argo runs it", workflow.NodeRunning, "", nil, false, ProgressEntry{Status: progressRunning}),
+)
+
+func afterStart(duration time.Duration) *metav1.Time {
+	return ptr.To(metav1.NewTime(workflowStart.Add(duration)))
+}
+
+// In the table, Argo records the time that master got ready, 5 seconds after it started, as its end, and its group's
+// attempt ends after a minute.
+var _ = DescribeTable("the end of a task of a group with a leader other than the leader",
+	func(phase workflow.NodePhase, podPhase corev1.PodPhase, podEndedAfter time.Duration, expected *metav1.Time) {
+		wf := leaderWorkflow()
+		master := wf.Status.Nodes["wf-train-0-master"]
+		master.Phase, master.FinishedAt = phase, *afterStart(5 * time.Second)
+		wf.Status.Nodes["wf-train-0-master"] = master
+		var pods []corev1.Pod
+		if podPhase != "" {
+			pod := nodePod("pod-master", "wf-train-0-master")
+			pod.Status.Phase = podPhase
+			pod.Status.ContainerStatuses = []corev1.ContainerStatus{
+				{Name: "main", State: corev1.ContainerState{
+					Terminated: &corev1.ContainerStateTerminated{FinishedAt: *afterStart(podEndedAfter - time.Second)},
+				}},
+				{Name: "wait", State: corev1.ContainerState{
+					Terminated: &corev1.ContainerStateTerminated{FinishedAt: *afterStart(podEndedAfter)},
+				}},
+			}
+			pods = []corev1.Pod{pod}
+		}
+
+		entries, err := Compute(wf, pods)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(entriesByPath(entries)["train(1).master"].FinishedAt).To(Equal(expected))
+	},
+	Entry("comes from its pod's last container, when it ended on its own",
+		workflow.NodeFailed, corev1.PodFailed, 40*time.Second, afterStart(40*time.Second)),
+	Entry("comes from its pod's last container, when Argo stopped it once the leader ended",
+		workflow.NodeSucceeded, corev1.PodSucceeded, 65*time.Second, afterStart(65*time.Second)),
+	Entry("is its group's attempt's end, when Argo stopped it and its pod is gone",
+		workflow.NodeSucceeded, corev1.PodPhase(""), time.Duration(0), afterStart(time.Minute)),
+	Entry("is unknown while it runs", workflow.NodeRunning, corev1.PodPhase(""), time.Duration(0), (*metav1.Time)(nil)),
+)

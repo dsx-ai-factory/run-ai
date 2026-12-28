@@ -18,6 +18,10 @@ runai workspace submit <workload-name> -p <project-name> -i ubuntu -- ls -la
 # Submit a workload with a template
 runai workspace submit <workload-name> -p <project-name> --template <template-name>
 
+# Request a specific GPU model when submitting a template
+# If the selected pools do not report the model, submission still succeeds with a warning.
+runai workspace submit <workload-name> -p <project-name> --template <template-name> -g 1 --gpu-type <model>
+
 # Submit a workload with an environment asset
 runai workspace submit <workload-name> -p <project-name> --environment <environment-asset-name>
 
@@ -34,6 +38,7 @@ runai workspace submit <workload-name> -p <project-name> -i jupyter/scipy-notebo
 ### Options
 
 ```
+      --accelerator string                             Kubernetes accelerator resource name (default nvidia.com/gpu)
       --allow-privilege-escalation                     Allow the container to gain additional privileges after starting.
       --annotation stringArray                         Set of annotations to populate into the container running the workload
       --attach                                         Wait for the pod to start running, then attach to it as if 'runai attach' was called. Implies --tty and --stdin.
@@ -50,6 +55,7 @@ runai workspace submit <workload-name> -p <project-name> -i jupyter/scipy-notebo
       --create-home-dir                                Create a temporary home directory for the container. Defaults to true when --run-as-user is set, false otherwise.
       --datasource stringArray                         Specifies the data source asset to attach to the workload. Format: type=hostPath|nfs|pvc|git|s3|configMap|secretVolume,name=NAME
       --datavolume stringArray                         Mount a data volume. Format: name=DATA_VOLUME_NAME,mountpath=MOUNT_PATH.
+      --device-label-key string                        Node label key for the GPU model. Required when selecting a model for a resource other than nvidia.com/gpu
       --empty-dir-volume stringArray                   Mount an empty directory as a volume. Format: name=NAME,path=PATH,medium=MEDIUM,size-limit=SIZE.
       --env-my-credentials stringArray                 Set an environment variable from a user credential. Format: type=<dockerRegistry|genericSecret|ngcApiKey>,name=<ENV_VAR>,credential-name=<CREDENTIAL_NAME>[,key=<KEY>]. Key is required only for type=genericSecret. Requires cluster version 2.22+ (2.23+ for ngcApiKey).
       --env-pod-field-ref stringArray                  Set an environment variable from a pod field reference. Format: ENV_VARIABLE=FIELD_REFERENCE.
@@ -61,12 +67,14 @@ runai workspace submit <workload-name> -p <project-name> -i jupyter/scipy-notebo
       --extended-resource stringArray                  Request access to a Kubernetes extended resource. Format: resource_name=quantity.
       --external-url stringArray                       Expose a URL from the workload container. Format: container=PORT,url=https://external.runai.com,authusers=user1,authgroups=group1.
       --git-sync stringArray                           Mount a Git repository into the container. Format: name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION.
+      --gpu-compute-mode string                        GPU compute sharing mode. Valid values: time-slicing, sm-sharing. Requires cluster version 3.0.14+.
   -g, --gpu-devices-request positiveInt                Number of GPU devices to allocate for the workload (e.g. 1, 2).
       --gpu-memory-limit string                        Maximum GPU memory to allocate (e.g. 1G, 500M).
+      --gpu-memory-portion-limit positiveFloat         Maximum GPU memory fraction allowed per device (between 0 and 1).
+      --gpu-memory-portion-request positiveFloat       GPU memory fraction to allocate per device (between 0 and 1, e.g. 0.5).
       --gpu-memory-request string                      Amount of GPU memory to allocate (e.g. 1G, 500M).
-      --gpu-portion-limit positiveFloat                Maximum GPU fraction allowed for the workload (between 0 and 1).
-      --gpu-portion-request positiveFloat              Fraction of a GPU to allocate (between 0 and 1, e.g. 0.5).
       --gpu-request-type string                        Type of GPU request: portion, memory
+      --gpu-type string                                Exact GPU model label value. Use 'any' to clear the selection
   -h, --help                                           help for submit
       --host-ipc                                       Enable host IPC for the container. Default: false.
       --host-network                                   Enable host networking for the container. Default: false.

@@ -6,6 +6,9 @@ groups:
     storageRef:
     - name: data
       type: s3
+      inputs:
+      - directory: /datasets/robots/
+        mountPath: /mnt/in/robots
       output:
         mountPath: /mnt/out
 - name: hil

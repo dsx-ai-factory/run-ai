@@ -16,10 +16,11 @@
           <span class="text-b-overline-caps text-b-sub">{{ section.title }}</span>
           <runai-tooltip v-if="section.tooltip" :tooltip-text="section.tooltip" width="300px" />
         </div>
-        <div v-if="section.lines?.length" class="summary-section-lines column no-wrap text-b-body1">
-          <span v-for="(line, lineIndex) in section.lines" :key="lineIndex" class="summary-section-value">{{
-            line
-          }}</span>
+        <div v-if="section.pools?.length" class="summary-pools column no-wrap text-b-body1">
+          <div v-for="pool in section.pools" :key="pool.name" class="column no-wrap">
+            <span class="summary-section-value text-b-sub">{{ pool.name }}</span>
+            <span v-for="detail in pool.details" :key="detail" class="summary-section-value">{{ detail }}</span>
+          </div>
         </div>
         <span v-else class="summary-section-value" :class="section.isCount ? 'text-b-h6-md' : 'text-b-body1'">
           {{ section.value }}
@@ -43,7 +44,7 @@ interface ISummarySection {
   value: string;
   tooltip?: string;
   isCount?: boolean;
-  lines?: string[];
+  pools?: ISummaryNodePoolResources[];
 }
 
 export interface ISummaryNodePoolResources {
@@ -95,7 +96,7 @@ const sections = computed<ISummarySection[]>(() => [
     title: "Resources",
     tooltip: "All the resources available for matching labeled nodes within the node pool",
     value: NOT_SET,
-    lines: props.nodePoolResources?.flatMap(({ name, details }) => [name, ...details]),
+    pools: props.nodePoolResources,
   },
   ...(isProject.value
     ? []
@@ -147,6 +148,10 @@ const sections = computed<ISummarySection[]>(() => [
 
   // Matches the help icons in the scheduling table's headers; runai-tooltip pins its icon to this variable.
   --icon-size-default: var(--icon-size-small);
+}
+
+.summary-pools {
+  gap: var(--space-s);
 }
 
 .summary-section-value {

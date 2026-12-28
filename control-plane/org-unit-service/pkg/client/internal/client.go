@@ -78,8 +78,9 @@ func (client *OrgUnitClient) UpdateDepartmentsStatus(ctx context.Context, depart
 	return client.ApiClient.DepartmentsAPI.UpdateDepartmentStatus(ctx, departmentId).DepartmentStatusUpdateRequest(departmentStatusUpdateRequest).Execute()
 }
 
-func (client *OrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string) error {
-	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(false).NodePool(openapi.NodePool{
+func (client *OrgUnitClient) NodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, nodePoolName string, capabilities structs.NodePoolCapabilities) error {
+	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(false).
+		Quota(capabilities.Quota).AdjustableWeights(capabilities.AdjustableWeights).NodePool(openapi.NodePool{
 		Id:        &nodePoolId,
 		Name:      &nodePoolName,
 		ClusterId: clusterId,
@@ -144,8 +145,9 @@ func (client *OrgUnitClient) NodePoolDeleted(ctx context.Context, clusterId stri
 	return err
 }
 
-func (client *OrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string) error {
-	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(true).NodePool(openapi.NodePool{
+func (client *OrgUnitClient) DefaultNodePoolCreated(ctx context.Context, clusterId string, nodePoolId string, capabilities structs.NodePoolCapabilities) error {
+	_, err := client.ApiClient.NotificationsAPI.NodePoolUpdated(ctx).Default_(true).
+		Quota(capabilities.Quota).AdjustableWeights(capabilities.AdjustableWeights).NodePool(openapi.NodePool{
 		Id:        &nodePoolId,
 		ClusterId: clusterId,
 		Name:      ptr.To("default"),

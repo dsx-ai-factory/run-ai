@@ -6,6 +6,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   allNodePoolsColumnsMap,
+  allOrgUnitNodePoolsModalColumnsMap,
+  compareOverQuotaWeightLabels,
   nodePoolIndexColumns,
   nodePoolColumnName,
   type INodePoolTable,
@@ -79,5 +81,17 @@ describe("node-pool.table-model - CSV export flow (nodePoolIndexColumns via tabl
 
     const header = getCsvHeader();
     expect(header).toContain("Node pool");
+  });
+});
+
+describe("node-pool.table-model - over quota weight column sort", () => {
+  it("sorts weights by value and puts the Enabled and Disabled rows after them", () => {
+    const labels = ["10", "Enabled", "2", "20", "Disabled", "3", "7"];
+
+    expect([...labels].sort(compareOverQuotaWeightLabels)).toEqual(["2", "3", "7", "10", "20", "Disabled", "Enabled"]);
+  });
+
+  it("is the sort of the node pools dialog's over quota weight column", () => {
+    expect(allOrgUnitNodePoolsModalColumnsMap.overQuotaWeight.sort).toBe(compareOverQuotaWeightLabels);
   });
 });

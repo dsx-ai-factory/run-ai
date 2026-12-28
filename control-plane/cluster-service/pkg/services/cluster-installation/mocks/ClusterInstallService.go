@@ -231,7 +231,10 @@ func (_c *ClusterInstallService_GetInstallationString_Call) Run(run func(install
 		if args[1] != nil {
 			arg1 = args[1].(*cluster_installation.InstallationData)
 		}
-		run(arg0, arg1)
+		run(
+			arg0,
+			arg1,
+		)
 	})
 	return _c
 }

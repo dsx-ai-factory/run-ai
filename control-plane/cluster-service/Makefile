@@ -19,8 +19,6 @@ SHARED_PACKAGES_PATH_ABS=control-plane/cluster-service/pkg
 
 GO_TEST_PACKAGES=./pkg/... ./internal/... ./cmd/...
 
-BUILD_FLAGS=use_mocks:false
-
 ##@ Basic Commands
 
 test: build test-go integration-tests ## Run unit tests + integration tests.

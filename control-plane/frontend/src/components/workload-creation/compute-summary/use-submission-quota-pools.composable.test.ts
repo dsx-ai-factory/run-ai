@@ -11,6 +11,7 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
+import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import { useProjectGpuInventory } from "../hybrid-compute-resource-section/use-project-gpu-inventory";
 import { estimateCompute } from "./compute-estimate";
 import { computeSummaryInput } from "./compute-summary-input";
@@ -159,6 +160,7 @@ describe("submission quota pools", () => {
 
   it("distinguishes unavailable metadata, a CPU-only pool and an unknown scheduling mode", async () => {
     const cpuOnly = pool("cpu-only");
+    cpuOnly.phase = "Ready";
     delete cpuOnly.gpuTypes;
     vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
       { ...pool("guaranteed"), schedulingCapabilities: undefined },
@@ -175,6 +177,24 @@ describe("submission quota pools", () => {
     expect(state.pools.value[2].gpuTypes).toBeUndefined();
     expect(state.pools.value[2].guaranteed).toBeUndefined();
   });
+
+  it.each([
+    { phase: undefined, expectedMax: undefined },
+    { phase: "Empty", expectedMax: 80e9 },
+    { phase: "Ready", expectedMax: 80e9 },
+  ] as const)(
+    "keeps Any validation and the summary aligned with omitted GPU inventory (phase=$phase)",
+    async ({ phase, expectedMax }) => {
+      const other = { ...pool("ranked"), phase, gpuTypes: undefined };
+      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([pool("guaranteed"), other]);
+      const state = setup(project);
+      await flushPromises();
+      const compute = { gpuDevicesRequest: 1, gpuMemoryRequest: "90G", gpuRequestType: "memory" as const };
+      const input = computeSummaryInput({ compute });
+      expect(maxDeviceMemoryBytes(state.worker.projectPools.value, compute)).toBe(expectedMax);
+      expect(estimateCompute(input, state.pools.value).groups[0].exceededCapacity).toBe(expectedMax);
+    },
+  );
 
   it("skips unscoped compute assets and paginates cluster inventory without fabricating project quota", async () => {
     const state = setup();

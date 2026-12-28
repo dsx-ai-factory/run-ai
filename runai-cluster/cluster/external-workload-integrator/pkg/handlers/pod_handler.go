@@ -12,6 +12,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/handlers/commonparsers"
+	workflow "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/thirdpartyapi/argo/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/external-workload-integrator/pkg/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
@@ -20,6 +21,7 @@ import (
 	"github.com/rs/zerolog/log"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/utils/ptr"
@@ -66,10 +68,40 @@ func (h *PodTopOwnerHandler) Parse(ctx context.Context, object client.Object,
 	if h.IsSeparateWorkload(pod) {
 		setWorkflowTaskFields(pod, externalWorkload)
 		setWorkflowTaskStatus(pod, false, &externalWorkload.Status.ObservedStatus)
+		// only a failed attempt may have been ended by its workflow's cancel, so the Workflow isn't read for the rest
+		if externalWorkload.Status.ObservedStatus.Phase == v1alpha1.ExWFailedPhase {
+			setCanceledTaskStatus(h.ownerWorkflow(ctx, pod), pod, &externalWorkload.Status.ObservedStatus)
+		}
 		// the workload id labels of such a pod belong to its top owner's workload; they're set when it's handled as owned
 		return nil
 	}
 	return h.addTopOwnerWorkloadIdLabelIfNeeded(ctx, pod, pod.UID, pod.Annotations)
+}
+
+// ownerWorkflow returns the Workflow that owns the pod of a workflow's task, or nil when it can't be read, so that the
+// task's attempt keeps the status of its pod.
+func (h *PodTopOwnerHandler) ownerWorkflow(ctx context.Context, pod *corev1.Pod) *workflow.Workflow {
+	for _, owner := range pod.GetOwnerReferences() {
+		groupVersion, err := schema.ParseGroupVersion(owner.APIVersion)
+		if err != nil || groupVersion.Group != commonconstants.ArgoWorkflowGroup ||
+			owner.Kind != commonconstants.ArgoWorkflowKind {
+			continue
+		}
+		object, err := NewArgoWorkflowTopOwnerHandler(h.cachedClient).GetObject(ctx, owner.Name, pod.Namespace)
+		if err != nil {
+			log.Warn().Msgf("Failed to get Workflow <%s/%s> of pod <%s>: %s", pod.Namespace, owner.Name, pod.Name,
+				err.Error())
+			return nil
+		}
+		argoWorkflow, err := toWorkflow(object)
+		if err != nil {
+			log.Warn().Msgf("Failed to read Workflow <%s/%s> of pod <%s>: %s", pod.Namespace, owner.Name, pod.Name,
+				err.Error())
+			return nil
+		}
+		return argoWorkflow
+	}
+	return nil
 }
 
 func (h *PodTopOwnerHandler) IsSeparateWorkload(object client.Object) bool {

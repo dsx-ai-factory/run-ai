@@ -9,7 +9,7 @@ import (
 	"context"
 	"fmt"
 
-	runaipublic "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic"
+	runaipublic "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/runaipublic"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -19,11 +19,22 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
+)
+
+const (
+	// SnapshotOptInLabel is user-set on the pod template, and is the restore
+	// webhook's objectSelector. It is a label rather than an annotation for
+	// exactly that reason: an objectSelector cannot match annotations.
+	SnapshotOptInLabel = "run.ai/snapshot"
+	// SnapshotRestoreWebhookPath is where the restore webhook is served. The
+	// go-operator writes it into the webhook configuration's clientConfig and
+	// the anyworkload-controller registers it on its webhook server; if they
+	// disagreed the API server would call a path nothing answers.
+	SnapshotRestoreWebhookPath = "/mutate-pod-snapshot-restore"
 )
 
 const (
@@ -262,11 +273,11 @@ func webhooksFile(runaiConfig *runv1.RunaiConfig, snapshotInstalled bool) map[st
 				NamespaceSelector:       utils.NamespaceSelectorRunaiQueue(),
 				// A pod that has not opted in is never sent here.
 				ObjectSelector: &metav1.LabelSelector{
-					MatchLabels: map[string]string{constants.SnapshotOptInLabel: "true"},
+					MatchLabels: map[string]string{SnapshotOptInLabel: "true"},
 				},
 				ClientConfig: clientConfigWithNamespaceServiceAndPath(namespace,
 					anyworkloadServiceName,
-					constants.SnapshotRestoreWebhookPath),
+					SnapshotRestoreWebhookPath),
 				// reinvocationPolicy unset (Never): reinvocation would void the
 				// ordering the name buys, since a reinvoked webhook can run
 				// either side of runai-pod's own.

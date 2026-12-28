@@ -5,6 +5,7 @@
 
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { NodepoolGpuTypeDetails } from "@/swagger-models/cluster-service-client";
+import { scanGpuCapacity } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summary-input";
 
 export interface ISubmissionQuotaPool {
@@ -45,52 +46,14 @@ function gpuLimit(pools: ISubmissionQuotaPool[]) {
   return pools.reduce((sum, pool) => sum + (pool.limit ?? Infinity), 0);
 }
 
-function matchPools({ devices, gpuType, memory, nodePools }: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
-  const selected = new Set(nodePools);
-  const matchingPools: ISubmissionQuotaPool[] = [];
-  let smallest = Infinity;
-  let largest = 0;
-  let largestUndersized = 0;
-  let unknownCapacity = false;
-
-  for (const pool of pools) {
-    if (selected.size && !selected.has(pool.name)) continue;
-    if (!pool.gpuTypes) {
-      matchingPools.push(pool);
-      unknownCapacity = true;
-      continue;
-    }
-
-    let matches = false;
-    for (const gpu of pool.gpuTypes) {
-      if (gpuType && gpu.type !== gpuType) continue;
-      if (devices > (gpu.maxDevicesPerNode ?? gpu.totalDevices)) continue;
-      const bytes = gpu.gpuMemoryBytes;
-      if (memory.type === "memory" && bytes && bytes < memory.bytes) {
-        largestUndersized = Math.max(largestUndersized, bytes);
-        continue;
-      }
-      matches = true;
-      if (!bytes) {
-        unknownCapacity = true;
-        continue;
-      }
-      smallest = Math.min(smallest, bytes);
-      largest = Math.max(largest, bytes);
-    }
-    if (matches || !devices) matchingPools.push(pool);
-  }
-
-  // Missing capacity is unknown, never a zero-cost request.
-  const capacity = !unknownCapacity && largest ? { low: smallest, high: largest } : undefined;
-  // An unknown capacity is also a potential match. Only show a confirmed shortfall.
-  const exceededCapacity = !matchingPools.length && largestUndersized > 0 ? largestUndersized : undefined;
-  return { matchingPools, capacity, exceededCapacity };
-}
-
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory } = group;
-  const { matchingPools, capacity, exceededCapacity } = matchPools(group, pools);
+  const { matchingPools, capacity, exceededCapacity } = scanGpuCapacity(pools, {
+    devices,
+    gpuType,
+    nodePools: group.nodePools,
+    requestedBytes: memory.type === "memory" ? memory.bytes : undefined,
+  });
   // An absolute request can consume different fractions on different cards.
   let fraction: IGpuRange | undefined;
   let bytes: IGpuRange | undefined;
@@ -192,6 +155,6 @@ export function formatRange(value: IGpuRange | undefined, factor = 1, precision 
   return low === high ? low : `${low}–${high}`;
 }
 
-export function formatMemory(bytes: IGpuRange): string {
-  return bytes.low >= 1e9 ? `${formatRange(bytes, 1e-9)} GB` : `${formatRange(bytes, 1e-6)} MB`;
+export function formatMemory(bytes: IGpuRange, precision = 3): string {
+  return bytes.low >= 1e9 ? `${formatRange(bytes, 1e-9, precision)} GB` : `${formatRange(bytes, 1e-6, precision)} MB`;
 }

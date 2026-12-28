@@ -6,8 +6,8 @@
 package resources
 
 import (
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
-	kaiqueuecontroller "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/queue_controller"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
+	kaiqueuecontroller "github.com/kai-scheduler/api/kai/v1/queue_controller"
 	"k8s.io/utils/ptr"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"

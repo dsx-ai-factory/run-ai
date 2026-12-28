@@ -32,8 +32,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/snapshot"
 	workflow_wrapper "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workflow-wrapper"
 	workload_exporter "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter"
-	"github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/numa_placement_exporter"
-	kaiprom "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
+	"github.com/kai-scheduler/api/kai/v1/numa_placement_exporter"
+	kaiprom "github.com/kai-scheduler/api/kai/v1/prometheus"
 
 	admission_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/admission-controller"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/agent"

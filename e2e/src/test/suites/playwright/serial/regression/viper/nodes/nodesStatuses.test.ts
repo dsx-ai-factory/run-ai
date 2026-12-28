@@ -320,10 +320,24 @@ test.describe(`GPU fractioning cluster readiness, tags: ${tags.resource.nodes} $
     // Asserted on the component rather than on gpu-stack itself: gpu-stack ANDs the
     // nvidia and gpu-fractioning sub-checks, so a broken DCGM exporter would fail a test
     // about fractioning, and a broken fractioning chain would skip it instead of failing.
-    test('Should report the gpu-fractioning component as available', async () => {
+    test('Should report gpu-fractioning availability according to the target nodes', async () => {
+        const fractioningConfig = await kubeCli.getCrd<
+            KubernetesObject & {
+                status?: { conditions?: Array<{ type: string; status: string; reason?: string }> };
+            }
+        >(crds.gpuFractioningConfigCrd, 'default');
+        const conditions = fractioningConfig.status?.conditions ?? [];
+        expect(conditions).toContainEqual(expect.objectContaining({ type: 'Ready', status: 'True' }));
+        const noTargets = ['FractiondReady', 'MpsdReady'].every((type) =>
+            conditions.some((condition) => condition.type === type && condition.reason === 'NoTargetNodes')
+        );
+
         const gpuStack = await clusterUtils.getRequiredDependency('gpu-stack');
         const fractioning = gpuStack?.components?.['gpu-fractioning'];
         expect(fractioning, 'gpu-stack should carry a gpu-fractioning component').toBeDefined();
-        expect(fractioning.available).toBe(true);
+        expect(fractioning.available).toBe(!noTargets);
+        if (noTargets) {
+            expect(fractioning.reason).toContain('kai-gpu-fractioning has no target nodes');
+        }
     });
 });

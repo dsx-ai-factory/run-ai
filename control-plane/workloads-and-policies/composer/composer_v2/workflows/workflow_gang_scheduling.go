@@ -16,7 +16,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
-	kaiconstants "github.com/kai-scheduler/KAI-scheduler/pkg/common/constants"
+	kaiconstants "github.com/kai-scheduler/api/constants"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )

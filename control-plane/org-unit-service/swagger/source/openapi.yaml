@@ -126,10 +126,8 @@ paths:
     x-internal: true
     $ref: './requests/departments/GetDepartmentsRanking.yaml'
   /api/v1/org-unit/projects/resources/reset:
-    x-internal: true
     $ref: "./requests/projects/ResourcesReset.yaml"
   /api/v1/org-unit/departments/resources/reset:
-    x-internal: true
     $ref: "./requests/departments/ResourcesReset.yaml"
   /api/v1/org-unit/departments/node-pool-resources:
     $ref: "./requests/nodePoolResources/DepartmentNodePoolResources.yaml"

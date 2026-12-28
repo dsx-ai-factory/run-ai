@@ -12,8 +12,8 @@ import (
 
 const accessKeyAttributeProviderID = "runai-access-key-attribute-mapper"
 
-func newAccessKeyAttributeProtocolMapper(name, claimName, userAttribute, tenantId string, multivalued, intersectionEnabled bool) gocloak.ProtocolMapperRepresentation {
-	config := buildAccessKeyAttributeMapperConfig(claimName, userAttribute, tenantId, multivalued, intersectionEnabled)
+func newAccessKeyAttributeProtocolMapper(name, claimName, userAttribute, tenantId string, claimType ClaimType, multivalued, intersectionEnabled bool) gocloak.ProtocolMapperRepresentation {
+	config := buildAccessKeyAttributeMapperConfig(claimName, userAttribute, tenantId, claimType, multivalued, intersectionEnabled)
 
 	return gocloak.ProtocolMapperRepresentation{
 		Name:            gocloak.StringP(name),
@@ -25,17 +25,17 @@ func newAccessKeyAttributeProtocolMapper(name, claimName, userAttribute, tenantI
 }
 
 func NewAccessKeyGroupsProtocolMapper(tenantId string) gocloak.ProtocolMapperRepresentation {
-	return newAccessKeyAttributeProtocolMapper("Access Key Groups Mapper", "groups", utils.Groups, tenantId, true, true)
+	return newAccessKeyAttributeProtocolMapper("Access Key Groups Mapper", "groups", utils.Groups, tenantId, StringClaim, true, true)
 }
 
 func NewAccessKeyUIDProtocolMapper(tenantId string) gocloak.ProtocolMapperRepresentation {
-	return newAccessKeyAttributeProtocolMapper("Access Key UID Mapper", "uid", utils.UID, tenantId, false, false)
+	return newAccessKeyAttributeProtocolMapper("Access Key UID Mapper", "uid", utils.UID, tenantId, StringClaim, false, false)
 }
 
 func NewAccessKeyGIDProtocolMapper(tenantId string) gocloak.ProtocolMapperRepresentation {
-	return newAccessKeyAttributeProtocolMapper("Access Key GID Mapper", "gid", utils.GID, tenantId, false, false)
+	return newAccessKeyAttributeProtocolMapper("Access Key GID Mapper", "gid", utils.GID, tenantId, StringClaim, false, false)
 }
 
 func NewAccessKeySupplementaryGroupsProtocolMapper(tenantId string) gocloak.ProtocolMapperRepresentation {
-	return newAccessKeyAttributeProtocolMapper("Access Key SupplementaryGroups Mapper", "supplementarygroups", utils.SupplementaryGroups, tenantId, true, false)
+	return newAccessKeyAttributeProtocolMapper("Access Key SupplementaryGroups Mapper", "supplementarygroups", utils.SupplementaryGroups, tenantId, IntClaim, true, false)
 }

@@ -220,7 +220,7 @@ var _ = Describe("A Pod controller test", func() {
 					runaiManagedNamespace, runaiManagedNamespace2, project1, project2, kaiProject1, kaiProject2,
 					trainExisting, interactiveExisting, existingService, existingPod)
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient)
+				nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 				podHandler = handlers.NewPodHandler(backendClient, fakeCachedClient)
 				controllers.AddPodHandlerToCache(backendClient, fakeCachedClient, podHandler, nodeHandler)
 
@@ -299,7 +299,7 @@ var _ = Describe("A Pod controller test", func() {
 				fakeClientBuilder := fakerunaiclient.NewClientBuilder().WithScheme(GetTestScheme()).WithObjects(
 					runaiManagedNamespace, project1, kaiProject1)
 				fakeCachedClient = fakecachedclient.NewFakeCachedClient(fakeClientBuilder)
-				nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient)
+				nodeHandler := handlers.NewNodeHandler(backendClient, fakeCachedClient, nil)
 				podHandler = handlers.NewPodHandler(backendClient, fakeCachedClient)
 				podRateLimiter := controllers.AddPodHandlerToCache(backendClient, fakeCachedClient, podHandler, nodeHandler)
 				workloadHandler := handlers.NewWorkloadHandler(backendClient, fakeCachedClient, podHandler, podRateLimiter)

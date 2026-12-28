@@ -16,9 +16,9 @@ import (
 	_ "strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils/version"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/consts"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/version"
 
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/client-go/discovery"

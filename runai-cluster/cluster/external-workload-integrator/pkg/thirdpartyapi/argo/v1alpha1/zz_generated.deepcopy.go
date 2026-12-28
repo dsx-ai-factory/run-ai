@@ -67,6 +67,10 @@ func (in *Template) DeepCopyInto(out *Template) {
 	if in.Container != nil {
 		out.Container = in.Container.DeepCopy()
 	}
+	if in.Daemon != nil {
+		daemon := *in.Daemon
+		out.Daemon = &daemon
+	}
 }
 
 func (in *WorkflowStatus) DeepCopyInto(out *WorkflowStatus) {

@@ -4,8 +4,7 @@
 -->
 
 <template>
-  <component
-    :is="ENABLE_ORG_UNIT_FORMS_V3 ? DepartmentEditFormV3 : DepartmentEditFormV2"
+  <department-edit-form-v3
     v-if="!initialLoading && department"
     :key="formKey"
     :department="department"
@@ -27,7 +26,6 @@ import { useQuasar } from "quasar";
 import { DEPARTMENT_ROUTE_NAMES } from "@/router/department.routes/department.routes.names";
 
 // cmps
-import { DepartmentEditFormV2 } from "@/components/org-unit/v2/department/department-edit-form-v2";
 import { DepartmentEditFormV3 } from "@/components/org-unit/v2/department/department-edit-form-v3";
 
 // services
@@ -39,7 +37,6 @@ import { clusterService } from "@/services/control-plane/cluster.service/cluster
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useClusterStore } from "@/stores/cluster.store";
-import { useSettingStore } from "@/stores/setting.store";
 
 // utils
 import { alertUtil } from "@/utils/alert.util";
@@ -60,7 +57,6 @@ import { ENodeTelemetryGroupBy } from "@/models/cluster.model";
 import { ErrorAlert } from "@/utils/error-alert.util";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload, type INodePoolTotals } from "@/models/org-unit-forms.model";
 import type { INodePoolsNameAndId } from "@/models/node-pool.model";
-import { ENABLE_ORG_UNIT_FORMS_V3 } from "@/constants/org-unit.constants";
 import { useDepartmentEditAccess } from "@/composables/org-unit/use-department-edit-access.composable";
 import { VIEW_ONLY_SECTIONS_KEY } from "@/components/common/runai-view-only-badge";
 
@@ -72,7 +68,6 @@ const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const clusterStore = useClusterStore();
-const settingStore = useSettingStore();
 
 // State
 const initialLoading = ref(true);
@@ -93,7 +88,6 @@ const isNewDepartment = computed(() => {
 });
 
 const departmentId = computed(() => route.params.id as string);
-const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
 const isReadOnly = computed(() => route.name === DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW);
 const loadedDepartmentName = ref("");
 const isViewOnly = computed(
@@ -102,11 +96,7 @@ const isViewOnly = computed(
     !!department.value &&
     !canEditDepartment({ id: departmentId.value, clusterId: department.value.clusterId }),
 );
-// Only the V3 form leaves the access rules step out, so the V2 form must not get the badge.
-provide(
-  VIEW_ONLY_SECTIONS_KEY,
-  computed(() => ENABLE_ORG_UNIT_FORMS_V3 && isViewOnly.value),
-);
+provide(VIEW_ONLY_SECTIONS_KEY, isViewOnly);
 
 // Methods
 const initClusterId = (): void => {
@@ -126,17 +116,14 @@ const loadNewDepartment = async (clusterIdParam: string): Promise<void> => {
   const emptyDepartment = orgUnitUtil.getEmptyDepartmentModel({
     clusterId: clusterIdParam,
     nodePoolsNamesAndIds: getNodePoolsNamesAndIds(),
-    isCpuEnabled: ENABLE_ORG_UNIT_FORMS_V3 || isCpuEnabled.value,
+    isCpuEnabled: true,
   });
-  if (ENABLE_ORG_UNIT_FORMS_V3) {
-    // In V3 CPU quota is enabled per node pool, not by the tenant setting.
-    const cpuQuotaPoolIds = new Set(
-      nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id),
-    );
-    emptyDepartment.resources = emptyDepartment.resources?.map((resource) =>
-      cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
-    );
-  }
+  const cpuQuotaPoolIds = new Set(
+    nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id),
+  );
+  emptyDepartment.resources = emptyDepartment.resources?.map((resource) =>
+    cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
+  );
   department.value = emptyDepartment;
 };
 
@@ -311,15 +298,11 @@ const prepareDepartmentForSave = (
     prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (ENABLE_ORG_UNIT_FORMS_V3) {
-      // A new department starts every pool with the default weight, which fixed-weight pools reject.
-      prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
-        prepared.resources as Resources[],
-        nodePoolsMinimal.value,
-      );
-    } else if (!settingStore.isOverQuotaPriorityEnabled) {
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
+    // A new department starts every pool with the default weight, which fixed-weight pools reject.
+    prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
+      prepared.resources as Resources[],
+      nodePoolsMinimal.value,
+    );
   }
 
   return prepared;
@@ -364,7 +347,7 @@ const handleSaveSuccess = (savedDepartment: Department, action: ESaveOrgUnitActi
   department.value = updatedDepartment;
   loadedDepartmentName.value = savedDepartment.name;
 
-  if (wasNew && action !== ESaveOrgUnitAction.Close && ENABLE_ORG_UNIT_FORMS_V3) {
+  if (wasNew && action !== ESaveOrgUnitAction.Close) {
     // Without this a refresh reopens an empty create form, and creating again makes a duplicate.
     router.replace({
       name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
