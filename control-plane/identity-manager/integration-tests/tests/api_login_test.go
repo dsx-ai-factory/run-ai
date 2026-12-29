@@ -23,8 +23,6 @@ func TestGetLoginURL_MissingUserAgent(t *testing.T) {
 
 func TestGetLoginURL_HappyFlow(t *testing.T) {
 	t.Parallel()
-	// The endpoint answers with a redirect to the IdP login screen. Do not follow it: the
-	// Keycloak host in the Location header is not resolvable from the test runner.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, err := http.NewRequest(http.MethodGet, hostUrl+"/api/v1/login?authentication_flow=test&user_agent=test", nil)
 	require.NoError(t, err)

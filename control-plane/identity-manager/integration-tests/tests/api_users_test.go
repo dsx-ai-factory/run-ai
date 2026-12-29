@@ -610,7 +610,6 @@ func TestResetUserPassword_OldPasswordRejected(t *testing.T) {
 	_, _, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, oldPassword)).Execute()
 	require.NoError(t, err, "password must work before the reset")
 
-	// The generated client cannot decode the plain-string response body, so only the status is checked.
 	_, resp, _ := OpenapiClient.UsersAPI.ResetUserPassword(ctx, userID).Execute()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
