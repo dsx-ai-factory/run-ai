@@ -17,7 +17,7 @@
     </template>
     <div class="q-pt-sm q-pb-md">Select the cluster under which to create this {{ entityName }}</div>
     <div class="row">
-      <div class="col-10">
+      <div :class="entityName === 'department' ? 'cluster-field' : 'col-10'">
         <runai-cluster-dropdown
           :disabled="disabled"
           :cluster-id="clusterId"
@@ -116,4 +116,8 @@ export default defineComponent({
 });
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.cluster-field {
+  width: min(655px, 100%);
+}
+</style>
