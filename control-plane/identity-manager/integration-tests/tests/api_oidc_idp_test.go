@@ -33,6 +33,10 @@ func TestOIDCIdp_CreateAndDelete(t *testing.T) {
 	require.NotNil(t, resp)
 	require.Equal(t, http.StatusOK, httpResp.StatusCode)
 	require.Equal(t, idpAlias, resp.Alias)
+
+	httpResp, err = OpenapiClient.IdpsAPI.DeleteIdp(ctx, idpAlias).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, httpResp.StatusCode)
 }
 
 func TestOIDCIdp_Get(t *testing.T) {

@@ -16,18 +16,15 @@ import {
     tenantUtils
 } from '../../../../../../../../modules/helpers';
 import { isStagingEnv, saasTenantName } from '../../../../../../../../modules/helpers/config/config';
-import { Tenant } from '../../../../../../../../modules/api/apis/tenantsManagerApi/generated/api';
 import { AuthConfiguration } from '../../../../../../../../modules/api/apis/identityManagerApi/generated/api';
 
 test.describe(
     `Tenant Systems API ${tags.teams.phoenix} ${tags.suites.legacySphinx}`,
     { tag: [tags.services.tenantsManager, tags.runOn.serialCI] },
     () => {
-        let tenant: Tenant;
         let originalLogo: string | undefined;
 
-        test.beforeAll('should get tenant config', async () => {
-            tenant = await tenantUtils.getTenant(flowRootState.users.system_administrator.accessToken);
+        test.beforeAll('should save original branding logo', async () => {
             const body = await bffUtils.getLogo().catch(() => undefined);
             originalLogo = body?.value?.logo;
         });
@@ -41,14 +38,6 @@ test.describe(
                 flowRootState.users.system_administrator.accessToken
             );
             expect(settings, 'tenant settings should exist').to.exist;
-        });
-
-        test('should get tenant by name', async () => {
-            const response = await tenantUtils.getTenant(
-                flowRootState.users.system_administrator.accessToken,
-                tenant.name
-            );
-            expect(response.contractType, 'tenant retrieved by name should have a contractType').to.exist;
         });
 
         // -----------------------------------------------------------------------

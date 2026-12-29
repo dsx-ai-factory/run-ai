@@ -11,6 +11,7 @@ import (
 
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	auth_mocks "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/mocks"
+	"github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/structs"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 	"k8s.io/utils/ptr"
 )
@@ -64,4 +65,14 @@ func (m MockService) PrivilegeEscalationEvaluate(_ context.Context) authorizatio
 
 func (m MockService) PrivilegeEscalationEvaluateExecute(_ authorization_api.ApiPrivilegeEscalationEvaluateRequest) (*http.Response, error) {
 	return &http.Response{StatusCode: 204, Body: http.NoBody}, nil
+}
+
+// WithPermittedScopes grants system scope only to management-tenant callers, like cluster-service's
+// mock, so handlers that gate cross-tenant access on HasSystemPermissions can be exercised end to end.
+func (m MockService) WithPermittedScopes(ctx context.Context, _ authorization_api.ResourceType, _ string, _ authorization_api.Action) (context.Context, error) {
+	if subjectId, err := runaictx.ParseSubjectId(ctx); err != nil || subjectId == "" {
+		return ctx, structs.ErrPermissionDenied
+	}
+	scopes := &authorization_api.PermittedScopes{System: ptr.To(runaictx.IsManagementTenant(ctx))}
+	return context.WithValue(ctx, structs.PermittedScopesKey, scopes), nil
 }

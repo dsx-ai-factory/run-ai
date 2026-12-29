@@ -100,3 +100,27 @@ Red Hat OpenShift applies to tenant clusters. The NVIDIA Run:ai control plane ru
 | Azure Kubernetes Service (AKS)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Oracle Kubernetes Engine (OKE)         | Based on the upstream Kubernetes | Containerd | Supported | Supported |
 | Rancher Kubernetes Engine 2 (RKE2)     | Based on the upstream Kubernetes | Containerd | Supported | Supported |
+
+## Supported Network Configurations
+
+NVIDIA Run:ai supports IPv4-only and IPv6-only (single-stack) Kubernetes clusters. The installation steps are the same for both.
+
+| Network configuration | Support status |
+| --------------------- | -------------- |
+| IPv4-only             | Supported      |
+| IPv6-only             | Supported      |
+| Dual-stack            | Not tested     |
+
+NVIDIA Run:ai detects the IP family of each node automatically. No IPv6-specific configuration is needed, and on nodes where IPv6 is disabled in the kernel, components listen on IPv4 only. To restrict traffic to one IP family, use your infrastructure (for example, a NetworkPolicy or a firewall rule).
+
+On IPv6-only clusters, the frameworks and integrations you run as workloads (for example, vLLM, NVIDIA NIM, or NVIDIA Dynamo) must also support IPv6. Check each framework's own documentation.
+
+On IPv6-only clusters, the prerequisites and features you install must also support IPv6. See Prerequisites and Features for [Guided Installation](installation/guided-installation/prerequisites-and-features.md) or [Manual Helm](installation/install-using-helm/prerequisites-and-features.md).
+
+<Note>
+
+**Note**
+
+The control plane cluster and all tenant clusters must use the same IP family.
+
+</Note>

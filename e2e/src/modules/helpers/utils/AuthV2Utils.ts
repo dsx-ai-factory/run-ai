@@ -68,20 +68,6 @@ export class AuthV2Utils {
         return roleName.replace(/[^a-zA-Z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     }
 
-    async getLoginScreenURL(
-        accessToken: string,
-        authenticationFlow?: string,
-        redirectUrl?: string
-    ): Promise<number> {
-        identityManagerApi.loginApi.accessToken = accessToken;
-        const getLoginScreenURL = await identityManagerApi.loginApi.getLoginScreenURL(
-            accessToken,
-            authenticationFlow,
-            redirectUrl
-        );
-        return getLoginScreenURL.response.statusCode;
-    }
-
     async getUsers(accessToken: string): Promise<User[]> {
         identityManagerApi.usersApi.accessToken = accessToken;
         return (await identityManagerApi.usersApi.getUsers()).body;

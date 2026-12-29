@@ -36,9 +36,9 @@ func TestAccessKey_CreateAccessKey_HappyFlow(t *testing.T) {
 	require.NotNil(t, resp)
 	defer clientCleanup(t, ctx, resp.Id)
 
-	require.NotNil(t, resp.Id)
-	require.NotNil(t, resp.ClientSecret)
-	require.NotNil(t, resp.ClientId)
+	require.NotEmpty(t, resp.Id)
+	require.NotEmpty(t, resp.ClientSecret)
+	require.NotEmpty(t, resp.ClientId)
 	require.NotNil(t, resp.CreatedAt)
 	require.Equal(t, name, resp.Name)
 	require.NotEqual(t, resp.ClientId, resp.Name)
@@ -538,6 +538,7 @@ func TestAccessKey_GetAccessKeysAdministration_CreatedByFilter_HappyFlow(t *test
 	require.NotNil(t, resp)
 	require.Len(t, resp.AccessKeys, 1)
 	require.Equal(t, createdBy, resp.AccessKeys[0].CreatedBy)
+	require.Equal(t, accessKey1Name, resp.AccessKeys[0].Name)
 }
 
 func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_HappyFlow(t *testing.T) {
@@ -570,6 +571,7 @@ func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_HappyFlow(t *testi
 	require.NotNil(t, resp)
 	require.Len(t, resp.AccessKeys, 1)
 	require.Equal(t, clientID, resp.AccessKeys[0].ClientId)
+	require.Equal(t, accessKeyName, resp.AccessKeys[0].Name)
 }
 
 func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_NotFound(t *testing.T) {

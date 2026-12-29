@@ -96,6 +96,7 @@ import { MnnvlUtils } from './utils/mnnvlUtils';
 import { NumaUtils } from './utils/NumaUtils';
 import { WorkloadAuthUtils } from './utils/workloadAuthUtils';
 import { PersonalCredentialsUtils, PC_WLR, PC_ANNOTATION } from './utils/PersonalCredentialsUtils';
+import { WorkflowUtils } from './utils/WorkflowUtils';
 import {
     ensureControlPlaneCredentials,
     resolveControlPlaneCredentials,
@@ -179,6 +180,7 @@ const mnnvlUtils = new MnnvlUtils();
 const numaUtils = new NumaUtils();
 const workloadAuthUtils = new WorkloadAuthUtils();
 const personalCredentialsUtils = new PersonalCredentialsUtils();
+const workflowUtils = new WorkflowUtils();
 // Tools
 export {
     cliUtil,
@@ -258,7 +260,8 @@ export {
     mnnvlUtils,
     numaUtils,
     workloadAuthUtils,
-    personalCredentialsUtils
+    personalCredentialsUtils,
+    workflowUtils
 };
 
 const TopologyAnnotationName = 'kai.scheduler/topology';
