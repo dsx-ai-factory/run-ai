@@ -24111,7 +24111,6 @@ Components:
   k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/ptr v0.0.0-20261228143213-df350c747765
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20260626114624-be93311217bd
-  k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261228143213-df350c747765
   knative.dev/serving/pkg v0.48.1
   long 5.3.2
@@ -28767,7 +28766,6 @@ Components:
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260626114624-be93311217bd
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20260707023825-cf1189d6abe3
-  k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/internal/third_party/forked/golang v0.0.0-20261228143213-df350c747765
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/internal/third_party/forked/golang/net v0.0.0-20260707023825-cf1189d6abe3
