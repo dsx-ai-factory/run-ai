@@ -9,9 +9,11 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	runaihttp "github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx/http"
 	"github.com/stretchr/testify/require"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client/generated"
@@ -56,6 +58,7 @@ func TestGetTenants_FilterByName(t *testing.T) {
 	require.Len(t, tenants, 1)
 	require.Equal(t, created.Tenant.Id, tenants[0].Id)
 	require.Equal(t, created.Tenant.Name, tenants[0].Name)
+	require.NotEmpty(t, tenants[0].ContractType)
 }
 
 func TestGetTenants_FilterByAlias(t *testing.T) {
@@ -144,6 +147,43 @@ func TestDeleteTenantById_NotFound(t *testing.T) {
 	require.Error(t, err)
 	require.NotNil(t, resp)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+}
+
+// Malformed tenant ids must be rejected with 400 (not 500). The generated client takes
+// the id as int32, so it cannot send out-of-range or non-numeric values; this test builds
+// the request by hand and reuses the generated client's HTTP client.
+func TestDeleteTenantById_InvalidId(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		id      string
+		wantMsg string
+	}{
+		{name: "out of range", id: "9999999999999", wantMsg: "value out of range"},
+		{name: "not a number", id: "abc", wantMsg: "invalid syntax"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			query := url.Values{"isHardDelete": []string{"true"}}
+			req, err := http.NewRequestWithContext(newTestContext(), http.MethodDelete,
+				hostUrl+"/api/v1/tenants/"+url.PathEscape(tc.id)+"?"+query.Encode(), nil)
+			require.NoError(t, err)
+			runaihttp.SetHeaders(newTestContext(), req)
+
+			resp, err := OpenapiClient.GetConfig().HTTPClient.Do(req)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = resp.Body.Close() })
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+			require.Contains(t, string(body), tc.wantMsg)
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------

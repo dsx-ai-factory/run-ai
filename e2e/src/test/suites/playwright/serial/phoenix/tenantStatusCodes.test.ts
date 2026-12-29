@@ -73,26 +73,6 @@ test.describe(`Tenant creation status codes SH Multi-Tenancy: ${tags.teams.phoen
         }
     });
 
-    test('should return 400 when deleting a non-existent tenant value out of range', async function () {
-        const baseUrl = config.tenantUrl.replace('https://', '');
-        const tenantUrl = `https://console.${baseUrl}`;
-
-        token = await authUtils.authenticateSuperAdminAppAndGetToken(
-            'default',
-            settings.tenantClientSecret,
-            tenantUrl
-        );
-
-        const nonExistentTenantId = 9999999999999;
-        try {
-            await tenantUtils.deleteTenant(token.accessToken, tenantUrl, nonExistentTenantId, true);
-        } catch (error) {
-            logger.info(`Expected error occurred: ${error.message}`);
-            expect(error.statusCode, 'deleting a tenant with an out-of-range id should return 400 Bad Request').to.eql(StatusCodes.BAD_REQUEST);
-            expect(error.message, 'error message should indicate value out of range').to.contain('value out of range');
-        }
-    });
-
     test('should return 401 when deleting a tenant without authentication', async function () {
         const baseUrl = config.tenantUrl.replace('https://', '');
         const tenantUrl = `https://console.${baseUrl}`;
