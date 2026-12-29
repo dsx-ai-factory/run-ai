@@ -62,7 +62,7 @@ Dependencies
 | `github.com/aws/aws-sdk-go` | v1.55.8 | Apache-2.0 | https://github.com/aws/aws-sdk-go/blob/v1.55.8/LICENSE.txt |
 | `github.com/aws/aws-sdk-go/internal/sync/singleflight` | v1.55.8 | BSD-3-Clause | https://github.com/aws/aws-sdk-go/blob/v1.55.8/internal/sync/singleflight/LICENSE |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | https://pkg.go.dev/github.com/cespare/xxhash/v2@v2.3.0?tab=licenses |
-| `github.com/cncf/xds/go` | v0.0.0-20261218164300-4d933fe32d2f | Apache-2.0 | https://github.com/cncf/xds/blob/4d933fe32d2f/go/LICENSE |
+| `github.com/cncf/xds/go` | v0.0.0-20261229163640-f084f7676d01 | Apache-2.0 | https://github.com/cncf/xds/blob/f084f7676d01/go/LICENSE |
 | `github.com/cpuguy83/go-md2man/v2/md2man` | v2.0.7 | MIT | https://pkg.go.dev/github.com/cpuguy83/go-md2man/v2@v2.0.7?tab=licenses |
 | `github.com/dimchansky/utfbom` | v1.2.0 | Apache-2.0 | https://github.com/dimchansky/utfbom/blob/v1.2.0/LICENSE |
 | `github.com/envoyproxy/go-control-plane/envoy` | v1.40.1-0.20261228140055-1ac2994f9052 | Apache-2.0 | https://github.com/envoyproxy/go-control-plane/blob/1ac2994f9052/envoy/LICENSE |
