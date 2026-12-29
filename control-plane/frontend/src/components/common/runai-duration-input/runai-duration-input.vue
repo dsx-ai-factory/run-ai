@@ -209,8 +209,8 @@ export default defineComponent({
 }
 
 .runai-duration-inputs {
-  :deep(.q-field__label) {
-    color: var(--b-text-label);
+  :deep(.q-field--error .q-field__label) {
+    color: var(--text-error);
   }
 
   :deep(.q-field__native) {
