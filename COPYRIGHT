@@ -18301,7 +18301,6 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
-  github.com/go-openapi/jsonreference v1.0.4
   github.com/go-openapi/jsonreference v1.0.5
   github.com/go-openapi/loads v0.27.1
   github.com/go-openapi/runtime v0.36.0
@@ -26986,7 +26985,6 @@ Components:
   github.com/go-openapi/jsonreference v0.21.6
   github.com/go-openapi/jsonreference v1.0.2
   github.com/go-openapi/jsonreference v1.0.3
-  github.com/go-openapi/jsonreference v1.0.4
   github.com/go-openapi/jsonreference v1.0.5
 
 Copyright 2015-2025 go-swagger maintainers
