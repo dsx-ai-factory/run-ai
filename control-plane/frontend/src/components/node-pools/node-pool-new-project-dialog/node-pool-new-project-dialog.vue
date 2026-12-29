@@ -15,8 +15,8 @@
     <template #body>
       <q-form ref="form" class="new-department-form" @submit.prevent="createProject">
         <fieldset :disabled="fieldsDisabled" class="department-fields">
-          <p>Select the department under which to create this project</p>
-          <q-input :model-value="departmentPath" label="Scope" readonly stack-label class="department-cluster" />
+          <p>The project will be created under the following department and can use all of its node pools</p>
+          <q-input :model-value="departmentPath" label="Department" disable stack-label class="department-cluster" />
           <scheduling-department-name-fields
             v-model:department-name="name"
             v-model:description="description"
@@ -147,6 +147,10 @@ async function createProject() {
 </script>
 <style lang="scss" src="../node-pool-new-department-dialog/new-org-unit-dialog.scss"></style>
 <style lang="scss">
+.scheduling-new-project .department-cluster .q-field__control-container {
+  --text-disabled: #{$black-40};
+  opacity: 1 !important;
+}
 .scheduling-new-project .project-namespace {
   margin-bottom: 26px;
 }
