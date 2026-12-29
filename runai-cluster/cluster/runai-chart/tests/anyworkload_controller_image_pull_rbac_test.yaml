@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: Test native workflow image-pull RBAC
+
+templates:
+  - templates/clusterroles/anyworkload-controller.yaml
+
+tests:
+  - it: allows grant reconciliation only through project RoleBindings
+    documentSelector:
+      path: metadata.name
+      value: runai-anyworkload-controller-project
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: [rbac.authorization.k8s.io]
+            resources: [roles, rolebindings]
+            verbs: [get, list, watch, create, update, delete]
+
+  - it: keeps cluster-wide RBAC access read-only for owned-resource watches
+    documentSelector:
+      path: rules[0].resources[0]
+      value: namespaces
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: [rbac.authorization.k8s.io]
+            resources: [roles, rolebindings]
+            verbs: [get, list, watch]

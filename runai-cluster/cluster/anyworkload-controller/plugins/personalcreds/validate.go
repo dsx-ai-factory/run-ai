@@ -19,7 +19,7 @@ import (
 
 func (p *Plugin) WebhookValidate(
 	ctx context.Context,
-	_ *dromosv1alpha1.WorkloadRunner,
+	existingRunner *dromosv1alpha1.WorkloadRunner,
 	desiredRunner *dromosv1alpha1.WorkloadRunner,
 ) (admission.Warnings, field.ErrorList) {
 	if !pcreds.Has(desiredRunner) {
@@ -31,6 +31,10 @@ func (p *Plugin) WebhookValidate(
 	entries, err := pcreds.Get(desiredRunner)
 	if err != nil {
 		return nil, field.ErrorList{field.Invalid(annPath, desiredRunner.GetAnnotations()[pcreds.Annotation], err.Error())}
+	}
+
+	if shutdownOnlyUpdate(existingRunner, desiredRunner) {
+		return nil, nil
 	}
 
 	var errs field.ErrorList

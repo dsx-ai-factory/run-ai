@@ -28,6 +28,11 @@ rules:
       - update
       - patch
       - delete
+  # Grants are restricted to referenced pull Secrets by the native workflow plugin.
+  # The controller already holds the delegated Secret permission; no bind/escalate grant is needed.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, watch, create, update, delete]
   - apiGroups:
       - resource.nvidia.com
     resources:
@@ -100,6 +105,10 @@ rules:
       - get
       - list
       - watch
+  # Owned-resource watches observe grants across project namespaces. Writes stay project-scoped.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, list, watch]
   - apiGroups:
       - run.ai
     resources:

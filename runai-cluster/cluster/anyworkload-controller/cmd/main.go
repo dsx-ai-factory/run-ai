@@ -57,7 +57,7 @@ func run() error {
 	options := []app.Option{
 		app.WithScheme(scheme_init.Scheme()),
 		app.WithConfig(rcpconfig.Get[*dromosconfig.DromosConfig]()),
-		app.WithPlugins(networkingIntegration.Build, personalcreds.New, storage.New, nodeaffinity.New, mnnvl.NewBuilder(
+		app.WithPlugins(networkingIntegration.Build, personalcreds.New, argoworkflows.NewImagePullPlugin, storage.New, nodeaffinity.New, mnnvl.NewBuilder(
 			mnnvl.WithPodAffinityProvider(mnnvlconv.ProvidePodAffinity),
 			mnnvl.WithWorkloadLabelStampDisabled(),
 		)),

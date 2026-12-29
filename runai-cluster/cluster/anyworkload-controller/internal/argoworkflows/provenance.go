@@ -59,18 +59,23 @@ func (v *validator) attestPod(ctx context.Context, req admission.Request) admiss
 }
 
 func (v *validator) isTrustedController(ctx context.Context, username string) (bool, error) {
-	if v.trustedController != "" {
-		return username == v.trustedController, nil
+	controller, err := trustedControllerUsername(ctx, v.reader, v.trustedController)
+	return username == controller, err
+}
+
+func trustedControllerUsername(ctx context.Context, reader client.Reader, override string) (string, error) {
+	if override != "" {
+		return override, nil
 	}
 	installation := &corev1.Namespace{}
-	if err := v.reader.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, installation); err != nil {
-		return false, fmt.Errorf("cannot read the trusted Argo controller configuration: %w", err)
+	if err := reader.Get(ctx, client.ObjectKey{Name: constants.NamespaceRunAi}, installation); err != nil {
+		return "", fmt.Errorf("cannot read the trusted Argo controller configuration: %w", err)
 	}
 	controller := installation.Annotations[constants.ArgoSetupControllerAnnotation]
 	if controller == "" {
 		controller = defaultControllerUsername
 	}
-	return username == controller, nil
+	return controller, nil
 }
 
 func escapeKey(key string) string {
