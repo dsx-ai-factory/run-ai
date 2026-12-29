@@ -20,7 +20,9 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam/models"
 	realm_client "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/realm/client"
@@ -1360,4 +1362,124 @@ func removeClientProtocolMapper(t *testing.T, realm, clientUUID, mapperName stri
 		return
 	}
 	require.Failf(t, "protocol mapper not found", "%s on client %s", mapperName, clientUUID)
+}
+
+func grantUserTokenClaims(t *testing.T, ctx context.Context, username, password string) (*openapi.TokenResponse, jwt.MapClaims) {
+	t.Helper()
+	token, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, password)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	claims := jwt.MapClaims{}
+	_, _, err = jwt.NewParser().ParseUnverified(*token.AccessToken, &claims)
+	require.NoError(t, err)
+	return token, claims
+}
+
+func TestGrantUserToken_ReturnsAllTokens(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	token, _ := grantUserTokenClaims(t, ctx, username, password)
+	require.NotEmpty(t, token.GetAccessToken())
+	require.NotEmpty(t, token.GetRefreshToken())
+	require.NotEmpty(t, token.GetIdToken())
+}
+
+func TestGrantUserToken_ConcurrentLogins(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	const n = 5
+	tokens := make([]*openapi.TokenResponse, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			tokens[i], _, errs[i] = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, password)).Execute()
+		}(i)
+	}
+	wg.Wait()
+	for i := 0; i < n; i++ {
+		require.NoError(t, errs[i])
+		require.NotEmpty(t, tokens[i].GetAccessToken())
+		require.NotEmpty(t, tokens[i].GetRefreshToken())
+		require.NotEmpty(t, tokens[i].GetIdToken())
+	}
+}
+
+func TestGrantUserToken_ExpirationTime(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	_, claims := grantUserTokenClaims(t, ctx, username, password)
+	exp, err := claims.GetExpirationTime()
+	require.NoError(t, err)
+	require.NotNil(t, exp)
+	remaining := time.Until(exp.Time)
+	require.Greater(t, remaining, 10*time.Minute, "a fresh access token must not be about to expire")
+}
+
+func TestGrantUserToken_RequiredClaims(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	_, claims := grantUserTokenClaims(t, ctx, username, password)
+	require.Equal(t, username, claims["sub"])
+	require.Equal(t, username, claims["email"])
+	require.ElementsMatch(t, []string{"openid", "profile", "email"}, strings.Fields(claims["scope"].(string)))
+}
+
+func TestGrantUserToken_GroupsClaim(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	_, claims := grantUserTokenClaims(t, ctx, username, password)
+	if groups, ok := claims["groups"]; ok {
+		require.NotEmpty(t, groups, "groups claim, when present, must not be an empty list")
+	}
+}
+
+func TestGrantRefreshToken_SessionNotActiveAfterLogout(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	userID, username, password, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, ctx, userID)
+
+	token, _ := grantUserTokenClaims(t, ctx, username, password)
+	refreshReq := func(rt *string) openapi.TokenRequest {
+		return openapi.TokenRequest{
+			GrantType:    ptr.To(openapi.TOKENREQUESTGRANTTYPEENUM_REFRESH_TOKEN),
+			RefreshToken: rt,
+			ClientID:     ptr.To(serviceUtils.CLI_CLIENT_ID),
+		}
+	}
+	refreshed, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(refreshReq(token.RefreshToken)).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	logoutResp, err := OpenapiClient.UsersAPI.LogoutUser(ctx, userID).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, logoutResp.StatusCode)
+
+	_, resp, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(refreshReq(refreshed.RefreshToken)).Execute()
+	require.Error(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
