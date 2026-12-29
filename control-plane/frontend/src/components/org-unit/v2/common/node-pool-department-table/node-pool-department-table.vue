@@ -213,6 +213,7 @@
               <q-td :colspan="columns.length"
                 ><div class="rank-row">
                   <q-btn
+                    class="runai-icon-btn--default"
                     flat
                     round
                     dense
