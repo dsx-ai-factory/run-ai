@@ -62,6 +62,14 @@ Each prerequisite is configured under `prerequisites` in the configuration file,
 
 **Note**
 
+For `gpuOperator`, the installer detects an existing GPU Operator only when it is deployed as `gpu-operator` in the `gpu-operator` namespace (`nvidia-gpu-operator` on OpenShift). A GPU Operator installed in a custom namespace is not detected, so `mode: install` installs a second one. In that case, set `mode: skip` and also set `clusterConfig.global.nvidiaDcgmExporter.namespace` to the namespace of your GPU Operator.
+
+</Note>
+
+<Note>
+
+**Note**
+
 For air-gapped installations, prerequisites default to `mode: install`, so set each one to `mode: skip` (or `prerequisites.skip`) explicitly - validation fails otherwise.
 
 </Note>
