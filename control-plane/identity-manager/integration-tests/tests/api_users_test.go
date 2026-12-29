@@ -581,6 +581,64 @@ func TestChangeUserPassword_SameAsCurrentPassword(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
+func TestChangeUserPassword_EmptyFields(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name            string
+		currentPassword string
+		newPassword     string
+	}{
+		{name: "empty current password", currentPassword: "", newPassword: "NewPassword123!"},
+		{name: "empty current and new password", currentPassword: "", newPassword: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			userCtx, _, _ := getAuthenticatedUserContext(t)
+
+			req := openapi.UserChangePasswordRequest{CurrentPassword: tc.currentPassword, NewPassword: tc.newPassword}
+			_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).UserChangePasswordRequest(req).Execute()
+			require.Error(t, err)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		})
+	}
+}
+
+func TestChangeUserPassword_OldPasswordRejectedNewAccepted(t *testing.T) {
+	t.Parallel()
+	userCtx, username, tempPassword := getAuthenticatedUserContext(t)
+	const newPassword = "NewPassword123!"
+
+	_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).
+		UserChangePasswordRequest(openapi.UserChangePasswordRequest{CurrentPassword: tempPassword, NewPassword: newPassword}).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	ctx := newTestContext()
+	_, resp, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, tempPassword)).Execute()
+	require.Error(t, err, "old password must be rejected after a password change")
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	token, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, newPassword)).Execute()
+	require.NoError(t, err, "new password must be accepted after a password change")
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotEmpty(t, token.GetAccessToken())
+}
+
+func TestResetUserPassword_OldPasswordRejected(t *testing.T) {
+	t.Parallel()
+	ctx, userID, username, oldPassword := newLoginUser(t)
+
+	_, _, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, oldPassword)).Execute()
+	require.NoError(t, err, "password must work before the reset")
+
+	_, resp, _ := OpenapiClient.UsersAPI.ResetUserPassword(ctx, userID).Execute()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	_, resp, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, oldPassword)).Execute()
+	require.Error(t, err, "old password must be rejected after a password reset")
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
 func createTestUsers(t *testing.T, ctx context.Context, count int) []string {
 	var userIDs []string
 	for i := 0; i < count; i++ {
