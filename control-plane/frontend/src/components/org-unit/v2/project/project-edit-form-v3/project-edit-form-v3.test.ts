@@ -560,18 +560,18 @@ describe("ProjectEditFormV3", () => {
       expect(wrapper.findComponent(NodePoolsPriorityList).props("disableReorder")).toBe(false);
     });
 
-    it("shows the values being edited in the summary", async () => {
+    it("shows only the edited guaranteed GPUs in the summary", async () => {
       const wrapper = await mountExistingAtStep(EStepNames.GpuQuota);
       const before = wrapper.findComponent(OrgUnitWizardSummaryV3).props("nodePoolResources");
 
       wrapper
         .findComponent(ProjectsStepStub)
-        .vm.$emit("update:current-values", mockCpuEnabledNodePool.name, { quota: 7 });
+        .vm.$emit("update:current-values", mockCpuEnabledNodePool.name, { quota: 7, rank: "High", weight: 2, limit: 9 });
       await flushPromises();
 
       const after = wrapper.findComponent(OrgUnitWizardSummaryV3).props("nodePoolResources");
       expect(after).not.toEqual(before);
-      expect(JSON.stringify(after)).toContain("7");
+      expect(after).toContainEqual({ name: mockCpuEnabledNodePool.name, details: ["Guaranteed GPUs 7"] });
     });
 
     it("saves the step from the footer and then moves on", async () => {
