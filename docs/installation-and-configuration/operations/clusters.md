@@ -146,7 +146,7 @@ The instructions depend on the installation type you selected.
 
    * The ingress class in the command is the ingress class used by the control plane.
    * When FIPS mode is enabled, the command also includes a `customHelmValues` section under `cluster`, with `global.fipsMode` set to the FIPS mode.
-   * If the control plane uses a certificate signed by a local certificate authority, add the CA certificate chain to `cluster.yaml` before you run the installer. The installer creates the CA secret and enables the custom CA. For more information, see the [Guided Installation configuration reference](../installation/guided-installation/configuration-reference.md).
+   * If the control plane uses a certificate signed by a local certificate authority, add the CA certificate chain under `cluster` in the command's YAML before you run the command. The installer creates the CA secret and enables the custom CA. For more information, see the [Guided Installation configuration reference](../installation/guided-installation/configuration-reference.md).
 
      ```yaml
      cluster:
