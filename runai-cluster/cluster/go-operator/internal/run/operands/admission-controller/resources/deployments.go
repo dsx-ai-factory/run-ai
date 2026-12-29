@@ -95,13 +95,9 @@ func DeploymentForRunaiConfig(ctx context.Context, k8sReader client.Reader,
 						Name:  "GODEBUG",
 						Value: outils.FipsGodebugValue(runaiConfig, "off"),
 					},
-					{
-						Name:  "USE_DEBUG_LOG_LEVEL",
-						Value: strconv.FormatBool(*config.UseDebugLogLevel),
-					},
 				},
 				Args: func() []string {
-					args := []string{}
+					args := []string{"--log-level", strconv.Itoa(*config.LogLevel)}
 
 					if global.KubevirtCluster.Enabled {
 						args = append(args, "--runai-kubevirt-enabled-cluster")

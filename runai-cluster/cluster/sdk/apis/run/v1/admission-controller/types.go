@@ -8,6 +8,7 @@ package admission_controller
 
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
+	"go.uber.org/zap"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/utils/ptr"
@@ -46,10 +47,10 @@ type AdmissionController struct {
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Affinity *v1.Affinity `json:"affinity,omitempty"`
 
-	// UseDebugLogLevel states whether to use debug log level in the admission controller's logs.
-	// When enabled, the full body of every admission request and response is logged
+	// LogLevel specifies the log level of the admission controller (-1=debug, 0=info, 1=warning, 2=error...).
+	// At debug level, the full body of every admission request and response is logged
 	// +kubebuilder:validation:Optional
-	UseDebugLogLevel *bool `json:"useDebugLogLevel,omitempty"`
+	LogLevel *int `json:"logLevel,omitempty"`
 }
 
 // SetDefaultsWhereNeeded sets default for unset fields
@@ -83,8 +84,8 @@ func (a *AdmissionController) SetDefaultsWhereNeeded(globalRegistry string, glob
 	}
 	a.Resources.SetDefaultsWhereNeeded()
 
-	if a.UseDebugLogLevel == nil {
-		a.UseDebugLogLevel = ptr.To(false)
+	if a.LogLevel == nil {
+		a.LogLevel = ptr.To[int](int(zap.InfoLevel))
 	}
 }
 

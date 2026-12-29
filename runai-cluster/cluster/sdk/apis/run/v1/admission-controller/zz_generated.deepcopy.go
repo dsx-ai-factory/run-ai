@@ -52,9 +52,9 @@ func (in *AdmissionController) DeepCopyInto(out *AdmissionController) {
 		*out = new(v1.Affinity)
 		(*in).DeepCopyInto(*out)
 	}
-	if in.UseDebugLogLevel != nil {
-		in, out := &in.UseDebugLogLevel, &out.UseDebugLogLevel
-		*out = new(bool)
+	if in.LogLevel != nil {
+		in, out := &in.LogLevel, &out.LogLevel
+		*out = new(int)
 		**out = **in
 	}
 }

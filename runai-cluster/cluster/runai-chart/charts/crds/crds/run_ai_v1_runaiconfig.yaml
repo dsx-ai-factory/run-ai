@@ -623,6 +623,11 @@ spec:
                         description: Tag is the tag of the image
                         type: string
                     type: object
+                  logLevel:
+                    description: |-
+                      LogLevel specifies the log level of the admission controller (-1=debug, 0=info, 1=warning, 2=error...).
+                      At debug level, the full body of every admission request and response is logged
+                    type: integer
                   replicas:
                     description: Replicas specifies the number of replicas of the
                       admission controller
@@ -701,11 +706,6 @@ spec:
                           admission controller to write HTTP responses
                         type: integer
                     type: object
-                  useDebugLogLevel:
-                    description: |-
-                      UseDebugLogLevel states whether to use debug log level in the admission controller's logs.
-                      When enabled, the full body of every admission request and response is logged
-                    type: boolean
                 type: object
               advice-restart-controller:
                 description: AdviceRestartController specifies configuration for the

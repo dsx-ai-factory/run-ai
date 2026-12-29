@@ -98,8 +98,8 @@
         "affinity": {
           "$ref": "#/$defs/Affinity"
         },
-        "useDebugLogLevel": {
-          "type": "boolean"
+        "logLevel": {
+          "type": "integer"
         }
       },
       "type": "object"

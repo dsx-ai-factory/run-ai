@@ -46,16 +46,16 @@ var _ = Describe("Admission Controller", func() {
 		Expect(*admissionController.Replicas).To(Equal(int32(2)))
 	})
 
-	It("UseDebugLogLevel is not set should default to false", func() {
+	It("LogLevel is not set should default to info", func() {
 		admissionController.SetDefaultsWhereNeeded("", nil)
-		Expect(admissionController.UseDebugLogLevel).NotTo(BeNil())
-		Expect(*admissionController.UseDebugLogLevel).To(BeFalse())
+		Expect(admissionController.LogLevel).NotTo(BeNil())
+		Expect(*admissionController.LogLevel).To(Equal(0))
 	})
 
-	It("UseDebugLogLevel is set should not change", func() {
-		admissionController.UseDebugLogLevel = ptr.To(true)
+	It("LogLevel is set should not change", func() {
+		admissionController.LogLevel = ptr.To(-1)
 		admissionController.SetDefaultsWhereNeeded("", nil)
-		Expect(*admissionController.UseDebugLogLevel).To(BeTrue())
+		Expect(*admissionController.LogLevel).To(Equal(-1))
 	})
 
 })
