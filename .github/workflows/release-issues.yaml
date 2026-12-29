@@ -19,7 +19,8 @@ name: Release issues
 #     "Fixed in". Without it the field update fails and is reported.
 #   - Issues of the calling repository are handled with its GITHUB_TOKEN. For
 #     issues in other repositories, set GH_TOKEN and/or GIT_HUB_OSS to a token
-#     with Issues: write there and Pull requests: read here.
+#     with Issues: write there and Pull requests: read here. The dry run reports
+#     whether the tokens may update the issues it found.
 #   - The first run on a version line needs `start-tag`; later runs find it.
 #
 # Private issues are updated but never named in a public release, nor in the

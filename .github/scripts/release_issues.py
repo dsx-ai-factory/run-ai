@@ -44,6 +44,7 @@ API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
 TOKEN_VARS = ("GITHUB_TOKEN", "GH_TOKEN", "GIT_HUB_OSS")
 START_MARKER = "<!-- release-issues:start -->"
+RANGE_RE = re.compile(r"<!-- release-issues:from (\S+) -->")
 END_MARKER = "<!-- release-issues:end -->"
 ASSET_NAME = "issues.json"
 # GitHub rejects release notes longer than this.
@@ -51,6 +52,7 @@ MAX_BODY = 125_000
 # A backport of a backport: v2.x PR -> release-3.0 PR -> main PR.
 MAX_BACKPORT_DEPTH = 3
 BATCH = 25
+SETTLE_SECONDS = 15
 
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-.+]?(.+))?$")
 REF = (
@@ -71,6 +73,7 @@ CLOSING_RE = re.compile(
 )
 CHERRY_PICK_RE = re.compile(r"cherry picked from commit ([0-9a-f]{40})")
 SUBJECT_PR_RE = re.compile(r"\(#(\d+)\)")
+TRAILING_PR_RE = re.compile(r"\(#(\d+)\)\s*$")
 REVERT_RE = re.compile(r"^(?:\s*\[[^\]]*\])*\s*revert\b", re.I)
 
 
@@ -194,9 +197,14 @@ def merge_fixed_in(current: str, tag: str, prefix: str = "") -> str:
     return ", ".join(ordered + unknown)
 
 
-def pick_start(tag: str, releases: list[dict], prefix: str = "") -> tuple[str | None, str]:
+def pick_start(tag: str, releases: list[dict], prefix: str = "", *, preview: bool = False) -> tuple[str | None, str]:
     """Return (start tag, reason). The start is None when it must be given by hand."""
     version = parse_version(tag, prefix)
+    for release in releases:
+        # A re-run repairs the same range, even if an older release was processed since.
+        recorded = RANGE_RE.search(release.get("body") or "") if release["tag_name"] == tag else None
+        if recorded:
+            return recorded[1], "recorded by the previous run"
     older = []
     for release in releases:
         name = release["tag_name"]
@@ -208,6 +216,8 @@ def pick_start(tag: str, releases: list[dict], prefix: str = "") -> tuple[str | 
     for _, name, processed in same_line:
         if processed:
             return name, "newest processed release of this line"
+    if same_line and preview:
+        return same_line[0][1], "newest earlier release; none is processed yet"
     if same_line:
         return None, "no earlier release of this line has been processed"
     if older:
@@ -439,14 +449,17 @@ class Resolver:
             subject = message.split("\n", 1)[0]
             reverts = bool(REVERT_RE.match(subject))
             numbers = [(self.repo, int(n)) for n in SUBJECT_PR_RE.findall(subject)]
-            if not by_commit[sha] and numbers:
-                by_commit[sha] = {numbers[-1]}
+            # A squash merge appends its own PR; earlier numbers are of other PRs.
+            own_number = TRAILING_PR_RE.search(subject)
+            if not by_commit[sha] and own_number:
+                by_commit[sha] = {(self.repo, int(own_number[1]))}
             extra[sha] = set() if reverts else set(numbers)
             source = CHERRY_PICK_RE.search(message)
             if source and not reverts:
                 picked[sha] = source[1]
         self.load({k for keys in [*by_commit.values(), *extra.values()] for k in keys})
         sources = self.commit_prs(sorted(set(picked.values()))) if picked else {}
+        self.load({k for keys in sources.values() for k in keys})
 
         result = Result({}, len(commits), 0, [], [], [])
         merged: dict[tuple[str, int], set[tuple[str, int]]] = {}
@@ -509,8 +522,8 @@ def visible_issues(issues: dict[str, Issue], release_is_public: bool) -> list[Is
     return sorted(shown, key=lambda i: (i.repo.lower(), i.number))
 
 
-def render_section(issues: list[Issue], repo: str) -> str:
-    lines = [START_MARKER, "## Issues", ""]
+def render_section(issues: list[Issue], repo: str, start: str) -> str:
+    lines = [START_MARKER, f"<!-- release-issues:from {start} -->", "## Issues", ""]
     if issues:
         for issue in issues:
             prs = ", ".join(short_ref(r, n, repo) for r, n in sorted(issue.prs))
@@ -521,16 +534,19 @@ def render_section(issues: list[Issue], repo: str) -> str:
 
 
 def splice_section(body: str, section: str) -> str:
-    """Replace the existing section, or append one. Falls back to a pointer if too long."""
+    """Replace the existing section, or append one. Falls back to a pointer, then to bare markers."""
     body = (body or "").replace("\r\n", "\n")
     start, end = body.find(START_MARKER), body.find(END_MARKER)
     if start != -1 and end > start:
         before, after = body[:start], body[end + len(END_MARKER) :]
     else:
         before, after = (body.rstrip() + "\n\n") if body.strip() else "", ""
-    if len(before + section + after) > MAX_BODY:
-        section = f"{START_MARKER}\n## Issues\n\nSee `{ASSET_NAME}` in the assets.\n{END_MARKER}"
-    return before + section + after
+    head = section.split("## Issues", 1)[0]
+    pointer = f"{head}## Issues\n\nSee `{ASSET_NAME}` in the assets.\n{END_MARKER}"
+    for candidate in (section, pointer, head + END_MARKER):
+        if len(before + candidate + after) <= MAX_BODY:
+            return before + candidate + after
+    raise ApiError(0, "the release notes are too long to add the Issues section")
 
 
 def comment_body(repo: str, tag: str, prs: set[tuple[str, int]]) -> str:
@@ -549,13 +565,45 @@ class Writer:
         self.field_name = field_name
         self.fields: dict[str, dict | None] = {}
 
-    def field_for(self, org: str) -> dict | None:
-        if org not in self.fields:
-            fields = first_success(self.clients, lambda c: c.request("GET", f"/orgs/{org}/issue-fields"))
-            self.fields[org] = next(
-                (f for f in fields if f["name"].lower() == self.field_name.lower() and f["data_type"] == "text"), None
+    def field_for(self, client: Client, repo: str) -> dict | None:
+        # Read through the repository: the organization endpoint needs a permission
+        # that a workflow's own token never has.
+        if repo not in self.fields:
+            owner, name = repo.split("/")
+            data = client.graphql(
+                """query($o: String!, $n: String!) { repository(owner: $o, name: $n) { issueFields(first: 100) {
+                     nodes { ... on IssueFieldText { name fullDatabaseId visibility } } } } }""",
+                {"o": owner, "n": name},
             )
-        return self.fields[org]
+            fields = (data["repository"] or {}).get("issueFields")
+            if not fields:
+                raise ApiError(404, "issue fields not visible")
+            self.fields[repo] = next(
+                (f for f in fields["nodes"] if f and f.get("name", "").lower() == self.field_name.lower()), None
+            )
+        return self.fields[repo]
+
+    def check(self, issue: Issue) -> str:
+        """Say whether a real run could update the issue, without changing it."""
+        owner, name = issue.repo.split("/")
+
+        def look(client: Client) -> str:
+            data = client.graphql(
+                """query($o: String!, $n: String!, $i: Int!) { repository(owner: $o, name: $n) {
+                     issue(number: $i) { viewerCanSetFields } } }""",
+                {"o": owner, "n": name, "i": issue.number},
+            )
+            found = (data["repository"] or {}).get("issue")
+            if not found or not found["viewerCanSetFields"]:
+                raise ApiError(403, "no token may set its fields")
+            if self.field_for(client, issue.repo) is None:
+                return f"writable, but there is no {self.field_name!r} text field"
+            return "ready"
+
+        try:
+            return first_success(self.clients, look)
+        except ApiError as error:
+            return f"NOT WRITABLE ({error})"
 
     def _leaks(self, issue: Issue) -> bool:
         """True for a public issue in a release whose repository is private."""
@@ -578,30 +626,33 @@ class Writer:
         return ""
 
     def set_field(self, issue: Issue) -> str:
-        target = self.field_for(issue.repo.split("/")[0])
-        if target is None:
-            raise ApiError(404, f"no text issue field named {self.field_name!r} in the organization")
-        if self._leaks(issue) and target.get("visibility") == "all":
-            return "skipped: the field is public and this release is private"
+        """Update the field. Never returns its value: that may be restricted and this log public."""
 
         def write(client: Client) -> str:
+            target = self.field_for(client, issue.repo)
+            if target is None:
+                raise ApiError(404, f"no text issue field named {self.field_name!r}")
+            if self._leaks(issue) and target["visibility"] == "ALL":
+                return "skipped: the field is public and this release is private"
+            status = "unchanged"
             # Releases of two lines can finish together, and the API has no
             # compare-and-set, so read back and merge again if we were overwritten.
             for _ in range(3):
                 current = self.current_value(client, issue)
                 wanted = merge_fixed_in(current, self.tag, self.prefix)
                 if current == wanted:
-                    return wanted
+                    return status
                 # POST changes only this field; PUT would clear the others.
                 client.request(
                     "POST",
                     f"/repos/{issue.repo}/issues/{issue.number}/issue-field-values",
-                    {"issue_field_values": [{"field_id": target["id"], "value": wanted}]},
+                    {"issue_field_values": [{"field_id": int(target["fullDatabaseId"]), "value": wanted}]},
                 )
+                status = "updated"
                 time.sleep(1)
             if self.current_value(client, issue) != wanted:
                 raise ApiError(0, "field value did not settle")
-            return wanted
+            return status
 
         return first_success(self.clients, write)
 
@@ -649,7 +700,7 @@ class Writer:
                 (json.dumps(manifest, indent=2) + "\n").encode(),
             )
             # The section marks the release as processed, so it goes last.
-            body = splice_section(release.get("body"), render_section(issues, self.repo))
+            body = splice_section(release.get("body"), render_section(issues, self.repo, start))
             if body != release.get("body"):
                 client.request("PATCH", f"{path}/{release['id']}", {"body": body})
 
@@ -714,7 +765,7 @@ def run(args, clients: list[Client]) -> int:
     if args.start_tag:
         start, reason = args.start_tag, "given"
     else:
-        start, reason = pick_start(args.tag, releases, args.tag_prefix)
+        start, reason = pick_start(args.tag, releases, args.tag_prefix, preview=not args.write)
         if start is None:
             raise SystemExit(f"error: {reason}; pass --start-tag")
 
@@ -723,8 +774,15 @@ def run(args, clients: list[Client]) -> int:
 
     notes: dict[str, str] = {}
     failed = 0
-    if args.write:
-        writer = Writer(clients, args.repo, args.tag, args.tag_prefix, release_is_public, args.field_name)
+    writer = Writer(clients, args.repo, args.tag, args.tag_prefix, release_is_public, args.field_name)
+    if not args.write:
+        # Access is per repository, so one issue of each is enough.
+        checks: dict[str, str] = {}
+        for issue in result.issues.values():
+            if issue.repo not in checks:
+                checks[issue.repo] = writer.check(issue)
+        notes = {ref: checks[issue.repo] for ref, issue in result.issues.items()}
+    else:
         for ref, issue in sorted(result.issues.items()):
             steps = [("field", writer.set_field)]
             if not args.no_comment:
@@ -737,6 +795,18 @@ def run(args, clients: list[Client]) -> int:
                     failed += 1
                     outcome.append(f"{name}: FAILED ({error})")
             notes[ref] = "; ".join(outcome)
+        # Another line's release may have overwritten a field with a value it read
+        # before our write, so look once more after the last one has settled.
+        if result.issues:
+            time.sleep(SETTLE_SECONDS)
+        for ref, issue in result.issues.items():
+            if "FAILED" not in notes[ref]:
+                try:
+                    if writer.set_field(issue) == "updated":
+                        notes[ref] += "; field restored after a concurrent update"
+                except ApiError as error:
+                    failed += 1
+                    notes[ref] += f"; re-check FAILED ({error})"
         # Written even if an issue failed: the job fails and can be re-run, while
         # an unmarked release would credit its issues to the next tag.
         try:
