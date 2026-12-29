@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
+	wrapperconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -28,13 +29,14 @@ var namePattern = regexp.MustCompile(`^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
 var (
 	reservedLabels = datastructs.NewSet(
+		wrapperconstants.WorkflowTaskWrapperLabel,
 		workflowPodLabel,
 		workflowGroupLabel,
 		workflowTaskLabel,
 		composer.WorkloadCategoryLabel,
 		composer.SubmittedByLabel,
 	)
-	reservedAnnotations = datastructs.NewSet(composer.SubmittedByAnnotation)
+	reservedAnnotations = datastructs.NewSet(composer.SubmittedByAnnotation, wrapperconstants.WorkflowWrapperInjectedAnnotation)
 )
 
 const (
@@ -200,10 +202,10 @@ func validateTask(group *workloadsApi.WorkflowGroupsInner, taskIndex int, task *
 	if isBlank(task.Image.Get()) {
 		return badRequest(location + ": value for 'image' must be provided")
 	}
-	// the wrapper that will run each task will get the command as its arguments, so it won't have access to the
-	// default command of the image
-	if isBlank(task.Command.Get()) {
-		return badRequest(location + ": value for 'command' must be provided")
+	for _, env := range task.EnvironmentVariables {
+		if convutils.Deref(env.Name.Get(), "") == wrapperconstants.WorkflowWrapperOptionsEnv {
+			return badRequest(location + ": environment variable '" + wrapperconstants.WorkflowWrapperOptionsEnv + "' is reserved")
+		}
 	}
 	if computeRef := convutils.Deref(task.ComputeRef.Get(), ""); computeRef != "" && !profiles.compute.Has(computeRef) {
 		return badRequest(fmt.Sprintf("%s: computeRef: compute '%s' doesn't exist", location, computeRef))

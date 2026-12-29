@@ -1,0 +1,7 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    annotations:
+    - name: run.ai/task-wrapper-injected
+      value: "true"

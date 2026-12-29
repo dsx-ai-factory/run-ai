@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -49,7 +50,9 @@ var logger = slog.New(slog.NewTextHandler(os.Stderr, nil)).With("runai", true)
 // SIGQUIT.
 var stopSignals = []os.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT}
 
-// options are the wrapper's options, which come before the command.
+const wrapperOptionsEnv = "RUNAI_WRAPPER_OPTIONS"
+
+// options configures the wrapper from the command line or the task environment.
 type options struct {
 	// complete are the exit codes that end the task as succeeded, in addition to 0.
 	complete []exitCodeRange
@@ -119,6 +122,19 @@ func main() {
 }
 
 func run(args []string) (int, error) {
+	// Argo supplies the entire application command in this mode, even if its
+	// first argument looks like an installer or wrapper option.
+	if encoded, configured := os.LookupEnv(wrapperOptionsEnv); configured {
+		if len(args) == 0 {
+			return 0, errors.New("resolved application command is required")
+		}
+		opts, err := parseEnvironmentOptions(encoded)
+		if err != nil {
+			return 0, err
+		}
+		return runApplication(opts, args)
+	}
+
 	if len(args) > 0 && args[0] == "--install" {
 		destination, inputs, err := parseInstallArgs(args[1:])
 		if err != nil {
@@ -144,11 +160,20 @@ func run(args []string) (int, error) {
 			"go", runtime.Version())
 		return 0, nil
 	}
-	opts, command, err := parseArgs(args)
+	opts, command, err := parseOptions(args)
 	if err != nil {
 		return 0, err
 	}
+	if len(command) > 0 && command[0] == "--" {
+		command = command[1:]
+	}
+	if len(command) == 0 {
+		return 0, errors.New("application command is required after --")
+	}
+	return runApplication(opts, command)
+}
 
+func runApplication(opts options, command []string) (int, error) {
 	// Every signal is caught, as Argo's emissary does, so that no signal ends the wrapper before the command, nor
 	// between its runs.
 	signals := make(chan os.Signal, 16)
@@ -264,8 +289,27 @@ func addTerminationMessage(path, message string) error {
 	return nil
 }
 
-// parseArgs returns the wrapper's options and the command that follows them, after an optional --.
-func parseArgs(args []string) (options, []string, error) {
+func parseEnvironmentOptions(encoded string) (options, error) {
+	var values []string
+	if err := json.Unmarshal([]byte(encoded), &values); err != nil {
+		return options{}, fmt.Errorf("parse %s: %w", wrapperOptionsEnv, err)
+	}
+	if len(values) == 0 {
+		return options{}, errors.New("RUNAI_WRAPPER_OPTIONS must contain wrapper settings")
+	}
+	opts, remaining, err := parseOptions(values)
+	if err != nil {
+		return options{}, err
+	}
+	if len(remaining) != 0 {
+		return options{}, errors.New("RUNAI_WRAPPER_OPTIONS must contain only wrapper options")
+	}
+	return opts, nil
+}
+
+// parseOptions leaves the separator and command for the CLI. Environment settings
+// must contain only options, so the caller rejects any remaining arguments.
+func parseOptions(args []string) (options, []string, error) {
 	var opts options
 	valueOptions := []string{
 		"--complete",
@@ -328,12 +372,6 @@ func parseArgs(args []string) (options, []string, error) {
 		return options{}, nil, fmt.Errorf("options --group-peers, --sync-timeout and --stop-group require --group-port")
 	}
 
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
-	}
-	if len(args) == 0 {
-		return options{}, nil, fmt.Errorf("application command is required after --")
-	}
 	return opts, args, nil
 }
 
@@ -507,7 +545,7 @@ func hasTerminal() bool {
 }
 
 // installUsage is the installer's usage, which an invalid installer argument returns.
-const installUsage = "usage: runai-wrapper --install <destination> [--require-command-handover] [--input <path> ...]"
+const installUsage = "usage: runai-wrapper --install <destination> [--require-command-handover] [--require-pod-injection] [--input <path> ...]"
 
 // parseInstallArgs returns the installer's destination, and the task's inputs (--input), which the installer prepares
 // after it installs the wrapper. Older hello-world installers reject --require-command-handover, so a newer composer
@@ -521,6 +559,11 @@ func parseInstallArgs(args []string) (string, []string, error) {
 	var inputs []string
 	for len(args) > 0 {
 		switch {
+		case args[0] == "--require-pod-injection":
+			if os.Getenv("RUNAI_WRAPPER_INJECTED") != "true" {
+				return "", nil, errors.New("workflow wrapper injection is missing; upgrade the cluster admission controller")
+			}
+			args = args[1:]
 		case args[0] == "--require-command-handover":
 			args = args[1:]
 		case args[0] == "--input" && len(args) > 1 && filepath.IsAbs(args[1]):

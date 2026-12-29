@@ -1,0 +1,7 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    labels:
+    - name: run.ai/task-wrapper
+      value: "true"

@@ -36,6 +36,9 @@ func NewPodMutator(client kube_client2.Client, params *types.MutatingParams, dra
 }
 
 func (pm *PodMutator) MutatePod(pod *v1.Pod, request *v1beta1.AdmissionRequest) error {
+	if err := mutateWorkflowWrapper(pod, request); err != nil {
+		return err
+	}
 	namespaceName := getDestinationNamespace(pod, request)
 	namespace, err := pm.client.GetNamespace(namespaceName)
 	if err != nil {

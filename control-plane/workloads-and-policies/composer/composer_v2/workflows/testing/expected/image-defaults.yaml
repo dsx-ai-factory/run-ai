@@ -1,0 +1,353 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: image-defaults
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: image-defaults
+    name: image-defaults
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: image-defaults
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: runai-podgroup-train
+          template: runai-podgroup-train
+        - arguments: {}
+          name: runai-service-train
+          template: runai-service-train
+        - arguments: {}
+          dependencies:
+          - runai-podgroup-train
+          - runai-service-train
+          name: train
+          template: group-train
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-train
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: image-defaults
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: image-defaults
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: image-defaults
+            name: image-defaults-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: image-defaults
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 3
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-train
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: image-defaults
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: image-defaults
+              run.ai/workflow-group: train
+              workloadKind: Workflow
+              workloadName: image-defaults
+            name: image-defaults-train
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: image-defaults
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: train
+              workflows.argoproj.io/workflow: image-defaults
+          status:
+            loadBalancer: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: defaults
+          template: task-0-defaults
+        - arguments: {}
+          name: arguments
+          template: task-0-arguments
+        - arguments: {}
+          name: null-command
+          template: task-0-null-command
+      inputs: {}
+      metadata: {}
+      name: group-train
+      outputs: {}
+    - container:
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ARGUMENTS
+          value: arguments.image-defaults-train
+        - name: RUNAI_HOST_NULL_COMMAND
+          value: null-command.image-defaults-train
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        - name: RUNAI_WRAPPER_OPTIONS
+          value: '["--complete","7-7","--group-port","9900","--group-peers","arguments.image-defaults-train,null-command.image-defaults-train","--sync-timeout","600","--exit-markers-dir","/runai"]'
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        - --require-pod-injection
+        command:
+        - /runai-wrapper
+        env:
+        - name: RUNAI_WRAPPER_INJECTED
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['run.ai/task-wrapper-injected']
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: image-defaults-train
+        labels:
+          run.ai/task-wrapper: "true"
+          run.ai/workflow-group: train
+          run.ai/workflow-task: defaults
+      name: task-0-defaults
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"defaults","subdomain":"image-defaults-train"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - argument with spaces
+        - --flag
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_DEFAULTS
+          value: defaults.image-defaults-train
+        - name: RUNAI_HOST_NULL_COMMAND
+          value: null-command.image-defaults-train
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        - name: RUNAI_WRAPPER_OPTIONS
+          value: '["--complete","7-7","--group-port","9900","--group-peers","defaults.image-defaults-train,null-command.image-defaults-train","--sync-timeout","600","--exit-markers-dir","/runai"]'
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        - --require-pod-injection
+        command:
+        - /runai-wrapper
+        env:
+        - name: RUNAI_WRAPPER_INJECTED
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['run.ai/task-wrapper-injected']
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: image-defaults-train
+        labels:
+          run.ai/task-wrapper: "true"
+          run.ai/workflow-group: train
+          run.ai/workflow-task: arguments
+      name: task-0-arguments
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"arguments","subdomain":"image-defaults-train"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_DEFAULTS
+          value: defaults.image-defaults-train
+        - name: RUNAI_HOST_ARGUMENTS
+          value: arguments.image-defaults-train
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        - name: RUNAI_WRAPPER_OPTIONS
+          value: '["--group-port","9900","--group-peers","defaults.image-defaults-train,arguments.image-defaults-train","--sync-timeout","600","--exit-markers-dir","/runai"]'
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        - --require-pod-injection
+        command:
+        - /runai-wrapper
+        env:
+        - name: RUNAI_WRAPPER_INJECTED
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['run.ai/task-wrapper-injected']
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: image-defaults-train
+        labels:
+          run.ai/task-wrapper: "true"
+          run.ai/workflow-group: train
+          run.ai/workflow-task: null-command
+      name: task-0-null-command
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"null-command","subdomain":"image-defaults-train"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+  status:
+    finishedAt: null
+    startedAt: null
