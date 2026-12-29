@@ -477,7 +477,7 @@ func TestEnrichUserProfileAttributes_HappyFlow(t *testing.T) {
 	for _, attr := range result {
 		require.True(t, expectedAttributes[*attr.Name], "Unexpected attribute: %s", *attr.Name)
 		require.Equal(t, []string{"admin"}, attr.Permissions.Edit)
-		require.Equal(t, []string{"admin", "user"}, attr.Permissions.View)
+		require.Equal(t, []string{"admin"}, attr.Permissions.View)
 	}
 }
 
@@ -499,26 +499,24 @@ func TestEnrichUserProfileAttributes_NoChangeWhenAlreadyCorrect(t *testing.T) {
 }
 
 func TestEnrichUserProfileAttributes_OverwritesStaleUserEditPermission(t *testing.T) {
-	groupsName := utils.Groups
-	userProfile := []models.UserProfileAttributeMetadata{
-		{
-			Name: &groupsName,
-			Permissions: models.UserProfileAttributePermissions{
-				View: []string{"admin", "user"},
-				Edit: []string{"admin", "user"},
-			},
-		},
-	}
-	result, changed := enrichUserProfileAttributes(userProfile)
-	require.True(t, changed)
-	var groupsAttr *models.UserProfileAttributeMetadata
-	for i := range result {
-		if result[i].Name != nil && *result[i].Name == utils.Groups {
-			groupsAttr = &result[i]
+	userProfile := getCustomAttributes()
+	staleIndex := -1
+	for i := range userProfile {
+		if userProfile[i].Name != nil && *userProfile[i].Name == utils.Groups {
+			staleIndex = i
 		}
 	}
-	require.NotNil(t, groupsAttr)
-	require.Equal(t, []string{"admin"}, groupsAttr.Permissions.Edit)
+	require.NotEqual(t, -1, staleIndex)
+	userProfile[staleIndex].Permissions = models.UserProfileAttributePermissions{
+		View: []string{"admin", "user"},
+		Edit: []string{"admin", "user"},
+	}
+
+	result, changed := enrichUserProfileAttributes(userProfile)
+	require.True(t, changed)
+	require.Len(t, result, len(getCustomAttributes()))
+	require.Equal(t, []string{"admin"}, result[staleIndex].Permissions.Edit)
+	require.Equal(t, []string{"admin"}, result[staleIndex].Permissions.View)
 }
 
 func TestGetAuthExecutions_HappyFlow(t *testing.T) {
