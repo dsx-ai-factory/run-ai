@@ -42,6 +42,8 @@ github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.
 github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.0/go.mod h1:MlblK4HvqnOkQs6pU9ANOx9p8inktKSn9XlREuXENU0=
 github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.5 h1:VsVvUhPY9OCcgO32NnAhjz+oyGOgZ/CWa08CZqrfnBc=
 github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils v1.0.5/go.mod h1:jqO0+q1TnbjpcyoyDQ4bSrsixa8Ld522tIWdYc7bJiU=
+github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.4 h1:U+w8rduAfGjp+7Tsj5pwOmXMNjluOfdi+v0SacCfZcM=
+github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs v1.0.4/go.mod h1:PRrNF4hOfaRe8Y43i/KJDqgqysft0QAJ0GqAJnujAfg=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.4 h1:cLAz13MmYYYp7K8mu1eNKwct7B5FWGfxCD7rOOR8VVU=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.4/go.mod h1:rpVxni7LvMSyAVIPWEqVeJnP5Z9fk3JGdxf9o0hlqQg=
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.20 h1:usyN+dtsk9tHbta9o+KCszuGnz6JzAWza0uV74WFNCA=
