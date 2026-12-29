@@ -51,6 +51,9 @@ func createWorkflow(ctx context.Context, params *createWorkloadParams, spec *wor
 	if versionErr := services_utils.ValidateClusterSupportsCapability(ctx, params.Response.ClusterId, checker.MinVersionOfWorkflows); versionErr != nil {
 		return versionErr
 	}
+	if argoErr := services_utils.ValidateArgoWorkflowsInstalled(ctx, params.Response.ClusterId); argoErr != nil {
+		return argoErr
+	}
 
 	if identityErr := assignWorkloadIdentity(ctx, params, target); identityErr != nil {
 		return identityErr

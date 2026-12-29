@@ -21,10 +21,11 @@ import (
 var ErrClusterVersionEmpty = errors.New("cluster version is empty")
 
 const (
-	KnativeDependency     = "knative"
-	ScaleToZeroDependency = "enable-scale-to-zero"
-	NodeTypeDependency    = "kubernetes.podspec-nodeselector"
-	LWSDependency         = "lws"
+	KnativeDependency       = "knative"
+	ScaleToZeroDependency   = "enable-scale-to-zero"
+	NodeTypeDependency      = "kubernetes.podspec-nodeselector"
+	LWSDependency           = "lws"
+	ArgoWorkflowsDependency = "argo-workflows"
 )
 
 // clusterInfo holds the cluster information gathered from the cluster service
@@ -71,6 +72,7 @@ func setCacheClusterInfo(clusterId string, displayedCluster *clusterService.Disp
 			DistributedFrameworksStatus: constructDistributedFrameworksStatus(displayedCluster),
 			SubdomainRouting:            subdomainRouting(displayedCluster),
 			LWSAvailable:                lwsAvailable,
+			ArgoWorkflowsAvailable:      isArgoWorkflowsAvailable(displayedCluster),
 			ClusterDomain:               displayedCluster.GetDomain(),
 		},
 	}
@@ -186,6 +188,21 @@ func isLWSAvailable(displayedCluster *clusterService.DisplayedCluster) bool {
 	}
 
 	return lwsStatus.Available
+}
+
+// isArgoWorkflowsAvailable extracts whether Argo Workflows is installed. A cluster that doesn't report it, from before
+// it was reported, is assumed to have it, so that its workflows are accepted as they were before.
+func isArgoWorkflowsAvailable(displayedCluster *clusterService.DisplayedCluster) bool {
+	status := displayedCluster.Status.Get()
+	if status == nil {
+		return true
+	}
+	argoStatus, ok := status.GetDependencies().Optional[ArgoWorkflowsDependency]
+	if !ok {
+		return true
+	}
+
+	return argoStatus.Available
 }
 
 // constructDistributedFrameworksStatus builds the distributedFrameworksStatus map from the displayedCluster in safe manner
