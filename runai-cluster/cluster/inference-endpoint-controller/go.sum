@@ -46,8 +46,8 @@ github.com/go-openapi/go-yaml v0.0.8 h1:2kvJ2gIobnV3R1/shuwsVoLAAg7DRM63BXImvovK
 github.com/go-openapi/go-yaml v0.0.8/go.mod h1:pMsk2S5aHNgshYGvdTf81EYxO8xarehl354saIqGtRc=
 github.com/go-openapi/jsonpointer v1.0.5 h1:RTdqHggEKtuNqaO7PvlL85AMIz4wb1XpCsB0SX60KKc=
 github.com/go-openapi/jsonpointer v1.0.5/go.mod h1:SivQgDm+pN3uDCvVXQQil0IfApWrRXBZRBQJZaexDTc=
-github.com/go-openapi/jsonreference v1.0.4 h1:JQX4DkuQE12tqha53+oNxQczmHtVWHhd73MnCP4HhF8=
-github.com/go-openapi/jsonreference v1.0.4/go.mod h1:ajEi5opRM/RuQ2SnbUeyAdO5GUdpGRudLxinKVrUWG8=
+github.com/go-openapi/jsonreference v1.0.5 h1:r190BnYvBkHLoBXLZYe/co6QWw3N/epRhX5k61kW7ik=
+github.com/go-openapi/jsonreference v1.0.5/go.mod h1:GCGu7KK7a0fchdTZxCQh+6AwUNwKzV2AHNsPhRCM7Cg=
 github.com/go-openapi/swag v0.31.0 h1:YeGLdw5yzsM0BOShPJRBRV1si+6HHT0km3nJvgY0XcM=
 github.com/go-openapi/swag v0.31.0/go.mod h1:QmtMHAyLSenD1KNQLk4ZZ+N7Fz+iORjWoEyTehd2xdo=
 github.com/go-openapi/swag/cmdutils v0.31.0 h1:oZTUw0huyUUimLTYDQzm7yzld5uLS9PT6McDi1NpFfM=
@@ -95,8 +95,8 @@ github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX
 github.com/google/gofuzz v1.0.0/go.mod h1:dBl0BpW6vV/+mYPU4Po3pmUjxk6FQPldtuIdl/M65Eg=
 github.com/google/gofuzz v1.2.0 h1:xRy4A+RhZaiKjJ1bPfwQ8sedCA+YS2YcCHW6ec7JMi0=
 github.com/google/gofuzz v1.2.0/go.mod h1:dBl0BpW6vV/+mYPU4Po3pmUjxk6FQPldtuIdl/M65Eg=
-github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5 h1:H/7yTBv9u9yXTIXZtqcr7PQyur8CNTHC5iNILzMpK80=
-github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5/go.mod h1:yUo1AMMpsPIDFGuwDK8nLcf8+vvAd5l2O6JDZ6hpwrM=
+github.com/google/pprof v0.0.0-20261228195408-5a52a5d4ca5e h1:Zh87295I4nCfnmZ1RwraHzPm9h8v3q51x0Eclf+bw88=
+github.com/google/pprof v0.0.0-20261228195408-5a52a5d4ca5e/go.mod h1:yUo1AMMpsPIDFGuwDK8nLcf8+vvAd5l2O6JDZ6hpwrM=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 h1:b8c0IGRXg1OlB+DBCEoo6W+p7oR8Xyd5MYG7lOorvJ8=
