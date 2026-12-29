@@ -13,7 +13,9 @@
   }
 }
 
-.runai-expansion-item.prevent-top-padding.q-expansion-item--popup:last-child {
+.runai-expansion-item.prevent-top-padding.q-expansion-item--popup:last-child,
+.scheduling-rules-step :deep(.runai-expansion-item.prevent-top-padding.q-expansion-item--popup),
+.access-rules-step :deep(.runai-expansion-item.prevent-top-padding.q-expansion-item--popup) {
   padding-bottom: 0;
 }
 
@@ -51,7 +53,7 @@
   }
 }
 
-:deep(.wizard-content-footer) .org-unit-form-footer {
+:deep(.org-unit-form-footer) {
   padding-top: 30px;
 }
 
