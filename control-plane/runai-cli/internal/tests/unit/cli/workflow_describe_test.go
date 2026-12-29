@@ -204,6 +204,12 @@ Priority Class:\s+normal`))
 
 	unavailableProgress := progressPage("0", `{"code":503,"message":"workflow progress is temporarily unavailable"}`)
 	unavailableProgress.status = http.StatusServiceUnavailable
+	matchedWorkflow := lookup(contextProject, `[{"id":"workflow-id","name":"train-v1","projectName":"context-project"}]`)
+	missingWorkflowDetails := []exchange{
+		matchedWorkflow,
+		{path: describeWorkflowPath, status: http.StatusNotFound, body: `{"code":404,"message":"V2 workload snapshot workflow-id not found"}`},
+	}
+	workloadDetailsPath := "/api/v1/workloads/" + describeWorkflowID
 	for _, tc := range []struct {
 		name       string
 		args       []string
@@ -236,6 +242,32 @@ Priority Class:\s+normal`))
 				{path: describeWorkflowPath, body: strings.ReplaceAll(describeWorkflow, describeWorkflowID, "other-id")},
 			},
 			wantError: "response does not match workload ID",
+		},
+		{
+			name: "Argo manifest reports the Run:ai workflow requirement", args: []string{"train-v1"},
+			exchanges: append(missingWorkflowDetails, exchange{
+				path: workloadDetailsPath,
+				body: `{"sourceApi":"WorkloadsV2","additionalFields":{"nativeWorkflow":false}}`,
+			}),
+			wantError:  "workflow describe supports only Run:ai workflows",
+			wantOutput: "Error: Failed to describe workflow. workflow describe supports only Run:ai workflows",
+		},
+		{
+			name: "unconfirmed workflow origin preserves not found", args: []string{"train-v1"},
+			exchanges: append(missingWorkflowDetails, exchange{
+				path: workloadDetailsPath,
+				body: `{"sourceApi":"WorkloadsV2"}`,
+			}),
+			wantError:  "404 Not Found",
+			wantOutput: "V2 workload snapshot workflow-id not found",
+		},
+		{
+			name: "workflow access denied skips origin lookup", args: []string{"train-v1"},
+			exchanges: []exchange{
+				matchedWorkflow,
+				{path: describeWorkflowPath, status: http.StatusForbidden, body: `{"code":403,"message":"forbidden"}`},
+			},
+			wantError: "403 Forbidden",
 		},
 		{
 			name: "progress API failure", args: []string{"train-v1"},
