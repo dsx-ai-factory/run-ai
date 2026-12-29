@@ -34,19 +34,20 @@ const (
 		"spec":{"priorityClass":"normal","groups":[
 			{"name":"prepare","tasks":[{"name":"setup"}]},
 			{"name":"training","leader":"worker","tasks":[{"name":"sim"},{"name":"worker"}]},
-			{"name":"evaluate","tasks":[{"name":"evaluate"}]}
+			{"name":"evaluate","tasks":[{"name":"evaluate"},{"name":"report"}]}
 		]}
 	}`
 	describeProgressFirstPage = `{"next":7,"entries":[
 		{"path":"evaluate","type":"group","name":"evaluate","dependsOn":["training"],"status":"NotStarted"},
 		{"path":"evaluate.evaluate","type":"task","name":"evaluate","parentPath":"evaluate","status":"NotStarted"},
+		{"path":"evaluate.report","type":"task","name":"report","parentPath":"evaluate","status":"NotStarted"},
 		{"path":"prepare","type":"group","name":"prepare","status":"Completed","startedAt":"2026-12-28T12:00:00Z","finishedAt":"2026-12-28T12:04:00Z"},
 		{"path":"prepare(1)","type":"attempt","name":"prepare","parentPath":"prepare","attempt":1,"status":"Completed"},
 		{"path":"prepare(1).setup","type":"task","name":"setup","parentPath":"prepare(1)","status":"Completed"},
-		{"path":"training","type":"group","name":"training","dependsOn":["prepare"],"status":"Running"},
-		{"path":"training(1)","type":"attempt","name":"training","parentPath":"training","attempt":1,"status":"Failed","message":"Task failed.\r\nFailed task:  worker.","startedAt":"2026-12-28T12:04:00Z","finishedAt":"2026-12-28T12:16:00Z"}
+		{"path":"training","type":"group","name":"training","dependsOn":["prepare"],"status":"Running"}
 	]}`
 	describeProgressSecondPage = `{"entries":[
+		{"path":"training(1)","type":"attempt","name":"training","parentPath":"training","attempt":1,"status":"Failed","message":"Task failed.\r\nFailed task:  worker.","startedAt":"2026-12-28T12:04:00Z","finishedAt":"2026-12-28T12:16:00Z"},
 		{"path":"training(1).sim","type":"task","name":"sim","parentPath":"training(1)","status":"Completed","message":"Stopped when the leader ended."},
 		{"path":"training(1).worker","type":"task","name":"worker","parentPath":"training(1)","status":"Failed","action":"RESCHEDULE","message":"Rescheduled: the command exited with code 6."},
 		{"path":"training(2)","type":"attempt","name":"training","parentPath":"training","attempt":2,"status":"Running"},
@@ -65,7 +66,8 @@ const (
 				]},
 				{"attempt":2,"status":"Running","tasks":[{"name":"sim","status":"Running"},{"name":"worker","status":"Running"}]}
 			]},
-			{"name":"evaluate","dependsOn":["training"],"status":"NotStarted","attempts":[]}
+			{"name":"evaluate","dependsOn":["training"],"status":"NotStarted","attempts":[],
+			 "tasks":[{"name":"evaluate","status":"NotStarted"},{"name":"report","status":"NotStarted"}]}
 		]
 	}`
 )
@@ -174,7 +176,7 @@ Priority Class:\s+normal`))
 		g.Expect(output).To(gomega.ContainSubstring("└─ attempt 2"))
 		g.Expect(output).To(gomega.MatchRegexp(`worker \[leader\]\s+Failed\s+Rescheduled: the command exited with code 6\.`))
 		g.Expect(output).To(gomega.MatchRegexp(`evaluate\s+training\s+Not started`))
-		g.Expect(output).NotTo(gomega.ContainSubstring("└─ evaluate"))
+		g.Expect(output).NotTo(gomega.MatchRegexp(`[├└]─ (evaluate|report)\b`))
 	})
 
 	t.Run("timestamp columns", func(t *testing.T) {
