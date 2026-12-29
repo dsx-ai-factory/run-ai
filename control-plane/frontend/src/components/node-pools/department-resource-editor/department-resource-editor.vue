@@ -81,7 +81,8 @@
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
-          }}<template v-if="quotaBudget"> to {{ quotaBudget.available }}</template
+          }}<template v-if="recommendedBudget && recommendedBudget.available >= recommendedMinimum">
+            to {{ recommendedBudget.available }}</template
           >.<br
         /></template>
         Non-preemptible workload usage:
@@ -196,6 +197,9 @@ const proposedWeightPercentage = computed(() => {
 const context = ref<IDepartmentValidationContext>(props.context ?? {});
 const recommendedMinimum = computed(() => recommendedDepartmentQuotaMinimum(context.value));
 const quotaBudget = computed(() => departmentQuotaBudget(props.value, context.value));
+const recommendedBudget = computed(
+  () => quotaBudget.value ?? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true }),
+);
 const errorMessage = computed(() =>
   validation.value.errors
     .map((message) => {
@@ -220,10 +224,7 @@ function capacityMessage() {
     return quotaBudget.value
       ? `The project’s quota exceeds the department’s quota. To remain within the quota, enter a number up to ${formatGpuCount(quotaBudget.value.available)}.`
       : "The project’s quota exceeds the department’s quota. Reduce the project’s quota to remain within the quota.";
-  // Unlimited peers do not reserve a fixed GPU count. Only the wizard warning uses this upper bound.
-  const budget = wizardQuota.value
-    ? departmentQuotaBudget(props.value, context.value, { allowUnlimitedPeers: true })
-    : quotaBudget.value;
+  const budget = wizardQuota.value ? recommendedBudget.value : quotaBudget.value;
   return budget
     ? `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${formatGpuCount(budget.available)}.`
     : "The department’s quota exceeds the node pool’s total. Reduce the department’s quota to remain within the limit.";

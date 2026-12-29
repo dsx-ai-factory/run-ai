@@ -300,7 +300,7 @@ describe("department resource editor", () => {
     { value: 6, finiteQuotaSum: 147, unlimitedQuotaCount: 1, available: 3 },
     { value: -1, finiteQuotaSum: 150, unlimitedQuotaCount: 2, available: 0 },
   ])(
-    "shows the wizard warning with $available GPUs left alongside Unlimited",
+    "recommends and warns about the $available GPUs left alongside Unlimited in the wizard",
     async ({ value, available, ...totals }) => {
       const wrapper = mount(Editor, {
         props: {
@@ -312,6 +312,7 @@ describe("department resource editor", () => {
         },
         global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
       });
+      expect(wrapper.get(".quota-hint").text()).toContain(`From 0 to ${available}.`);
       await wrapper.get("input").setValue("200");
       expect(wrapper.get("p.text-warning").text()).toBe(
         `The department’s quota exceeds the node pool’s total. To remain within the limit, enter a number up to ${available} GPUs.`,
@@ -335,7 +336,7 @@ describe("department resource editor", () => {
     expect(wrapper.get("p.text-warning").text()).not.toContain("up to");
     wrapper.unmount();
   });
-  it("omits a remaining maximum outside the wizard when other quotas are unlimited or aggregates are incomplete", async () => {
+  it("shows the remaining recommendation alongside Unlimited without changing validation outside the wizard", async () => {
     const wrapper = mount(Editor, {
       props: {
         value: 6,
@@ -345,12 +346,20 @@ describe("department resource editor", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".quota-hint").text()).not.toContain(" to ");
+    expect(wrapper.get(".quota-hint").text()).toContain("From 0 to 120.");
+    await wrapper.get("input").setValue("130");
+    expect(wrapper.find("p.text-warning").exists()).toBe(false);
     await wrapper.get("input").setValue("200");
     expect(wrapper.get("p.text-warning").text()).not.toContain("up to");
     wrapper.unmount();
+  });
+  it.each([
+    { childQuotaSum: 0, capacity: 144 },
+    { childQuotaSum: 6, capacity: 16, finiteQuotaSum: 19, unlimitedQuotaCount: 1 },
+    { childQuotaSum: 0, capacity: 16, finiteQuotaSum: 7, unlimitedQuotaCount: 1, totalsComplete: false },
+  ])("omits a missing or contradictory upper bound for %o", (context) => {
     const incomplete = mount(Editor, {
-      props: { value: 6, kind: EResourceEditorKind.Quota, id: "a", context: { childQuotaSum: 0, capacity: 144 } },
+      props: { value: 6, kind: EResourceEditorKind.Quota, id: "a", context },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
     expect(incomplete.get(".quota-hint").text()).not.toContain(" to ");
