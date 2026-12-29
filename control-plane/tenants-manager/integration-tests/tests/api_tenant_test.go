@@ -149,8 +149,9 @@ func TestDeleteTenantById_NotFound(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 }
 
-// The generated client only accepts int32 ids, so ids that cannot be parsed as int32
-// must be sent as a raw HTTP request.
+// Malformed tenant ids must be rejected with 400 (not 500). The generated client takes
+// the id as int32, so it cannot send out-of-range or non-numeric values; this test builds
+// the request by hand and reuses the generated client's HTTP client.
 func TestDeleteTenantById_InvalidId(t *testing.T) {
 	t.Parallel()
 
@@ -173,7 +174,7 @@ func TestDeleteTenantById_InvalidId(t *testing.T) {
 			require.NoError(t, err)
 			runaihttp.SetHeaders(newTestContext(), req)
 
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := OpenapiClient.GetConfig().HTTPClient.Do(req)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = resp.Body.Close() })
 			body, err := io.ReadAll(resp.Body)
