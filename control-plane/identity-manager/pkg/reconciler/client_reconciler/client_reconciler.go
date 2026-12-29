@@ -8,6 +8,7 @@ package client_reconciler
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam"
@@ -23,6 +24,8 @@ import (
 )
 
 var obsoleteClientIDs = []string{utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID}
+
+var blockedClientIDs = []string{utils.KEYCLOAK_ACCOUNT_CLIENT_ID, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID}
 
 type ClientsReconcilerConfig struct {
 	hostTemplate string
@@ -112,9 +115,9 @@ func (cr *ClientsReconciler) disableObsoleteClients(ctx context.Context, realm s
 	if realm == utils.MASTER_REALM {
 		return nil
 	}
-	for _, clientID := range obsoleteClientIDs {
+	for _, clientID := range slices.Concat(obsoleteClientIDs, blockedClientIDs) {
 		if err := cr.clientReconcilerHelper.DisableClientIfExists(ctx, realm, clientID); err != nil {
-			return fmt.Errorf("failed to disable obsolete client %s in realm %s: %w", clientID, realm, err)
+			return fmt.Errorf("failed to disable client %s in realm %s: %w", clientID, realm, err)
 		}
 	}
 	return nil

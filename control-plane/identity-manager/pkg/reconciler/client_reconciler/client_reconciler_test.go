@@ -70,6 +70,8 @@ func TestNonSSOMappersWithExistsClients(t *testing.T) {
 	reconcilerHelperMock.On("ReconcileClient", context.Background(), mock.Anything, mock.Anything).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLI_CLIENT_ID).Return(nil)
 
 	err := testSubject.Reconcile(context.Background(), realmName, true)
@@ -96,6 +98,8 @@ func TestSSOMappersWithExistsClients(t *testing.T) {
 	reconcilerHelperMock.On("ReconcileClient", context.Background(), mock.Anything, mock.Anything).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLI_CLIENT_ID).Return(nil)
 
 	err := testSubject.Reconcile(context.Background(), realmName, true)
@@ -128,6 +132,8 @@ func TestReconcileDoesNotManageSharedInstallerClient(t *testing.T) {
 	reconcilerHelperMock.On("ReconcileClient", context.Background(), mock.Anything, mock.Anything).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLI_CLIENT_ID).Return(nil)
 
 	err := testSubject.Reconcile(context.Background(), realmName, true)
@@ -152,6 +158,8 @@ func TestReconcileDisablesAdminCliClient(t *testing.T) {
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID).Return(nil)
 
 	err := testSubject.Reconcile(context.Background(), realmName, true)
 	assert.Nil(t, err)
