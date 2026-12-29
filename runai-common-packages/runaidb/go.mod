@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
-	github.com/aws/smithy-go v1.33.0
+	github.com/aws/smithy-go v1.33.1
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.9
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics v1.2.17
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing v1.0.40
@@ -84,6 +84,6 @@ require (
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gorm.io/driver/clickhouse v0.7.0 // indirect
-	gorm.io/driver/mysql v1.6.0 // indirect
+	gorm.io/driver/mysql v1.6.1 // indirect
 	gorm.io/plugin/opentelemetry v0.1.16 // indirect
 )

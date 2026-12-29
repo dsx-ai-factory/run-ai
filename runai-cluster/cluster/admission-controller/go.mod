@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/dra v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261228021243-31e207f8b45d
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261228021243-31e207f8b45d
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20261229024330-f5ee12ca04da
+	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0-20261229024330-f5ee12ca04da
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.13
 	github.com/dyson/certman v0.2.1
 	github.com/golang/mock v1.6.0
@@ -17,7 +17,7 @@ require (
 	k8s.io/api v0.37.4
 	k8s.io/apimachinery v0.37.4
 	k8s.io/client-go v0.37.4
-	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
+	k8s.io/utils v0.0.0-20261228143213-df350c747765
 	sigs.k8s.io/controller-runtime v0.24.1
 	sigs.k8s.io/karpenter v1.16.0
 )
@@ -45,7 +45,7 @@ require (
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
 	github.com/go-openapi/jsonpointer v1.0.5 // indirect
-	github.com/go-openapi/jsonreference v1.0.4 // indirect
+	github.com/go-openapi/jsonreference v1.0.5 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
