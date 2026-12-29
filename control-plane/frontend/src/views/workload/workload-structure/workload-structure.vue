@@ -375,7 +375,7 @@ const setDefaultPodSelection = (): void => {
   }
 
   // Preserve the user's current pod + container if the pod still exists. Re-running
-  // handlePodSelected would clobber selectedContainerName back to the first container
+  // handlePodSelected would clobber selectedContainerName back to the default container
   // on every auto-refresh tick, which breaks an in-flight Logs/Terminal session.
   if (selectedPodName.value && contextPods.value.some((pod) => pod.name === selectedPodName.value)) {
     return;
@@ -387,7 +387,7 @@ const setDefaultPodSelection = (): void => {
 const handlePodSelected = (podName: string): void => {
   selectedPodName.value = podName;
   const pod = contextPods.value.find((entry) => entry.name === podName);
-  selectedContainerName.value = pod?.containers?.[0]?.name ?? "";
+  selectedContainerName.value = workloadUtil.getDefaultContainerName(workload.value?.type, pod);
 };
 
 const handleContainerSelected = (containerName: string): void => {

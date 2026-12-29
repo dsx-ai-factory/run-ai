@@ -71,6 +71,7 @@ export const workloadUtil = {
   getWorkloadStatusColOptions,
   getPodStatusColOptions,
   sortPods,
+  getDefaultContainerName,
   isWorkloadSourceControlPlane,
   isPhaseUpdateRecordType,
   getWorkloadIcon,
@@ -227,6 +228,14 @@ function getPodStatusColOptions(pod: WorkloadServicePod): IStatusColOptions {
     statusOptions.status = pod.k8sPhase;
   }
   return statusOptions;
+}
+
+function getDefaultContainerName(workloadType: string | undefined, pod?: WorkloadServicePod): string {
+  // Argo can list its wait sidecar first. Pod summaries omit the default-container annotation.
+  if (workloadType === EExternalWorkloadType.Task && pod?.containers?.some((container) => container.name === "main")) {
+    return "main";
+  }
+  return pod?.containers?.[0]?.name ?? "";
 }
 
 function sortPods(pods: WorkloadServicePod[]): WorkloadServicePod[] {

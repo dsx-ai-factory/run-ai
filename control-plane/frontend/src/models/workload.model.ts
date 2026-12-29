@@ -155,6 +155,7 @@ export enum EExternalWorkloadType {
   TaskRun = "TaskRun",
   PipelineRun = "PipelineRun",
   Workflow = "Workflow",
+  Task = "Task",
   ScheduledWorkflow = "ScheduledWorkflow",
   NVIDIANIM = "NVIDIA-NIM",
   JAXJob = "JAXJob",
