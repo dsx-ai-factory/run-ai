@@ -201,8 +201,8 @@ class NodePoolDiscoveryFixture {
 
 test.use({ testIdAttribute: 'aid' });
 
-test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.nodepools}`, () => {
-    supportedFrom(SupportedVersions.V3_1)(function () {
+supportedFrom(SupportedVersions.V3_1)(() => {
+    test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.nodepools}`, () => {
         let browser: BrowserEngine;
         let page: Page;
         let resources: SchedulingFormResources;
@@ -2472,10 +2472,8 @@ test.describe(`V3 scheduling forms, tags: ${tags.teams.loong} ${tags.tool.ui} ${
             });
         });
     });
-});
 
-test.describe(`Workload scheduling on a dedicated Node Pool, tags: ${tags.teams.loong} ${tags.tool.api} ${tags.resource.nodepools}`, () => {
-    supportedFrom(SupportedVersions.V3_1)(function () {
+    test.describe(`Workload scheduling on a dedicated Node Pool, tags: ${tags.teams.loong} ${tags.tool.api} ${tags.resource.nodepools}`, () => {
         let fixture: NodePoolDiscoveryFixture;
         let workloadResources: SchedulingFormResources;
         let trainings: Training[];
