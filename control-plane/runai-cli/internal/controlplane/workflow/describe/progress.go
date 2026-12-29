@@ -11,6 +11,7 @@ import (
 	"time"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 )
 
 type Details struct {
@@ -55,13 +56,13 @@ type progressFields struct {
 func newDetails(workflow *openapi.Workflow, projectName string, entries []openapi.WorkflowProgressEntry, now time.Time) *Details {
 	groups := make(map[string]*openapi.WorkflowProgressEntry)
 	children := make(map[string][]*openapi.WorkflowProgressEntry)
-	seen := make(map[string]struct{}, len(entries))
+	seen := make(datastructs.Set[string], len(entries))
 	for i := range entries {
 		entry := &entries[i]
-		if _, exists := seen[entry.Path]; exists {
+		if seen.Has(entry.Path) {
 			continue
 		}
-		seen[entry.Path] = struct{}{}
+		seen.Add(entry.Path)
 		if entry.Type == openapi.WORKFLOWPROGRESSENTRYTYPE_GROUP {
 			groups[entry.Path] = entry
 		} else {

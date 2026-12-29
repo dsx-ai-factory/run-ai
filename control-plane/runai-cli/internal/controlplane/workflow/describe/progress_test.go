@@ -13,7 +13,7 @@ import (
 	"github.com/onsi/gomega"
 )
 
-func TestNewDetailsOrdersAttemptsAndUsesSpecDependencies(t *testing.T) {
+func TestNewDetailsOrdersUniqueAttemptsAndUsesSpecDependencies(t *testing.T) {
 	g := gomega.NewWithT(t)
 	const trainingName, evaluationName = "train", "evaluate"
 	var training openapi.WorkflowGroupsInner
@@ -36,6 +36,7 @@ func TestNewDetailsOrdersAttemptsAndUsesSpecDependencies(t *testing.T) {
 		{Path: evaluationName, Name: evaluationName, Type: openapi.WORKFLOWPROGRESSENTRYTYPE_GROUP, Status: openapi.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED},
 		{Path: trainingName, Name: trainingName, Type: openapi.WORKFLOWPROGRESSENTRYTYPE_GROUP, Status: openapi.WORKFLOWPROGRESSENTRYSTATUS_RUNNING},
 		tenth,
+		second,
 		second,
 	}
 
