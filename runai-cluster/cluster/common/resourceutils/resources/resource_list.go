@@ -95,6 +95,11 @@ func AddRunaiAnnotationsRequestedResources(podAnnotations map[string]string,
 		zap.S().Warnf("Failed to parse GPU memory annotations: %s", err)
 	} else {
 		if memory.HasRequest {
+			// Scale only for reporting. The status updater applies the device count separately.
+			if devices := gpuFractionDeviceCount(podAnnotations); devices > 1 {
+				memory.Request.Mul(devices)
+				memory.Limit.Mul(devices)
+			}
 			addResource(requests, constants.GpuMemoryResourceName, memory.Request)
 		}
 		if memory.HasRequest || !memory.Limit.IsZero() {
@@ -118,6 +123,19 @@ func AddRunaiAnnotationsRequestedResources(podAnnotations map[string]string,
 	}
 }
 
+func gpuFractionDeviceCount(annotations map[string]string) int64 {
+	value := annotations[constants.AnnotationGpuFractionDevices]
+	if value == "" {
+		return 1
+	}
+	count, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		zap.S().Warnf("Failed to parse %s annotation %s", constants.AnnotationGpuFractionDevices, value)
+		return 1
+	}
+	return count
+}
+
 func addLegacyGpuFractionRequests(podAnnotations map[string]string, requests, limits v1.ResourceList) {
 	// Add gpu fraction request. The gpu-fraction annotation carries the per-device
 	// fraction (e.g. "0.5"); when the workload requests multiple devices at that
@@ -129,12 +147,8 @@ func addLegacyGpuFractionRequests(podAnnotations map[string]string, requests, li
 		if err != nil {
 			zap.S().Warnf("Failed to parse %s annotation %s", constants.AnnotationGpuFraction, gpuFraction)
 		} else {
-			if numDevicesStr, ok := podAnnotations[constants.AnnotationGpuFractionDevices]; ok && numDevicesStr != "" {
-				if numDevices, parseErr := strconv.ParseInt(numDevicesStr, 10, 64); parseErr != nil {
-					zap.S().Warnf("Failed to parse %s annotation %s", constants.AnnotationGpuFractionDevices, numDevicesStr)
-				} else if numDevices > 1 {
-					quantity = *resource.NewMilliQuantity(quantity.MilliValue()*numDevices, resource.DecimalSI)
-				}
+			if numDevices := gpuFractionDeviceCount(podAnnotations); numDevices > 1 {
+				quantity = *resource.NewMilliQuantity(quantity.MilliValue()*numDevices, resource.DecimalSI)
 			}
 			addResource(requests, constants.NvidiaGpuResourceName, quantity)
 			addResource(limits, constants.NvidiaGpuResourceName, quantity)
