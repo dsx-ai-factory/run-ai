@@ -9594,9 +9594,9 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 Copyright Digital Bazaar, Inc, Free Software Foundation, Inc - (BSD-3-Clause OR GPL-2.0)
-License Text(https://www.npmjs.com/package/node-forge/v/1.4.5)
+License Text(https://www.npmjs.com/package/node-forge/v/1.6.0)
 Components:
-  node-forge 1.4.5
+  node-forge 1.6.0
 
 You may use the Forge project under the terms of either the BSD License or the
 GNU General Public License (GPL) Version 2.
@@ -15333,39 +15333,37 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Copyright Kevin Decker <kpdecker@gmail.com> - BSD-3-Clause
 License Text(https://spdx.org/licenses/BSD-3-Clause.html)
 Components:
-  diff 4.0.4
+  diff 10.0.1
 
-Software License Agreement (BSD License)
+BSD 3-Clause License
 
 Copyright (c) 2009-2015, Kevin Decker <kpdecker@gmail.com>
-
 All rights reserved.
 
-Redistribution and use of this software in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
 
-* Redistributions of source code must retain the above
-  copyright notice, this list of conditions and the
-  following disclaimer.
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
 
-* Redistributions in binary form must reproduce the above
-  copyright notice, this list of conditions and the
-  following disclaimer in the documentation and/or other
-  materials provided with the distribution.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
 
-* Neither the name of Kevin Decker nor the names of its
-  contributors may be used to endorse or promote products
-  derived from this software without specific prior
-  written permission.
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
-IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
-CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
-IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
-OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
 Copyright Kevin Martensson <kevinmartensson@gmail.com> (github.com/kevva) - MIT
@@ -18778,6 +18776,7 @@ Components:
   github.com/jinzhu/now v1.1.5
   gorm.io/datatypes v1.2.7
   gorm.io/driver/mysql v1.6.0
+  gorm.io/driver/mysql v1.6.1
   gorm.io/driver/postgres v1.6.3
 
 The MIT License (MIT)
@@ -19241,12 +19240,13 @@ Components:
   github.com/onsi/ginkgo/v2 v2.32.0
   github.com/onsi/ginkgo/v2 v2.33.0
   github.com/onsi/ginkgo/v2 v2.41.0
+  github.com/onsi/ginkgo/v2 v2.41.1
   github.com/onsi/gomega v1.38.2
   github.com/onsi/gomega v1.40.0
   github.com/onsi/gomega v1.41.0
   github.com/onsi/gomega v1.42.1
   github.com/onsi/gomega v1.43.1
-  github.com/onsi/gomega v1.47.6
+  github.com/onsi/gomega v1.47.7
 
 Copyright (c) 2013-2014 Onsi Fakhouri
 
@@ -23574,11 +23574,9 @@ Components:
   k8s.io/utils v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
   k8s.io/utils v0.0.0-20261023123148-ca04ba58ecab
-  k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils v0.0.0-20261228143213-df350c747765
   k8s.io/utils/ptr v0.0.0-20260507154919-ff6756f316d2
   k8s.io/utils/ptr v0.0.0-20261023123148-ca04ba58ecab
-  k8s.io/utils/ptr v0.0.0-20261209134722-0fdc4ec4e9cd
   k8s.io/utils/ptr v0.0.0-20261228143213-df350c747765
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261023123148-ca04ba58ecab
   k8s.io/utils/third_party/forked/golang/btree v0.0.0-20261228143213-df350c747765
@@ -24255,7 +24253,6 @@ Copyright the authors of github.com/aws/smithy-go/ptr, github.com/awslabs/operat
 License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
-  github.com/aws/smithy-go/ptr v1.33.0
   github.com/aws/smithy-go/ptr v1.33.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.2
@@ -31929,7 +31926,6 @@ Copyright 2014-2015 Stripe, Inc.
 NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
-  github.com/aws/smithy-go v1.33.0
   github.com/aws/smithy-go v1.33.1
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
