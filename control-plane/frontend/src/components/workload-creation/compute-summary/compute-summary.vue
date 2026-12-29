@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="compute-summary text-b-body1" aid="compute-summary" aria-label="Compute summary">
+  <section ref="panel" class="compute-summary text-b-body1" aid="compute-summary" aria-label="Compute summary">
     <h2 class="text-b-subtitle1">Compute summary</h2>
     <div class="block-section workload" :class="{ distributed: first.role }">
       <h3 v-if="!asset">This workload</h3>
@@ -33,7 +33,23 @@
     </div>
 
     <div v-if="!asset" class="block-section" aid="project-quota">
-      <h3>Project Quota</h3>
+      <h3 class="quota-title">
+        Project Quota
+        <runai-tooltip
+          v-if="breakdown"
+          aid="project-quota-help"
+          class="quota-help runai-icon-btn--small"
+          popup-class="project-quota-tooltip"
+          interactive
+          tooltip-text="Guaranteed project quota in the selected node pools only"
+          :tooltip-position="helpPosition"
+          :offset="helpOffset"
+          :width="helpWidth + 'px'"
+          @mouseenter="positionHelp"
+          @focusin="positionHelp"
+          @click="positionHelp"
+        />
+      </h3>
       <div v-if="loading" role="status">Loading quota…</div>
       <div v-else-if="error" role="status">Project quota could not be loaded.</div>
       <template v-else-if="quota">
@@ -47,14 +63,7 @@
             / {{ formatGpu(quota.guaranteed, precision) }}
           </span>
         </div>
-        <quota-breakdown
-          v-if="quota.guaranteed && quota.inUse != null && estimate.max"
-          :guaranteed="quota.guaranteed"
-          :precision="precision"
-          :in-use="quota.inUse"
-          :request="estimate.max.high"
-          :minimum="perReplica ? estimate.min?.high : undefined"
-        />
+        <quota-breakdown v-if="breakdown" v-bind="breakdown" />
         <div v-if="estimate.max && estimate.max.low !== estimate.max.high" class="formula">
           Quota shows the highest estimate across matching GPUs.
         </div>
@@ -92,8 +101,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { ENotificationBarVariant, NotificationAlertBar } from "@/components/common/notification-alert-bar";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import DOCS from "@/constants/docs";
 import { exceedsGpu, formatGpu, formatRange, quotaPrecision, type TComputeEstimate } from "./compute-estimate";
 import { quotaWarning } from "./quota-warning";
@@ -116,7 +126,43 @@ const projected = computed(() => {
   return quota.value?.inUse != null && props.estimate.max ? quota.value.inUse + props.estimate.max.high : undefined;
 });
 const precision = computed(() => quotaPrecision(projected.value, quota.value?.guaranteed));
-const warning = computed(() => quotaWarning(props.estimate));
+const breakdown = computed(() => {
+  const { max, min } = props.estimate;
+  if (props.loading || props.error || !quota.value?.guaranteed || quota.value.inUse == null || !max) return;
+  return {
+    guaranteed: quota.value.guaranteed,
+    inUse: quota.value.inUse,
+    precision: precision.value,
+    request: max.high,
+    minimum: perReplica.value ? min?.high : undefined,
+  };
+});
+const warning = computed(() => (props.loading || props.error ? undefined : quotaWarning(props.estimate)));
+const panel = ref<HTMLElement>();
+const helpWidth = 324;
+const helpPosition = ref("top");
+const helpOffset = ref([0, 8]);
+
+function positionHelp(event: Event) {
+  if (!panel.value || !(event.currentTarget instanceof HTMLElement)) return;
+  const bounds = panel.value.getBoundingClientRect();
+  const icon = event.currentTarget.getBoundingClientRect();
+  const gap = 8;
+  const spaceForTwoLines = 64;
+  // Keep the popup outside the sidebar, or above/below the panel in a stacked form.
+  if (bounds.left >= helpWidth + gap) {
+    helpPosition.value = "left";
+    helpOffset.value = [icon.left - bounds.left + gap, 0];
+  } else if (window.innerHeight - bounds.bottom >= spaceForTwoLines) {
+    helpPosition.value = "bottom";
+    helpOffset.value = [0, bounds.bottom - icon.bottom + gap];
+  } else {
+    helpPosition.value = "top";
+    // When the panel fills the viewport, keep the help visible next to its trigger.
+    helpOffset.value = [0, bounds.top >= spaceForTwoLines ? icon.top - bounds.top + gap : gap];
+  }
+}
+
 const gpuLimit = computed(() => props.estimate.groups.some((group) => group.higherGpuLimit));
 const cpuLimit = computed(() => props.estimate.groups.some((group) => group.higherCpuLimit));
 const gpuGuideLabel = computed(() => {
@@ -230,7 +276,28 @@ h3 {
 .memory-warning {
   padding: 0 var(--space-m) var(--space-m);
 }
+.quota-title {
+  gap: var(--space-xs);
+  letter-spacing: 0.06em;
+}
+.quota-help {
+  min-width: var(--button-size-small);
+  min-height: var(--button-size-small);
+
+  // The 16px Phosphor glyph draws a 13.5px circle inside the design's 20px icon box.
+  :deep(.q-icon) {
+    width: var(--icon-size-default);
+    height: var(--icon-size-default);
+  }
+}
 .quota-warning {
-  margin-top: var(--space-m);
+  margin-top: var(--space-l);
+  margin-inline: calc(var(--space-s) - var(--space-m));
+}
+:global(.q-tooltip.project-quota-tooltip) {
+  padding: var(--space-s);
+  line-height: 1.4;
+  border-radius: var(--b-border-radius-radius-xs);
+  box-shadow: var(--shadow-s);
 }
 </style>

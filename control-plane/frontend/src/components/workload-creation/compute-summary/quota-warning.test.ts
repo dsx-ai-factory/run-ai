@@ -427,7 +427,7 @@ describe("Compute Summary quota messages", () => {
       distributed,
       nonPreemptible,
       capped,
-      "Requested GPUs exceed the project quota. The workload will remain pending. To stay within quota, reduce replicas, workers or GPUs per pod (up to 3 GPUs in total).",
+      "Requested GPUs exceed the project quota. The workload will remain pending/Initializing. To stay within quota, reduce replicas, workers or GPUs per pod (up to 3 GPUs in total).",
     ],
     [
       68,
@@ -454,7 +454,7 @@ describe("Compute Summary quota messages", () => {
       `Maximum replicas exceed the project GPU quota. Non-preemptible workloads can't use over-quota GPUs, so additional replicas will remain pending. To stay within quota, enter up to ${amount} ${amount === 1 ? "replica" : "replicas"} or set the workload as preemptible.`,
     );
     expect(warning({ ...distributed, replicas: 3, preemptibility: nonPreemptible }, { allocated, limit: 4 })).toBe(
-      `Requested GPUs exceed the project quota. The workload will remain pending. To stay within quota, reduce replicas, workers or GPUs per pod (up to ${amount} ${amount === 1 ? "GPU" : "GPUs"} in total).`,
+      `Requested GPUs exceed the project quota. The workload will remain pending/Initializing. To stay within quota, reduce replicas, workers or GPUs per pod (up to ${amount} ${amount === 1 ? "GPU" : "GPUs"} in total).`,
     );
   });
 
@@ -511,6 +511,17 @@ describe("fully used positive guarantee", () => {
 });
 
 describe("states without a quota message", () => {
+  it("does not infer a missing GPU type from incomplete inventory, Any, or insufficient capacity", () => {
+    const named = { ...single, gpuType: "H100" };
+    expect(warning(named, { gpuTypes: undefined })).toBeUndefined();
+    expect(warning({ ...named, nodePools: ["gpu", "unknown"], gpuType: "T4" })).toBeUndefined();
+    expect(warning({ ...single, gpuType: "any" }, { gpuTypes: [] })).toBeUndefined();
+    expect(warning({ gpuType: "T4", compute: { gpuDevicesRequest: 0 } })).toBeUndefined();
+    expect(
+      warning({ ...named, compute: { gpuDevicesRequest: 2 } }, { gpuTypes: [{ type: "H100", totalDevices: 1 }] }),
+    ).toBeUndefined();
+  });
+
   it("stays silent for CPU only, unknown capacity, missing guarantees and exact fits", () => {
     expect(warning({}, noGuarantee)).toBeUndefined();
     expect(warning(request, { guaranteed: undefined })).toBeUndefined();
@@ -579,8 +590,8 @@ describe("states without a quota message", () => {
     ).toBeUndefined();
   });
 
-  it("does not warn against the other role's quota if no pool matches one role", () => {
-    const spec = { ...distributed, worker: { ...request, gpuType: "unavailable" } };
+  it("does not warn against the other role's quota if no node fits the worker device count", () => {
+    const spec = { ...distributed, worker: { compute: { gpuDevicesRequest: 9 } } };
     expect(warning(spec, { guaranteed: 1 })).toBeUndefined();
     expect(warning(spec, noGuarantee)).toBeUndefined();
   });
