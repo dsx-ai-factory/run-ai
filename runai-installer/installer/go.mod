@@ -25,8 +25,8 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-installer/clients v0.0.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/go-containerregistry v0.22.1
-	github.com/onsi/ginkgo/v2 v2.41.0
-	github.com/onsi/gomega v1.47.6
+	github.com/onsi/ginkgo/v2 v2.41.1
+	github.com/onsi/gomega v1.47.7
 	github.com/pkg/errors v0.9.1
 	github.com/pterm/pterm v0.12.85
 	github.com/sirupsen/logrus v1.10.2
@@ -96,7 +96,7 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.5 // indirect
+	github.com/go-openapi/jsonpointer v1.0.6 // indirect
 	github.com/go-openapi/jsonreference v1.0.5 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
@@ -119,12 +119,12 @@ require (
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/gnostic-models v0.7.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/pprof v0.0.0-20261228195408-5a52a5d4ca5e // indirect
+	github.com/google/pprof v0.0.0-20261229172543-bc282936bd86 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gosuri/uitable v0.0.4 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-multierror v1.1.1 // indirect
-	github.com/huandu/xstrings v1.7.2 // indirect
+	github.com/huandu/xstrings v1.8.1 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/jmoiron/sqlx v1.4.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
