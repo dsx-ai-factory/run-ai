@@ -125,11 +125,48 @@ var _ = Describe("Revisions Client", func() {
 	})
 
 	It("returns no revisions and no error when the cluster does not support them", func() {
-		serve(http.StatusBadRequest, `{"code":400,"message":"Revisions APIs not supported in the cluster"}`)
+		serve(http.StatusBadRequest, `{"code":400,"message":"Revisions APIs not supported in the cluster. Required minimum cluster version: 2.21.0"}`)
 
 		revisions, err := newClient().ListByLimit(context.Background(), "wid", 10)
 
 		Expect(err).NotTo(HaveOccurred())
+		Expect(revisions).To(BeEmpty())
+	})
+
+	It("returns an unrelated 400 instead of hiding it", func() {
+		serve(http.StatusBadRequest, `{"code":400,"message":"Missing tenant id"}`)
+
+		revisions, err := newClient().ListByLimit(context.Background(), "wid", 10)
+
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("Missing tenant id"))
+		Expect(revisions).To(BeEmpty())
+	})
+
+	It("returns a 400 whose body is not valid json", func() {
+		serve(http.StatusBadRequest, `<html>bad request</html>`)
+
+		revisions, err := newClient().ListByLimit(context.Background(), "wid", 10)
+
+		Expect(err).To(HaveOccurred())
+		Expect(revisions).To(BeEmpty())
+	})
+
+	It("returns a 400 json body without a message", func() {
+		serve(http.StatusBadRequest, `{"code":400}`)
+
+		revisions, err := newClient().ListByLimit(context.Background(), "wid", 10)
+
+		Expect(err).To(HaveOccurred())
+		Expect(revisions).To(BeEmpty())
+	})
+
+	It("returns an error when a successful response is malformed", func() {
+		serve(http.StatusOK, `{"revisions": [`)
+
+		revisions, err := newClient().ListByLimit(context.Background(), "wid", 10)
+
+		Expect(err).To(HaveOccurred())
 		Expect(revisions).To(BeEmpty())
 	})
 
