@@ -58,8 +58,8 @@ Dependencies
 | `k8s.io/klog/v2` | v2.140.0 | Apache-2.0 | https://pkg.go.dev/k8s.io/klog/v2@v2.140.0?tab=licenses |
 | `k8s.io/kube-openapi/pkg` | v0.0.0-20261124193638-7c5f465a2be7 | Apache-2.0 | https://pkg.go.dev/k8s.io/kube-openapi@v0.0.0-20261124193638-7c5f465a2be7?tab=licenses |
 | `k8s.io/kube-openapi/pkg/validation/spec` | v0.0.0-20261124193638-7c5f465a2be7 | Apache-2.0 | https://pkg.go.dev/k8s.io/kube-openapi@v0.0.0-20261124193638-7c5f465a2be7?tab=licenses |
-| `k8s.io/utils` | v0.0.0-20261209134722-0fdc4ec4e9cd | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261209134722-0fdc4ec4e9cd?tab=licenses |
-| `k8s.io/utils/internal/third_party/forked/golang/net` | v0.0.0-20261209134722-0fdc4ec4e9cd | BSD-3-Clause | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261209134722-0fdc4ec4e9cd?tab=licenses |
+| `k8s.io/utils` | v0.0.0-20261228143213-df350c747765 | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261228143213-df350c747765?tab=licenses |
+| `k8s.io/utils/internal/third_party/forked/golang/net` | v0.0.0-20261228143213-df350c747765 | BSD-3-Clause | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261228143213-df350c747765?tab=licenses |
 | `sigs.k8s.io/json` | v0.0.0-20260909141634-11ed52e25bc5 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/json@v0.0.0-20260909141634-11ed52e25bc5?tab=licenses |
 | `sigs.k8s.io/randfill` | v1.0.0 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/randfill@v1.0.0?tab=licenses |
 | `sigs.k8s.io/structured-merge-diff/v7` | v7.0.1 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/structured-merge-diff/v7@v7.0.1?tab=licenses |
