@@ -141,7 +141,7 @@ Dependencies
 | `gopkg.in/evanphx/json-patch.v4` | v4.13.0 | BSD-3-Clause | https://pkg.go.dev/gopkg.in/evanphx/json-patch.v4@v4.13.0?tab=licenses |
 | `gopkg.in/inf.v0` | v0.9.1 | BSD-3-Clause | https://pkg.go.dev/gopkg.in/inf.v0@v0.9.1?tab=licenses |
 | `gorm.io/datatypes` | v1.2.7 | MIT | https://pkg.go.dev/gorm.io/datatypes@v1.2.7?tab=licenses |
-| `gorm.io/driver/mysql` | v1.6.0 | MIT | https://pkg.go.dev/gorm.io/driver/mysql@v1.6.0?tab=licenses |
+| `gorm.io/driver/mysql` | v1.6.1 | MIT | https://pkg.go.dev/gorm.io/driver/mysql@v1.6.1?tab=licenses |
 | `gorm.io/driver/postgres` | v1.6.3 | MIT | https://pkg.go.dev/gorm.io/driver/postgres@v1.6.3?tab=licenses |
 | `gorm.io/gorm` | v1.31.2 | MIT | https://pkg.go.dev/gorm.io/gorm@v1.31.2?tab=licenses |
 | `k8s.io/api` | v0.37.1 | Apache-2.0 | https://pkg.go.dev/k8s.io/api@v0.37.1?tab=licenses |
