@@ -34,32 +34,27 @@
             </span>
           </template>
         </scheduling-section-title>
-        <div>
-          <q-tooltip v-if="inheritedHelp && !weightHelpOpen">{{ inheritedHelp }}</q-tooltip>
-          <q-option-group
-            class="weight-options runai-option-group"
-            :model-value="draft.automaticWeights ? 'automatic' : 'custom'"
-            :options="weightOptions"
-            type="radio"
-            aria-label="Weight within rank"
-            :disable="readonly"
-            @update:model-value="patch({ automaticWeights: $event === 'automatic' })"
-          >
-            <template #label="option">
-              <div class="weight-option-label" :aid="`radio-option-${option.label}`">
+        <div class="weight-options" role="radiogroup" aria-label="Weight within rank">
+          <div v-for="option in weightOptions" :key="option.label" class="row items-center no-wrap">
+            <div>
+              <q-radio
+                :aid="`radio-option-${option.label}`"
+                :model-value="draft.automaticWeights"
+                :val="option.value"
+                :disable="readonly"
+                @update:model-value="patch({ automaticWeights: $event })"
+              >
                 <span class="text-b-subtitle2">{{ option.label }}</span>
-                <scheduling-help-tooltip
-                  :tooltip-text="option.toolTip"
-                  width="374px"
-                  popup-class="node-pool-settings-option-help"
-                  interactive
-                  @revealed="weightHelpOpen = true"
-                  @hidden="weightHelpOpen = false"
-                  @click.stop
-                />
-              </div>
-            </template>
-          </q-option-group>
+              </q-radio>
+              <q-tooltip v-if="inheritedHelp">{{ inheritedHelp }}</q-tooltip>
+            </div>
+            <scheduling-help-tooltip
+              :tooltip-text="option.toolTip"
+              width="374px"
+              popup-class="node-pool-settings-option-help"
+              interactive
+            />
+          </div>
         </div>
       </section>
       <section v-if="isSupportedSchedulingMode(draft.mode)" class="toggle-section">
@@ -314,17 +309,16 @@ const inheritedHelp = computed(() => {
 const $q = useQuasar();
 const closeButton = ref<QBtn>();
 onMounted(() => closeButton.value?.$el.focus({ preventScroll: true }));
-const weightHelpOpen = ref(false);
 const weightOptions = [
   {
     label: "Automatic",
-    value: "automatic",
+    value: true,
     toolTip:
       "A project or department gets a proportion of unused resources relative to its quota, and it can't be modified.",
   },
   {
     label: "Custom",
-    value: "custom",
+    value: false,
     toolTip: "Set the proportion of unused resources a project or department can get on top of its quota.",
   },
 ];
@@ -531,13 +525,6 @@ header :deep(.q-icon) {
 }
 .weight-options {
   margin-top: 7px;
-}
-.weight-option-label {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  height: 40px;
-  margin-right: 16px;
 }
 .weight-options :deep(.q-radio__label) {
   padding-left: var(--space-xs);
