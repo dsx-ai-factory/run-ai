@@ -1,0 +1,7 @@
+groups:
+- name: prepare
+  tasks:
+  - image: busybox:1.37
+    environmentVariables:
+    - name: RUNAI_WRAPPER_OPTIONS
+      value: "true"

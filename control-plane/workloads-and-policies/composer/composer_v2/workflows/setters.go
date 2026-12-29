@@ -19,6 +19,7 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	openapi "github.com/dsx-ai-factory/run-ai/runai-clients/workloads-manager-client/generated"
+	wrapperconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	"github.com/ghodss/yaml"
 	corev1 "k8s.io/api/core/v1"
@@ -27,8 +28,8 @@ import (
 
 const (
 	wrapperVolume      = "runai-wrapper"
-	wrapperMountPath   = "/runai"
-	wrapperPath        = wrapperMountPath + "/bin/runai-wrapper"
+	wrapperMountPath   = wrapperconstants.WorkflowWrapperMountPath
+	wrapperPath        = wrapperconstants.WorkflowWrapperPath
 	exitCodePath       = wrapperMountPath + "/exit-code"
 	dontReschedulePath = wrapperMountPath + "/dont-reschedule"
 
@@ -229,8 +230,28 @@ func addEmptyDirVolume(template *wfv1.Template, mount corev1.VolumeMount) {
 	template.Container.VolumeMounts = append(template.Container.VolumeMounts, mount)
 }
 
-// workflowWrapperToTemplate runs the task's command under the wrapper, with the wrapper's options for the task's exit
-// codes before the command.
+// Only an omitted command lets Argo resolve the image defaults. A supplied command
+// can still be empty after parsing, for example a backslash followed by a newline.
+func taskCommandToContainer(src *string, target any, _ any) *workloadsApi.Error {
+	container, ok := target.(*corev1.Container)
+	if !ok || container == nil {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("taskCommandToContainer: target type %T is not a non-nil *corev1.Container", target))
+	}
+	if src == nil {
+		return nil
+	}
+	if err := composer.UnixStrToStringArray(src, &container.Command, nil); err != nil {
+		return err
+	}
+	if len(container.Command) == 0 || isBlank(&container.Command[0]) {
+		return badRequest("value for 'command' must start with an executable, or be omitted to use the image's default")
+	}
+	return nil
+}
+
+// workflowWrapperToTemplate installs the wrapper for both explicit commands and
+// image defaults so that Argo can collect the same exit markers for every task.
 func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ any) *workloadsApi.Error {
 	template, ok := target.(*wfv1.Template)
 	if !ok || template == nil || template.Container == nil {
@@ -252,12 +273,6 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 			return badRequest(fmt.Sprintf("mount path '%s' conflicts with the workflow wrapper", mount.MountPath))
 		}
 	}
-	container := template.Container
-	args := append(slices.Clone(src.Options), "--exit-markers-dir", wrapperMountPath, "--")
-	args = append(args, container.Command...)
-	args = append(args, container.Args...)
-	container.Command = []string{wrapperPath}
-	container.Args = args
 	// Writable, since the wrapper writes its exit markers to the volume, for the template's outputs.
 	addEmptyDirVolume(template, corev1.VolumeMount{Name: wrapperVolume, MountPath: wrapperMountPath})
 	// Argo saves the outputs in order, and stops at the first one that is missing. The exit code comes first, so that
@@ -285,8 +300,47 @@ func workflowWrapperToTemplate(src *composer.WorkflowWrapperInfo, target any, _ 
 		},
 		VolumeMounts: []corev1.VolumeMount{{Name: wrapperVolume, MountPath: wrapperMountPath}},
 	}
+	if err := configureWrapperCommand(template, &initContainer, src.Options); err != nil {
+		return err
+	}
 	inputsToInitContainer(template, &initContainer)
 	template.InitContainers = append(template.InitContainers, wfv1.UserContainer{Container: initContainer})
+	return nil
+}
+
+func configureWrapperCommand(template *wfv1.Template, initContainer *corev1.Container, options []string) *workloadsApi.Error {
+	container := template.Container
+	options = append(slices.Clone(options), "--exit-markers-dir", wrapperMountPath)
+	if len(container.Command) > 0 {
+		args := append(options, "--")
+		args = append(args, container.Command...)
+		container.Args = append(args, container.Args...)
+		container.Command = []string{wrapperPath}
+		return nil
+	}
+
+	// Argo needs the original args and an empty command to resolve the image defaults.
+	// The pod webhook inserts the wrapper after Argo has built the command.
+	encoded, err := json.Marshal(options)
+	if err != nil {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("encode workflow wrapper options: %v", err))
+	}
+	if template.Metadata.Labels == nil {
+		template.Metadata.Labels = map[string]string{}
+	}
+	template.Metadata.Labels[wrapperconstants.WorkflowTaskWrapperLabel] = "true"
+	container.Env = append(container.Env, corev1.EnvVar{Name: wrapperconstants.WorkflowWrapperOptionsEnv, Value: string(encoded)})
+
+	// An older admission controller would leave the application unwrapped. Fail the init instead.
+	initContainer.Args = append(initContainer.Args, "--require-pod-injection")
+	initContainer.Env = append(initContainer.Env, corev1.EnvVar{
+		Name: "RUNAI_WRAPPER_INJECTED",
+		ValueFrom: &corev1.EnvVarSource{
+			FieldRef: &corev1.ObjectFieldSelector{
+				FieldPath: "metadata.annotations['" + wrapperconstants.WorkflowWrapperInjectedAnnotation + "']",
+			},
+		},
+	})
 	return nil
 }
 

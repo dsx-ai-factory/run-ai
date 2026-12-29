@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+groups:
+- name: train
+  synchronizedStart:
+    enabled: true
+    timeoutSeconds: 600
+  tasks:
+  - name: defaults
+    image: busybox:1.37
+    successExitCodes:
+    - from: 7
+      to: 7
+  - name: arguments
+    image: busybox:1.37
+    args: '"argument with spaces" --flag'
+    successExitCodes:
+    - from: 7
+      to: 7
+  - name: null-command
+    image: busybox:1.37
+    command: null

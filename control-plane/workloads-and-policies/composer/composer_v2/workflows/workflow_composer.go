@@ -259,7 +259,7 @@ func (wc *WorkflowComposer) composeTaskTemplate(groupIndex int, group *workloads
 
 			wc.fc.CopyString(task.Image.Get(), &container.Image, composer.StringToString, nil),
 			wc.fc.CopyString(composer.EnumToString(task.ImagePullPolicy.Get()), &container.ImagePullPolicy, composer.StringToString, nil),
-			wc.fc.CopyString(task.Command.Get(), &container.Command, composer.UnixStrToStringArray, nil),
+			wc.fc.CopyString(task.Command.Get(), container, taskCommandToContainer, nil),
 			wc.fc.CopyString(task.Args.Get(), &container.Args, composer.UnixStrToStringArray, nil),
 			wc.fc.ComposeEnvironmentVariables(wc.assetsMapping, task.EnvironmentVariables, &container.Env, composer.EnvVarsToK8sEnv, nil, &envVarsUsingCreds),
 			// After the task's environment variables, so that a variable that the task sets itself is kept.

@@ -17,8 +17,9 @@ application command as a child process and exits with the command's exit code.
 
 ## Overview
 
-The executable installs itself with `--install <destination>`, or runs an
-application supplied as `-- <command> <args...>`. The installer creates the destination's
+The executable installs itself with `--install <destination>` or runs an
+application using the task's explicit command or the image defaults (see
+[Configuration](#configuration)). The installer creates the destination's
 parent directory and makes the installed file executable with mode `0755`,
 including when it replaces an existing file.
 
@@ -106,6 +107,7 @@ workflow-wrapper/
 ├── cmd/
 │   ├── main.go                 # Installer and application runner
 │   ├── main_test.go            # Installer and command-line tests
+│   ├── environment_test.go     # Image command and injection tests
 │   ├── group.go                # Group port, synchronized start and group stop
 │   └── group_test.go           # Group tests between wrapper processes
 ├── bin/                       # Generated Linux binaries; ignored by Git
@@ -207,21 +209,48 @@ workflow injection.
 
 ## Configuration
 
-The executable reads no configuration file. With `--group-port`, it reads these
-environment variables:
+The executable reads no configuration file. For a native task without an explicit
+command, the composer sets `RUNAI_WRAPPER_OPTIONS` to a JSON array of wrapper options,
+for example `["--complete","7","--exit-markers-dir","/runai"]`. When this variable
+is present, the wrapper passes all process arguments to the application.
+Otherwise it parses wrapper options from the command line. The composer
+reserves this variable against task overrides.
+
+When a task omits `command`, the composer labels its pod `run.ai/task-wrapper: "true"`.
+Argo resolves the image's `ENTRYPOINT` and places it after `argoexec emissary ... --`.
+The task's `args` override the image's `CMD`. If the image has no `ENTRYPOINT`,
+the first element of the effective arguments supplies the executable.
+
+The pod admission webhook inserts `/runai/bin/runai-wrapper` after the separator,
+preserves the arguments and sets `run.ai/task-wrapper-injected: "true"`. It rejects
+a pod with no resolved executable. The init container reads the annotation through
+the downward API as `RUNAI_WRAPPER_INJECTED`. The `--require-pod-injection` flag
+makes initialization fail if the webhook skipped injection or the installer is
+too old to recognize the flag.
+
+Automatic private-registry credential authorization for omitted-command tasks is
+not included in this change. Argo resolves image defaults in its controller and
+needs `get` access to any referenced pull Secrets; the official Argo installation
+does not grant that access. Selecting a Run:ai credential asset alone therefore
+does not enable this omitted-command path for private images. Existing tasks
+with an explicit command keep their current image-pull credential behavior.
+
+The wrapper reads the following environment variables.
 
 | Variable | Source | When it is read | Default |
 | --- | --- | --- | --- |
+| `RUNAI_WRAPPER_OPTIONS` | JSON array of wrapper options set by the composer for tasks without a command. | At startup, before parsing the application invocation. | Unset: parse wrapper options from the command line. A present value must be a nonempty array containing only valid wrapper options. |
+| `RUNAI_WRAPPER_INJECTED` | The pod's `run.ai/task-wrapper-injected` annotation, supplied to the init container through the downward API. | When installing with `--require-pod-injection`. | Unset or any value other than `true`: reject installation when injection is required. Ignored without that flag. |
 | `RUNAI_ARGO_NODE_NAME` | Argo's node name of the task's pod, such as `wf.hil(1).sim`. The composer sets it from the pod's `workflows.argoproj.io/node-name` annotation. | At start, before the wrapper listens on the group's port. | None. When it is unset, or isn't a group's attempt and a task separated by a dot, the task is a `FAIL` with code 1. |
 | `ARGO_TERMINATION_GRACE_PERIOD_SECONDS` | The pod's termination grace period. Argo sets it on the pod's containers when the pod has one. | When a `STOP` stops the application, to time the `SIGKILL` that follows the `SIGTERM`. | 30 seconds, Kubernetes' default, when it is unset or isn't a whole number of 0 or more. |
 
-Its command-line interface is:
+The following command-line forms apply when `RUNAI_WRAPPER_OPTIONS` is unset.
 
 | Invocation | Behavior |
 | --- | --- |
 | No arguments | Print hello with the platform and Go version to standard output, then exit with code 0. |
 | `[--complete <codes>] [--reschedule <codes>] [--exit-markers-dir <dir>] [--retries <n>] [--group-port <port> [--group-peers <names>] [--sync-timeout <seconds>] [--stop-group]] -- <command> <args...>` | Resolve the command using `PATH`, run it as a child process, map its exit code to an action, write the exit markers to `--exit-markers-dir`, and exit with the exit code on `FAIL` or with 0 otherwise. `<codes>` are exit codes and ranges of them, separated by commas, such as `0-2,5`. `--retries` runs the command again on a `RESCHEDULE` exit code, up to `<n>` times (see [Overview](#overview)). The group options require `--group-port` (see [Groups](#groups)). Lookup or start errors, and a group port that can't be listened on, are a `FAIL` with code 1; invalid options exit with code 1 without exit markers. |
-| `--install <destination> [--require-command-handover] [--input <path> ...]` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. The optional `--require-command-handover` argument verifies installer support for application execution; older hello-world installers reject it. Each `--input` takes an absolute path, whose folder the installer then creates and makes readable by all users (see [Overview](#overview)). Invalid arguments, installation errors and errors preparing an input exit with code 1. |
+| `--install <destination> [--require-command-handover] [--require-pod-injection] [--input <path> ...]` | Copy this executable to a writable destination, creating its parent directory and setting mode `0755`. `--require-command-handover` verifies installer support for application execution. `--require-pod-injection` requires the webhook confirmation. Each `--input` takes an absolute path, whose folder the installer then creates and makes readable by all users (see [Overview](#overview)). Invalid arguments, installation errors and errors preparing an input exit with code 1. |
 
 ### Deployment image contract
 
@@ -254,10 +283,12 @@ reported configuration is stored in the existing JSONB status.
 
 Native workflow composition uses this getter for a `runai-init` container in
 each application task. It copies the wrapper into an `emptyDir` mounted at
-`/runai`, and the main container invokes `/runai/bin/runai-wrapper` with the
-task's `successExitCodes` as `--complete`, its `retry.onExitCodes` as
-`--reschedule`, `--exit-markers-dir /runai`, `--`, the original command and its
-arguments. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
+`/runai`. For an explicit command, the main container invokes
+`/runai/bin/runai-wrapper` with the wrapper options, `--`, the original command
+and its arguments. For an omitted command, the wrapper reads the same options
+from `RUNAI_WRAPPER_OPTIONS`. These include `--exit-markers-dir /runai`, the
+task's `successExitCodes` as `--complete` and its `retry.onExitCodes` as
+`--reschedule`. The task's outputs `runai-exit-code` and `runai-dont-reschedule`
 read the exit markers, and a single-task group with a `retry.limit` above 0
 retries its task with `retryPolicy: OnError`. A group of several tasks retries
 as a whole instead, with the leader's `retry.limit`, or the sum of its tasks'
@@ -284,10 +315,11 @@ git-sync and the S3 filesystem image, this reporting path carries only the image
 reference; it does not propagate `pullPolicy` to the control-plane composer.
 The CRD field alone therefore does not provide a workflow pull-policy override.
 
-The native API requires an explicit application command. Generic YAML submission
-is unchanged and must supply its own wrapper configuration if desired. Existing
-workflow image pull secrets also apply to the init container; no registry
-credentials are copied automatically. The cluster-reported image must contain
+The native API accepts an omitted `command` and rejects an explicit command
+that parses to an empty executable. Generic YAML submission is unchanged and
+must supply its own wrapper configuration if desired. Existing workflow image
+pull secrets also apply to the init container. Run:ai does not copy registry
+credentials automatically. The cluster-reported image must contain
 the command-handover implementation. The composer passes
 `--require-command-handover` to the installer so older hello-world images fail
 initialization instead of reporting success without running the application.

@@ -31,11 +31,6 @@ import {
 
 supportedFrom(SupportedVersions.V3_1)(function () {
     test.describe(`Native Workflow Lifecycle & DAG API Tests, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.loong}`, function () {
-        test.skip(
-            true,
-            'Blocked by https://github.com/run-ai/devops-tracker/issues/143: CI cluster lacks Argo Workflow CRD at v1alpha1'
-        );
-
         const PHASE_TIMEOUT_SEC = 120;
         let defaultNodePoolId: string;
         let defaultNodePoolName: string;
@@ -62,6 +57,21 @@ supportedFrom(SupportedVersions.V3_1)(function () {
         };
 
         test.beforeAll(async () => {
+            const argoWorkflowCrd = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
+                name: 'workflows.argoproj.io'
+            }).catch((error) => {
+                if (error.code !== StatusCodes.NOT_FOUND) {
+                    throw error;
+                }
+                return undefined;
+            });
+            test.skip(
+                !argoWorkflowCrd?.spec.versions.some(
+                    (version) => version.name === 'v1alpha1' && version.served
+                ),
+                'Requires the Argo Workflow CRD serving v1alpha1'
+            );
+
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
             defaultNodePoolName = defaultNp.name;
@@ -81,7 +91,10 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
         test.afterEach(async () => {
             const results = await Promise.allSettled(
-                createdWorkflowIds.map((id) => workflowUtils.deleteWorkflow(id))
+                createdWorkflowIds.map(async (id) => {
+                    const { body: workflow } = await workflowUtils.getWorkflow(id);
+                    await workflowUtils.deleteWorkflowAndWaitCleanup(id, workflow.name, projectNs);
+                })
             );
             results.forEach((res, idx) => {
                 if (res.status === 'rejected') {
@@ -174,6 +187,46 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             });
         });
 
+        test('Run a CMD-only image with its default command and with task arguments', async () => {
+            // BusyBox defaults to sh with no ENTRYPOINT. With stdin closed, sh exits successfully.
+            const task = { image: 'busybox:1.37', computeRef: 'cpu' };
+            const workflow = await submitCpuAndTrack('wf-image-cmd', {
+                groups: [
+                    { name: 'defaults', tasks: [{ ...task, name: 'shell' }] },
+                    {
+                        name: 'override',
+                        tasks: [
+                            {
+                                ...task,
+                                name: 'custom',
+                                args: 'sh -c "exit 7"',
+                                successExitCodes: [{ from: 7, to: 7 }]
+                            }
+                        ]
+                    }
+                ]
+            });
+
+            await workloadsUtilsV2.waitForWorkloadsPhase(
+                [workflow.workloadId],
+                Phase.Completed,
+                PHASE_TIMEOUT_SEC
+            );
+            const entries = await workflowUtils.waitForWorkflowProgress(
+                workflow.workloadId,
+                (list) =>
+                    ['defaults(1).shell', 'override(1).custom'].every(
+                        (path) =>
+                            list.find((entry) => entry.path === path)?.status ===
+                            WorkflowProgressEntryStatus.Completed
+                    ),
+                'Wait for both tasks to complete in /progress',
+                60
+            );
+            expect(entries.find((entry) => entry.path === 'defaults(1).shell')?.exitCode).toBe(0);
+            expect(entries.find((entry) => entry.path === 'override(1).custom')?.exitCode).toBe(7);
+        });
+
         test('Report representative submission and dependency validation errors before execution (T6741019)', async () => {
             const invalidCases: Array<{ label: string; expectedPattern: RegExp; spec: WorkflowSpecSpec }> = [
                 {
@@ -247,10 +300,15 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     }
                 },
                 {
-                    label: 'omitted mandatory command',
+                    label: 'explicitly blank command',
                     expectedPattern: /command/i,
                     spec: {
-                        groups: [{ name: 'a', tasks: [{ name: 'a', image: 'busybox', computeRef: 'cpu' }] }]
+                        groups: [
+                            {
+                                name: 'a',
+                                tasks: [{ name: 'a', image: 'busybox', command: '   ', computeRef: 'cpu' }]
+                            }
+                        ]
                     }
                 }
             ];

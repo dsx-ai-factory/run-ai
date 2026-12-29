@@ -1,5 +1,7 @@
-// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
-// SPDX-License-Identifier: Apache-2.0
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
 package workflows
 
@@ -26,8 +28,6 @@ func workflowWrapperTestConfig() composer.ClusterStorageConfig {
 	return composer.NewClusterStorageConfigFromCluster(&cluster)
 }
 
-// The workflow wrapper's output and the mounts that it rejects are covered by the input VS expected tests. These cover
-// only the setter's boundary, which no workflow spec reaches.
 var _ = Describe("workflow wrapper", func() {
 	DescribeTable("rejects invalid setter targets without panicking", func(target any) {
 		err := workflowWrapperToTemplate(&composer.WorkflowWrapperInfo{Image: testWrapperImage}, target, nil)
