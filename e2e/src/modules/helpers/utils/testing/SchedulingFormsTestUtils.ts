@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { expect, Page, Response } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 import { StatusCodes } from 'http-status-codes';
 import { chunk } from 'lodash-es';
+import { clusterApi } from '../../../api';
 import {
     Action,
     Permission,
@@ -14,10 +15,19 @@ import {
     RoleCreationFields,
     ScopeType
 } from '../../../api/apis/authorizationApi/generated/model/models';
+import {
+    MetricsResponse,
+    MetricsType,
+    Nodepool,
+    NodepoolPhase,
+    SchedulingCapabilities
+} from '../../../api/apis/clusterApi';
 import { UserPostResponse } from '../../../api/apis/identityManagerApi/generated/model/models';
 import { Department, Project } from '../../../api/apis/orgUnitApi';
+import { kubeCli } from '../../../cli';
 import { AuthPage } from '../../../ui/runaiV2/pages/AuthPage';
 import { DepartmentPage } from '../../../ui/runaiV2/pages/DepartmentPage';
+import { SchedulingMode } from '../../../ui/runaiV2/pages/NodePoolPage';
 import { OrgUnitsForm } from '../../../ui/runaiV2/pages/OrgUnitsForm';
 import { ProjectPage } from '../../../ui/runaiV2/pages/ProjectPage';
 import {
@@ -26,12 +36,14 @@ import {
     config,
     flowRootState,
     logger,
+    nodePoolUtils,
     objectGenerator,
     orgUnitUtils,
     usersManager,
     Utils,
     waitUtils
 } from '../../index';
+import { SchedulingPool } from '../../models/orgUnitScheduling';
 
 type OrgUnitKind = 'departments' | 'projects';
 
@@ -331,4 +343,233 @@ export async function rejectSchedulingWrites(page: Page): Promise<string[]> {
         }
     );
     return writes;
+}
+
+export const schedulingModeCapabilities: Record<SchedulingMode, SchedulingCapabilities> = {
+    proportional: { quota: false, cpuQuota: false, limits: false, ranks: false, adjustableWeights: true },
+    ranked: { quota: false, cpuQuota: false, limits: false, ranks: true, adjustableWeights: true },
+    guaranteed: { quota: true, cpuQuota: false, limits: false, ranks: true, adjustableWeights: false }
+};
+
+export class NodePoolDiscoveryFixture {
+    readonly name = objectGenerator.generateShortNameByPrefix('wizard-discovery', 8);
+
+    readonly key = `0.e2e.run.ai/${this.name}`;
+
+    private readonly submissions: Promise<unknown>[] = [];
+
+    private labeledNode?: string;
+
+    async labelMatchingGpuNode(): Promise<void> {
+        const defaultPool = await nodePoolUtils.getDefaultNodePoolFromCluster(
+            flowRootState.users.system_administrator.accessToken
+        );
+        const { items } = await kubeCli.getNodes('nvidia.com/gpu.count');
+        const node = items.find(
+            (candidate) =>
+                defaultPool.status?.nodes?.includes(candidate.metadata.name) &&
+                Number(candidate.status.allocatable?.['nvidia.com/gpu']) > 0 &&
+                !candidate.spec.unschedulable &&
+                candidate.status.conditions?.some(({ type, status }) => type === 'Ready' && status === 'True')
+        );
+        expect(node, 'A Ready GPU worker on the default pool is required for discovery').toBeDefined();
+        this.labeledNode = node.metadata.name;
+        await kubeCli.labelNode(this.labeledNode, this.key, this.name);
+        expect(await kubeCli.getNodeLabels(this.labeledNode)).toHaveProperty([this.key], this.name);
+        logger.info(`Labeled GPU node ${this.labeledNode} with ${this.key}=${this.name}`);
+    }
+
+    async createReadySchedulingPool(capabilities: SchedulingCapabilities): Promise<Nodepool> {
+        await this.labelMatchingGpuNode();
+        const created = await nodePoolUtils.createSchedulingPool(capabilities, this.key, [], this.name);
+        expect(created.statusCode).toBe(StatusCodes.CREATED);
+        const pool = await nodePoolUtils.waitForClusterNodePoolPhase(
+            created.nodePoolId,
+            [NodepoolPhase.Ready],
+            90
+        );
+        expect(pool.phase).toBe(NodepoolPhase.Ready);
+        expect(pool.schedulingCapabilities).toMatchObject({ ...capabilities });
+        expect(pool.status.nodes).toEqual([this.labeledNode]);
+        logger.info(`Created Ready scheduling pool ${pool.name} (${pool.id}) on node ${this.labeledNode}`);
+        return pool;
+    }
+
+    async mockSelectorOptions(page: Page): Promise<void> {
+        const clusterId = encodeURIComponent(flowRootState.cluster.uuid);
+        // Expose an unused selector in the UI without modifying Kubernetes node labels.
+        await page.route(`**/api/v1/clusters/${clusterId}/nodes/labels/keys*`, (route) =>
+            route.fulfill({ json: [this.key] })
+        );
+        await page.route(`**/api/v1/clusters/${clusterId}/nodes/labels/values*`, (route) =>
+            route.fulfill({ json: [this.name] })
+        );
+    }
+
+    async holdDiscovery(page: Page): Promise<{ created: Nodepool[]; polls: string[] }> {
+        const created: Nodepool[] = [];
+        const polls: string[] = [];
+        await page.route(`**${NODE_POOLS_API}`, async (route) => {
+            if (route.request().method() !== 'POST' || route.request().postDataJSON().name !== this.name) {
+                await route.continue();
+                return;
+            }
+            const submission = route.fetch({ timeout: 15000 });
+            this.submissions.push(submission);
+            const response = await submission;
+            if (response.status() !== StatusCodes.CREATED) {
+                await route.fulfill({ response });
+                return;
+            }
+            const pool: Nodepool = await response.json();
+            const undiscovered = {
+                ...pool,
+                phase: NodepoolPhase.Creating,
+                gpuTypes: [],
+                status: { ...pool.status, nodes: [] }
+            };
+            created.push(pool);
+            if (created.length === 1) {
+                const path = `${NODE_POOLS_API}/${encodeURIComponent(pool.id)}`;
+                await page.route(`**${path}`, async (discovery) => {
+                    if (discovery.request().method() !== 'GET') {
+                        await discovery.continue();
+                        return;
+                    }
+                    polls.push(pool.id);
+                    await discovery.fulfill({ json: undiscovered });
+                });
+            }
+            await route.fulfill({ response, json: undiscovered });
+        });
+        return { created, polls };
+    }
+
+    async savedPools(): Promise<Nodepool[]> {
+        const pools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate(undefined, undefined, [
+            `name==${this.name}`
+        ]);
+        return pools.filter((pool) => pool.name === this.name && pool.labelKey === this.key);
+    }
+
+    async cleanup(): Promise<void> {
+        try {
+            await Promise.allSettled(this.submissions);
+            for (const pool of await this.savedPools()) {
+                expect(pool.isDefault).toBe(false);
+                if (pool.phase !== NodepoolPhase.Deleting) {
+                    await clusterApi.nodepoolsApi.deleteNodepool(pool.id);
+                    logger.info(`Deleted discovery pool ${pool.name} (${pool.id})`);
+                }
+            }
+            await expect.poll(() => this.savedPools(), { timeout: 60_000 }).toEqual([]);
+        } finally {
+            if (this.labeledNode && (await kubeCli.getNodeLabels(this.labeledNode))[this.key] === this.name) {
+                await kubeCli.unLabelNode(this.labeledNode, this.key);
+                expect(await kubeCli.getNodeLabels(this.labeledNode)).not.toHaveProperty([this.key]);
+                logger.info(`Removed label ${this.key} from node ${this.labeledNode}`);
+            }
+        }
+    }
+}
+
+export async function createSchedulingModePool(
+    pools: SchedulingPool[],
+    mode: SchedulingMode,
+    overrides: Partial<SchedulingCapabilities> = {}
+): Promise<Nodepool> {
+    const capabilities = { ...schedulingModeCapabilities[mode], ...overrides };
+    const created = await nodePoolUtils.createSchedulingPool(
+        capabilities,
+        '0.e2e.run.ai/scheduling-forms',
+        pools
+    );
+    expect(created.statusCode).toBe(StatusCodes.CREATED);
+    const pool = await nodePoolUtils.waitForClusterNodePoolPhase(created.nodePoolId, [NodepoolPhase.Empty]);
+    expect(pool.schedulingCapabilities).toMatchObject(capabilities);
+    logger.info(`Created ${mode} scheduling pool ${pool.name} (${pool.id})`);
+    return pool;
+}
+
+export async function createSchedulingWizardPool(pools: SchedulingPool[], limits = false): Promise<Nodepool> {
+    return createSchedulingModePool(pools, 'guaranteed', { limits });
+}
+
+export async function mockSchedulingGpuCapacity(
+    page: Page,
+    pool: Nodepool,
+    gpus?: number
+): Promise<MetricsResponse[]> {
+    const inventoryPath = `${NODE_POOLS_API}/${encodeURIComponent(pool.id)}`;
+    const metricsPath = `/api/v1/clusters/${encodeURIComponent(pool.clusterId)}/nodepools/${encodeURIComponent(pool.name)}/metrics`;
+
+    await page.route(
+        (url) => url.pathname === inventoryPath,
+        async (route) => {
+            if (route.request().method() !== 'GET') {
+                await route.fallback();
+                return;
+            }
+            const response = await route.fetch();
+            expect(response.ok()).toBe(true);
+            const inventory: Nodepool = await response.json();
+            await route.fulfill({
+                response,
+                json: {
+                    ...inventory,
+                    phase: NodepoolPhase.Ready,
+                    status: undefined,
+                    gpuTypes: undefined
+                }
+            });
+        }
+    );
+
+    const metrics: MetricsResponse = {
+        measurements:
+            gpus === undefined
+                ? []
+                : [
+                      {
+                          type: String(MetricsType.TotalGpu),
+                          values: [{ timestamp: new Date(), value: String(gpus) }]
+                      }
+                  ]
+    };
+    const responses: MetricsResponse[] = [];
+    await page.route(
+        (url) => url.pathname === metricsPath,
+        async (route) => {
+            await route.fulfill({ json: metrics });
+            responses.push(metrics);
+        }
+    );
+    return responses;
+}
+
+export function entityRow(page: Page, name: string): Locator {
+    return page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
+}
+
+export async function expectAdministratorGrant(
+    page: Page,
+    user: UserPostResponse,
+    scope: ScopeType,
+    id: string,
+    role: string
+): Promise<void> {
+    await page.locator(new OrgUnitsForm(page).accessRulesStepDiv).click();
+    await expect(
+        page.locator('.access-rules-step').getByText(`Subject: ${user.username}`, { exact: true })
+    ).toBeVisible();
+    const roles = await authorizationUtils.getRoles();
+    const expectedRole = roles.find((candidate) => candidate.name === role);
+    expect(expectedRole).toBeDefined();
+    await expect
+        .poll(() => authorizationUtils.getAccessRulesByUserName(user.username))
+        .toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ roleId: expectedRole.id, scopeType: scope, scopeId: id })
+            ])
+        );
 }
