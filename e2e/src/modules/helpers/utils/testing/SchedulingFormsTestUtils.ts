@@ -25,6 +25,7 @@ import {
     authorizationUtils,
     config,
     flowRootState,
+    logger,
     objectGenerator,
     orgUnitUtils,
     usersManager,
@@ -42,6 +43,20 @@ export function schedulingCleanupError(error: unknown): string {
         return `${error.name} (HTTP ${error.statusCode})`;
     }
     return error instanceof Error ? error.message : String(error);
+}
+
+export async function runCleanups(cleanups: Array<() => Promise<void>>): Promise<string[]> {
+    const errors: string[] = [];
+    for (const cleanup of cleanups) {
+        try {
+            await cleanup();
+        } catch (error) {
+            const message = schedulingCleanupError(error);
+            logger.error(`Cleanup step failed: ${message}`);
+            errors.push(message);
+        }
+    }
+    return errors;
 }
 
 export class SchedulingFormResources {
@@ -63,17 +78,24 @@ export class SchedulingFormResources {
             ]
         });
         expect(response.statusCode).toBe(StatusCodes.CREATED);
+        logger.info(
+            `Created department fixture ${body.name} (${body.id}) on pool ${nodePoolId} (guaranteed GPUs=${guaranteedGpu})`
+        );
         return body;
     }
 
     async createProject(department: Department, nodePoolId: string): Promise<Project> {
         const name = this.newName('projects', 'wizard-fixture');
-        return orgUnitUtils.createProject({
+        const project = await orgUnitUtils.createProject({
             name,
             parentId: department.id,
             clusterId: department.clusterId,
             resources: [orgUnitUtils.buildNodePoolResources({ nodePoolId })]
         });
+        logger.info(
+            `Created project fixture ${project.name} (${project.id}) under department ${department.name}`
+        );
+        return project;
     }
 
     async cleanup(): Promise<void> {
@@ -86,7 +108,8 @@ export class SchedulingFormResources {
                 const projects = await orgUnitUtils.getProjectsByClusterId(clusterId, undefined, { name });
                 for (const project of projects) {
                     if (project.name === name && project.clusterId === clusterId) {
-                        const namespace = project.status?.namespace || Utils.namespaceFromProjectName(project.name);
+                        const namespace =
+                            project.status?.namespace || Utils.namespaceFromProjectName(project.name);
                         try {
                             // A create response can arrive before the cluster provisions the namespace.
                             await waitUtils.waitForNamespaceToExist(namespace, 30);
@@ -146,6 +169,7 @@ export class SchedulingFormsPermissions {
         );
         expect(response.statusCode).toBe(StatusCodes.CREATED);
         this.users.add(body);
+        logger.info(`Created temporary user ${body.username}`);
         return body;
     }
 
@@ -155,7 +179,7 @@ export class SchedulingFormsPermissions {
         );
         const rolePermissions = grants.map(({ resourceType, actions }) => {
             const permission = available.find((candidate) => candidate.resourceType === resourceType);
-            expect(permission, 'Missing permission definition for ' + resourceType).toBeDefined();
+            expect(permission, `Missing permission definition for ${resourceType}`).toBeDefined();
             return { ...permission, actions };
         });
         const role = await authorizationUtils.createCustomRole(
@@ -169,6 +193,7 @@ export class SchedulingFormsPermissions {
             true
         );
         this.roleIds.push(role.id);
+        logger.info(`Created custom role ${role.name} (${role.id})`);
         return role;
     }
 
@@ -198,12 +223,15 @@ export class SchedulingFormsPermissions {
                         const { body } = await authorizationUtils.batchDeleteAccessRules(batch, token);
                         for (const id of body.succeeded ?? []) remainingRuleIds.delete(id);
                     } catch (error) {
-                        errors.push(`Delete access rules for ${user.username}: ${schedulingCleanupError(error)}`);
+                        errors.push(
+                            `Delete access rules for ${user.username}: ${schedulingCleanupError(error)}`
+                        );
                     }
                 }
                 expect([...remainingRuleIds], `Access rules still present for ${user.username}`).toEqual([]);
                 await usersManager.deleteLocalUser(token, user.id);
                 this.users.delete(user);
+                logger.info(`Deleted temporary user ${user.username}`);
             } catch (error) {
                 errors.push(`${user.username}: ${schedulingCleanupError(error)}`);
             }
@@ -228,6 +256,7 @@ export async function withSchedulingFormUser(
     }
     const context = await administratorPage.context().browser().newContext();
     try {
+        logger.info(`Opening scheduling form session as ${user.username}`);
         const page = await context.newPage();
         await new AuthPage(page).signIn(user.username, user.tempPassword);
         await verify(page);
@@ -280,9 +309,11 @@ export async function createOrgUnitThroughForm<T extends Department | Project>(
     kind: OrgUnitKind,
     submit: () => Promise<void>
 ): Promise<T> {
-    const [response] = await Promise.all([waitForPost(page, ORG_UNIT_API + '/' + kind), submit()]);
+    const [response] = await Promise.all([waitForPost(page, `${ORG_UNIT_API}/${kind}`), submit()]);
     expect(response.status()).toBe(StatusCodes.CREATED);
-    return response.json();
+    const created: T = await response.json();
+    logger.info(`Created ${kind.slice(0, -1)} ${created.name} (${created.id}) via UI form`);
+    return created;
 }
 
 export async function rejectSchedulingWrites(page: Page): Promise<string[]> {
@@ -292,7 +323,7 @@ export async function rejectSchedulingWrites(page: Page): Promise<string[]> {
         async (route) => {
             const request = route.request();
             if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) {
-                writes.push(request.method() + ' ' + new URL(request.url()).pathname);
+                writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
                 await route.abort('blockedbyclient');
             } else {
                 await route.continue();

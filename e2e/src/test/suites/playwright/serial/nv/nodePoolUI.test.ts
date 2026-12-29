@@ -51,6 +51,7 @@ import {
     NODE_POOLS_API,
     openNewDepartment,
     openNewProject,
+    runCleanups,
     SchedulingFormResources,
     waitForPost
 } from '../../../../../modules/helpers/utils/testing/SchedulingFormsTestUtils';
@@ -696,13 +697,8 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                                     'step',
                                     { timeout: 45_000 }
                                 );
-                                const guaranteed = page.getByTestId('mode-guaranteed');
-                                if ((await guaranteed.getAttribute('aria-checked')) !== 'true') {
-                                    await guaranteed.click();
-                                }
-                                await expect(guaranteed).toHaveAttribute('aria-checked', 'true');
-                                await page.getByTestId('scheduling-save-close').click();
-                                await expect(page).toHaveURL((url) => url.pathname === '/node-pools');
+                                await nodePoolPage.selectSchedulingMode('guaranteed');
+                                await nodePoolPage.saveSchedulingAndClose();
                                 const saved = await nodePoolUtils.waitForClusterNodePoolPhase(pool.id);
                                 expect(saved).toMatchObject({
                                     name: nodePoolName,
@@ -844,39 +840,37 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                             );
                         });
                     } finally {
-                        try {
-                            workloadsCrudUtils.accessToken = admin.accessToken;
-                            const deletions = await Promise.allSettled(
-                                trainings.map(({ id }) => workloadsCrudUtils.deleteTraining(id))
-                            );
-                            expect(
-                                deletions.every(({ status }) => status === 'fulfilled'),
-                                'The test workloads should be deleted'
-                            ).toBe(true);
-                        } finally {
-                            try {
-                                await resources.cleanup();
-                            } finally {
-                                try {
-                                    const pools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate(
-                                        admin.accessToken,
-                                        cluster.uuid,
-                                        [`name==${nodePoolName}`]
-                                    );
-                                    for (const pool of pools.filter((pool) => pool.labelKey === labelKey)) {
-                                        await nodePoolUtils.cleanupSchedulingPool({
-                                            nodePoolId: pool.id,
-                                            nodePoolName: pool.name
-                                        });
-                                    }
-                                } finally {
-                                    await kubeCli.unLabelNode(worker.name, labelKey);
-                                    expect(
-                                        (await kubeCli.getNodeLabels(worker.name))[labelKey]
-                                    ).toBeUndefined();
+                        const errors = await runCleanups([
+                            async (): Promise<void> => {
+                                workloadsCrudUtils.accessToken = admin.accessToken;
+                                const deletions = await Promise.allSettled(
+                                    trainings.map(({ id }) => workloadsCrudUtils.deleteTraining(id))
+                                );
+                                expect(
+                                    deletions.every(({ status }) => status === 'fulfilled'),
+                                    'The test workloads should be deleted'
+                                ).toBe(true);
+                            },
+                            (): Promise<void> => resources.cleanup(),
+                            async (): Promise<void> => {
+                                const pools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate(
+                                    admin.accessToken,
+                                    cluster.uuid,
+                                    [`name==${nodePoolName}`]
+                                );
+                                for (const pool of pools.filter((pool) => pool.labelKey === labelKey)) {
+                                    await nodePoolUtils.cleanupSchedulingPool({
+                                        nodePoolId: pool.id,
+                                        nodePoolName: pool.name
+                                    });
                                 }
+                            },
+                            async (): Promise<void> => {
+                                await kubeCli.unLabelNode(worker.name, labelKey);
+                                expect((await kubeCli.getNodeLabels(worker.name))[labelKey]).toBeUndefined();
                             }
-                        }
+                        ]);
+                        expect(errors, 'Node pool priority test cleanup failed').toEqual([]);
                     }
                 });
             });

@@ -257,11 +257,13 @@ export class NodePoolPage extends BaseV2Page {
         const option = this.schedulingMode(mode);
         await option.click();
         await expect(option).toBeChecked();
+        logger.info(`Selected scheduling mode "${mode}"`);
     }
 
     async saveSchedulingAndClose(): Promise<void> {
         await this.page.locator('[aid="scheduling-save-close"]').click();
         await expect(this.page).toHaveURL((url) => url.pathname === NODE_POOLS_PATH);
+        logger.info('Saved scheduling settings and closed wizard');
     }
 
     async openAdvancedSchedulingSettings(): Promise<Locator> {
@@ -302,6 +304,7 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async openWizardEditStep(poolName: string, menuItem: string, step: string): Promise<void> {
+        logger.info(`Opening node pool ${poolName} wizard step "${step}"`);
         await this.page.goto(new URL(NODE_POOLS_PATH, config.tenantUrl).href);
         await this.clickOnNodePoolRowByName(poolName);
         await this.clickOnEditButton();
@@ -309,18 +312,29 @@ export class NodePoolPage extends BaseV2Page {
         await this.page.locator(`[aid="wizard-step-item-${step}"][aria-current="step"]`).waitFor();
     }
 
-    async editGuaranteedGpuDraft(departmentName: string, gpu: number): Promise<void> {
-        const editor = await this.openDepartmentGpuEditor(departmentName, 'Guaranteed GPUs');
-        await editor.getByRole('spinbutton', { name: 'Guaranteed GPUs', exact: true }).fill(String(gpu));
+    async editDepartmentGpuDraft(
+        departmentName: string,
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank',
+        value: number | string
+    ): Promise<void> {
+        const editor = await this.openDepartmentGpuEditor(departmentName, field);
+        await editor.getByRole('spinbutton', { name: field, exact: true }).fill(String(value));
         await editor.getByRole('button', { name: /^apply$/i }).click();
         await expect(editor).toBeHidden();
+        logger.info(`Updated draft ${field} for ${departmentName} to ${value}`);
+    }
+
+    async editGuaranteedGpuDraft(departmentName: string, gpu: number): Promise<void> {
+        await this.editDepartmentGpuDraft(departmentName, 'Guaranteed GPUs', gpu);
     }
 
     async openDepartmentGpuEditor(
         departmentName: string,
         field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank'
     ): Promise<Locator> {
-        const row = this.page.getByRole('row').filter({ has: this.page.getByText(departmentName, { exact: true }) });
+        const row = this.page
+            .getByRole('row')
+            .filter({ has: this.page.getByText(departmentName, { exact: true }) });
         if (!(await row.isVisible())) {
             const collapsedRanks = this.page.locator('[aid^="rank-"][aria-expanded="false"]');
             for (const rank of await collapsedRanks.all()) {

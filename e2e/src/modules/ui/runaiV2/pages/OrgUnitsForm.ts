@@ -169,6 +169,7 @@ export class OrgUnitsForm extends BaseV2Page {
         entity: { id: string; clusterId: string },
         stepName: string
     ): Promise<void> {
+        logger.info(`Opening ${kind} ${entity.id} edit wizard step "${stepName}"`);
         const url = new URL(`/${kind}/edit/${encodeURIComponent(entity.id)}`, config.tenantUrl);
         url.searchParams.set('clusterId', entity.clusterId);
         url.searchParams.set('stepName', stepName);
@@ -183,6 +184,7 @@ export class OrgUnitsForm extends BaseV2Page {
         const pool = this.page.locator(`[aid="node-pools-priority-list-select-${poolName}"]`);
         await pool.click();
         await expect(pool).toHaveAttribute('aria-current', 'true');
+        logger.info(`Selected scheduling node pool ${poolName}`);
     }
 
     async editGpuAllocation(
@@ -197,6 +199,7 @@ export class OrgUnitsForm extends BaseV2Page {
         await editor.getByRole('spinbutton', { name: field, exact: true }).fill(String(value));
         await editor.getByRole('button', { name: /^apply$/i }).click();
         await expect(editor).toBeHidden();
+        logger.info(`Updated ${field} for ${name} to ${value}`);
     }
 
     async savePoolGpuAllocation(kind: 'departments' | 'projects'): Promise<Response> {
@@ -222,6 +225,7 @@ export class OrgUnitsForm extends BaseV2Page {
             ),
             this.page.locator(`[aid="${aid}"]`).click()
         ]);
+        logger.info(`Saved ${kind} pool allocation (${aid}) with status ${response.status()}`);
         return response;
     }
 
@@ -241,7 +245,10 @@ export class OrgUnitsForm extends BaseV2Page {
         await this.page.locator('[aid="add-administrator"]').click();
         const userEmail = this.page.getByRole('combobox', { name: 'User(s) email', exact: true });
         await userEmail.fill(email);
-        await this.page.getByRole('option').filter({ has: this.page.getByText(email, { exact: true }) }).click();
+        await this.page
+            .getByRole('option')
+            .filter({ has: this.page.getByText(email, { exact: true }) })
+            .click();
         const select = this.page.locator('[aid="administrator-role"]').getByRole('combobox');
         if ((await select.inputValue()) !== role) {
             await select.click();
