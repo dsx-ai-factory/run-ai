@@ -7,7 +7,7 @@ import { workloadUtil } from "./workload.util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InternalConnectionType } from "@/swagger-models/assets-service-client";
-import type { Connection, Workload } from "@/swagger-models/workloads-client";
+import type { Connection, Pod, Workload } from "@/swagger-models/workloads-client";
 import { EExternalWorkloadType, EWorkloadType } from "@/models/workload.model";
 
 import {
@@ -39,6 +39,18 @@ vi.mock("@/utils/storage.util/storage.util.ts");
 vi.mock("@/services/infra/unleash.service/unleash.service");
 
 describe("workload.util", () => {
+  describe("default pod container", () => {
+    it.each([
+      ["Task", ["wait", "main"], "main"],
+      ["Task", ["worker", "sidecar"], "worker"],
+      ["Task", [], ""],
+      ["Job", ["worker", "main"], "worker"],
+    ] as const)("selects the default for %s with %j", (type, names, expected) => {
+      const pod = { containers: names.map((name) => ({ name })) } as Pod;
+      expect(workloadUtil.getDefaultContainerName(type, pod)).toBe(expected);
+    });
+  });
+
   describe("workflow cancellation", () => {
     const makeWorkload = (type: string, phase: Phase): Workload => ({
       ...workspaceWorkload,

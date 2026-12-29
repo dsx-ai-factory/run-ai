@@ -355,9 +355,8 @@ export default defineComponent({
     },
     handlePodSelected(podName: string): void {
       this.selectedPodName = podName;
-      // Reset container to first container of new pod
       const pod = this.podsToDisplay.find((p) => p.name === podName);
-      this.selectedContainerName = pod?.containers?.[0]?.name ?? "";
+      this.selectedContainerName = workloadUtil.getDefaultContainerName(this.workload?.type, pod);
     },
     handleContainerSelected(containerName: string): void {
       this.selectedContainerName = containerName;

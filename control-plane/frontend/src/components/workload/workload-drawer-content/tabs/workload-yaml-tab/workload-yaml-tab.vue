@@ -66,6 +66,7 @@ import { clusterApi } from "@/services/infra/client-apis/cluster-api/cluster-api
 import { workloadService } from "@/services/cluster/workload.service/workload.service";
 import { phaseColors } from "@/utils/workload.util/workload-chart.util";
 import { createDownloadLink } from "@/utils/common.util";
+import { EExternalWorkloadType } from "@/models/workload.model";
 import { NotFoundError } from "@/models/http-response.model";
 import type { ISelectOption } from "@/models/global.model";
 import {
@@ -112,6 +113,7 @@ interface ITargetSelection {
   id?: string;
 }
 
+const isTask = computed(() => props.workload?.type === EExternalWorkloadType.Task);
 const loading = ref(false);
 const noData = ref<{ messages: string[]; icon: string } | null>(null);
 const k8sObject = ref<Record<string, unknown> | null>(null);
@@ -151,6 +153,9 @@ const buildElementOption = (element: WorkloadElement): ITargetOption => {
 const workloadOption: ITargetOption = { value: ETargetKind.Workload, label: WORKLOAD_OPTION_LABEL };
 
 const targetOptions = computed<ITargetOption[]>(() => {
+  // A workflow task represents a pod and has no separate Kubernetes workload object.
+  if (isTask.value) return pods.value.map(buildPodOption);
+
   const concreteElements = elements.value.filter((e) => e.kubernetesRef?.gvk?.kind);
 
   if (props.view === EYamlTabView.Collapsed) {
@@ -195,10 +200,10 @@ const downloadFilename = computed<string>(() => {
 });
 
 const fetchChildren = async (workloadId: string): Promise<void> => {
-  const requestId = ++childrenRequestId;
+  const requestId = childrenRequestId;
   const [podsResult, elementsResult] = await Promise.allSettled([
     workloadService.getWorkloadPods(workloadId, false, undefined, undefined, undefined, true),
-    workloadService.getWorkloadElements(workloadId),
+    isTask.value ? [] : workloadService.getWorkloadElements(workloadId),
   ]);
   if (requestId !== childrenRequestId) return;
   if (podsResult.status === "fulfilled") {
@@ -206,6 +211,14 @@ const fetchChildren = async (workloadId: string): Promise<void> => {
   } else {
     pods.value = [];
     console.warn("YAML selector: failed to load pods (non-fatal)", podsResult.reason);
+  }
+  if (isTask.value) {
+    selectedTargetKey.value = targetOptions.value[0]?.value ?? "";
+    if (!selectedTargetKey.value) {
+      noData.value = podsResult.status === "fulfilled" ? NO_YAML_STATE : YAML_UNAVAILABLE_STATE;
+      loading.value = false;
+    }
+    return;
   }
   if (elementsResult.status === "fulfilled") {
     elements.value = elementsResult.value;
@@ -265,25 +278,26 @@ const onDownload = (): void => {
 watch(
   () => props.workload?.id,
   (newId) => {
+    ++childrenRequestId;
+    ++k8sObjectRequestId;
     pods.value = [];
     elements.value = [];
-    selectedTargetKey.value = ETargetKind.Workload;
-    if (!newId) {
-      k8sObject.value = null;
-      noData.value = null;
-      return;
-    }
-    void fetchChildren(newId);
-    void fetchK8sObject(newId, { kind: ETargetKind.Workload });
+    k8sObject.value = null;
+    noData.value = null;
+    loading.value = Boolean(newId);
+    selectedTargetKey.value = isTask.value ? "" : ETargetKind.Workload;
+    if (newId) void fetchChildren(newId);
   },
   { immediate: true },
 );
 
-watch(selectedTargetKey, (key) => {
-  const id = props.workload?.id;
-  if (!id) return;
-  void fetchK8sObject(id, parseTarget(key));
-});
+watch(
+  [() => props.workload?.id, selectedTargetKey],
+  ([id, key]) => {
+    if (id && key) void fetchK8sObject(id, parseTarget(key));
+  },
+  { immediate: true },
+);
 
 const defaultTargetForScope = (scopeId: string | null): string => {
   if (!scopeId) return ETargetKind.Workload;
@@ -295,12 +309,12 @@ const defaultTargetForScope = (scopeId: string | null): string => {
 watch(
   () => props.scopeElementId,
   (scopeId) => {
-    selectedTargetKey.value = defaultTargetForScope(scopeId);
+    if (!isTask.value) selectedTargetKey.value = defaultTargetForScope(scopeId);
   },
 );
 
 watch([elements, pods], () => {
-  if (props.view !== EYamlTabView.Expanded) return;
+  if (isTask.value || props.view !== EYamlTabView.Expanded) return;
   if (targetOptions.value.some((o) => o.value === selectedTargetKey.value)) return;
   selectedTargetKey.value = defaultTargetForScope(props.scopeElementId);
 });
