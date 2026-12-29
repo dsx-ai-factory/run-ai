@@ -23,6 +23,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 )
 
@@ -422,41 +423,20 @@ func TestDeleteRealm_FailToGetAdminToken(t *testing.T) {
 	assert.NotNil(t, err)
 }
 
-func TestShouldAddCustomAttribute_HappyFlow(t *testing.T) {
-	name := "existingAttr"
-	customAttribute := models.UserProfileAttributeMetadata{Name: &name}
-	existingAttributesMap := map[string]struct{}{name: {}}
-	assert.False(t, shouldAddCustomAttribute(customAttribute, existingAttributesMap))
-}
-
-func TestShouldAddCustomAttribute_NameIsNil(t *testing.T) {
-	name := "existingAttr"
-	customAttribute := models.UserProfileAttributeMetadata{Name: nil}
-	existingAttributesMap := map[string]struct{}{name: {}}
-	assert.False(t, shouldAddCustomAttribute(customAttribute, existingAttributesMap))
-}
-
-func TestShouldAddCustomAttribute_AddName(t *testing.T) {
-	name := "newAttr"
-	customAttribute := models.UserProfileAttributeMetadata{Name: &name}
-	existingAttributesMap := map[string]struct{}{"existingAttr": {}}
-	assert.True(t, shouldAddCustomAttribute(customAttribute, existingAttributesMap))
-}
-
-func TestGetAttributeNameMap_HappyFlow(t *testing.T) {
+func TestGetAttributeIndexMap_HappyFlow(t *testing.T) {
 	name1 := "attribute1"
 	name2 := "attribute2"
 	attributes := []models.UserProfileAttributeMetadata{
 		{Name: &name1},
 		{Name: &name2},
 	}
-	result := getAttributeNameMap(attributes)
-	assert.Len(t, result, 2)
-	assert.Contains(t, result, name1)
-	assert.Contains(t, result, name2)
+	result := getAttributeIndexMap(attributes)
+	require.Len(t, result, 2)
+	require.Equal(t, 0, result[name1])
+	require.Equal(t, 1, result[name2])
 }
 
-func TestGetAttributeNameMap_DuplicateNames(t *testing.T) {
+func TestGetAttributeIndexMap_DuplicateNames(t *testing.T) {
 	name1 := "attribute1"
 	name2 := "attribute2"
 	attributes := []models.UserProfileAttributeMetadata{
@@ -464,21 +444,22 @@ func TestGetAttributeNameMap_DuplicateNames(t *testing.T) {
 		{Name: &name1},
 		{Name: &name2},
 	}
-	result := getAttributeNameMap(attributes)
-	assert.Len(t, result, 2)
-	assert.Contains(t, result, name1)
-	assert.Contains(t, result, name2)
+	result := getAttributeIndexMap(attributes)
+	require.Len(t, result, 2)
+	require.Equal(t, 1, result[name1])
+	require.Equal(t, 2, result[name2])
 }
 
-func TestGetAttributeNameMap_EmptySlice(t *testing.T) {
+func TestGetAttributeIndexMap_EmptySlice(t *testing.T) {
 	attributes := []models.UserProfileAttributeMetadata{}
-	assert.Empty(t, getAttributeNameMap(attributes))
+	require.Empty(t, getAttributeIndexMap(attributes))
 }
 
 func TestEnrichUserProfileAttributes_HappyFlow(t *testing.T) {
 	userProfile := []models.UserProfileAttributeMetadata{}
-	result := enrichUserProfileAttributes(userProfile)
-	assert.Len(t, result, 10)
+	result, changed := enrichUserProfileAttributes(userProfile)
+	require.True(t, changed)
+	require.Len(t, result, 10)
 
 	expectedAttributes := map[string]bool{
 		utils.IsLocalUser:         true,
@@ -494,7 +475,9 @@ func TestEnrichUserProfileAttributes_HappyFlow(t *testing.T) {
 	}
 
 	for _, attr := range result {
-		assert.True(t, expectedAttributes[*attr.Name], "Unexpected attribute: %s", *attr.Name)
+		require.True(t, expectedAttributes[*attr.Name], "Unexpected attribute: %s", *attr.Name)
+		require.Equal(t, []string{"admin"}, attr.Permissions.Edit)
+		require.Equal(t, []string{"admin", "user"}, attr.Permissions.View)
 	}
 }
 
@@ -503,8 +486,39 @@ func TestEnrichUserProfileAttributes_AddAttribute(t *testing.T) {
 	userProfile := []models.UserProfileAttributeMetadata{
 		{Name: &name},
 	}
-	result := enrichUserProfileAttributes(userProfile)
-	assert.Len(t, result, 11)
+	result, changed := enrichUserProfileAttributes(userProfile)
+	require.True(t, changed)
+	require.Len(t, result, 11)
+}
+
+func TestEnrichUserProfileAttributes_NoChangeWhenAlreadyCorrect(t *testing.T) {
+	userProfile := getCustomAttributes()
+	result, changed := enrichUserProfileAttributes(userProfile)
+	require.False(t, changed)
+	require.Len(t, result, len(getCustomAttributes()))
+}
+
+func TestEnrichUserProfileAttributes_OverwritesStaleUserEditPermission(t *testing.T) {
+	groupsName := utils.Groups
+	userProfile := []models.UserProfileAttributeMetadata{
+		{
+			Name: &groupsName,
+			Permissions: models.UserProfileAttributePermissions{
+				View: []string{"admin", "user"},
+				Edit: []string{"admin", "user"},
+			},
+		},
+	}
+	result, changed := enrichUserProfileAttributes(userProfile)
+	require.True(t, changed)
+	var groupsAttr *models.UserProfileAttributeMetadata
+	for i := range result {
+		if result[i].Name != nil && *result[i].Name == utils.Groups {
+			groupsAttr = &result[i]
+		}
+	}
+	require.NotNil(t, groupsAttr)
+	require.Equal(t, []string{"admin"}, groupsAttr.Permissions.Edit)
 }
 
 func TestGetAuthExecutions_HappyFlow(t *testing.T) {
