@@ -52,7 +52,7 @@ Projects and departments can have a share in the unused resources of any node po
 
 ### Over Quota Weight
 
-Projects can receive a share of the cluster/node pool unused resources when the over quota weight setting is enabled. The part each Project receives depends on its over quota **weight** value, and the total weights of all other projects over quota weights. The same applies to Departments. The administrator configures the [over quota weight parameters](../../aiinitiatives/organization/projects.md) per node pool for each project and department.
+Projects receive a share of the unused resources of a node pool according to their over quota **weight**. The part each project receives depends on its weight and on the total weight of the other projects in the same rank. The same applies to departments. The weight is set per node pool, as the **Weight within rank** of each project and department. Depending on the [scheduling mode](../../aiinitiatives/scheduling-modes.md) and the weight setting of the node pool, the weight is calculated from the quota or set manually. For more information, see [Projects](../../aiinitiatives/organization/projects.md) and [Departments](../../aiinitiatives/organization/departments.md).
 
 ### Max GPU Device Allocation
 

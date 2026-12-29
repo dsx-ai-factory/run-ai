@@ -24,6 +24,7 @@ Meeting these requirements ensures that:
 | Outbound | Third-party service registry access | See [Third-Party Service Registries](#third-party-service-registries) |
 | Outbound | Prerequisite and feature component registry access | See [Prerequisite and Feature Registries](#prerequisite-and-feature-registries) |
 | Internal | Node-to-node connectivity | See [Internal Network](#internal-network) |
+| IPv6-only clusters | Reach IPv4-only services | See [IPv6-Only Clusters](#ipv6-only-clusters) |
 
 <Note>
 
@@ -33,14 +34,30 @@ Ensure the inbound and outbound rules below are correctly applied to your firewa
 
 </Note>
 
+## IPv6-Only Clusters
+
+On IPv6-only clusters, nodes and pods can reach only hosts that have an IPv6 address (an AAAA DNS record). The NVIDIA Run:ai registry (`nvcr.io`, with image layers served from `layers.nvcr.io`), the NGC Helm repository (`helm.ngc.nvidia.com`), the NGC file host (`xfiles.ngc.nvidia.com`), and the third-party registries listed on this page (`docker.io`, `quay.io`, `gcr.io`, and `registry.k8s.io`) are reachable over IPv6.
+
+Some services that NVIDIA Run:ai and its workloads connect to are reachable over IPv4 only. On IPv6-only clusters, reaching them requires NAT64/DNS64 (see below):
+
+* NVIDIA NGC catalog API (`api.ngc.nvidia.com`), used to browse the NGC catalog and NIM models
+* NVIDIA Run:ai telemetry (`*.events.telemetry.data.nvidia.com`), Support-Entitled Release only
+* Hugging Face model file downloads by workloads (`cdn-lfs.huggingface.co`, `cas-bridge.xethub.hf.co`). Browsing Hugging Face models in NVIDIA Run:ai works over IPv6.
+* Slack notifications
+* SMTP servers and SSO identity providers, depending on your provider
+
+To reach IPv4-only services, configure NAT64/DNS64 in your network. NAT64/DNS64 translates between IPv6 and IPv4, so the cluster reaches these services without changes to NVIDIA Run:ai.
+
+For a registry that is not reachable over IPv6, you can also deploy an internal mirror registry instead. Use Harbor, Artifactory, or a similar registry over IPv6, configured to pull from the source registry over IPv4. Point the cluster at the mirror through the container runtime config and NVIDIA Run:ai Helm image-registry overrides.
+
 ## Inbound Rules
 
 To allow your organization's NVIDIA Run:ai users to interact with the cluster using the NVIDIA Run:ai Command-line interface, or access specific UI features, certain inbound ports need to be open:
 
 | Name                        | Description       | Source  | Destination                | Port |
 | --------------------------- | ----------------- | ------- | --------------------------- | ---- |
-| NVIDIA Run:ai control plane | HTTPS entry point | 0.0.0.0 | NVIDIA Run:ai system nodes | 443  |
-| NVIDIA Run:ai cluster       | HTTPS entry point | 0.0.0.0 | NVIDIA Run:ai system nodes | 443  |
+| NVIDIA Run:ai control plane | HTTPS entry point | Any (`0.0.0.0/0` or `::/0`) | NVIDIA Run:ai system nodes | 443  |
+| NVIDIA Run:ai cluster       | HTTPS entry point | Any (`0.0.0.0/0` or `::/0`) | NVIDIA Run:ai system nodes | 443  |
 
 ## Outbound Rules
 
@@ -103,12 +120,3 @@ NVIDIA Run:ai requires additional prerequisite and feature components to be inst
 ## Internal Network
 
 Ensure that all Kubernetes nodes can communicate with each other across all necessary ports. Kubernetes assumes full interconnectivity between nodes, so you must configure your network to allow this seamless communication. Specific port requirements may vary depending on your network setup.
-
-## IPv6 Considerations
-
-For IPv6-only environments, `nvcr.io` only has an IPv4 DNS record, so clients on IPv6-only networks cannot resolve it and image pulls will fail. Two options:
-
-* **Configure NAT64/DNS64** - Translates between IPv6 and IPv4 so the cluster reaches the registry transparently.
-* **Deploy an internal mirror registry** - Use Harbor, Artifactory, or a similar registry over IPv6, configured to pull from `nvcr.io` over IPv4. Point the cluster at the mirror through the container runtime config and NVIDIA Run:ai Helm image-registry overrides.
-
-`gcr.io`, `quay.io`, and `docker.io` are reachable over IPv6 directly.

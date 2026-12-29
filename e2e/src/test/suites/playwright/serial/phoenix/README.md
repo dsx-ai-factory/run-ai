@@ -12,9 +12,6 @@ npx playwright test --config=playwright-config/phoenix-playwright.config.ts
 # Apps tests
 npx playwright test --config=playwright-config/phoenix-playwright.config.ts apps.test.ts
 
-# Tenant tests
-npx playwright test --config=playwright-config/phoenix-playwright.config.ts tenant.test.ts
-
 # Tenant creation tests
 npx playwright test --config=playwright-config/phoenix-playwright.config.ts tenantCreation.test.ts
 

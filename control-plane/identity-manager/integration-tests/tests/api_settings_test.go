@@ -23,6 +23,7 @@ const (
 
 	TestUserName     = "test@example.com"
 	FieldEnabled     = "enabled"
+	FieldIdpAlias    = "idpAlias"
 	FieldUri         = "uri"
 	FieldIdleTimeout = "idleTimeout"
 )
@@ -49,6 +50,30 @@ func TestGetSecuritySettings(t *testing.T) {
 	require.True(t, settings.HasLogoutRedirectUri(), "LogoutRedirectUri should be present")
 	logout := settings.GetLogoutRedirectUri()
 	require.True(t, logout.Value.Uri.IsSet(), "LogoutRedirectUri.Uri should be set")
+}
+
+func TestGetSecuritySettings_Defaults(t *testing.T) {
+	t.Parallel()
+	ctx, _, _ := TestStepsClient.NewTestContextWithRealm("security-settings-defaults")
+
+	for _, tc := range []struct {
+		name     string
+		key      openapi.SettingsKeyEnum
+		field    string
+		expected any
+	}{
+		{name: "auto redirect SSO is off", key: SettingsKeyAutoRedirectSSO, field: FieldEnabled, expected: false},
+		{name: "auto redirect SSO has no IDP alias", key: SettingsKeyAutoRedirectSSO, field: FieldIdpAlias, expected: ""},
+		{name: "browser session timeout is disabled", key: SettingsKeyBrowserSessionTimeout, field: FieldIdleTimeout, expected: float64(0)},
+		{name: "logout redirect URI is empty", key: SettingsKeyLogoutRedirectUri, field: FieldUri, expected: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setting, httpResp, err := OpenapiClient.SettingsAPI.GetSecuritySettingByKey(ctx, tc.key).Execute()
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, httpResp.StatusCode)
+			assertSettingField(t, setting, tc.field, tc.expected)
+		})
+	}
 }
 
 func TestGetSecuritySettingByKey_AutoRedirectSso(t *testing.T) {
@@ -232,7 +257,7 @@ func TestUpdateSecuritySettingByKey_LogoutRedirectUri(t *testing.T) {
 	t.Parallel()
 	ctx, _, _ := TestStepsClient.NewTestContextWithRealm("logout-redirect-uri-update")
 
-	testUri := DefaultLogoutUri
+	testUri := "https://www.example.com/other-logout"
 	updateRequest := openapi.UpdateSecuritySettingByKeyRequest{
 		UpdateLogoutRedirectUriSettingValue: &openapi.UpdateLogoutRedirectUriSettingValue{
 			Uri: *openapi.NewNullableString(&testUri),

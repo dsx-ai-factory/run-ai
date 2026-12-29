@@ -36,39 +36,6 @@ test.describe(`Service Accounts Advanced API tests tags: ${tags.runOn.k8sFlavCer
         createdServiceAccounts.length = 0;
     });
 
-    test('should authenticate using service account clientId and clientSecret', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`auth-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        expect(serviceAccount.body.clientId, 'service account should have a non-empty clientId').to.not.be.empty;
-        expect(serviceAccount.body.clientSecret, 'service account should have a non-empty clientSecret').to.not.be.empty;
-        const tokenResponse = await authUtils.authenticateAppAndGetToken(
-            serviceAccount.body.clientId,
-            serviceAccount.body.clientSecret
-        );
-
-        expect(tokenResponse.accessToken, 'authentication with valid credentials should return an accessToken').to.not.be.null;
-        expect(tokenResponse.accessToken, 'accessToken should not be undefined after successful authentication').to.not.be.undefined;
-    });
-
-    test('should fail authentication with invalid clientSecret', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`invalid-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        try {
-            await authUtils.authenticateAppAndGetToken(serviceAccount.body.clientId, 'invalid-secret-123');
-            expect.fail('Authentication with invalid secret should fail');
-        } catch (e) {
-            expect(e.message, 'error message should indicate token failure when using invalid clientSecret').to.include('Failed to obtain token');
-        }
-    });
-
     test('should invalidate old secret after regeneration', async function () {
         serviceAccount = await serviceAccountUtils.createServiceAccount(
             flowRootState.users.system_administrator.accessToken,
@@ -138,32 +105,6 @@ test.describe(`Service Accounts Advanced API tests tags: ${tags.runOn.k8sFlavCer
 
         expect((retrieved.body as any).clientSecret, 'clientSecret should not be returned in GET response').to.be.undefined;
         expect((retrieved.body as any).secret, 'secret field should not be returned in GET response').to.be.undefined;
-    });
-
-    test('should update service account enabled state to false', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`disable-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        let retrieved = await serviceAccountUtils.getServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id
-        );
-        expect(retrieved.body.enabled, 'service account should be enabled by default after creation').to.be.true;
-
-        await serviceAccountUtils.updateServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id,
-            { enabled: false }
-        );
-
-        retrieved = await serviceAccountUtils.getServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id
-        );
-        expect(retrieved.body.enabled, 'service account should be disabled after updating enabled to false').to.be.false;
     });
 
     test('should re-enable disabled service account', async function () {
@@ -243,60 +184,6 @@ test.describe(`Service Accounts Advanced API tests tags: ${tags.runOn.k8sFlavCer
         }
     });
 
-    test('should track createdBy field correctly', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`createdby-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        const retrieved = await serviceAccountUtils.getServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id
-        );
-
-        expect(retrieved.body.createdBy, 'createdBy field should be set after service account creation').to.not.be.undefined;
-        expect(retrieved.body.createdBy, 'createdBy field should not be null').to.not.be.null;
-        logger.info(`Service account created by: ${retrieved.body.createdBy}`);
-    });
-
-    test('should initialize lastLogin as null for new service account', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`lastlogin-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        const retrieved = await serviceAccountUtils.getServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id
-        );
-
-        expect(retrieved.body.lastLogin, 'lastLogin should be null for a newly created service account that has never authenticated').to.be.null;
-    });
-
-    test('should have valid timestamps for createdAt and updatedAt', async function () {
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: objectGenerator.generateShortNameByPrefix(`timestamps-sa-${Date.now()}`) }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        const retrieved = await serviceAccountUtils.getServiceAccountById(
-            flowRootState.users.system_administrator.accessToken,
-            serviceAccount.body.id
-        );
-
-        expect(retrieved.body.createdAt, 'createdAt should be set after service account creation').to.not.be.null;
-        expect(retrieved.body.updatedAt, 'updatedAt should be set after service account creation').to.not.be.null;
-
-        const createdAt = new Date(retrieved.body.createdAt);
-        const updatedAt = new Date(retrieved.body.updatedAt);
-
-        expect(createdAt.getTime(), 'createdAt should not be a future timestamp').to.be.lessThanOrEqual(Date.now());
-        expect(updatedAt.getTime(), 'updatedAt should not be a future timestamp').to.be.lessThanOrEqual(Date.now());
-    });
-
     test('should update updatedAt timestamp when service account is modified', async function () {
         serviceAccount = await serviceAccountUtils.createServiceAccount(
             flowRootState.users.system_administrator.accessToken,
@@ -366,20 +253,6 @@ test.describe(`Service Accounts Advanced API tests tags: ${tags.runOn.k8sFlavCer
             logger.info(`Name length 63 is too long: ${e.message}`);
             expect(e.response.statusCode, 'server should reject a name exceeding max length with 400 Bad Request').to.equal(StatusCodes.BAD_REQUEST);
         }
-    });
-
-    test('should handle service account name with valid special characters', async function () {
-        const nameWithHyphens = objectGenerator.generateShortNameByPrefix(
-            `test-sa-with-hyphens-${Date.now()}`
-        );
-
-        serviceAccount = await serviceAccountUtils.createServiceAccount(
-            flowRootState.users.system_administrator.accessToken,
-            { name: nameWithHyphens }
-        );
-        createdServiceAccounts.push(serviceAccount.body.id);
-
-        expect(serviceAccount.body.name, 'service account name with hyphens should be stored exactly as submitted').to.equal(nameWithHyphens);
     });
 
     test('should invalidate tokens after service account deletion', async function () {

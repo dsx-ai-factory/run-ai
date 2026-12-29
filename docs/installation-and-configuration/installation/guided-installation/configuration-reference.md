@@ -200,7 +200,8 @@ cluster:
       certPath: /path/to/wildcard-cert.pem
       keyPath: /path/to/wildcard-key.pem
   controlPlaneUrl: ""
-  uid: "" # alternative to controlPlaneCredentials, together with bootstrapTokenPath or clientSecretPath
+  uid: "" # alternative to controlPlaneCredentials, together with bootstrapToken, bootstrapTokenPath, or clientSecretPath
+  bootstrapToken: ""
   bootstrapTokenPath: ""
   controlPlaneCredentials:
     tokenPath: ""
@@ -226,10 +227,11 @@ cluster:
 |---|---|---|---|
 | `domain` | string | No | Fully qualified domain name (FQDN) for the NVIDIA Run:ai cluster component when it is installed on a different Kubernetes cluster than the NVIDIA Run:ai control plane. Omit for a same-cluster (`mode: full_installation`) installation. |
 | `controlPlaneUrl` | string | No | URL of the NVIDIA Run:ai control plane, reachable over HTTPS. Required when the NVIDIA Run:ai cluster component is installed on a different Kubernetes cluster than the NVIDIA Run:ai control plane (`mode: runai_cluster_only`), so the installer can reach the control plane to register the cluster. |
-| `uid` | string | No | Unique identifier of an existing cluster in the control plane, obtained from the control plane UI or API. Used together with exactly one of `bootstrapTokenPath` or `clientSecretPath` to register with an existing cluster, as an alternative to `controlPlaneCredentials`. |
+| `uid` | string | No | Unique identifier of an existing cluster in the control plane, obtained from the control plane UI or API. Used together with `bootstrapToken`, `bootstrapTokenPath`, or `clientSecretPath` to register with an existing cluster, as an alternative to `controlPlaneCredentials`. |
+| `bootstrapToken` | string | No | The bootstrap token for the existing cluster identified by `uid`, written directly in the file. The NVIDIA Run:ai UI generates it in the cluster installation instructions, and it expires 2 hours after it is generated. If both `bootstrapToken` and `bootstrapTokenPath` are set, the installer uses `bootstrapToken`. Mutually exclusive with `clientSecretPath`. |
 | `bootstrapTokenPath` | string | No | Path to a file containing the bootstrap token for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `clientSecretPath`. |
-| `clientSecretPath` | string | No | Path to a file containing the client secret for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `bootstrapTokenPath`. |
-| `controlPlaneCredentials` | object | No | Control plane login used to create the cluster in the control plane if it does not already exist, or reuse it if it does, as an alternative to `uid` plus `bootstrapTokenPath`/`clientSecretPath`. Accepts either a username and password (`username`, and `passwordPath` or inline `password`) or a token (`tokenPath` or inline `token`), but not both. |
+| `clientSecretPath` | string | No | Path to a file containing the client secret for the existing cluster identified by `uid`, obtained from the control plane UI or API. Mutually exclusive with `bootstrapToken` and `bootstrapTokenPath`. |
+| `controlPlaneCredentials` | object | No | Control plane login used to create the cluster in the control plane if it does not already exist, or reuse it if it does, as an alternative to `uid` plus `bootstrapToken`, `bootstrapTokenPath`, or `clientSecretPath`. Accepts either a username and password (`username`, and `passwordPath` or inline `password`) or a token (`tokenPath` or inline `token`), but not both. |
 
 ---
 
@@ -316,7 +318,7 @@ gpuOperator:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `mode` | string | No | Installation behavior. Supported values: `install` (install the component if it is not already installed) and `skip` (do not install or require the component). If omitted, defaults to `install` for prerequisites and `skip` for features. |
+| `mode` | string | No | Installation behavior. Supported values: `install` (install the component if it is not already installed) and `skip` (do not install or require the component). For `gpuOperator`, the installer detects an existing installation only when it is deployed as `gpu-operator` in the `gpu-operator` namespace (`nvidia-gpu-operator` on OpenShift). A GPU Operator in a custom namespace is not detected, so `install` adds a second one; set `skip` and also set `clusterConfig.global.nvidiaDcgmExporter.namespace`. If omitted, defaults to `install` for prerequisites and `skip` for features. |
 | `type` | string | No | `gpuOperator` only. GPU Operator variant: `real` (default) for physical GPUs, or `fake` for testing without GPU hardware. |
 | `version` | string | No | Component version. Omit to install the latest version. To set it explicitly, see [Support Matrix](../../support-matrix.md) for the supported version range. |
 | `customHelmValues` | map | No | Custom Helm values merged into the component's Helm chart. Not supported for `kubeflow` or `mpiOperator`, which install from pinned manifests rather than a Helm chart - setting it there is rejected. On OpenShift, also rejected for components that install via OLM instead of Helm (see `openshift`, below). |

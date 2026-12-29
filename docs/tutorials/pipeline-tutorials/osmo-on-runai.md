@@ -79,7 +79,7 @@ The project names are examples. If you use other names, replace `osmo-high`, `os
 </Note>
 
 1. **Create the projects.** Create `osmo-high` and `osmo-low`, as described in [Adding a New Project](../../platform-management/aiinitiatives/organization/projects.md#adding-a-new-project). NVIDIA Run:ai creates the namespace of each project, `runai-osmo-high` and `runai-osmo-low`.
-2. **Set the quota.** Give each project the GPU and CPU quota that you want to guarantee for its pool, as described in [Assigning GPU Quota](../../platform-management/aiinitiatives/organization/projects.md#assigning-gpu-quota) and [Assigning CPU Quota](../../platform-management/aiinitiatives/organization/projects.md#assigning-cpu-quota). How much quota each project needs depends on the priority of its OSMO workflows:
+2. **Set the quota.** Give each project the GPU and CPU quota that you want to guarantee for its pool, as described in [GPU Allocation](../../platform-management/aiinitiatives/organization/projects.md#gpu-allocation) and [CPU Allocation](../../platform-management/aiinitiatives/organization/projects.md#cpu-allocation). How much quota each project needs depends on the priority of its OSMO workflows:
 
    * OSMO workflows with the `NORMAL` or `HIGH` priority are non-preemptible. They run only within the quota of the project, so give `osmo-high` enough quota for them.
    * OSMO workflows with the `LOW` priority are preemptible. They can also run on unused capacity beyond the quota of `osmo-low`, and NVIDIA Run:ai takes that capacity back when another project needs it within its quota.
