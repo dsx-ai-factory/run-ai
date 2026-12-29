@@ -228,12 +228,20 @@ the downward API as `RUNAI_WRAPPER_INJECTED`. The `--require-pod-injection` flag
 makes initialization fail if the webhook skipped injection or the installer is
 too old to recognize the flag.
 
-Automatic private-registry credential authorization for omitted-command tasks is
-not included in this change. Argo resolves image defaults in its controller and
-needs `get` access to any referenced pull Secrets; the official Argo installation
-does not grant that access. Selecting a Run:ai credential asset alone therefore
-does not enable this omitted-command path for private images. Existing tasks
-with an explicit command keep their current image-pull credential behavior.
+For native workflows without an explicit command, Run:ai's anyworkload-controller
+prepares Argo's access to the Workflow's `imagePullSecrets` after materializing
+personal credentials and before creating the Workflow. It grants the configured
+trusted Argo controller only `get` on those named registry Secrets in the project
+namespace. Personal credential copies must belong to the same WorkloadRunner.
+Explicit-command workflows receive no additional grant.
+
+Each WorkloadRunner owns its Role and RoleBinding, so workflows sharing a
+credential keep independent grants. Reconciliation removes obsolete references,
+updates the controller identity, and revokes access when the Workflow finishes.
+Deleting the WorkloadRunner also garbage-collects its grants. The cluster chart
+must be upgraded with the controller to supply its project-scoped RBAC management
+permissions. Independently submitted Argo workflows are not granted access by
+this integration.
 
 The wrapper reads the following environment variables.
 
@@ -318,8 +326,9 @@ The CRD field alone therefore does not provide a workflow pull-policy override.
 The native API accepts an omitted `command` and rejects an explicit command
 that parses to an empty executable. Generic YAML submission is unchanged and
 must supply its own wrapper configuration if desired. Existing workflow image
-pull secrets also apply to the init container. Run:ai does not copy registry
-credentials automatically. The cluster-reported image must contain
+pull secrets also apply to the init container. The wrapper image must be pullable
+with those credentials or through the cluster's standard registry access.
+The cluster-reported image must contain
 the command-handover implementation. The composer passes
 `--require-command-handover` to the installer so older hello-world images fail
 initialization instead of reporting success without running the application.

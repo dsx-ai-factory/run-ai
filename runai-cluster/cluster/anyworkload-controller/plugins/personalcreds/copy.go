@@ -27,12 +27,20 @@ import (
 func (p *Plugin) HandleAdditionalResources(
 	ctx context.Context,
 	runner *dromosv1alpha1.WorkloadRunner,
-	_ *unstructured.Unstructured,
+	resource *unstructured.Unstructured,
 	_ *kartav1alpha1.Karta,
 	k8sClient client.Client,
 	state *reconcile.State,
 ) error {
 	if !pcreds.Has(runner) {
+		return nil
+	}
+
+	unused, err := p.workflowCredentialsUnused(ctx, runner, resource)
+	if err != nil {
+		return state.AddPluginIssue(ctx, p, runner, err, true, "", issue.Storage)
+	}
+	if unused {
 		return nil
 	}
 

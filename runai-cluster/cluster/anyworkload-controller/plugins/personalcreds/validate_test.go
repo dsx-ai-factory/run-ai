@@ -7,6 +7,7 @@ package personalcreds
 
 import (
 	"context"
+	"encoding/json"
 
 	pcreds "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/personalcreds"
 	dromosv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1"
@@ -52,6 +53,59 @@ var _ = Describe("WebhookValidate", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
+	})
+
+	DescribeTable("permits shutdown-only updates with unchanged missing references", func(strategy string) {
+		plugin := newValidatorPlugin()
+		existing := runnerWithAnnotation("- sourceSecret: missing\n")
+		existing.Spec.Template = runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"workflow"},"spec":{"entrypoint":"main"}}`)}
+		desired := existing.DeepCopy()
+		var template map[string]any
+		Expect(json.Unmarshal(desired.Spec.Template.Raw, &template)).To(Succeed())
+		template["spec"].(map[string]any)["shutdown"] = strategy
+		raw, err := json.Marshal(template)
+		Expect(err).NotTo(HaveOccurred())
+		desired.Spec.Template.Raw = raw
+		_, errs := plugin.WebhookValidate(ctx, existing, desired)
+		Expect(errs).To(BeEmpty())
+	}, Entry("terminate", "Terminate"), Entry("stop", "Stop"))
+
+	DescribeTable("keeps source validation for changes beyond shutdown", func(change func(*dromosv1alpha1.WorkloadRunner, *dromosv1alpha1.WorkloadRunner)) {
+		plugin := newValidatorPlugin()
+		existing := runnerWithAnnotation("- sourceSecret: missing\n")
+		existing.Spec.Template = runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"workflow"},"spec":{"entrypoint":"main"}}`)}
+		desired := existing.DeepCopy()
+		desired.Spec.Template.Raw = []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"workflow"},"spec":{"entrypoint":"main","shutdown":"Terminate"}}`)
+		change(existing, desired)
+		_, errs := plugin.WebhookValidate(ctx, existing, desired)
+		Expect(errs).NotTo(BeEmpty())
+	},
+		Entry("changed credential references", func(_, d *dromosv1alpha1.WorkloadRunner) {
+			d.Annotations[pcreds.Annotation] = "- sourceSecret: added\n"
+		}),
+		Entry("changed application template", func(_, d *dromosv1alpha1.WorkloadRunner) {
+			d.Spec.Template.Raw = []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"workflow"},"spec":{"entrypoint":"new-code","shutdown":"Terminate"}}`)
+		}),
+		Entry("changed instructions", func(_, d *dromosv1alpha1.WorkloadRunner) {
+			d.Spec.Instructions = &dromosv1alpha1.Instructions{Storage: &dromosv1alpha1.StorageConfig{}}
+		}),
+		Entry("changed controller", func(_, d *dromosv1alpha1.WorkloadRunner) { d.Spec.ManagedBy = "another-controller" }),
+		Entry("non-workflow shutdown field", func(e, d *dromosv1alpha1.WorkloadRunner) {
+			e.Spec.Template.Raw = []byte(`{"apiVersion":"batch/v1","kind":"Job","spec":{}}`)
+			d.Spec.Template.Raw = []byte(`{"apiVersion":"batch/v1","kind":"Job","spec":{"shutdown":"Terminate"}}`)
+		}),
+		Entry("malformed template", func(_, d *dromosv1alpha1.WorkloadRunner) { d.Spec.Template.Raw = []byte(`{`) }),
+		Entry("resume", func(_, d *dromosv1alpha1.WorkloadRunner) {
+			d.Spec.Template.Raw = []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"name":"workflow"},"spec":{"entrypoint":"main"}}`)
+		}),
+	)
+
+	It("does not exempt new workflows submitted with shutdown", func() {
+		plugin := newValidatorPlugin()
+		desired := runnerWithAnnotation("- sourceSecret: missing\n")
+		desired.Spec.Template = runtime.RawExtension{Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","spec":{"shutdown":"Terminate"}}`)}
+		_, errs := plugin.WebhookValidate(ctx, nil, desired)
+		Expect(errs).NotTo(BeEmpty())
 	})
 
 	DescribeTable("rejects bad input",
