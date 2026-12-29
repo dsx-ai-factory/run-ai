@@ -1268,7 +1268,7 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   table-layout: fixed;
   width: 100%;
 }
-.scheduling-table :deep(th) {
+.scheduling-table th {
   height: 60px;
   padding: 10px;
   vertical-align: top;
