@@ -15,7 +15,7 @@ const DATA_BASE = (() => {
   return DATA_SOURCES.find((source) => source === requested) ?? null;
 })();
 
-const RUN_FILE = /^results-[\w-]+\.json$/;
+const RUN_FILE = /^results-\d{8}T\d{6}Z\.json$/;
 
 const CATEGORY_ORDER = ['scale', 'load'];
 const LINE_COLOR = '#2f6fdb';
@@ -264,8 +264,9 @@ function renderHeader() {
 function renderRuns() {
   const container = document.getElementById('runs');
   const runs = selectedRuns().slice().reverse();
+  const unreadable = state.unreadable.length ? `<p class="unreadable">${state.unreadable.length} listed run${state.unreadable.length === 1 ? '' : 's'} could not be read: ${esc(state.unreadable.join(', '))}</p>` : '';
   if (!runs.length) {
-    container.innerHTML = '<p class="empty">No runs to show.</p>';
+    container.innerHTML = `<p class="empty">No runs to show.</p>${unreadable}`;
     return;
   }
   const rows = runs.map((run) => {
@@ -288,7 +289,6 @@ function renderRuns() {
       </tr>
       ${open ? `<tr class="detail"><td colspan="6">${detail}</td></tr>` : ''}`;
   }).join('');
-  const unreadable = state.unreadable.length ? `<p class="unreadable">${state.unreadable.length} listed run${state.unreadable.length === 1 ? '' : 's'} could not be read: ${esc(state.unreadable.join(', '))}</p>` : '';
   container.innerHTML = `
     <table class="runs">
       <thead><tr><th>Date (UTC)</th><th>Version (control plane build)</th><th>Results</th><th>Scenarios</th><th>Regression check</th><th>Status</th></tr></thead>
@@ -347,9 +347,11 @@ async function fetchJSON(url) {
 }
 
 async function loadRun(file) {
+  if (typeof file !== 'string') return { file: JSON.stringify(file), error: true };
   if (!RUN_FILE.test(file)) return { file, error: true };
   try {
-    return { file, doc: await fetchJSON(`${DATA_BASE}/${file}`) };
+    const doc = await fetchJSON(`${DATA_BASE}/${file}`);
+    return doc?.metadata && doc.sections ? { file, doc } : { file, error: true };
   } catch {
     return { file, error: true };
   }
@@ -360,7 +362,7 @@ async function load() {
   const manifest = await fetchJSON(`${DATA_BASE}/manifest.json`);
   const files = Array.isArray(manifest.runs) ? manifest.runs : [];
   const loaded = await Promise.all(files.map(loadRun));
-  state.runs = loaded.filter((run) => run.doc && run.doc.metadata && run.doc.sections)
+  state.runs = loaded.filter((run) => !run.error)
     .sort((a, b) => new Date(a.doc.metadata.date) - new Date(b.doc.metadata.date));
   state.unreadable = loaded.filter((run) => run.error).map((run) => run.file);
   const params = new URLSearchParams(location.search);

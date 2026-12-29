@@ -12,4 +12,5 @@ them without that store.
 
 Serve the dashboard folder with `python3 -m http.server` and open it with
 `?data=fixtures` to read these instead of the published results. Add a night by
-dropping its results file here and listing it in `manifest.json`.
+dropping its results file here, under the name FlowMark gave it, and listing it
+in `manifest.json`.
