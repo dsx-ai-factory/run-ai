@@ -581,27 +581,26 @@ func TestChangeUserPassword_SameAsCurrentPassword(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
-func TestChangeUserPassword_EmptyCurrentPassword(t *testing.T) {
+func TestChangeUserPassword_EmptyFields(t *testing.T) {
 	t.Parallel()
-	userCtx, _, _ := getAuthenticatedUserContext(t)
+	for _, tc := range []struct {
+		name            string
+		currentPassword string
+		newPassword     string
+	}{
+		{name: "empty current password", currentPassword: "", newPassword: "NewPassword123!"},
+		{name: "empty current and new password", currentPassword: "", newPassword: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			userCtx, _, _ := getAuthenticatedUserContext(t)
 
-	req := openapi.UserChangePasswordRequest{
-		CurrentPassword: "",
-		NewPassword:     "NewPassword123!",
+			req := openapi.UserChangePasswordRequest{CurrentPassword: tc.currentPassword, NewPassword: tc.newPassword}
+			_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).UserChangePasswordRequest(req).Execute()
+			require.Error(t, err)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		})
 	}
-	_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).UserChangePasswordRequest(req).Execute()
-	require.Error(t, err)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
-func TestChangeUserPassword_EmptyCurrentAndNewPassword(t *testing.T) {
-	t.Parallel()
-	userCtx, _, _ := getAuthenticatedUserContext(t)
-
-	req := openapi.UserChangePasswordRequest{CurrentPassword: "", NewPassword: ""}
-	_, resp, err := OpenapiClient.UsersAPI.ChangeUserPassword(userCtx).UserChangePasswordRequest(req).Execute()
-	require.Error(t, err)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
 func TestChangeUserPassword_OldPasswordRejectedNewAccepted(t *testing.T) {
@@ -627,12 +626,9 @@ func TestChangeUserPassword_OldPasswordRejectedNewAccepted(t *testing.T) {
 
 func TestResetUserPassword_OldPasswordRejected(t *testing.T) {
 	t.Parallel()
-	ctx := newTestContext()
-	userID, username, oldPassword, err := TestStepsClient.CreateUser(ctx, BaseRealmName, nil)
-	require.NoError(t, err)
-	defer userCleanup(t, ctx, userID)
+	ctx, userID, username, oldPassword := newLoginUser(t)
 
-	_, _, err = OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, oldPassword)).Execute()
+	_, _, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, oldPassword)).Execute()
 	require.NoError(t, err, "password must work before the reset")
 
 	_, resp, _ := OpenapiClient.UsersAPI.ResetUserPassword(ctx, userID).Execute()
