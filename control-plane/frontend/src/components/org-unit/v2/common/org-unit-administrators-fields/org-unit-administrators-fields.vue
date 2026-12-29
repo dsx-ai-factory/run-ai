@@ -314,7 +314,7 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
   position: relative;
   box-shadow: inset 0 0 0 1px var(--border-subtle);
   padding: var(--space-m);
-  margin-top: var(--space-xl);
+  margin-top: var(--org-unit-field-gap, var(--space-xl));
 
   .subject-select,
   .role-select {
@@ -323,7 +323,7 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
   }
 
   .subject-addable-multi-select {
-    margin: var(--space-xl) 0;
+    margin: var(--org-unit-field-gap, var(--space-xl)) 0;
     width: 90%;
   }
 
@@ -345,7 +345,7 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
 }
 
 .org-unit-administrators-fields :deep(.add-administrator) {
-  margin-top: var(--space-xl);
+  margin-top: var(--org-unit-field-gap, var(--space-xl));
   height: 38px;
   min-height: 38px;
   padding: 0 var(--space-s);

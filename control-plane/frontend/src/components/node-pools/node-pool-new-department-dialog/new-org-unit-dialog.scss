@@ -49,11 +49,16 @@
   min-height: 32px;
   margin: 0;
 }
+.new-department-form {
+  --org-unit-field-gap: var(--space-xl);
+}
+.scheduling-new-project .new-department-form {
+  --org-unit-field-gap: var(--space-m);
+}
 .new-department-form .department-cluster {
   width: 655px;
   max-width: 100%;
-  margin-top: 26px;
-  margin-bottom: 26px;
+  margin-block: var(--org-unit-field-gap);
   padding-bottom: 24px;
 }
 .scheduling-new-department .department-cluster .q-field__control {

@@ -152,6 +152,6 @@ async function createProject() {
   opacity: 1 !important;
 }
 .scheduling-new-project .project-namespace {
-  margin-bottom: 26px;
+  margin-bottom: var(--org-unit-field-gap);
 }
 </style>
