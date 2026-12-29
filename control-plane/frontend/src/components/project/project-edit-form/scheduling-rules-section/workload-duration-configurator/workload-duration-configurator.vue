@@ -24,7 +24,7 @@
         :aid="workloadDurationAid(workload)"
       >
         <div class="row items-center q-pt-md">
-          <div class="col-4 q-mr-md">
+          <div class="workload-type q-mr-md">
             <runai-select
               label="Workload type"
               @update:model-value="onWorkloadSelect(workload, $event, index)"

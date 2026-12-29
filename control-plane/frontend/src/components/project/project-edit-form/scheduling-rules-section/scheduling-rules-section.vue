@@ -640,3 +640,9 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped>
+:deep(.workload-type) {
+  width: min(240px, 100%);
+}
+</style>
