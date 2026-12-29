@@ -15,6 +15,8 @@ const DATA_BASE = (() => {
   return DATA_SOURCES.find((source) => source === requested) ?? null;
 })();
 
+const RUN_FILE = /^results-[\w-]+\.json$/;
+
 const CATEGORY_ORDER = ['scale', 'load'];
 const LINE_COLOR = '#2f6fdb';
 const FLAG_COLOR = '#d0342c';
@@ -344,12 +346,20 @@ async function fetchJSON(url) {
   return response.json();
 }
 
+async function loadRun(file) {
+  if (!RUN_FILE.test(file)) return { file, error: true };
+  try {
+    return { file, doc: await fetchJSON(`${DATA_BASE}/${file}`) };
+  } catch {
+    return { file, error: true };
+  }
+}
+
 async function load() {
   if (DATA_BASE === null) throw new Error(`?data= must be one of: ${DATA_SOURCES.join(', ')}`);
   const manifest = await fetchJSON(`${DATA_BASE}/manifest.json`);
   const files = Array.isArray(manifest.runs) ? manifest.runs : [];
-  const loaded = await Promise.all(files.map((file) =>
-    fetchJSON(`${DATA_BASE}/${file}`).then((doc) => ({ file, doc })).catch(() => ({ file, error: true }))));
+  const loaded = await Promise.all(files.map(loadRun));
   state.runs = loaded.filter((run) => run.doc && run.doc.metadata && run.doc.sections)
     .sort((a, b) => new Date(a.doc.metadata.date) - new Date(b.doc.metadata.date));
   state.unreadable = loaded.filter((run) => run.error).map((run) => run.file);
