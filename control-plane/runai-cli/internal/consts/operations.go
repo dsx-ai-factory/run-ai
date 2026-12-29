@@ -89,6 +89,7 @@ const (
 	DescribeContainersUsage      = "Include container-level details in pod information."
 	DescribePodLimitUsage        = "Limit the number of pods displayed. Use -1 for no limit."
 	DescribeEventLimitUsage      = "Limit the number of events displayed. Use -1 for no limit."
+	DescribeRevisionLimitUsage   = "Limit the number of revisions displayed for inference workloads, newest first. Use -1 for no limit."
 	DescribeEventsSortOrderFlag  = "sortEvents"
 	DescribeEventsSortOrderUsage = "Sort events in ascending or descending order. Valid values: asc, desc."
 )

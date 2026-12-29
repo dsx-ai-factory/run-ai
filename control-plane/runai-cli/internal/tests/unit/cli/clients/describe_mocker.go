@@ -99,7 +99,7 @@ func (dm *DescribeMocker) GetClusterID() string {
 // CreateDescribeService creates a describe.Service with the mocked clients
 func (dm *DescribeMocker) CreateDescribeService() *describe.Service {
 	return describe.NewService(dm.MockWorkloadClient, dm.MockWorkloadV2Getter,
-		dm.MockPodsClient, dm.MockEventClient)
+		dm.MockPodsClient, dm.MockEventClient, nil)
 }
 
 func (dm *DescribeMocker) setupWorkloadClientMock() {

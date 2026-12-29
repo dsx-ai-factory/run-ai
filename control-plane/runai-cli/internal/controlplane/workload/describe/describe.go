@@ -22,6 +22,7 @@ type Workload struct {
 	Networks             []displayer.Network              `json:"networks,omitempty"`
 	NetworkTopology      *displayer.NetworkTopology       `json:"networkTopology,omitempty"`
 	Events               []displayer.Event                `json:"events,omitempty"`
+	Revisions            []displayer.Revision             `json:"revisions,omitempty" yaml:"revisions,omitempty"`
 	PodsInfo             displayer.PodsInfo               `json:"podsInfo,omitempty"`
 	Spec                 displayer.Spec                   `json:"spec,omitempty"`
 	Issues               []displayer.Issue                `json:"issues,omitempty"`

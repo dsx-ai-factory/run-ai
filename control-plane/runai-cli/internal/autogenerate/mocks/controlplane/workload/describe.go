@@ -273,6 +273,44 @@ func (mr *MockEventClientMockRecorder) ListByLimit(ctx, workloadID, limit interf
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByLimit", reflect.TypeOf((*MockEventClient)(nil).ListByLimit), ctx, workloadID, limit)
 }
 
+// MockRevisionsClient is a mock of RevisionsClient interface.
+type MockRevisionsClient struct {
+	ctrl     *gomock.Controller
+	recorder *MockRevisionsClientMockRecorder
+}
+
+// MockRevisionsClientMockRecorder is the mock recorder for MockRevisionsClient.
+type MockRevisionsClientMockRecorder struct {
+	mock *MockRevisionsClient
+}
+
+// NewMockRevisionsClient creates a new mock instance.
+func NewMockRevisionsClient(ctrl *gomock.Controller) *MockRevisionsClient {
+	mock := &MockRevisionsClient{ctrl: ctrl}
+	mock.recorder = &MockRevisionsClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRevisionsClient) EXPECT() *MockRevisionsClientMockRecorder {
+	return m.recorder
+}
+
+// ListByLimit mocks base method.
+func (m *MockRevisionsClient) ListByLimit(ctx context.Context, workloadID string, limit int32) ([]openapi.Revision, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListByLimit", ctx, workloadID, limit)
+	ret0, _ := ret[0].([]openapi.Revision)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListByLimit indicates an expected call of ListByLimit.
+func (mr *MockRevisionsClientMockRecorder) ListByLimit(ctx, workloadID, limit interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListByLimit", reflect.TypeOf((*MockRevisionsClient)(nil).ListByLimit), ctx, workloadID, limit)
+}
+
 // MockstorageFields is a mock of storageFields interface.
 type MockstorageFields struct {
 	ctrl     *gomock.Controller

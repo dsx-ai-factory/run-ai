@@ -24,8 +24,9 @@ var _ = Describe("NIM Describe Test", Ordered, func() {
 	)
 
 	const (
-		podLimit   int32 = 10
-		eventLimit int32 = 50
+		podLimit      int32 = 10
+		eventLimit    int32 = 50
+		revisionLimit int32 = 10
 	)
 
 	BeforeAll(func() {
@@ -51,7 +52,7 @@ var _ = Describe("NIM Describe Test", Ordered, func() {
 		compute.SetGpuMemoryPortionLimit(0.5)
 		compute.SetGpuComputeMode(nimclient.GPUCOMPUTEMODE_SM_SHARING)
 		fixtures.NimSpec.Spec.SetCompute(*compute)
-		result, err := describeMocker.CreateDescribeService().GetWorkload(ctx, &api.Workload{ID: fixtures.WorkloadDetailed.Id}, podLimit, eventLimit)
+		result, err := describeMocker.CreateDescribeService().GetWorkload(ctx, &api.Workload{ID: fixtures.WorkloadDetailed.Id}, podLimit, eventLimit, revisionLimit)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.Nim.GpuPortionRequest).NotTo(BeNil())
 		Expect(*result.Nim.GpuPortionRequest).To(Equal(0.25))
@@ -71,7 +72,7 @@ var _ = Describe("NIM Describe Test", Ordered, func() {
 			}
 
 			service := describeMocker.CreateDescribeService()
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 
@@ -95,7 +96,7 @@ var _ = Describe("NIM Describe Test", Ordered, func() {
 			}
 
 			service := describeMocker.CreateDescribeService()
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 
