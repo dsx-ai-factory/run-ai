@@ -814,7 +814,6 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                                     {
                                         image: config.quickStartImage.ubuntu,
                                         command: 'sleep 300',
-                                        nodePools: [nodePoolName],
                                         compute: { gpuDevicesRequest: gpusPerWorkload },
                                         preemptibility: Preemptibility.Preemptible
                                     },

@@ -11,7 +11,8 @@ import {
     nodePoolUtils,
     orgUnitUtils,
     settings,
-    tags
+    tags,
+    Utils
 } from '../../../../../../modules/helpers';
 import {
     shouldRunTests,
@@ -20,7 +21,8 @@ import {
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import {
     entityRow,
-    rejectSchedulingWrites
+    rejectSchedulingWrites,
+    runCleanups
 } from '../../../../../../modules/helpers/utils/testing/SchedulingFormsTestUtils';
 import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
@@ -56,6 +58,34 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                 if (browser.currentPage) {
                     await browser.stopAndArchive(testInfo, 'scheduling-forms-post-upgrade');
                 }
+            });
+
+            test.afterAll('Clean up seeded upgrade resources', async () => {
+                if (!snapshot || process.env.KEEP_UPGRADE_RESOURCES === 'true') return;
+                const errors = await runCleanups([
+                    ...snapshot.projects.map(
+                        (project) => (): Promise<void> =>
+                            orgUnitUtils.cleanupSchedulingProject({
+                                kind: 'project',
+                                id: project.id,
+                                name: project.name,
+                                namespace: Utils.namespaceFromProjectName(project.name)
+                            })
+                    ),
+                    ...snapshot.departments.map(
+                        (department) => (): Promise<void> =>
+                            orgUnitUtils.cleanupSchedulingDepartment({
+                                kind: 'department',
+                                id: department.id,
+                                name: department.name
+                            })
+                    ),
+                    ...snapshot.pools.map(
+                        (pool) => (): Promise<void> =>
+                            nodePoolUtils.deleteNodePoolByIdWithWait(pool.id, pool.name)
+                    )
+                ]);
+                expect(errors, 'Post-upgrade resource cleanup failed').toEqual([]);
             });
 
             test('Verify legacy node pool scheduling capabilities are preserved on upgrade (T6736354)', async () => {

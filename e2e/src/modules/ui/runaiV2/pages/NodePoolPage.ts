@@ -154,7 +154,10 @@ export class NodePoolPage extends BaseV2Page {
             const cluster = this.page.getByRole('combobox', { name: 'Cluster', exact: true });
             if (!(await cluster.inputValue()).includes(clusterName)) {
                 await cluster.click();
-                await this.page.getByRole('option').filter({ hasText: clusterName }).click();
+                await this.page
+                    .getByRole('option')
+                    .filter({ has: this.page.getByText(clusterName, { exact: true }) })
+                    .click();
             }
         }
         await this.fillInputBySelector(this.nodePoolNameInput, request.name);

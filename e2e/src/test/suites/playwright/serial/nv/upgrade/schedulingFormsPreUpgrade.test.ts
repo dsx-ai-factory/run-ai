@@ -240,7 +240,6 @@ shouldRunTests(settings.isUpgradesTests)(() => {
             };
 
             await test.step('Seed Departments and Projects across all legacy pool scenarios', async () => {
-                // 1. Positive GPU quota + finite GPU limit + CPU/memory allocation
                 await createLegacyPair(
                     'finite-cpu-auto-weights',
                     {
@@ -257,7 +256,6 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                     }
                 );
 
-                // 2. All GPU limits Unlimited + Custom weights + positive quota
                 await createLegacyPair(
                     'unlimited-limits-custom-weights',
                     {
@@ -270,7 +268,6 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                     }
                 );
 
-                // 3. All GPU quotas 0 + non-default rank (must stay Guaranteed quota after upgrade)
                 await createLegacyPair(
                     'zero-quota-non-default-rank',
                     {
@@ -283,7 +280,6 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                     }
                 );
 
-                // 4. All GPU quotas 0 + default rank + Custom weights (must stay Guaranteed quota after upgrade)
                 await createLegacyPair(
                     'zero-quota-custom-weights',
                     {

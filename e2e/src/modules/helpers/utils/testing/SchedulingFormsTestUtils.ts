@@ -291,10 +291,13 @@ export async function openNewDepartment(page: Page, name: string): Promise<Depar
     await departmentPage.clickOnAddNewDepartment();
     await new OrgUnitsForm(page).closeTourModalIfAppear();
     const cluster = page.getByRole('combobox', { name: 'Cluster', exact: true });
-    if (!(await cluster.inputValue()).includes(flowRootState.cluster.name)) {
+    const clusterName = flowRootState.cluster.name;
+    if (!(await cluster.inputValue()).includes(clusterName)) {
         await cluster.click();
-        const clusterName = flowRootState.cluster.name;
-        await page.getByRole('option').filter({ hasText: clusterName }).click();
+        await page
+            .getByRole('option')
+            .filter({ has: page.getByText(clusterName, { exact: true }) })
+            .click();
     }
     await page.locator(departmentPage.departmentNameInput).fill(name);
     return departmentPage;
