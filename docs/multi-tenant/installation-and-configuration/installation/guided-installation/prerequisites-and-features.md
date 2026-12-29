@@ -5,6 +5,14 @@
 
 Prerequisites and features are additional infrastructure required by a tenant's NVIDIA Run:ai cluster. Prerequisites are components every tenant cluster depends on, such as the GPU Operator. Features extend NVIDIA Run:ai to support specific workload types, such as distributed training or inference, and only need to be enabled for the workloads that tenant plans to run. The `runai-installer` CLI installs and configures these for you, alongside the cluster component itself.
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every tenant cluster |
@@ -18,6 +26,7 @@ Prerequisites and features are additional infrastructure required by a tenant's 
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Custom Helm Values
 
@@ -245,3 +254,9 @@ NVIDIA Run:ai uses [NVIDIA Grove](https://developer.nvidia.com/grove) to orchest
 ### Dynamo
 
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+The installer does not install Snapshot. To install it, see [Snapshot](../install-using-helm/prerequisites-and-features.md#snapshot) in the Manual Helm path.

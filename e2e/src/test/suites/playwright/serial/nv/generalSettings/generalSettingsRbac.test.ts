@@ -208,10 +208,9 @@ test.describe(`General Settings per-section RBAC, tags: ${tags.teams.phoenix} ${
                 ).toHaveAttribute('aria-disabled', 'true');
 
                 await authPage.page.locator(generalSettings.resourcesSection).click();
-                await expect(authPage.page.locator(generalSettings.cpuQuotaToggle)).toHaveAttribute(
-                    'aria-disabled',
-                    'true'
-                );
+                await expect(
+                    authPage.page.locator(generalSettings.gpuResourceOptimizationToggle)
+                ).toHaveAttribute('aria-disabled', 'true');
 
                 await expect(authPage.page.locator(generalSettings.saveButton)).toHaveCount(0);
             });

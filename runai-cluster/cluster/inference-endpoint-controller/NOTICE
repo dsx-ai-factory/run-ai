@@ -31,7 +31,7 @@ Dependencies
 | `github.com/antlr4-go/antlr/v4` | v4.13.1 | BSD-3-Clause | https://pkg.go.dev/github.com/antlr4-go/antlr/v4@v4.13.1?tab=licenses |
 | `github.com/beorn7/perks/quantile` | v1.0.1 | MIT | https://github.com/beorn7/perks/blob/v1.0.1/LICENSE |
 | `github.com/blang/semver/v4` | v4.0.0 | MIT | https://pkg.go.dev/github.com/blang/semver/v4@v4.0.0?tab=licenses |
-| `github.com/cenkalti/backoff/v7` | v7.0.3 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.0.3?tab=licenses |
+| `github.com/cenkalti/backoff/v7` | v7.1.5 | MIT | https://pkg.go.dev/github.com/cenkalti/backoff/v7@v7.1.5?tab=licenses |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | https://pkg.go.dev/github.com/cespare/xxhash/v2@v2.3.0?tab=licenses |
 | `github.com/davecgh/go-spew/spew` | v1.1.2-0.20180830191138-d8f796af33cc | ISC | https://github.com/davecgh/go-spew/blob/d8f796af33cc/LICENSE |
 | `github.com/emicklei/go-restful/v3` | v3.14.0 | MIT | https://pkg.go.dev/github.com/emicklei/go-restful/v3@v3.14.0?tab=licenses |
@@ -44,8 +44,8 @@ Dependencies
 | `github.com/go-logr/zapr` | v1.3.0 | Apache-2.0 | https://github.com/go-logr/zapr/blob/v1.3.0/LICENSE |
 | `github.com/go-openapi/core/json` | v0.0.5 | Apache-2.0 | https://github.com/go-openapi/core/blob/json/v0.0.5/json/LICENSE |
 | `github.com/go-openapi/go-yaml` | v0.0.8 | Apache-2.0 | https://github.com/go-openapi/go-yaml/blob/v0.0.8/LICENSE |
-| `github.com/go-openapi/jsonpointer` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.4/LICENSE |
-| `github.com/go-openapi/jsonreference` | v1.0.4 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.4/LICENSE |
+| `github.com/go-openapi/jsonpointer` | v1.0.5 | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.5/LICENSE |
+| `github.com/go-openapi/jsonreference` | v1.0.5 | Apache-2.0 | https://github.com/go-openapi/jsonreference/blob/v1.0.5/LICENSE |
 | `github.com/go-openapi/swag` | v0.31.0 | Apache-2.0 | https://github.com/go-openapi/swag/blob/v0.31.0/LICENSE |
 | `github.com/go-openapi/swag/cmdutils` | v0.31.0 | Apache-2.0 | https://github.com/go-openapi/swag/blob/cmdutils/v0.31.0/cmdutils/LICENSE |
 | `github.com/go-openapi/swag/conv` | v0.31.0 | Apache-2.0 | https://github.com/go-openapi/swag/blob/conv/v0.31.0/conv/LICENSE |
@@ -66,7 +66,7 @@ Dependencies
 | `github.com/modern-go/concurrent` | v0.0.0-20180306012644-bacd9c7ef1dd | Apache-2.0 | https://github.com/modern-go/concurrent/blob/bacd9c7ef1dd/LICENSE |
 | `github.com/modern-go/reflect2` | v1.0.3-0.20250322232337-35a7c28c31ee | Apache-2.0 | https://github.com/modern-go/reflect2/blob/35a7c28c31ee/LICENSE |
 | `github.com/munnerz/goautoneg` | v0.0.0-20191010083416-a7dc8b61c822 | BSD-3-Clause | https://github.com/munnerz/goautoneg/blob/a7dc8b61c822/LICENSE |
-| `github.com/onsi/ginkgo/v2` | v2.39.1 | MIT | https://pkg.go.dev/github.com/onsi/ginkgo/v2@v2.39.1?tab=licenses |
+| `github.com/onsi/ginkgo/v2` | v2.41.0 | MIT | https://pkg.go.dev/github.com/onsi/ginkgo/v2@v2.41.0?tab=licenses |
 | `github.com/pmezard/go-difflib/difflib` | v1.0.1-0.20181226105442-5d4384ee4fb2 | BSD-3-Clause | https://github.com/pmezard/go-difflib/blob/5d4384ee4fb2/LICENSE |
 | `github.com/prometheus/client_golang/internal/github.com/golang/gddo/httputil` | v1.25.0 | BSD-3-Clause | https://github.com/prometheus/client_golang/blob/v1.25.0/internal/github.com/golang/gddo/LICENSE |
 | `github.com/prometheus/client_golang/prometheus` | v1.25.0 | Apache-2.0 | https://github.com/prometheus/client_golang/blob/v1.25.0/LICENSE |
@@ -90,7 +90,7 @@ Dependencies
 | `go.uber.org/zap` | v1.28.0 | MIT | https://pkg.go.dev/go.uber.org/zap@v1.28.0?tab=licenses |
 | `go.yaml.in/yaml/v2` | v2.4.5 | Apache-2.0 | https://pkg.go.dev/go.yaml.in/yaml/v2@v2.4.5?tab=licenses |
 | `go.yaml.in/yaml/v3` | v3.0.6 | MIT | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.6?tab=licenses |
-| `golang.org/x/exp/slices` | v0.0.0-20261218190411-d2ce13eaf1d9 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261218190411-d2ce13eaf1d9?tab=licenses |
+| `golang.org/x/exp/slices` | v0.0.0-20261221221335-b60be12c2001 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/exp@v0.0.0-20261221221335-b60be12c2001?tab=licenses |
 | `golang.org/x/mod/semver` | v0.44.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.44.0?tab=licenses |
 | `golang.org/x/net` | v0.65.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.65.0?tab=licenses |
 | `golang.org/x/oauth2` | v0.38.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0?tab=licenses |
@@ -101,8 +101,8 @@ Dependencies
 | `golang.org/x/time/rate` | v0.16.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/time@v0.16.0?tab=licenses |
 | `golang.org/x/tools` | v0.54.0 | BSD-3-Clause | https://pkg.go.dev/golang.org/x/tools@v0.54.0?tab=licenses |
 | `gomodules.xyz/jsonpatch/v2` | v2.5.0 | Apache-2.0 | https://pkg.go.dev/gomodules.xyz/jsonpatch/v2@v2.5.0?tab=licenses |
-| `google.golang.org/genproto/googleapis/api` | v0.0.0-20261214173527-5f09e1c32006 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261214173527-5f09e1c32006?tab=licenses |
-| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261214173527-5f09e1c32006 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261214173527-5f09e1c32006?tab=licenses |
+| `google.golang.org/genproto/googleapis/api` | v0.0.0-20261221170044-6871568f69e5 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20261221170044-6871568f69e5?tab=licenses |
+| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20261221170044-6871568f69e5 | Apache-2.0 | https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261221170044-6871568f69e5?tab=licenses |
 | `google.golang.org/grpc` | v1.86.0 | Apache-2.0 | https://pkg.go.dev/google.golang.org/grpc@v1.86.0?tab=licenses |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | https://pkg.go.dev/google.golang.org/protobuf@v1.36.12?tab=licenses |
 | `gopkg.in/evanphx/json-patch.v4` | v4.13.0 | BSD-3-Clause | https://pkg.go.dev/gopkg.in/evanphx/json-patch.v4@v4.13.0?tab=licenses |
@@ -122,9 +122,9 @@ Dependencies
 | `k8s.io/kube-openapi/pkg/validation/spec` | v0.0.0-20260721132016-d427ff9ee9ad | Apache-2.0 | https://pkg.go.dev/k8s.io/kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad?tab=licenses |
 | `k8s.io/kube-openapi/pkg/validation/strfmt` | v0.0.0-20260721132016-d427ff9ee9ad | Apache-2.0 | https://pkg.go.dev/k8s.io/kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad?tab=licenses |
 | `k8s.io/streaming/pkg` | v0.37.4 | Apache-2.0 | https://pkg.go.dev/k8s.io/streaming@v0.37.4?tab=licenses |
-| `k8s.io/utils` | v0.0.0-20261209134722-0fdc4ec4e9cd | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261209134722-0fdc4ec4e9cd?tab=licenses |
-| `k8s.io/utils/internal/third_party/forked/golang` | v0.0.0-20261209134722-0fdc4ec4e9cd | BSD-3-Clause | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261209134722-0fdc4ec4e9cd?tab=licenses |
-| `k8s.io/utils/third_party/forked/golang/btree` | v0.0.0-20261209134722-0fdc4ec4e9cd | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261209134722-0fdc4ec4e9cd?tab=licenses |
+| `k8s.io/utils` | v0.0.0-20261228143213-df350c747765 | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261228143213-df350c747765?tab=licenses |
+| `k8s.io/utils/internal/third_party/forked/golang` | v0.0.0-20261228143213-df350c747765 | BSD-3-Clause | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261228143213-df350c747765?tab=licenses |
+| `k8s.io/utils/third_party/forked/golang/btree` | v0.0.0-20261228143213-df350c747765 | Apache-2.0 | https://pkg.go.dev/k8s.io/utils@v0.0.0-20261228143213-df350c747765?tab=licenses |
 | `sigs.k8s.io/apiserver-network-proxy/konnectivity-client` | v0.36.0 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/apiserver-network-proxy/konnectivity-client@v0.36.0?tab=licenses |
 | `sigs.k8s.io/controller-runtime` | v0.25.3 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.25.3?tab=licenses |
 | `sigs.k8s.io/json` | v0.0.0-20260909141634-11ed52e25bc5 | Apache-2.0 | https://pkg.go.dev/sigs.k8s.io/json@v0.0.0-20260909141634-11ed52e25bc5?tab=licenses |
@@ -3648,7 +3648,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/jsonpointer` v1.0.4
+  - `github.com/go-openapi/jsonpointer` v1.0.5
 --------------------------------------------------------------------------------
 
 Copyright 2015-2025 go-swagger maintainers
@@ -3693,7 +3693,7 @@ limitations under the License.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/go-openapi/jsonreference` v1.0.4
+  - `github.com/go-openapi/jsonreference` v1.0.5
 --------------------------------------------------------------------------------
 
 Copyright 2015-2025 go-swagger maintainers

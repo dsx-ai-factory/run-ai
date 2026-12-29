@@ -504,16 +504,11 @@ func (fc *FieldsComposer) ComposePortionReqAnnotation(src *GpuSizingInfo, target
 
 func (fc *FieldsComposer) ComposeNumDevicesAnnotation(src *GpuSizingInfo, target any, setter FnStringSetter, cookie any) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
-		// the gpu-fraction-num-devices annotation accompanies the gpu-fraction annotation and
-		// is therefore only emitted for fractional allocations.
-		if src.IsFractionalPortion() {
-			gpuDevices := 1
-			if src.NumDevices != nil && *src.NumDevices > 0 {
-				gpuDevices = int(*src.NumDevices)
-			}
-
-			devicesStr := fmt.Sprintf("%d", gpuDevices)
-
+		// KAI defaults to one device for both memory and portion requests.
+		// Keep the explicit count for portions and omit it for single-device memory requests.
+		devices := max(1, convutils.Deref(src.NumDevices, 0))
+		if src.IsFractionalPortion() || (src.MemoryRequest != nil && devices > 1) {
+			devicesStr := strconv.Itoa(int(devices))
 			return setter(&devicesStr, target, cookie)
 		}
 		return nil

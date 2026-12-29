@@ -8,6 +8,7 @@ import type { ComputeAssetSpec } from "@/swagger-models/assets-service-client";
 import { DistributedFramework, GpuRequestType, type Preemptibility } from "@/swagger-models/workloads-client";
 import { legacyComputeForForm } from "@/utils/gpu-memory-compat.util/gpu-memory-compat.util";
 import { resourceUtil } from "@/utils/resource.util";
+import { masterPoolNames } from "@/utils/workload-hybrid.util/workload-node-pools.util";
 
 export interface IComputeSummaryInput {
   groups: IComputeSummaryGroup[];
@@ -70,9 +71,7 @@ function requestGroups(spec: IUISuperWorkloadSpec, master?: IUISuperWorkloadSpec
     }
     if (!master) return [worker];
 
-    // Submission assigns the project defaults to both roles when worker pools are omitted.
-    const masterPools = spec.nodePools?.length && master.nodePools?.length ? master.nodePools : spec.nodePools;
-    const launcher = podGroup(master, 1, masterPools ?? []);
+    const launcher = podGroup(master, 1, masterPoolNames(spec.nodePools, master.nodePools));
     launcher.role = "master";
     // The MPI launcher strips GPU requests at submission even when initialized from a worker preset.
     if (spec.distributedFramework === DistributedFramework.Mpi) {

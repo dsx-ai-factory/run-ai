@@ -14,6 +14,7 @@ import (
 
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -26,11 +27,13 @@ type NodeGpuInfoReader interface {
 }
 
 type nodeGpuInfoReader struct {
-	inventoryReader *dra.NodeGpuInventoryReader
+	draParser *dra.DRAParser
 }
 
-func NewNodeGpuInfoReader(cachedReader client.Reader) NodeGpuInfoReader {
-	return &nodeGpuInfoReader{inventoryReader: dra.NewNodeGpuInventoryReader(cachedReader)}
+func NewNodeGpuInfoReader(cachedReader client.Reader, kubeClient kubernetes.Interface) NodeGpuInfoReader {
+	return &nodeGpuInfoReader{
+		draParser: dra.NewDRAParser(cachedReader, kubeClient).WithCompletePoolsWait(0),
+	}
 }
 
 func (reader *nodeGpuInfoReader) GpuInfo(node *corev1.Node) *swagger.GpuInfo {
@@ -157,7 +160,7 @@ func (reader *nodeGpuInfoReader) getDRAGpuInfo(node *corev1.Node) *swagger.GpuIn
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	inventories, err := reader.inventoryReader.GetNodeGpuInventory(ctx, node.Name)
+	inventories, err := reader.draParser.GetNodeGpuInventory(ctx, node.Name)
 	if err != nil {
 		zap.S().Warnf("Cannot read the GPUs of node <%s> from its ResourceSlices: %v", node.Name, err)
 		return nil

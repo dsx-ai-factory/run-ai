@@ -14,6 +14,7 @@ import { RequestFile } from './models';
 import { AssetsMapping } from './assetsMapping';
 import { MasterSpec } from './masterSpec';
 import { Phase } from './phase';
+import { SubmissionWarning } from './submissionWarning';
 import { SupersetSpec } from './supersetSpec';
 import { WorkloadDesiredPhase } from './workloadDesiredPhase';
 
@@ -56,6 +57,10 @@ export class SupersetWorkload {
     'deletedAt'?: Date | null;
     'desiredPhase': WorkloadDesiredPhase;
     'actualPhase'?: Phase;
+    /**
+    * Advisory messages returned when submitting the workload.
+    */
+    'warnings'?: Array<SubmissionWarning>;
     'spec'?: SupersetSpec;
     /**
     * used for distributed workloads to indicate that the master spec should be the same as the worker spec. in this case, masterSpec should not be specified.
@@ -124,6 +129,11 @@ export class SupersetWorkload {
             "name": "actualPhase",
             "baseName": "actualPhase",
             "type": "Phase"
+        },
+        {
+            "name": "warnings",
+            "baseName": "warnings",
+            "type": "Array<SubmissionWarning>"
         },
         {
             "name": "spec",

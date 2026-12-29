@@ -54,8 +54,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/status-updater"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workflow-wrapper"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/workload-exporter"
-	"github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/numa_placement_exporter"
-	v1prometheus "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
+	"github.com/kai-scheduler/api/kai/v1/numa_placement_exporter"
+	v1prometheus "github.com/kai-scheduler/api/kai/v1/prometheus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 )

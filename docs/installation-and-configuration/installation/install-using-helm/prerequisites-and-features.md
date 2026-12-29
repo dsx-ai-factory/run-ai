@@ -2,6 +2,14 @@
 
 Prerequisites and features are additional infrastructure required by the NVIDIA Run:ai cluster. Prerequisites are components every NVIDIA Run:ai deployment depends on, such as the GPU Operator. Features extend NVIDIA Run:ai to support specific workload types, such as distributed training or inference, and only need to be installed for the workloads you plan to run. This page describes how to install them manually using Helm, along with any Helm-specific handling. For detailed version compatibility, refer to the [Support matrix](../../support-matrix.md).
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every installation |
@@ -16,6 +24,7 @@ Prerequisites and features are additional infrastructure required by the NVIDIA 
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
 | Argo Workflows | Feature | Workflows |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Before You Start
 
@@ -709,6 +718,36 @@ To configure workflows, make sure that the following are set:
 * **Log archiving** - NVIDIA Run:ai does not use log archiving, but if your Argo Workflows installation already archives logs to an artifact repository (`archiveLogs: true`), the task pods also upload their logs. In this case, either disable log archiving for the NVIDIA Run:ai project namespaces, or make sure that the repository is reachable from each project namespace and that its credential secret exists there. Otherwise, the task fails even though its command succeeded. Some installations, such as Kubeflow, enable log archiving by default.
 * **Eviction condition in the scheduler** - Set `clusterConfig.runai-scheduler.args.extraArgs.update-pod-eviction-condition` to `true`, so that the scheduler marks a preempted pod with the `PreemptionByScheduler` condition. The default is `false`. Without this setting, a preempted task is shown as `Failed` instead of `Preempted`, and its retries work the same. See [Cluster configuration](../../configuration/cluster-config.md).
 * **Root containers** - If a task reads inputs from storage, allow containers that run as root in the project namespaces, for example under Pod Security Admission or OpenShift security context constraints. NVIDIA Run:ai uses an init container that runs as root to make the inputs of a task readable. Tasks that do not read inputs do not need it.
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+1.  Review the Snapshot [prerequisites](https://github.com/ai-dynamo/snapshot/blob/main/docs/get-started/prerequisites.md). The Snapshot node agent runs as a privileged DaemonSet, so the namespace you install it in must allow privileged pods.
+2.  Choose the snapshot store: the snapshot volume, a `ReadWriteMany` volume (the default), or an S3-compatible bucket. See [Configure Storage](https://github.com/ai-dynamo/snapshot/blob/main/docs/operate/configure-storage.md).
+3.  Install the Snapshot chart. Replace `<version>` with Snapshot version 0.3.0 or later from the [Snapshot releases page](https://github.com/ai-dynamo/snapshot/releases), for example `0.3.2`:
+
+    ```bash
+    helm install snapshot oci://ghcr.io/ai-dynamo/snapshot/snapshot \
+      --version <version> \
+      --namespace snapshot --create-namespace
+    ```
+
+    If your cluster has no default storage class, add `--set storage.pvc.storageClass=<storage-class>`. For OpenShift and for all other chart values, see [Install Snapshot](https://github.com/ai-dynamo/snapshot/blob/main/docs/get-started/installation.md) and [Helm Chart Values](https://github.com/ai-dynamo/snapshot/blob/main/docs/reference/helm-values.md) in the Snapshot repository.
+4.  Verify that the Snapshot custom resource definitions exist. NVIDIA Run:ai uses them to detect Snapshot:
+
+    ```bash
+    kubectl get crd snapshotjobs.nvidia.com
+    ```
+
+<Note>
+
+**Note**
+
+* Use the default namespace and release name (`snapshot` for both). Otherwise, set `clusterConfig.snapshot.namespace` and `clusterConfig.snapshot.releaseName` when you install the NVIDIA Run:ai cluster, as described in [Advanced cluster configurations](../../configuration/cluster-config.md).
+* For standard inference, Knative Serving must also be installed, as described in [Standard Inference](prerequisites-and-features.md#standard-inference).
+
+</Note>
 
 ## Next Steps
 

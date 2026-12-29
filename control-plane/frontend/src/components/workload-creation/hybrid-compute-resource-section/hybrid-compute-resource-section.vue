@@ -28,6 +28,7 @@
 
     <compute-resource-section-layout
       :model-value="resourcesModel"
+      :gpu-memory-capacity-bytes="gpuMemoryCapacityBytes"
       :cpu-preset-key="selectedName ? `${selectedName}-${renderKey}` : undefined"
       @update:model-value="updateResourcesModel"
       :support-gpu-limit="supportGpuLimit"
@@ -212,6 +213,7 @@ import { defineComponent, type PropType } from "vue";
 // Components
 import GpuSharingMode from "./gpu-sharing-mode.vue";
 import GpuModelSelect from "@/components/compute-resource/compute-resource-resources-section/gpu-resources-section/gpu-model-select.vue";
+import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import { allowedGpuPoolNames, useProjectGpuInventory } from "./use-project-gpu-inventory";
 import { HybridSectionWrapper } from "../hybrid-section-wrapper";
 import { RunaiFoldingSubSection } from "@/components/common/runai-folding-sub-section";
@@ -311,6 +313,7 @@ export default defineComponent({
       default: false,
     },
     projectId: String,
+    memoryNodePools: Array as PropType<string[]>,
     gpuInventory: Object as PropType<ReturnType<typeof useProjectGpuInventory>>,
     clusterId: {
       type: String as PropType<string>,
@@ -425,6 +428,14 @@ export default defineComponent({
       if (!this.capacityPoolNames) return this.projectPools;
       const names = new Set(this.capacityPoolNames);
       return this.projectPools.filter((pool) => names.has(pool.name));
+    },
+    gpuMemoryCapacityBytes(): number | undefined {
+      const pools = this.memoryNodePools ?? this.defaultNodePools;
+      return maxDeviceMemoryBytes(
+        this.schedulingInventory,
+        this.resourcesModel,
+        pools.length ? pools : this.projectDefaultPools,
+      );
     },
     nodePoolsPolicy(): IComputeSectionNodePoolsPolicy | null {
       return {

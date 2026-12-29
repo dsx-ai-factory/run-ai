@@ -28,6 +28,8 @@ type WorkflowList struct {
 type WorkflowSpec struct {
 	Entrypoint string     `json:"entrypoint,omitempty"`
 	Templates  []Template `json:"templates,omitempty"`
+	// Shutdown is set to stop the Workflow: Terminate stops its running pods, and Stop lets them end first.
+	Shutdown string `json:"shutdown,omitempty"`
 }
 
 type Template struct {

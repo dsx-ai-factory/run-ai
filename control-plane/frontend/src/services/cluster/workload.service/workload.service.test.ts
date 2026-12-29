@@ -4,7 +4,10 @@
  */
 
 import { afterEach, describe, it, expect, vi } from "vitest";
+import { createTestingPinia } from "@pinia/testing";
 import { workloadService } from "./workload.service";
+import { workflowService } from "@/services/cluster/workflow.service/workflow.service";
+import { workloadServiceApi } from "@/services/infra/client-apis/workloads-service-api/workloads-service-api";
 import { workloadsManagerApi } from "@/services/infra/client-apis/workloads-manager-api/workloads-manager-api";
 import { fileService } from "@/services/file.service/file.service";
 
@@ -13,7 +16,13 @@ import { ClusterState, type ClustersMinimalData } from "@/swagger-models/cluster
 import { EWorkloadType, EExternalWorkloadType, EWorkloadName, Preemptibility } from "@/models/workload.model";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { RunState } from "@/swagger-models/workloads-manager-client";
-import { Phase, SourceApi, type Workload, WorkloadTelemetryType } from "@/swagger-models/workloads-client";
+import {
+  WorkflowBatchAction,
+  Phase,
+  SourceApi,
+  type Workload,
+  WorkloadTelemetryType,
+} from "@/swagger-models/workloads-client";
 
 describe("workload.service", () => {
   afterEach(() => {
@@ -44,6 +53,199 @@ describe("workload.service", () => {
       await workloadService.stopWorkloadV2(workloadV2);
 
       expect(setWorkloadRunStateSpy).toHaveBeenCalledWith("workload-id", { value: RunState.Suspend });
+    });
+
+    it("delegates native Stop to the workflow service", async () => {
+      const stop = vi.spyOn(workflowService, "cancelWorkflow").mockResolvedValue();
+      const generic = vi.spyOn(workloadsManagerApi.workloadsV2Api, "setWorkloadRunState");
+      await workloadService.stopWorkloadV2({
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      });
+      expect(stop).toHaveBeenCalledExactlyOnceWith("workload-id");
+      expect(generic).not.toHaveBeenCalled();
+    });
+
+    it("keeps YAML workflow Stop and Run on the generic Karta path", async () => {
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "setWorkflowRunState");
+      const generic = vi.spyOn(workloadsManagerApi.workloadsV2Api, "setWorkloadRunState").mockResolvedValue({} as never);
+      const yaml = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: false },
+      };
+      await workloadService.stopWorkloadV2(yaml);
+      await workloadService.activateWorkloadV2(yaml);
+      expect(generic).toHaveBeenNthCalledWith(1, "workload-id", { value: RunState.Suspend });
+      expect(generic).toHaveBeenNthCalledWith(2, "workload-id", { value: RunState.Resume });
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it("preserves the batch request and response for regular-only Stop selections", async () => {
+      const response = { id: "batch-id", succeeded: ["workload-id"], failed: [] };
+      const batch = vi
+        .spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads")
+        .mockResolvedValue({ data: response } as never);
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "batchWorkflows");
+      const yaml = {
+        ...workloadV2,
+        id: "yaml-id",
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: false },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([workloadV2, yaml])).toBe(response);
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["workload-id", "yaml-id"], action: "suspend" });
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it("propagates the original batch error for regular-only Stop selections", async () => {
+      const error = new Error("batch unavailable");
+      const batch = vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue(error);
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "batchWorkflows");
+
+      await expect(workloadService.stopMultipleWorkloads([workloadV2])).rejects.toBe(error);
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["workload-id"], action: "suspend" });
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it("routes mixed Stop selections to workflow and batch APIs", async () => {
+      const stop = vi.spyOn(workloadServiceApi.workflowsApi, "batchWorkflows").mockResolvedValue({
+        data: { id: "workflow-batch", succeeded: ["workload-id"], failed: [] },
+      } as never);
+      const batch = vi
+        .spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads")
+        .mockResolvedValue({ data: { id: "batch", succeeded: ["yaml-id"], failed: [] } } as never);
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+      const yaml = { ...native, id: "yaml-id", additionalFields: { nativeWorkflow: false } };
+      expect(await workloadService.stopMultipleWorkloads([native, yaml])).toEqual({
+        succeeded: ["workload-id", "yaml-id"],
+        failed: [],
+      });
+      expect(stop).toHaveBeenCalledExactlyOnceWith({ ids: ["workload-id"], action: WorkflowBatchAction.Cancel });
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ ids: ["yaml-id"], action: "suspend" });
+    });
+
+    it("retains successful native cancellations when the regular batch rejects", async () => {
+      vi.spyOn(workloadServiceApi.workflowsApi, "batchWorkflows").mockResolvedValue({
+        data: { id: "workflow-batch", succeeded: ["workload-id"], failed: [] },
+      } as never);
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue(new Error("batch unavailable"));
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+      const regular = { ...workloadV2, id: "regular-id" };
+      const result = await workloadService.stopMultipleWorkloads([native, regular]);
+      expect(result.succeeded).toEqual(["workload-id"]);
+      expect(result.failed).toEqual([{ id: "regular-id", code: 500, message: "batch unavailable" }]);
+    });
+
+    it("delegates native-only selections to the workflow service", async () => {
+      const result = {
+        id: "workflow-batch",
+        succeeded: ["workload-id"],
+        failed: [{ id: "failed-id", code: 409, message: "conflict" }],
+      };
+      const cancel = vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue(result);
+      const batch = vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads");
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([native, { ...native, id: "failed-id" }])).toBe(result);
+      expect(cancel).toHaveBeenCalledExactlyOnceWith(["workload-id", "failed-id"]);
+      expect(batch).not.toHaveBeenCalled();
+    });
+
+    it("propagates request failures for native-only selections like regular batches", async () => {
+      const error = new Error("workflow batch unavailable");
+      vi.spyOn(workflowService, "cancelWorkflows").mockRejectedValue(error);
+      const batch = vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads");
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+
+      await expect(workloadService.stopMultipleWorkloads([native])).rejects.toBe(error);
+      expect(batch).not.toHaveBeenCalled();
+    });
+
+    it("retains regular batch successes when workflow cancellation fails", async () => {
+      const failure = { id: "workload-id", code: 403, message: "insufficient permissions" };
+      vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue({
+        id: "workflow-batch",
+        succeeded: [],
+        failed: [failure],
+      });
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockResolvedValue({
+        data: { id: "batch-id", succeeded: ["regular-id"] },
+      } as never);
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
+        succeeded: ["regular-id"],
+        failed: [failure],
+      });
+    });
+
+    it("retains regular batch successes when the workflow batch request rejects", async () => {
+      vi.spyOn(workflowService, "cancelWorkflows").mockRejectedValue(new Error("workflow batch unavailable"));
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockResolvedValue({
+        data: { id: "regular-batch", succeeded: ["regular-id"] },
+      } as never);
+      const native = {
+        ...workloadV2,
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+
+      expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
+        succeeded: ["regular-id"],
+        failed: [{ id: "workload-id", code: 500, message: "workflow batch unavailable" }],
+      });
+    });
+
+    it("preserves an HTTP permission failure from the regular half of a mixed Stop selection", async () => {
+      createTestingPinia({ createSpy: vi.fn });
+      vi.spyOn(workflowService, "cancelWorkflows").mockResolvedValue({ id: "native-batch", succeeded: ["native-id"] });
+      vi.spyOn(workloadServiceApi.workloadsBatchApi, "batchWorkloads").mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 403, data: { message: "Forbidden" } },
+      });
+      const native: Workload = {
+        ...workloadV2,
+        id: "native-id",
+        type: "Workflow",
+        kubernetesRef: { group: "argoproj.io" },
+        additionalFields: { nativeWorkflow: true },
+      };
+      expect(await workloadService.stopMultipleWorkloads([native, { ...workloadV2, id: "regular-id" }])).toEqual({
+        succeeded: ["native-id"],
+        failed: [{ id: "regular-id", code: 403, message: expect.any(String) }],
+      });
     });
 
     it("should resume WorkloadsV2 workloads with the workloads manager API", async () => {

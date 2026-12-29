@@ -1,0 +1,370 @@
+Config: {}
+Workflow:
+  apiVersion: argoproj.io/v1alpha1
+  kind: Workflow
+  metadata:
+    annotations:
+      run.ai/submitted-by: tester
+    labels:
+      app: workflow
+      createdBy: Workflow
+      project: test
+      release: group-stop
+      run.ai/control-plane-managed: "true"
+      run.ai/converted-from-native: "true"
+      workloadKind: Workflow
+      workloadName: group-stop
+    name: group-stop
+    namespace: runai-test
+  spec:
+    arguments: {}
+    entrypoint: main
+    podMetadata:
+      annotations:
+        run.ai/submitted-by: tester
+      labels:
+        run.ai/workflow: group-stop
+    schedulerName: runai-scheduler
+    templates:
+    - dag:
+        tasks:
+        - arguments: {}
+          name: runai-podgroup-hil
+          template: runai-podgroup-hil
+        - arguments: {}
+          name: runai-service-hil
+          template: runai-service-hil
+        - arguments: {}
+          dependencies:
+          - runai-podgroup-hil
+          - runai-service-hil
+          name: hil
+          template: group-hil
+      inputs: {}
+      metadata: {}
+      name: main
+      outputs: {}
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-podgroup-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: scheduling.run.ai/v2alpha2
+          kind: PodGroup
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: group-stop
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: group-stop
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: group-stop
+            name: group-stop-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: group-stop
+              uid: '{{workflow.uid}}'
+          spec:
+            minMember: 3
+            queue: test
+            stalenessGracePeriod: -1s
+    - inputs: {}
+      metadata:
+        labels:
+          run.ai/workflow: ""
+      name: runai-service-hil
+      outputs: {}
+      resource:
+        action: create
+        manifest: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            annotations:
+              run.ai/submitted-by: tester
+            labels:
+              app: workflow
+              createdBy: Workflow
+              project: test
+              release: group-stop
+              run.ai/control-plane-managed: "true"
+              run.ai/converted-from-native: "true"
+              run.ai/workflow: group-stop
+              run.ai/workflow-group: hil
+              workloadKind: Workflow
+              workloadName: group-stop
+            name: group-stop-hil
+            ownerReferences:
+            - apiVersion: argoproj.io/v1alpha1
+              controller: true
+              kind: Workflow
+              name: group-stop
+              uid: '{{workflow.uid}}'
+          spec:
+            clusterIP: None
+            publishNotReadyAddresses: true
+            selector:
+              run.ai/workflow-group: hil
+              workflows.argoproj.io/workflow: group-stop
+          status:
+            loadBalancer: {}
+    - dag:
+        tasks:
+        - arguments: {}
+          name: robot
+          template: task-0-robot
+        - arguments: {}
+          name: sim
+          template: task-0-sim
+        - arguments: {}
+          name: monitor
+          template: task-0-monitor
+      inputs: {}
+      metadata: {}
+      name: group-hil
+      outputs: {}
+      retryStrategy:
+        limit: 3
+        retryPolicy: OnError
+    - container:
+        args:
+        - --reschedule
+        - 3-4
+        - --group-port
+        - "9900"
+        - --group-peers
+        - sim.group-stop-hil,monitor.group-stop-hil
+        - --sync-timeout
+        - "600"
+        - --stop-group
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./run-robot.sh
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_SIM
+          value: sim.group-stop-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.group-stop-hil
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        image: nvcr.io/nvidia/isaac-sim:4.5.0
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: group-stop-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: robot
+      name: task-0-robot
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"robot","subdomain":"group-stop-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --group-port
+        - "9900"
+        - --group-peers
+        - robot.group-stop-hil,monitor.group-stop-hil
+        - --sync-timeout
+        - "600"
+        - --stop-group
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./run-sim.sh
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ROBOT
+          value: robot.group-stop-hil
+        - name: RUNAI_HOST_MONITOR
+          value: monitor.group-stop-hil
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        image: nvcr.io/nvidia/isaac-sim:4.5.0
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: group-stop-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: sim
+      name: task-0-sim
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"sim","subdomain":"group-stop-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+    - container:
+        args:
+        - --group-port
+        - "9900"
+        - --group-peers
+        - robot.group-stop-hil,sim.group-stop-hil
+        - --sync-timeout
+        - "600"
+        - --stop-group
+        - --exit-markers-dir
+        - /runai
+        - --
+        - ./monitor.sh
+        command:
+        - /runai/bin/runai-wrapper
+        env:
+        - name: RUNAI_WORKFLOW_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['run.ai/workload-id']
+        - name: RUNAI_HOST_ROBOT
+          value: robot.group-stop-hil
+        - name: RUNAI_HOST_SIM
+          value: sim.group-stop-hil
+        - name: RUNAI_ARGO_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['workflows.argoproj.io/node-name']
+        image: busybox:1.37
+        name: main
+        resources: {}
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      initContainers:
+      - args:
+        - --install
+        - /runai/bin/runai-wrapper
+        - --require-command-handover
+        command:
+        - /runai-wrapper
+        image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        name: runai-init
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /runai
+          name: runai-wrapper
+      inputs: {}
+      metadata:
+        annotations:
+          kai.scheduler/skip-podgrouper: "true"
+          pod-group-name: group-stop-hil
+        labels:
+          run.ai/workflow-group: hil
+          run.ai/workflow-task: monitor
+      name: task-0-monitor
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
+      podSpecPatch: '{"hostname":"monitor","subdomain":"group-stop-hil"}'
+      volumes:
+      - emptyDir: {}
+        name: runai-wrapper
+  status:
+    finishedAt: null
+    startedAt: null

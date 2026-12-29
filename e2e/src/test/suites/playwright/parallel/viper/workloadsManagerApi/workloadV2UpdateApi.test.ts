@@ -223,6 +223,7 @@ supportedFrom(SupportedVersions.V2_24)(function () {
                 });
 
                 await test.step('Verify workload created with GVK: apps/v1, Deployment', async () => {
+                    await workloadsManagerUtils.waitForWorkloadV2Synced(workloadId);
                     const getResponse =
                         await workloadsManagerService.workloadsV2Api.getWorkloadV2ById(workloadId);
                     expect(getResponse.response.statusCode).toBe(200);
@@ -268,17 +269,7 @@ supportedFrom(SupportedVersions.V2_24)(function () {
                     expect(capturedError.statusCode).toBe(400);
                     logger.info(`Update correctly rejected with status code: ${capturedError.statusCode}`);
 
-                    const errorMessage =
-                        capturedError.message ||
-                        capturedError.body?.message ||
-                        JSON.stringify(capturedError.body);
-                    logger.info(`Error message: ${errorMessage}`);
-
-                    const errorMessageLower = errorMessage.toLowerCase();
-                    const containsGvkInfo =
-                        errorMessageLower.includes('gvk') && errorMessageLower.includes('does not match');
-                    expect(containsGvkInfo).toBe(true);
-                    logger.info('Error message correctly indicates GVK mismatch');
+                    expect(capturedError.body?.message).toContain('manifest apiVersion cannot be changed');
                 });
 
                 await test.step('Verify original Deployment workload remains unchanged', async () => {
@@ -372,6 +363,7 @@ supportedFrom(SupportedVersions.V2_24)(function () {
                 });
 
                 await test.step('Update category via workloads v2 API', async () => {
+                    await workloadsManagerUtils.waitForWorkloadV2Synced(workloadId);
                     const manifest = workloadsManagerUtils.createStandardManifest(
                         workloadName,
                         initialReplicas

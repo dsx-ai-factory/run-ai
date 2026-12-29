@@ -11,6 +11,7 @@
  */
 
 import { RequestFile } from './models';
+import { AcceleratorSelection } from './acceleratorSelection';
 import { AnnotationsDefaults } from './annotationsDefaults';
 import { CleanPodPolicy } from './cleanPodPolicy';
 import { DistributedFramework } from './distributedFramework';
@@ -33,6 +34,7 @@ import { SupersetServingPort } from './supersetServingPort';
 import { TolerationsDefaults } from './tolerationsDefaults';
 
 export class SupersetDefaultsAllOf {
+    'accelerator'?: AcceleratorSelection | null;
     'annotations'?: AnnotationsDefaults | null;
     /**
     * Arguments to the command that the container running the workload executes.
@@ -67,6 +69,10 @@ export class SupersetDefaultsAllOf {
     'distributedFramework'?: DistributedFramework | null;
     'environmentVariables'?: EnvironmentVariablesDefaults | null;
     'exposedUrls'?: ExposedUrlsDefaults | null;
+    /**
+    * Exact device model label value required on the workload\'s nodes. Only the lowercase value any clears the model restriction.
+    */
+    'gpuType'?: string | null;
     /**
     * Docker image name. For more information, see [Images](https://kubernetes.io/docs/concepts/containers/images). The image name is mandatory for creating a workload.
     */
@@ -147,6 +153,11 @@ export class SupersetDefaultsAllOf {
 
     static attributeTypeMap: Array<{name: string, baseName: string, type: string}> = [
         {
+            "name": "accelerator",
+            "baseName": "accelerator",
+            "type": "AcceleratorSelection"
+        },
+        {
             "name": "annotations",
             "baseName": "annotations",
             "type": "AnnotationsDefaults"
@@ -210,6 +221,11 @@ export class SupersetDefaultsAllOf {
             "name": "exposedUrls",
             "baseName": "exposedUrls",
             "type": "ExposedUrlsDefaults"
+        },
+        {
+            "name": "gpuType",
+            "baseName": "gpuType",
+            "type": "string"
         },
         {
             "name": "image",

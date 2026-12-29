@@ -21,7 +21,7 @@ Private nightly pipelines and external report publishing depend on their own inf
 
 ## Prerequisites
 
-- Node.js 20.19 or later
+- Node.js 22.19 or later
 - npm
 - [Playwright browsers](https://playwright.dev/docs/browsers) (`npx playwright install`)
 - For live tests: `kubectl` access to a cluster with Run:ai, plus control-plane admin credentials
@@ -36,6 +36,12 @@ cp .envExample .env
 ```
 
 Edit `.env` with **your** environment. Do not commit it. Values in `.envExample` are placeholders, not working credentials.
+
+## Dependency compatibility
+
+Axios is pinned to the maintained [0.36.0 release](https://github.com/axios/axios/releases/tag/v0.36.0). It supports the Node HTTP transport used by E2E without including the [affected Fetch adapter](https://github.com/axios/axios/security/advisories/GHSA-5gxj-9r28-x6r4) from the 1.x line. Keep the HTTP, TLS, upload, and Keycloak compatibility tests when changing this pin.
+
+The AJV override uses [Fastify fast-uri](https://github.com/fastify/fast-uri) in place of uri-js. The security tests cover malformed mailto URIs, Unicode path separators, and AJV schema-reference compatibility.
 
 ## Environment variables
 
@@ -74,7 +80,7 @@ From `e2e/`:
 ```bash
 # Offline checks used by public CI, no cluster required
 npm ci --ignore-scripts
-./node_modules/.bin/eslint . --ignore-path .eslintignore --ext .ts --quiet
+npm run lint
 npm run typecheck
 npm run test:unit
 

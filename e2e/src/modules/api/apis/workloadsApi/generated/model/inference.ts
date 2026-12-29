@@ -13,6 +13,7 @@
 import { RequestFile } from './models';
 import { InferenceSpecSpec } from './inferenceSpecSpec';
 import { Phase } from './phase';
+import { SubmissionWarning } from './submissionWarning';
 import { WorkloadDesiredPhase } from './workloadDesiredPhase';
 
 export class Inference {
@@ -54,6 +55,10 @@ export class Inference {
     'deletedAt'?: Date | null;
     'desiredPhase': WorkloadDesiredPhase;
     'actualPhase'?: Phase;
+    /**
+    * Advisory messages returned when submitting the workload.
+    */
+    'warnings'?: Array<SubmissionWarning>;
     'spec'?: InferenceSpecSpec;
 
     static discriminator: string | undefined = undefined;
@@ -113,6 +118,11 @@ export class Inference {
             "name": "actualPhase",
             "baseName": "actualPhase",
             "type": "Phase"
+        },
+        {
+            "name": "warnings",
+            "baseName": "warnings",
+            "type": "Array<SubmissionWarning>"
         },
         {
             "name": "spec",

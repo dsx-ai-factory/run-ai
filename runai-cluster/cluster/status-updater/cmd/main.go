@@ -9,7 +9,7 @@ import (
 	"flag"
 	"os"
 
-	kubeaischedv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kubeaischedv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -98,7 +98,9 @@ func main() {
 		os.Exit(1)
 	}
 	// Claims and templates are read through the manager's cache, instead of an API request for each pod lookup.
-	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient)
+	// Incomplete pools fail the reconcile right away; the controller requeues the pod instead of
+	// holding a worker until the pool is republished.
+	draParser := dra.NewDRAParser(mgr.GetClient(), kubeClient).WithCompletePoolsWait(0)
 
 	if err = (&controllers.PodReconciler{
 		Client:          mgr.GetClient(),

@@ -65,7 +65,8 @@
           :model-value="gpuMemoryRequest"
           :unit-size="gpuMemoryRequestUnit"
           :min-value="0"
-          :max-value="gpuMemoryMaxValue"
+          :max-value="gpuMemoryRequestMax"
+          validate-when-disabled
           :step="gpuMemoryStep"
           :debounce="0"
           :rules="[isValidMemoryRequest]"
@@ -119,6 +120,8 @@ import { resourceUtil } from "@/utils/resource.util";
 import type { NumberRules } from "@/swagger-models/policy-service-client";
 import { errorMessagesUtils } from "@/common/error-message.constant";
 
+const MB_STEP = 1;
+const GB_STEP = 0.01;
 const GPU_PORTION_FACTOR = 100;
 const PortionRequestMax = 99;
 
@@ -162,6 +165,10 @@ export default defineComponent({
     },
   },
   props: {
+    gpuMemoryCapacityBytes: {
+      type: Number,
+      required: false,
+    },
     modelValue: {
       type: Object as PropType<IGpuRequestModel>,
       required: true,
@@ -267,8 +274,20 @@ export default defineComponent({
     gpuMemoryMaxValue(): number {
       return this.selectedRequestType === EMemoryUnitValue.MB ? 1000000 : 1000;
     },
+    gpuMemoryRequestMax(): number {
+      if (!this.gpuMemoryCapacityBytes) return this.gpuMemoryMaxValue;
+      return resourceUtil.convertBytesToK8sResourceSizeUnit(this.gpuMemoryCapacityBytes, this.gpuMemoryRequestUnit);
+    },
+    suggestedRequestMax(): number {
+      if (!this.gpuMemoryCapacityBytes) return this.gpuMemoryMaxValue;
+      // Count whole steps in bytes so a value exactly on a decimal boundary stays valid.
+      const unit = this.gpuMemoryRequestUnit;
+      const stepBytes = resourceUtil.parseK8sResourceSizeToBytes(`${this.gpuMemoryStep}${unit}`);
+      const maxBytes = Math.floor(this.gpuMemoryCapacityBytes / stepBytes) * stepBytes;
+      return resourceUtil.convertBytesToK8sResourceSizeUnit(maxBytes, unit);
+    },
     gpuMemoryStep(): number {
-      return this.selectedRequestType === EMemoryUnitValue.MB ? 1 : 0.01;
+      return this.gpuMemoryRequestUnit === EMemoryUnitValue.MB ? MB_STEP : GB_STEP;
     },
   },
   methods: {
@@ -407,8 +426,8 @@ export default defineComponent({
       );
     },
     isValidMemoryRequest(value: number): boolean | string {
-      if (value <= 0 || value > this.gpuMemoryMaxValue) {
-        return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.gpuMemoryMaxValue);
+      if (value <= 0 || value > this.gpuMemoryRequestMax) {
+        return errorMessagesUtils.VALUE_OVER_UP_TO(0, this.suggestedRequestMax);
       }
       return this.isWithinLockedLimit(value);
     },

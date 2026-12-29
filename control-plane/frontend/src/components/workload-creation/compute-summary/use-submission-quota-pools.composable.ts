@@ -6,11 +6,13 @@
 import { computed, provide, ref, shallowRef, watch } from "vue";
 import { EIntervalTime } from "@/models/interval.model";
 import { ESchedulingMode, getSchedulingMode } from "@/models/scheduling-mode.model";
-import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
+import { poolGpuTypes } from "@/utils/gpu-inventory.util/gpu-capacity.util";
 import {
   type ISubmissionInventoryScope,
+  projectDefaultPoolNames,
   submissionInventoryKey,
   useSubmissionInventory,
 } from "../use-submission-inventory.composable";
@@ -77,6 +79,7 @@ function useQuotaSnapshot(source: () => Project | undefined) {
 interface ISubmissionQuotaOptions extends ISubmissionInventoryScope {
   getNames: () => readonly string[] | null | undefined;
   isAsset: () => boolean | undefined;
+  getAssetPools?: () => NodepoolMinimal[] | undefined;
 }
 
 export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
@@ -118,9 +121,8 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
     const current = quota.error.value ? undefined : scope;
     const resources = new Map(current?.resources?.map((resource) => [resource.nodePool?.id, resource.gpu]));
     const statuses = new Map(current?.status?.nodePoolQuotaStatuses?.map((status) => [status.nodePoolId, status]));
-    const defaults = scope?.effective?.defaultNodePools ?? scope?.defaultNodePools;
-    const fallback = scope ? [DEFAULT_NODE_POOL_NAME] : source.projectId.value ? [] : [...byName.value.keys()];
-    return { current, resources, statuses, defaults: defaults?.length ? defaults : fallback };
+    const defaults = scope ? projectDefaultPoolNames(scope) : source.projectId.value ? [] : [...byName.value.keys()];
+    return { current, resources, statuses, defaults };
   });
 
   const pools = computed<ISubmissionQuotaPool[]>(() => {
@@ -128,13 +130,14 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
     if (options.isAsset()) {
       // Assets can use every model in scope, including pools outside the workload defaults.
       const projectId = source.projectId.value;
-      return [...byName.value.values()]
-        .filter((pool) => !projectId || resources.has(pool.id))
-        .map((pool) => ({
-          name: pool.name,
-          mode: getSchedulingMode(pool.schedulingCapabilities),
-          gpuTypes: pool.gpuTypes ?? [],
-        }));
+      // The asset picker also resolves department grants and tenant pools with duplicate names across clusters.
+      const scoped =
+        options.getAssetPools?.() ?? [...byName.value.values()].filter((pool) => !projectId || resources.has(pool.id));
+      return scoped.map((pool) => ({
+        name: pool.name,
+        mode: getSchedulingMode(pool.schedulingCapabilities),
+        gpuTypes: poolGpuTypes(pool),
+      }));
     }
 
     const selected = options.getNames();
@@ -153,7 +156,7 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
       return {
         name,
         mode,
-        gpuTypes: pool.gpuTypes ?? [],
+        gpuTypes: poolGpuTypes(pool),
         guaranteed: current && mode !== ESchedulingMode.Unknown ? guaranteed : undefined,
         limit: pool.schedulingCapabilities?.limits ? nonNegative(gpu?.limit) : undefined,
         // A reported allocation omits zero GPU values. An absent allocation is unknown.

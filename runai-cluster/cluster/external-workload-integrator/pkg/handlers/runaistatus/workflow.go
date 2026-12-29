@@ -100,8 +100,13 @@ const (
 	// msgCommandExited replaces Argo's message of an attempt that the wrapper rescheduled, which is the failure of
 	// Argo's wait container on the missing dont-reschedule. The wrapper reschedules a command that a stop signal ended
 	// as well, so the exit code is all that tells why.
-	msgCommandExited     = "the command exited with code %d."
-	msgGroupObjectExists = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
+	msgCommandExited = "the command exited with code %d."
+	// The messages of an attempt that the wrapper rescheduled for its group, or before its command started.
+	msgStoppedForRestart              = "stopped for the group's restart, when %s asked to be rescheduled."
+	msgStoppedForRestartOfStoppedTask = "stopped for the group's restart, when %s was stopped."
+	msgSyncStartTimeout               = "the group's other tasks did not answer within the synchronized start's timeout: %s."
+	msgRescheduledBeforeCommand       = "rescheduled before the command started."
+	msgGroupObjectExists              = "Group %s can't start: its %s %s already exists, probably for a group of another workflow " +
 		"in the project, since the PodGroup and the Service of a group of several tasks are named " +
 		"<workflow>-<group>. Rename the group or the workflow."
 	msgGroupObjectFailed = "Group %s can't start: creating its %s failed: %s"
@@ -114,6 +119,19 @@ const (
 	// action, such as "6:RESCHEDULE".
 	exitCodeParameter    = "runai-exit-code"
 	exitActionReschedule = "RESCHEDULE"
+	// The causes that follow the group's tasks in the wrapper's report of a task that it rescheduled for its group.
+	causeStopped = "stopped"
+	causeTimeout = "timeout"
+)
+
+// The indexes of the fields of the wrapper's report, <code>:<action>[:<tasks>[:<cause>]].
+const (
+	exitFieldCode = iota
+	exitFieldAction
+	exitFieldTasks
+	exitFieldCause
+	// exitFields is the number of fields of the wrapper's report, so it stays last.
+	exitFields
 )
 
 var (
@@ -192,6 +210,13 @@ func retryAttempts(nodes workflow.Nodes) (retried, last datastructs.Set[string])
 	return retried, last
 }
 
+// RetriedAttempt reports whether Argo retried the attempt of a task's node: the node, or the attempt of the group of
+// several tasks whose boundary it is in, isn't the last attempt of its Retry node.
+func RetriedAttempt(wf *workflow.Workflow, nodeId string) bool {
+	retried, _ := retryAttempts(wf.Status.Nodes)
+	return retried.Has(nodeId) || retried.Has(wf.Status.Nodes[nodeId].BoundaryID)
+}
+
 // daemonTemplates returns the names of the templates that Argo runs as daemons: the templates of the tasks of a group
 // with a leader, other than the leader. Such a task runs until the leader ends, and then Argo stops it.
 // For example, if a group has tasks [a, b, c, d] and b is the leader, than [a, c, d] are the daemonTemplates
@@ -206,13 +231,13 @@ func daemonTemplates(wf *workflow.Workflow) datastructs.Set[string] {
 }
 
 // attemptFailureMessage returns why an attempt failed: the scheduler's message when the scheduler evicted the
-// attempt's pod, the exit code of the attempt's command when the wrapper rescheduled it, or else Argo's message.
+// attempt's pod, why the wrapper rescheduled it, or else Argo's message.
 func attemptFailureMessage(wf *workflow.Workflow, id string, node workflow.NodeStatus) string {
 	if eviction, evicted := WorkflowEvictions(wf)[id]; evicted {
 		return eviction
 	}
-	if code, rescheduled := rescheduledExitCode(node); rescheduled {
-		return fmt.Sprintf(msgCommandExited, code)
+	if message, rescheduled := rescheduledMessage(node); rescheduled {
+		return message
 	}
 	return strings.TrimPrefix(node.Message, argoMainContainerPrefix)
 }
@@ -237,21 +262,47 @@ func WorkflowEvictions(wf metav1.Object) map[string]string {
 	return evictions
 }
 
-// rescheduledExitCode returns the exit code of the attempt's command when the wrapper reported its action as
-// RESCHEDULE.
-func rescheduledExitCode(node workflow.NodeStatus) (int64, bool) {
+// rescheduledMessage returns why the wrapper rescheduled the attempt, when it reported its action as RESCHEDULE:
+// <code>:RESCHEDULE[:<tasks>[:<cause>]], whose code is empty when the command didn't run. A task that the wrapper
+// rescheduled for its group also has the group's tasks that caused it: the task whose STOP stopped it, followed by
+// causeStopped when that task got a stop signal, or the tasks that didn't answer at the synchronized start's barrier,
+// separated by commas and followed by causeTimeout.
+func rescheduledMessage(node workflow.NodeStatus) (string, bool) {
 	if node.Outputs == nil {
-		return 0, false
+		return "", false
 	}
 	for _, parameter := range node.Outputs.Parameters {
 		if parameter.Name != exitCodeParameter {
 			continue
 		}
-		code, action, _ := strings.Cut(parameter.Value, ":")
-		parsed, err := strconv.ParseInt(code, 10, 32)
-		return parsed, err == nil && action == exitActionReschedule
+		fields := strings.SplitN(parameter.Value, ":", exitFields)
+		code, err := strconv.ParseInt(fields[exitFieldCode], 10, 32)
+		if len(fields) <= exitFieldAction || fields[exitFieldAction] != exitActionReschedule ||
+			(fields[exitFieldCode] != "" && err != nil) {
+			return "", false
+		}
+		var tasks []string
+		if len(fields) > exitFieldTasks && fields[exitFieldTasks] != "" {
+			tasks = strings.Split(fields[exitFieldTasks], ",")
+		}
+		cause := ""
+		if len(fields) > exitFieldCause {
+			cause = fields[exitFieldCause]
+		}
+		switch {
+		case len(tasks) > 0 && cause == causeTimeout:
+			return fmt.Sprintf(msgSyncStartTimeout, strings.Join(tasks, ", ")), true
+		case len(tasks) > 0 && cause == causeStopped:
+			return fmt.Sprintf(msgStoppedForRestartOfStoppedTask, tasks[0]), true
+		case len(tasks) > 0 && cause == "":
+			return fmt.Sprintf(msgStoppedForRestart, tasks[0]), true
+		case fields[exitFieldCode] != "":
+			return fmt.Sprintf(msgCommandExited, code), true
+		default:
+			return msgRescheduledBeforeCommand, true
+		}
 	}
-	return 0, false
+	return "", false
 }
 
 // groupObjectFailureMessage explains the failure of a resource task that creates a group's PodGroup or Service in terms

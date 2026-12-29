@@ -6,8 +6,8 @@
 package resources
 
 import (
-	kaiadmission "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/admission"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	kaiadmission "github.com/kai-scheduler/api/kai/v1/admission"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
 	"k8s.io/utils/ptr"
 )
 

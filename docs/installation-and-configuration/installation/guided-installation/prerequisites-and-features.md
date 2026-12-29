@@ -13,6 +13,14 @@ The installer does not support installing prerequisites or features in air-gappe
 
 </Note>
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every installation |
@@ -27,6 +35,7 @@ The installer does not support installing prerequisites or features in air-gappe
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
 | Argo Workflows | Feature | Workflows |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Custom Helm Values
 
@@ -356,3 +365,9 @@ For air-gapped installation instructions, see the [Installation Guide for Dynamo
 NVIDIA Run:ai uses [Argo Workflows](https://argo-workflows.readthedocs.io/) to enable [workflows](../../../workflows/introduction-to-workflows.md) - multi-step pipelines of dependent CPU and GPU tasks that run as one unit, in the order that their dependencies require.
 
 The installer does not install Argo Workflows. To enable this capability, install it manually by following [Workflows](../install-using-helm/prerequisites-and-features.md#workflows) in the manual Helm installation guide.
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+The installer does not install Snapshot. To install it, see [Snapshot](../install-using-helm/prerequisites-and-features.md#snapshot) in the Manual Helm path.

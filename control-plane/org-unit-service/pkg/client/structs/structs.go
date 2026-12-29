@@ -11,3 +11,9 @@ type OrgUnitKey struct {
 }
 
 type OrgUnitMap map[OrgUnitKey]OrgUnitKey
+
+// NodePoolCapabilities carries the saved fields used to initialize department resources.
+type NodePoolCapabilities struct {
+	Quota             bool
+	AdjustableWeights bool
+}

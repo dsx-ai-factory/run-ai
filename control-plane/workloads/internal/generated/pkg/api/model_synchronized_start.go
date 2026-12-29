@@ -24,7 +24,7 @@ var dummySynchronizedStart = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
-// SynchronizedStart - Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+// SynchronizedStart - Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group's groupPort.
 type SynchronizedStart struct {
 
 	// Turns on the synchronized start for the group. The default is false.
@@ -33,13 +33,7 @@ type SynchronizedStart struct {
 	Enabled *bool `json:"enabled,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The port that the tasks of the group use to reach each other before they start. It must be a port that the group's tasks don't use. (mandatory when enabled)
-	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
-	//Port *int32 `json:"port,omitempty"`
-	Port *int32 `json:"port,omitempty" gorm:""`
-	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
-
-	// How long, in seconds, each task waits for the group's other tasks. (mandatory when enabled)
+	// How long, in seconds, each task waits for the group's other tasks. The default is 600.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//TimeoutSeconds *int32 `json:"timeoutSeconds,omitempty"`
 	TimeoutSeconds *int32 `json:"timeoutSeconds,omitempty" gorm:""`
@@ -53,17 +47,6 @@ func AssertSynchronizedStartRequired(obj SynchronizedStart) error {
 
 // AssertSynchronizedStartConstraints checks if the values respects the defined constraints
 func AssertSynchronizedStartConstraints(obj SynchronizedStart) error {
-	//////////////////////// RUNAI START (18.2) //////////////////////////
-	//////////////////////// RUNAI END //////////////////////////
-	//////////////////////// RUNAI START (2.1) //////////////////////////
-
-	//////////////////////// RUNAI END //////////////////////////
-	if obj.Port != nil && *obj.Port < 1 {
-		return &ParsingError{Param: "Port", Err: errors.New(errMsgMinValueConstraint)}
-	}
-	if obj.Port != nil && *obj.Port > 65535 {
-		return &ParsingError{Param: "Port", Err: errors.New(errMsgMaxValueConstraint)}
-	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

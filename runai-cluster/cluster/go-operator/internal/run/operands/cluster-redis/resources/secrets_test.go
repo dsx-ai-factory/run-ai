@@ -10,7 +10,6 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	. "github.com/onsi/ginkgo/v2"
@@ -31,7 +30,7 @@ var _ = Describe("Secret", func() {
 		obj, err := resource.Object(context.Background())
 		Expect(err).NotTo(HaveOccurred())
 		secret := obj.(*v1.Secret)
-		password := string(secret.Data[constants.WorkloadAuthRedisPasswordKey])
+		password := string(secret.Data[WorkloadAuthRedisPasswordKey])
 
 		Expect(password).NotTo(BeEmpty())
 		decoded, err := base64.URLEncoding.DecodeString(password)
@@ -42,8 +41,8 @@ var _ = Describe("Secret", func() {
 
 	It("should migrate the existing workloads-auth password", func() {
 		runaiConfig := utils.GetDefaultRunaiConfig()
-		workloadsAuthSecret := newSecret(constants.WorkloadAuthSecretName, runaiConfig.GetNamespace(), map[string][]byte{
-			constants.WorkloadAuthRedisPasswordKey: []byte("existing-password"),
+		workloadsAuthSecret := newSecret(WorkloadAuthSecretName, runaiConfig.GetNamespace(), map[string][]byte{
+			WorkloadAuthRedisPasswordKey: []byte("existing-password"),
 		})
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).WithObjects(workloadsAuthSecret).Build()
 		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
@@ -52,17 +51,17 @@ var _ = Describe("Secret", func() {
 		Expect(err).NotTo(HaveOccurred())
 		secret := obj.(*v1.Secret)
 
-		Expect(secret.Data[constants.WorkloadAuthRedisPasswordKey]).To(Equal([]byte("existing-password")))
+		Expect(secret.Data[WorkloadAuthRedisPasswordKey]).To(Equal([]byte("existing-password")))
 		Expect(secret.Data[valkeyConfFileName]).To(Equal([]byte(`requirepass "existing-password"`)))
 	})
 
 	It("should preserve its existing password", func() {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		redisSecret := newSecret(DeploymentName, runaiConfig.GetNamespace(), map[string][]byte{
-			constants.WorkloadAuthRedisPasswordKey: []byte("redis-password"),
+			WorkloadAuthRedisPasswordKey: []byte("redis-password"),
 		})
-		workloadsAuthSecret := newSecret(constants.WorkloadAuthSecretName, runaiConfig.GetNamespace(), map[string][]byte{
-			constants.WorkloadAuthRedisPasswordKey: []byte("workloads-password"),
+		workloadsAuthSecret := newSecret(WorkloadAuthSecretName, runaiConfig.GetNamespace(), map[string][]byte{
+			WorkloadAuthRedisPasswordKey: []byte("workloads-password"),
 		})
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).
 			WithObjects(redisSecret, workloadsAuthSecret).
@@ -73,7 +72,7 @@ var _ = Describe("Secret", func() {
 		Expect(err).NotTo(HaveOccurred())
 		secret := obj.(*v1.Secret)
 
-		Expect(secret.Data[constants.WorkloadAuthRedisPasswordKey]).To(Equal([]byte("redis-password")))
+		Expect(secret.Data[WorkloadAuthRedisPasswordKey]).To(Equal([]byte("redis-password")))
 		Expect(secret.Data[valkeyConfFileName]).To(Equal([]byte(`requirepass "redis-password"`)))
 	})
 
@@ -91,8 +90,8 @@ var _ = Describe("Secret", func() {
 
 		firstSecret := firstObj.(*v1.Secret)
 		secondSecret := secondObj.(*v1.Secret)
-		Expect(secondSecret.Data[constants.WorkloadAuthRedisPasswordKey]).
-			To(Equal(firstSecret.Data[constants.WorkloadAuthRedisPasswordKey]))
+		Expect(secondSecret.Data[WorkloadAuthRedisPasswordKey]).
+			To(Equal(firstSecret.Data[WorkloadAuthRedisPasswordKey]))
 	})
 })
 

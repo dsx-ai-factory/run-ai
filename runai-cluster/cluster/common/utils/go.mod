@@ -3,7 +3,6 @@ module github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/utils
 go 1.27.5
 
 require (
-	github.com/hashicorp/go-version v1.7.0
 	github.com/stretchr/testify v1.11.1
 	k8s.io/api v0.35.4
 	k8s.io/apimachinery v0.35.4

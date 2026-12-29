@@ -45,6 +45,7 @@ import { RunaiPanelContainer } from "@/components/common/runai-panel-container";
 import { RunaiWizardLayout } from "@/components/common/runai-wizard-layout";
 import type { IRunaiWizardLayoutStep } from "@/models/runai-wizard-layout.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
+import type { NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import type { Project } from "@/swagger-models/org-unit-service-client";
 import { computeSummaryKey } from "./compute-summary-key";
 import { computeSummaryInput } from "./compute-summary-input";
@@ -60,6 +61,7 @@ const props = defineProps<{
   clusterId?: string;
   projectId?: string;
   asset?: boolean;
+  assetPools?: NodepoolMinimal[];
   templateMode?: boolean;
   steps?: IRunaiWizardLayoutStep[];
   activeStep?: string;
@@ -126,6 +128,7 @@ const { pools, loading, error } =
     getProjectId: () => (props.templateMode ? undefined : props.projectId),
     getNames: () => input.value.nodePools,
     isAsset: () => props.asset,
+    getAssetPools: () => props.assetPools,
   });
 const panel = computed(() => ({
   estimate: estimateCompute(input.value, pools.value),

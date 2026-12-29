@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
+	commonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 
 	clusterApi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
@@ -75,7 +76,7 @@ const (
 	Distributed          = "Distributed"
 	Inference            = "Inference"
 	DistributedInference = "DistributedInference"
-	Workflow             = "Workflow"
+	Workflow             = commonconstants.ArgoWorkflowKind
 
 	RunaiNsPrefix = "runai-"
 
