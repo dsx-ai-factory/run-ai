@@ -2131,7 +2131,8 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                     const discovery = new NodePoolDiscoveryFixture();
                     try {
                         await discovery.mockSelectorOptions(page);
-                        await nodePools.navigateToNodePools();
+                        await page.goto(new URL('/node-pools', config.tenantUrl).href);
+                        await page.locator(nodePools.addNewNodePoolBtn).waitFor({ state: 'visible' });
                         await run(discovery);
                     } finally {
                         await page.unrouteAll({ behavior: 'ignoreErrors' });
