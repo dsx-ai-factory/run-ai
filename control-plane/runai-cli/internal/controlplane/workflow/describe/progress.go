@@ -31,6 +31,7 @@ type groupProgress struct {
 	Leader           string   `json:"leader,omitempty" yaml:"leader,omitempty"`
 	progressFields   `yaml:",inline"`
 	Attempts         []attemptProgress `json:"attempts" yaml:"attempts"`
+	Tasks            []taskProgress    `json:"tasks,omitempty" yaml:"tasks,omitempty"`
 	hasMultipleTasks bool
 }
 
@@ -126,7 +127,10 @@ func newGroupProgress(name string, entry *openapi.WorkflowProgressEntry, childre
 	}
 
 	for _, child := range children[name] {
-		// A task that has not run yet can be attached to the group itself.
+		if child.Type == openapi.WORKFLOWPROGRESSENTRYTYPE_TASK {
+			group.Tasks = append(group.Tasks, newTaskProgress(child, now))
+			continue
+		}
 		if child.Type != openapi.WORKFLOWPROGRESSENTRYTYPE_ATTEMPT {
 			continue
 		}
@@ -137,10 +141,7 @@ func newGroupProgress(name string, entry *openapi.WorkflowProgressEntry, childre
 		}
 		for _, task := range children[child.Path] {
 			if task.Type == openapi.WORKFLOWPROGRESSENTRYTYPE_TASK {
-				attempt.Tasks = append(attempt.Tasks, taskProgress{
-					Name:           task.Name,
-					progressFields: newProgressFields(task, now),
-				})
+				attempt.Tasks = append(attempt.Tasks, newTaskProgress(task, now))
 			}
 		}
 		group.Attempts = append(group.Attempts, attempt)
@@ -150,6 +151,13 @@ func newGroupProgress(name string, entry *openapi.WorkflowProgressEntry, childre
 		return cmp.Compare(a.Attempt, b.Attempt)
 	})
 	return group
+}
+
+func newTaskProgress(entry *openapi.WorkflowProgressEntry, now time.Time) taskProgress {
+	return taskProgress{
+		Name:           entry.Name,
+		progressFields: newProgressFields(entry, now),
+	}
 }
 
 func newProgressFields(entry *openapi.WorkflowProgressEntry, now time.Time) progressFields {
