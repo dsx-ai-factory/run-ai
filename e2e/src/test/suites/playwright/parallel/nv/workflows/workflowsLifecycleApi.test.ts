@@ -91,7 +91,10 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
         test.afterEach(async () => {
             const results = await Promise.allSettled(
-                createdWorkflowIds.map((id) => workflowUtils.deleteWorkflow(id))
+                createdWorkflowIds.map(async (id) => {
+                    const { body: workflow } = await workflowUtils.getWorkflow(id);
+                    await workflowUtils.deleteWorkflowAndWaitCleanup(id, workflow.name, projectNs);
+                })
             );
             results.forEach((res, idx) => {
                 if (res.status === 'rejected') {
