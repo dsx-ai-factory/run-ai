@@ -210,6 +210,7 @@ describe("department resource editor", () => {
       attachTo: document.body,
     });
     try {
+      expect(wrapper.classes()).toContain("unlimited-allocation");
       await wrapper.get(".cell-trigger").trigger("click");
       await flushPromises();
       expect(wrapper.getComponent(QInput).props("hideBottomSpace")).toBe(true);

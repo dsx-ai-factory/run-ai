@@ -5,7 +5,7 @@
 <template>
   <editable-cell-popup
     :class="{
-      'unlimited-allocation': kind === EResourceEditorKind.Limit && (value == null || value === -1),
+      'unlimited-allocation': isUnlimited,
       'resource-cell--error': active && !loading && validation.errors.length > 0,
       'resource-cell--warning': active && !loading && !validation.errors.length && validation.warnings.length > 0,
     }"
@@ -146,11 +146,13 @@ const editorTitle = computed(
         ? "Max GPU allocation"
         : "Guaranteed GPUs"),
 );
+const isUnlimited = computed(
+  () =>
+    (props.kind === EResourceEditorKind.Limit && props.value == null) ||
+    (props.kind !== EResourceEditorKind.Weight && props.value === -1),
+);
 const shownValue = computed(() =>
-  (props.kind === EResourceEditorKind.Limit && props.value == null) ||
-  (props.kind !== EResourceEditorKind.Weight && props.value === -1)
-    ? "Unlimited"
-    : String(props.displayValue ?? props.value ?? "Unknown"),
+  isUnlimited.value ? "Unlimited" : String(props.displayValue ?? props.value ?? "Unknown"),
 );
 const rankedWeight = computed(() => props.title === "Weight within rank");
 const weightHelp = computed(
