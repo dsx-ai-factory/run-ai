@@ -24,7 +24,8 @@
 }
 
 .scheduling-rules-step :deep(.btn-icon-sm),
-.access-rules-step :deep(.btn-icon-sm) {
+.access-rules-step :deep(.btn-icon-sm),
+.access-rules-step :deep(.form-footer-wrapper .q-btn) {
   min-height: var(--button-size-default);
   padding: 0 10px;
 }
