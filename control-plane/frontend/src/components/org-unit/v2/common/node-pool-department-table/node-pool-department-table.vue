@@ -1622,11 +1622,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .result-tooltip-entry:first-child:has(> .swatch-guaranteed) {
   min-height: 20px;
 }
-.result-tooltip-entry:first-child > .swatch-guaranteed {
-  margin-right: 8px;
-}
 .result-tooltip-line {
-  width: 20px;
+  width: 12px;
   height: 20px;
   overflow: hidden;
   position: relative;
