@@ -101,9 +101,9 @@ func SearchClusterWorkload(ctx context.Context, reqWorkload *controlApi.Workload
 	if err != nil {
 		return nil, err
 	}
-	clients := describe.NewService(workloadClient, nil, nil, nil)
+	clients := describe.NewService(workloadClient, nil, nil, nil, nil)
 
-	workload, err := clients.GetWorkload(ctx, reqWorkload, 0, 0)
+	workload, err := clients.GetWorkload(ctx, reqWorkload, 0, 0, 0)
 	if err != nil {
 		return nil, err
 	}

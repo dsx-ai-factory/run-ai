@@ -41,6 +41,7 @@ type DescribeCmdOptions struct {
 	IncludeContainers bool
 	PodLimit          int32
 	EventLimit        int32
+	RevisionLimit     int32
 	Framework         internalApi.Framework
 	WorkloadType      internalApi.WorkloadType
 	SortOrder         string
@@ -136,7 +137,11 @@ func DescribeInitializerCMD(args []string, options DescribeCmdOptions, txn *tran
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	describeClients := describe.NewService(workloadClient, workloadV2Client, podsClient, eventsClient)
+	revisionsClient, err := client.NewBackendWorkloadRevisionsClient(cpUrl, token)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	describeClients := describe.NewService(workloadClient, workloadV2Client, podsClient, eventsClient, revisionsClient)
 
 	workloadDescribeOptions := displayer.DisplayOptions{
 		ShowGeneral:       options.ShowGeneral,
@@ -157,7 +162,7 @@ func RunWorkloadDescribeCMD(cmd *cobra.Command, args []string, options DescribeC
 		return cmdtxn.CmdErrorPrintAndSet(cmd, consts.FailedToDescribeWorkload, err)
 	}
 
-	workloadDetails, err := describeClients.GetWorkload(txn.GetCtx(), requestedWorkload, options.PodLimit, options.EventLimit)
+	workloadDetails, err := describeClients.GetWorkload(txn.GetCtx(), requestedWorkload, options.PodLimit, options.EventLimit, options.RevisionLimit)
 	if err != nil {
 		return cmdtxn.CmdErrorPrintAndSet(cmd, consts.FailedToDescribeWorkload, err)
 	}
@@ -196,6 +201,7 @@ func BindDescribeFlags(describe *cobra.Command, options *DescribeCmdOptions) {
 	describe.Flags().BoolVar(&options.IncludeContainers, "containers", false, consts.DescribeContainersUsage)
 	describe.Flags().Int32Var(&options.PodLimit, "pod-limit", 10, consts.DescribePodLimitUsage)
 	describe.Flags().Int32Var(&options.EventLimit, "event-limit", 50, consts.DescribeEventLimitUsage)
+	describe.Flags().Int32Var(&options.RevisionLimit, "revision-limit", 10, consts.DescribeRevisionLimitUsage)
 	describe.Flags().StringVar(&options.SortOrder, consts.DescribeEventsSortOrderFlag, client.EventsDefaultSortOrder.String(), consts.DescribeEventsSortOrderUsage)
 	_ = describe.RegisterFlagCompletionFunc(consts.DescribeEventsSortOrderFlag, EventsSortOrderFlagCompletion)
 }

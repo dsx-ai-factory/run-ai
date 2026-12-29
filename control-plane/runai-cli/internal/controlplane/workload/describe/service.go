@@ -27,6 +27,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/describe/distributedinference"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/describe/inference"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/describe/nim"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/ui/field"
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 )
 
@@ -79,6 +80,10 @@ type EventClient interface {
 	ListByLimit(ctx context.Context, workloadID string, limit int32) ([]openapi.Event, error)
 }
 
+type RevisionsClient interface {
+	ListByLimit(ctx context.Context, workloadID string, limit int32) ([]openapi.Revision, error)
+}
+
 type GPUNetworkAcceleration struct {
 	Used bool `json:"used"`
 }
@@ -88,18 +93,20 @@ type Service struct {
 	workloadV2Client WorkloadV2Getter
 	podsClient       PodsClient
 	eventClient      EventClient
+	revisionsClient  RevisionsClient
 }
 
-func NewService(workloadClient WorkloadClient, workloadV2client WorkloadV2Getter, podsClient PodsClient, eventClient EventClient) *Service {
+func NewService(workloadClient WorkloadClient, workloadV2client WorkloadV2Getter, podsClient PodsClient, eventClient EventClient, revisionsClient RevisionsClient) *Service {
 	return &Service{
 		workloadClient:   workloadClient,
 		workloadV2Client: workloadV2client,
 		podsClient:       podsClient,
 		eventClient:      eventClient,
+		revisionsClient:  revisionsClient,
 	}
 }
 
-func (s *Service) GetWorkload(ctx context.Context, reqWorkload *api.Workload, podLimit int32, eventLimit int32) (*Workload, error) {
+func (s *Service) GetWorkload(ctx context.Context, reqWorkload *api.Workload, podLimit int32, eventLimit int32, revisionLimit int32) (*Workload, error) {
 	var workload *openapi.WorkloadDetailed
 	var err error
 	var workloadId string
@@ -136,6 +143,14 @@ func (s *Service) GetWorkload(ctx context.Context, reqWorkload *api.Workload, po
 		}
 	}
 
+	var workloadRevisions []openapi.Revision
+	if s.revisionsClient != nil && strings.EqualFold(workload.Type, internalApi.Inference.String()) {
+		workloadRevisions, err = s.revisionsClient.ListByLimit(ctx, workload.Id, revisionLimit)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get revisions for workload %s: %w", workload.Id, err)
+		}
+	}
+
 	specData, err := s.generateSpec(ctx, workload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate spec for workload %s: %w", workload.Id, err)
@@ -146,6 +161,8 @@ func (s *Service) GetWorkload(ctx context.Context, reqWorkload *api.Workload, po
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate workload %s: %w", workload.Id, err)
 	}
+
+	setRevisions(workloadToDisplay, workloadRevisions)
 
 	return workloadToDisplay, nil
 }
@@ -675,6 +692,35 @@ func buildContainer(apiContainer openapi.Container) displayer.Container {
 		container.StartedAt = apiContainer.StartedAt.Get()
 	}
 	return container
+}
+
+// setRevisions converts the API revisions (already ordered newest first) to display
+// revisions and marks the one matching the workload's latest ready revision name.
+func setRevisions(workload *Workload, revisions []openapi.Revision) {
+	if len(revisions) == 0 {
+		return
+	}
+	var latestReady string
+	if workload.Inference != nil {
+		latestReady = field.StringOrEmpty(workload.Inference.LatestReadyRevisionName)
+	}
+	display := make([]displayer.Revision, 0, len(revisions))
+	for _, apiRevision := range revisions {
+		revision := displayer.Revision{
+			Name:        apiRevision.Name,
+			Phase:       string(apiRevision.Phase),
+			Images:      apiRevision.Images,
+			CreatedAt:   apiRevision.CreatedAt,
+			RunningPods: apiRevision.RunningPods,
+			LatestReady: latestReady != "" && apiRevision.Name == latestReady,
+		}
+		if apiRevision.RequestedPods != nil {
+			revision.MinReplicas = apiRevision.RequestedPods.Min.Get()
+			revision.MaxReplicas = apiRevision.RequestedPods.Max.Get()
+		}
+		display = append(display, revision)
+	}
+	workload.Revisions = display
 }
 
 func setEvents(builder *WorkloadBuilder, events []openapi.Event) {

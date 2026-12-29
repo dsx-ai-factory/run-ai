@@ -32,6 +32,7 @@ var _ = Describe("Describe Service", func() {
 	const (
 		podLimit       = int32(10)
 		eventLimit     = int32(20)
+		revisionLimit  = int32(10)
 		testWorkloadId = "test-workload-id"
 	)
 	var (
@@ -40,6 +41,7 @@ var _ = Describe("Describe Service", func() {
 		MockWorkloadV2Getter *cpworkloadmocks.MockWorkloadV2Getter
 		mockPodsClient       *cpworkloadmocks.MockPodsClient
 		mockEventClient      *cpworkloadmocks.MockEventClient
+		mockRevisionsClient  *cpworkloadmocks.MockRevisionsClient
 		service              *describe.Service
 		mockPods             []openapi.Pod
 		mockEvents           []openapi.Event
@@ -52,7 +54,10 @@ var _ = Describe("Describe Service", func() {
 		MockWorkloadV2Getter = cpworkloadmocks.NewMockWorkloadV2Getter(mockCtrl)
 		mockPodsClient = cpworkloadmocks.NewMockPodsClient(mockCtrl)
 		mockEventClient = cpworkloadmocks.NewMockEventClient(mockCtrl)
-		service = describe.NewService(mockWorkloadClient, MockWorkloadV2Getter, mockPodsClient, mockEventClient)
+		mockRevisionsClient = cpworkloadmocks.NewMockRevisionsClient(mockCtrl)
+		// Existing specs do not care about revisions; revision behaviour has its own specs.
+		mockRevisionsClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+		service = describe.NewService(mockWorkloadClient, MockWorkloadV2Getter, mockPodsClient, mockEventClient, mockRevisionsClient)
 		mockPods = []openapi.Pod{
 			{
 				Name:     "pod-1",
@@ -103,7 +108,7 @@ var _ = Describe("Describe Service", func() {
 			mockPodsClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), podLimit).Return(mockPods, nil)
 			mockEventClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), eventLimit).Return(mockEvents, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).To(BeNil())
 			Expect(result).NotTo(BeNil())
@@ -126,7 +131,7 @@ var _ = Describe("Describe Service", func() {
 
 			mockWorkloadClient.EXPECT().GetWorkload(ctx, workloadID).Return(nil, errors.New("workload not found"))
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("workload not found"))
@@ -179,7 +184,7 @@ var _ = Describe("Describe Service", func() {
 			mockPodsClient.EXPECT().ListByLimit(ctx, testWorkloadId, podLimit).Return(mockPods, nil)
 			mockEventClient.EXPECT().ListByLimit(ctx, testWorkloadId, eventLimit).Return(mockEvents, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).To(BeNil())
 			Expect(result).NotTo(BeNil())
@@ -206,7 +211,7 @@ var _ = Describe("Describe Service", func() {
 
 			mockWorkloadClient.EXPECT().ListSlim(ctx, gomock.Any(), gomock.Any(), gomock.Any()).Return(client.ToSlimResponse(mockWorkloadList), nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("workload not found"))
@@ -246,7 +251,7 @@ var _ = Describe("Describe Service", func() {
 			mockPodsClient.EXPECT().ListByLimit(ctx, testWorkloadId, podLimit).Return(nil, nil)
 			mockEventClient.EXPECT().ListByLimit(ctx, testWorkloadId, eventLimit).Return(nil, nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Compute.GPUComputeMode).To(Equal(ptr.To("sm-sharing")))
 			if useV2 {
@@ -333,7 +338,7 @@ var _ = Describe("Describe Service", func() {
 			}
 			mockWorkloadClient.EXPECT().GetInference(ctx, testWorkloadId).Return(mockInference, nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Runtime.Images).To(Equal([]string{"snapshot-image:latest"}))
@@ -367,7 +372,7 @@ var _ = Describe("Describe Service", func() {
 			}
 			mockWorkloadClient.EXPECT().GetInference(ctx, testWorkloadId).Return(mockInference, nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Compute.RequestedResources.GPUCompute.Requested).To(BeZero())
@@ -422,7 +427,7 @@ var _ = Describe("Describe Service", func() {
 			}
 			mockWorkloadClient.EXPECT().GetInference(ctx, testWorkloadId).Return(mockInference, nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.General.EnvironmentVariables).NotTo(BeNil())
@@ -438,7 +443,7 @@ var _ = Describe("Describe Service", func() {
 		It("returns the typed response error for recognized workload types", func() {
 			mockWorkloadClient.EXPECT().GetInference(ctx, testWorkloadId).Return(nil, errors.New("typed response not found"))
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).To(MatchError(ContainSubstring("typed response not found")))
 			Expect(result).To(BeNil())
@@ -451,7 +456,7 @@ var _ = Describe("Describe Service", func() {
 				nil,
 			), nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.General.Type).To(Equal("KubernetesJob"))
@@ -525,7 +530,7 @@ var _ = Describe("Describe Service", func() {
 
 			mockWorkloadClient.EXPECT().GetTraining(gomock.Any(), gomock.Any()).Return(mockTraining, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 
@@ -551,7 +556,7 @@ var _ = Describe("Describe Service", func() {
 
 			mockWorkloadClient.EXPECT().GetWorkspace(gomock.Any(), gomock.Any()).Return(mockWorkspace, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 
@@ -591,7 +596,7 @@ var _ = Describe("Describe Service", func() {
 
 				mockWorkloadClient.EXPECT().GetDistributed(gomock.Any(), gomock.Any()).Return(mockDistributed, nil)
 
-				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 
@@ -603,7 +608,7 @@ var _ = Describe("Describe Service", func() {
 			It("without master spec", func() {
 				mockWorkloadClient.EXPECT().GetDistributed(gomock.Any(), gomock.Any()).Return(mockDistributed, nil)
 
-				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 
@@ -671,7 +676,7 @@ var _ = Describe("Describe Service", func() {
 
 				mockWorkloadClient.EXPECT().GetDistributed(gomock.Any(), gomock.Any()).Return(mockDistributed, nil)
 
-				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 
@@ -741,7 +746,7 @@ var _ = Describe("Describe Service", func() {
 
 				mockWorkloadClient.EXPECT().GetDistributedInference(gomock.Any(), gomock.Any()).Return(mockDistributedInference, nil)
 
-				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 
@@ -765,7 +770,7 @@ var _ = Describe("Describe Service", func() {
 
 				mockWorkloadClient.EXPECT().GetDistributedInference(gomock.Any(), gomock.Any()).Return(mockDistributedInference, nil)
 
-				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 
@@ -839,7 +844,7 @@ var _ = Describe("Describe Service", func() {
 				describe.AdditionalFieldsIssues: string(issuesStr),
 			}
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.Issues).NotTo(BeNil())
@@ -866,7 +871,7 @@ var _ = Describe("Describe Service", func() {
 		})
 
 		It("no issues", func() {
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.Issues).To(BeNil())
@@ -926,7 +931,7 @@ var _ = Describe("Describe Service", func() {
 		})
 
 		It("Without GPU Acceleration field", func() {
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.GPUAcceleration).To(BeNil())
@@ -938,7 +943,7 @@ var _ = Describe("Describe Service", func() {
 			mockWorkloadDetailed.AdditionalFields = map[string]interface{}{
 				describe.AdditionalFieldsGPUNetworkAccelerationStatus: string(field),
 			}
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.GPUAcceleration).To(Equal(ptr.To(false)))
@@ -950,7 +955,7 @@ var _ = Describe("Describe Service", func() {
 			mockWorkloadDetailed.AdditionalFields = map[string]interface{}{
 				describe.AdditionalFieldsGPUNetworkAccelerationStatus: string(field),
 			}
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.GPUAcceleration).To(Equal(ptr.To(true)))
@@ -1006,7 +1011,7 @@ var _ = Describe("Describe Service", func() {
 			topology.ActualPlacement = *openapi.NewNullableWorkloadTopologyActualPlacement(actualPlacement)
 			mockWorkloadDetailed.Topology = *openapi.NewNullableWorkloadTopology(topology)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.NetworkTopology).NotTo(BeNil())
@@ -1017,7 +1022,7 @@ var _ = Describe("Describe Service", func() {
 		})
 
 		It("should not set network topology when topology is not set", func() {
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.NetworkTopology).To(BeNil())
@@ -1028,7 +1033,7 @@ var _ = Describe("Describe Service", func() {
 			topology.Name = ptr.To("")
 			mockWorkloadDetailed.Topology = *openapi.NewNullableWorkloadTopology(topology)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.NetworkTopology).To(BeNil())
@@ -1040,7 +1045,7 @@ var _ = Describe("Describe Service", func() {
 			topology.RequiredPlacement = ptr.To("rack")
 			mockWorkloadDetailed.Topology = *openapi.NewNullableWorkloadTopology(topology)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.NetworkTopology).NotTo(BeNil())
@@ -1081,7 +1086,7 @@ var _ = Describe("Describe Service", func() {
 			mockPodsClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), podLimit).Return(mockPods, nil)
 			mockEventClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), eventLimit).Return([]openapi.Event{}, nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).To(BeNil())
 			Expect(result.PodsInfo.Pods).To(HaveLen(5))

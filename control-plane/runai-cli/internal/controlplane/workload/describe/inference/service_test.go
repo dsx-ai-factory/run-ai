@@ -28,6 +28,7 @@ var _ = Describe("Inference Workload Tests", func() {
 	const (
 		podLimit       = int32(10)
 		eventLimit     = int32(20)
+		revisionLimit  = int32(10)
 		testWorkloadId = "test-workload-id"
 	)
 	var (
@@ -36,6 +37,7 @@ var _ = Describe("Inference Workload Tests", func() {
 		MockWorkloadV2Getter *cpworkloadmocks.MockWorkloadV2Getter
 		mockPodsClient       *cpworkloadmocks.MockPodsClient
 		mockEventClient      *cpworkloadmocks.MockEventClient
+		mockRevisionsClient  *cpworkloadmocks.MockRevisionsClient
 		service              *describe.Service
 		mockPods             []openapi.Pod
 		mockEvents           []openapi.Event
@@ -48,7 +50,10 @@ var _ = Describe("Inference Workload Tests", func() {
 		MockWorkloadV2Getter = cpworkloadmocks.NewMockWorkloadV2Getter(mockCtrl)
 		mockPodsClient = cpworkloadmocks.NewMockPodsClient(mockCtrl)
 		mockEventClient = cpworkloadmocks.NewMockEventClient(mockCtrl)
-		service = describe.NewService(mockWorkloadClient, MockWorkloadV2Getter, mockPodsClient, mockEventClient)
+		mockRevisionsClient = cpworkloadmocks.NewMockRevisionsClient(mockCtrl)
+		// Existing specs do not care about revisions; revision behaviour has its own specs.
+		mockRevisionsClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+		service = describe.NewService(mockWorkloadClient, MockWorkloadV2Getter, mockPodsClient, mockEventClient, mockRevisionsClient)
 		mockPods = []openapi.Pod{
 			{
 				Name:     "pod-1",
@@ -138,7 +143,7 @@ var _ = Describe("Inference Workload Tests", func() {
 			mockPodsClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), podLimit).Return(mockPods, nil)
 			mockEventClient.EXPECT().ListByLimit(gomock.Any(), gomock.Any(), eventLimit).Return(mockEvents, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).To(BeNil())
 			Expect(result).NotTo(BeNil())
@@ -190,7 +195,7 @@ var _ = Describe("Inference Workload Tests", func() {
 
 			mockWorkloadClient.EXPECT().GetWorkload(ctx, workloadID).Return(nil, errors.New("workload not found"))
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 
 			Expect(err).NotTo(BeNil())
 			Expect(err.Error()).To(ContainSubstring("workload not found"))
@@ -263,7 +268,7 @@ var _ = Describe("Inference Workload Tests", func() {
 
 			mockWorkloadClient.EXPECT().GetInference(gomock.Any(), gomock.Any()).Return(mockInference, nil)
 
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 			Expect(result.Spec).NotTo(BeNil())

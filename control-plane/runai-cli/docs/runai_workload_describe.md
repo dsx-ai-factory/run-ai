@@ -21,6 +21,7 @@ runai workload describe WORKLOAD_NAME [flags]
       --pod-limit int32           Limit the number of pods displayed. Use -1 for no limit. (default 10)
       --pods[=true|false]         Show information about pods associated with the resource. (default true)
   -p, --project string            Specify the project for the command to use. Defaults to the project set in the context, if any. Use 'runai project set <project>' to set the default.
+      --revision-limit int32      Limit the number of revisions displayed, newest first. Applies only to native inference workloads and is ignored for other workload types. Use -1 for no limit. (default 10)
       --sortEvents string         Sort events in ascending or descending order. Valid values: asc, desc. (default "asc")
       --storage[=true|false]      Show storage information (PVCs, ConfigMaps, Secrets, etc.). (default true)
       --type string               The type of workload. Valid values: training, workspace, inference.

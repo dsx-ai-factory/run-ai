@@ -23,8 +23,9 @@ var _ = Describe("NIM Multi-Node Describe Test", Ordered, func() {
 	)
 
 	const (
-		podLimit   int32 = 10
-		eventLimit int32 = 50
+		podLimit      int32 = 10
+		eventLimit    int32 = 50
+		revisionLimit int32 = 10
 	)
 
 	BeforeAll(func() {
@@ -51,7 +52,7 @@ var _ = Describe("NIM Multi-Node Describe Test", Ordered, func() {
 			}
 
 			service := describeMocker.CreateDescribeService()
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 
@@ -73,7 +74,7 @@ var _ = Describe("NIM Multi-Node Describe Test", Ordered, func() {
 			}
 
 			service := describeMocker.CreateDescribeService()
-			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit)
+			result, err := service.GetWorkload(ctx, reqWorkload, podLimit, eventLimit, revisionLimit)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
 

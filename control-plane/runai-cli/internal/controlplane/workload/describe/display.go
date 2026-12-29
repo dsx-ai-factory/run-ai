@@ -76,6 +76,7 @@ func (wd *WorkloadDisplayer) AsTable() error {
 		{wd.options.ShowNetworks, displayer.NewNetworksSection(wd.workload.Networks)},
 		{true, displayer.NewNetworkTopologySection(wd.workload.NetworkTopology)},
 		{wd.options.ShowPods, displayer.NewPodsSection(wd.workload.PodsInfo.Pods, wd.options.IncludeContainers, wd.workload.PodsInfo.RunningPods, replicas, workersPerReplica)},
+		{true, displayer.NewRevisionsSection(wd.workload.Revisions)},
 		{wd.options.ShowEvents, displayer.NewEventsSection(wd.workload.Events)},
 	}
 
