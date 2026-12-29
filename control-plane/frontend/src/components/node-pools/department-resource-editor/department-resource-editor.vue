@@ -81,7 +81,7 @@
       >
         <template v-if="recommendedMinimum != null"
           >Recommended: From {{ recommendedMinimum
-          }}<template v-if="quotaBudget"> to {{ quotaBudget.available }}</template
+          }}<template v-if="recommendedMaximum != null"> to {{ recommendedMaximum }}</template
           >.<br
         /></template>
         Non-preemptible workload usage:
@@ -196,6 +196,12 @@ const proposedWeightPercentage = computed(() => {
 const context = ref<IDepartmentValidationContext>(props.context ?? {});
 const recommendedMinimum = computed(() => recommendedDepartmentQuotaMinimum(context.value));
 const quotaBudget = computed(() => departmentQuotaBudget(props.value, context.value));
+const recommendedMaximum = computed(() => {
+  const available = quotaBudget.value?.available;
+  const minimum = recommendedMinimum.value;
+  if (available == null || minimum == null || props.limit == null) return available;
+  return props.limit >= minimum ? Math.min(available, props.limit) : available;
+});
 const errorMessage = computed(() =>
   validation.value.errors
     .map((message) => {

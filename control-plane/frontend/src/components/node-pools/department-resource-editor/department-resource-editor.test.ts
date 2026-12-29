@@ -350,7 +350,13 @@ describe("department resource editor", () => {
     expect(wrapper.get("p.text-warning").text()).not.toContain("up to");
     wrapper.unmount();
     const incomplete = mount(Editor, {
-      props: { value: 6, kind: EResourceEditorKind.Quota, id: "a", context: { childQuotaSum: 0, capacity: 144 } },
+      props: {
+        value: 6,
+        limit: 8,
+        kind: EResourceEditorKind.Quota,
+        id: "a",
+        context: { childQuotaSum: 0, capacity: 144 },
+      },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
     expect(incomplete.get(".quota-hint").text()).not.toContain(" to ");
@@ -630,6 +636,43 @@ describe("quota over the node pool's total", () => {
 });
 
 describe("quota hint", () => {
+  it.each([
+    { limit: 6, expected: 6 },
+    { limit: 4.5, expected: 4.5 },
+    { limit: 0, expected: 0 },
+    { limit: 10, expected: 7 },
+    { limit: -1, expected: 7 },
+    { limit: undefined, expected: 7 },
+  ])("recommends up to $expected GPUs with 7 available and a limit of $limit", ({ limit, expected }) => {
+    const wrapper = mount(Editor, {
+      props: {
+        id: "a",
+        kind: EResourceEditorKind.Quota,
+        value: 0,
+        limit,
+        context: { childQuotaSum: 0, capacity: 10, finiteQuotaSum: 3, unlimitedQuotaCount: 0 },
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.get(".quota-hint").text()).toContain(`From 0 to ${expected}.`);
+    wrapper.unmount();
+  });
+
+  it("preserves the existing recommendation when the limit falls below the minimum", () => {
+    const wrapper = mount(Editor, {
+      props: {
+        id: "a",
+        kind: EResourceEditorKind.Quota,
+        value: -1,
+        limit: 6,
+        context: { childQuotaSum: 8, capacity: 16, finiteQuotaSum: 0, unlimitedQuotaCount: 1 },
+      },
+      global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
+    });
+    expect(wrapper.get(".quota-hint").text()).toContain("From 8 to 16.");
+    wrapper.unmount();
+  });
+
   for (const tc of [
     { name: "a department", entity: EOrgUnitSchedulingEntity.Department, want: "Node pool’s total: 144 GPUs." },
     { name: "a project", entity: EOrgUnitSchedulingEntity.Project, want: "Department’s quota: 144 GPUs." },
