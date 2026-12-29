@@ -6,7 +6,13 @@
 <template>
   <section :class="['runai-form-wrapper', fullWidth ? 'full-width' : 'medium-width']">
     <!-- @submit.prevent blocks the native submit fired by Enter; @keydown.enter runs the custom callback first -->
-    <q-form ref="formEl" @submit.prevent @keydown.enter="handleOnEnterKey" :greedy="greedy">
+    <q-form
+      ref="formEl"
+      @submit.prevent
+      @keydown.enter="handleOnEnterKey"
+      :greedy="greedy"
+      @validation-error="onValidationError"
+    >
       <slot />
     </q-form>
 
@@ -80,6 +86,7 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    scrollToError: Boolean,
   },
   data() {
     return {
@@ -145,6 +152,11 @@ export default defineComponent({
     },
     validate(): Promise<boolean> {
       return this.formEl && this.formEl.validate();
+    },
+    async onValidationError(): Promise<void> {
+      if (!this.scrollToError) return;
+      await this.$nextTick();
+      this.$el.querySelector(".q-field--error")?.scrollIntoView({ block: "nearest" });
     },
     handleOnEnterKey(): void {
       if (this.enterCallback) {

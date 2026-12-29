@@ -19,6 +19,10 @@
   padding-bottom: 0;
 }
 
+.scheduling-rules-step :deep(.q-field--error) {
+  scroll-margin-top: $header-height;
+}
+
 .scheduling-rules-step :deep(.btn-icon-sm),
 .access-rules-step :deep(.btn-icon-sm) {
   min-height: var(--button-size-default);

@@ -8,6 +8,7 @@
     ref="formWrapperRef"
     :form-state="{}"
     :init-dirty="hasUnsavedEdits"
+    :scroll-to-error="currentStep?.name === EStepNames.SchedulingRules"
     full-width
     class="department-edit-form-v3"
     @leave-page="leaveApproved = true"

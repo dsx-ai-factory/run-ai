@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
-import { Quasar } from "quasar";
+import { QInput, Quasar } from "quasar";
+import { h } from "vue";
 import { createTestingPinia } from "@pinia/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RunaiFormWrapper from "./runai-form-wrapper.vue";
@@ -23,6 +24,27 @@ function render(preventLeave = false) {
 afterEach(() => {
   eventEmitter.emit(NAVIGATION_EVENTS.LEAVE_PAGE_STATUS, { allowToLeave: false });
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+});
+
+it("reveals only the first invalid field when scrolling is enabled", async () => {
+  const field = () => h(QInput, { modelValue: "", rules: [() => "Required"] });
+  const wrapper = mount(RunaiFormWrapper, {
+    props: { formState: {}, greedy: true },
+    global: { plugins: [Quasar] },
+    slots: { default: () => [field(), field()] },
+  });
+  wrappers.push(wrapper);
+  const [first, second] = wrapper.findAll(".q-field").map((input) => input.element);
+  first.scrollIntoView = vi.fn();
+  second.scrollIntoView = vi.fn();
+
+  expect(await wrapper.vm.validate()).toBe(false);
+  expect(first.scrollIntoView).not.toHaveBeenCalled();
+
+  await wrapper.setProps({ scrollToError: true });
+  expect(await wrapper.vm.validate()).toBe(false);
+  expect(first.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(second.scrollIntoView).not.toHaveBeenCalled();
 });
 
 describe("form navigation while persistence is pending", () => {
