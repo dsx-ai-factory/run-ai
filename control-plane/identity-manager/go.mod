@@ -7,7 +7,7 @@ require (
 	github.com/avast/retry-go/v4 v4.7.0
 	github.com/crewjam/saml v0.5.1
 	github.com/dsx-ai-factory/run-ai/control-plane/audit-service/pkg/client v1.0.21
-	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.1.1
+	github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client v1.4.0
 	github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/pkg/client v1.3.1
 	github.com/dsx-ai-factory/run-ai/control-plane/notifications-service/pkg/client v1.0.11
 	github.com/dsx-ai-factory/run-ai/control-plane/tenants-manager/pkg/client v1.0.18
