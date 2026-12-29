@@ -79,8 +79,8 @@ func GetExceedingResources(request, capacity v1.ResourceList) v1.ResourceList {
 func PodRunaiRequestsAndLimits(containers, initContainers []v1.Container, annotations map[string]string) (
 	requests, limits v1.ResourceList) {
 	requests, limits = PodRequestsAndLimits(containers, initContainers)
-	AddRunaiAnnotationsRequestedResources(annotations, requests, limits)
-	addGpuLimitsFromContainers(containers, limits, !hasPerContainerGPUMemoryLimit(annotations))
+	memoryDevices := addRunaiAnnotationsRequestedResources(annotations, requests, limits)
+	addGpuLimitsFromContainers(containers, limits, !hasPerContainerGPUMemoryLimit(annotations), memoryDevices)
 	return
 }
 
@@ -90,6 +90,12 @@ func PodRunaiRequestsAndLimits(containers, initContainers []v1.Container, annota
 // mainly used by external-workload-integrator and cluster-sync for new workload api.
 func AddRunaiAnnotationsRequestedResources(podAnnotations map[string]string,
 	requests, limits v1.ResourceList) {
+	addRunaiAnnotationsRequestedResources(podAnnotations, requests, limits)
+}
+
+// Return the memory request multiplier so legacy env limits use the same device count.
+func addRunaiAnnotationsRequestedResources(podAnnotations map[string]string, requests, limits v1.ResourceList) int64 {
+	memoryDevices := int64(1)
 	memory, err := ReadGPUMemoryAnnotations(podAnnotations)
 	if err != nil {
 		zap.S().Warnf("Failed to parse GPU memory annotations: %s", err)
@@ -97,6 +103,7 @@ func AddRunaiAnnotationsRequestedResources(podAnnotations map[string]string,
 		if memory.HasRequest {
 			// Scale only for reporting. The status updater applies the device count separately.
 			if devices := gpuFractionDeviceCount(podAnnotations); devices > 1 {
+				memoryDevices = devices
 				memory.Request.Mul(devices)
 				memory.Limit.Mul(devices)
 			}
@@ -121,6 +128,7 @@ func AddRunaiAnnotationsRequestedResources(podAnnotations map[string]string,
 			limits[v1.ResourceName(key)] = quantity
 		}
 	}
+	return memoryDevices
 }
 
 func gpuFractionDeviceCount(annotations map[string]string) int64 {
@@ -164,10 +172,10 @@ func SumResourceRequirements(left, right v1.ResourceRequirements) v1.ResourceReq
 }
 
 func AddGpuLimitsFromContainers(containers []v1.Container, limits v1.ResourceList) {
-	addGpuLimitsFromContainers(containers, limits, true)
+	addGpuLimitsFromContainers(containers, limits, true, 1)
 }
 
-func addGpuLimitsFromContainers(containers []v1.Container, limits v1.ResourceList, allowMemoryLimit bool) {
+func addGpuLimitsFromContainers(containers []v1.Container, limits v1.ResourceList, allowMemoryLimit bool, memoryDevices int64) {
 	if len(containers) == 0 {
 		return
 	}
@@ -196,6 +204,9 @@ func addGpuLimitsFromContainers(containers []v1.Container, limits v1.ResourceLis
 		limits[constants.NvidiaGpuResourceName] = *gpuLimit
 	} else if allowMemoryLimit {
 		// else - it means it's gpu-memory limit.
+		if memoryDevices > 1 {
+			gpuLimit.Mul(memoryDevices)
+		}
 		limits[constants.GpuMemoryResourceName] = *gpuLimit
 	}
 }

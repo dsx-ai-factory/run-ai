@@ -37,6 +37,8 @@ func TestPodGpuMemoryRequestsAndLimits(t *testing.T) {
 		{"per-container limit takes precedence", map[string]string{requestKey: "500M", limitKey: "525M", constants.AnnotationGpuMemory: "500"}, "1G", "500M", "525M"},
 		{"legacy request", map[string]string{constants.AnnotationGpuMemory: "500"}, "", "500M", "500M"},
 		{"legacy env limit", map[string]string{constants.AnnotationGpuMemory: "500"}, "600M", "500M", "600M"},
+		{"legacy env limit across two devices", map[string]string{constants.AnnotationGpuMemory: "500", constants.AnnotationGpuFractionDevices: "2"}, "600M", "1G", "1.2G"},
+		{"two-device annotation overrides env limit", map[string]string{requestKey: "500M", limitKey: "700M", constants.AnnotationGpuFractionDevices: "2"}, "600M", "1G", "1.4G"},
 		{"legacy request with larger per-container limit", map[string]string{constants.AnnotationGpuMemory: "500", limitKey: "600M"}, "", "500M", "600M"},
 		{"legacy request with equal per-container limit", map[string]string{constants.AnnotationGpuMemory: "500", limitKey: "500M"}, "", "500M", "500M"},
 		{"legacy request with binary per-container limit", map[string]string{constants.AnnotationGpuMemory: "524", limitKey: "600Mi"}, "", "524M", "600Mi"},
