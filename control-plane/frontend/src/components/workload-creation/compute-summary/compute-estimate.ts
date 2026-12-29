@@ -11,6 +11,7 @@ import type { IComputeSummaryGroup, IComputeSummaryInput } from "./compute-summa
 export interface ISubmissionQuotaPool {
   name: string;
   mode: ESchedulingMode;
+  outsideProject?: boolean;
   gpuTypes?: NodepoolGpuTypeDetails[];
   guaranteed?: number;
   allocated?: number;
@@ -118,7 +119,8 @@ function projectQuota(pools: ISubmissionQuotaPool[]): IQuotaEstimate | undefined
   };
 }
 
-export function estimateCompute(input: IComputeSummaryInput, pools: ISubmissionQuotaPool[]) {
+export function estimateCompute(input: IComputeSummaryInput, selectedPools: ISubmissionQuotaPool[]) {
+  const pools = selectedPools.filter((pool) => !pool.outsideProject);
   const groups = input.groups.map((group) => estimateGroup(group, pools));
   const gpuGroups = groups.filter((group) => group.devices > 0);
   // A pool may serve multiple roles. Count its quota only once.

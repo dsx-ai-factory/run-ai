@@ -38,7 +38,7 @@
         <runai-tooltip
           v-if="breakdown"
           aid="project-quota-help"
-          class="runai-icon-btn--small"
+          class="quota-help runai-icon-btn--small"
           popup-class="project-quota-tooltip"
           interactive
           tooltip-text="Guaranteed project quota in the selected node pools only"
@@ -279,6 +279,16 @@ h3 {
 .quota-title {
   gap: var(--space-xs);
   letter-spacing: 0.06em;
+}
+.quota-help {
+  min-width: var(--button-size-small);
+  min-height: var(--button-size-small);
+
+  // The 16px Phosphor glyph draws a 13.5px circle inside the design's 20px icon box.
+  :deep(.q-icon) {
+    width: var(--icon-size-default);
+    height: var(--icon-size-default);
+  }
 }
 .quota-warning {
   margin-top: var(--space-l);
