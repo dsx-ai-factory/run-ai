@@ -54,7 +54,7 @@ const (
 		{"path":"training(2).worker","type":"task","name":"worker","parentPath":"training(2)","status":"Running"}
 	]}`
 	describeExpectedProgress = `{
-		"name":"train-v1","id":"workflow-id","status":"Running","project":"context-project",
+		"name":"train-v1","id":"workflow-id","phase":"Running","project":"context-project",
 		"createdAt":"2026-12-28T11:59:00Z","submittedBy":"researcher@example.com","priorityClass":"normal",
 		"groups":[
 			{"name":"prepare","dependsOn":[],"status":"Completed","durationSeconds":240,
