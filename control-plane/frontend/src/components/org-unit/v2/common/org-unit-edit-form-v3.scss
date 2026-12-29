@@ -19,6 +19,12 @@
   padding-bottom: 0;
 }
 
+.scheduling-rules-step :deep(.btn-icon-sm),
+.access-rules-step :deep(.btn-icon-sm) {
+  min-height: var(--button-size-default);
+  padding: 0 10px;
+}
+
 .node-pool-step {
   background: var(--bg-primary-default);
   box-shadow: var(--shadow-s);

@@ -216,7 +216,6 @@
   .runai-base-dialog-footer
   .footer
   :is([aid="create-department"], [aid="create-project"]) {
-  min-width: 164px;
   box-shadow: var(--shadow-s);
 
   &::before {

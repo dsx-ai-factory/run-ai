@@ -1174,7 +1174,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .scheduling-actions :deep([aid="new-project"]) {
   height: 38px;
   min-height: 38px;
-  width: 174px;
   padding: 0 10px;
   font-weight: 500;
   line-height: 20px;
