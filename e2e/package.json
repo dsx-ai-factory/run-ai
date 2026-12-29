@@ -104,6 +104,9 @@
         "@types/node": "$@types/node",
         "follow-redirects": "^1.16.0",
         "semver": "^7.8.6",
+        "ts-node": {
+            "diff": "10.0.1"
+        },
         "ajv": {
             "uri-js": "npm:fast-uri@4.2.4"
         }
