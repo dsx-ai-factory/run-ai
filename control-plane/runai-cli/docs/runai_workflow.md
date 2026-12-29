@@ -21,5 +21,6 @@ workflow management
 ### SEE ALSO
 
 * [runai](runai.md)	 - Run:ai Command-line Interface
+* [runai workflow list](runai_workflow_list.md)	 - List workflows
 * [runai workflow submit](runai_workflow_submit.md)	 - Submit a workflow from a YAML file
 

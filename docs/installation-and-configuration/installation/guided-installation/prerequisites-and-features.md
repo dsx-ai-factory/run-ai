@@ -13,6 +13,14 @@ The installer does not support installing prerequisites or features in air-gappe
 
 </Note>
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every installation |
@@ -49,6 +57,14 @@ Each prerequisite is configured under `prerequisites` in the configuration file,
 
 * `install` (default) - Installs and configures the component for you.
 * `skip` - Does not install or check for the component. Use this when the component is already installed on your cluster, or when the prerequisite does not apply to your environment (for example, the Network Operator on a cluster without RDMA or Multi-Node NVLink nodes).
+
+<Note>
+
+**Note**
+
+For `gpuOperator`, the installer detects an existing GPU Operator only when it is deployed as `gpu-operator` in the `gpu-operator` namespace (`nvidia-gpu-operator` on OpenShift). A GPU Operator installed in a custom namespace is not detected, so `mode: install` installs a second one. In that case, set `mode: skip` and also set `clusterConfig.global.nvidiaDcgmExporter.namespace` to the namespace of your GPU Operator.
+
+</Note>
 
 <Note>
 

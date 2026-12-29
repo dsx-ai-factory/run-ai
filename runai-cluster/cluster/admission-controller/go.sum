@@ -45,8 +45,8 @@ github.com/go-openapi/go-yaml v0.0.8 h1:2kvJ2gIobnV3R1/shuwsVoLAAg7DRM63BXImvovK
 github.com/go-openapi/go-yaml v0.0.8/go.mod h1:pMsk2S5aHNgshYGvdTf81EYxO8xarehl354saIqGtRc=
 github.com/go-openapi/jsonpointer v1.0.5 h1:RTdqHggEKtuNqaO7PvlL85AMIz4wb1XpCsB0SX60KKc=
 github.com/go-openapi/jsonpointer v1.0.5/go.mod h1:SivQgDm+pN3uDCvVXQQil0IfApWrRXBZRBQJZaexDTc=
-github.com/go-openapi/jsonreference v1.0.4 h1:JQX4DkuQE12tqha53+oNxQczmHtVWHhd73MnCP4HhF8=
-github.com/go-openapi/jsonreference v1.0.4/go.mod h1:ajEi5opRM/RuQ2SnbUeyAdO5GUdpGRudLxinKVrUWG8=
+github.com/go-openapi/jsonreference v1.0.5 h1:r190BnYvBkHLoBXLZYe/co6QWw3N/epRhX5k61kW7ik=
+github.com/go-openapi/jsonreference v1.0.5/go.mod h1:GCGu7KK7a0fchdTZxCQh+6AwUNwKzV2AHNsPhRCM7Cg=
 github.com/go-openapi/swag v0.31.0 h1:YeGLdw5yzsM0BOShPJRBRV1si+6HHT0km3nJvgY0XcM=
 github.com/go-openapi/swag v0.31.0/go.mod h1:QmtMHAyLSenD1KNQLk4ZZ+N7Fz+iORjWoEyTehd2xdo=
 github.com/go-openapi/swag/cmdutils v0.31.0 h1:oZTUw0huyUUimLTYDQzm7yzld5uLS9PT6McDi1NpFfM=
@@ -282,8 +282,8 @@ k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad h1:oXImqH8mQNk7PmvzKhmN3d
 k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad/go.mod h1:0/mqHCVhlumdJ3BhCfnjSZQE037nAhNodh1/hK0T8/I=
 k8s.io/kubernetes v1.37.4 h1:DZ/CeUPOd/YDtw2yC4WZqo/3KGpO/ZFz0kE+TjyeTos=
 k8s.io/kubernetes v1.37.4/go.mod h1:SX8iKHTPaVvFUkzVLmchcm+Cqyq+Rt17EaWE4cXgCRw=
-k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd h1:3n5CYAudpjP/MsTxogR/suV8TSbrtPgDvh/hdaVfo+Q=
-k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd/go.mod h1:DdQ0BJxlQtuMlKDqdg7X5IMMQCXIk2b3d1/4M9OhUYo=
+k8s.io/utils v0.0.0-20261228143213-df350c747765 h1:RrwMbZzwLDZctLkDiatQs35Q96aTZ1jjtxIKWYwLVnU=
+k8s.io/utils v0.0.0-20261228143213-df350c747765/go.mod h1:DdQ0BJxlQtuMlKDqdg7X5IMMQCXIk2b3d1/4M9OhUYo=
 sigs.k8s.io/controller-runtime v0.24.1 h1:miPEwrmirImAvgME1L9qebGHrOnGJoVmVdtOU9fRfo4=
 sigs.k8s.io/controller-runtime v0.24.1/go.mod h1:vFkfY5fGt5xAC/sKb8IBFKgWPNKG9OUG29dR8Y2wImw=
 sigs.k8s.io/json v0.0.0-20260909141634-11ed52e25bc5 h1:k9jo7ED/fsfOcz3L1P20P5tjTNtsdQNwMOG2aKzHrl8=

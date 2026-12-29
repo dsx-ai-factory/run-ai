@@ -68,6 +68,8 @@ func (r *DRAParser) GetNodeGpuInventory(ctx context.Context, nodeName string) ([
 // GetPodGpuInventories returns the NVIDIA GPU inventory for a pod through its DRA claims.
 // For scheduled pods it prefers allocated claims (which include GPU memory from ResourceSlices),
 // falling back to requested claims when no allocated inventory is found.
+// A pod without spec.resourceClaims can still hold the claim Kubernetes created for its extended resource
+// request (nvidia.com/gpu on a DRA node); that claim is only named in status.extendedResourceClaimStatus.
 func (r *DRAParser) GetPodGpuInventories(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
 	if len(pod.Spec.NodeName) > 0 {
 		if allocated, err := r.GetAllocatedGpuResourceClaims(ctx, pod); err != nil {
@@ -88,7 +90,7 @@ func (r *DRAParser) GetPodGpuInventories(ctx context.Context, pod *corev1.Pod) (
 // GetAllocatedGpuResourceClaims returns the NVIDIA GPU inventory allocated to the pod through its DRA
 // ResourceClaims, one entry per GPU model in product name order.
 func (r *DRAParser) GetAllocatedGpuResourceClaims(ctx context.Context, pod *corev1.Pod) ([]GpuInventory, error) {
-	if len(pod.Spec.ResourceClaims) == 0 {
+	if len(pod.Spec.ResourceClaims) == 0 && pod.Status.ExtendedResourceClaimStatus == nil {
 		return nil, nil
 	}
 
@@ -383,7 +385,11 @@ func (r *DRAParser) getAllocatedDevices(ctx context.Context, pod *corev1.Pod) (m
 	allocatedDevices := map[deviceKey]struct{}{}
 	seenClaims := map[string]bool{}
 
-	for _, claimRef := range pod.Spec.ResourceClaims {
+	claimRefs := pod.Spec.ResourceClaims
+	if extended := pod.Status.ExtendedResourceClaimStatus; len(claimRefs) == 0 && extended != nil {
+		claimRefs = []corev1.PodResourceClaim{{Name: extended.ResourceClaimName, ResourceClaimName: &extended.ResourceClaimName}}
+	}
+	for _, claimRef := range claimRefs {
 		claimName, mustCheckOwner, err := resourceclaim.Name(pod, &claimRef)
 		if errors.Is(err, resourceclaim.ErrClaimNotFound) {
 			return nil, nil

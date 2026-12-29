@@ -33,6 +33,11 @@ type IAuthorizationClient interface {
 	IAuthorizationExternalClient
 	authorization_api.InternalAPI
 	AuthorizeMiddleware(next http.Handler, resourceType string, requestAction string, hasResourceId bool, resourceIdParam string) http.HandlerFunc
+	// WithPermittedScopes evaluates action on a resource for the caller in ctx and returns a ctx
+	// carrying the permitted scopes, as AuthorizeMiddleware does for an x-authorize route. Pass an
+	// empty resourceId to evaluate the resource type as a whole. It returns
+	// structs.ErrPermissionDenied when the caller lacks the permission.
+	WithPermittedScopes(ctx context.Context, resourceType authorization_api.ResourceType, resourceId string, action authorization_api.Action) (context.Context, error)
 	SetServiceAccountPermissions(ctx context.Context, tenantId, clientId string, scope authorization_api.InternalCreateAccessRuleRequestScope, role authorization_api.AllowedInternalCreateRoles) error
 	GetGroupsForTenant(ctx context.Context, tenantId string) ([]string, error)
 	CalculatePermittedScopes(ctx context.Context, request authorization_api.GetPermittedScopesRequest) (*authorization_api.PermittedScopesActions, error)
