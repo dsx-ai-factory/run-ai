@@ -29,6 +29,25 @@
   background: var(--bg-primary-default);
   box-shadow: var(--shadow-s);
 
+  :deep(.node-pools-priority-list-content),
+  :deep(.runai-expansion-item),
+  :deep(.q-expansion-item__container),
+  :deep(.q-expansion-item__content),
+  :deep(.runai-expansion-content),
+  :deep(.runai-expansion-body),
+  :deep(.cpu-allocation-step) {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+  }
+
+  :deep(.gpu-allocation-step),
+  :deep(.projects-step),
+  :deep(.department-section),
+  :deep(.cpu-allocation-content) {
+    flex-grow: 1;
+  }
+
   :deep(.allocation-actions),
   :deep(.cpu-allocation-actions) {
     gap: var(--space-m);
