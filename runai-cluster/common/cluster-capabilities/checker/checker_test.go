@@ -262,6 +262,29 @@ var _ = Describe("Cluster capabilities checker", func() {
 			Expect(configuration.KnativeScaleToZeroAvailable).To(BeFalse())
 		})
 	})
+
+	DescribeTable("argo workflows availability",
+		func(clusterId string, optionalDependencies map[string]openapi.ClusterDependencyStatus, expectedAvailable bool) {
+			dependencies := openapi.NewClusterDependenciesStatusWithDefaults()
+			dependencies.SetOptional(optionalDependencies)
+			status := openapi.NewClusterDisplayedStatus()
+			status.SetDependencies(*dependencies)
+			displayedCluster := openapi.DisplayedCluster{Uuid: clusterId}
+			displayedCluster.Version.Set(convutils.Ref("3.1.0"))
+			displayedCluster.SetStatus(*status)
+			cluster.SetMock(cluster.NewSimpleMockClient().WithCluster(clusterId, displayedCluster))
+
+			configuration, err := NewClusterCapabilitiesChecker(clusterId).ClusterConfiguration(context.Background())
+			Expect(err).To(BeNil())
+			Expect(configuration.ArgoWorkflowsAvailable).To(Equal(expectedAvailable))
+		},
+		Entry("installed", "argo-installed",
+			map[string]openapi.ClusterDependencyStatus{ArgoWorkflowsDependency: {Available: true}}, true),
+		Entry("not installed", "argo-not-installed",
+			map[string]openapi.ClusterDependencyStatus{ArgoWorkflowsDependency: {Available: false}}, false),
+		Entry("not reported, by a cluster from before it was reported", "argo-not-reported",
+			map[string]openapi.ClusterDependencyStatus{}, true),
+	)
 })
 
 func buildDisplayedCluster(randoms *testutils.RandomValues, version string, protection *bool) openapi.DisplayedCluster {

@@ -453,6 +453,34 @@ var _ = Describe("getGatewayAPIStatus", func() {
 	})
 })
 
+var _ = Describe("getCRDStatus", func() {
+	DescribeTable("reports Argo Workflows by its Workflow CRD",
+		func(resources []*metav1.APIResourceList, discoveryErr error, expectedAvailable bool, expectedReason string) {
+			discoveryClient := &fakediscovery.FakeDiscovery{Fake: &fakeclientset.NewSimpleClientset().Fake}
+			discoveryClient.Resources = resources
+			if discoveryErr != nil {
+				discoveryClient.PrependReactor("*", "*", func(k8stesting.Action) (bool, runtime.Object, error) {
+					return true, nil, discoveryErr
+				})
+			}
+
+			status := getCRDStatus(discoveryClient, "Workflow", "argoproj.io/v1alpha1")
+			Expect(*status.Available).To(Equal(expectedAvailable))
+			Expect(status.Reason).To(ContainSubstring(expectedReason))
+		},
+		Entry("installed",
+			[]*metav1.APIResourceList{{GroupVersion: "argoproj.io/v1alpha1", APIResources: []metav1.APIResource{{Kind: "Workflow"}}}},
+			nil, true, "",
+		),
+		Entry("not installed", nil, nil, false, ""),
+		Entry("the group without the Workflow kind",
+			[]*metav1.APIResourceList{{GroupVersion: "argoproj.io/v1alpha1", APIResources: []metav1.APIResource{{Kind: "CronWorkflow"}}}},
+			nil, false, "",
+		),
+		Entry("discovery fails", nil, fmt.Errorf("discovery unavailable"), false, "CRD check failed"),
+	)
+})
+
 var gpuFractioningConfigGVK = schema.GroupVersionKind{
 	Group:   "gpu-fractioning.kai.scheduler",
 	Version: "v1alpha1",

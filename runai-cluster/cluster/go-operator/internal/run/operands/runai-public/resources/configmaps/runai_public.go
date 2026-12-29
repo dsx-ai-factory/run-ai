@@ -428,8 +428,10 @@ func getOptionalComponentsStatus(ctx context.Context, kbClient kc.HybridClient, 
 		components[runv1.RunaiPublicGatewayAPI] = *gwStatus
 	}
 
-	components[runv1.RunaiPublicAdvice] = getAdviceCRDStatus(discoveryClient)
+	components[runv1.RunaiPublicAdvice] = getCRDStatus(discoveryClient, "Advice", "heimdall.nvidia.com/v1alpha1")
 	components[runv1.RunaiPublicSnapshot] = snapshotStatus
+	// Only the CRD is checked, since Argo's controller can run in any namespace.
+	components[runv1.RunaiPublicArgoWorkflows] = getCRDStatus(discoveryClient, "Workflow", "argoproj.io/v1alpha1")
 
 	return components
 }
@@ -534,8 +536,9 @@ func snapshotsAgentNodeSelector(ctx context.Context, reader client.Reader, runai
 	return strings.Join(pairs, ",")
 }
 
-func getAdviceCRDStatus(discoveryClient discovery.DiscoveryInterface) runv1.PublicStatus {
-	installed, err := isCrdInstalled(discoveryClient, "Advice", "heimdall.nvidia.com/v1alpha1")
+// getCRDStatus reports an optional component that is available when its CRD is installed.
+func getCRDStatus(discoveryClient discovery.DiscoveryInterface, kind, groupVersion string) runv1.PublicStatus {
+	installed, err := isCrdInstalled(discoveryClient, kind, groupVersion)
 	if err != nil {
 		return runv1.PublicStatus{
 			Available: runv1.AvailableStatus(false),

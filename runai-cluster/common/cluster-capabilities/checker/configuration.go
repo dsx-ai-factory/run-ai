@@ -21,5 +21,6 @@ type ClusterConfiguration struct {
 	DistributedFrameworksStatus map[workloadsService.DistributedFramework]DistributedFrameworkStatus // the distributed frameworks status map
 	SubdomainRouting            bool                                                                 // whether if the cluster is configurated for subdomain routing (A.K.A Host Base Routing)
 	LWSAvailable                bool                                                                 // the value of the LeaderWorkerSet (LWS) availability status
+	ArgoWorkflowsAvailable      bool                                                                 // whether Argo Workflows is installed, for native workflows
 	ClusterDomain               string                                                               // the cluster ingress domain, used to compose auto-generated workload URLs
 }

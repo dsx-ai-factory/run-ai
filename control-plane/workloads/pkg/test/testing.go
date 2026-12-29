@@ -57,6 +57,8 @@ const (
 	XGBoostDependency    = "xgboost"
 	LWSDependency        = "lws"
 
+	ArgoWorkflowsDependency = "argo-workflows"
+
 	DistributedSuspendComponent = "suspend"
 )
 
@@ -247,6 +249,27 @@ func BuildDisplayedClusterWithLWS(clusterId string, version string, lwsAvailable
 	dependenciesStatus.SetOptional(map[string]openapi.ClusterDependencyStatus{
 		LWSDependency: {
 			Available: lwsAvailable,
+		},
+	})
+	displayedStatus.SetDependencies(*dependenciesStatus)
+
+	result.SetStatus(*displayedStatus)
+
+	return result
+}
+
+func BuildDisplayedClusterWithArgoWorkflows(clusterId string, version string, argoWorkflowsAvailable bool) openapi.DisplayedCluster {
+	result := openapi.DisplayedCluster{
+		Uuid: clusterId,
+	}
+	result.Version.Set(&version)
+
+	displayedStatus := openapi.NewClusterDisplayedStatus()
+
+	dependenciesStatus := openapi.NewClusterDependenciesStatusWithDefaults()
+	dependenciesStatus.SetOptional(map[string]openapi.ClusterDependencyStatus{
+		ArgoWorkflowsDependency: {
+			Available: argoWorkflowsAvailable,
 		},
 	})
 	displayedStatus.SetDependencies(*dependenciesStatus)

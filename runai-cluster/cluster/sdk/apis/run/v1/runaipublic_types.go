@@ -106,6 +106,7 @@ const (
 	RunaiPublicGatewayAPI       = "gateway-api"
 	RunaiPublicAdvice           = "advice"
 	RunaiPublicSnapshot         = "snapshot"
+	RunaiPublicArgoWorkflows    = "argo-workflows"
 	DistributedFrameworkSuspend = "suspend"
 
 	SnapshotComponentCRD      = "snapshotjob-crd"
