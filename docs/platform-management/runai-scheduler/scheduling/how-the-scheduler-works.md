@@ -78,9 +78,9 @@ This mode of operation means that a lower priority workload submitted in one pro
 
 **Note**
 
-Only preemptible workloads and the preemptible pods of semi-preemptible workloads can consume over-quota resources, as these workloads are subject to resource reclamation through preemption across projects and departments. The amount of over-quota resources that a project or department can receive depends on its over quota weight, or on its quota when the Over quota weight setting is disabled.
+Only preemptible workloads and the preemptible pods of semi-preemptible workloads can consume over-quota resources, as these workloads are subject to resource reclamation through preemption across projects and departments. The amount of over-quota resources that a project or department can receive depends on its over quota weight.
 
-When the Over quota weight setting is disabled, the weight of each project or department is derived directly from its assigned quota. In both cases, over-quota resources are distributed proportionally across scheduling queues based on their relative queue [weight](concepts-and-principles.md#over-quota-weight).
+In a node pool with **Automatic** weights, the weight of each project or department is derived directly from its assigned quota. In a node pool with **Custom** weights, you set the weight of each project and department. In both cases, over-quota resources are distributed proportionally across scheduling queues based on their relative queue [weight](concepts-and-principles.md#over-quota-weight).
 
 _A scheduling queue is defined per project/node pool or department/node pool._
 

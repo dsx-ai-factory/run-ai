@@ -18,14 +18,14 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/zapr v1.3.0 // indirect
-	github.com/go-openapi/analysis v1.1.0 // indirect
+	github.com/go-openapi/analysis v1.1.1 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/errors v0.22.9 // indirect
-	github.com/go-openapi/go-yaml v0.0.8 // indirect
+	github.com/go-openapi/errors v0.23.0 // indirect
+	github.com/go-openapi/go-yaml v0.1.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.5 // indirect
-	github.com/go-openapi/jsonreference v1.0.4 // indirect
+	github.com/go-openapi/jsonreference v1.0.5 // indirect
 	github.com/go-openapi/runtime/server-middleware v0.36.0 // indirect
-	github.com/go-openapi/spec v1.0.4 // indirect
+	github.com/go-openapi/spec v1.0.5 // indirect
 	github.com/go-openapi/strfmt v0.29.0 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
 	github.com/go-openapi/swag/cmdutils v0.31.0 // indirect
@@ -39,7 +39,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
-	github.com/go-openapi/validate v1.2.0 // indirect
+	github.com/go-openapi/validate v1.2.1 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
@@ -90,7 +90,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
-	gorm.io/driver/mysql v1.6.0 // indirect
+	gorm.io/driver/mysql v1.6.1 // indirect
 	k8s.io/apiextensions-apiserver v0.37.1 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad // indirect
@@ -109,7 +109,7 @@ require (
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
 	github.com/emersion/go-smtp v0.25.1
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/go-openapi/loads v0.27.0
+	github.com/go-openapi/loads v0.27.1
 	github.com/go-openapi/runtime v0.36.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/google/uuid v1.6.0
@@ -134,7 +134,7 @@ require (
 	k8s.io/api v0.37.1
 	k8s.io/apimachinery v0.37.1
 	k8s.io/client-go v0.37.1
-	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
+	k8s.io/utils v0.0.0-20261228143213-df350c747765
 	sigs.k8s.io/controller-runtime v0.25.3
 )
 

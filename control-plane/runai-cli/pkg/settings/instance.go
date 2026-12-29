@@ -115,6 +115,15 @@ func (oi *Instance) GetWorkloadColumns() []string {
 	return settingsViper.GetStringSlice(ListsWorkloadColumns)
 }
 
+func (oi *Instance) SetWorkflowColumns(columns []string) error {
+	settingsViper.Set(ListsWorkflowColumns, columns)
+	return WriteSettings()
+}
+
+func (oi *Instance) GetWorkflowColumns() []string {
+	return settingsViper.GetStringSlice(ListsWorkflowColumns)
+}
+
 func (oi *Instance) SetProjectColumns(columns []string) error {
 	settingsViper.Set(ListsProjectColumns, columns)
 	return WriteSettings()

@@ -103,12 +103,6 @@ export class UsersUtils {
         return passwordResponse;
     }
 
-    async resetUserPassword(accessToken: string, userId: string): Promise<any> {
-        identityManagerApi.usersApi.accessToken = accessToken;
-        const passwordResponse = await identityManagerApi.usersApi.resetUserPassword(userId);
-        return passwordResponse.response;
-    }
-
     async createUserInSpecificTenant(
         accessToken: string,
         tenantUrl: string,

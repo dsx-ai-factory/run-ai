@@ -56,20 +56,27 @@ func NewSingleArtifactPageOption() *PageOptions {
 	}
 }
 
+// SetPageFlags registers pagination flags for commands that still accept
+// the deprecated --limit and --offset flags.
 func SetPageFlags(cmd *cobra.Command, options *PageOptions) {
 	cmd.Flags().Int32Var(&options.MaxItems, limitAttribute, 0, consts.AttributeLimitUsage)
 	cmd.Flags().Int32Var(&options.Offset, offsetAttribute, 0, consts.AttributeOffsetUsage)
 	_ = cmd.Flags().MarkDeprecated(limitAttribute, limitDeprecationMsg)
 	_ = cmd.Flags().MarkDeprecated(offsetAttribute, offsetDeprecationMsg)
 
-	cmd.Flags().Var(cli.NewNextTokenFlag(&options.NextToken), nextTokenAttribute, nextTokenUsage)
-	cmd.Flags().Int32Var(&options.MaxItems, maxItemsAttribute, 0, maxItemsUsage)
-	cmd.Flags().Int32Var(&options.PageSize, pageSizeAttribute, 100, pageSizeUsage)
-	cmd.Flags().BoolVar(&options.NoPagination, noPaginationAttribute, false, noPaginationUsage)
+	SetPaginationFlags(cmd, options)
 
 	cmd.MarkFlagsMutuallyExclusive(offsetAttribute, nextTokenAttribute)
 	cmd.MarkFlagsMutuallyExclusive(offsetAttribute, maxItemsAttribute)
 	cmd.MarkFlagsMutuallyExclusive(limitAttribute, maxItemsAttribute)
 	cmd.MarkFlagsMutuallyExclusive(limitAttribute, nextTokenAttribute)
+}
+
+// SetPaginationFlags registers the current pagination flags.
+func SetPaginationFlags(cmd *cobra.Command, options *PageOptions) {
+	cmd.Flags().Var(cli.NewNextTokenFlag(&options.NextToken), nextTokenAttribute, nextTokenUsage)
+	cmd.Flags().Int32Var(&options.MaxItems, maxItemsAttribute, 0, maxItemsUsage)
+	cmd.Flags().Int32Var(&options.PageSize, pageSizeAttribute, 100, pageSizeUsage)
+	cmd.Flags().BoolVar(&options.NoPagination, noPaginationAttribute, false, noPaginationUsage)
 	cmd.MarkFlagsMutuallyExclusive(pageSizeAttribute, maxItemsAttribute)
 }
