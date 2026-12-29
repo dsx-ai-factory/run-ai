@@ -389,13 +389,6 @@ defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
   margin-top: 7px;
 }
 
-.cpu-allocation-actions {
-  gap: var(--space-m);
-  height: 48px;
-  padding: 0 var(--space-m);
-  border-top: 1px solid var(--border-subtle);
-}
-
 .cpu-allocation-message {
   margin: 0;
   padding: 0 var(--space-m) var(--space-m);
