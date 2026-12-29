@@ -73,6 +73,7 @@
     />
   </div>
   <q-field
+    ref="validationField"
     class="hidden-field"
     aid="runai-duration-input-error-message"
     :rules="combinedRules"
@@ -82,8 +83,8 @@
 </template>
 
 <script lang="ts">
-import { type PropType, defineComponent } from "vue";
-import type { ValidationRule } from "quasar";
+import { type PropType, defineComponent, ref } from "vue";
+import type { QField, ValidationRule } from "quasar";
 import { errorMessages } from "@/common/error-message.constant";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
@@ -133,12 +134,16 @@ export default defineComponent({
       combinedRules: [nonNegativeRule] as ValidationRule[],
     };
   },
+  setup() {
+    return { validationField: ref<QField>() };
+  },
   created() {
     this.initModelValue();
     this.updateCombinedRules();
   },
   computed: {
     hasValidationError(): boolean {
+      if (this.hideSeconds && this.modelValue === 0) return this.validationField?.hasError ?? false;
       return this.combinedRules.some((rule) => {
         if (typeof rule !== "function") return false;
         try {

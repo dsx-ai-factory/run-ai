@@ -5,7 +5,7 @@
 
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
-import { Quasar, type ValidationRule } from "quasar";
+import { QField, Quasar, type ValidationRule } from "quasar";
 import { describe } from "vitest";
 import { errorMessages } from "@/common/error-message.constant";
 import { RunaiDurationInput } from ".";
@@ -34,6 +34,19 @@ describe("runai-duration-input.vue", () => {
       await runaiDurationInputCmp.setProps({ hideSeconds: true });
       expect(runaiDurationInputCmp.find('[aid="seconds-input"]').exists()).toBe(false);
     });
+  });
+
+  test("keeps empty duration inputs neutral until validation and clears the error after correction", async () => {
+    mountComponent(0, true, [(value: number) => value > 0 || errorMessages.DURATION_GREATER_THAN_ZERO]);
+    const errors = () => runaiDurationInputCmp.findAll(".duration-field.q-field--error");
+    expect(errors()).toHaveLength(0);
+
+    expect(await runaiDurationInputCmp.getComponent(QField).vm.validate()).toBe(false);
+    expect(errors()).toHaveLength(3);
+    expect(runaiDurationInputCmp.text()).toContain(errorMessages.DURATION_GREATER_THAN_ZERO);
+
+    await runaiDurationInputCmp.setProps({ modelValue: 3600 });
+    expect(errors()).toHaveLength(0);
   });
 
   describe("When model value is 0", () => {
