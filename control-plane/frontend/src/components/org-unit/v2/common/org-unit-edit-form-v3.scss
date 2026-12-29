@@ -23,6 +23,12 @@
   scroll-margin-top: $header-height;
 }
 
+.scheduling-rules-step :deep(.q-field:not(.q-field--float) .q-field__label),
+.access-rules-step :deep(.q-field:not(.q-field--float) .q-field__label) {
+  font-size: 14px;
+  line-height: 21px;
+}
+
 .scheduling-rules-step :deep(.btn-icon-sm),
 .access-rules-step :deep(.btn-icon-sm),
 .access-rules-step :deep(.form-footer-wrapper .q-btn) {
