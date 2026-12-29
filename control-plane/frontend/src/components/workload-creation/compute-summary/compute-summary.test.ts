@@ -8,6 +8,7 @@ import { QResizeObserver, QTooltip, Quasar } from "quasar";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import { RunaiDataTooltip } from "@/components/common/runai-data-tooltip";
+import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import type { IUISuperWorkloadSpec } from "@/models/workload.model";
 import { DistributedFramework, GpuRequestType } from "@/swagger-models/workloads-client";
@@ -36,6 +37,38 @@ function render(estimate: TComputeEstimate, options: { loading?: boolean; asset?
 }
 
 describe("ComputeSummary", () => {
+  it("explains guaranteed quota beside the title only while the quota bar is visible", async () => {
+    const wrapper = render(estimate(single));
+    const title = wrapper.get("[aid=project-quota] h3");
+    const help = title.getComponent(RunaiTooltip);
+    expect(help.props("tooltipText")).toBe("Shows only the project's guaranteed quota in the selected node pools.");
+    expect(help.find(".ph-info").exists()).toBe(true);
+    await help.trigger("focusin");
+    expect(help.getComponent(QTooltip).props("modelValue")).toBe(true);
+    await help.trigger("keydown.esc");
+    expect(help.getComponent(QTooltip).props("modelValue")).toBe(false);
+
+    await wrapper.setProps({ loading: true });
+    expect(title.findComponent(RunaiTooltip).exists()).toBe(false);
+    await wrapper.setProps({ loading: false, error: true });
+    expect(title.findComponent(RunaiTooltip).exists()).toBe(false);
+  });
+
+  it("places quota help outside the sidebar and below a stacked summary", async () => {
+    const wrapper = render(estimate(single));
+    const help = wrapper.getComponent(RunaiTooltip);
+    const bounds = { left: 500, top: 90, bottom: 460 };
+    Object.defineProperty(wrapper.element, "getBoundingClientRect", { value: () => bounds });
+    Object.defineProperty(help.element, "getBoundingClientRect", {
+      value: () => ({ left: bounds.left + 120, top: 315, bottom: 345 }),
+    });
+    await help.trigger("mouseenter");
+    expect(help.props()).toMatchObject({ tooltipPosition: "left", offset: [128, 0] });
+    bounds.left = 20;
+    await help.trigger("focusin");
+    expect(help.props()).toMatchObject({ tooltipPosition: "bottom", offset: [0, 123] });
+  });
+
   it("retains the requested total while the quota loads, fails and recovers", async () => {
     const wrapper = render(estimate(single, []), { loading: true });
     expect(wrapper.get("[role=status]").text()).toContain("Loading quota");
@@ -76,9 +109,9 @@ describe("ComputeSummary", () => {
     const bar = wrapper.get("[aid=quota-breakdown]");
     expect(bar.attributes("aria-label")).toBe("Quota 4, In use 1, This workload 0.5, Free 2.5");
     await bar.trigger("focus");
-    expect(wrapper.getComponent(QTooltip).props("modelValue")).toBe(true);
+    expect(bar.getComponent(QTooltip).props("modelValue")).toBe(true);
     await bar.trigger("keydown.esc");
-    expect(wrapper.getComponent(QTooltip).props("modelValue")).toBe(false);
+    expect(bar.getComponent(QTooltip).props("modelValue")).toBe(false);
 
     await wrapper.setProps({ estimate: estimate({ compute: { gpuDevicesRequest: 4 } }) });
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("4");
@@ -147,6 +180,7 @@ describe("ComputeSummary", () => {
     const wrapper = render(estimate(single, pools));
     expect(wrapper.get("[aid=quota-warning]").text()).toContain("no guaranteed quota");
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    expect(wrapper.findComponent(RunaiTooltip).exists()).toBe(false);
     await wrapper.setProps({ estimate: estimate({ compute: { cpuCoreRequest: 0.5, cpuMemoryRequest: "1G" } }, pools) });
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("0");
     expect(wrapper.text()).toContain("500 millicores");
@@ -155,23 +189,34 @@ describe("ComputeSummary", () => {
     await wrapper.setProps({ estimate: estimate(single, [{ ...pool, allocated: undefined }]) });
     expect(wrapper.get("[aid=project-quota]").text()).toContain("— / 4");
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    expect(wrapper.findComponent(RunaiTooltip).exists()).toBe(false);
     await wrapper.setProps({ estimate: estimate(single, []) });
     expect(wrapper.get("[aid=project-quota] .summary-row span:last-child").text()).toBe("—");
     expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
   });
 
-  it("shows the request without a pool warning when no selected pool or only some pools can run it", async () => {
+  it("warns only until a selected pool has the requested GPU type", async () => {
     const other = { ...pool, name: "gpu-west", gpuTypes: [{ type: "H100", totalDevices: 4 }] };
-    const spec = { ...single, gpuType: "H100" };
-    const wrapper = render(estimate(spec));
+    const spec = { ...single, gpuType: "H100", nodePools: [pool.name] };
+    const wrapper = render(estimate(spec, [pool, other]));
     expect(wrapper.get("[aid=compute-summary-total]").text()).toBe("1");
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
-    expect(wrapper.find("[role=status]").exists()).toBe(false);
+    expect(wrapper.get("[aid=quota-warning]").text()).toBe(
+      "None of the selected node pools have the selected GPU type. The workload will remain pending. Change the node pools or the GPU type.",
+    );
     expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(true);
 
-    await wrapper.setProps({ estimate: estimate(spec, [pool, other]) });
+    await wrapper.setProps({ estimate: estimate({ ...spec, nodePools: [pool.name, other.name] }, [pool, other]) });
     expect(wrapper.get("[aid=project-quota]").text()).toContain("2 / 4");
     expect(wrapper.find("[role=status]").exists()).toBe(false);
+  });
+
+  it("reports a missing model even when absolute GPU memory cannot be converted to a fraction", () => {
+    const compute = { gpuDevicesRequest: 1, gpuRequestType: GpuRequestType.Memory, gpuMemoryRequest: "1G" };
+    const wrapper = render(estimate({ compute, gpuType: "H100" }));
+    expect(wrapper.get("[aid=quota-warning]").text()).toContain("None of the selected node pools");
+    expect(wrapper.find("[aid=quota-breakdown]").exists()).toBe(false);
+    expect(wrapper.findComponent(RunaiTooltip).exists()).toBe(false);
   });
 
   it("retains the quota warning when the request also exceeds per-node capacity", () => {
@@ -220,7 +265,7 @@ describe("ComputeSummary", () => {
     expect(wrapper.text()).not.toContain("qa3988-");
   });
 
-  it("counts each distributed inference role's eligible pools without warning about an unmatched role", async () => {
+  it("checks the selected GPU type independently for each distributed inference role", async () => {
     const spec = {
       leader: { ...single, gpuType: "A100" },
       worker: { ...single, gpuType: "H100" },
@@ -230,10 +275,11 @@ describe("ComputeSummary", () => {
     const other = { ...pool, name: "gpu-west", gpuTypes: [{ type: "H100", totalDevices: 4 }] };
     const wrapper = render(estimate(spec, [pool, other]));
     expect(wrapper.get("[aid=project-quota]").text()).toContain("4 / 8");
+    expect(wrapper.find("[aid=quota-warning]").exists()).toBe(false);
     for (const eligible of [pool, other]) {
       await wrapper.setProps({ estimate: estimate(spec, [eligible]) });
       expect(wrapper.get("[aid=project-quota]").text()).toContain("3 / 4");
-      expect(wrapper.find("[role=status]").exists()).toBe(false);
+      expect(wrapper.get("[aid=quota-warning]").text()).toContain("None of the selected node pools");
     }
   });
 
@@ -262,7 +308,7 @@ describe("ComputeSummary", () => {
     ]);
 
     await bar.trigger("mouseenter");
-    const tooltip = wrapper.getComponent(QTooltip);
+    const tooltip = bar.getComponent(QTooltip);
     expect(tooltip.props()).toMatchObject({ modelValue: true, anchor: "top middle", self: "bottom left" });
     expect(wrapper.getComponent(RunaiDataTooltip).props("rows")).toContainEqual(
       expect.objectContaining({ label: "Max replicas", value: "1.5" }),

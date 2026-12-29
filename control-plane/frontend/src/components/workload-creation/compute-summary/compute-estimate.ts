@@ -48,7 +48,7 @@ function gpuLimit(pools: ISubmissionQuotaPool[]) {
 
 function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[]) {
   const { devices, gpuType, memory } = group;
-  const { matchingPools, capacity, exceededCapacity } = scanGpuCapacity(pools, {
+  const { matchingPools, capacity, exceededCapacity, gpuTypeMissing } = scanGpuCapacity(pools, {
     devices,
     gpuType,
     nodePools: group.nodePools,
@@ -67,7 +67,16 @@ function estimateGroup(group: IComputeSummaryGroup, pools: ISubmissionQuotaPool[
   }
   const eligible = matchingPools.map((pool) => pool.name);
   const limit = group.role && eligible.length ? gpuLimit(matchingPools) : undefined;
-  return { ...group, fraction, bytes, exceededCapacity, perPod: multiply(fraction, devices), eligible, limit };
+  return {
+    ...group,
+    fraction,
+    bytes,
+    exceededCapacity,
+    gpuTypeMissing,
+    perPod: multiply(fraction, devices),
+    eligible,
+    limit,
+  };
 }
 
 export type TGroupEstimate = ReturnType<typeof estimateGroup>;
