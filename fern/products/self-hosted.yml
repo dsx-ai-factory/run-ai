@@ -131,6 +131,8 @@ navigation:
         contents:
         - page: Kubernetes Gateway API
           path: ../../docs/installation-and-configuration/configuration/networking/kubernetes-gateway-api.md
+        - page: Enable Load-Aware Routing on a Cluster
+          path: ../../docs/installation-and-configuration/configuration/networking/enable-load-aware-routing.md
         - page: Service Mesh
           path: ../../docs/installation-and-configuration/configuration/networking/service-mesh.md
         - page: External Access to Containers
@@ -488,6 +490,9 @@ navigation:
       - page: Deploy Distributed Inference Workloads
         slug: distributed-inference
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/distributed-inference.md
+      - page: Load-Aware Routing for Inference Workloads
+        slug: load-aware-routing
+        path: ../../docs/workloads-in-nvidia-run-ai/using-inference/load-aware-routing.md
       - page: Start Inference Replicas Faster with Snapshot
         slug: snapshot-fast-startup
         path: ../../docs/workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md

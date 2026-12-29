@@ -465,6 +465,10 @@ Starting in version 2.19, all pods of a single Knative revision are grouped unde
 
 The resources (GPUs, CPUs) are not occupied by a new Knative revision until it succeeds in allocating all pods. The older revision pods are then terminated and release their resources (GPUs, CPUs) back to the cluster to be used by other workloads.
 
+## Load-Aware Routing
+
+By default, requests to an NVIDIA NIM workload are not routed by replica load. To send each request to the replica that can serve it best, enable load-aware routing when you create the workload. For more details, see [Load-Aware Routing for Inference Workloads](load-aware-routing.md).
+
 ## Accessing the Inference Workload
 
 You can programmatically consume an inference workload via API by making direct calls to the serving endpoint, typically from other workloads or external integrations. Once an inference workload is deployed, the serving endpoint URL appears in the **Connections** column of the [Workloads](../../workloads-in-nvidia-run-ai/workloads.md#workloads-table) table.
