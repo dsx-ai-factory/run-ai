@@ -26,7 +26,9 @@ func AddSecretHandlerToCache(backendClient *backendclient.BackendClient, cachedC
 	secretInformer := cachedClient.GetInformer(cachedclient.SecretType)
 	_, err := secretInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch secret := obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			switch secret := filteredObject(obj).(type) {
 			case *corev1.Secret:
 				return backendClient.IsRunaiBackendAvailable() &&
 					!util.IsPersonalCredentialCopy(&secret.ObjectMeta) &&

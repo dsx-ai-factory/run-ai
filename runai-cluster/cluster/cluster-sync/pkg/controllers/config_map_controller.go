@@ -27,7 +27,9 @@ func AddConfigMapHandlerToCache(backendClient *backendclient.BackendClient, cach
 	configMapInformer := cachedClient.GetInformer(cachedclient.ConfigMapType)
 	_, err := configMapInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch configMap := obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			switch configMap := filteredObject(obj).(type) {
 			case *corev1.ConfigMap:
 				return backendClient.IsRunaiBackendAvailable() &&
 					util.IsUserExposedConfigMapForRunai(configMap) &&

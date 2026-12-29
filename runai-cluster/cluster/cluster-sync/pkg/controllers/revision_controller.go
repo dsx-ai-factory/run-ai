@@ -32,9 +32,10 @@ func AddRevisionHandlerToCache(backendClient *backendclient.BackendClient, cache
 
 	_, err := revisionInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(object interface{}) bool {
-			var rev *knv1.Revision
-			var ok bool
-			if rev, ok = object.(*knv1.Revision); !ok || rev == nil {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			rev, ok := filteredObject(object).(*knv1.Revision)
+			if !ok || rev == nil {
 				return false
 			}
 
