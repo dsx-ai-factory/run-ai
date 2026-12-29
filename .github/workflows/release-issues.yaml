@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release issues
+
+# Works out which issues a release contains and records it:
+#
+#   - "Fixed in" issue field: the newest passing release per version line that
+#     contains the fix, for example "3.0.33, 2.26.85"
+#   - a comment on each issue
+#   - an "Issues" section in the release notes and an issues.json asset
+#
+# Run it once per release, AFTER the release's pipeline has passed. With
+# `dry-run: true` (the default) it only prints what it found.
+#
+# Setup
+#
+#   - The organization of every updated issue needs a text issue field named
+#     "Fixed in". Without it the field update fails and is reported.
+#   - Issues of the calling repository are handled with its GITHUB_TOKEN. For
+#     issues in other repositories, set GH_TOKEN and/or GIT_HUB_OSS to a token
+#     with Issues: write there and Pull requests: read here.
+#   - The first run on a version line needs `start-tag`; later runs find it.
+#
+# Private issues are updated but never named in a public release, nor in the
+# log of a public repository.
+#
+# Reuse in other repositories
+#
+# If the release is published once its build has passed:
+#
+#     name: Release issues
+#     on:
+#       release:
+#         types: [published]
+#     permissions: {}
+#     jobs:
+#       release-issues:
+#         uses: dsx-ai-factory/run-ai/.github/workflows/release-issues.yaml@main
+#         permissions:
+#           contents: write        # release notes and issues.json
+#           issues: write          # field and comment
+#           pull-requests: read
+#         with:
+#           tag: ${{ github.event.release.tag_name }}
+#           tag-prefix: v
+#           dry-run: false
+#
+# If the build starts from the release or tag, trigger on `workflow_run` of the
+# build instead, check that its conclusion is `success`, and pass
+# `github.event.workflow_run.head_branch` as the tag.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to process"
+        type: string
+        required: true
+      start-tag:
+        description: "Start of the range. Empty = newest processed release of the same X.Y line."
+        type: string
+        default: ""
+      tag-prefix:
+        description: "Prefix of the version in tags, for example v"
+        type: string
+        default: ""
+      exempt-authors:
+        description: "Accounts whose pull requests need no issue, space separated. Bots are always exempt."
+        type: string
+        default: ""
+      comment:
+        description: "Comment on each issue"
+        type: boolean
+        default: true
+      dry-run:
+        description: "Only print the result"
+        type: boolean
+        default: true
+      script-ref:
+        description: "Ref of dsx-ai-factory/run-ai to take the script from"
+        type: string
+        default: main
+    secrets:
+      GH_TOKEN:
+        description: "Optional token for issues in other repositories."
+        required: false
+      GIT_HUB_OSS:
+        description: "Optional second token, for issues owned by another organization."
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to process"
+        type: string
+        required: true
+      start-tag:
+        description: "Start of the range. Empty = newest processed release of the same X.Y line."
+        type: string
+        default: ""
+      comment:
+        description: "Comment on each issue (turn off for a backfill)"
+        type: boolean
+        default: false
+      dry-run:
+        description: "Only print the result"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  # Per tag: with one shared group GitHub would drop all but the newest queued run.
+  group: release-issues-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release-issues:
+    name: Record issues of ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@ab7a9404c0f3da075243ca237b5fac12c98deaa5 # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout script
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6
+        with:
+          repository: dsx-ai-factory/run-ai
+          ref: ${{ inputs.script-ref || github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Record issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIT_HUB_OSS: ${{ secrets.GIT_HUB_OSS }}
+          TAG: ${{ inputs.tag }}
+          START_TAG: ${{ inputs.start-tag }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          # In this repository Renovate opens pull requests with a personal account.
+          EXEMPT_AUTHORS: ${{ inputs.exempt-authors || (github.repository == 'dsx-ai-factory/run-ai' && 'runai-infra-team') || '' }}
+          COMMENT: ${{ inputs.comment }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          LOG_IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GITHUB_REPOSITORY" --tag "$TAG" --start-tag "$START_TAG"
+                --tag-prefix "$TAG_PREFIX" --exempt-authors "$EXEMPT_AUTHORS")
+          [ "$COMMENT" = "true" ] || args+=(--no-comment)
+          [ "$LOG_IS_PRIVATE" != "true" ] || args+=(--show-private)
+          [ "$DRY_RUN" != "false" ] || args+=(--write)
+          python3 .github/scripts/release_issues.py "${args[@]}"

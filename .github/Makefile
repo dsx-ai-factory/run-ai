@@ -10,7 +10,7 @@ build:
 	@echo "NA"
 
 test:
-	@echo "NA"
+	@cd $(GITHUB_DIR)/scripts && python3 -m unittest discover -p '*_test.py'
 
 lint:
 	@echo "NA"
