@@ -499,7 +499,7 @@ EOF
   --config airgap-load.yaml
 ```
 
-This extracts the bundle, pushes every image to `<REGISTRY_URL>`, and writes `control-plane-airgap-values.yaml` and `cluster-airgap-values.yaml` into `valuesDir`.
+This extracts the bundle into `<workingDir>/bundle` (the Helm charts are in `<workingDir>/bundle/charts`), pushes every image to `<REGISTRY_URL>`, and writes `control-plane-airgap-values.yaml` and `cluster-airgap-values.yaml` into `valuesDir`.
 
 Pass these as `-f <VALUES_DIR>/control-plane-airgap-values.yaml` and `-f <VALUES_DIR>/cluster-airgap-values.yaml` to the `helm upgrade` commands in [Install the Control Plane](install-control-plane.md#installation) and [Install the Cluster](helm-install.md#installation).
 
@@ -655,7 +655,7 @@ EOF
   --config airgap-load.yaml
 ```
 
-This extracts the bundle, pushes every image to `<REGISTRY_URL>`, and writes `control-plane-airgap-values.yaml` and `cluster-airgap-values.yaml` into `valuesDir`.
+This extracts the bundle into `<workingDir>/bundle` (the Helm charts are in `<workingDir>/bundle/charts`), pushes every image to `<REGISTRY_URL>`, and writes `control-plane-airgap-values.yaml` and `cluster-airgap-values.yaml` into `valuesDir`.
 
 Pass these as `-f <VALUES_DIR>/control-plane-airgap-values.yaml` and `-f <VALUES_DIR>/cluster-airgap-values.yaml` to the `helm upgrade` commands in [Install the Control Plane](install-control-plane.md#installation) and [Install the Cluster](helm-install.md#installation).
 
