@@ -74,6 +74,31 @@ var _ = Describe("Describe Service", func() {
 	})
 
 	Context("GetWorkload", func() {
+		DescribeTable("directs native workflows to the dedicated describe command",
+			func(byID bool) {
+				workload := &openapi.WorkloadDetailed{
+					Id: testWorkloadId, Name: "train-v1", Type: "Workflow", ProjectName: "robotics",
+					AdditionalFields: map[string]interface{}{"nativeWorkflow": true},
+				}
+				workload.SetSourceApi(openapi.SOURCEAPI_WORKLOADS_V2)
+				request := &api.Workload{ID: testWorkloadId}
+				if !byID {
+					request = &api.Workload{Name: "train-v1", Project: "robotics", ClusterID: "test-cluster"}
+					mockWorkloadClient.EXPECT().ListSlim(ctx, gomock.Any(), gomock.Any(), gomock.Any()).Return(
+						&openapi.GetWorkloadsSlimResponse{Workloads: []openapi.WorkloadSlim{{Id: testWorkloadId, Name: "train-v1"}}}, nil,
+					)
+				}
+				mockWorkloadClient.EXPECT().GetWorkload(ctx, testWorkloadId).Return(workload, nil)
+
+				result, err := service.GetWorkload(ctx, request, podLimit, eventLimit)
+
+				Expect(result).To(BeNil())
+				Expect(err).To(MatchError("use 'runai workflow describe train-v1 -p robotics' to describe workflows"))
+			},
+			Entry("by ID", true),
+			Entry("by name", false),
+		)
+
 		It("should return a workload when given a valid ID", func() {
 			workloadType := internalApi.Training.String()
 
@@ -444,20 +469,25 @@ var _ = Describe("Describe Service", func() {
 			Expect(result).To(BeNil())
 		})
 
-		It("uses the V2 manifest directly for raw workload types", func() {
-			mockWorkloadDetailed.Type = "KubernetesJob"
-			MockWorkloadV2Getter.EXPECT().Get(ctx, testWorkloadId).Return(workloadV2ResponseWithMetadata(
-				map[string]interface{}{"source": "raw-manifest"},
-				nil,
-			), nil)
+		DescribeTable("uses the V2 manifest directly for raw workload types",
+			func(workloadType string, additionalFields map[string]interface{}) {
+				mockWorkloadDetailed.Type = workloadType
+				mockWorkloadDetailed.AdditionalFields = additionalFields
+				MockWorkloadV2Getter.EXPECT().Get(ctx, testWorkloadId).Return(workloadV2ResponseWithMetadata(
+					map[string]interface{}{"source": "raw-manifest"},
+					nil,
+				), nil)
 
-			result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
+				result, err := service.GetWorkload(ctx, &api.Workload{ID: testWorkloadId}, podLimit, eventLimit)
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(result.General.Type).To(Equal("KubernetesJob"))
-			Expect(result.Spec.Labels).To(HaveLen(1))
-			Expect(*result.Spec.Labels[0].Value.Get()).To(Equal("raw-manifest"))
-		})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.General.Type).To(Equal(workloadType))
+				Expect(result.Spec.Labels).To(HaveLen(1))
+				Expect(*result.Spec.Labels[0].Value.Get()).To(Equal("raw-manifest"))
+			},
+			Entry("raw Kubernetes job", "KubernetesJob", nil),
+			Entry("Argo workflow submitted as a manifest", "Workflow", map[string]interface{}{"nativeWorkflow": false}),
+		)
 	})
 
 	Context("Spec Generation", func() {
