@@ -6,14 +6,17 @@
 package describe
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/filter"
 	apipage "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/page"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/project"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/client"
+	clierrors "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/errors"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/config"
 )
 
@@ -58,14 +61,15 @@ func Describe(instance *config.Instance, workflowName, projectName string) (*Det
 	if len(matches.Workloads) == 0 || matches.Workloads[0].Name != workflowName {
 		return nil, fmt.Errorf("workflow %q not found in project %q", workflowName, projectName)
 	}
-	workloadID := matches.Workloads[0].Id
+	match := matches.Workloads[0]
+	workloadID := match.Id
 	if workloadID == "" {
 		return nil, fmt.Errorf("workflow %q lookup response is missing its ID", workflowName)
 	}
 
 	workflow, err := workloads.GetWorkflow(ctx, workloadID)
 	if err != nil {
-		return nil, err
+		return nil, workflowDetailsError(ctx, workloads, workloadID, err)
 	}
 	if workflow.GetWorkloadId() != workloadID {
 		return nil, fmt.Errorf("workflow %q response does not match workload ID %q", workflowName, workloadID)
@@ -74,5 +78,19 @@ func Describe(instance *config.Instance, workflowName, projectName string) (*Det
 	if err != nil {
 		return nil, err
 	}
-	return newDetails(workflow, matches.Workloads[0].ProjectName, entries, time.Now()), nil
+	return newDetails(workflow, match.ProjectName, entries, time.Now()), nil
+}
+
+func workflowDetailsError(ctx context.Context, workloads *client.BackendWorkloadServiceClient, workloadID string, detailsErr error) error {
+	var httpErr *clierrors.HttpError
+	if !errors.As(detailsErr, &httpErr) || !strings.HasPrefix(httpErr.Status, "404 ") {
+		return detailsErr
+	}
+
+	// The slim lookup has no submission origin. Check it only when workflow details are missing.
+	workload, err := workloads.GetWorkload(ctx, workloadID)
+	if err != nil || workload.GetAdditionalFields()["nativeWorkflow"] != false {
+		return detailsErr
+	}
+	return errors.New("workflow describe supports only Run:ai workflows")
 }
