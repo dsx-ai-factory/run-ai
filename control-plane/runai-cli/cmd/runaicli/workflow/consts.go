@@ -25,3 +25,12 @@ runai workflow list --columns name,submittedby,createdat,duration,priority`
 	failedToListWorkflows     = "failed to list workflows"
 	defaultWorkflowColumnsSet = "Default workflow columns set to: %s\n"
 )
+
+const (
+	describeShortMsg = "Describe a Run:ai workflow"
+	describeExample  = `runai workflow describe train-v1 -p my-project
+runai workflow describe train-v1 -p my-project -o json`
+	describeOutputFlag       = "output"
+	describeColumnsUsage     = "Select table columns (comma-separated): name, dependsOn, status, duration, message, startedAt, finishedAt."
+	failedToDescribeWorkflow = "Failed to describe workflow"
+)
