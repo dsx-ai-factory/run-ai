@@ -41,8 +41,8 @@ describe("ComputeSummary", () => {
     const wrapper = render(estimate(single));
     const title = wrapper.get("[aid=project-quota] h3");
     const help = title.getComponent(RunaiTooltip);
-    expect(help.props("tooltipText")).toBe("Shows only the project's guaranteed quota in the selected node pools.");
-    expect(help.find(".ph-info").exists()).toBe(true);
+    expect(help.props("tooltipText")).toBe("Guaranteed project quota in the selected node pools only");
+    expect(help.find(".ph-question").exists()).toBe(true);
     await help.trigger("focusin");
     expect(help.getComponent(QTooltip).props("modelValue")).toBe(true);
     await help.trigger("keydown.esc");

@@ -136,7 +136,7 @@ const description = computed(() => rows.value.map((row) => `${row.label} ${row.v
 }
 
 .quota-breakdown {
-  margin-top: var(--space-s);
+  margin-top: var(--space-l);
 }
 .quota-bar {
   display: flex;

@@ -33,15 +33,15 @@
     </div>
 
     <div v-if="!asset" class="block-section" aid="project-quota">
-      <h3>
+      <h3 class="quota-title">
         Project Quota
         <runai-tooltip
           v-if="breakdown"
           aid="project-quota-help"
-          class="runai-icon-btn--xsmall q-ml-xs"
-          icon="ph-bold ph-info"
+          class="runai-icon-btn--small"
+          popup-class="project-quota-tooltip"
           interactive
-          tooltip-text="Shows only the project's guaranteed quota in the selected node pools."
+          tooltip-text="Guaranteed project quota in the selected node pools only"
           :tooltip-position="helpPosition"
           :offset="helpOffset"
           :width="helpWidth + 'px'"
@@ -276,7 +276,18 @@ h3 {
 .memory-warning {
   padding: 0 var(--space-m) var(--space-m);
 }
+.quota-title {
+  gap: var(--space-xs);
+  letter-spacing: 0.06em;
+}
 .quota-warning {
-  margin-top: var(--space-m);
+  margin-top: var(--space-l);
+  margin-inline: calc(var(--space-s) - var(--space-m));
+}
+:global(.q-tooltip.project-quota-tooltip) {
+  padding: var(--space-s);
+  line-height: 1.4;
+  border-radius: var(--b-border-radius-radius-xs);
+  box-shadow: var(--shadow-s);
 }
 </style>
