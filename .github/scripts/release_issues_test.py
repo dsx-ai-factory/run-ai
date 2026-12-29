@@ -148,6 +148,7 @@ class FakeGitHub:
         self.values, self.comments, self.writes = {}, {}, []
         self.fail_issue = None
         self.can_set = True
+        self.sees_field = True
         self.pulls = {
             # sha of the commit on the release branch -> its PR
             10: pull(10, title="[3.0] fix: a (#1)", body="Backport of #1"),
@@ -211,7 +212,7 @@ class FakeGitHub:
             return {"repository": {"issue": {"viewerCanSetFields": self.can_set}}}
         if "issueFields(" in query:
             text = {"name": "Fixed in", "fullDatabaseId": "5", "visibility": self.field_visibility}
-            return {"repository": {"issueFields": {"nodes": [{}, text]}}}
+            return {"repository": {"issueFields": {"nodes": [{}, text] if self.sees_field else [{}]}}}
         if "issueFieldValues" in query:
             url = f"/repos/{variables['o']}/{variables['n']}/issues/{variables['i']}/issue-field-values"
             node = {"value": self.values.get(url, ""), "field": {"name": "Fixed in"}}
@@ -245,11 +246,11 @@ class EndToEnd(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def run_tool(self, api, *extra):
+    def run_tool(self, api, *extra, clients=None):
         args = ri.parse_args(["--repo", HOME, "--tag", "3.0.5", "--exempt-authors", "deps-user", *extra])
         out = io.StringIO()
         with contextlib.redirect_stdout(out), mock.patch.dict(ri.os.environ, {"GITHUB_STEP_SUMMARY": ""}):
-            code = ri.run(args, [api])
+            code = ri.run(args, clients or [api])
         return code, out.getvalue()
 
     def test_dry_run_writes_nothing(self):
@@ -295,6 +296,16 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(api.values[f"/repos/{HOME}/issues/101/issue-field-values"], "3.0.5, 2.26.12, customer note")
         self.assertNotIn("2.26.12", out)
         self.assertNotIn("customer note", out)
+
+    def test_token_that_cannot_see_the_field_does_not_overwrite_it(self):
+        url = f"/repos/{HOME}/issues/101/issue-field-values"
+        blind, seeing = FakeGitHub(), FakeGitHub()
+        blind.sees_field = False
+        seeing.values[url] = "2.26.12"
+        self.assertIn("| ready |", self.run_tool(blind, clients=[blind, seeing])[1])
+        code, _ = self.run_tool(blind, "--write", clients=[blind, seeing])
+        self.assertEqual((code, seeing.values[url]), (0, "3.0.5, 2.26.12"))
+        self.assertEqual(blind.values, {})
 
     def test_concurrent_overwrite_is_repaired(self):
         api = FakeGitHub()

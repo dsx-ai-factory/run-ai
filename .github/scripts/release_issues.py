@@ -563,12 +563,15 @@ class Writer:
         self.prefix = prefix
         self.public = public
         self.field_name = field_name
-        self.fields: dict[str, dict | None] = {}
+        self.fields: dict[tuple[Client, str], dict | None] = {}
 
     def field_for(self, client: Client, repo: str) -> dict | None:
         # Read through the repository: the organization endpoint needs a permission
         # that a workflow's own token never has.
-        if repo not in self.fields:
+        # Per token: one that cannot see a restricted field would read its value as
+        # empty and overwrite it, so such a token must not be used for the update.
+        key = (client, repo)
+        if key not in self.fields:
             owner, name = repo.split("/")
             data = client.graphql(
                 """query($o: String!, $n: String!) { repository(owner: $o, name: $n) { issueFields(first: 100) {
@@ -578,32 +581,32 @@ class Writer:
             fields = (data["repository"] or {}).get("issueFields")
             if not fields:
                 raise ApiError(404, "issue fields not visible")
-            self.fields[repo] = next(
+            self.fields[key] = next(
                 (f for f in fields["nodes"] if f and f.get("name", "").lower() == self.field_name.lower()), None
             )
-        return self.fields[repo]
+        return self.fields[key]
 
     def check(self, issue: Issue) -> str:
         """Say whether a real run could update the issue, without changing it."""
         owner, name = issue.repo.split("/")
-
-        def look(client: Client) -> str:
-            data = client.graphql(
-                """query($o: String!, $n: String!, $i: Int!) { repository(owner: $o, name: $n) {
-                     issue(number: $i) { viewerCanSetFields } } }""",
-                {"o": owner, "n": name, "i": issue.number},
-            )
-            found = (data["repository"] or {}).get("issue")
-            if not found or not found["viewerCanSetFields"]:
-                raise ApiError(403, "no token may set its fields")
-            if self.field_for(client, issue.repo) is None:
-                return f"writable, but there is no {self.field_name!r} text field"
-            return "ready"
-
-        try:
-            return first_success(self.clients, look)
-        except ApiError as error:
-            return f"NOT WRITABLE ({error})"
+        writable = False
+        for client in self.clients:
+            try:
+                data = client.graphql(
+                    """query($o: String!, $n: String!, $i: Int!) { repository(owner: $o, name: $n) {
+                         issue(number: $i) { viewerCanSetFields } } }""",
+                    {"o": owner, "n": name, "i": issue.number},
+                )
+                found = (data["repository"] or {}).get("issue")
+                if found and found["viewerCanSetFields"]:
+                    writable = True
+                    if self.field_for(client, issue.repo):
+                        return "ready"
+            except ApiError:
+                continue
+        if writable:
+            return f"writable, but no {self.field_name!r} text field is visible"
+        return "NOT WRITABLE by any token"
 
     def _leaks(self, issue: Issue) -> bool:
         """True for a public issue in a release whose repository is private."""
