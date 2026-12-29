@@ -16,7 +16,7 @@ import (
 type Details struct {
 	Name          string          `json:"name" yaml:"name"`
 	ID            string          `json:"id" yaml:"id"`
-	Status        string          `json:"status" yaml:"status"`
+	Phase         string          `json:"phase" yaml:"phase"`
 	Project       string          `json:"project" yaml:"project"`
 	CreatedAt     *time.Time      `json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
 	SubmittedBy   string          `json:"submittedBy,omitempty" yaml:"submittedBy,omitempty"`
@@ -75,7 +75,7 @@ func newDetails(workflow *openapi.Workflow, projectName string, entries []openap
 	details := &Details{
 		Name:          workflow.GetName(),
 		ID:            workflow.GetWorkloadId(),
-		Status:        cmp.Or(string(workflow.GetActualPhase()), string(openapi.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)),
+		Phase:         cmp.Or(string(workflow.GetActualPhase()), string(openapi.WORKFLOWPROGRESSENTRYSTATUS_NOT_STARTED)),
 		Project:       projectName,
 		CreatedAt:     nonZeroTimestamp(createdAt),
 		SubmittedBy:   workflow.GetCreatedBy(),

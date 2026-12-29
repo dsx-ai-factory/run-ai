@@ -124,7 +124,7 @@ func (o *Output) Render(writer io.Writer, details *Details) error {
 		fields := []displayField{
 			{columnTitleName, details.Name},
 			{summaryTitleID, details.ID},
-			{summaryTitlePhase, displayStatus(details.Status)},
+			{summaryTitlePhase, displayStatus(details.Phase)},
 			{summaryTitleCreatedAt, field.TimeOrEmpty(details.CreatedAt)},
 			{summaryTitleProject, details.Project},
 			{summaryTitleSubmittedBy, details.SubmittedBy},
