@@ -1459,9 +1459,10 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   }
 }
 .selected-department {
-  background: var(--bg-primary-pressed);
+  background: var(--table-selected);
 }
 .selected-department :deep(.cell-trigger) {
+  background: var(--bg-primary-default);
   border-color: var(--border-pressed);
 }
 .result-bar {
