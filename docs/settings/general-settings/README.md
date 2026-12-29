@@ -21,9 +21,13 @@ The General Settings page is visible only when the user has at least one setting
 | Setting                                                             | Description                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Limit projects from exceeding department quota                      | Enable to prevent projects’ total quota from exceeding the department’s quota or being less than the total usage by non-preemptible workloads. For more information, see the [NVIDIA Run:ai Scheduler guide](../../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#over-subscription). |
-| CPU quota                                                           | Enable resource quota based on CPU resources. For more information, see the [Departments guide](../../platform-management/aiinitiatives/organization/departments.md) and the [Projects guide](../../platform-management/aiinitiatives/organization/projects.md).                                                 |
-| Over quota weight                                                   | Enable over quota weight to set what proportion of unused resources a project can get on top of its quota. For more information, see the [Over quota weight guide](../../platform-management/runai-scheduler/scheduling/concepts-and-principles.md#over-quota-weight).                                           |
 | GPU resource optimization <Badge intent="warning" minimal outlined>Beta</Badge> | Enable to set a GPU memory limit for workloads. To enable this on each NVIDIA Run:ai cluster, see the [Dynamic GPU fractions guide](../../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md).                                                                                       |
+
+<Note>
+
+Starting in 3.1, configure **CPU quota** and choose **Automatic** or **Custom** weights on each node pool. The tenant-wide API settings `cpuResourcesQuota` and `projectManualOverQuota` are deprecated. Existing scripts can still read and update them. Tenant-wide updates can overwrite individual node pool settings. Weight changes apply only to pools with quota enabled. For new scripts, use `schedulingCapabilities.cpuQuota` and `schedulingCapabilities.adjustableWeights` on each node pool.
+
+</Note>
 
 ## Workloads
 

@@ -17,7 +17,7 @@ import (
 	"fmt"
 )
 
-// NodePoolSettingsKeyEnum the model 'NodePoolSettingsKeyEnum'
+// NodePoolSettingsKeyEnum Both tenant settings are deprecated in 3.1 and remain available for backward compatibility. Use schedulingCapabilities.adjustableWeights instead of projectManualOverQuota and schedulingCapabilities.cpuQuota instead of cpuResourcesQuota on each node pool.
 type NodePoolSettingsKeyEnum string
 
 // List of NodePoolSettingsKeyEnum
