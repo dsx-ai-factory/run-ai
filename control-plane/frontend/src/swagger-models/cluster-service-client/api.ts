@@ -4864,7 +4864,7 @@ export interface SchedulingCapabilities {
     'limits': boolean;
 }
 /**
- * 
+ * On creation quota and ranks default to true, limits to quota, and adjustable weights and CPU quota inherit tenant settings. CPU quota requires quota. On update, omitted or null fields retain their existing values.
  * @export
  * @interface SchedulingCapabilitiesNullable
  */

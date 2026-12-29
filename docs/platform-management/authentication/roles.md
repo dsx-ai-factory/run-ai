@@ -79,6 +79,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✗ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -102,8 +103,56 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
+
+</Accordion>
+
+<Accordion title="Cluster installer">
+
+**Cluster installer**
+
+A system role that you assign to a [service account](service-accounts.md) at cluster scope. It lets a non-interactive installation read the control plane configuration of one cluster. The role has no Kubernetes permissions. For the full flow, see [Long-Lived Installation Credentials](../../installation-and-configuration/operations/clusters.md#long-lived-installation-credentials).
+
+| Entity | View | Edit | Create | Delete |
+| --- | --- | --- | --- | --- |
+| Account | ✗ | ✗ | ✗ | ✗ |
+| [AI Applications](../../ai-applications/ai-applications.md) | ✗ | ✗ | ✗ | ✗ |
+| [Branding settings](../../settings/general-settings/README.md#branding) | ✗ | ✗ | ✗ | ✗ |
+| [Departments](../../platform-management/aiinitiatives/organization/departments.md) | ✗ | ✗ | ✗ | ✗ |
+| [Event history](../../installation-and-configuration/operations/observability/event-history.md) | ✗ | ✗ | ✗ | ✗ |
+| [Network topologies](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
+| [Policies](../../platform-management/policies/native-workload-policies.md) | ✗ | ✗ | ✗ | ✗ |
+| [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✗ | ✗ | ✗ | ✗ |
+| [Security settings](../../settings/general-settings/README.md) | ✗ | ✗ | ✗ | ✗ |
+| [Settings](../../settings/general-settings/README.md) | ✗ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✓ | ✗ | ✗ | ✗ |
+| [Clusters](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
+| Clusters minimal | ✗ | ✗ | ✗ | ✗ |
+| [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
+| Node pools minimal | ✗ | ✗ | ✗ | ✗ |
+| [Nodes](../../platform-management/aiinitiatives/resources/nodes.md) | ✗ | ✗ | ✗ | ✗ |
+| [Access rules](accessrules.md) | ✗ | ✗ | ✗ | ✗ |
+| [Applications](service-accounts.md) | ✗ | ✗ | ✗ | ✗ |
+| [Roles](roles.md) | ✗ | ✗ | ✗ | ✗ |
+| [Service accounts](service-accounts.md) | ✗ | ✗ | ✗ | ✗ |
+| [Users](users.md) | ✗ | ✗ | ✗ | ✗ |
+| Users minimal | ✗ | ✗ | ✗ | ✗ |
+| [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
+| [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✗ | ✗ | ✗ | ✗ |
+| [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✗ | ✗ | ✗ | ✗ |
+| [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✗ | ✗ | ✗ | ✗ |
+| [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✗ | ✗ | ✗ | ✗ |
+| [Compute resources](../../workloads-in-nvidia-run-ai/workload-assets/compute-resources.md) | ✗ | ✗ | ✗ | ✗ |
+| [Credentials](../../workloads-in-nvidia-run-ai/workload-assets/credentials.md) | ✗ | ✗ | ✗ | ✗ |
+| [Data sources](../../workloads-in-nvidia-run-ai/workload-assets/overview.md) | ✗ | ✗ | ✗ | ✗ |
+| [Data volumes](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✗ | ✗ | ✗ | ✗ |
+| [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✗ | ✗ | ✗ | ✗ |
+| [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✗ | ✗ | ✗ | ✗ |
+| [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✗ | ✗ | ✗ | ✗ |
+| [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
+| [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✗ | ✗ | ✗ | ✗ |
 
 </Accordion>
 
@@ -123,6 +172,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md#security) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -146,6 +196,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -167,6 +218,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -190,6 +242,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -211,6 +264,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✗ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -234,6 +288,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -255,6 +310,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -278,6 +334,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -299,6 +356,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -322,6 +380,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -343,6 +402,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✓ | ✓ | ✓ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -366,6 +426,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -387,6 +448,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✓ | ✓ | ✓ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -410,6 +472,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -431,6 +494,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -454,6 +518,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -475,6 +540,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✓ | ✓ | ✓ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -498,6 +564,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -519,6 +586,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -542,6 +610,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✗ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -563,6 +632,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -586,6 +656,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -607,6 +678,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -630,6 +702,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -651,6 +724,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -674,6 +748,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 
@@ -695,6 +770,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✗ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -718,6 +794,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -739,6 +816,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✓ | ✓ | ✓ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -762,6 +840,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -783,6 +862,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✓ | ✓ | ✓ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✓ | ✓ | ✓ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✓ | ✓ | ✓ |
+| Cluster configuration | ✓ | ✓ | ✓ | ✓ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✓ | ✓ | ✓ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✓ | ✓ | ✓ |
@@ -806,6 +886,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✓ | ✓ | ✓ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✓ | ✓ | ✓ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✓ | ✓ | ✓ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✓ | ✓ | ✓ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✓ | ✓ | ✓ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -827,6 +908,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✗ | ✗ | ✗ | ✗ |
@@ -850,6 +932,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✓ | ✓ | ✓ |
 
@@ -871,6 +954,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Projects](../../platform-management/aiinitiatives/organization/projects.md) | ✓ | ✗ | ✗ | ✗ |
 | [Security settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
 | [Settings](../../settings/general-settings/README.md) | ✓ | ✗ | ✗ | ✗ |
+| Cluster configuration | ✗ | ✗ | ✗ | ✗ |
 | [Clusters](../../installation-and-configuration/operations/clusters.md) | ✓ | ✗ | ✗ | ✗ |
 | Clusters minimal | ✓ | ✗ | ✗ | ✗ |
 | [Node pools](../../platform-management/aiinitiatives/resources/node-pools.md) | ✓ | ✗ | ✗ | ✗ |
@@ -894,6 +978,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | [Environments](../../workloads-in-nvidia-run-ai/workload-assets/environments.md) | ✓ | ✗ | ✗ | ✗ |
 | [PVC](../../workloads-in-nvidia-run-ai/workload-assets/data-volumes.md) | ✓ | ✗ | ✗ | ✗ |
 | [Registries](../../workloads-in-nvidia-run-ai/workload-assets/environments.md#adding-a-new-environment) | ✓ | ✗ | ✗ | ✗ |
+| [Resource claim templates](../../workloads-in-nvidia-run-ai/workload-assets/resource-claim-templates.md) | ✓ | ✗ | ✗ | ✗ |
 | [Storage class configurations](api:main-api:GET/api/v1/storage-class-configuration) | ✓ | ✗ | ✗ | ✗ |
 | [Templates](../../workloads-in-nvidia-run-ai/workload-templates/README.md) | ✓ | ✗ | ✗ | ✗ |
 

@@ -24,7 +24,7 @@ Name | Type | Description | Notes
 **Phase** | [**Phase**](Phase.md) |  | 
 **Source** | [**Source**](Source.md) |  | 
 **Conditions** | Pointer to [**[]Condition**](Condition.md) |  | [optional] 
-**UpdateResult** | Pointer to [**NullableWorkloadUpdateReport**](WorkloadUpdateReport.md) |  | [optional]
+**UpdateResult** | Pointer to [**NullableWorkloadUpdateReport**](WorkloadUpdateReport.md) |  | [optional] 
 **PhaseMessage** | Pointer to **string** |  | [optional] 
 **K8sPhase** | **string** |  | 
 **RequestedPods** | Pointer to [**RequestedPods**](RequestedPods.md) |  | [optional] 

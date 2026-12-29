@@ -92,6 +92,22 @@ describe("OrgUnitWizardSummaryV3", () => {
     ]);
   });
 
+  it("shows a project under its department, with no Projects section", () => {
+    const wrapper = mountSummary({ entityType: EQuotaEntity.project, departmentName: "research" });
+
+    expect(wrapper.findAll(".summary-section-title").map((title) => title.text())).toEqual([
+      "Department",
+      "Administrator(s)",
+      "Resources",
+      "Scheduling rules",
+      "Access rules",
+    ]);
+    expect(sectionValue(wrapper, "department")).toBe("research");
+    expect(wrapper.findAllComponents(RunaiTooltip).map((tooltip) => tooltip.props("tooltipText"))).toContain(
+      "Project administrators can manage the project",
+    );
+  });
+
   it("lists each node pool with its GPU values under Resources", () => {
     const wrapper = mountSummary({
       nodePoolResources: [
@@ -103,5 +119,6 @@ describe("OrgUnitWizardSummaryV3", () => {
     expect(
       wrapper.findAll('[aid="wizard-summary-resources"] .summary-section-value').map((line) => line.text()),
     ).toEqual(["default", "Guaranteed GPUs 3", "np-2"]);
+    expect(wrapper.findAll(".summary-pools .text-b-sub").map((name) => name.text())).toEqual(["default", "np-2"]);
   });
 });

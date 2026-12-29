@@ -29,4 +29,5 @@ const (
 	WorkflowTaskLabelKey      = "run.ai/workflow-task"
 	ArgoWorkflowLabelKey      = "workflows.argoproj.io/workflow"
 	ArgoNodeNameAnnotationKey = "workflows.argoproj.io/node-name"
+	ArgoNodeIdAnnotationKey   = "workflows.argoproj.io/node-id"
 )

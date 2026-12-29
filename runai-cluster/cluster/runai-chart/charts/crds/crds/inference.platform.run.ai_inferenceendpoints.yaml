@@ -62,6 +62,13 @@ spec:
               epp:
                 description: epp configures the endpoint picker.
                 properties:
+                  modelServer:
+                    description: modelServer is the engine that serves the model.
+                      Omitted means vllm.
+                    enum:
+                    - vllm
+                    - sglang
+                    type: string
                   profile:
                     description: profile selects a versioned configuration, image,
                       startup flags and ports.

@@ -17,13 +17,10 @@ import type { Department, Resources } from "@/swagger-models/org-unit-service-cl
 import { NodeTelemetryType, type NodepoolMinimal } from "@/swagger-models/cluster-service-client";
 import { createTestingPinia } from "@pinia/testing";
 import { useClusterStore } from "@/stores/cluster.store";
-import { useSettingStore } from "@/stores/setting.store";
 import { ESaveOrgUnitAction } from "@/models/org-unit-forms.model";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
-import { orgUnitUtil } from "@/utils/org-unit.util";
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
-import { RunaiViewOnlyBadge } from "@/components/common/runai-view-only-badge";
 
 // ============================================================================
 // Mock Data
@@ -41,12 +38,6 @@ import {
 // Mock Setup
 // ============================================================================
 
-const orgUnitFormsV3Gate = vi.hoisted(() => ({ enabled: false }));
-vi.mock("@/constants/org-unit.constants", () => ({
-  get ENABLE_ORG_UNIT_FORMS_V3() {
-    return orgUnitFormsV3Gate.enabled;
-  },
-}));
 vi.mock("@/components/org-unit/v2/department/department-edit-form-v3", async () => {
   const { inject } = await import("vue");
   const { VIEW_ONLY_SECTIONS_KEY } = await import("@/components/common/runai-view-only-badge");
@@ -156,7 +147,7 @@ describe("DepartmentEdit", () => {
     vi.mocked(orgUnitService.getDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.createDepartment).mockResolvedValue(mockDepartment as Department);
     vi.mocked(orgUnitService.updateDepartment).mockResolvedValue(mockDepartment as Department);
-    vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+    vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
       mockCpuEnabledNodePool,
       mockCpuDisabledNodePool,
     ] as NodepoolMinimal[]);
@@ -176,34 +167,9 @@ describe("DepartmentEdit", () => {
   });
 
   afterEach(() => {
-    orgUnitFormsV3Gate.enabled = false;
     if (wrapper) {
       wrapper.unmount();
     }
-  });
-
-  describe("Node pool flow gate", () => {
-    it("opens today's form when the gate is off", async () => {
-      await mountComponent();
-
-      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
-      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).exists()).toBe(false);
-    });
-
-    it("opens the new form with the same props when the gate is on", async () => {
-      const editRoute = { name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT, params: { id: DEPARTMENT_ID } };
-      await mountComponent(editRoute);
-      const todaysFormProps = wrapper.findComponent({ name: "DepartmentEditFormV2" }).props();
-      wrapper.unmount();
-
-      orgUnitFormsV3Gate.enabled = true;
-      await mountComponent(editRoute);
-
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
-      expect(form.exists()).toBe(true);
-      expect(form.props()).toEqual(todaysFormProps);
-      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
-    });
   });
 
   // ==========================================================================
@@ -214,14 +180,14 @@ describe("DepartmentEdit", () => {
     it("creates empty department for new department route", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.exists()).toBe(true);
     });
 
     it("sets isNewDepartment to true for new department route", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.props("isNewDepartment")).toBe(true);
     });
 
@@ -240,7 +206,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.props("isNewDepartment")).toBe(false);
     });
   });
@@ -278,23 +244,13 @@ describe("DepartmentEdit", () => {
         .viewOnlySections;
 
     it("marks the view form view-only when the user can't edit the department", async () => {
-      orgUnitFormsV3Gate.enabled = true;
       editAccess.canEdit = false;
       await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
 
       expect(viewOnlySections()).toBe(true);
     });
 
-    it("doesn't show the view-only badge in the V2 form", async () => {
-      editAccess.canEdit = false;
-      await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
-
-      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(true);
-      expect(wrapper.findComponent(RunaiViewOnlyBadge).exists()).toBe(false);
-    });
-
     it("doesn't mark the view form view-only for a user who can edit the department", async () => {
-      orgUnitFormsV3Gate.enabled = true;
       await mountComponent({ ...editRoute, name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_VIEW });
 
       expect(viewOnlySections()).toBe(false);
@@ -318,7 +274,6 @@ describe("DepartmentEdit", () => {
     });
 
     it("reloads the department when browser Back returns from New to its edit route", async () => {
-      orgUnitFormsV3Gate.enabled = true;
       await mountComponent({ ...editRoute, params: { id: DEPARTMENT_ID } });
 
       mockRoute.name = DEPARTMENT_ROUTE_NAMES.DEPARTMENT_NEW;
@@ -398,13 +353,20 @@ describe("DepartmentEdit", () => {
     it("loads node pools metadata on mount for new department", async () => {
       await mountComponent();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
+    });
+
+    it("loads every node pool of the cluster, not only the first page", async () => {
+      await mountComponent();
+
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalledWith([`clusterId==${CLUSTER_ID}`]);
+      expect(clusterService.getNodepoolsMinimal).not.toHaveBeenCalled();
     });
 
     it("passes all node pools metadata to form", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const nodePoolsMinimal = form.props("nodePoolsMinimal") as NodepoolMinimal[];
 
       expect(nodePoolsMinimal).toHaveLength(2);
@@ -413,14 +375,14 @@ describe("DepartmentEdit", () => {
     });
 
     it("says the node pools couldn't load and shows the error page instead of empty steps", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockRejectedValue(new Error("Network error"));
       const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await mountComponent();
 
       expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({ type: "negative" }));
       expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
-      expect(wrapper.findComponent({ name: "DepartmentEditFormV2" }).exists()).toBe(false);
+      expect(wrapper.findComponent({ name: "DepartmentEditFormV3" }).exists()).toBe(false);
       logSpy.mockRestore();
     });
 
@@ -430,7 +392,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("loads GPU, CPU core and CPU memory totals on mount, whatever the CPU quota setting", async () => {
@@ -450,7 +412,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const nodePoolTotals = form.props("nodePoolTotals");
 
       // Should pass empty object when telemetry fails
@@ -469,13 +431,13 @@ describe("DepartmentEdit", () => {
 
       vi.clearAllMocks();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const newClusterId = "new-cluster-id";
 
       form.vm.$emit("update-scope", { clusterId: newClusterId });
       await flushPromises();
 
-      expect(clusterService.getNodepoolsMinimal).toHaveBeenCalled();
+      expect(clusterService.getAllNodepoolsMinimal).toHaveBeenCalled();
     });
 
     it("reloads node pool telemetry when scope changes", async () => {
@@ -483,7 +445,7 @@ describe("DepartmentEdit", () => {
 
       vi.clearAllMocks();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const newClusterId = "new-cluster-id";
 
       form.vm.$emit("update-scope", { clusterId: newClusterId });
@@ -501,7 +463,7 @@ describe("DepartmentEdit", () => {
     it("requests leave confirmation on cancel", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       form.vm.$emit("on-cancel");
       await flushPromises();
 
@@ -514,7 +476,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       form.vm.$emit("on-cancel");
       await flushPromises();
 
@@ -527,7 +489,7 @@ describe("DepartmentEdit", () => {
       window.history.replaceState(null, "");
 
       await mountComponent();
-      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-cancel");
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-cancel");
       await flushPromises();
 
       expect(mockRouter.back).not.toHaveBeenCalled();
@@ -539,7 +501,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       form.vm.$emit("on-cancel");
       await flushPromises();
 
@@ -555,7 +517,7 @@ describe("DepartmentEdit", () => {
     it("creates department and shows success notification", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onCompleteMock = vi.fn();
 
       form.vm.$emit("on-save", {
@@ -573,7 +535,7 @@ describe("DepartmentEdit", () => {
     it("navigates to department index after create with Close action", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       form.vm.$emit("on-save", {
         department: { name: "New Department", clusterId: CLUSTER_ID },
@@ -591,7 +553,7 @@ describe("DepartmentEdit", () => {
     it("runs the form's follow-up for a created department before navigating away", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const steps: string[] = [];
       vi.mocked(mockRouter.push).mockImplementationOnce(() => {
         steps.push("navigate");
@@ -616,7 +578,7 @@ describe("DepartmentEdit", () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const onComplete = vi.fn();
 
-      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
         department: { name: "New Department", clusterId: CLUSTER_ID },
         action: ESaveOrgUnitAction.Close,
         onSaved: vi.fn().mockRejectedValue(new Error("administrators failed")),
@@ -633,7 +595,7 @@ describe("DepartmentEdit", () => {
     it("reports the department as created even when the form's follow-up fails", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onComplete = vi.fn();
       const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       form.vm.$emit("on-save", {
@@ -652,7 +614,7 @@ describe("DepartmentEdit", () => {
     it("does not navigate after create with Continue action", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       form.vm.$emit("on-save", {
         department: { name: "New Department", clusterId: CLUSTER_ID },
@@ -670,7 +632,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       form.vm.$emit("on-save", {
         department: { name: "New Department", clusterId: CLUSTER_ID },
@@ -691,7 +653,7 @@ describe("DepartmentEdit", () => {
 
       const onError = vi.fn();
       const onComplete = vi.fn();
-      wrapper.findComponent({ name: "DepartmentEditFormV2" }).vm.$emit("on-save", {
+      wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
         department: { name: "New Department", clusterId: CLUSTER_ID },
         action: ESaveOrgUnitAction.Continue,
         onComplete,
@@ -710,7 +672,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onCompleteMock = vi.fn();
 
       form.vm.$emit("on-save", {
@@ -736,7 +698,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onCompleteMock = vi.fn();
 
       form.vm.$emit("on-save", {
@@ -757,7 +719,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const steps: string[] = [];
       vi.mocked(mockRouter.push).mockImplementationOnce(() => {
         steps.push("navigate");
@@ -780,7 +742,7 @@ describe("DepartmentEdit", () => {
       });
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onComplete = vi.fn();
       form.vm.$emit("on-save", {
         department: mockDepartment,
@@ -803,7 +765,7 @@ describe("DepartmentEdit", () => {
       vi.mocked(orgUnitService.updateDepartment).mockRejectedValueOnce(new Error("failed"));
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onSaved = vi.fn();
       const onError = vi.fn();
       form.vm.$emit("on-save", { department: mockDepartment, action: ESaveOrgUnitAction.Save, onSaved, onError });
@@ -820,7 +782,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       form.vm.$emit("on-save", {
         department: { ...mockDepartment, name: "Updated Department" },
@@ -841,7 +803,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       form.vm.$emit("on-save", {
         department: { ...mockDepartment, name: "Updated Department" },
@@ -864,7 +826,7 @@ describe("DepartmentEdit", () => {
         params: { id: DEPARTMENT_ID },
       });
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       const onCompleteMock = vi.fn();
 
       form.vm.$emit("on-save", {
@@ -896,7 +858,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.props("isDepartmentSubmitting")).toBe(false);
 
       form.vm.$emit("on-save", {
@@ -921,10 +883,10 @@ describe("DepartmentEdit", () => {
   // ==========================================================================
 
   describe("Props Passing", () => {
-    it("passes all required props to DepartmentEditFormV2", async () => {
+    it("passes all required props to the form", async () => {
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
 
       expect(form.props()).toMatchObject({
         isNewDepartment: true,
@@ -963,7 +925,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.props("nodePoolTotals")).toEqual({
         default: { cpuCores: 64, memoryBytes: 10737418240, totalGpus: 20 },
         "gpu-pool": { cpuCores: 0, memoryBytes: 0, totalGpus: 8 },
@@ -981,7 +943,7 @@ describe("DepartmentEdit", () => {
 
       await mountComponent();
 
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
+      const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
       expect(form.props("nodePoolTotals")).toEqual({
         default: { cpuCores: 0, memoryBytes: 0, totalGpus: 20 },
       });
@@ -1033,21 +995,12 @@ describe("DepartmentEdit", () => {
     });
   });
 
-  // ==========================================================================
-  // Over-Quota Priority Feature Toggle Tests
-  // ==========================================================================
-
-  describe("V3 form and node pool capabilities", () => {
-    beforeEach(() => {
-      orgUnitFormsV3Gate.enabled = true;
-    });
-
-    it("keeps the saved weights whatever the tenant over-quota setting", async () => {
+  describe("Node pool capabilities", () => {
+    it("keeps the saved weights in node pools with adjustable weights", async () => {
       await mountComponent({
         name: DEPARTMENT_ROUTE_NAMES.DEPARTMENT_EDIT,
         params: { id: DEPARTMENT_ID },
       });
-      vi.spyOn(useSettingStore(wrapper.vm.$pinia), "isOverQuotaPriorityEnabled", "get").mockReturnValue(false);
 
       wrapper.findComponent({ name: "DepartmentEditFormV3" }).vm.$emit("on-save", {
         department: {
@@ -1064,7 +1017,6 @@ describe("DepartmentEdit", () => {
 
     it("gives a new department CPU and memory only in node pools with CPU quota", async () => {
       await mountComponent();
-      expect(useSettingStore(wrapper.vm.$pinia).isCPUResourcesQuotaEnabled).toBe(false);
 
       const [cpuPool, gpuOnlyPool] = wrapper.findComponent({ name: "DepartmentEditFormV3" }).props("department")
         .resources as Resources[];
@@ -1076,7 +1028,7 @@ describe("DepartmentEdit", () => {
     });
 
     it("creates a department with the weight equal to the quota in pools without adjustable weights", async () => {
-      vi.mocked(clusterService.getNodepoolsMinimal).mockResolvedValue([
+      vi.mocked(clusterService.getAllNodepoolsMinimal).mockResolvedValue([
         mockCpuEnabledNodePool,
         {
           ...mockCpuDisabledNodePool,
@@ -1173,7 +1125,7 @@ describe("DepartmentEdit", () => {
     it("keeps the latest cluster's node pools when an earlier cluster answers last", async () => {
       await mountComponent();
       let answerFirst: (pools: NodepoolMinimal[]) => void = () => undefined;
-      vi.mocked(clusterService.getNodepoolsMinimal)
+      vi.mocked(clusterService.getAllNodepoolsMinimal)
         .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
         .mockResolvedValueOnce([mockCpuDisabledNodePool] as NodepoolMinimal[]);
       const form = wrapper.findComponent({ name: "DepartmentEditFormV3" });
@@ -1199,135 +1151,6 @@ describe("DepartmentEdit", () => {
 
       expect(useAppStore(wrapper.vm.$pinia).setFallback).toHaveBeenCalledWith(true);
       errorSpy.mockRestore();
-    });
-  });
-
-  describe("Over-Quota Priority Feature Toggle", () => {
-    it("calls updateOverQuotaWeightToDeserved when feature is disabled", async () => {
-      const updateOverQuotaWeightToDeservedSpy = vi.spyOn(orgUnitUtil, "updateOverQuotaWeightToDeserved");
-      const alignCpuAndMemoryLimitsByGpuSpy = vi.spyOn(orgUnitUtil, "alignCpuAndMemoryLimitsByGpu");
-
-      await mountComponent();
-
-      const pinia = wrapper.vm.$pinia;
-      if (pinia) {
-        const settingStore = useSettingStore(pinia);
-        // Mock feature toggle as disabled
-        vi.spyOn(settingStore, "isOverQuotaPriorityEnabled", "get").mockReturnValue(false);
-      }
-
-      const departmentWithResources = {
-        ...mockDepartment,
-        resources: [
-          {
-            nodePool: { name: "default", id: "1" },
-            gpu: { deserved: 10, overQuotaWeight: 5, limit: null },
-          },
-        ] as Resources[],
-      };
-
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      form.vm.$emit("on-save", {
-        department: departmentWithResources,
-        action: ESaveOrgUnitAction.Close,
-        onComplete: vi.fn(),
-      });
-      await flushPromises();
-
-      expect(alignCpuAndMemoryLimitsByGpuSpy).toHaveBeenCalled();
-      expect(updateOverQuotaWeightToDeservedSpy).toHaveBeenCalled();
-    });
-
-    it("does not call updateOverQuotaWeightToDeserved when feature is enabled", async () => {
-      const updateOverQuotaWeightToDeservedSpy = vi.spyOn(orgUnitUtil, "updateOverQuotaWeightToDeserved");
-      const alignCpuAndMemoryLimitsByGpuSpy = vi.spyOn(orgUnitUtil, "alignCpuAndMemoryLimitsByGpu");
-
-      await mountComponent();
-
-      const pinia = wrapper.vm.$pinia;
-      if (pinia) {
-        const settingStore = useSettingStore(pinia);
-        // Mock feature toggle as enabled
-        vi.spyOn(settingStore, "isOverQuotaPriorityEnabled", "get").mockReturnValue(true);
-      }
-
-      const departmentWithResources = {
-        ...mockDepartment,
-        resources: [
-          {
-            nodePool: { name: "default", id: "1" },
-            gpu: { deserved: 10, overQuotaWeight: 5, limit: null },
-          },
-        ] as Resources[],
-      };
-
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      form.vm.$emit("on-save", {
-        department: departmentWithResources,
-        action: ESaveOrgUnitAction.Close,
-        onComplete: vi.fn(),
-      });
-      await flushPromises();
-
-      expect(alignCpuAndMemoryLimitsByGpuSpy).toHaveBeenCalled();
-      expect(updateOverQuotaWeightToDeservedSpy).not.toHaveBeenCalled();
-    });
-
-    it("does not transform resources when resources array is empty", async () => {
-      const updateOverQuotaWeightToDeservedSpy = vi.spyOn(orgUnitUtil, "updateOverQuotaWeightToDeserved");
-      const alignCpuAndMemoryLimitsByGpuSpy = vi.spyOn(orgUnitUtil, "alignCpuAndMemoryLimitsByGpu");
-
-      await mountComponent();
-
-      const departmentWithoutResources = {
-        ...mockDepartment,
-        resources: [],
-      };
-
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      form.vm.$emit("on-save", {
-        department: departmentWithoutResources,
-        action: ESaveOrgUnitAction.Close,
-        onComplete: vi.fn(),
-      });
-      await flushPromises();
-
-      expect(alignCpuAndMemoryLimitsByGpuSpy).not.toHaveBeenCalled();
-      expect(updateOverQuotaWeightToDeservedSpy).not.toHaveBeenCalled();
-    });
-
-    it("creates department successfully when feature is disabled and overQuotaWeight is set", async () => {
-      await mountComponent();
-
-      const pinia = wrapper.vm.$pinia;
-      if (pinia) {
-        const settingStore = useSettingStore(pinia);
-        vi.spyOn(settingStore, "isOverQuotaPriorityEnabled", "get").mockReturnValue(false);
-      }
-
-      const departmentWithOverQuota = {
-        name: "Test Department",
-        clusterId: CLUSTER_ID,
-        resources: [
-          {
-            nodePool: { name: "default", id: "1" },
-            gpu: { deserved: 10, overQuotaWeight: 5, limit: null },
-          },
-        ] as Resources[],
-      };
-
-      const form = wrapper.findComponent({ name: "DepartmentEditFormV2" });
-      form.vm.$emit("on-save", {
-        department: departmentWithOverQuota,
-        action: ESaveOrgUnitAction.Close,
-        onComplete: vi.fn(),
-      });
-      await flushPromises();
-
-      // Should successfully create without backend validation error
-      expect(orgUnitService.createDepartment).toHaveBeenCalled();
-      expect(notifyMock).toHaveBeenCalled();
-      expect(mockRouter.push).toHaveBeenCalled();
     });
   });
 });

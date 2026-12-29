@@ -34,7 +34,7 @@ type WorkflowS3StorageRef struct {
 	Type *WorkflowStorageType `json:"type,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
-	// The outputs of other tasks that the task reads.
+	// The outputs of other tasks, and the directories in the storage's bucket, that the task reads.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Inputs *[]WorkflowStorageRefInput `json:"inputs,omitempty"`
 	Inputs *[]WorkflowStorageRefInput `json:"inputs,omitempty" gorm:"serializer:json; type:jsonb;"`

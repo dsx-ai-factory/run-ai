@@ -4,13 +4,11 @@
  */
 
 import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
-import { ENABLE_NON_QUOTA_SCHEDULING_MODES } from "@/constants/node-pool.constants";
 import {
   type INodePoolFormDraft,
   binPackLabel,
   spreadLabel,
   NODE_POOL_LABEL_REGEX,
-  GUARANTEED_QUOTA_CAPABILITIES,
   NODE_POOL_CONFIGURATION_DEFAULTS,
   EMPTY_PRIORITY_LABEL,
   NodePoolPhaseMap,
@@ -21,9 +19,7 @@ import {
 } from "@/models/node-pool.model";
 import { docsUtil } from "@/utils/docs.util/docs.util";
 import {
-  type Nodepool,
   type NodepoolCreateFields,
-  type NodepoolUpdateFields,
   NodeTelemetryType,
   PlacementStrategy,
   type TelemetryResponse,
@@ -36,7 +32,6 @@ import type { IAdditionalNodePoolTableFields, INodePoolTable } from "@/table-mod
 import { ENodeTelemetryGroupBy } from "@/models/cluster.model";
 import type { INodeTable } from "@/table-models/node.table-model";
 import { deepCopy } from "@/utils/common.util";
-import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { stringUtil } from "@/utils/string.util";
 import { isValidRegExp } from "@/common/form.validators";
 import { errorMessages } from "@/common/error-message.constant";
@@ -56,7 +51,6 @@ export const nodePoolUtil = {
   getStatusColOptions,
   enrichNodePoolsWithTelemetry,
   getEmptyNodePool,
-  getNodePoolUpdateRequest,
   enrichNodesWithTelemetry,
 };
 
@@ -219,37 +213,12 @@ function getEmptyNodePool(clusterId?: string): NodepoolCreateFields {
   };
 }
 
-function getNodePoolUpdateRequest(nodePool: Nodepool): NodepoolUpdateFields {
-  const isDefaultNodePool = nodePool.name === DEFAULT_NODE_POOL_NAME;
-  const commonFields = {
-    schedulingConfiguration: nodePool.schedulingConfiguration,
-    ...(nodePool.gpuNetworkAccelerationDetection && {
-      gpuNetworkAccelerationDetection: nodePool.gpuNetworkAccelerationDetection,
-    }),
-    ...(nodePool.gpuNetworkAccelerationLabelKey && {
-      gpuNetworkAccelerationLabelKey: nodePool.gpuNetworkAccelerationLabelKey,
-    }),
-    ...(nodePool.networkTopologyId && {
-      networkTopologyId: nodePool.networkTopologyId,
-    }),
-  };
-  if (isDefaultNodePool) return commonFields;
-  return {
-    ...commonFields,
-    labelKey: nodePool.labelKey,
-    labelValue: nodePool.labelValue,
-    networkTopologyId: nodePool.networkTopologyId,
-  };
-}
-
 function createNodePoolDraft(clusterId = ""): INodePoolFormDraft {
   const pool = getEmptyNodePool(clusterId);
   return {
     ...pool,
     description: "",
-    schedulingCapabilities: {
-      ...(ENABLE_NON_QUOTA_SCHEDULING_MODES ? PROPORTIONAL_CAPABILITIES : GUARANTEED_QUOTA_CAPABILITIES),
-    },
+    schedulingCapabilities: { ...PROPORTIONAL_CAPABILITIES },
     schedulingConfiguration: {
       ...pool.schedulingConfiguration,
       gpuPodsPlacementStrategy: { node: NODE_POOL_CONFIGURATION_DEFAULTS.gpuNodePlacement },

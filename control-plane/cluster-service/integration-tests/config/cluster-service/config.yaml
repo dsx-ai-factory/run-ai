@@ -15,9 +15,6 @@ CACHE_ENABLED: "false"
 AUDIT_ENABLED: "false"
 AUDIT_ENABLE_PRINT_TO_STDOUT: "false"
 
-# Replaces the authorization and temp-backend-settings clients with in-process mocks
-USE_MOCKS: "true"
-
 # App
 APP_HOST: localhost.example.com
 CLUSTER_HOST_TEMPLATE: "%s.localhost.example.com"

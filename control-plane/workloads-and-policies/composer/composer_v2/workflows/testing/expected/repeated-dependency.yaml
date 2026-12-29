@@ -46,6 +46,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - prepare
@@ -87,12 +89,22 @@ Workflow:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - train
@@ -134,12 +146,22 @@ Workflow:
           run.ai/workflow-group: train
           run.ai/workflow-task: fit
       name: task-1-fit
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - evaluate
@@ -181,7 +203,15 @@ Workflow:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

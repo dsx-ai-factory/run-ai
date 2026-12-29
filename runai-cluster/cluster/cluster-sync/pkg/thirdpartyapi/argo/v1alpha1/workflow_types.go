@@ -28,12 +28,16 @@ type WorkflowList struct {
 type WorkflowSpec struct {
 	Entrypoint string     `json:"entrypoint,omitempty"`
 	Templates  []Template `json:"templates,omitempty"`
+	// Shutdown is set to stop the Workflow: Terminate stops its running pods, and Stop lets them end first.
+	Shutdown string `json:"shutdown,omitempty"`
 }
 
 type Template struct {
 	Name     string       `json:"name,omitempty"`
 	Metadata Metadata     `json:"metadata,omitempty"`
 	DAG      *DAGTemplate `json:"dag,omitempty"`
+	// Daemon is set on the tasks of a group with a leader other than the leader, which Argo stops once the leader ends.
+	Daemon *bool `json:"daemon,omitempty"`
 }
 
 type Metadata struct {
@@ -102,4 +106,11 @@ type NodeStatus struct {
 
 type Outputs struct {
 	ExitCode *string `json:"exitCode,omitempty"`
+	// Parameters include the exit code of the task's command and its action, which the wrapper reports.
+	Parameters []Parameter `json:"parameters,omitempty"`
+}
+
+type Parameter struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
 }

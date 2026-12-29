@@ -123,6 +123,7 @@ class AccessKeyMapperTest {
         assertThat(properties).anyMatch(p -> MapperUtils.GROUPS_USER_ATTRIBUTE.equals(p.getName()));
         assertThat(properties).anyMatch(p -> MapperUtils.MULTIVALUED_ATTRIBUTE.equals(p.getName()));
         assertThat(properties).anyMatch(p -> MapperUtils.GROUPS_INTERSECTION_ENABLED_ATTRIBUTE.equals(p.getName()));
+        assertThat(properties).anyMatch(p -> OIDCAttributeMapperHelper.JSON_TYPE.equals(p.getName()));
     }
 
     @Test
@@ -374,6 +375,97 @@ class AccessKeyMapperTest {
     @Test
     void testMapperUtilsIntersectEmptyLists() {
         assertThat(MapperUtils.intersect(Collections.emptyList(), Arrays.asList("a", "b"))).isEmpty();
+    }
+
+    @Test
+    void testMultivaluedClaimIsEmittedAsIntsWhenJsonTypeIsInt() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            config.put(OIDCAttributeMapperHelper.JSON_TYPE, "int");
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Arrays.asList("7001", "7002"));
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList(7001, 7002));
+        }
+    }
+
+    @Test
+    void testScalarClaimIsEmittedAsIntWhenJsonTypeIsInt() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            config.put(OIDCAttributeMapperHelper.JSON_TYPE, "int");
+            config.put(MapperUtils.MULTIVALUED_ATTRIBUTE, "false");
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Arrays.asList("3020"));
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(3020);
+        }
+    }
+
+    @Test
+    void testNonNumericValuesAreSkippedWhenJsonTypeIsInt() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            config.put(OIDCAttributeMapperHelper.JSON_TYPE, "int");
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Arrays.asList("7001", "not-a-number", "7002"));
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList(7001, 7002));
+        }
+    }
+
+    @Test
+    void testEmptyMultivaluedClaimStaysAnEmptyListWhenJsonTypeIsInt() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            config.put(OIDCAttributeMapperHelper.JSON_TYPE, "int");
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Collections.emptyList());
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat((List<?>) token.getOtherClaims().get("access_key_groups")).isEmpty();
+        }
+    }
+
+    @Test
+    void testEmptyScalarClaimIsAnEmptyStringWhenJsonTypeIsInt() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            config.put(OIDCAttributeMapperHelper.JSON_TYPE, "int");
+            config.put(MapperUtils.MULTIVALUED_ATTRIBUTE, "false");
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Collections.emptyList());
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo("");
+        }
+    }
+
+    @Test
+    void testClaimStaysStringsWhenJsonTypeIsNotConfigured() {
+        try (MockedStatic<MapperUtils> mockedUtils = mockStatic(MapperUtils.class)) {
+            when(client.getAttribute("runai.created.by")).thenReturn("testuser");
+            when(userProvider.getUserByUsername(realm, "testuser")).thenReturn(actualUser);
+            mockedUtils.when(() -> MapperUtils.getUserAttribute(actualUser, mappingModel, MapperUtils.GROUPS_USER_ATTRIBUTE))
+                      .thenReturn(Arrays.asList("7001", "7002"));
+
+            mapper.setClaim(token, mappingModel, userSession, keycloakSession, clientSessionCtx);
+
+            assertThat(token.getOtherClaims().get("access_key_groups")).isEqualTo(Arrays.asList("7001", "7002"));
+        }
     }
 
     @Test

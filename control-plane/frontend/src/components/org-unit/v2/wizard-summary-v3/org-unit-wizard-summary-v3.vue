@@ -16,10 +16,11 @@
           <span class="text-b-overline-caps text-b-sub">{{ section.title }}</span>
           <runai-tooltip v-if="section.tooltip" :tooltip-text="section.tooltip" width="300px" />
         </div>
-        <div v-if="section.lines?.length" class="summary-section-lines column no-wrap text-b-body1">
-          <span v-for="(line, lineIndex) in section.lines" :key="lineIndex" class="summary-section-value">{{
-            line
-          }}</span>
+        <div v-if="section.pools?.length" class="summary-pools column no-wrap text-b-body1">
+          <div v-for="pool in section.pools" :key="pool.name" class="column no-wrap">
+            <span class="summary-section-value text-b-sub">{{ pool.name }}</span>
+            <span v-for="detail in pool.details" :key="detail" class="summary-section-value">{{ detail }}</span>
+          </div>
         </div>
         <span v-else class="summary-section-value" :class="section.isCount ? 'text-b-h6-md' : 'text-b-body1'">
           {{ section.value }}
@@ -35,7 +36,7 @@ import { RunaiTooltip } from "@/components/common/runai-tooltip";
 import { stringUtil } from "@/utils/string.util";
 import { useWizardPreview } from "@/composables/org-unit/use-wizard-preview.composable";
 import type { SchedulingRules } from "@/swagger-models/org-unit-service-client";
-import type { EQuotaEntity } from "@/models/resource.model";
+import { EQuotaEntity } from "@/models/resource.model";
 
 interface ISummarySection {
   aid: string;
@@ -43,7 +44,7 @@ interface ISummarySection {
   value: string;
   tooltip?: string;
   isCount?: boolean;
-  lines?: string[];
+  pools?: ISummaryNodePoolResources[];
 }
 
 export interface ISummaryNodePoolResources {
@@ -56,6 +57,8 @@ export interface IProps {
   accessRulesCount: number;
   schedulingRules?: SchedulingRules | null;
   clusterName?: string;
+  // Projects only: a project's scope is its department.
+  departmentName?: string;
   administratorsCount?: number;
   nodePoolResources?: ISummaryNodePoolResources[];
   projectsCount?: number;
@@ -73,12 +76,18 @@ const schedulingRulesCount = computed(() => {
   return Object.values(schedulingRules ?? {}).filter((rule) => rule !== undefined && rule !== null).length;
 });
 
+const isProject = computed(() => props.entityType === EQuotaEntity.project);
+
 const sections = computed<ISummarySection[]>(() => [
-  { aid: "cluster", title: "Cluster", value: props.clusterName ?? NOT_SET },
+  isProject.value
+    ? { aid: "department", title: "Department", value: props.departmentName ?? NOT_SET }
+    : { aid: "cluster", title: "Cluster", value: props.clusterName ?? NOT_SET },
   {
     aid: "administrators",
     title: "Administrator(s)",
-    tooltip: `${stringUtil.capitalizeString(props.entityType)} administrators can manage the ${props.entityType} and its projects`,
+    tooltip: isProject.value
+      ? "Project administrators can manage the project"
+      : `${stringUtil.capitalizeString(props.entityType)} administrators can manage the ${props.entityType} and its projects`,
     value: props.administratorsCount === undefined ? NOT_SET : String(props.administratorsCount),
     isCount: true,
   },
@@ -87,14 +96,18 @@ const sections = computed<ISummarySection[]>(() => [
     title: "Resources",
     tooltip: "All the resources available for matching labeled nodes within the node pool",
     value: NOT_SET,
-    lines: props.nodePoolResources?.flatMap(({ name, details }) => [name, ...details]),
+    pools: props.nodePoolResources,
   },
-  {
-    aid: "projects",
-    title: "Projects",
-    value: props.projectsCount === undefined ? NOT_SET : String(props.projectsCount),
-    isCount: true,
-  },
+  ...(isProject.value
+    ? []
+    : [
+        {
+          aid: "projects",
+          title: "Projects",
+          value: props.projectsCount === undefined ? NOT_SET : String(props.projectsCount),
+          isCount: true,
+        },
+      ]),
   {
     aid: "scheduling-rules",
     title: "Scheduling rules",
@@ -135,6 +148,10 @@ const sections = computed<ISummarySection[]>(() => [
 
   // Matches the help icons in the scheduling table's headers; runai-tooltip pins its icon to this variable.
   --icon-size-default: var(--icon-size-small);
+}
+
+.summary-pools {
+  gap: var(--space-s);
 }
 
 .summary-section-value {

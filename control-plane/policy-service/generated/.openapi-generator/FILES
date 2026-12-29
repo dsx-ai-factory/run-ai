@@ -230,6 +230,17 @@ pkg/api/model_item_selectors_with_scope_value.go
 pkg/api/model_label.go
 pkg/api/model_labels_defaults.go
 pkg/api/model_list_gvk_policies_resp.go
+pkg/api/model_load_aware_routing.go
+pkg/api/model_load_aware_routing_model_server.go
+pkg/api/model_load_aware_routing_model_server_options.go
+pkg/api/model_load_aware_routing_model_server_options_options_inner.go
+pkg/api/model_load_aware_routing_model_server_rules.go
+pkg/api/model_load_aware_routing_profile.go
+pkg/api/model_load_aware_routing_profile_options.go
+pkg/api/model_load_aware_routing_profile_options_options_inner.go
+pkg/api/model_load_aware_routing_profile_rules.go
+pkg/api/model_load_aware_routing_rules.go
+pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_mapping.go
 pkg/api/model_mapping_cre_upd_request.go
 pkg/api/model_mapping_delete_spec_selectors_req.go

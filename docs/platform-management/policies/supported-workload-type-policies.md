@@ -82,6 +82,14 @@ Each enforcement defines how the selected field is controlled during workload su
 | Range            | Restricts numeric values by minimum, maximum, and step increment.                                                                                                                                                                  |
 | Quantity         | Enforces a Kubernetes resource quantity to fall within the inclusive range \[min, max], optionally restricted to increments of step starting from min. All bounds must be valid Kubernetes quantities such as 100m, 1Gi, or 500Mi. |
 
+<Note>
+
+**Note**
+
+In an SSO-enabled installation, the `set` and `default` enforcements can take the value of the `runAsUser`, `runAsGroup` and `supplementalGroups` fields from the IdP token of the user who submits the workload. In the YAML editor, use `fromIdpToken: uid`, `gid` or `supplementalGroups` in place of `value`. Use the attribute that matches the field, and do not combine it with `value`. This option is not available in the Rule builder. For an example, see [Policy YAML examples](policy-yaml-examples-supported.md#deployment-run-each-workload-as-its-submitter).
+
+</Note>
+
 ## Adding a Policy
 
 To create a new supported workload type policy:

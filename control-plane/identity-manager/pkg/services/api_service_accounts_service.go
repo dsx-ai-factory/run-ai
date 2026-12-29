@@ -32,6 +32,7 @@ import (
 	auth_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	authorization_api "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/generated"
 	authorization_utils "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/helpers"
+	"github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client/structs"
 	internalCache "github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/cache"
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam"
@@ -259,9 +260,18 @@ func (s *ServiceAccountsApiService) GetInstallerServiceAccount(ctx context.Conte
 }
 
 func (s *ServiceAccountsApiService) MintInstallerBootstrapToken(ctx context.Context, clusterId string, tenantId string) (api.ImplResponse, error) {
-	realmKey, err := s.getRealmKey(ctx, tenantId)
+	var err error
+	if tenantId != "" {
+		// The route has no AuthorizeMiddleware, so nothing has put the caller's permitted
+		// scopes in ctx, and the cross-tenant gate in getRealmKey needs them.
+		ctx, err = s.authzClient.WithPermittedScopes(ctx, authorization_api.RESOURCETYPE_CLUSTER, clusterId, authorization_api.ACTION_CREATE)
+	}
+	var realmKey string
+	if err == nil {
+		realmKey, err = s.getRealmKey(ctx, tenantId)
+	}
 	if err != nil {
-		if strings.HasPrefix(err.Error(), "unauthorized") {
+		if errors.Is(err, structs.ErrPermissionDenied) || strings.HasPrefix(err.Error(), "unauthorized") {
 			return api.Response(http.StatusUnauthorized, err.Error()), utils.Error{Code: http.StatusUnauthorized, Message: "unauthorized to mint installer bootstrap token"}
 		}
 		return utils.HandleError(ctx, utils.ServiceAccount, utils.ClientId, clusterId, err, "failed resolving realm for installer bootstrap token")

@@ -20,27 +20,17 @@ func workflowWrapperConfig(image string) ClusterStorageConfig {
 	return NewClusterStorageConfigFromCluster(ClusterWithConfig(reported))
 }
 
-var _ = Describe("ComposeWorkflowWrapperImage", func() {
-	It("passes the reported image and routing cookie to the selected setter", func() {
-		image := "registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-		fc := &FieldsComposer{ClusterStorageConfig: workflowWrapperConfig(image)}
-		var target string
-		setter := func(src *string, value any, cookie any) *workloadsApi.Error {
-			Expect(cookie).To(Equal("routing-key"))
-			return StringToString(src, value, nil)
-		}
-		Expect(fc.ComposeWorkflowWrapperImage(&target, setter, "routing-key")()).To(BeNil())
-		Expect(target).To(Equal(image))
-	})
-
+// The reported image and the options are covered by the workflow composer's input VS expected tests, which always have
+// an image.
+var _ = Describe("ComposeWorkflowWrapper", func() {
 	DescribeTable("rejects missing cluster images before invoking the setter", func(config ClusterStorageConfig) {
 		fc := &FieldsComposer{ClusterStorageConfig: config}
 		called := false
-		setter := func(_ *string, _ any, _ any) *workloadsApi.Error {
+		setter := func(_ *WorkflowWrapperInfo, _ any, _ any) *workloadsApi.Error {
 			called = true
 			return nil
 		}
-		err := fc.ComposeWorkflowWrapperImage(nil, setter, nil)()
+		err := fc.ComposeWorkflowWrapper(nil, nil, setter, nil)()
 		Expect(err).NotTo(BeNil())
 		Expect(err.Code).To(Equal(int32(http.StatusServiceUnavailable)))
 		Expect(err.Message).To(Equal(ErrClusterValueMissing("workflowWrapperImage").Message))

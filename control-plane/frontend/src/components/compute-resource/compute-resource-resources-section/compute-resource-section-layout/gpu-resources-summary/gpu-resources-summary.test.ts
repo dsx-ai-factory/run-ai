@@ -42,6 +42,33 @@ describe("gpu-resources-summary.vue", () => {
   });
 
   describe("Computed: totalGpuResources", () => {
+    it.each([
+      [0, "0 GPUs"],
+      [1, "1 GPU"],
+      [2, "2 GPUs"],
+    ] as const)("labels a device count of %i in the summary and tooltip", (gpuDevicesRequest, expected) => {
+      wrapper = createWrapper({ gpuResources: { gpuDevicesRequest } });
+      expect(wrapper.get(".text-h6").text()).toBe(expected);
+      expect(wrapper.get(".mock-tooltip").text()).toBe(`(${expected})`);
+    });
+
+    it("uses singular labels for a single device on a single replica", () => {
+      wrapper = createWrapper({ gpuResources: { gpuDevicesRequest: 1 }, replicas: { min: 1, max: 1 } });
+      expect(wrapper.get(".text-h6").text()).toBe("1 GPU");
+      expect(wrapper.get(".mock-tooltip").text()).toBe("(1 GPU) x (1 Replica)");
+    });
+
+    it("labels the device count independently of a single worker", () => {
+      wrapper = createWrapper({ gpuResources: { gpuDevicesRequest: 2 }, workers: 1 });
+      expect(wrapper.get(".mock-tooltip").text()).toBe("(2 GPUs) x (1 Worker)");
+    });
+
+    it("labels a single device separately from a replica range", () => {
+      wrapper = createWrapper({ gpuResources: { gpuDevicesRequest: 1 }, replicas: { min: 1, max: 2 } });
+      expect(wrapper.get(".text-h6").text()).toBe("1-2 GPUs");
+      expect(wrapper.get(".mock-tooltip").text()).toBe("(1 GPU) x (1-2 Replicas)");
+    });
+
     it("shows total GPUs for device request (no workers/replicas)", () => {
       wrapper = createWrapper({ gpuResources: { gpuDevicesRequest: 2 } });
       expect(wrapper.text()).toContain("2 GPUs");
@@ -64,7 +91,7 @@ describe("gpu-resources-summary.vue", () => {
       wrapper = createWrapper({
         gpuResources: { gpuDevicesRequest: 2, gpuRequestType: "portion", gpuPortionRequest: 0.5 },
       });
-      expect(wrapper.text()).toContain("1.00 GPUs");
+      expect(wrapper.get(".text-h6").text()).toBe("1.00 GPU");
       expect(wrapper.text()).toContain("(2 GPUs) x (50%)");
     });
 

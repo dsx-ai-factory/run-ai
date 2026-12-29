@@ -10,8 +10,9 @@
     anchor="bottom middle"
     self="bottom middle"
   >
+    <!-- QInput schedules a timer even for zero. Omit the delay for synchronous updates. -->
     <q-input
-      :debounce="300"
+      :debounce="debounce || undefined"
       type="number"
       class="policy-quantity-input"
       :aid="aid"
@@ -21,7 +22,8 @@
       :class="elementClasses"
       :style="inlineStyle"
       :model-value="modelValue"
-      :disable="disableInput"
+      :disable="disableInput && !validateWhenDisabled"
+      :readonly="disableInput && validateWhenDisabled"
       :stack-label="stackLabel"
       :placeholder="placeholder"
       :label="label"
@@ -74,6 +76,11 @@ export default defineComponent({
       type: String as PropType<string>,
       required: false,
     },
+    // Read-only fields stay registered with QForm when another control can invalidate them.
+    validateWhenDisabled: {
+      type: Boolean,
+      default: false,
+    },
     disable: {
       type: Boolean as PropType<boolean>,
       required: false,
@@ -98,6 +105,11 @@ export default defineComponent({
     step: {
       type: Number as PropType<number>,
       required: false,
+    },
+    debounce: {
+      type: Number as PropType<number>,
+      required: false,
+      default: 300,
     },
     inputClass: {
       type: String as PropType<string>,
@@ -158,7 +170,7 @@ export default defineComponent({
       try {
         const maxInBytes = resourceUtil.parseK8sResourceSizeToBytes(this.policyRules?.max || "");
         const maxInUnitSize = resourceUtil.convertBytesToK8sResourceSizeUnit(maxInBytes, this.unitSize);
-        return maxInUnitSize;
+        return Math.min(maxInUnitSize, this.maxValue ?? Infinity);
       } catch (e) {
         console.error(e);
         return this.maxValue;
@@ -176,7 +188,7 @@ export default defineComponent({
       }
     },
     rulesWithPolicy(): ValidationRule[] {
-      const rules = this.rules || [];
+      const rules = [...(this.rules ?? [])];
       this.policyRules?.required && rules.push(this.requiredRule);
       this.max && rules.push(this.maxRule);
       !isNullOrUndefined(this.min) && rules.push(this.minRule);
@@ -189,6 +201,9 @@ export default defineComponent({
     },
   },
   methods: {
+    validate() {
+      (this.$refs[this.customRef] as QInput)?.validate();
+    },
     requiredRule(val: number): boolean | string {
       return !isNullOrUndefined(val) || errorMessages.REQUIRED_FIELD;
     },
@@ -205,11 +220,8 @@ export default defineComponent({
     },
   },
   watch: {
-    unitSize: {
-      handler(): void {
-        (this.$refs[this.customRef] as QInput)?.validate();
-      },
-    },
+    unitSize: { handler: "validate", flush: "post" },
+    maxValue: { handler: "validate", flush: "post" },
   },
 });
 </script>

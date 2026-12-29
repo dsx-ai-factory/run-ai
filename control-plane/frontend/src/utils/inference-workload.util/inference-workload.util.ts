@@ -75,6 +75,8 @@ import {
   type Inference,
   type InferenceCreationRequest,
   type InferenceSpecSpec,
+  type NodeAffinityRequired,
+  MatchExpressionOperator,
   type EnvironmentVariableSecret,
   type EnvironmentVariable,
   type ServingPort,
@@ -93,6 +95,7 @@ import type { IServingEndpointAccessData } from "@/components/section/inference/
 import type { IItemizedListItem } from "@/components/common/runai-itemized-list/runai-itemized-list.model";
 import type { IAutoScaleData } from "@/components/section/compute-resource-section/auto-scale-section";
 import { workloadUtil } from "@/utils/workload.util/workload.util";
+import { resourceUtil } from "@/utils/resource.util/resource.util";
 import type { TDataSourceKinds } from "@/models/data-source.model";
 import type { ClusterDependencyStatus, ClustersMinimalData } from "@/swagger-models/cluster-service-client";
 
@@ -1064,6 +1067,7 @@ function getHybridInferenceModel(
   clearEnvironmentVariables = false,
 ): IUISuperWorkloadCreationRequest {
   const workload: IUISuperWorkloadCreationRequest = workloadHybridUtil.getHybridBaseWorkloadModel(unifiedWorkload);
+  workload.spec.nodeAffinityRequired = unifiedWorkload.spec?.worker?.nodeAffinityRequired;
   workload.spec.priorityClass = unifiedWorkload.spec?.worker?.priorityClass;
   workload.spec.preemptibility = unifiedWorkload.spec?.worker?.preemptibility;
   workload.spec.servingPort = unifiedWorkload.spec?.worker?.servingPort;
@@ -1404,6 +1408,38 @@ function prepareInferenceFlatRequest(model: IUISuperWorkloadCreationRequest): In
   };
 }
 
+// Match cluster-sync's GPU memory parser. Label values up to 1 TiB in MiB
+// represent MiB, and larger values represent bytes.
+const MAX_GPU_MEMORY_LABEL_MIB = 1024 ** 2;
+
+function getRecommendedGpuAffinity(spec: IUISuperWorkloadSpec): NodeAffinityRequired | undefined {
+  const { gpuType, compute, recommendedGpuCapacityBytes: bytes, nodeAffinityRequired } = spec;
+  if (!gpuType || gpuType === "any" || (compute?.gpuDevicesRequest ?? 0) <= 0) return;
+  if (!bytes || bytes <= 0 || !Number.isSafeInteger(bytes)) return;
+
+  const values: string[] = [];
+  if (bytes > MAX_GPU_MEMORY_LABEL_MIB) values.push(String(bytes));
+  const mib = resourceUtil.fromBytesToMiB(bytes);
+  if (Number.isInteger(mib) && mib <= MAX_GPU_MEMORY_LABEL_MIB) values.push(String(mib));
+  if (!values.length) return;
+
+  const memory = { key: "nvidia.com/gpu.memory", operator: MatchExpressionOperator.In, values };
+  if (!nodeAffinityRequired) return { nodeSelectorTerms: [{ matchExpressions: [memory] }] };
+
+  // Terms are ORed, expressions within a term are ANDed. Empty terms match no nodes.
+  if (!nodeAffinityRequired.nodeSelectorTerms?.length) return nodeAffinityRequired;
+  return {
+    ...nodeAffinityRequired,
+    nodeSelectorTerms: nodeAffinityRequired.nodeSelectorTerms.map((term) => {
+      if (!term) return term;
+      // Native Kubernetes selectors may include matchFields outside the generated model.
+      const hasFields = "matchFields" in term && Array.isArray(term.matchFields) && term.matchFields.length > 0;
+      if (!term.matchExpressions?.length && !hasFields) return term;
+      return { ...term, matchExpressions: [...(term.matchExpressions ?? []), memory] };
+    }),
+  };
+}
+
 function _getFlatInferenceSpecData(workloadSpec: IUISuperWorkloadSpec): InferenceSpecSpec {
   _validateServingPortRequiredFields(workloadSpec.servingPort);
   _validateAutoScalingRequiredFields(workloadSpec.autoscaling);
@@ -1414,6 +1450,9 @@ function _getFlatInferenceSpecData(workloadSpec: IUISuperWorkloadSpec): Inferenc
     ...baseWorkloadSpec,
     ...pick(workloadSpec, "minReplicas", "maxReplicas", "servingPort", "autoscaling", "servingConfiguration"),
   } as InferenceSpecSpec;
+
+  const affinity = getRecommendedGpuAffinity(workloadSpec) ?? workloadSpec.nodeAffinityRequired;
+  if (affinity) retWorkloadSpec.nodeAffinityRequired = affinity;
 
   return retWorkloadSpec;
 }

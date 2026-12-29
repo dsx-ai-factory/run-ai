@@ -680,7 +680,7 @@ const WorkloadIndex = defineComponent({
     selectedStoppableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          this.isWorkloadStoppable(workload) &&
+          workloadUtil.isWorkloadStoppable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -688,7 +688,7 @@ const WorkloadIndex = defineComponent({
     selectedRunnableWorkloads(): Array<Workload> {
       return this.selectedWorkloads.filter(
         (workload: Workload) =>
-          workload.phase === Phase.Stopped &&
+          workloadUtil.isWorkloadResumable(workload) &&
           this.isWorkloadSupportSuspend(workload) &&
           this.isWorkloadProjectExists(workload),
       );
@@ -701,18 +701,6 @@ const WorkloadIndex = defineComponent({
     },
   },
   methods: {
-    isWorkloadStoppable(workload: Workload): boolean {
-      const nonStoppablePhases: Phase[] = [
-        Phase.Creating,
-        Phase.Stopping,
-        Phase.Deleting,
-        Phase.Stopped,
-        Phase.Failed,
-        Phase.Completed,
-        Phase.Terminating,
-      ];
-      return !nonStoppablePhases.includes(workload?.phase);
-    },
     isWorkloadSupportSuspend(workload: Workload): boolean {
       return !!workload.actionsSupport?.suspend;
     },
@@ -974,7 +962,9 @@ const WorkloadIndex = defineComponent({
         acc[workload.id] = workload;
         return acc;
       }, {});
-      this.selectedWorkloads = this.selectedWorkloads.filter((workload: Workload) => workloadsMapById[workload.id]);
+      this.selectedWorkloads = this.selectedWorkloads.flatMap((workload: Workload) =>
+        workloadsMapById[workload.id] ? [workloadsMapById[workload.id]] : [],
+      );
     },
     adjustWorkloadPhaseFilter(): void {
       const advancedFilters = this.filterBy.advancedFilters;
@@ -1116,13 +1106,11 @@ const WorkloadIndex = defineComponent({
       this.setLoading(true);
       this.stopping = true;
       try {
-        const resp = await workloadService.stopMultipleWorkloads(
-          this.selectedStoppableWorkloads.map((workload: Workload) => workload.id),
-        );
+        const resp = await workloadService.stopMultipleWorkloads(this.selectedStoppableWorkloads);
 
         resp.succeeded?.forEach((workloadId: string) => {
           const workload = this.workloadStore.allWorkloadMapById.get(workloadId);
-          if (workload) {
+          if (workload && workloadUtil.isWorkloadStoppable(workload)) {
             this.workloadStore.setWorkloadPhase(workload, Phase.Stopping);
           }
         });
@@ -1416,6 +1404,7 @@ const WorkloadIndex = defineComponent({
       try {
         const project = await orgUnitService.getProject(workload.projectId);
         this.nodePoolsModalOptions.resources = project.resources;
+        this.nodePoolsModalOptions.clusterId = project.clusterId;
         this.nodePoolsModalOptions.nodePoolQuotaStatuses = project?.status?.nodePoolQuotaStatuses || [];
         this.nodePoolsModalOptions.defaultNodePools = project.effective?.defaultNodePools || [];
       } catch (error: unknown) {

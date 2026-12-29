@@ -239,6 +239,9 @@ func buildClusterFlow(s *spec.Spec, deps orchestrator2.Deps) *orchestrator2.Flow
 
 	if caPath != "" {
 		flowSteps = append(flowSteps, steps.NewCASecret("install-cluster-ca", clusterCASecret, step.ClusterNamespace, step.ClusterReleaseName, caPath, clusterCASecretLabels, deps))
+		if s.IsOpenShift() {
+			flowSteps = append(flowSteps, steps.NewCASecret("install-monitoring-ca", clusterCASecret, "openshift-monitoring", "", caPath, nil, deps))
+		}
 	}
 
 	if !c.UsesSuppliedClusterIdentity() {

@@ -86,6 +86,9 @@ func (r *runaiCluster) GetInstallSteps(k8sClient k8s.K8sClients, helmInstaller s
 
 	if runaiData.GetInputValue(configinputs.InstallInputCAChainPath) != "" {
 		installSteps = append(installSteps, steps.NewInstallCAChainSecret(steps.RunaiClusterCAChainSecret, steps.RunaiClusterNamespace, step.ClusterReleaseName, steps.GetImmutableRunaiClusterCAChainSecretLablesMap(), k8sClient))
+		if isOpenShift(runaiData) {
+			installSteps = append(installSteps, steps.NewInstallCAChainSecret(steps.RunaiClusterCAChainSecret, "openshift-monitoring", "", nil, k8sClient))
+		}
 	}
 
 	if needsHostRoutingStep(runaiData) {

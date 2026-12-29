@@ -1,6 +1,7 @@
 leader:
   image: python:3.8
-loadAwareRouting: true
+loadAwareRouting:
+  enabled: true
 servingPort:
   port: 8081
   authorizationType: authorizedUsers

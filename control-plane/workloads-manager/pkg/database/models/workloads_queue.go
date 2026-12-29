@@ -33,6 +33,7 @@ const (
 	WorkloadsQueueColumnRawManifest       = "raw_manifest"
 	WorkloadsQueueColumnEffectiveManifest = "effective_manifest"
 	WorkloadsQueueColumnDesiredPhase      = "desired_phase"
+	WorkloadsQueueColumnDeletedAt         = "deleted_at"
 	WorkloadsQueueColumnUpdatedAt         = "updated_at"
 	WorkloadsQueueColumnUpdatedBy         = "updated_by"
 	WorkloadsQueueColumnTranslatedFromV1  = "translated_from_v1"
@@ -428,6 +429,9 @@ type WorkloadConfiguration struct {
 	UserCredentials             *UserCredentialsConfiguration                `json:"userCredentials,omitempty"`
 	Pvcs                        []api.WorkloadV2UpdateConfigurationPvc       `json:"pvcs,omitempty"`
 	PvcsConfig                  *api.WorkloadV2UpdateConfigurationPvcsConfig `json:"pvcsConfig,omitempty"`
+	// LoadAwareRouting is the routing selection resolved at creation. Updates are
+	// compared with it, not with the weights a fixed profile resolves to today.
+	LoadAwareRouting *api.LoadAwareRouting `json:"loadAwareRouting,omitempty"`
 }
 
 // NetworkingOwnershipContract describes the versioned server-side binding

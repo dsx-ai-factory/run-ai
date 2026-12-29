@@ -256,6 +256,12 @@ function finishReorder({
   originalEvent,
 }: SortableEvent & { originalEvent?: MouseEvent | TouchEvent }) {
   if (oldIndex === undefined || newIndex === undefined) return;
+  if (oldIndex === newIndex) {
+    // A quick fallback drag can end before Sortable's first dragover. The row is reattached
+    // without a release click, leaving Sortable set to cancel the next form action.
+    // Consume the guard on the table body without bubbling a click to the form.
+    from.dispatchEvent(new MouseEvent("click", { cancelable: true }));
+  }
   // The placeholder may be mid-transition. The released row should paint in its final slot immediately.
   item.style.removeProperty("transition");
   item.style.removeProperty("transform");

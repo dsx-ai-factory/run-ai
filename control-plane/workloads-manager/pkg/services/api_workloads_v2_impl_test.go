@@ -18,6 +18,7 @@ import (
 
 	clustersapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	setting_pkg "github.com/dsx-ai-factory/run-ai/runai-common-packages/setting"
@@ -27,7 +28,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/inferenceendpoint"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/settings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -38,6 +38,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/clients/workloads"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/database/models"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-manager/pkg/middleware"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/dbmodels"
@@ -999,7 +1000,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 							metadata = map[string]interface{}{}
 						}
 						ctx := setContext(randoms.TenantIdStr, adminUser, nil)
-						before, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50)
+						before, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50, false, 0)
 						Expect(err).To(BeNil())
 						// Keep JSON null entries intact through the actual HTTP decoder.
 						metadata["configuration"] = map[string]interface{}{"networking": json.RawMessage(networking)}
@@ -1012,7 +1013,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 
 						Expect(resp.Code).To(Equal(http.StatusBadRequest), resp.Body.String())
 						Expect(resp.Body.String()).To(ContainSubstring(message))
-						after, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50)
+						after, err := dao.DbListUpdates(ctx, randoms.ClusterId, 0, 50, false, 0)
 						Expect(err).To(BeNil())
 						Expect(after).To(Equal(before))
 						if id != "" {
@@ -1032,11 +1033,11 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	Context("inference routing carrier", func() {
 		optedIn := func() api.WorkloadV2Configuration {
 			return api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{
-				LoadAwareRouting: convutils.Ref(true),
+				LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(true)},
 			}}
 		}
 		queuedRecords := func() []models.WorkloadsQueueRecord {
-			records, err := dao.DbListUpdates(setContext(randoms.TenantIdStr, adminUser, nil), randoms.ClusterId, 0, 50)
+			records, err := dao.DbListUpdates(setContext(randoms.TenantIdStr, adminUser, nil), randoms.ClusterId, 0, 50, false, 0)
 			Expect(err).To(BeNil())
 			return records
 		}
@@ -1081,7 +1082,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			createInternalWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
 					Name: "not-opted-in", ProjectId: randoms.ProjectIdStr,
-					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: convutils.Ref(false)}},
+					Configuration: api.WorkloadV2Configuration{InferenceRouting: &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{Enabled: convutils.Ref(false)}}},
 				},
 				Manifest: sampleManifest,
 			})
@@ -1144,7 +1145,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Expect(*endpoints).To(HaveLen(1))
 				raw, err := json.Marshal((*endpoints)[0].ExternalAccess.Inference)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`))
 			})
 
 			It("rejects an opt-in on a cluster without the integration", func() {
@@ -1206,7 +1207,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 
 			Context("update", func() {
-				const optedInBlock = `{"epp":{"profile":"gie-v1.5"}}`
+				const optedInBlock = `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`
 				var id string
 
 				clusterInferenceBlock := func() *api.ExternalAccessInference {
@@ -2513,6 +2514,78 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	})
 
 	Context("simultaneous updates", func() {
+		It("retries only a failure of the current update in the requested cluster", func() {
+			id, _ := createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "retry", ProjectId: randoms.ProjectIdStr},
+				Manifest: sampleManifest,
+			})
+			getUpdatesForTest(router, randoms, 0, 1, emptyClusterReports)
+			getUpdatesForTest(router, randoms, 1, 1, api.ClusterSyncReport{
+				Updates: []api.ClusterSyncReportUpdate{{Id: id, UpdateCount: 1, Message: convutils.Ref("apply failed")}},
+			})
+
+			retry := api.ClusterSyncReport{SyncFailedWorkloads: true}
+			Expect(getUpdatesForTest(router, oldCluster, 1, 1, retry).Workloads).To(BeEmpty())
+			Expect(getUpdatesForTest(router, randoms, 1, 1, retry).Workloads).To(HaveExactElements(HaveField("Id", id)))
+
+			// Sending a newer version leaves the previous failure message in sync_status
+			// until the agent reports the result of the new update.
+			rows, err := runaidb.DB().Exec("UPDATE workloads_queue SET updated_at = now() WHERE id = ?", id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rows).To(Equal(int64(1)))
+			Expect(getUpdatesForTest(router, randoms, 1, 1, retry).Workloads).To(HaveExactElements(HaveField("UpdateCount", int64(2))))
+			Expect(getUpdatesForTest(router, randoms, 2, 1, retry).Workloads).To(BeEmpty())
+		})
+
+		It("pages failed and new updates together without repeating a failed retry", func() {
+			create := func(i int) string {
+				id, _ := createWorkloadForTest(router, randoms, &api.WorkloadV2CreateRequest{
+					Metadata: api.WorkloadV2MetadataCreateParams{
+						Name:      fmt.Sprintf("retry-%d", i),
+						ProjectId: randoms.ProjectIdStr,
+					},
+					Manifest: sampleManifest,
+				})
+				return id
+			}
+			ids := []string{create(1), create(2), create(3), create(4), create(5)}
+			Expect(getUpdatesForTest(router, randoms, 0, 5, emptyClusterReports).Workloads).To(HaveLen(5))
+			failure := convutils.Ref("apply failed")
+			report := api.ClusterSyncReport{Updates: []api.ClusterSyncReportUpdate{
+				{Id: ids[0], UpdateCount: 1, Message: failure},
+				{Id: ids[1], UpdateCount: 2},
+				{Id: ids[2], UpdateCount: 3, Message: failure},
+				{Id: ids[3], UpdateCount: 4, Message: convutils.Ref("")},
+				{Id: ids[4], UpdateCount: 5, Message: failure},
+			}}
+			Expect(getUpdatesForTest(router, randoms, 5, 2, report).Workloads).To(BeEmpty())
+			ids = append(ids, create(6), create(7))
+
+			retry := api.ClusterSyncReport{SyncFailedWorkloads: true}
+			first := getUpdatesForTest(router, randoms, 5, 2, retry)
+			Expect(first.Workloads).To(HaveExactElements(HaveField("Id", ids[0]), HaveField("Id", ids[2])))
+			Expect(first.ResponseInfo).To(Equal(responseInfoForTest(1, 3)))
+
+			// The first page contains only retries. Keep the saved counter at 5
+			// and report in reverse order to exercise the batch maximum.
+			retry.Updates = []api.ClusterSyncReportUpdate{
+				{Id: ids[2], UpdateCount: 3, Message: failure},
+				{Id: ids[0], UpdateCount: 1},
+			}
+			second := getUpdatesForTest(router, randoms, 5, 2, retry)
+			Expect(second.Workloads).To(HaveExactElements(HaveField("Id", ids[4]), HaveField("Id", ids[5])))
+			Expect(second.ResponseInfo).To(Equal(responseInfoForTest(5, 6)))
+
+			retry.Updates = []api.ClusterSyncReportUpdate{
+				{Id: ids[4], UpdateCount: 5, Message: failure},
+				{Id: ids[5], UpdateCount: 6, Message: failure},
+			}
+			last := getUpdatesForTest(router, randoms, 6, 2, retry)
+			Expect(last.Workloads).To(HaveExactElements(HaveField("Id", ids[6])))
+			Expect(last.ResponseInfo).To(Equal(responseInfoForTest(7, 7)))
+			Expect(getUpdatesForTest(router, randoms, 7, 2, emptyClusterReports).Workloads).To(BeEmpty())
+		})
+
 		It("each workload is treated properly", func() {
 			toCreate1 := api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
@@ -3372,6 +3445,52 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			Expect(updateResp.Body.String()).To(ContainSubstring("cannot update workload from a different API type"))
 		})
 
+		DescribeTable("preemptibility on workload update",
+			func(internal bool, priority string, initial api.Preemptibility, requestedPriority *string, expected api.Preemptibility) {
+				create := createWorkloadForTest
+				update := tryToUpdateWorkloadForTest
+				if internal {
+					create = createInternalWorkloadForTest
+					update = tryToUpdateInternalWorkloadForTest
+				}
+				id, created := create(router, randoms, &api.WorkloadV2CreateRequest{
+					Metadata: api.WorkloadV2MetadataCreateParams{
+						Name:           "my-app",
+						ProjectId:      randoms.ProjectIdStr,
+						Category:       convutils.Ref("train"),
+						Priority:       &priority,
+						Preemptibility: &initial,
+					},
+					Manifest: sampleManifest,
+				})
+				Expect(created.Metadata.Preemptibility).To(Equal(&initial))
+
+				manifest := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+				Expect(unstructured.SetNestedField(manifest, int64(2), "spec", "replicas")).To(Succeed())
+				resp := update(router, randoms, id, &api.WorkloadV2UpdateRequest{
+					Metadata: api.WorkloadV2MetadataUpdateParams{Priority: requestedPriority},
+					Manifest: manifest,
+				})
+				Expect(resp.Code).To(Equal(http.StatusAccepted), resp.Body.String())
+
+				after := getWorkloadForTest(router, randoms, id).Workload
+				Expect(after.RawManifest["spec"]).To(HaveKeyWithValue("replicas", BeNumerically("==", 2)))
+				Expect(after.Metadata.Priority).To(HaveValue(Equal(convutils.Deref(requestedPriority, priority))))
+				Expect(after.Metadata.Preemptibility).To(Equal(&expected))
+				label, found, err := unstructured.NestedString(after.WorkloadManifest, "metadata", "labels", constants.LabelPreemptibilityName)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(found).To(BeTrue())
+				Expect(label).To(Equal(string(expected)))
+			},
+			Entry("YAML preserves non-preemptible", false, "medium", api.PREEMPTIBILITY_NON_PREEMPTIBLE, nil, api.PREEMPTIBILITY_NON_PREEMPTIBLE),
+			Entry("YAML preserves preemptible at high priority", false, "high", api.PREEMPTIBILITY_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML preserves semi-preemptible", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, nil, api.PREEMPTIBILITY_SEMI_PREEMPTIBLE),
+			Entry("YAML preserves the priority default", false, "medium", api.PREEMPTIBILITY_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML recalculates for the same explicit priority", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, convutils.Ref("medium"), api.PREEMPTIBILITY_PREEMPTIBLE),
+			Entry("YAML recalculates for a new priority", false, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, convutils.Ref("high"), api.PREEMPTIBILITY_NON_PREEMPTIBLE),
+			Entry("native updates still recalculate", true, "medium", api.PREEMPTIBILITY_SEMI_PREEMPTIBLE, nil, api.PREEMPTIBILITY_PREEMPTIBLE),
+		)
+
 		It("should recalculate preemptibility when priority changes", func() {
 			toCreate := api.WorkloadV2CreateRequest{
 				Metadata: api.WorkloadV2MetadataCreateParams{
@@ -3774,6 +3893,257 @@ var _ = Describe("SetWorkloadRunState", func() {
 			resp := tryRunStateForTest(router, randoms, "00000000-0000-0000-0000-000000000000",
 				api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
 			Expect(resp.Code).To(Equal(http.StatusNotFound))
+		})
+	})
+
+	Context("workflow cancellation", func() {
+		createWorkflowWithOrigin := func(native bool) string {
+			def := &kartav1alpha1.ComponentDefinition{Name: "workflow"}
+			if !native {
+				def.SuspendDefinition = &kartav1alpha1.SuspendDefinition{
+					SuspendActions: []kartav1alpha1.SuspendAction{{Path: ".spec.suspend", Value: "true"}},
+					ResumeActions:  []kartav1alpha1.SuspendAction{{Path: ".spec.suspend", Value: "false"}},
+				}
+			}
+			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId, def))
+			request := &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{Name: "cancel-workflow", ProjectId: randoms.ProjectIdStr,
+					Category: convutils.Ref("default-category"), Priority: convutils.Ref("default-priority")},
+				Manifest: map[string]interface{}{
+					"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
+					"metadata": map[string]interface{}{"name": "cancel-workflow"},
+					"spec":     map[string]interface{}{"entrypoint": "main"},
+				},
+			}
+			create := createWorkloadForTest
+			if native {
+				request.Manifest["metadata"].(map[string]interface{})["labels"] = map[string]interface{}{ConvertedFromNativeLabel: "true"}
+				create = createInternalWorkloadForTest
+			}
+			id, _ := create(router, randoms, request)
+			waitForCreationNotification(workloadsMock, id)
+			return id
+		}
+
+		createWorkflow := func() string { return createWorkflowWithOrigin(true) }
+		cancelWorkflow := func(id string) *api.WorkloadV2 {
+			value, err := impl.setWorkloadRunState(setContext(randoms.TenantIdStr, adminUser, nil), id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND}, dontRecordAction, true)
+			Expect(err).To(BeNil())
+			return value
+		}
+
+		It("rejects native cancellation through the public generic run-state route", func() {
+			id := createWorkflow()
+			before := getWorkloadForTest(router, randoms, id)
+			response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+			Expect(response.Body.String()).To(ContainSubstring("through the workflows API"))
+			Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+		})
+
+		DescribeTable("rejects cancellation of a workflow already marked for deletion",
+			func(native bool, phase workloadsApi.Phase) {
+				id := createWorkflowWithOrigin(native)
+				workloadsMock.SetWorkloadPhase(id, phase)
+				deleteWorkloadForTest(router, randoms, id)
+				before := getWorkloadForTest(router, randoms, id)
+				Expect(before.Workload.DesiredPhase).To(Equal(api.DESIREDPHASE_DELETED))
+				recorder := &capturingWorkloadActionRecorder{}
+				impl.workloadActionRecorder = recorder
+
+				_, cancelErr := impl.setWorkloadRunState(setContext(randoms.TenantIdStr, adminUser, nil), id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND}, dontRecordAction, true)
+				Expect(cancelErr).To(HaveField("Code", int32(http.StatusBadRequest)))
+				Expect(cancelErr.Message).To(ContainSubstring("marked for deletion"))
+				Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+				Expect(recorder.recorded()).To(BeEmpty())
+			},
+			Entry("native Creating", true, workloadsApi.PHASE_CREATING),
+			Entry("native Running", true, workloadsApi.PHASE_RUNNING),
+		)
+
+		It("rejects native run-state writes to a deletion record even with a matching update count", func() {
+			id := createWorkflowWithOrigin(true)
+			deleteWorkloadForTest(router, randoms, id)
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			before, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			update := *before
+			update.DesiredPhase = string(api.DESIREDPHASE_STOPPED)
+
+			Expect(dao.DbUpdateWorkloadOptimistic(ctx, &update, before.UpdateCount)).To(HaveField("Code", int32(http.StatusConflict)))
+
+			after, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			Expect(after).To(Equal(before))
+		})
+
+		DescribeTable("rejects native updates after workflow cancellation without recording an update",
+			func(phase workloadsApi.Phase) {
+				id := createWorkflow()
+				original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+				cancelWorkflow(id)
+				workloadsMock.SetWorkloadPhase(id, phase)
+				before := getWorkloadForTest(router, randoms, id)
+				recorder := &capturingWorkloadActionRecorder{}
+				impl.workloadActionRecorder = recorder
+
+				response := tryToUpdateInternalWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: original})
+
+				Expect(response.Code).To(Equal(http.StatusConflict), response.Body.String())
+				Expect(response.Body.String()).To(ContainSubstring("canceled workflows cannot be updated"))
+				Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+				Expect(recorder.recorded()).To(BeEmpty())
+			},
+			Entry("Creating", workloadsApi.PHASE_CREATING),
+			Entry("Running", workloadsApi.PHASE_RUNNING),
+			Entry("Stopped", workloadsApi.PHASE_STOPPED),
+		)
+
+		It("does not require Karta suspend capability to cancel a native workflow", func() {
+			id := createWorkflow()
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "2.25.0")))
+			checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
+			Expect(cancelWorkflow(id).DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+		})
+
+		It("preserves cancellation committed while a native manifest update is in progress", func() {
+			id := createWorkflow()
+			original := getWorkloadForTest(router, randoms, id).Workload.RawManifest
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			ctx = context.WithValue(ctx, middleware.RequestPathKey, fmt.Sprintf("%s/%s", urlInternalWorkloads, id))
+			var canceled *models.WorkloadsQueueRecord
+			_, updateErr := impl.updateWorkloadV2(ctx, id, api.WorkloadV2UpdateRequest{Manifest: original},
+				updateWorkloadV2Options{translatedFromNative: true}, func(_ *models.WorkloadsQueueRecord) {
+					cancelWorkflow(id)
+					var err *api.Error
+					canceled, err = dao.DbGetWorkload(ctx, id, nil)
+					Expect(err).To(BeNil())
+				})
+			Expect(updateErr).To(HaveField("Code", int32(http.StatusConflict)))
+			after, err := dao.DbGetWorkload(ctx, id, nil)
+			Expect(err).To(BeNil())
+			Expect(after).To(Equal(canceled))
+			Expect(after.DesiredPhase).To(Equal(string(api.DESIREDPHASE_STOPPED)))
+			for _, manifest := range []dbmodels.JsonBMap{after.RawManifest, after.EffectiveManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+			}
+		})
+
+		It("uses Karta suspend and resume for a YAML workflow and permits updates while stopped", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.0.0")))
+			checker.InitClusterCapabilitiesChecker("", defaultClusterCacheConfig(), "")
+			id := createWorkflowWithOrigin(false)
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_RUNNING)
+			runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			stopped := getWorkloadForTest(router, randoms, id).Workload
+			Expect(stopped.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+			for _, manifest := range []map[string]interface{}{stopped.RawManifest, stopped.WorkloadManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("suspend", true))
+				Expect(manifest["spec"]).NotTo(HaveKey("shutdown"))
+			}
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{Manifest: stopped.RawManifest})
+			resumed := runStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resumed.DesiredPhase).To(Equal(api.DESIREDPHASE_RUNNING))
+			for _, manifest := range []map[string]interface{}{resumed.RawManifest, resumed.WorkloadManifest} {
+				Expect(manifest["spec"]).To(HaveKeyWithValue("suspend", false))
+				Expect(manifest["spec"]).NotTo(HaveKey("shutdown"))
+			}
+		})
+
+		It("does not allow a YAML workflow to stop while Creating", func() {
+			id := createWorkflowWithOrigin(false)
+			response := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(response.Code).To(Equal(http.StatusBadRequest))
+		})
+
+		DescribeTable("terminates a workflow through the run-state endpoint",
+			func(phase workloadsApi.Phase) {
+				id := createWorkflow()
+				workloadsMock.SetWorkloadPhase(id, phase)
+				workloadsMock.WorkloadTypes = nil
+				cache.ClearStore[componentDefCacheEntry]()
+				ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+				before, dbErr := dao.DbGetWorkload(ctx, id, nil)
+				Expect(dbErr).To(BeNil())
+				result := cancelWorkflow(id)
+				Expect(result.DesiredPhase).To(Equal(api.DESIREDPHASE_STOPPED))
+				stored := getWorkloadForTest(router, randoms, id)
+				for _, manifest := range []map[string]interface{}{stored.Workload.RawManifest, stored.Workload.WorkloadManifest} {
+					Expect(manifest["spec"]).To(HaveKeyWithValue("shutdown", "Terminate"))
+					Expect(manifest["spec"]).To(HaveKeyWithValue("entrypoint", "main"))
+				}
+				after, dbErr := dao.DbGetWorkload(ctx, id, nil)
+				Expect(dbErr).To(BeNil())
+				Expect(after.UpdateCount).To(BeNumerically(">", before.UpdateCount))
+			},
+			Entry("Creating", workloadsApi.PHASE_CREATING),
+			Entry("Pending", workloadsApi.PHASE_PENDING),
+			Entry("Running", workloadsApi.PHASE_RUNNING),
+		)
+
+		It("rejects resume without changing a canceled workflow or recording an action", func() {
+			id := createWorkflow()
+			cancelWorkflow(id)
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			recorder := &capturingWorkloadActionRecorder{}
+			impl.workloadActionRecorder = recorder
+			before := getWorkloadForTest(router, randoms, id)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("workflows cannot be resumed"))
+			after := getWorkloadForTest(router, randoms, id)
+			Expect(after.Workload.RawManifest).To(Equal(before.Workload.RawManifest))
+			Expect(after.Workload.WorkloadManifest).To(Equal(before.Workload.WorkloadManifest))
+			Expect(after.Workload.DesiredPhase).To(Equal(before.Workload.DesiredPhase))
+			Expect(after.Workload.Metadata.UpdateCount).To(Equal(before.Workload.Metadata.UpdateCount))
+			Expect(recorder.recorded()).To(BeEmpty())
+		})
+
+		It("rejects workflow resume even when its Karta advertises resume actions", func() {
+			id := createWorkflow()
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			workloadsMock.WithWorkloadType(workloadTypeWithComponentDefinition("argoproj.io", "v1alpha1", "Workflow", randoms.ClusterId,
+				&kartav1alpha1.ComponentDefinition{Name: "workflow", SuspendDefinition: suspendDefinitionForBatchJob()}))
+			before := getWorkloadForTest(router, randoms, id)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_RESUME})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
+			Expect(resp.Body.String()).To(ContainSubstring("workflows cannot be resumed"))
+			Expect(getWorkloadForTest(router, randoms, id).Workload).To(Equal(before.Workload))
+		})
+
+		It("cancels through batch and rejects a batch resume without modifying the workflow", func() {
+			id := createWorkflow()
+			batch := func(action api.WorkloadsV2BatchAction) api.BatchResponse {
+				req, err := http.NewRequest("POST", batchUrl, makePayload(api.WorkloadsV2Batch{Action: action, Ids: []string{id}}))
+				Expect(err).NotTo(HaveOccurred())
+				req.Header = *headerForAdmin(randoms)
+				resp := httptest.NewRecorder()
+				router.ServeHTTP(resp, req)
+				Expect(resp.Code).To(Equal(http.StatusOK), resp.Body.String())
+				var result api.BatchResponse
+				Expect(json.Unmarshal(resp.Body.Bytes(), &result)).To(Succeed())
+				return result
+			}
+			canceled := batch(api.WORKLOADSV2BATCHACTION_SUSPEND)
+			Expect(canceled.Succeeded).To(ConsistOf(id))
+			Expect(canceled.Failed).To(BeEmpty())
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_STOPPED)
+			before := getWorkloadForTest(router, randoms, id)
+			resumed := batch(api.WORKLOADSV2BATCHACTION_RESUME)
+			Expect(resumed.Succeeded).To(BeEmpty())
+			Expect(resumed.Failed).To(HaveLen(1))
+			Expect(resumed.Failed[0].Code).To(Equal(int32(http.StatusBadRequest)))
+			Expect(resumed.Failed[0].Message).To(ContainSubstring("workflows cannot be resumed"))
+			after := getWorkloadForTest(router, randoms, id)
+			Expect(after.Workload).To(Equal(before.Workload))
+		})
+
+		It("rejects suspending a Creating job", func() {
+			id := createRunningJob("creating-job")
+			workloadsMock.SetWorkloadPhase(id, workloadsApi.PHASE_CREATING)
+			resp := tryRunStateForTest(router, randoms, id, api.WorkloadRunStateRequest{Value: api.RUNSTATE_SUSPEND})
+			Expect(resp.Code).To(Equal(http.StatusBadRequest))
 		})
 	})
 

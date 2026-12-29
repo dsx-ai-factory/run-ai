@@ -52,7 +52,7 @@ Projects and departments can have a share in the unused resources of any node po
 
 ### Over Quota Weight
 
-Projects can receive a share of the cluster/node pool unused resources when the over quota weight setting is enabled. The part each Project receives depends on its over quota **weight** value, and the total weights of all other projects over quota weights. The same applies to Departments. The administrator configures the [over quota weight parameters](../../aiinitiatives/organization/projects.md) per node pool for each project and department.
+Projects receive a share of the unused resources of a node pool according to their over quota **weight**. The part each project receives depends on its weight and on the total weight of the other projects in the same rank. The same applies to departments. The weight is set per node pool, as the **Weight within rank** of each project and department. Depending on the [scheduling mode](../../aiinitiatives/scheduling-modes.md) and the weight setting of the node pool, the weight is calculated from the quota or set manually. For more information, see [Projects](../../aiinitiatives/organization/projects.md) and [Departments](../../aiinitiatives/organization/departments.md).
 
 ### Max GPU Device Allocation
 
@@ -202,7 +202,7 @@ The primary function of the NVIDIA Run:ai Scheduler is to match workloads with a
 
 ### Dynamic Resource Allocation (DRA)
 
-Dynamic Resource Allocation (DRA) is a Kubernetes-native mechanism that provides a more flexible alternative to static extended resources. Instead of requesting a fixed number of devices, workloads can express complex hardware requirements - such as GPU type, minimum GPU memory, GPU sharing, or priority lists - using `ResourceClaim` and `ResourceClaimTemplate` objects. `ResourceClaims` and `ResourceClaimTemplates` define the proprietary parameters of the requested hardware, such as GPUs or communication channels. DRA is GA in Kubernetes v1.34 and was Beta in v1.33, which is also supported.
+Dynamic Resource Allocation (DRA) is a Kubernetes-native mechanism that provides a more flexible alternative to static extended resources. Instead of requesting a fixed number of devices, workloads can express complex hardware requirements - such as GPU type, minimum GPU memory, GPU sharing, or priority lists - using `ResourceClaim` and `ResourceClaimTemplate` objects. `ResourceClaims` and `ResourceClaimTemplates` define the proprietary parameters of the requested hardware, such as GPUs or communication channels. DRA is GA in Kubernetes v1.34 and was Beta in v1.33, which is also supported. Resource claim templates managed by NVIDIA Run:ai require Kubernetes v1.34 or later.
 
 NVIDIA Run:ai has introduced DRA support progressively. Each supported resource type in DRA requires the respective vendor to advertise their proprietary driver:
 

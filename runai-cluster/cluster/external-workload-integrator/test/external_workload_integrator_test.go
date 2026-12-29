@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	pluginsConstants "github.com/kai-scheduler/KAI-scheduler/pkg/podgrouper/podgrouper/plugins/constants"
+	pluginsConstants "github.com/kai-scheduler/api/podgrouper/constants"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -34,7 +34,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	wlconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/config"
 	commonconsts "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
-	kaiv2alpha2 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/scheduling/v2alpha2"
+	kaiv2alpha2 "github.com/kai-scheduler/api/scheduling/v2alpha2"
 	rayv1alpha1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1alpha1"
 
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"

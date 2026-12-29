@@ -89,7 +89,7 @@ Declared in [`Chart.yaml`](Chart.yaml) and vendored as tarballs under `charts/`:
 
 | Dependency | Version | Condition | Source |
 |------------|---------|-----------|--------|
-| `kai-resource-management` | `~0.18.0` | `kai-resource-management.enabled` | `oci://ghcr.io/kai-scheduler/kai-resource-management` |
+| `kai-resource-management` | `~0.22.0` | `kai-resource-management.enabled` | `oci://ghcr.io/kai-scheduler/kai-resource-management` |
 | `karta` | `0.2.6` | `karta.enabled` | `oci://ghcr.io/dsx-ai-factory/workload-map/karta` |
 | `crds` | `0.0.0` | `development.includeCRDsInReleaseManifest` | `file://charts/crds` |
 
@@ -178,7 +178,7 @@ Full defaults are in [`values.yaml`](values.yaml) and validated by
 | `openShift` | `mode` (AutoDetect/Enabled/Disabled) + SecurityContextConstraints. |
 | `engineToKaiMigration` / `resourceManagementMigration` | Gate one-off migration hooks (self-gating on legacy CRDs). |
 | `trainingOperatorImageTags` | Map of training-operator image digests → versions. |
-| `development` | `headless`, `includeCRDsInReleaseManifest`, `skipDependeciesChecks`, `enableProfiling`. |
+| `development` | `headless`, `includeCRDsInReleaseManifest`, `skipDependeciesChecks`. |
 
 `internal_values.yaml` documents internal-only values (e.g. `global.nmc.*`,
 `runai-operator.disableRunaiConfigFinalizer`); it is **not** referenced by the

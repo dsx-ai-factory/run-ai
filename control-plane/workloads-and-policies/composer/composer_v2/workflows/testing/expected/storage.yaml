@@ -59,6 +59,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - ./prepare.sh
         command:
@@ -74,6 +76,8 @@ Workflow:
         volumeMounts:
         - mountPath: /mnt/out
           name: s3-out-0
+        - mountPath: /mnt/in
+          name: s3-in-0
         - mountPath: /runai
           name: runai-wrapper
       initContainers:
@@ -81,6 +85,8 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/robots
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -91,11 +97,26 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
-      inputs: {}
+        - mountPath: /mnt/in
+          name: s3-in-0
+      inputs:
+        artifacts:
+        - name: s3-in-0-0
+          path: /mnt/in/robots
+          s3:
+            accessKeySecret:
+              key: AccessKeyId
+              name: robotics-s3
+            bucket: robotics-data
+            endpoint: s3.amazonaws.com
+            key: datasets/robots
+            secretKeySecret:
+              key: SecretKey
+              name: robotics-s3
       metadata:
         labels:
           run.ai/workflow-group: prepare
@@ -117,9 +138,19 @@ Workflow:
             secretKeySecret:
               key: SecretKey
               name: robotics-s3
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: s3-out-0
+      - emptyDir: {}
+        name: s3-in-0
       - emptyDir: {}
         name: runai-wrapper
     - inputs: {}
@@ -212,6 +243,8 @@ Workflow:
       outputs: {}
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - train.py
@@ -241,6 +274,8 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/prepare
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -251,10 +286,12 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
+        - mountPath: /mnt/in
+          name: s3-in-0
       inputs:
         artifacts:
         - name: s3-in-0-0
@@ -309,6 +346,14 @@ Workflow:
             secretKeySecret:
               key: password
               name: minio-creds
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"train","subdomain":"storage-hil"}'
       volumes:
       - emptyDir: {}
@@ -321,6 +366,8 @@ Workflow:
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - monitor
@@ -367,13 +414,23 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: monitor
       name: task-1-monitor
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"monitor","subdomain":"storage-hil"}'
       volumes:
       - emptyDir: {}
         name: runai-wrapper
     - container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - evaluate.py
@@ -401,6 +458,12 @@ Workflow:
         - --install
         - /runai/bin/runai-wrapper
         - --require-command-handover
+        - --input
+        - /mnt/in/train
+        - --input
+        - /mnt/in/prepare
+        - --input
+        - /mnt/logs-in/train
         command:
         - /runai-wrapper
         image: registry.example.com/workflow-wrapper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -411,10 +474,14 @@ Workflow:
           capabilities:
             drop:
             - ALL
-          runAsNonRoot: true
+          runAsUser: 0
         volumeMounts:
         - mountPath: /runai
           name: runai-wrapper
+        - mountPath: /mnt/in
+          name: s3-in-0
+        - mountPath: /mnt/logs-in
+          name: s3-in-1
       inputs:
         artifacts:
         - name: s3-in-0-0
@@ -472,6 +539,14 @@ Workflow:
             bucket: public-results
             endpoint: storage.example.com
             key: '{{workflow.namespace}}/{{workflow.name}}/evaluate/evaluate/0/'
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: s3-in-0

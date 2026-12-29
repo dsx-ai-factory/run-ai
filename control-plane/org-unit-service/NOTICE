@@ -80,7 +80,7 @@ Dependencies
 | `github.com/jackc/puddle/v2` | v2.2.3 | MIT | https://pkg.go.dev/github.com/jackc/puddle/v2@v2.2.3?tab=licenses |
 | `github.com/jinzhu/inflection` | v1.0.0 | MIT | https://github.com/jinzhu/inflection/blob/v1.0.0/LICENSE |
 | `github.com/jinzhu/now` | v1.1.5 | MIT | https://github.com/jinzhu/now/blob/v1.1.5/License |
-| `github.com/kai-scheduler/KAI-scheduler/pkg/fairshare` | v0.19.0 | Apache-2.0 | https://github.com/kai-scheduler/KAI-scheduler/blob/v0.19.0/LICENSE |
+| `github.com/kai-scheduler/KAI-scheduler/pkg/fairshare` | v0.22.0 | Apache-2.0 | https://github.com/kai-scheduler/KAI-scheduler/blob/v0.22.0/LICENSE |
 | `github.com/klauspost/compress` | v1.20.3 | Apache-2.0 | https://github.com/klauspost/compress/blob/v1.20.3/LICENSE |
 | `github.com/klauspost/compress/internal/snapref` | v1.20.3 | BSD-3-Clause | https://github.com/klauspost/compress/blob/v1.20.3/internal/snapref/LICENSE |
 | `github.com/klauspost/compress/s2` | v1.20.3 | BSD-3-Clause | https://github.com/klauspost/compress/blob/v1.20.3/s2/LICENSE |
@@ -7770,7 +7770,7 @@ Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
 --------------------------------------------------------------------------------
 Notice of:
-  - `github.com/kai-scheduler/KAI-scheduler` v0.19.0
+  - `github.com/kai-scheduler/KAI-scheduler` v0.22.0
 --------------------------------------------------------------------------------
 
 # KAI Scheduler

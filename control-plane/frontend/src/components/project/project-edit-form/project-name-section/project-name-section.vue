@@ -16,7 +16,7 @@
       <div class="col-7">
         <runai-name-validation
           aid="project-name-input"
-          :rules="[isValidEntityName, isNameUnique]"
+          :rules="[validateEntityName, isNameUnique]"
           :model-value="projectName"
           @update:model-value="$emit('update:projectName', $event)"
           :disable="!isNewProject"
@@ -41,6 +41,7 @@
         <q-input
           aid="project-description-input"
           :model-value="description"
+          :disable="readOnly"
           @update:model-value="$emit('update:description', $event)"
           :maxlength="250"
           counter
@@ -70,7 +71,7 @@ import { RunaiNameValidation } from "@/components/common/runai-name-validation";
 import { ProjectNamespaceSection } from "@/components/project/project-edit-form/project-namespace-section";
 // services
 
-import { isValidEntityName } from "@/common/form.validators";
+import { isValidEntityName, validateEntityName } from "@/common/form.validators";
 
 // models
 import { errorMessages } from "@/common/error-message.constant";
@@ -106,6 +107,10 @@ export default defineComponent({
       type: Boolean,
       required: true,
     },
+    readOnly: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
@@ -129,9 +134,7 @@ export default defineComponent({
     },
   },
   methods: {
-    isValidEntityName(name: string): boolean | string {
-      return isValidEntityName(name) || errorMessages.VALID_FORMAT;
-    },
+    validateEntityName,
     async isNameUnique(name: string): Promise<boolean | string> {
       try {
         this.isProjectNameUnique = await orgUnitService.isProjectNameUnique(this.clusterId, name);

@@ -24,6 +24,7 @@ var dummyOrgUnitsNodepoolSummaryType = runaihttp.AssertPattern
 
 ////////////////////////// RUNAI END ////////////////////////////
 
+// OrgUnitsNodepoolSummaryType : HAS_QUOTA and HAS_LIMIT list matching projects and departments across GPU, CPU and memory. NON_DEFAULT_RANK lists units with a stored non-default rank.
 type OrgUnitsNodepoolSummaryType string
 
 // List of OrgUnitsNodepoolSummaryType

@@ -31,6 +31,7 @@ func TestNewAccessKeyGroupsProtocolMapper(t *testing.T) {
 	assert.Equal(t, "false", (*mapper.Config)["introspection.token.claim"])
 	assert.Equal(t, "true", (*mapper.Config)["multivalued"])
 	assert.Equal(t, "true", (*mapper.Config)["groups.intersection.enabled"])
+	assert.Equal(t, StringClaim, (*mapper.Config)["jsonType.label"])
 	assert.False(t, *mapper.ConsentRequired)
 }
 
@@ -48,6 +49,7 @@ func TestNewAccessKeyUIDProtocolMapper(t *testing.T) {
 	assert.Equal(t, tenantId, (*mapper.Config)["tenant.id"])
 	assert.Equal(t, "false", (*mapper.Config)["multivalued"])
 	assert.Equal(t, "false", (*mapper.Config)["groups.intersection.enabled"])
+	assert.Equal(t, StringClaim, (*mapper.Config)["jsonType.label"])
 	assert.False(t, *mapper.ConsentRequired)
 }
 
@@ -65,6 +67,7 @@ func TestNewAccessKeyGIDProtocolMapper(t *testing.T) {
 	assert.Equal(t, tenantId, (*mapper.Config)["tenant.id"])
 	assert.Equal(t, "false", (*mapper.Config)["multivalued"])
 	assert.Equal(t, "false", (*mapper.Config)["groups.intersection.enabled"])
+	assert.Equal(t, StringClaim, (*mapper.Config)["jsonType.label"])
 	assert.False(t, *mapper.ConsentRequired)
 }
 
@@ -82,5 +85,6 @@ func TestNewAccessKeySupplementaryGroupsProtocolMapper(t *testing.T) {
 	assert.Equal(t, tenantId, (*mapper.Config)["tenant.id"])
 	assert.Equal(t, "true", (*mapper.Config)["multivalued"])
 	assert.Equal(t, "false", (*mapper.Config)["groups.intersection.enabled"])
+	assert.Equal(t, IntClaim, (*mapper.Config)["jsonType.label"])
 	assert.False(t, *mapper.ConsentRequired)
 }

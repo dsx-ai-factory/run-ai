@@ -146,7 +146,7 @@ func runLayer3(
 		specSelectors = *bd.SpecSelectors
 	}
 
-	errs := gvk_compliance.RunRulesWithDependencies(workload, resolved, specSelectors, maxErrors, gvk_compliance.AllCycles)
+	errs := gvk_compliance.RunRulesWithDependencies(context.Background(), workload, resolved, specSelectors, maxErrors, gvk_compliance.AllCycles)
 
 	return layer3RunResult{
 		Workload:    workload,

@@ -87,6 +87,63 @@ describe("useOrgUnitSchedulingEdits", () => {
     expect(options.onSaved).toHaveBeenCalledOnce();
   });
 
+  it.each([false, true])("shares one save through the order update (edited rows: %s)", async (edited) => {
+    let finish!: () => void;
+    const saveOrder = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { edits, options } = setup({ order: { isOrderDirty: true, saveOrder } });
+    if (edited) edits.applyEdit({ id: "a", quota: 3 });
+    const first = edits.saveFromCard();
+    await flushPromises();
+    expect(edits.saving.value).toBe(true);
+    const second = edits.saveFromCard();
+    await flushPromises();
+    expect(saveOrder).toHaveBeenCalledOnce();
+    finish();
+    await Promise.all([first, second]);
+    expect(edits.saving.value).toBe(false);
+    expect(options.batchPatch).toHaveBeenCalledTimes(edited ? 1 : 0);
+  });
+
+  it("retries only the order and confirms the already saved GPU allocation", async () => {
+    const saveOrder = vi.fn().mockRejectedValueOnce(new Error("Order failed")).mockResolvedValue(undefined);
+    const { edits, options } = setup({
+      order: { isOrderDirty: true, saveOrder },
+      validateDraft: (draft) => (Object.keys(draft.departments).length ? "" : "Invalid rows"),
+    });
+    edits.applyEdit({ id: "a", quota: 3 });
+    await edits.saveFromCard();
+    await flushPromises();
+    expect(notifications()).toEqual(["GPU allocation saved"]);
+    expect(edits.validationError.value).toBe("");
+    expect(edits.saving.value).toBe(false);
+    await edits.saveFromCard();
+    expect(saveOrder).toHaveBeenCalledTimes(2);
+    expect(options.batchPatch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [EOrgUnitSchedulingEntity.Project, false, "Project Name a saved"],
+    [EOrgUnitSchedulingEntity.Project, true, "Projects saved"],
+    [EOrgUnitSchedulingEntity.Department, true, "Departments saved"],
+  ] as const)("confirms %s rows (multiple: %s)", async (entity, multiple, expected) => {
+    const { edits } = setup({ entity });
+    edits.applyEdit({ id: "a", quota: 3 });
+    if (multiple) edits.applyEdit({ id: "b", quota: 4 });
+    await edits.saveFromCard();
+    await flushPromises();
+    expect(notifications()).toEqual([expected]);
+  });
+
+  it("leaves confirmation to the form when saving the node pool order too", async () => {
+    const saveOrder = vi.fn();
+    const { edits } = setup({ order: { isOrderDirty: true, saveOrder } });
+    edits.applyEdit({ id: "a", quota: 3 });
+    await edits.saveFromCard();
+    expect(saveOrder).toHaveBeenCalledOnce();
+    await flushPromises();
+    expect(notifications()).toEqual([]);
+  });
+
   it("reports the save before the refresh settles", async () => {
     let finishRefresh!: () => void;
     const refresh = vi.fn(() => new Promise<void>((resolve) => (finishRefresh = resolve)));
@@ -149,6 +206,8 @@ describe("useOrgUnitSchedulingEdits", () => {
     await flushPromises();
     finish({ failed: [] });
     await Promise.all([first, second]);
+    await flushPromises();
+    expect(notifications()).toEqual(["Department Name a saved"]);
 
     expect(batchPatch).toHaveBeenCalledOnce();
     expect(edits.isDirty.value).toBe(false);
@@ -192,5 +251,71 @@ describe("useOrgUnitSchedulingEdits", () => {
     edits.applyEdit({ id: "a", quota: 2 });
     await vi.waitFor(() => expect(document.querySelector(".q-notification")).toBeNull());
     expect(edits.message.value).toBe("");
+  });
+
+  it("sends a project's saved GPU fields with the edited one", async () => {
+    const { edits, options } = setup({ entity: EOrgUnitSchedulingEntity.Project });
+    edits.applyEdit({ id: "a", quota: 3 });
+
+    await edits.save();
+
+    expect(options.batchPatch).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: "a", nodePoolId: pool.id, resources: { gpu: { deserved: 3, limit: -1 } } }],
+    });
+  });
+
+  describe("a project whose CPU quota changed after the rows loaded", () => {
+    const cpuPool = { ...pool, schedulingCapabilities: { ...pool.schedulingCapabilities, cpuQuota: true } } as Nodepool;
+    const rowWithCpu = (cores: number, memory: number): SchedulingRow =>
+      ({
+        ...row("a"),
+        resources: {
+          gpu: { deserved: 0, overQuotaWeight: 2, limit: -1 },
+          cpu: { deserved: cores, limit: -1 },
+          memory: { deserved: memory, limit: -1, units: "MB" },
+        },
+      }) as unknown as SchedulingRow;
+    const sentResources = (options: IOrgUnitSchedulingEditsOptions) =>
+      vi.mocked(options.batchPatch).mock.calls[0][0].patchRequests?.[0].resources;
+
+    it("sends the CPU and memory quotas as saved now with a GPU edit", async () => {
+      const loadLatestRows = vi.fn().mockResolvedValue([rowWithCpu(6000, 12288)]);
+      const { edits, options } = setup(
+        { entity: EOrgUnitSchedulingEntity.Project, pool: ref(cpuPool), loadLatestRows },
+        [rowWithCpu(4000, 8192)],
+      );
+      edits.applyEdit({ id: "a", limit: 0 });
+
+      await edits.save();
+
+      expect(loadLatestRows).toHaveBeenCalledWith(["a"]);
+      expect(sentResources(options)?.cpu?.deserved).toBe(6000);
+      expect(sentResources(options)?.memory?.deserved).toBe(12288);
+    });
+
+    it("sends nothing when the latest rows can't be read", async () => {
+      const loadLatestRows = vi.fn().mockRejectedValue(new Error("unavailable"));
+      const { edits, options } = setup(
+        { entity: EOrgUnitSchedulingEntity.Project, pool: ref(cpuPool), loadLatestRows },
+        [rowWithCpu(4000, 8192)],
+      );
+      edits.applyEdit({ id: "a", limit: 0 });
+
+      await expect(edits.save()).rejects.toThrow("unavailable");
+
+      expect(options.batchPatch).not.toHaveBeenCalled();
+      expect(edits.isDirty.value).toBe(true);
+    });
+  });
+
+  it("sends only the edited fields of a department", async () => {
+    const { edits, options } = setup();
+    edits.applyEdit({ id: "a", quota: 3 });
+
+    await edits.save();
+
+    expect(options.batchPatch).toHaveBeenCalledWith({
+      patchRequests: [{ orgUnitId: "a", nodePoolId: pool.id, resources: { gpu: { deserved: 3 } } }],
+    });
   });
 });

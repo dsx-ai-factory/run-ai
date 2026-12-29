@@ -20,6 +20,7 @@
       @submit="$emit(EEmitName.Submit)"
     >
       <hybrid-environment-section
+        prevent-top-padding-when-open
         authenticated-ngc-only
         :key="`he-${hybridContext.selectedTemplates.value.environment.sectionKey}`"
         :render-key="hybridContext.selectedTemplates.value.environment.renderKey.toString()"
@@ -283,7 +284,7 @@ export default defineComponent({
       this.hybridContext.handleCreatedAssets(kind?.toString(), createdEntityId?.toString());
     }
 
-    this.hybridContext.createSectionsClearedStates();
+    this.hybridContext.createSectionsClearedStates({ preserveComputeBaseline: true });
   },
   mounted() {
     if (this.triggerValidationOnStartUp) {

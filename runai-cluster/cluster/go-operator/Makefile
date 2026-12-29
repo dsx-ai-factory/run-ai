@@ -131,7 +131,9 @@ test-asset-admission:
 	KUBEBUILDER_ASSETS="$$assets" go test ./internal/run/operands/agent/resources \
 		./internal/run/operands/external-workload-integrator/resources \
 		./internal/run/operands/argo-setup \
-		-run '^(TestAssetIdentityAdmissionPolicies|TestPodOwnershipPolicyAdmission|TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster|TestArgoResourceWebhookPreservesIndependentRBAC)$$' -count=1 -timeout=3m -v
+		./internal/run/operands/advice-restart-controller/resources \
+		./internal/run/operands/anyworkload-controller/resources \
+		-run '^(TestAssetIdentityAdmissionPolicies|TestPodOwnershipPolicyAdmission|TestArgoAdmissionUpgradeAndDisableOnWorkloadCluster|TestArgoResourceWebhookPreservesIndependentRBAC|TestWorkloadRunnerWorkflowIDPolicyAdmission|TestWorkloadRunnerCreationPolicyAdmission)$$' -count=1 -timeout=3m -v
 
 .PHONY: test-unit  
 test-unit: test-go ## Run unit tests only

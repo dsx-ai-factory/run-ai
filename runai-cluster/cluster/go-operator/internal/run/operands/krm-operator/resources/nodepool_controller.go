@@ -9,15 +9,24 @@ import (
 	"context"
 	"fmt"
 
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
 	kaiv1alpha1 "github.com/kai-scheduler/kai-resource-management-api/kai/v1alpha1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	clustercommonconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	controller_utils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/controller-utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	nodepool_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/nodepool-controller"
+)
+
+const (
+	ExcludedNodepoolName                         = "runai-excluded-nodes"
+	GroveTopologyAnnotation                      = "run.ai/grove-topology-name"
+	GroveTopologyResourceVersionAnnotation       = "run.ai/grove-topology-resource-version"
+	LabelMarkedUnschedulableByNodePoolController = "runai/unschedulable"
+	ManagedNodesConfigName                       = "runai-managed-nodes-config"
+	NamespaceRunAi                               = "runai"
+	ShouldBeExcludedLabelKey                     = "runai.ai/to-exclude"
 )
 
 // nodePoolMetricsPortName is the name runai publishes the second, unscraped port
@@ -60,21 +69,21 @@ func convertNodePoolController(ctx context.Context, k8sReader client.Reader,
 		},
 		Args: &kaiv1alpha1.NodePoolControllerArgs{
 			Debug:                                  nodePoolControllerDebug(config),
-			MetricsNamespace:                       ptr.To(clustercommonconstants.NamespaceRunAi),
+			MetricsNamespace:                       ptr.To(NamespaceRunAi),
 			DcgmExporterNamespace:                  ptr.To(dcgmExporterNamespace(ctx, k8sReader)),
 			SchedulingShardArgs:                    ptr.To(shardArgs),
-			ExcludedNodepoolName:                   ptr.To(clustercommonconstants.ExcludedNodepoolName),
-			ManagedNodesConfigName:                 ptr.To(clustercommonconstants.ManagedNodesConfigName),
-			ToExcludeLabel:                         ptr.To(clustercommonconstants.ShouldBeExcludedLabelKey),
-			UnschedulableLabel:                     ptr.To(clustercommonconstants.LabelMarkedUnschedulableByNodePoolController),
-			GroveTopologyAnnotation:                ptr.To(clustercommonconstants.GroveTopologyAnnotation),
-			GroveTopologyResourceVersionAnnotation: ptr.To(clustercommonconstants.GroveTopologyResourceVersionAnnotation),
+			ExcludedNodepoolName:                   ptr.To(ExcludedNodepoolName),
+			ManagedNodesConfigName:                 ptr.To(ManagedNodesConfigName),
+			ToExcludeLabel:                         ptr.To(ShouldBeExcludedLabelKey),
+			UnschedulableLabel:                     ptr.To(LabelMarkedUnschedulableByNodePoolController),
+			GroveTopologyAnnotation:                ptr.To(GroveTopologyAnnotation),
+			GroveTopologyResourceVersionAnnotation: ptr.To(GroveTopologyResourceVersionAnnotation),
 		},
 		// None of these are modelled on KRMConfig. The worker-node label keys are
 		// the controller's own defaults in KAI vocabulary, and the uninstall
 		// detection reference has no equivalent field at all.
 		ExtraArgs: []string{
-			fmt.Sprintf("--scheduler-namespace=%s", clustercommonconstants.NamespaceRunAi),
+			fmt.Sprintf("--scheduler-namespace=%s", NamespaceRunAi),
 			"--cpu-worker-node-label-key=node-role.kubernetes.io/runai-cpu-worker",
 			"--gpu-worker-node-label-key=node-role.kubernetes.io/runai-gpu-worker",
 			"--mig-worker-node-label-key=node-role.kubernetes.io/runai-mig-enabled",

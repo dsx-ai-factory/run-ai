@@ -13,7 +13,8 @@
 {{- $port -}}
 {{- end }}
 
-{{- if .Values.global.networkPolicy.enabled }}
+{{- $networkPolicyEnabled := (.Values.global.networkPolicy).enabled -}}
+{{- if or (not (kindIs "bool" $networkPolicyEnabled)) $networkPolicyEnabled }}
 {{- $monitoredServices := list
       "assetsService" "auditService" "authorization" "bffService"
       "catalogService" "cliExposer" "clusterService" "datavolumes"

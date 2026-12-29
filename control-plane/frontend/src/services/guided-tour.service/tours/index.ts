@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export { getProjectGuidedTourSteps, type ProjectTourOptions } from "./project-tour";
-export { getDepartmentGuidedTourSteps, type DepartmentTourOptions } from "./department-tour";
 export { getNodePoolGuidedTourSteps, NODE_POOL_TOUR_SELECTORS, type INodePoolTourOptions } from "./node-pool-tour";
 export {
   getDepartmentV3GuidedTourSteps,
@@ -12,3 +10,4 @@ export {
   EDepartmentTourVariant,
   type IDepartmentV3TourOptions,
 } from "./department-v3-tour";
+export { getProjectV3GuidedTourSteps, PROJECT_V3_TOUR_SELECTORS, type IProjectV3TourOptions } from "./project-v3-tour";

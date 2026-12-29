@@ -9,6 +9,7 @@ export interface IDrawerListItem {
   id: string;
   name: string;
   description?: string;
+  recommendation?: boolean;
   kind?: AssetKind;
   policy?: ComplianceInfo | null;
   icons?: IDrawerListItemIcon[];

@@ -9,7 +9,7 @@ Method | HTTP request | Description
 [**CountDepartments**](DepartmentsAPI.md#CountDepartments) | **Get** /api/v1/org-unit/departments/count | Count departments
 [**CreateDepartment**](DepartmentsAPI.md#CreateDepartment) | **Post** /api/v1/org-unit/departments | Create department
 [**DeleteDepartment**](DepartmentsAPI.md#DeleteDepartment) | **Delete** /api/v1/org-unit/departments/{departmentId} | Delete department
-[**DepartmentsResetResources**](DepartmentsAPI.md#DepartmentsResetResources) | **Post** /api/v1/org-unit/departments/resources/reset | Reset resources of a specific nodepool for all departments in the cluster.
+[**DepartmentsResetResources**](DepartmentsAPI.md#DepartmentsResetResources) | **Post** /api/v1/org-unit/departments/resources/reset | Reset department resources for selected node pools
 [**GetDepartment**](DepartmentsAPI.md#GetDepartment) | **Get** /api/v1/org-unit/departments/{departmentId} | Get department
 [**GetDepartmentAncestors**](DepartmentsAPI.md#GetDepartmentAncestors) | **Get** /internal/org-unit/departments/{departmentId}/ancestors | Get department ancestors
 [**GetDepartmentMetrics**](DepartmentsAPI.md#GetDepartmentMetrics) | **Get** /api/v1/org-unit/departments/{departmentId}/metrics | Get department metrics data.
@@ -365,7 +365,9 @@ Name | Type | Description  | Notes
 
 > DepartmentsResetResources(ctx).DepartmentsResourcesResetRequest(departmentsResourcesResetRequest).Execute()
 
-Reset resources of a specific nodepool for all departments in the cluster.
+Reset department resources for selected node pools
+
+
 
 ### Example
 

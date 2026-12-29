@@ -23,6 +23,14 @@ var _ = Describe("Cluster-service migration readiness", Ordered, func() {
 		Expect(addSchedulingColumns()).To(Succeed())
 	})
 
+	It("waits for settings before the first v1 copy", func() {
+		db := runaidb.DB().Actual()
+		Expect(db.Exec("ALTER TABLE settings RENAME TO absent_settings").Error).To(Succeed())
+		defer func() { Expect(db.Exec("ALTER TABLE absent_settings RENAME TO settings").Error).To(Succeed()) }()
+		err := waitForClusterServiceMigrations(context.Background(), 200*time.Millisecond, 10*time.Millisecond)
+		Expect(err).To(MatchError(ContainSubstring("timeout waiting for cluster-service schema")))
+	})
+
 	It("returns immediately when required columns exist", func() {
 		Expect(addSchedulingColumns()).To(Succeed())
 

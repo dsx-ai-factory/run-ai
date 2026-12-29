@@ -76,6 +76,54 @@ describe("Update selection", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it("refreshes selected workflow objects and excludes completed workflows from Stop", async () => {
+    vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValue(result(WorkloadUpdateState.Accepted));
+    const { page, select } = mountGrid();
+    const creating: Workload = {
+      ...a,
+      type: "Workflow",
+      phase: Phase.Creating,
+      kubernetesRef: { group: "argoproj.io" },
+      additionalFields: { nativeWorkflow: true },
+      actionsSupport: { suspend: true },
+    };
+    await select(creating, { ...b, id: "removed" });
+    const completed = { ...creating, phase: Phase.Completed };
+    page.workloadStore.workloads = [completed];
+    page.validateSelectedWorkloads();
+    expect(page.selectedWorkloads).toEqual([completed]);
+    expect(page.selectedStoppableWorkloads).toEqual([]);
+  });
+
+  it("keeps a refreshed Stopped workload stopped when a slower workflow batch completes", async () => {
+    vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValue(result(WorkloadUpdateState.Accepted));
+    const { page, select } = mountGrid();
+    let finish: ((value: { succeeded: string[] }) => void) | undefined;
+    vi.spyOn(workloadService, "stopMultipleWorkloads").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.spyOn(page.workloadStore, "loadWorkloads").mockResolvedValue([]);
+    const setPhase = vi.spyOn(page.workloadStore, "setWorkloadPhase");
+    const native: Workload = {
+      ...b,
+      type: "Workflow",
+      phase: Phase.Running,
+      kubernetesRef: { group: "argoproj.io" },
+      additionalFields: { nativeWorkflow: true },
+      actionsSupport: { suspend: true },
+    };
+    await select({ ...a, phase: Phase.Running }, native);
+    page.$q.notify = vi.fn();
+    const stopping = page.stopMultipleWorkloads();
+    page.workloadStore.workloads = [{ ...a, phase: Phase.Stopped }, native];
+    finish?.({ succeeded: [a.id, native.id] });
+    await stopping;
+    expect(setPhase).toHaveBeenCalledExactlyOnceWith(native, Phase.Stopping);
+  });
+
   it.each([a, yamlService])("opens the YAML editor for the selected tracked workload ($id)", async (workload) => {
     vi.spyOn(workloadService, "getWorkloadV2ById").mockResolvedValueOnce(result(WorkloadUpdateState.Accepted));
     const { page, select } = mountGrid();

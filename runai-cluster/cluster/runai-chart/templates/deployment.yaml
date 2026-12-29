@@ -62,9 +62,6 @@ spec:
             {{- if $runai_operator.disableRunaiConfigFinalizer }}
             - --disable-runai-config-finalizer={{ $runai_operator.disableRunaiConfigFinalizer }}
             {{- end }}
-            {{- if .Values.development.enableProfiling }}
-            - --enable-profiler
-            {{- end }}
             {{ include "leaderElectionArg" $runai_operator}}
           env:
             - name: IMG_DEFAULT_REGISTRY

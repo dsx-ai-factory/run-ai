@@ -4,7 +4,13 @@
 -->
 
 <template>
-  <section class="hf-inference-submit-form column items-center q-pt-md">
+  <compute-summary-layout
+    class="hf-inference-submit-form"
+    :spec="summarySpec"
+    :template-mode="uiState.isWorkloadTemplate"
+    :cluster-id="modelValue.clusterId"
+    :project-id="gpuInventoryProjectId"
+  >
     <workload-form-wrapper
       :form-state="modelValue"
       :submitting="uiState.submitting"
@@ -118,6 +124,7 @@
             :support-tolerations="features.supportTolerations"
             :support-linking="uiState.isWorkloadTemplate"
             :is-linked="!!sectionTemplates.selectedTemplates['compute-resource'].isLinked"
+            :linked-gpu-type="sectionTemplates.selectedTemplates['compute-resource'].defaultData?.gpuType"
             section-sub-title="Set the resources for each replica"
             @load-section-templates="$emit(EEmitName.DisplayComputesList)"
             @update="handleWorkloadSpecUpdate"
@@ -210,10 +217,12 @@
       "
       :apply-item-modifications-after-loaded="applyItemModificationsAfterLoaded"
     />
-  </section>
+  </compute-summary-layout>
 </template>
 
 <script lang="ts">
+import { useInferenceSummarySpec } from "../use-inference-summary-spec.composable";
+import { ComputeSummaryLayout } from "@/components/workload-creation/compute-summary";
 import { defineComponent, type PropType } from "vue";
 
 // components
@@ -302,6 +311,7 @@ function applyItemModificationsAfterLoaded(
 export default defineComponent({
   name: "hf-inference-submit-form",
   components: {
+    ComputeSummaryLayout,
     TitleAndBackSection,
     WorkloadFormWrapper,
     WorkloadNameSection,
@@ -384,6 +394,9 @@ export default defineComponent({
       EInferenceSubmitFormNavigationSection,
       applyItemModificationsAfterLoaded: applyItemModificationsAfterLoaded,
     };
+  },
+  setup(props) {
+    return { summarySpec: useInferenceSummarySpec(props) };
   },
   computed: {
     gpuInventoryProjectId(): string | undefined {

@@ -4216,3 +4216,83 @@ func (_c *IAuthorizationClient_ValidatePrivilegeEscalation_Call) RunAndReturn(ru
 	_c.Call.Return(run)
 	return _c
 }
+
+// WithPermittedScopes provides a mock function for the type IAuthorizationClient
+func (_mock *IAuthorizationClient) WithPermittedScopes(ctx context.Context, resourceType openapi.ResourceType, resourceId string, action openapi.Action) (context.Context, error) {
+	ret := _mock.Called(ctx, resourceType, resourceId, action)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WithPermittedScopes")
+	}
+
+	var r0 context.Context
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, openapi.ResourceType, string, openapi.Action) (context.Context, error)); ok {
+		return returnFunc(ctx, resourceType, resourceId, action)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, openapi.ResourceType, string, openapi.Action) context.Context); ok {
+		r0 = returnFunc(ctx, resourceType, resourceId, action)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(context.Context)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, openapi.ResourceType, string, openapi.Action) error); ok {
+		r1 = returnFunc(ctx, resourceType, resourceId, action)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// IAuthorizationClient_WithPermittedScopes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WithPermittedScopes'
+type IAuthorizationClient_WithPermittedScopes_Call struct {
+	*mock.Call
+}
+
+// WithPermittedScopes is a helper method to define mock.On call
+//   - ctx context.Context
+//   - resourceType openapi.ResourceType
+//   - resourceId string
+//   - action openapi.Action
+func (_e *IAuthorizationClient_Expecter) WithPermittedScopes(ctx any, resourceType any, resourceId any, action any) *IAuthorizationClient_WithPermittedScopes_Call {
+	return &IAuthorizationClient_WithPermittedScopes_Call{Call: _e.mock.On("WithPermittedScopes", ctx, resourceType, resourceId, action)}
+}
+
+func (_c *IAuthorizationClient_WithPermittedScopes_Call) Run(run func(ctx context.Context, resourceType openapi.ResourceType, resourceId string, action openapi.Action)) *IAuthorizationClient_WithPermittedScopes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 openapi.ResourceType
+		if args[1] != nil {
+			arg1 = args[1].(openapi.ResourceType)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 openapi.Action
+		if args[3] != nil {
+			arg3 = args[3].(openapi.Action)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *IAuthorizationClient_WithPermittedScopes_Call) Return(context1 context.Context, err error) *IAuthorizationClient_WithPermittedScopes_Call {
+	_c.Call.Return(context1, err)
+	return _c
+}
+
+func (_c *IAuthorizationClient_WithPermittedScopes_Call) RunAndReturn(run func(ctx context.Context, resourceType openapi.ResourceType, resourceId string, action openapi.Action) (context.Context, error)) *IAuthorizationClient_WithPermittedScopes_Call {
+	_c.Call.Return(run)
+	return _c
+}

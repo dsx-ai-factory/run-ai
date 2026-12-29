@@ -6,6 +6,8 @@ import { ESchedulingMode } from "@/models/scheduling-mode.model";
 import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { useClusterStore } from "@/stores/cluster.store";
+import { usePermissionStore } from "@/stores/permissions.store";
 import { createTestingPinia } from "@pinia/testing";
 import { Notify, QCheckbox, QToggle, QResizeObserver, Quasar } from "quasar";
 import {
@@ -24,7 +26,6 @@ vi.mock("@/services/control-plane/org-unit.service/org-unit.service", async (imp
 const simulateNodePool = orgUnitService.simulateNodePoolFairShare;
 import Table from "@/components/org-unit/v2/common/node-pool-department-table/node-pool-department-table.vue";
 import { SchedulingFilters } from "@/components/org-unit/v2/common/scheduling-filters";
-import { SimulationResultBar } from "@/components/org-unit/v2/common/simulation-result-bar";
 import { DepartmentResourceEditor } from "@/components/node-pools/department-resource-editor";
 
 describe("rank group identity after filtering", () => {
@@ -132,6 +133,21 @@ function renderSimulation(capacity?: number, attachTo?: HTMLElement) {
     },
   });
 }
+
+it.each([null, "2.19.0", "2.20.0"])("checks the cluster version %s for Move to Rank", async (version) => {
+  const wrapper = renderSimulation();
+  onTestFinished(() => wrapper.unmount());
+  vi.mocked(useClusterStore().getClusterVersion).mockReturnValue(version);
+  await wrapper.setProps({ readonly: false, ranks: ["MediumLow"], draft: { ...draft, mode: ESchedulingMode.Ranked } });
+  wrapper.getComponent(QCheckbox).vm.$emit("update:modelValue", true);
+  await nextTick();
+  const button = wrapper.get<HTMLButtonElement>('[aid="move-departments"]');
+  const unsupported = version !== "2.20.0";
+  expect(button.element.disabled).toBe(unsupported);
+  expect(button.element.parentElement?.getAttribute("tabindex")).toBe(unsupported ? "0" : null);
+  await wrapper.setProps({ nodePoolWizard: true });
+  expect(wrapper.get<HTMLButtonElement>('[aid="move-departments"]').element.disabled).toBe(false);
+});
 
 it("keeps department search available without a hover tooltip in the node pool wizard", async () => {
   const wrapper = renderSimulation(16);
@@ -714,7 +730,7 @@ describe("simulation capacity", () => {
 });
 
 describe("scheduling department table", () => {
-  it("keeps Reset active by default but respects an explicit discard restriction and temporary locks", async () => {
+  it("keeps Reset active except while loading or read-only", async () => {
     const wrapper = renderSimulation(40);
     try {
       const reset = wrapper.get<HTMLButtonElement>('[aid="reset-scheduling"]');
@@ -723,12 +739,7 @@ describe("scheduling department table", () => {
       await reset.trigger("click");
       expect(wrapper.emitted("discard")).toHaveLength(1);
 
-      await wrapper.setProps({ canDiscard: false });
-      expect(reset.element.disabled).toBe(true);
-      await reset.trigger("click");
-      expect(wrapper.emitted("discard")).toHaveLength(1);
-
-      await wrapper.setProps({ canDiscard: true, loading: true });
+      await wrapper.setProps({ loading: true });
       expect(reset.element.disabled).toBe(true);
       await wrapper.setProps({ loading: false, readonly: true });
       expect(reset.element.disabled).toBe(true);
@@ -969,12 +980,15 @@ describe("scheduling department table", () => {
     try {
       expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(3);
       expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+      await wrapper.setProps({ nodePoolWizard: false });
+      expect(wrapper.get(".guaranteed-allocation").attributes("style")).toContain("width: 12%");
+      expect(wrapper.find(".max-allocation-marker").exists()).toBe(true);
+      await wrapper.setProps({ nodePoolWizard: true });
       wrapper.findComponent(QToggle).vm.$emit("update:modelValue", true);
       await wrapper.vm.$nextTick();
       await vi.advanceTimersByTimeAsync(300);
       expect(wrapper.get(".allocated").text()).toBe("1");
       expect(wrapper.get(".unmet").text()).toBe("2");
-      expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(true);
       expect(parseFloat((wrapper.get(".allocated").element as HTMLElement).style.width)).toBeCloseTo(28, 8);
       expect(parseFloat((wrapper.get(".unmet").element as HTMLElement).style.width)).toBeCloseTo(22, 8);
       expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
@@ -1008,10 +1022,9 @@ describe("scheduling department table", () => {
       expect(wrapper.findAll(".result-tooltip-description")).toHaveLength(5);
       expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
       await wrapper.setProps({ nodePoolWizard: false });
-      expect(wrapper.text()).toContain("Expected guaranteed GPU allocation 1");
-      expect(wrapper.getComponent(SimulationResultBar).props("independentLabels")).toBe(false);
-      expect(wrapper.find(".allocation-marker").exists()).toBe(true);
-      expect(wrapper.find(".weight-marker").exists()).toBe(false);
+      expect(wrapper.text()).not.toContain("Expected guaranteed GPU allocation");
+      expect(wrapper.find(".allocation-marker").exists()).toBe(false);
+      expect(wrapper.find(".weight-marker").exists()).toBe(true);
       await wrapper.setProps({ nodePoolWizard: true });
       for (const mode of [ESchedulingMode.Proportional, ESchedulingMode.Ranked]) {
         await wrapper.setProps({ draft: { ...draft, mode } });
@@ -1028,13 +1041,15 @@ describe("scheduling department table", () => {
     }
   });
   it.each([
+    { value: 0.0003, automatic: false, display: "<0.01%", marker: "0.003%" },
+    { value: 0, automatic: false, display: "0%", marker: "0%" },
     { value: 0.006, automatic: false, display: "0.06%", marker: "0.06%" },
     { value: 0.001, automatic: true, display: "0.01%", marker: "0.01%" },
     { value: 0, automatic: true, display: "0.1%", marker: "0.0999001%" },
     { value: 4.996, automatic: true, display: "49.96%", marker: "49.96%" },
     { value: 4.996, automatic: false, display: "49.96%", marker: "49.96%" },
   ])(
-    "formats wizard weight $value with automatic=$automatic without rounding geometry",
+    "formats scheduling weight $value with automatic=$automatic without rounding geometry",
     async ({ value, automatic, display, marker }) => {
       const tiny = { ...rows[0], resources: { gpu: { deserved: value, overQuotaWeight: value } } };
       const wrapper = mount(Table, {
@@ -1060,7 +1075,6 @@ describe("scheduling department table", () => {
       try {
         const editor = wrapper.findAllComponents(DepartmentResourceEditor).find((e) => e.props("kind") === "weight");
         expect(editor?.props("displayValue")).toBe(display);
-        expect(wrapper.get("th.column-weight").text()).not.toContain("<0.1%");
         expect(wrapper.findAll(".result-tooltip-description").map((item) => item.text())).toContain(
           `Weight within rank ${display}`,
         );
@@ -1070,7 +1084,7 @@ describe("scheduling department table", () => {
         );
         if (parseFloat(marker) < 0.1) {
           await wrapper.setProps({ nodePoolWizard: false });
-          expect(editor?.props("displayValue")).toBe("<0.1%");
+          expect(editor?.props("displayValue")).toBe(display);
         }
       } finally {
         wrapper.unmount();
@@ -1484,6 +1498,22 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).toContain("Beta");
     wrapper.unmount();
   });
+  it("shows the app's table error state in place of the rows", async () => {
+    const wrapper = mount(Table, {
+      props: { rows, draft, aggregates: {}, ranks: [], readonly: false, loading: false, showErrorState: true },
+      global: {
+        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        directives: { "click-outside": {}, permission: {} },
+      },
+    });
+    expect(wrapper.get('[aid="scheduling-error-state"]').text()).toContain("this page can't be displayed right now");
+    expect(wrapper.text()).not.toContain("Alpha");
+    expect(wrapper.find(".scheduling-empty").exists()).toBe(false);
+    await wrapper.setProps({ showErrorState: false });
+    expect(wrapper.find('[aid="scheduling-error-state"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Alpha");
+    wrapper.unmount();
+  });
   it("uses the reference zero-state copy and uses Show settings during search, including matching rows", async () => {
     const wrapper = mount(Table, {
       props: { rows: [], draft, aggregates: {}, ranks: [], readonly: false, loading: false },
@@ -1619,6 +1649,7 @@ describe("scheduling department table", () => {
         directives: { "click-outside": {}, permission: {} },
       },
     });
+    vi.mocked(useClusterStore().getClusterVersion).mockReturnValue("2.20.0");
     expect(wrapper.text()).toContain("Alpha");
     expect(wrapper.text()).not.toContain("Beta");
     wrapper.findComponent(QCheckbox).vm.$emit("update:modelValue", true);
@@ -1642,7 +1673,9 @@ describe("scheduling department table", () => {
     expect(wrapper.text()).toContain("Beta");
     wrapper.unmount();
   });
-  it("uses quotas for automatic percentages and disables automatic weight editing", () => {
+  it.each([true, false])("explains automatic weights when node pool edit permission is %s", (canEdit) => {
+    const pinia = createTestingPinia({ createSpy: vi.fn });
+    vi.mocked(usePermissionStore(pinia).hasPermission).mockReturnValue(canEdit);
     const wrapper = mount(Table, {
       props: {
         rows,
@@ -1650,15 +1683,20 @@ describe("scheduling department table", () => {
         aggregates: { MediumLow: { weightsSum: 2, deservedSum: 12 } },
         ranks: ["MediumLow"],
         readonly: false,
+        settingsReadonly: true,
         loading: false,
       },
       global: {
-        plugins: [Quasar, createTestingPinia({ createSpy: vi.fn })],
+        plugins: [Quasar, pinia],
         directives: { "click-outside": {}, permission: {} },
       },
     });
     expect(wrapper.text()).toContain("25%");
     expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(true);
+    const weight = wrapper.findAllComponents(DepartmentResourceEditor).find((e) => e.props("kind") === "weight");
+    expect(weight?.props("disabledTooltip")).toContain(
+      canEdit ? "on the node pool’s form" : "contact your administrator",
+    );
     wrapper.unmount();
   });
   it.each([
@@ -1930,12 +1968,15 @@ describe("the department being edited", () => {
     withoutRows.unmount();
   });
 
-  it("warns when the total assigned quota exceeds the node pool's total", () => {
+  it.each([
+    { capacity: 5, excess: "1 GPU" },
+    { capacity: 4, excess: "2 GPUs" },
+  ])("warns when the total assigned quota exceeds capacity by $excess", ({ capacity, excess }) => {
     const guaranteed: SchedulingDraft = { ...draft, mode: ESchedulingMode.Guaranteed, automaticWeights: true };
-    const over = mountWith({ draft: guaranteed, capacity: 4, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
+    const over = mountWith({ draft: guaranteed, capacity, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
     const within = mountWith({ draft: guaranteed, capacity: 8, aggregates: { all: { weightsSum: 6, deservedSum: 6 } } });
 
-    expect(over.find(".quota-warning").text()).toContain("exceeds the node pool's total by 2 GPUs");
+    expect(over.find(".quota-warning").text()).toContain(`exceeds the node pool's total by ${excess}.`);
     expect(within.find(".quota-warning").exists()).toBe(false);
     over.unmount();
     within.unmount();
@@ -2055,7 +2096,7 @@ describe("projects of a department", () => {
     await wrapper.get('[aid="new-project"]').trigger("click");
     expect(wrapper.emitted("new-org-unit")).toHaveLength(1);
     expect(wrapper.get('[aid="new-project"]').text()).toContain("New project");
-    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("Search projects");
+    expect(wrapper.findComponent(RunaiPageActions).props("searchTooltipText")).toBe("");
     expect(wrapper.findComponent(SchedulingFilters).props("nameLabel")).toBe("Project");
     expect(wrapper.findAll(".column-department").at(0)?.text()).toContain("Project");
 

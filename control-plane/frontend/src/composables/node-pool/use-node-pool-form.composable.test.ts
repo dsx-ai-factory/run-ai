@@ -8,6 +8,7 @@ import { effectScope, nextTick } from "vue";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
 import { useNodePoolForm } from "./use-node-pool-form.composable";
+import { PROPORTIONAL_CAPABILITIES } from "@/models/scheduling-mode.model";
 import { GUARANTEED_QUOTA_CAPABILITIES } from "@/models/node-pool.model";
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
   clusterService: {
@@ -75,7 +76,7 @@ describe("node pool creation", () => {
     expect(await state.create()).toMatchObject({ phase: "Creating" });
     expect(clusterService.getNodepool).not.toHaveBeenCalled();
   });
-  it("bounds a stalled read and retries the saved ID without a second POST or a stale result", async () => {
+  it("continues with the saved pool after 30 seconds and ignores a late response", async () => {
     const state = await newPool();
     let resolveLate!: (value: never) => void;
     const read = vi.mocked(clusterService.getNodepool);
@@ -86,15 +87,16 @@ describe("node pool creation", () => {
         }),
     );
     const pending = state.create({ waitForDiscovery: true });
-    await vi.advanceTimersByTimeAsync(60000);
-    expect(await pending).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(29999);
+    expect(state.submitting.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject({ id: "123", phase: "Creating" });
     expect(state.submitting.value).toBe(false);
     expect(state.created.value?.id).toBe("123");
-    read.mockResolvedValueOnce({ id: "123", phase: "Ready", gpuTypes: [{ totalDevices: 4 }] } as never);
-    expect(await state.create({ waitForDiscovery: true })).toMatchObject({ phase: "Ready" });
-    resolveLate({ phase: "Creating" } as never);
+    resolveLate({ id: "123", phase: "Empty" } as never);
     await vi.advanceTimersByTimeAsync(3000);
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(state.created.value?.phase).toBe("Creating");
+    expect(read).toHaveBeenCalledTimes(1);
     expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
   });
   it.each(["Creating", "Empty"])("keeps the saved pool when the read returns %s after Close", async (phase) => {
@@ -200,18 +202,18 @@ describe("node pool creation", () => {
     expect(state.poolLookupFailed.value).toBe(true);
     expect(clusterService.createNodepool).not.toHaveBeenCalled();
   });
-  it("sends description and explicit Guaranteed quota capabilities when creating a pool", async () => {
+  it("sends description and Proportional capabilities by default when creating a pool", async () => {
     const state = setup();
     state.draft.clusterId = "cluster";
     await flushPromises();
     Object.assign(state.draft, { name: "pool", description: "My pool", labelKey: "type", labelValue: "gpu" });
     vi.mocked(clusterService.createNodepool).mockResolvedValue({
       id: "123",
-      schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES,
+      schedulingCapabilities: PROPORTIONAL_CAPABILITIES,
     } as never);
     await state.create();
     expect(clusterService.createNodepool).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "My pool", schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES }),
+      expect.objectContaining({ description: "My pool", schedulingCapabilities: PROPORTIONAL_CAPABILITIES }),
     );
     expect(state.draft.description).toBe("My pool");
     expect(state.created.value?.id).toBe("123");
@@ -222,12 +224,16 @@ describe("node pool creation", () => {
     const state = setup();
     state.draft.clusterId = "cluster";
     await flushPromises();
+    state.draft.schedulingCapabilities = { ...GUARANTEED_QUOTA_CAPABILITIES };
     vi.mocked(clusterService.createNodepool).mockResolvedValue({
       id: "123",
       schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES,
     } as never);
     expect((await state.create())?.id).toBe("123");
     expect(clusterService.createNodepool).toHaveBeenCalledTimes(1);
+    expect(clusterService.createNodepool).toHaveBeenCalledWith(
+      expect.objectContaining({ schedulingCapabilities: GUARANTEED_QUOTA_CAPABILITIES }),
+    );
   });
   it("blocks concurrent submissions and retains input after a failed POST", async () => {
     const state = setup();

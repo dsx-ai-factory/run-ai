@@ -194,6 +194,28 @@ var _ = Describe("Render", func() {
 		})
 	})
 
+	Context("metrics engine", func() {
+		It("sets the core-metrics-extractor default engine and changes the hash", func() {
+			in := llama3Input()
+			in.MetricsEngine = "sglang"
+			rendered := byKey(must(render.Render(in)))
+
+			plugins := eppConfig(rendered["ConfigMap/llama3-epp"])["plugins"].([]any)
+			Expect(plugins).To(ContainElement(map[string]any{
+				keyType:      "core-metrics-extractor",
+				"parameters": map[string]any{"defaultEngine": "sglang"},
+			}))
+
+			defaultHash := configHash(byKey(must(render.Render(llama3Input())))["Deployment/llama3-epp"])
+			Expect(configHash(rendered["Deployment/llama3-epp"])).NotTo(Equal(defaultHash), "an engine change must roll the Deployment")
+		})
+
+		It("gives the core-metrics-extractor no parameters when no engine is given", func() {
+			plugins := eppConfig(byKey(must(render.Render(llama3Input())))["ConfigMap/llama3-epp"])["plugins"].([]any)
+			Expect(plugins).To(ContainElement(map[string]any{keyType: "core-metrics-extractor"}))
+		})
+	})
+
 	It("renders one rule that sends every path to the InferencePool", func() {
 		objects, err := render.Render(llama3Input())
 		Expect(err).NotTo(HaveOccurred())

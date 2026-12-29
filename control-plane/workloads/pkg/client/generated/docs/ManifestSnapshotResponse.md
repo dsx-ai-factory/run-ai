@@ -4,9 +4,9 @@
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**RawManifest** | **string** | Saved raw manifest encoded as a JSON object. |
-**EffectiveManifest** | **string** | Saved effective manifest encoded as a JSON object. |
-**Configuration** | Pointer to **string** | Saved plugin settings encoded as a JSON object, when present. | [optional]
+**RawManifest** | **string** | Saved raw manifest encoded as a JSON object. | 
+**EffectiveManifest** | **string** | Saved effective manifest encoded as a JSON object. | 
+**Configuration** | Pointer to **string** | Saved plugin settings encoded as a JSON object, when present. | [optional] 
 
 ## Methods
 
@@ -94,3 +94,5 @@ HasConfiguration returns a boolean if a field has been set.
 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
+
+

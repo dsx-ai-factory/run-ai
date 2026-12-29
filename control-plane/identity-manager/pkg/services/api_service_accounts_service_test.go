@@ -648,10 +648,10 @@ func TestMintInstallerBootstrapToken_AuthenticateError(t *testing.T) {
 }
 
 func TestMintInstallerBootstrapToken_WrongTenant_NotFound(t *testing.T) {
-	_, _, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
+	_, authzClientMock, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
 	ctx := enrichContext()
 	ctxWithMng := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
-	ctxWithMng = context.WithValue(ctxWithMng, structs.PermittedScopesKey, &authorization_api.PermittedScopes{System: ptr.To(true)})
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(true)}, nil)
 	realmDalMock.On("GetRealmByTenantId", mock.Anything, "nonexistent-tenant").
 		Return(nil, fmt.Errorf("realm not found for tenant nonexistent-tenant"))
 
@@ -661,12 +661,84 @@ func TestMintInstallerBootstrapToken_WrongTenant_NotFound(t *testing.T) {
 }
 
 func TestMintInstallerBootstrapToken_TenantIdWithoutSystemPermissions_Unauthorized(t *testing.T) {
-	_, _, _, _, _, testSubject := initServiceAccountTest(t)
+	_, authzClientMock, _, _, _, testSubject := initServiceAccountTest(t)
 	ctx := enrichContext()
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(true)}, nil)
 
 	resp, err := testSubject.MintInstallerBootstrapToken(ctx, "cluster-1", "some-other-tenant")
 	assert.NotNil(t, err)
 	assert.Equal(t, http.StatusUnauthorized, resp.Code)
+}
+
+// expectClusterCreateScopes stubs the cluster:create evaluation that MintInstallerBootstrapToken
+// performs for cross-tenant calls. Nil scopes leave the ctx without any.
+func expectClusterCreateScopes(authzClientMock *authMock.IAuthorizationClient, clusterId string, scopes *authorization_api.PermittedScopes, err error) {
+	authzClientMock.EXPECT().
+		WithPermittedScopes(mock.Anything, authorization_api.RESOURCETYPE_CLUSTER, clusterId, authorization_api.ACTION_CREATE).
+		RunAndReturn(func(ctx context.Context, _ authorization_api.ResourceType, _ string, _ authorization_api.Action) (context.Context, error) {
+			if scopes == nil {
+				return ctx, err
+			}
+			return context.WithValue(ctx, structs.PermittedScopesKey, scopes), err
+		}).Once()
+}
+
+func TestMintInstallerBootstrapToken_CrossTenant_ManagementWithSystemScope_ReachesRealmLookup(t *testing.T) {
+	_, authzClientMock, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
+	ctxWithMng := context.WithValue(enrichContext(), runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(true)}, nil)
+	realmDalMock.On("GetRealmByTenantId", mock.Anything, TenantId).Return(nil, fmt.Errorf("stop here")).Once()
+
+	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
+
+	assert.NotNil(t, err)
+	assert.Equal(t, http.StatusInternalServerError, resp.Code, "the gate passed, so the failure is the realm lookup")
+}
+
+func TestMintInstallerBootstrapToken_CrossTenant_ManagementWithoutSystemScope_Unauthorized(t *testing.T) {
+	_, authzClientMock, _, _, _, testSubject := initServiceAccountTest(t)
+	ctxWithMng := context.WithValue(enrichContext(), runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(false), Tenants: []string{TenantId}}, nil)
+
+	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
+
+	assert.NotNil(t, err)
+	assert.Equal(t, http.StatusUnauthorized, resp.Code)
+}
+
+func TestMintInstallerBootstrapToken_CrossTenant_NoScopesReturned_Unauthorized(t *testing.T) {
+	_, authzClientMock, _, _, _, testSubject := initServiceAccountTest(t)
+	ctxWithMng := context.WithValue(enrichContext(), runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", nil, nil)
+
+	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
+
+	assert.NotNil(t, err)
+	assert.Equal(t, http.StatusUnauthorized, resp.Code)
+}
+
+func TestMintInstallerBootstrapToken_CrossTenant_PermissionDenied_Unauthorized(t *testing.T) {
+	_, authzClientMock, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
+	ctxWithMng := context.WithValue(enrichContext(), runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", nil, structs.ErrPermissionDenied)
+
+	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
+
+	assert.NotNil(t, err)
+	assert.Equal(t, http.StatusUnauthorized, resp.Code)
+	realmDalMock.AssertNotCalled(t, "GetRealmByTenantId", mock.Anything, mock.Anything)
+}
+
+func TestMintInstallerBootstrapToken_CrossTenant_AuthorizationServiceError_InternalError(t *testing.T) {
+	_, authzClientMock, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
+	ctxWithMng := context.WithValue(enrichContext(), runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", nil, fmt.Errorf("authz down"))
+
+	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
+
+	assert.NotNil(t, err)
+	assert.Equal(t, http.StatusInternalServerError, resp.Code)
+	realmDalMock.AssertNotCalled(t, "GetRealmByTenantId", mock.Anything, mock.Anything)
 }
 
 func TestMintInstallerBootstrapToken_CacheNotInitialized(t *testing.T) {
@@ -766,9 +838,10 @@ func TestMintInstallerBootstrapToken_UnlockUsesDetachedContext(t *testing.T) {
 }
 
 func TestMintInstallerBootstrapToken_Unauthorized(t *testing.T) {
-	iamMock, _, _, _, _, testSubject := initServiceAccountTest(t)
+	iamMock, authzClientMock, _, _, _, testSubject := initServiceAccountTest(t)
 	ctx := enrichContext()
 	ctxWithMng := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(false)}, nil)
 
 	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)
 	assert.NotNil(t, err)
@@ -780,10 +853,10 @@ func TestMintInstallerBootstrapToken_Unauthorized(t *testing.T) {
 }
 
 func TestMintInstallerBootstrapToken_GetRealmError(t *testing.T) {
-	iamMock, _, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
+	iamMock, authzClientMock, _, realmDalMock, _, testSubject := initServiceAccountTest(t)
 	ctx := enrichContext()
 	ctxWithMng := context.WithValue(ctx, runaictx.CfIsManagementTenant, "true")
-	ctxWithMng = context.WithValue(ctxWithMng, structs.PermittedScopesKey, &authorization_api.PermittedScopes{System: ptr.To(true)})
+	expectClusterCreateScopes(authzClientMock, "cluster-1", &authorization_api.PermittedScopes{System: ptr.To(true)}, nil)
 	realmDalMock.On("GetRealmByTenantId", mock.Anything, mock.Anything).Return(nil, fmt.Errorf("error"))
 
 	resp, err := testSubject.MintInstallerBootstrapToken(ctxWithMng, "cluster-1", TenantId)

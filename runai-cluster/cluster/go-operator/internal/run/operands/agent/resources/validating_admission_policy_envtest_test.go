@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
@@ -142,7 +141,7 @@ func TestAssetIdentityAdmissionPolicies(t *testing.T) {
 				require.NoError(t, denied.Create(ctx, obj))
 				obj.SetAnnotations(map[string]string{"updated": "true"})
 				require.NoError(t, denied.Update(ctx, obj))
-				obj.SetLabels(map[string]string{constants.RunaiAssetLabel: ""})
+				obj.SetLabels(map[string]string{RunaiAssetLabel: ""})
 				requireAssetDenial(t, denied.Update(ctx, obj), "alice", kind)
 				require.NoError(t, writer.Update(ctx, obj))
 				// The old labeled object must also match when the new object
@@ -215,7 +214,7 @@ func assetImpersonatedClient(t *testing.T, config *rest.Config, scheme *k8srunti
 }
 
 func testAsset(kind, name, namespace string) client.Object {
-	meta := metav1.ObjectMeta{Name: kind + "-" + name, Namespace: namespace, Labels: map[string]string{constants.RunaiAssetLabel: kind}}
+	meta := metav1.ObjectMeta{Name: kind + "-" + name, Namespace: namespace, Labels: map[string]string{RunaiAssetLabel: kind}}
 	switch kind {
 	case "secret":
 		return &corev1.Secret{ObjectMeta: meta}

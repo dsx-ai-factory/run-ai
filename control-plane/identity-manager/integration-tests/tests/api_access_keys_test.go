@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nerzal/gocloak/v13"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
@@ -35,9 +36,9 @@ func TestAccessKey_CreateAccessKey_HappyFlow(t *testing.T) {
 	require.NotNil(t, resp)
 	defer clientCleanup(t, ctx, resp.Id)
 
-	require.NotNil(t, resp.Id)
-	require.NotNil(t, resp.ClientSecret)
-	require.NotNil(t, resp.ClientId)
+	require.NotEmpty(t, resp.Id)
+	require.NotEmpty(t, resp.ClientSecret)
+	require.NotEmpty(t, resp.ClientId)
 	require.NotNil(t, resp.CreatedAt)
 	require.Equal(t, name, resp.Name)
 	require.NotEqual(t, resp.ClientId, resp.Name)
@@ -84,6 +85,116 @@ func TestAccessKey_Token_NoEmailVerifiedClaim(t *testing.T) {
 	require.True(t, ok)
 	_, hasEmailVerified := (*claims)["email_verified"]
 	require.False(t, hasEmailVerified, "access key token must not contain email_verified claim")
+}
+
+const (
+	supplementaryGroupsAttribute  = "SUPPLEMENTARYGROUPS"
+	supplementaryGroupsMapperName = "Access Key SupplementaryGroups Mapper"
+	jsonTypeConfigKey             = "jsonType.label"
+)
+
+var supplementaryGroups = []string{"7001", "7002"}
+
+func TestAccessKey_Token_SupplementaryGroupsClaimIsInts(t *testing.T) {
+	t.Parallel()
+	ctx, realm, _ := TestStepsClient.NewTestContextWithRealm("ak-supp-groups")
+	username := createUserWithSupplementaryGroups(t, ctx, realm)
+	ctx = context.WithValue(ctx, runaictx.CfSubjectID, username)
+
+	resp, httpResp, err := OpenapiClient.AccessKeysAPI.CreateAccessKey(ctx).AccessKeyCreationRequest(openapi.AccessKeyCreationRequest{Name: GenerateRandomString(accessKeyNamePrefix)}).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, httpResp.StatusCode)
+
+	tokenCtx := TestStepsClient.SetFakeHostHeader(context.Background(), OpenapiClient, realm)
+	tokenResp, _, err := OpenapiClient.TokensAPI.GrantToken(tokenCtx).TokenRequest(openapi.TokenRequest{
+		GrantType:    ptr.To(openapi.TOKENREQUESTGRANTTYPEENUM_CLIENT_CREDENTIALS),
+		ClientID:     ptr.To(resp.ClientId),
+		ClientSecret: ptr.To(resp.ClientSecret),
+	}).Execute()
+	require.NoError(t, err)
+	require.NotNil(t, tokenResp.AccessToken)
+
+	parsedToken, _, err := jwt.NewParser().ParseUnverified(*tokenResp.AccessToken, &jwt.MapClaims{})
+	require.NoError(t, err)
+	claims, ok := parsedToken.Claims.(*jwt.MapClaims)
+	require.True(t, ok)
+	require.Equal(t, []any{float64(7001), float64(7002)}, (*claims)["supplementarygroups"])
+	require.Equal(t, "", (*claims)["uid"], "uid must stay a string")
+	require.Equal(t, "", (*claims)["gid"], "gid must stay a string")
+}
+
+func TestAccessKey_Reconcile_RewritesSupplementaryGroupsClaimOfExistingKeyToInts(t *testing.T) {
+	ctx := context.Background()
+	realm, tenantId, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	require.NoError(t, err)
+	defer realmCleanup(t, ctx, realm, true)
+	username := createUserWithSupplementaryGroups(t, ctx, realm)
+
+	id, err := TestStepsClient.CreateAccessKey(ctx, realm, tenantId, nil, ptr.To(username))
+	require.NoError(t, err)
+	// an access key created before the fix has no claim type on its mapper
+	removeMapperConfigKey(t, ctx, realm, id, supplementaryGroupsMapperName, jsonTypeConfigKey)
+
+	before := grantClientCredentialsClaims(t, ctx, realm, id)
+	require.Equal(t, []any{"7001", "7002"}, before["supplementarygroups"])
+
+	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realm, ptr.To(openapi.RECONCILERTYPE_ACCESS_KEYS)))
+
+	after := grantClientCredentialsClaims(t, ctx, realm, id)
+	require.Equal(t, []any{float64(7001), float64(7002)}, after["supplementarygroups"])
+}
+
+func createUserWithSupplementaryGroups(t *testing.T, ctx context.Context, realm string) string {
+	t.Helper()
+	_, username, _, err := TestStepsClient.CreateUser(ctx, realm, nil)
+	require.NoError(t, err)
+	require.NoError(t, IamServices.UserService.ToggleUnmanagedUsersAttributes(ctx, realm, true))
+	setUserAttribute(t, ctx, realm, username, supplementaryGroupsAttribute, supplementaryGroups)
+	return username
+}
+
+func keycloakAdmin(t *testing.T, ctx context.Context) (*gocloak.GoCloak, string) {
+	t.Helper()
+	keycloakHost := iamHost + "/auth"
+	kc := gocloak.NewClient(keycloakHost)
+	kc.RestyClient().BaseURL = keycloakHost
+	adminToken, err := kc.LoginAdmin(ctx, iamUsername, iamPassword, MasterRealmName)
+	require.NoError(t, err)
+	return kc, adminToken.AccessToken
+}
+
+func setUserAttribute(t *testing.T, ctx context.Context, realm, username, attribute string, values []string) {
+	t.Helper()
+	kc, token := keycloakAdmin(t, ctx)
+	users, err := kc.GetUsers(ctx, token, realm, gocloak.GetUsersParams{Username: &username, Exact: gocloak.BoolP(true)})
+	require.NoError(t, err)
+	require.Len(t, users, 1)
+	attributes := map[string][]string{}
+	if users[0].Attributes != nil {
+		attributes = *users[0].Attributes
+	}
+	attributes[attribute] = values
+	users[0].Attributes = &attributes
+	require.NoError(t, kc.UpdateUser(ctx, token, realm, *users[0]))
+}
+
+func removeMapperConfigKey(t *testing.T, ctx context.Context, realm, clientId, mapperName, key string) {
+	t.Helper()
+	kc, token := keycloakAdmin(t, ctx)
+	client, err := kc.GetClient(ctx, token, realm, clientId)
+	require.NoError(t, err)
+	require.NotNil(t, client.ProtocolMappers)
+	for _, mapper := range *client.ProtocolMappers {
+		if mapper.Name == nil || *mapper.Name != mapperName {
+			continue
+		}
+		require.NotNil(t, mapper.Config)
+		require.Contains(t, *mapper.Config, key)
+		delete(*mapper.Config, key)
+		require.NoError(t, kc.UpdateClientProtocolMapper(ctx, token, realm, clientId, *mapper.ID, mapper))
+		return
+	}
+	require.Failf(t, "mapper not found", "client %s has no mapper %q", clientId, mapperName)
 }
 
 func TestAccessKey_CreateAccessKey_InvalidName(t *testing.T) {
@@ -427,6 +538,7 @@ func TestAccessKey_GetAccessKeysAdministration_CreatedByFilter_HappyFlow(t *test
 	require.NotNil(t, resp)
 	require.Len(t, resp.AccessKeys, 1)
 	require.Equal(t, createdBy, resp.AccessKeys[0].CreatedBy)
+	require.Equal(t, accessKey1Name, resp.AccessKeys[0].Name)
 }
 
 func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_HappyFlow(t *testing.T) {
@@ -459,6 +571,7 @@ func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_HappyFlow(t *testi
 	require.NotNil(t, resp)
 	require.Len(t, resp.AccessKeys, 1)
 	require.Equal(t, clientID, resp.AccessKeys[0].ClientId)
+	require.Equal(t, accessKeyName, resp.AccessKeys[0].Name)
 }
 
 func TestAccessKey_GetAccessKeysAdministration_ClientIdFilter_NotFound(t *testing.T) {

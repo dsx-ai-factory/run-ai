@@ -13,6 +13,14 @@ The installer does not support installing prerequisites or features in air-gappe
 
 </Note>
 
+<Note>
+
+**IPv6-Only Clusters**
+
+On IPv6-only clusters, verify that each prerequisite and feature you install supports IPv6. Some components work as is, some need IPv6-specific configuration, and some do not support IPv6. Check each component's own documentation.
+
+</Note>
+
 | Component | Type | Required for |
 |---|---|---|
 | GPU Operator | Prerequisite | Every installation |
@@ -26,6 +34,7 @@ The installer does not support installing prerequisites or features in air-gappe
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Custom Helm Values
 
@@ -357,3 +366,9 @@ For air-gapped installation instructions, see [Installation](https://github.com/
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
 
 For air-gapped installation instructions, see the [Installation Guide for Dynamo Kubernetes Platform](https://docs.nvidia.com/dynamo/kubernetes/getting-started/introduction).
+
+### Snapshot
+
+Snapshot restores inference replicas from a checkpoint to start them faster. NVIDIA Run:ai detects it automatically when it is installed on the cluster. To learn how it works and how users opt in, see [Start Inference Replicas Faster with Snapshot](../../../workloads-in-nvidia-run-ai/using-inference/snapshot-fast-startup.md).
+
+The installer does not install Snapshot. To install it, see [Snapshot](../install-using-helm/prerequisites-and-features.md#snapshot) in the Manual Helm path.

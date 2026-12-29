@@ -311,13 +311,6 @@ export class AuthUtils {
         }
     }
 
-    isJwtAboutToExpire(token: string, timeBeforeExpiredMin = 10): boolean {
-        const decodedToken = jwt_decode(token);
-        const currentTime = new Date().getTime() / 1000;
-        const tokenExpirationMin = (decodedToken['exp'] - currentTime) / 60;
-        return tokenExpirationMin < timeBeforeExpiredMin;
-    }
-
     getTokenExpMin(token: string): number {
         const decodedToken = jwt_decode(token);
         const currentTime = new Date().getTime() / 1000;

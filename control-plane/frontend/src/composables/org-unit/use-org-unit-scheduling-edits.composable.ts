@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { useQuasar } from "quasar";
+import { alertUtil } from "@/utils/alert.util";
 import { computed, nextTick, ref, watch, type Ref } from "vue";
 import {
   createSchedulingDraft,
@@ -33,6 +35,8 @@ export interface IOrgUnitSchedulingEditsOptions {
   readOnly: () => boolean;
   canEdit: (id: string) => boolean;
   refresh: () => Promise<void>;
+  // The rows as saved now, read right before a save completes its patches from them.
+  loadLatestRows?: (ids: string[]) => Promise<SchedulingRow[]>;
   batchPatch: (
     request: BatchPatchNodePoolResourcesRequest,
   ) => Promise<{ failed?: FailedNodePoolResourcesPatchRequest[] }>;
@@ -41,9 +45,11 @@ export interface IOrgUnitSchedulingEditsOptions {
   // Checks across rows, for constraints a single row's editor can't see.
   validateDraft?: (draft: SchedulingDraft) => string | undefined;
   onSaved: () => void;
+  order?: { isOrderDirty?: boolean; saveOrder?: () => Promise<void> };
 }
 
 export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOptions) {
+  const $q = useQuasar();
   const entityName = options.entity === EOrgUnitSchedulingEntity.Project ? "project" : "department";
   const saving = ref(false);
   const saveError = ref("");
@@ -85,9 +91,18 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
     return pool.schedulingCapabilities ?? toSchedulingCapabilities(draft.value);
   }
 
+  function buildPatches(pool: Nodepool, latestRows: SchedulingRow[] = []): NodePoolResourcesPatchRequest[] {
+    return buildDepartmentSchedulingPatches(
+      pool,
+      draft.value,
+      savedCapabilities(pool),
+      options.entity === EOrgUnitSchedulingEntity.Project ? [...latestRows, ...options.rows.value] : undefined,
+    );
+  }
+
   const validationError = computed(() => {
     const pool = options.pool.value;
-    if (!pool) return "";
+    if (!pool || !isDirty.value) return "";
     try {
       buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
     } catch (error) {
@@ -117,13 +132,33 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
   // The card's Save and the unsaved-changes dialog can both ask to save; they share one request.
   let pendingSave: Promise<void> | undefined;
   function save(): Promise<void> {
-    pendingSave ??= runSave().finally(() => (pendingSave = undefined));
+    if (!pendingSave) {
+      saving.value = true;
+      pendingSave = runSave().finally(() => {
+        saving.value = false;
+        pendingSave = undefined;
+      });
+    }
     return pendingSave;
+  }
+
+  async function runSave(): Promise<void> {
+    const savedRows = await saveRows();
+    if (options.order?.isOrderDirty && options.order.saveOrder) {
+      try {
+        await options.order.saveOrder();
+      } catch (error) {
+        if (savedRows) $q.notify(alertUtil.getSuccess("GPU allocation saved", { group: false }));
+        throw error;
+      }
+    } else if (savedRows) {
+      $q.notify(alertUtil.getSuccess(savedRows, { group: false }));
+    }
   }
 
   // Rejects with the reason when anything stays unsaved. Saved rows leave the draft batch by batch, so failed
   // rows and rows a failed request never sent stay for a retry.
-  async function runSave(): Promise<void> {
+  async function saveRows(): Promise<string | undefined> {
     const pool = options.pool.value;
     if (!pool || !isDirty.value) return;
     if (validationError.value) {
@@ -134,13 +169,13 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
       saveError.value = reason;
       throw new Error(reason);
     }
-    saving.value = true;
     saveError.value = "";
     const failed: FailedNodePoolResourcesPatchRequest[] = [];
     let anySaved = false;
     try {
       await options.validateBeforeSave?.(draft.value);
-      const patchRequests = buildDepartmentSchedulingPatches(pool, draft.value, savedCapabilities(pool));
+      const latestRows = await options.loadLatestRows?.(Object.keys(draft.value.departments));
+      const patchRequests = buildPatches(pool, latestRows);
       if (options.entity === EOrgUnitSchedulingEntity.Project) patchRequests.sort(byQuotaChange);
       try {
         for (let start = 0; start < patchRequests.length; start += NODE_POOL_RESOURCES_PATCH_BATCH_SIZE) {
@@ -158,11 +193,14 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
         await options.refresh();
       }
       if (failed.length) throw new Error(failedRowsMessage(failed));
+      if (anySaved) {
+        const label = options.entity === EOrgUnitSchedulingEntity.Project ? "Project" : "Department";
+        const subject = patchRequests.length === 1 ? `${label} ${rowName(patchRequests[0].orgUnitId)}` : `${label}s`;
+        return `${subject} saved`;
+      }
     } catch (error) {
       saveError.value = extractErrorMessages(error, "Could not save GPU allocation.").join("; ");
       throw error;
-    } finally {
-      saving.value = false;
     }
   }
 
@@ -189,10 +227,18 @@ export function useOrgUnitSchedulingEdits(options: IOrgUnitSchedulingEditsOption
       .join("; ")}`;
   }
 
+  async function saveFromCard(): Promise<void> {
+    try {
+      await save();
+    } catch {
+      // The step or the form already says why the save failed.
+    }
+  }
+
   function discard(): void {
     draft.value = createSchedulingDraft(options.savedDraft.value);
     saveError.value = "";
   }
 
-  return { draft, saving, isDirty, applyEdit, validationError, message, save, discard };
+  return { draft, saving, isDirty, applyEdit, validationError, message, save, saveFromCard, discard };
 }

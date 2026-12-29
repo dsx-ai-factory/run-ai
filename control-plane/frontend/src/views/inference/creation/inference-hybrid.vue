@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <section class="inference-hybrid column items-center q-pt-md">
+  <section class="inference-hybrid column items-center">
     <inference-submit-form
       v-if="isPageReady"
       :model-value="inference"
@@ -68,10 +68,10 @@ import type {
   IInferenceSubmitFormSectionTemplates,
   IInferenceSubmitFormUIState,
   IInferenceSubmitFormDrawerAction,
+  EInferenceSubmitFormNavigationSection,
 } from "@/components/workload-creation/inference/inference-submit-form/inference-submit-form.types";
 import {
   EInferenceSubmitFormNavigationActionType,
-  EInferenceSubmitFormNavigationSection,
   EInferenceSubmitFormDrawerActionType,
   EInferenceSubmitFormSectionActionType,
 } from "@/components/workload-creation/inference/inference-submit-form/inference-submit-form.types";

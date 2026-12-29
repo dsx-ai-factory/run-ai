@@ -4,18 +4,21 @@
 -->
 
 <template>
-  <project-edit-form-v2
-    v-if="!initialLoading && project"
-    :key="formKey"
-    :project="project"
-    :department="department"
-    :is-new-project="isNewProject"
-    :is-project-submitting="isProjectSubmitting"
-    :node-pools-minimal="nodePoolsMinimal"
-    @update-scope="updateScope"
-    @on-cancel="onCancel"
-    @on-save="onSave"
-  />
+  <template v-if="!initialLoading && project">
+    <project-edit-form-v3
+      :key="formKey"
+      :project="project"
+      :department="department"
+      :is-new-project="isNewProject"
+      :is-project-submitting="isProjectSubmitting"
+      :is-scope-loading="isScopeLoading"
+      :read-only="isReadOnly"
+      :node-pools-minimal="nodePoolsMinimal"
+      @update-scope="updateScope"
+      @on-cancel="onCancel"
+      @on-save="onSave"
+    />
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -25,18 +28,19 @@ import { useQuasar } from "quasar";
 import { PROJECT_ROUTE_NAMES } from "@/router/project.routes/project.routes.names";
 
 // cmps
-import { ProjectEditFormV2 } from "@/components/org-unit/v2/project/project-edit-form-v2";
+import { ProjectEditFormV3 } from "@/components/org-unit/v2/project/project-edit-form-v3";
 
 // services
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { orgUnitService } from "@/services/control-plane/org-unit.service/org-unit.service";
 import { clusterService } from "@/services/control-plane/cluster.service/cluster.service";
+import { permissionService } from "@/services/authorization/permission.service/permission.service";
 
 // stores
 import { useAppStore } from "@/stores/app.store";
 import { useAuthStore } from "@/stores/auth.store";
-import { useSettingStore } from "@/stores/setting.store";
 import { useClusterStore } from "@/stores/cluster.store";
+import { usePermissionStore } from "@/stores/permissions.store";
 
 // utils
 import { alertUtil } from "@/utils/alert.util";
@@ -53,14 +57,16 @@ import { ErrorAlert } from "@/utils/error-alert.util";
 import { DEFAULT_NODE_POOL_NAME } from "@/models/resource.model";
 import { ESaveOrgUnitAction, type ISaveOrgUnitPayload } from "@/models/org-unit-forms.model";
 import { filterUtil } from "@/utils/filter.util/filter.util";
+import { Action, ResourceType } from "@/swagger-models/authorization-client";
+import { isProjectInScopes } from "@/composables/org-unit/use-department-edit-access.composable";
 
 const route = useRoute();
 const router = useRouter();
 const $q = useQuasar();
 const appStore = useAppStore();
 const authStore = useAuthStore();
-const settingStore = useSettingStore();
 const clusterStore = useClusterStore();
+const permissionStore = usePermissionStore();
 
 // null means "inherit from department"; the form always pre-fills a display value, so we
 // track both the raw API value and what was displayed to detect whether the user changed it.
@@ -71,10 +77,12 @@ let displayedDefaultNodePools: string[] | null = null;
 const initialLoading = ref(true);
 const loading = ref(false);
 const isProjectSubmitting = ref(false);
+const isScopeLoading = ref(false);
 const department = ref<Department | null>(null);
 const project = ref<Project | ProjectCreationRequest | null>(null);
 const clusterId = ref("");
 const nodePoolsMinimal = ref<NodepoolMinimal[]>([]);
+const canUpdateProject = ref(true);
 
 // Computed
 const formKey = computed(() => route.query.t?.toString() || "default");
@@ -87,7 +95,8 @@ const isNewProject = computed(() => {
 });
 
 const projectId = computed(() => route.params.id as string);
-const isCpuEnabled = computed(() => settingStore.isCPUResourcesQuotaEnabled);
+const isReadOnly = computed(() => !isNewProject.value && !canUpdateProject.value);
+const editTitle = (name: string): string => `${isReadOnly.value ? "Review" : "Edit"} project: ${name}`;
 
 // Methods
 const initClusterId = (): void => {
@@ -119,7 +128,7 @@ const getEmptyProjectModelConfig = (clusterId: string): IEmptyProjectModelConfig
   return {
     nodePoolsNamesAndIds,
     clusterId: clusterId,
-    isCpuEnabled: isCpuEnabled.value,
+    isCpuEnabled: true,
     parentId: department.value?.id || "",
     defaultNodePools: defaultNodePools.length ? defaultNodePools : [DEFAULT_NODE_POOL_NAME],
     memoryUnits: Units.Mb,
@@ -159,73 +168,151 @@ const initializeProjectNodePools = (projectData: Project | ProjectCreationReques
   return initialized;
 };
 
+const cpuQuotaNodePoolIds = (): Set<string> =>
+  new Set(nodePoolsMinimal.value.filter((np) => np.schedulingCapabilities?.cpuQuota).map((np) => np.id));
+
+// A department switch can start before the previous one ends; only the latest one applies, and none of them
+// once the project is created, since the form shows the new department before its empty project is ready.
+let scopeRequest = 0;
 const updateScope = async (scope: { clusterId: string; departmentId?: string }): Promise<void> => {
-  await loadNewProject(scope.clusterId, scope.departmentId);
-  if (scope.clusterId) {
-    await loadNodepoolsSchedulingCapabilities(scope.clusterId);
+  const request = ++scopeRequest;
+  const isCurrent = () => request === scopeRequest && !(project.value as Project | null)?.id;
+  isScopeLoading.value = true;
+  try {
+    // The form builds the new project's resources from the node pools' capabilities, so they load first. They
+    // apply only with the department: if it fails, the project stays under the earlier one, with its pools.
+    let nodePools: NodepoolMinimal[] | undefined;
+    if (scope.clusterId) {
+      try {
+        nodePools = await fetchNodepoolsMinimal(scope.clusterId);
+      } catch (err) {
+        if (!isCurrent()) return;
+        console.error(err);
+        $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+        appStore.setFallback(true);
+        return;
+      }
+    }
+    await loadNewProject(scope.clusterId, scope.departmentId, isCurrent, nodePools);
+  } finally {
+    if (request === scopeRequest) isScopeLoading.value = false;
   }
 };
 
-const loadDefaultDepartment = async (clusterId: string): Promise<void> => {
+const isAlwaysCurrent = (): boolean => true;
+
+const loadDefaultDepartment = async (clusterId: string, isCurrent = isAlwaysCurrent): Promise<boolean> => {
   try {
     loading.value = true;
-    department.value = await orgUnitService.getDefaultDepartment(clusterId);
+    const loaded = await orgUnitService.getDefaultDepartment(clusterId);
+    if (isCurrent()) department.value = loaded;
+    return true;
   } catch (err) {
-    handleUpdateScopeError(err);
+    if (isCurrent()) handleUpdateScopeError(err);
+    return false;
   } finally {
     loading.value = false;
   }
 };
 
-const loadDepartment = async (departmentId: string): Promise<void> => {
+const loadDepartment = async (departmentId: string, isCurrent = isAlwaysCurrent): Promise<boolean> => {
   try {
     loading.value = true;
-    department.value = await orgUnitService.getDepartment(departmentId);
+    const loaded = await orgUnitService.getDepartment(departmentId);
+    if (isCurrent()) department.value = loaded;
+    return true;
   } catch (err) {
-    handleUpdateScopeError(err);
+    if (isCurrent()) handleUpdateScopeError(err);
+    return false;
   } finally {
     loading.value = false;
   }
 };
 
-const loadNewProject = async (clusterId: string, parentId?: string): Promise<void> => {
+const loadNewProject = async (
+  clusterId: string,
+  parentId?: string,
+  isCurrent = isAlwaysCurrent,
+  nodePools?: NodepoolMinimal[],
+): Promise<void> => {
+  let isDepartmentLoaded = true;
   if (parentId) {
-    await loadDepartment(parentId);
+    isDepartmentLoaded = await loadDepartment(parentId, isCurrent);
   } else if (clusterId) {
-    await loadDefaultDepartment(clusterId);
+    isDepartmentLoaded = await loadDefaultDepartment(clusterId, isCurrent);
   }
+  if (!isCurrent()) return;
+  // A department that failed to load must not rebuild the project from the one loaded before it: the project
+  // stays as it was, under that earlier department.
+  if (!isDepartmentLoaded && project.value) return;
+  if (nodePools) nodePoolsMinimal.value = nodePools;
   rawProjectDefaultNodePools = null;
   const emptyModelConfig = getEmptyProjectModelConfig(clusterId);
   const emptyProject = orgUnitUtil.getEmptyProjectModel(emptyModelConfig);
+  const cpuQuotaPoolIds = cpuQuotaNodePoolIds();
+  emptyProject.resources = emptyProject.resources?.map((resource) =>
+    cpuQuotaPoolIds.has(resource.nodePool?.id ?? "") ? resource : { ...resource, cpu: null, memory: null },
+  );
   project.value = initializeProjectNodePools(emptyProject);
+};
+
+// The update permission alone doesn't say which projects it covers; the permitted scopes do.
+const loadEditAccess = async (loadedProject: Project): Promise<void> => {
+  if (!permissionStore.hasPermission(ResourceType.Project, Action.Update)) {
+    canUpdateProject.value = false;
+    return;
+  }
+  try {
+    const scopes = await permissionService.getPermittedScopesForAction(ResourceType.Project, Action.Update);
+    canUpdateProject.value = isProjectInScopes(
+      scopes[Action.Update],
+      { id: loadedProject.id, parentId: loadedProject.parentId, clusterId: loadedProject.clusterId },
+      authStore.currentUser.tenantId,
+    );
+  } catch {
+    canUpdateProject.value = false;
+  }
 };
 
 const loadExistingProject = async (): Promise<void> => {
   const loadedProject: Project = await orgUnitService.getProject(projectId.value);
   rawProjectDefaultNodePools = loadedProject.defaultNodePools?.length ? [...loadedProject.defaultNodePools] : null;
+  await loadEditAccess(loadedProject);
   project.value = initializeProjectNodePools(loadedProject);
-  appStore.setPageTitleOverride(`Edit project: ${loadedProject.name}`);
+  appStore.setPageTitleOverride(editTitle(loadedProject.name));
   if (loadedProject.parentId) {
     await loadDepartment(loadedProject.parentId);
   }
 };
 
-const loadNodepoolsSchedulingCapabilities = async (clusterIdToFilter: string): Promise<void> => {
+const fetchNodepoolsMinimal = (clusterIdToFilter: string): Promise<NodepoolMinimal[]> =>
+  clusterService.getAllNodepoolsMinimal([
+    filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter),
+  ]);
+
+// The form builds the CPU quota and the allocation steps from the node pools, so a failed load must not read as
+// "no pools" or "CPU quota off"; it fails the page, which offers a refresh.
+const loadNodepoolsSchedulingCapabilities = async (
+  clusterIdToFilter: string,
+  isCurrent = isAlwaysCurrent,
+): Promise<void> => {
   try {
-    const filterBy = [filterUtil.getEqualsFilterString(NodepoolSortFilterFields.ClusterId, clusterIdToFilter)];
-    nodePoolsMinimal.value = await clusterService.getNodepoolsMinimal(filterBy);
+    const loaded = await fetchNodepoolsMinimal(clusterIdToFilter);
+    if (isCurrent()) nodePoolsMinimal.value = loaded;
   } catch (err) {
-    console.error("Failed to load node pools minimal:", err);
+    if (!isCurrent()) throw err;
     nodePoolsMinimal.value = [];
+    $q.notify(alertUtil.getError(ErrorAlert.failedLoadingMessage("node pools")));
+    throw err;
   }
 };
 
 const loadProject = async (clusterIdParam: string, parentId?: string): Promise<void> => {
   if (isNewProject.value) {
-    await loadNewProject(clusterIdParam, parentId);
     if (clusterIdParam) {
       await loadNodepoolsSchedulingCapabilities(clusterIdParam);
     }
+    await loadNewProject(clusterIdParam, parentId);
   } else if (projectId.value) {
     await loadExistingProject();
     // For existing projects, use the project's clusterId
@@ -249,7 +336,7 @@ const onCancel = async (): Promise<void> => {
  * The backend interprets null as unlimited (-1), which exceeds any finite department quota.
  */
 const adjustUnlimitedCpuByDepartment = (resources: Resources[]): Resources[] => {
-  if (!department.value || !isCpuEnabled.value) return resources;
+  if (!department.value) return resources;
 
   return resources.map((resource) => {
     const deptResource = department.value?.resources.find((r) => r.nodePool?.name === resource.nodePool?.name);
@@ -285,10 +372,11 @@ const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): P
     prepared.resources = orgUnitUtil.alignCpuAndMemoryLimitsByGpu(prepared.resources as Resources[]);
     // Ensure limits are not less than deserved to prevent API validation errors
     prepared.resources = orgUnitUtil.ensureLimitsNotBelowDeserved(prepared.resources as Resources[]);
-    if (!settingStore.isOverQuotaPriorityEnabled) {
-      // Reset over-quota weights to deserved if priority feature is disabled
-      prepared.resources = orgUnitUtil.updateOverQuotaWeightToDeserved(prepared.resources as Resources[]);
-    }
+    // A new project starts every pool with the default weight, which fixed-weight pools reject.
+    prepared.resources = orgUnitUtil.resetWeightsWhereNotAdjustable(
+      prepared.resources as Resources[],
+      nodePoolsMinimal.value,
+    );
   }
 
   // Update scheduling rules
@@ -322,7 +410,12 @@ const prepareProjectForSave = (projectData: Project | ProjectCreationRequest): P
 const saveProject = async (projectData: Project | ProjectCreationRequest): Promise<Project> => {
   if (isNewProject.value) {
     const created = await orgUnitService.createProject(projectData as ProjectCreationRequest);
-    await authStore.loadUserOrgUnits();
+    try {
+      await authStore.loadUserOrgUnits();
+    } catch (error) {
+      // Failing here would lose the new project's id, so a retry would create it again.
+      console.error("Project created, but reloading the user's org units failed:", error);
+    }
     return created;
   } else {
     const updateRequest = orgUnitUtil.getProjectUpdateRequest(projectData as Project);
@@ -334,16 +427,24 @@ const saveProject = async (projectData: Project | ProjectCreationRequest): Promi
  * Handles post-save actions (notification, state update, navigation)
  */
 const handleSaveSuccess = (savedProject: Project, action: ESaveOrgUnitAction): void => {
-  const actionVerb = isNewProject.value ? "created" : "saved";
+  const wasNew = isNewProject.value;
+  const actionVerb = wasNew ? "created" : "saved";
   $q.notify(alertUtil.getSuccess(`Project ${savedProject.name} ${actionVerb}`));
 
   rawProjectDefaultNodePools = savedProject.defaultNodePools?.length ? [...savedProject.defaultNodePools] : null;
   project.value = initializeProjectNodePools(savedProject);
 
-  if (action === ESaveOrgUnitAction.Close || isNewProject.value) {
+  if (wasNew && action !== ESaveOrgUnitAction.Close) {
+    appStore.setPageTitleOverride(editTitle(savedProject.name));
+    // Without this a refresh reopens an empty create form, and creating again makes a duplicate.
+    router.replace({ name: PROJECT_ROUTE_NAMES.PROJECT_EDIT, params: { id: savedProject.id }, query: route.query });
+    return;
+  }
+
+  if (action === ESaveOrgUnitAction.Close) {
     const routeQuery = route.meta.backPageName;
     const routeName = routeQuery ? routeQuery.toString() : PROJECT_ROUTE_NAMES.PROJECT_INDEX;
-    const shouldApplyClusterFilter = isNewProject.value && routeName === PROJECT_ROUTE_NAMES.PROJECT_INDEX;
+    const shouldApplyClusterFilter = wasNew && routeName === PROJECT_ROUTE_NAMES.PROJECT_INDEX;
 
     if (shouldApplyClusterFilter) {
       clusterStore.setSelectedClusterById(savedProject.clusterId);
@@ -371,7 +472,7 @@ const handleSaveError = (error: unknown): void => {
 // ==================== Main Save Handler ====================
 
 const onSave = async (payload: ISaveOrgUnitPayload<Project | ProjectCreationRequest>) => {
-  const { project: projectData, action, onComplete, onError } = payload;
+  const { project: projectData, action, onComplete, onSaved, onError } = payload;
 
   if (!projectData) return;
 
@@ -386,7 +487,15 @@ const onSave = async (payload: ISaveOrgUnitPayload<Project | ProjectCreationRequ
       await loadDepartment(savedProject.parentId);
     }
 
-    handleSaveSuccess(savedProject, action);
+    let isFollowUpFailed = false;
+    try {
+      await onSaved?.(savedProject);
+    } catch (error) {
+      // The project is saved by now, so this isn't a failed save, but the form stays open for a retry.
+      isFollowUpFailed = true;
+      console.error("Project saved, but its follow-up failed:", error);
+    }
+    handleSaveSuccess(savedProject, isFollowUpFailed ? ESaveOrgUnitAction.Save : action);
     onComplete?.();
   } catch (error: unknown) {
     handleSaveError(error);
@@ -420,8 +529,14 @@ const clearFormState = async (): Promise<void> => {
   department.value = null;
   await nextTick(); // Ensure form unmounts before reloading
   initClusterId();
-  await loadProject(clusterId.value);
-  initialLoading.value = false;
+  try {
+    await loadProject(clusterId.value);
+  } catch (err) {
+    console.error(err);
+    appStore.setFallback(true);
+  } finally {
+    initialLoading.value = false;
+  }
 };
 
 // Reset form when tour timestamp changes (for Help menu tour start)
@@ -432,5 +547,11 @@ watch(
       await clearFormState();
     }
   },
+);
+
+// The router turns page loading on for every route name change, and only onMounted turns it off.
+watch(
+  () => route.name,
+  () => appStore.setPageLoading(false),
 );
 </script>

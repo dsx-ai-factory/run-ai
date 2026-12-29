@@ -68,6 +68,8 @@ Workflow:
                 - cpu
       container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - prepare
@@ -111,7 +113,15 @@ Workflow:
           run.ai/workflow-group: prepare
           run.ai/workflow-task: prepare
       name: task-0-prepare
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper
@@ -230,6 +240,8 @@ Workflow:
                 - robotics-spare
       container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - train.py
@@ -279,7 +291,15 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: train
       name: task-1-train
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"train","subdomain":"placement-hil"}'
       volumes:
       - emptyDir: {}
@@ -326,6 +346,8 @@ Workflow:
                 - robotics-spare
       container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - ./ctrl.sh
         command:
@@ -374,7 +396,15 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: robot
       name: task-1-robot
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"robot","subdomain":"placement-hil"}'
       tolerations:
       - effect: NoSchedule
@@ -400,6 +430,8 @@ Workflow:
                 - robotics-spare
       container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - echo
         - monitor
@@ -449,7 +481,15 @@ Workflow:
           run.ai/workflow-group: hil
           run.ai/workflow-task: monitor
       name: task-1-monitor
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       podSpecPatch: '{"hostname":"monitor","subdomain":"placement-hil"}'
       volumes:
       - emptyDir: {}
@@ -465,6 +505,8 @@ Workflow:
                 - NVIDIA-H100-80GB-HBM3
       container:
         args:
+        - --exit-markers-dir
+        - /runai
         - --
         - python
         - evaluate.py
@@ -508,7 +550,15 @@ Workflow:
           run.ai/workflow-group: evaluate
           run.ai/workflow-task: evaluate
       name: task-2-evaluate
-      outputs: {}
+      outputs:
+        parameters:
+        - name: runai-exit-code
+          valueFrom:
+            default: none
+            path: /runai/exit-code
+        - name: runai-dont-reschedule
+          valueFrom:
+            path: /runai/dont-reschedule
       volumes:
       - emptyDir: {}
         name: runai-wrapper

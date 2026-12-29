@@ -35,7 +35,7 @@ import (
 
 // progressWorkflow is a Run:ai workflow of a single group "a", with a retry strategy, whose single task "a" runs in its
 // first attempt. Its progress has the group's entry "a", with the group's phase, and the entries of the attempt
-// "a(0)" and of its task "a(0).a", which have the attempt's phase.
+// "a(1)" and of its task "a(1).a", which have the attempt's phase.
 func progressWorkflow(name, workloadId string, groupPhase, attemptPhase workflow.NodePhase) *workflow.Workflow {
 	return &workflow.Workflow{
 		ObjectMeta: metav1.ObjectMeta{
@@ -148,11 +148,11 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Expect(handleUpdate(workloadName1)).To(Succeed())
 			Expect(server.ReceivedRequests()).To(ContainElement(HaveField("URL.Path",
 				"/api/v1/workloads/"+workloadId1+"/workflow-progress")))
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 
 			setWorkflow(progressWorkflow(workloadName1, workloadId1, workflow.NodeRunning, workflow.NodeSucceeded))
 			Expect(handleUpdate(workloadName1)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1)", "a(1).a"}))
 
 			Expect(handleUpdate(workloadName1)).To(Succeed())
 			Expect(updates).NotTo(Receive())
@@ -174,7 +174,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 			updateStatus = http.StatusNoContent
 			Expect(handleUpdate(workloadName1)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 		})
 
 		It("fails on an error, so that the change is retried", func() {
@@ -185,7 +185,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 			updateStatus = http.StatusNoContent
 			Expect(handleUpdate(workloadName1)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 		})
 
 		It("sends all the entries of a workflow that was deleted and created again", func() {
@@ -195,7 +195,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			progressHandler.HandleDelete(progressWorkflow(workloadName1, workloadId1, "", ""))
 
 			Expect(handleUpdate(workloadName1)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 		})
 
 		When("the changed entries are too large for a single request", func() {
@@ -214,7 +214,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 					body := openapi.WorkflowProgressUpdateRequest{}
 					Expect(json.NewDecoder(request.Body).Decode(&body)).To(Succeed())
 					updates <- body
-					if !failed && body.Entries[0].Path == "a(0)" {
+					if !failed && body.Entries[0].Path == "a(1)" {
 						failed = true
 						ghttp.RespondWith(http.StatusInternalServerError, nil)(writer, request)
 						return
@@ -224,12 +224,12 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 				Expect(handleUpdate(workloadName1)).NotTo(Succeed())
 				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1)"}))
 				Expect(updates).NotTo(Receive())
 
 				Expect(handleUpdate(workloadName1)).To(Succeed())
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0)"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1).a"}))
 				Expect(updates).NotTo(Receive())
 			})
 		})
@@ -248,12 +248,12 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			It("sends smaller requests", func() {
 				updateStatus = http.StatusRequestEntityTooLarge
 				Expect(handleUpdate(workloadName1)).NotTo(Succeed())
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 
 				updateStatus = http.StatusNoContent
 				Expect(handleUpdate(workloadName1)).To(Succeed())
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1).a"}))
 				Expect(updates).NotTo(Receive())
 			})
 		})
@@ -278,8 +278,8 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 				updateStatus = http.StatusNoContent
 				Expect(handleUpdate(workloadName1)).To(Succeed())
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)"}))
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(0).a"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a(1).a"}))
 				Expect(updates).NotTo(Receive())
 			})
 		})
@@ -320,7 +320,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Expect(handleUpdate(workloadName1)).To(Succeed())
 			Expect(updates).NotTo(Receive())
 			Expect(handleUpdate(trainName1)).To(Succeed())
-			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 		})
 
 		It("resets the hashes of all the workflows when its request fails", func() {
@@ -335,7 +335,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 
 			for _, name := range []string{workloadName1, trainName1} {
 				Expect(handleUpdate(name)).To(Succeed())
-				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+				Expect(entryPaths((<-updates).Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 			}
 		})
 
@@ -367,7 +367,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Eventually(synced).Should(BeClosed())
 			var update openapi.WorkflowProgressUpdateRequest
 			Eventually(updates).Should(Receive(&update))
-			Expect(entryPaths(update.Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths(update.Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 			Expect(<-updated).To(Succeed())
 		})
 
@@ -464,7 +464,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 				for range 2 {
 					progressHandler.Sync()
 
-					for _, path := range []string{"a", "a(0)", "a(0).a"} {
+					for _, path := range []string{"a", "a(1)", "a(1).a"} {
 						var update openapi.WorkflowProgressUpdateRequest
 						Expect(updates).To(Receive(&update))
 						Expect(entryPaths(update.Entries)).To(Equal([]string{path}))
@@ -516,7 +516,7 @@ var _ = Describe("WorkflowProgressHandler", func() {
 			Expect(upserts).To(Receive())
 			var update openapi.WorkflowProgressUpdateRequest
 			Eventually(updates).Should(Receive(&update))
-			Expect(entryPaths(update.Entries)).To(Equal([]string{"a", "a(0)", "a(0).a"}))
+			Expect(entryPaths(update.Entries)).To(Equal([]string{"a", "a(1)", "a(1).a"}))
 		})
 	})
 })
@@ -558,8 +558,8 @@ var _ = Describe("WorkflowProgressHandler requests", func() {
 
 		Expect(received).To(MatchJSON(`{"entries": [
 			{"path": "a", "type": "group", "name": "a", "status": "Failed"},
-			{"path": "a(0)", "type": "attempt", "name": "a", "parentPath": "a", "attempt": 1, "status": "Failed"},
-			{"path": "a(0).a", "type": "task", "name": "a", "parentPath": "a(0)", "status": "Failed",
+			{"path": "a(1)", "type": "attempt", "name": "a", "parentPath": "a", "attempt": 1, "status": "Failed"},
+			{"path": "a(1).a", "type": "task", "name": "a", "parentPath": "a(1)", "status": "Failed",
 				"podId": "pod-uid", "nodeName": "node-a", "exitCode": 0, "action": "FAIL"}
 		]}`))
 	})

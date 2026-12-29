@@ -69,6 +69,10 @@ func (in *WorkflowSpec) DeepCopyInto(out *WorkflowSpec) {
 func (in *Template) DeepCopyInto(out *Template) {
 	*out = *in
 	out.Metadata.Labels = maps.Clone(in.Metadata.Labels)
+	if in.Daemon != nil {
+		daemon := *in.Daemon
+		out.Daemon = &daemon
+	}
 	if in.DAG != nil {
 		out.DAG = &DAGTemplate{}
 		if in.DAG.Tasks != nil {
@@ -103,6 +107,7 @@ func (in *NodeStatus) DeepCopyInto(out *NodeStatus) {
 			exitCode := *in.Outputs.ExitCode
 			out.Outputs.ExitCode = &exitCode
 		}
+		out.Outputs.Parameters = slices.Clone(in.Outputs.Parameters)
 	}
 	out.Children = slices.Clone(in.Children)
 }

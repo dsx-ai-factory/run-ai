@@ -16,6 +16,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/policy-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/policy-service/pkg/database/dbmodel"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gvk_compliance"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/datastructs"
 	"github.com/itchyny/gojq"
@@ -175,7 +176,7 @@ func validateOneRule(issues *ruleIssues, idx int, rule api.PolicyRule, breakdown
 			issues.addf("%s: items is only applicable to fields with itemSelectors", enforcementPrefix)
 		}
 
-		issues.add(validateEnforcementValues(enforcementPrefix, enforcement, formatter, fieldType))
+		issues.add(validateEnforcementValues(enforcementPrefix, enforcement, formatter, fieldType, variation.SpecRef))
 
 		if k := PolicyRuleEnforcementKind(&rule.Enforcements[j]); k != "" {
 			if k != EnforcementSet && k != EnforcementDefault && len(byEnforcementType[k]) > 0 {
@@ -605,7 +606,7 @@ func validateEnforcementsForType(prefix string, enforcement api.PolicyRuleEnforc
 	return nil
 }
 
-func validateEnforcementValues(prefix string, enforcement api.PolicyRuleEnforcement, formatter api.BreakdownFormatter, fieldType api.MappingFieldType) *api.Error {
+func validateEnforcementValues(prefix string, enforcement api.PolicyRuleEnforcement, formatter api.BreakdownFormatter, fieldType api.MappingFieldType, specRef string) *api.Error {
 	if enforcement.Match != nil {
 		if _, err := regexp.Compile(*enforcement.Match); err != nil {
 			return api.NewValidationError(fmt.Sprintf("%s: match %q is not a valid regular expression: %v", prefix, *enforcement.Match, err))
@@ -644,10 +645,18 @@ func validateEnforcementValues(prefix string, enforcement api.PolicyRuleEnforcem
 
 	if enforcement.Set != nil || enforcement.Default != nil {
 		values := enforcement.Set
-		enforcementName := "set"
+		enforcementName := EnforcementSet
 		if values == nil {
 			values = enforcement.Default
-			enforcementName = "default"
+			enforcementName = EnforcementDefault
+		}
+
+		attribute, err := gvk_compliance.ParseIdPTokenSource(values, convutils.Deref(formatter.Builtin, ""))
+		if err != nil {
+			return api.NewValidationError(fmt.Sprintf("%s: %s: %v", prefix, enforcementName, err))
+		}
+		if attribute != "" {
+			return validateIdPTokenTarget(prefix, attribute, fieldType, specRef, formatter.ArrayKey != nil)
 		}
 
 		switch {
@@ -711,6 +720,25 @@ func validateEnforcementValues(prefix string, enforcement api.PolicyRuleEnforcem
 			"%s: constraint enforcements require a builtin formatter or a formatter with getExpr", prefix))
 	}
 
+	return nil
+}
+
+var idpTokenAttributeTypes = map[gvk_compliance.UserGroupAttribute]api.MappingFieldType{
+	gvk_compliance.UIDAttribute:                api.MAPPINGFIELDTYPE_INTEGER,
+	gvk_compliance.GIDAttribute:                api.MAPPINGFIELDTYPE_INTEGER,
+	gvk_compliance.SupplementalGroupsAttribute: api.MAPPINGFIELDTYPE_INTEGERS,
+}
+
+// validateIdPTokenTarget checks the target at policy save time so an invalid
+// rule is reported before a workload uses it.
+func validateIdPTokenTarget(prefix string, attribute gvk_compliance.UserGroupAttribute, fieldType api.MappingFieldType, specRef string, hasArrayKey bool) *api.Error {
+	attributeType := idpTokenAttributeTypes[attribute]
+	if fieldType != attributeType {
+		return api.NewValidationError(fmt.Sprintf("%s: fromIdpToken %q requires field type %q", prefix, attribute, attributeType))
+	}
+	if err := gvk_compliance.ValidateIdPTokenMapping(attribute, specRef, hasArrayKey); err != nil {
+		return api.NewValidationError(fmt.Sprintf("%s: %v", prefix, err))
+	}
 	return nil
 }
 

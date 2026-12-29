@@ -111,7 +111,9 @@ export async function expectSharingHelp(page: Page): Promise<void> {
     const sharing = page.locator('[aid=gpu-sharing-mode]');
     const time = sharing.getByRole('radio', { name: /Time-slicing/ });
     await expect(time).toBeChecked();
-    // Inference 26688:476173. Each tooltip opens below its own button and extends away from its neighbor.
+    const tooltipWidth = 300;
+    const viewport = page.viewportSize()!;
+    // Inference 26688:476173. Prefer the edge that opens away from the neighboring option.
     for (const [name, edge, description] of [
         [
             'Time-slicing',
@@ -139,7 +141,7 @@ export async function expectSharingHelp(page: Page): Promise<void> {
         const tooltip = page.getByRole('tooltip', { name: description, exact: true });
         await help.hover();
         await expect(tooltip).toBeVisible();
-        await expect(tooltip).toHaveCSS('width', '300px');
+        await expect(tooltip).toHaveCSS('width', `${tooltipWidth}px`);
         await expect(tooltip).toHaveCSS('padding', '10px');
         await expect(tooltip).toHaveCSS('border-radius', '3px');
         await expect(tooltip).toHaveCSS('box-shadow', 'rgba(0, 0, 0, 0.15) -1px 0px 7px 0px');
@@ -148,13 +150,26 @@ export async function expectSharingHelp(page: Page): Promise<void> {
         await expect(tooltip).toHaveCSS('font-family', /Roboto/);
         await expect(tooltip).toHaveCSS('font-size', '12px');
         await expect(tooltip).toHaveCSS('line-height', '16.8px');
-        const bounds = await help.evaluate((el) => el.getBoundingClientRect().toJSON());
+        const bounds = await help.evaluate((el) => {
+            const { left, right, bottom } = el.getBoundingClientRect();
+            return { left, right, bottom };
+        });
+        // Quasar flips horizontally if the preferred placement would clip the tooltip.
+        const fits =
+            edge === 'right' ? bounds.right >= tooltipWidth : bounds.left + tooltipWidth <= viewport.width;
+        const opposite = edge === 'right' ? 'left' : 'right';
+        const alignedEdge = fits ? edge : opposite;
         await expect
             .poll(() => tooltip.evaluate((el) => el.getBoundingClientRect().top))
             .toBeCloseTo(bounds.bottom + 5, 0);
         await expect
-            .poll(() => tooltip.evaluate((el, side) => el.getBoundingClientRect()[side], edge))
-            .toBeCloseTo(bounds[edge], 0);
+            .poll(() => tooltip.evaluate((el, side) => el.getBoundingClientRect()[side], alignedEdge))
+            .toBeCloseTo(bounds[alignedEdge], 0);
+        const popup = await tooltip.evaluate((el) => el.getBoundingClientRect().toJSON());
+        expect(popup.left).toBeGreaterThanOrEqual(0);
+        expect(popup.top).toBeGreaterThanOrEqual(0);
+        expect(popup.right).toBeLessThanOrEqual(viewport.width);
+        expect(popup.bottom).toBeLessThanOrEqual(viewport.height);
         await page.keyboard.press('Escape');
         await expect(tooltip).toBeHidden();
         await page.mouse.move(0, 0);

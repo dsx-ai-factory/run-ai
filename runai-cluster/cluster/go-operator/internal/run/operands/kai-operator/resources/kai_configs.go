@@ -9,9 +9,9 @@ import (
 	"context"
 	"fmt"
 
-	kaiv1 "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1"
-	kaicommon "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/common"
-	kaiprometheus "github.com/kai-scheduler/KAI-scheduler/pkg/apis/kai/v1/prometheus"
+	kaiv1 "github.com/kai-scheduler/api/kai/v1"
+	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
+	kaiprometheus "github.com/kai-scheduler/api/kai/v1/prometheus"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -42,8 +42,13 @@ func KAIConfigForRunaiConfig(
 		return nil, err
 	}
 
+	gpuSharingMode, err := GpuSharingModeFor(ctx, k8sReader)
+	if err != nil {
+		return nil, err
+	}
+
 	kaiConfig.Spec.Namespace = runaiConfig.GetNamespace()
-	kaiConfig.Spec.Global = convertKAIGlobal(runaiConfig)
+	kaiConfig.Spec.Global = convertKAIGlobal(runaiConfig, gpuSharingMode)
 	kaiConfig.Spec.Binder = convertBinderConfig(runaiConfig)
 	kaiConfig.Spec.PodGrouper = convertPodGrouperConfig(runaiConfig)
 	kaiConfig.Spec.QueueController = convertQueueControllerConfig(runaiConfig)

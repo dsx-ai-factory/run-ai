@@ -89,7 +89,7 @@ import type { ICardQuery } from "./runai-card-list.model";
 import { TCardCmpName, type ICardListItem } from "./runai-card-list.model";
 
 // utils
-import { getEmptyArray, isNullOrUndefined } from "@/utils/common.util";
+import { isNullOrUndefined } from "@/utils/common.util";
 import { ComplianceInfoModal } from "@/components/policy/compliance-info-modal";
 import type { ComplianceInfo } from "@/swagger-models/assets-service-client";
 
@@ -146,7 +146,6 @@ export default defineComponent({
     return {
       slide: 0 as number,
       page: 1 as number,
-      slideItemsMap: {} as Record<string, number>, // <id, slide number>
       listForSlides: [] as Array<Array<ICardListItem>>,
       policyComplianceModalOpen: false as boolean,
       selectedComplianceInfo: null as null | ComplianceInfo,
@@ -202,36 +201,21 @@ export default defineComponent({
 
       const slidesAmount: number = Math.ceil(amountOfCardsToRender / cardsAmountInSlide);
 
-      const slides: Array<undefined> = getEmptyArray(slidesAmount); // getting the slides array
-      this.listForSlides = slides.map(
-        (
-          currentSlide: undefined,
-          idx: number, // on each slide need to fill the cards
-        ) => {
-          const cards: Array<ICardListItem> = this.getCards(idx * cardsAmountInSlide, cardsAmountInSlide);
-          cards.forEach((card: ICardListItem) => (this.slideItemsMap[card.id] = idx)); // <id, slide number>
-          return cards;
-        },
-      ); // fill the cards in current slide (each row is an array of cards)
+      this.listForSlides = Array.from({ length: slidesAmount }, (_, index) =>
+        this.getCards(index * cardsAmountInSlide, cardsAmountInSlide),
+      );
     },
     updateDisplaySlide(): void {
-      // for model with type array we should find the fist slide
-      // that contains selected card
+      if (this.listQuery) return;
+      // Keep a manually chosen page while it still exists in the filtered list.
+      if (this.page > 1 && this.page <= this.listForSlides.length) return;
 
-      if (this.listQuery) return; // no clue in which batch the once selected card is, so we skip this logic if its a server side pagination
-
-      if (this.listForSlides.length !== 0 && this.selectedCount !== 0 && this.page === 1) {
-        let tempSlide: number = this.list.length + 1; // slide can't be more then the full array count
-        this.selectedItems.forEach((itemId: string) => {
-          const currentSlide: number | undefined = this.slideItemsMap[itemId]; // <id, slide number>
-          if (currentSlide === undefined) return;
-
-          tempSlide = Math.min(tempSlide, currentSlide);
-        });
-
-        this.slide = tempSlide;
-        this.page = this.slide + 1;
-      }
+      const selected = new Set(this.selectedItems);
+      const selectedSlide = selected.size
+        ? this.listForSlides.findIndex((cards) => cards.some((card) => selected.has(card.id)))
+        : -1;
+      this.slide = Math.max(0, selectedSlide);
+      this.page = this.slide + 1;
     },
     isSelected(id: string): boolean {
       return this.selectedItems.some((itemId: string) => itemId === id);

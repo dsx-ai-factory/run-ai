@@ -13,9 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
-	runaipublic "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/runaipublic"
+	runaipublic "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/runaipublic"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -28,6 +26,16 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	ArgoSetupSigningKeyEnv        = "ARGO_SETUP_SIGNING_KEY"
+	ArgoSetupTrustedControllerEnv = "ARGO_SETUP_TRUSTED_CONTROLLER"
+	RunaiAdsEncryptionKeyEnvVar   = "RUNAI_ADS_ENCRYPTION_KEY"
+	RunaiAdsEncryptionKeyName     = "key"
+	RunaiAdsSecretName            = "runai-ads-key" // #nosec G101 -- Kubernetes object name, not a credential.
+	RuntimeRulesOperandName       = "runtime-rules"
+	TemplatesEnabledEnvVar        = "RUNAI_OAUTH2_PROXY_TEMPLATES_ENABLED"
 )
 
 type DeploymentResource struct {
@@ -306,18 +314,18 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 			Value: strconv.Itoa(*config.MaxMutationRounds),
 		},
 		{
-			Name: constants.RunaiAdsEncryptionKeyEnvVar,
+			Name: RunaiAdsEncryptionKeyEnvVar,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
 					LocalObjectReference: v1.LocalObjectReference{
-						Name: constants.RunaiAdsSecretName,
+						Name: RunaiAdsSecretName,
 					},
-					Key: constants.RunaiAdsEncryptionKeyName,
+					Key: RunaiAdsEncryptionKeyName,
 				},
 			},
 		},
 		{
-			Name: constants.ArgoSetupSigningKeyEnv,
+			Name: ArgoSetupSigningKeyEnv,
 			ValueFrom: &v1.EnvVarSource{
 				SecretKeyRef: &v1.SecretKeySelector{
 					LocalObjectReference: v1.LocalObjectReference{Name: argoSetupSecretName},
@@ -331,14 +339,14 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 		},
 	}
 
-	if trustedController := os.Getenv(constants.ArgoSetupTrustedControllerEnv); trustedController != "" {
-		envVars = append(envVars, v1.EnvVar{Name: constants.ArgoSetupTrustedControllerEnv, Value: trustedController})
+	if trustedController := os.Getenv(ArgoSetupTrustedControllerEnv); trustedController != "" {
+		envVars = append(envVars, v1.EnvVar{Name: ArgoSetupTrustedControllerEnv, Value: trustedController})
 	}
 
 	// The agent and runtime-rules also update runners while restart ownership is active.
 	var allowedServiceAccounts []string
 	agentServiceAccount := outils.GetNMCServiceAccountNameOrDefault(d.runaiConfig, operands.RunaiAgentName)
-	for _, name := range []string{d.operandName, agentServiceAccount, constants.RuntimeRulesOperandName} {
+	for _, name := range []string{d.operandName, agentServiceAccount, RuntimeRulesOperandName} {
 		allowedServiceAccounts = append(allowedServiceAccounts, fmt.Sprintf("system:serviceaccount:%s:%s", d.runaiConfig.GetNamespace(), name))
 	}
 	for _, username := range outils.GetNMCAllowedServiceAccountUsernames(d.runaiConfig) {
@@ -365,7 +373,7 @@ func (d *DeploymentResource) buildEnvVars(config *anyworkload_controller.Anywork
 		})
 	}
 	envVars = append(envVars, v1.EnvVar{
-		Name:  oauth2proxy.TemplatesEnabledEnvVar,
+		Name:  TemplatesEnabledEnvVar,
 		Value: "true",
 	})
 
