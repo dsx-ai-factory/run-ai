@@ -15,6 +15,7 @@ import { maxDeviceMemoryBytes } from "@/utils/gpu-inventory.util/gpu-capacity.ut
 import { useProjectGpuInventory } from "../hybrid-compute-resource-section/use-project-gpu-inventory";
 import { estimateCompute } from "./compute-estimate";
 import { computeSummaryInput } from "./compute-summary-input";
+import { quotaWarning } from "./quota-warning";
 import { provideSubmissionQuotaPools } from "./use-submission-quota-pools.composable";
 
 vi.mock("@/services/control-plane/cluster.service/cluster.service", () => ({
@@ -589,6 +590,7 @@ describe("quota changes while a submission is open", () => {
     expect(form.worker.gpuTypes.value).toEqual([]);
     expect(estimate().groups[0].eligible).toEqual([]);
     expect(estimate().quota).toBeUndefined();
+    expect(quotaWarning(estimate())).toBeUndefined();
     expect(form.names.value).toEqual(["guaranteed"]);
 
     await vi.advanceTimersByTimeAsync(30_000);

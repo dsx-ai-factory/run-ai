@@ -125,6 +125,13 @@ test.describe('dependency security', () => {
         });
     }
 
+    test('uses the Node HTTP adapter for E2E and Keycloak requests', () => {
+        const keycloakRequire = createRequire(require.resolve('keycloak-admin'));
+        const keycloakAxios = keycloakRequire('axios') as typeof axios;
+        expect(axios.defaults.adapter).toBe(require('axios/lib/adapters/http'));
+        expect(keycloakAxios.defaults.adapter).toBe(keycloakRequire('axios/lib/adapters/http'));
+    });
+
     test('preserves Axios JSON requests, query parameters, authentication and HTTP errors', async () => {
         const url = await serve(async (req, res) => {
             const chunks: Buffer[] = [];

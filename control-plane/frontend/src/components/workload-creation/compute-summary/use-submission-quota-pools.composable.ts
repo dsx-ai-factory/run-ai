@@ -147,8 +147,8 @@ export function provideSubmissionQuotaPools(options: ISubmissionQuotaOptions) {
       const pool = byName.value.get(name);
       const mode = getSchedulingMode(pool?.schedulingCapabilities);
       if (!pool) return { name, mode };
-      // Exclude a selected pool only after a successful project read confirms its removal.
-      if (current?.resources && !resources.has(pool.id)) return { name, mode, gpuTypes: [] };
+      // A revoked pool is outside the project. An empty GPU list would imply a hardware mismatch.
+      if (current?.resources && !resources.has(pool.id)) return { name, mode, outsideProject: true };
 
       const gpu = resources.get(pool.id);
       const status = statuses.get(pool.id);

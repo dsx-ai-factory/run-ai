@@ -65,7 +65,7 @@
         "keycloak-admin": "^1.14.22",
         "lodash-es": "^4.17.21",
         "mysql2": "^3.23.1",
-        "node-forge": "1.4.5",
+        "node-forge": "1.6.0",
         "node-pty": "^1.0.0",
         "nodemailer": "^10.1.7",
         "pg": "^8.16.0",
@@ -104,6 +104,9 @@
         "@types/node": "$@types/node",
         "follow-redirects": "^1.16.0",
         "semver": "^7.8.6",
+        "ts-node": {
+            "diff": "10.0.1"
+        },
         "ajv": {
             "uri-js": "npm:fast-uri@4.2.4"
         }

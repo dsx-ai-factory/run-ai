@@ -74,6 +74,9 @@ function scalingWarning(
 
 export function quotaWarning(estimate: TComputeEstimate): string | undefined {
   const { quota, min, max, groups, scaling, preemptibility } = estimate;
+  if (groups.some((group) => group.devices > 0 && group.max > 0 && group.gpuTypeMissing)) {
+    return "None of the selected node pools have the selected GPU type. The workload will remain pending. Change the node pools or the GPU type.";
+  }
   if (!quota || !max?.high || !min) return;
   // If only some roles match, the quota covers only part of the workload.
   const gpuGroups = groups.filter((group) => group.devices > 0);
@@ -118,6 +121,7 @@ export function quotaWarning(estimate: TComputeEstimate): string | undefined {
     if (restricted) reason = `${restriction}, so replicas over quota will remain pending.`;
     else if (overused || !nonPreemptible)
       reason = `A replica is scheduled only when all its pods fit. Replicas over quota ${outcome}.`;
+    else if (!full) reason = "The workload will remain pending/Initializing.";
   }
   if (full || overused) return `${subject} ${reason}${restricted ? " Set the workload as preemptible." : ""}`;
 

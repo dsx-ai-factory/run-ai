@@ -35,6 +35,8 @@ export function scanGpuCapacity<T extends GpuPool>(
     devices > 1 &&
     candidates.some((pool) => pool.gpuTypes?.some((gpu) => matchesType(gpu.type) && gpu.maxDevicesPerNode != null));
   const matchingPools: T[] = [];
+  let gpuTypeMissing =
+    !!gpuType && gpuType !== "any" && candidates.length > 0 && (!selected.size || candidates.length === selected.size);
   let smallest = Infinity;
   let largest = 0;
   let largestOfType = 0;
@@ -44,6 +46,7 @@ export function scanGpuCapacity<T extends GpuPool>(
   for (const pool of candidates) {
     const gpuTypes = poolGpuTypes(pool);
     if (!gpuTypes) {
+      gpuTypeMissing = false;
       matchingPools.push(pool);
       unknownCapacity = true;
       continue;
@@ -51,7 +54,10 @@ export function scanGpuCapacity<T extends GpuPool>(
 
     let matches = false;
     for (const gpu of gpuTypes) {
-      if (!matchesType(gpu.type) || (requirePerNodeCount && gpu.maxDevicesPerNode == null)) continue;
+      if (!matchesType(gpu.type)) continue;
+      // A model can be present even if no node can satisfy the count or memory request.
+      gpuTypeMissing = false;
+      if (requirePerNodeCount && gpu.maxDevicesPerNode == null) continue;
       const count = gpu.maxDevicesPerNode ?? gpu.totalDevices;
       const bytes = gpu.gpuMemoryBytes;
       if (count < devices) {
@@ -78,7 +84,7 @@ export function scanGpuCapacity<T extends GpuPool>(
   const exceededCapacity = !matchingPools.length && largestUndersized > 0 ? largestUndersized : undefined;
   // An invalid device count should not remove the independent per-device cap.
   const maximum = unknownCapacity ? undefined : largest || largestUndersized || largestOfType || undefined;
-  return { matchingPools, capacity, exceededCapacity, maximum };
+  return { matchingPools, capacity, exceededCapacity, maximum, gpuTypeMissing };
 }
 
 export function maxDeviceMemoryBytes(

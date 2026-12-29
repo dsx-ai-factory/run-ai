@@ -82,6 +82,67 @@ describe("workload-yaml-tab.vue", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([EYamlTabView.Collapsed, EYamlTabView.Expanded])("opens Task YAML on its pod in %s view", async (view) => {
+    (workloadService.getWorkloadPods as Mock).mockResolvedValue([mockPod("pod-1", "train-123")]);
+    (clusterApi.k8sObjectApi.getPodObject as Mock).mockResolvedValue({ data: { object: { kind: "Pod" } } });
+
+    const wrapper = mount(WorkloadYamlTab, {
+      global: { plugins: [Quasar] },
+      props: { workload: { ...mockWorkload, type: "Task" }, view },
+    });
+    await flushPromises();
+
+    expect(clusterApi.k8sObjectApi.getWorkloadObject).not.toHaveBeenCalled();
+    expect(clusterApi.k8sObjectApi.getPodObject).toHaveBeenCalledWith("workload-1", "pod-1");
+    expect(wrapper.find("pre.yaml-content").text()).toContain("kind: Pod");
+    const options = (wrapper.vm as unknown as { targetOptions: Array<{ value: string }> }).targetOptions;
+    expect(options.map((o) => o.value)).toEqual(["pod:pod-1"]);
+  });
+
+  it("clears the previous YAML when switching to a Task without a pod", async () => {
+    (clusterApi.k8sObjectApi.getWorkloadObject as Mock).mockResolvedValue({ data: { object: { kind: "Job" } } });
+    const wrapper = mountTab();
+    await flushPromises();
+    await wrapper.setProps({ workload: { ...mockWorkload, id: "task", type: "Task" } });
+    await flushPromises();
+
+    expect(clusterApi.k8sObjectApi.getWorkloadObject).toHaveBeenCalledTimes(1);
+    expect(clusterApi.k8sObjectApi.getPodObject).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("There is no YAML yet.");
+    expect(wrapper.find("pre.yaml-content").exists()).toBe(false);
+  });
+
+  it("shows an error when Task pods cannot be loaded without falling back to Workload", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    (workloadService.getWorkloadPods as Mock).mockRejectedValue(new Error("Failed to fetch pods"));
+
+    const wrapper = mountTab({ ...mockWorkload, type: "Task" });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("YAML isn't available right now.");
+    expect(clusterApi.k8sObjectApi.getWorkloadObject).not.toHaveBeenCalled();
+  });
+
+  it("ignores a late Task pod list after switching to a Job", async () => {
+    let resolvePods!: (pods: Pod[]) => void;
+    (workloadService.getWorkloadPods as Mock).mockReturnValueOnce(
+      new Promise<Pod[]>((resolve) => {
+        resolvePods = resolve;
+      }),
+    );
+    (clusterApi.k8sObjectApi.getWorkloadObject as Mock).mockResolvedValue({ data: { object: { kind: "Job" } } });
+
+    const wrapper = mountTab({ ...mockWorkload, type: "Task" });
+    await wrapper.setProps({ workload: { ...mockWorkload, id: "job", type: "Job" } });
+    resolvePods([mockPod("pod-1", "train-123")]);
+    await flushPromises();
+
+    expect(clusterApi.k8sObjectApi.getWorkloadObject).toHaveBeenCalledTimes(1);
+    expect(clusterApi.k8sObjectApi.getWorkloadObject).toHaveBeenCalledWith("job");
+    expect(clusterApi.k8sObjectApi.getPodObject).not.toHaveBeenCalled();
+    expect(wrapper.find("pre.yaml-content").text()).toContain("kind: Job");
+  });
+
   it("renders the workload object as YAML on successful fetch", async () => {
     (clusterApi.k8sObjectApi.getWorkloadObject as Mock).mockResolvedValue({
       data: {

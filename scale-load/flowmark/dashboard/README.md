@@ -3,7 +3,9 @@
 A static page that shows the nightly FlowMark results: one row per run and a
 trend chart per scenario and KPI. Plain HTML, CSS and JavaScript with Chart.js
 from a CDN, no build step. The browser fetches `manifest.json` and every
-`results-*.json` it lists and draws everything client-side.
+`results-<timestamp>.json` it lists and draws everything client-side. The
+timestamp is the one FlowMark writes, such as `20261014T015011Z`; the page
+reports any other name as unreadable and does not fetch it.
 
 Published at https://dsx-ai-factory.github.io/run-ai/flowmark/ from the
 `gh-pages` branch, which holds these three files next to the results
