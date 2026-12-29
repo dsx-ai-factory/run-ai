@@ -1369,6 +1369,8 @@ func grantUserTokenClaims(t *testing.T, ctx context.Context, username, password 
 	token, resp, err := OpenapiClient.TokensAPI.GrantToken(ctx).TokenRequest(getUserTokenRequest(username, password)).Execute()
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NotNil(t, token)
+	require.NotNil(t, token.AccessToken)
 	claims := jwt.MapClaims{}
 	_, _, err = jwt.NewParser().ParseUnverified(*token.AccessToken, &claims)
 	require.NoError(t, err)
@@ -1440,7 +1442,9 @@ func TestGrantUserToken_RequiredClaims(t *testing.T) {
 	_, claims := grantUserTokenClaims(t, ctx, username, password)
 	require.Equal(t, username, claims["sub"])
 	require.Equal(t, username, claims["email"])
-	require.ElementsMatch(t, []string{"openid", "profile", "email"}, strings.Fields(claims["scope"].(string)))
+	scope, ok := claims["scope"].(string)
+	require.True(t, ok, "scope claim must be a string")
+	require.ElementsMatch(t, []string{"openid", "profile", "email"}, strings.Fields(scope))
 }
 
 func TestGrantUserToken_GroupsClaim(t *testing.T) {
