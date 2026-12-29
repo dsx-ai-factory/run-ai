@@ -1,12 +1,12 @@
 # Workflows
 
-This guide describes how to submit a workflow to NVIDIA Run:ai, and how to monitor, stop, and delete it.
+This guide describes how to submit a workflow to NVIDIA Run:ai, and how to monitor, cancel, and delete it.
 
 <Note>
 
 **Note**
 
-Workflows are supported via API only.
+Workflows are supported via API and CLI.
 
 </Note>
 
@@ -130,7 +130,7 @@ In this release, the storage is an S3 bucket.
 2. In the task that produces files, add a `storageRef` with an `output.mountPath`. When the task ends, NVIDIA Run:ai copies the files in this folder to the bucket.
 3. In a task of a later group, add a `storageRef` with `inputs`. Each input names the `group` and `task` whose output to read, and a `mountPath` where the files appear in the container. The files are available before the command of the task starts.
 
-The group that reads the files must list the producing group in `dependsOn`.
+The group that reads the files must depend on the producing group, directly or indirectly, through `dependsOn`.
 
 ### Storage Fields
 
@@ -255,22 +255,22 @@ Set the following fields on a task:
 | Field | Description |
 | ----- | ----------- |
 | `successExitCodes` | Ranges of exit codes that end the task as succeeded, in addition to `0`. |
-| `retry.limit` | The maximum number of retries. `0` means that the task is not retried, and fails on its first failure or preemption. |
+| `retry.limit` | The maximum number of retries. The default is `0`, which means that the task is not retried, and fails on its first failure or preemption. |
 | `retry.onExitCodes` | Ranges of exit codes that retry the task. |
 
 An exit code range has a `from` and a `to`, and includes both ends. For example, `{"from": 42, "to": 42}` is the single exit code `42`. A task can have up to 256 ranges in each list.
 
 ### When a Task Is Retried
 
-A task is retried in the following cases, until `retry.limit` is reached:
+A task that is alone in its group is retried in the following cases, until `retry.limit` is reached:
 
 * The task ends with an exit code in `retry.onExitCodes`.
-* The task is preempted by the scheduler.
+* The task is preempted by the scheduler. If the eviction condition is not enabled in the scheduler, the preempted task is shown as `Failed` instead of `Preempted`, and it is retried in the same way.
 * The pod of the task is lost because of an infrastructure error, such as a lost node.
 
-A task that is not configured with `retry`, or that has a `retry.limit` of `0`, is not retried in any of these cases.
+A task that is not configured with `retry`, or that has a `retry.limit` of `0`, is not retried in any of these cases. The only automatic recovery is for a pod that the kubelet evicts before its main container starts. Argo Workflows creates this pod again, if `failedPodRestart` is enabled. See [Workflows](../installation-and-configuration/installation/install-using-helm/prerequisites-and-features.md#workflows).
 
-Each retry runs as a new attempt in a new pod. Each attempt is listed as a separate `Task` workload, and its name ends with the attempt number in parentheses, starting from 0. See [Monitor a workflow](#monitor-a-workflow).
+Each retry runs as a new attempt in a new pod. Each attempt is listed as a separate `Task` workload, and its name ends with the attempt number in parentheses, starting from 0. See [Monitor a workflow](#monitor-a-workflow). For tasks in a group of several tasks, see [Limitations](#limitations).
 
 ### Retry Example
 
@@ -298,8 +298,9 @@ If the task exits with `42` every time, it runs 3 times, as `<workflow>.train(0)
 
 ### Limitations
 
-* **Groups with several tasks** - A task can have a retry only when it is the single task of its group. NVIDIA Run:ai rejects a request that sets `retry` on a task in a group of several tasks, because such a group is restarted as a whole, which is not supported yet.
-* **Groups with a leader** - In a group with a leader, each task other than the leader can be retried in its own container, which runs the command of the task again. The leader cannot have a retry.
+* **A task alone in its group** - Each retry is a new attempt in a new pod, as described in [When a task is retried](#when-a-task-is-retried).
+* **A group of several tasks without a leader** - Retries are not supported. NVIDIA Run:ai rejects a request that sets `retry` on a task of such a group.
+* **A group with a leader** - The leader cannot have a retry. Each of the other tasks can, but its retry works differently. When its command exits with a code in `retry.onExitCodes`, NVIDIA Run:ai runs the command again in the same container, up to `retry.limit` times. The task keeps its pod, so a retry is not listed as a new `Task` workload, and the task is not retried when it is preempted or its pod is lost. The group ends with the result of the leader, whatever the results of the other tasks.
 
 ## Monitor a Workflow
 
@@ -411,9 +412,9 @@ The group that depends on `train` has the status `Omitted`. The task entry of th
 }
 ```
 
-## Stop a Workflow
+## Cancel a Workflow
 
-To stop a running workflow, use the [Set the run state of a workflow](api:main-api:PATCH/api/v1/workflows/{workloadId}/runState) API with the `workloadId` that the submission returned. Stopping a workflow terminates its tasks and keeps the workflow and its history in the Workloads list. You can stop a workflow at any time, also while it is still being created.
+To cancel a running workflow, use the [Set the run state of a workflow](api:main-api:PATCH/api/v1/workflows/{workloadId}/runState) API with the `workloadId` that the submission returned. Canceling a workflow terminates its tasks and keeps the workflow and its history in the Workloads list. You can cancel a workflow at any time, also while it is still being created.
 
 Make sure to update the following parameters:
 
@@ -426,18 +427,18 @@ curl -L -X PATCH 'https://<COMPANY-URL>/api/v1/workflows/<WORKLOAD-ID>/runState'
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer <TOKEN>' \
   -d '{
-    "value": "stop"
+    "value": "cancel"
   }'
 ```
 
 The API accepts the request with the status `202`, and the workflow ends asynchronously.
 
 <Note>
-A stopped workflow cannot be resumed. To run it again, [submit](#submit-a-workflow) a new workflow. To remove a stopped workflow, see [Delete a workflow](#delete-a-workflow).
+A canceled workflow cannot be resumed. To run it again, [submit](#submit-a-workflow) a new workflow. To remove a canceled workflow, see [Delete a workflow](#delete-a-workflow).
 </Note>
 
-The API stops only workflows that were submitted through the workflows API. It requires the **Workflow edit** permission set on the project of the workflow.
+The API cancels only workflows that were submitted through the workflows API. It requires the **Workflow edit** permission set on the project of the workflow.
 
 ## Delete a Workflow
 
-To delete a workflow, use [Delete a workflow](api:main-api:DELETE/api/v1/workflows/{workloadId}) with the `workloadId` that the submission returned. NVIDIA Run:ai removes the Argo Workflow and the resources that it created for the workflow.
+To delete a workflow, use [Delete a workflow](api:main-api:DELETE/api/v1/workflows/{workloadId}) with the `workloadId` that the submission returned. NVIDIA Run:ai removes the Argo Workflow and the resources that it created for the workflow. You can also delete a workflow from the [Workloads](../workloads-in-nvidia-run-ai/workloads.md) list in the NVIDIA Run:ai user interface.

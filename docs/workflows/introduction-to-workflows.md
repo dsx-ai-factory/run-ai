@@ -1,6 +1,6 @@
 # Introduction to Workflows
 
-A workflow is a set of dependent CPU and GPU tasks that NVIDIA Run:ai runs as one unit, in the order that their dependencies require. It brings multi-stage AI pipelines, such as data preparation, simulation, synthetic data generation, distributed training, evaluation, and post-processing, under the same projects, quotas, priorities, and policies as the rest of your workloads.
+A workflow is a set of dependent CPU and GPU tasks that NVIDIA Run:ai runs as one unit, in the order that their dependencies require. It brings multi-stage AI pipelines, such as data preparation, simulation, synthetic data generation, distributed training, evaluation, and post-processing, under the same projects, quotas, and priorities as the rest of your workloads.
 
 Workflows are backed by [Argo Workflows](https://argo-workflows.readthedocs.io/). You describe the workflow in NVIDIA Run:ai terms (groups, tasks, and reusable profiles), and NVIDIA Run:ai translates it into an Argo Workflow and manages the supporting scheduling and networking resources.
 
@@ -8,7 +8,7 @@ Workflows are backed by [Argo Workflows](https://argo-workflows.readthedocs.io/)
 
 **Note**
 
-Workflows are supported via API only.
+Workflows are supported via API and CLI.
 
 </Note>
 
@@ -19,13 +19,13 @@ A pipeline can be submitted to NVIDIA Run:ai as an Argo Workflow in the same way
 A native workflow removes this work:
 
 * **No Argo YAML** - You describe groups, tasks, and dependencies in a short specification. NVIDIA Run:ai generates the Argo Workflow and the resources around it.
-* **Visibility for every task** - Each task is a workload of its own, with its own status, resources, and logs, so you can find a failed step without leaving NVIDIA Run:ai.
-* **Scheduling that fits the pipeline** - The tasks of a group are scheduled together, so cooperating tasks, such as a simulator and the server that it talks to, start together or not at all. Tasks in a group can reach each other by name.
-* **The right hardware for each step** - Each task references its own compute profile. A pipeline can run a GPU step next to CPU-only steps, and a group can use its own node pool.
+* **Visibility for every task** - Each task is visible as a workload of its own, with its own status, resources, and logs, so you can find a failed step without leaving NVIDIA Run:ai.
+* **Scheduling that fits the pipeline** - The tasks of a group are scheduled together, so cooperating tasks, such as a simulator and the server that it talks to, start together or not at all. A group can also use Synchronized Start, which makes the commands of all its tasks begin at the same time. It is optional and is not enabled by default. Tasks in a group can reach each other: each task has its own DNS name, and the other tasks of the group receive it in an environment variable.
+* **The right hardware for each step** - Each task references its own compute profile. A pipeline can run a GPU step next to CPU-only steps, and a group can use its own node pool. All the tasks of a group run on the same node pool, so the hardware that they need must be available in that pool.
 * **Data passed between tasks** - A task writes its output files to a storage, and later tasks read them, without copy scripts in your commands. See [Workflows](workflows.md#data-inputs-and-outputs).
 * **Efficient use of the cluster** - Independent groups run in parallel, and a group runs only when the groups it depends on have succeeded. If a group fails, the groups that depend on it do not start and do not consume resources.
-* **Retries per task** - You can set how many times a task is retried and which exit codes count as success or as a reason to retry, so a transient failure does not fail the whole pipeline. A task is also retried when it is preempted. See [Workflows](workflows.md#retries-and-exit-codes).
-* **Governance by default** - The project's quota, priority, and policies apply to every task, and access is controlled with a dedicated permission set.
+* **Retries per task** - You can set how many times a task is retried and which exit codes count as success or as a reason to retry, so a transient failure does not fail the whole pipeline. A task can also be retried when it is preempted, if its retry limit is above 0. See [Workflows](workflows.md#retries-and-exit-codes).
+* **Governance by default** - The project's quota and priority apply to every task, and access is controlled with a dedicated permission set.
 
 ## When to Use a Workflow
 
@@ -58,9 +58,9 @@ Each task attempt is listed as a separate workload with the type `Task`. You can
 ## Workflow Lifecycle
 
 1. **Submit** - You submit the workflow, with its groups, dependencies, and profiles, into a project. See [Workflows](workflows.md).
-2. **Validate** - NVIDIA Run:ai validates the structure of the workflow (names, dependency cycles, and references) and the project's policies. A request that is not valid is rejected with an error that names the group and task.
+2. **Validate** - NVIDIA Run:ai validates the structure of the workflow (names, dependency cycles, and references). A request that is not valid is rejected with an error that names the group and task.
 3. **Compose** - NVIDIA Run:ai translates the workflow into an Argo Workflow and creates the supporting resources, such as a pod group for each group of tasks.
 4. **Execute** - Groups run when their dependencies succeed. Independent groups run in parallel, and the tasks of a group are scheduled together.
 5. **Monitor** - The workflow and each task are listed in the Workloads list with their status. The workflow progress shows the status of each group, attempt, and task, including the groups that did not start yet.
-6. **Stop** - You can stop a running workflow. A stopped workflow cannot be resumed.
+6. **Cancel** - You can cancel a running workflow. NVIDIA Run:ai terminates its tasks and keeps the workflow and its history in the Workloads list.
 7. **Clean up** - Deleting a workflow removes the Argo Workflow and the resources that NVIDIA Run:ai created for it.

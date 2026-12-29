@@ -1226,6 +1226,14 @@ navigation:
         contents:
         - page: runai whoami
           path: ../../docs/reference/cli/runai/runai_whoami.md
+      - section: Workflow
+        contents:
+        - page: runai workflow
+          path: ../../docs/reference/cli/runai/runai_workflow.md
+        - page: runai workflow list
+          path: ../../docs/reference/cli/runai/runai_workflow_list.md
+        - page: runai workflow submit
+          path: ../../docs/reference/cli/runai/runai_workflow_submit.md
       - section: Workload
         contents:
         - page: runai workload
