@@ -120,6 +120,10 @@ func (s *Service) GetWorkload(ctx context.Context, reqWorkload *api.Workload, po
 	if err != nil {
 		return nil, err
 	}
+	nativeWorkflow, _ := workload.GetAdditionalFields()["nativeWorkflow"].(bool)
+	if nativeWorkflow && strings.EqualFold(workload.Type, "Workflow") {
+		return nil, fmt.Errorf("use 'runai workflow describe %s -p %s' to describe workflows", workload.Name, workload.ProjectName)
+	}
 
 	var workloadPods []openapi.Pod
 	var workloadEvents []openapi.Event

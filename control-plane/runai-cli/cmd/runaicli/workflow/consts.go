@@ -6,10 +6,11 @@
 package workflow
 
 const (
-	submitShortMsg = "Submit a workflow from a YAML file"
-	submitExample  = "runai workflow submit train-v1 -f ./workflow.yaml -p my-project"
-	flagFile       = "file"
-	flagFileUsage  = "Path to the workload manifest YAML file (required)"
+	submitShortMsg    = "Submit a workflow from a YAML file"
+	submitExample     = "runai workflow submit train-v1 -f ./workflow.yaml -p my-project"
+	followingWorkflow = "To track the workflow's status, run 'runai workflow describe %s -p %s'"
+	flagFile          = "file"
+	flagFileUsage     = "Path to the workload manifest YAML file (required)"
 )
 
 const (
@@ -24,4 +25,13 @@ runai workflow list --columns name,submittedby,createdat,duration,priority`
 	listStatusFlagUsage       = "Filter by workflow status"
 	failedToListWorkflows     = "failed to list workflows"
 	defaultWorkflowColumnsSet = "Default workflow columns set to: %s\n"
+)
+
+const (
+	describeShortMsg = "Describe a Run:ai workflow"
+	describeExample  = `runai workflow describe train-v1 -p my-project
+runai workflow describe train-v1 -p my-project -o json`
+	describeOutputFlag       = "output"
+	describeColumnsUsage     = "Select table columns (comma-separated): name, dependsOn, status, duration, message, startedAt, finishedAt."
+	failedToDescribeWorkflow = "Failed to describe workflow"
 )
