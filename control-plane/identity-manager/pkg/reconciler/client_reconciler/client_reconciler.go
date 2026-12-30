@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/identity-manager/internal/iam"
@@ -24,9 +23,11 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 )
 
-var obsoleteClientIDs = []string{utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID}
-
-var blockedClientIDs = []string{utils.KEYCLOAK_ACCOUNT_CLIENT_ID, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID}
+var disabledClientIDs = []string{
+	utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID,
+	utils.KEYCLOAK_ACCOUNT_CLIENT_ID,
+	utils.KEYCLOAK_ACCOUNT_CONSOLE_ID,
+}
 
 type ClientsReconcilerConfig struct {
 	hostTemplate string
@@ -118,7 +119,7 @@ func (cr *ClientsReconciler) disableClients(ctx context.Context, realm string) e
 		return nil
 	}
 	var failures []error
-	for _, clientID := range slices.Concat(obsoleteClientIDs, blockedClientIDs) {
+	for _, clientID := range disabledClientIDs {
 		if err := cr.clientReconcilerHelper.DisableClientIfExists(ctx, realm, clientID); err != nil {
 			failures = append(failures, fmt.Errorf("failed to disable client %s in realm %s: %w", clientID, realm, err))
 		}

@@ -86,21 +86,18 @@ func TestUserProfile_RealmReconcileRestoresStalePermissions(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realmName, reconcilerType))
 
-	require.Eventuallyf(t, func() bool {
-		current := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
-		for _, attribute := range managedUserProfileAttributes {
-			if !slices.Equal(current[attribute].Edit, []string{"admin"}) {
-				return false
-			}
+	deadline := time.Now().Add(reconcileWaitTimeout)
+	for {
+		permissions = userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
+		if slices.Equal(permissions[iamUtils.Groups].Edit, []string{"admin"}) || time.Now().After(deadline) {
+			break
 		}
-		return true
-	}, reconcileWaitTimeout, reconcilePollInterval,
-		"realm reconcile must restore admin-only edit on every managed attribute")
+		time.Sleep(reconcilePollInterval)
+	}
 
-	permissions = userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
 	for _, attribute := range managedUserProfileAttributes {
-		require.Equal(t, []string{"admin"}, permissions[attribute].Edit)
-		require.Equal(t, []string{"admin"}, permissions[attribute].View)
+		require.Equalf(t, []string{"admin"}, permissions[attribute].Edit, "edit on %s", attribute)
+		require.Equalf(t, []string{"admin"}, permissions[attribute].View, "view on %s", attribute)
 	}
 }
 
