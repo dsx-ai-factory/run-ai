@@ -7,7 +7,8 @@ package main
 
 import (
 	"context"
-	"log"
+
+	"github.com/rs/zerolog/log"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/server"
 
@@ -23,6 +24,6 @@ func main() {
 	server := server.NewServer()
 	err := server.Start(ctx)
 	if err != nil {
-		log.Printf("Failed to start: %v", err)
+		log.Error().Msgf("Failed to start: %v", err)
 	}
 }
