@@ -35,12 +35,18 @@ purify: purify-go ## Purify the code.
 build: openapi-build build-go ## Build the service.
 .PHONY: build
 
+build-go-integration: openapi-build
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
 ##@ OpenAPI
 
 openapi-lint: openapi-lint-generic ## Lint the swagger bundle.
 .PHONY: openapi-lint
 
-build-integration-tests: build-integration-tests-generic
+build-integration-tests-generic: openapi-build
+
+build-integration-tests: build-go-integration build-integration-tests-generic
 	# build dockers
 	docker compose -f ./integration-tests/docker-compose.yaml build
 

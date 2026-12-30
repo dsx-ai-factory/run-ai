@@ -13,6 +13,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/auth"
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/ingest"
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/pubsub"
+	runai_config "github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub"
 
@@ -20,7 +21,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/database"
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/router"
 	"github.com/dsx-ai-factory/run-ai/control-plane/audit-service/internal/services"
-	"k8s.io/utils/env"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
@@ -57,7 +57,7 @@ func init() {
 	}
 	authorization_client.Init(nil)
 
-	if b, _ := env.GetBool("USE_MOCKS", false); b {
+	if runai_config.Get[*audit_config.ServiceConfig]().UseMocks {
 		authorization_client.SetMockAuthorizationClient(auth.MockService{})
 	}
 }

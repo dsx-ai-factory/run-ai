@@ -28,12 +28,14 @@ type ServiceConfig struct {
 	CleanDbEnabled     bool `mapstructure:"audit_record_cleaner_enabled"`
 	CleanIntervalHours int  `mapstructure:"audit_record_cleaner_interval_hours"`
 	CleanAuditTtlDays  int  `mapstructure:"audit_record_ttl_days"`
+	UseMocks           bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (c *ServiceConfig) SetDefaults() {
 	c.CleanDbEnabled = true
 	c.CleanIntervalHours = 24
 	c.CleanAuditTtlDays = 90
+	c.UseMocks = false
 }
 
 type BatcherConfig struct {
