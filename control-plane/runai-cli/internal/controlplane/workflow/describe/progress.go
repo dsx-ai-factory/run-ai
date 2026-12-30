@@ -57,7 +57,7 @@ type progressFields struct {
 func newDetails(workflow *openapi.Workflow, projectName string, entries []openapi.WorkflowProgressEntry, now time.Time) *Details {
 	groups := make(map[string]*openapi.WorkflowProgressEntry)
 	children := make(map[string][]*openapi.WorkflowProgressEntry)
-	seen := make(datastructs.Set[string], len(entries))
+	seen := datastructs.NewSet[string]()
 	for i := range entries {
 		entry := &entries[i]
 		if seen.Has(entry.Path) {
