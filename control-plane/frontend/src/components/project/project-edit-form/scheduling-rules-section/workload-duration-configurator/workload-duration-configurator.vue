@@ -188,7 +188,7 @@ export default defineComponent({
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .duration-fields {
   min-width: 120px;
 }

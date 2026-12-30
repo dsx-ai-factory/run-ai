@@ -638,7 +638,7 @@ export default defineComponent({
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 :deep(.workload-type) {
   width: min(240px, 100%);
 }
