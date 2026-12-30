@@ -74,17 +74,4 @@ export class AccessKeysUtils {
         );
         return accessKeysAdministration;
     }
-
-    async deleteAccessKeyAdministration(
-        accessToken: string,
-        accessKeyId: string
-    ): Promise<{
-        response: IncomingMessage;
-        body?: any;
-    }> {
-        identityManagerApi.accessKeysApi.accessToken = accessToken;
-        const deleteAccessKey =
-            await identityManagerApi.accessKeysApi.deleteAccessKeyByIdAdministration(accessKeyId);
-        return deleteAccessKey;
-    }
 }

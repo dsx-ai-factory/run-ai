@@ -631,6 +631,93 @@ func TestAccessKey_DeleteAccessKeyByIdAdministration_NoAccessKey(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, httpResp.StatusCode)
 }
 
+func TestAccessKey_GetAccessKeysAdministration_ServiceAccountClientId_NotFound(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	name := GenerateRandomString(serviceAccountNamePrefix)
+	serviceAccountId, err := TestStepsClient.CreateServiceAccount(ctx, BaseRealmName, BaseTenantId, ptr.To(name))
+	require.NoError(t, err)
+	defer clientCleanup(t, ctx, serviceAccountId)
+
+	resp, httpResp, err := OpenapiClient.AccessKeysAPI.GetAccessKeysAdministration(ctx).ClientId(name).Execute()
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusNotFound, httpResp.StatusCode)
+	require.Nil(t, resp)
+}
+
+func TestAccessKey_Delete_ServiceAccountId_NotFound(t *testing.T) {
+	t.Parallel()
+	ctx := newTestContext()
+	serviceAccountId, err := TestStepsClient.CreateServiceAccount(ctx, BaseRealmName, BaseTenantId, nil)
+	require.NoError(t, err)
+	defer clientCleanup(t, ctx, serviceAccountId)
+
+	httpResp, err := OpenapiClient.AccessKeysAPI.DeleteAccessKeyById(ctx, serviceAccountId).Execute()
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusNotFound, httpResp.StatusCode)
+}
+
+func TestAccessKey_DeleteUser_DeletesUserAccessKeys(t *testing.T) {
+	t.Parallel()
+	adminCtx := newTestContext()
+	userID, username, _, err := TestStepsClient.CreateUser(adminCtx, BaseRealmName, nil)
+	require.NoError(t, err)
+	defer userCleanup(t, adminCtx, userID)
+	accessKeyId, err := TestStepsClient.CreateAccessKey(adminCtx, BaseRealmName, BaseTenantId, nil, ptr.To(username))
+	require.NoError(t, err)
+	defer func() { _ = TestStepsClient.DeleteClient(adminCtx, BaseRealmName, accessKeyId) }()
+
+	ownerCtx := TestStepsClient.SetContextValuesWithUser(newTestContext(), BaseTenantId, username)
+	got, httpResp, err := OpenapiClient.AccessKeysAPI.GetAccessKeyById(ownerCtx, accessKeyId).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, httpResp.StatusCode)
+	require.Equal(t, accessKeyId, got.Id)
+	list, _, err := OpenapiClient.AccessKeysAPI.GetAccessKeysAdministration(adminCtx).CreatedBy(username).Execute()
+	require.NoError(t, err)
+	require.Len(t, list.AccessKeys, 1)
+
+	resp, err := OpenapiClient.UsersAPI.DeleteUserById(adminCtx, userID).Execute()
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	_, httpResp, err = OpenapiClient.AccessKeysAPI.GetAccessKeyById(ownerCtx, accessKeyId).Execute()
+	require.Error(t, err)
+	require.Equal(t, http.StatusNotFound, httpResp.StatusCode)
+	_, err = IamServices.ClientService.GetClient(adminCtx, BaseRealmName, accessKeyId)
+	require.Error(t, err)
+}
+
+func TestAccessKey_GetAccessKeysAdministration_Forbidden(t *testing.T) {
+	t.Parallel()
+	adminCtx := newTestContext()
+	accessKeyId, err := TestStepsClient.CreateAccessKey(adminCtx, BaseRealmName, BaseTenantId, nil, nil)
+	require.NoError(t, err)
+	defer clientCleanup(t, adminCtx, accessKeyId)
+
+	resp, httpResp, err := OpenapiClient.AccessKeysAPI.GetAccessKeysAdministration(context.Background()).CreatedBy(createdByUser).Execute()
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusForbidden, httpResp.StatusCode)
+	require.Nil(t, resp)
+}
+
+func TestAccessKey_DeleteAccessKeyByIdAdministration_Forbidden(t *testing.T) {
+	t.Parallel()
+	adminCtx := newTestContext()
+	accessKeyId, err := TestStepsClient.CreateAccessKey(adminCtx, BaseRealmName, BaseTenantId, nil, nil)
+	require.NoError(t, err)
+	defer clientCleanup(t, adminCtx, accessKeyId)
+
+	httpResp, err := OpenapiClient.AccessKeysAPI.DeleteAccessKeyByIdAdministration(context.Background(), accessKeyId).Execute()
+
+	require.Error(t, err)
+	require.Equal(t, http.StatusForbidden, httpResp.StatusCode)
+	_, err = IamServices.ClientService.GetClient(adminCtx, BaseRealmName, accessKeyId)
+	require.NoError(t, err, "access key must survive the forbidden delete")
+}
+
 func clientCleanup(t *testing.T, ctx context.Context, accessKeyId string) {
 	if accessKeyId == "" {
 		return
