@@ -35,3 +35,11 @@ runai workflow describe train-v1 -p my-project -o json`
 	describeColumnsUsage     = "Select table columns (comma-separated): name, dependsOn, status, duration, message, startedAt, finishedAt."
 	failedToDescribeWorkflow = "Failed to describe workflow"
 )
+
+const (
+	deleteShortMsg = "Delete a workflow"
+	deleteExample  = `runai workflow delete train-v1
+runai workflow delete train-v1 -p my-project`
+	deleteSuccessMsg       = "Deleting workflow '%s'...\n"
+	failedToDeleteWorkflow = "Failed to delete workflow"
+)
