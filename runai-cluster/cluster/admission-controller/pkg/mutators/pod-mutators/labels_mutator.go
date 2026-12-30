@@ -6,8 +6,7 @@
 package pod_mutators
 
 import (
-	"log"
-
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 	v1 "k8s.io/api/core/v1"
 
@@ -25,7 +24,7 @@ func (pm *PodMutator) mutateProjectNameLabel(pod *v1.Pod, request *v1beta1.Admis
 	projectName := utils.GetDesiredProjectName(pm.client, namespace, pod.Spec.Containers)
 
 	if projectName == "" {
-		log.Printf("Warning: Could not identify the runai project related to this pod")
+		log.Warn().Msg("Could not identify the runai project related to this pod")
 		return nil
 	}
 

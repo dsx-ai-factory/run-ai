@@ -46,4 +46,16 @@ var _ = Describe("Admission Controller", func() {
 		Expect(*admissionController.Replicas).To(Equal(int32(2)))
 	})
 
+	It("LogLevel is not set should default to info", func() {
+		admissionController.SetDefaultsWhereNeeded("", nil)
+		Expect(admissionController.LogLevel).NotTo(BeNil())
+		Expect(*admissionController.LogLevel).To(Equal(0))
+	})
+
+	It("LogLevel is set should not change", func() {
+		admissionController.LogLevel = ptr.To(-1)
+		admissionController.SetDefaultsWhereNeeded("", nil)
+		Expect(*admissionController.LogLevel).To(Equal(-1))
+	})
+
 })

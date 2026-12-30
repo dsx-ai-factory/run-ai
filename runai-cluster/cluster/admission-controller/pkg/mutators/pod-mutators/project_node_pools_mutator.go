@@ -7,12 +7,12 @@ package pod_mutators
 
 import (
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/mutators/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/patch"
 
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -32,24 +32,24 @@ func (pm *PodMutator) mutateNodeAffinityForDefaultNodePools(pod *v1.Pod, request
 	namespace := getDestinationNamespace(pod, request)
 	projectName := utils.GetDesiredProjectName(pm.client, namespace, nil)
 	if projectName == "" {
-		log.Printf("error: Could not identify the runai project related to this pod")
+		log.Error().Msg("Could not identify the runai project related to this pod")
 		return nil
 	}
 
 	project, err := utils.GetProjectResource(pm.client, projectName)
 	if err != nil {
-		log.Printf("error: Could get project resources for project %s, err: %s", projectName, err.Error())
+		log.Error().Msgf("Could get project resources for project %s, err: %s", projectName, err.Error())
 		return nil
 	}
 
 	nodePoolName, found := pod.Labels[patch.NodePoolNameLabel]
 	if found {
-		log.Printf("info: found node pool label on pod %s/%s, node pool: %s", pod.Namespace, pod.Name, nodePoolName)
+		log.Info().Msgf("found node pool label on pod %s/%s, node pool: %s", pod.Namespace, pod.Name, nodePoolName)
 
 		err := pm.setNodeAffinityForDefaultNodePools(pod, []string{nodePoolName})
 		if err != nil {
-			log.Printf(
-				"error: failed to add nodepool %s from label to the pod's node affinity, err: %s",
+			log.Error().Msgf(
+				"failed to add nodepool %s from label to the pod's node affinity, err: %s",
 				nodePoolName, err.Error())
 		}
 
@@ -60,21 +60,21 @@ func (pm *PodMutator) mutateNodeAffinityForDefaultNodePools(pod *v1.Pod, request
 	nodePoolsNames, found, err = unstructured.NestedStringSlice(project.Object, "spec",
 		defaultNodePoolsFieldName)
 	if err != nil {
-		log.Printf("error: got an error trying to fetch the default node pool list from the project, err:  %s", err.Error())
+		log.Error().Msgf("got an error trying to fetch the default node pool list from the project, err:  %s", err.Error())
 		return nil
 	}
 	if !found || len(nodePoolsNames) == 0 {
-		log.Printf("No default node pools defined for project %s, do nothing", projectName)
+		log.Info().Msgf("No default node pools defined for project %s, do nothing", projectName)
 		return nil
 	}
 
 	hasNodePoolInPodsNodeAffinity, err := pm.hasNodePoolInPodsNodeAffinity(pod)
 	if err != nil {
-		log.Printf("error: failed to calculate current pod's node pools, err: %s", err.Error())
+		log.Error().Msgf("failed to calculate current pod's node pools, err: %s", err.Error())
 		return nil
 	}
 	if hasNodePoolInPodsNodeAffinity {
-		log.Printf(
+		log.Info().Msgf(
 			"There are existing node pools in pod's node affinity, pod <%v/%v> should not be mutated - do nothing",
 			pod.Namespace,
 			pod.Name)
@@ -83,8 +83,8 @@ func (pm *PodMutator) mutateNodeAffinityForDefaultNodePools(pod *v1.Pod, request
 
 	err = pm.setNodeAffinityForDefaultNodePools(pod, nodePoolsNames)
 	if err != nil {
-		log.Printf(
-			"error: failed to add project %s default node pools to the pod's node affinity, err: %s",
+		log.Error().Msgf(
+			"failed to add project %s default node pools to the pod's node affinity, err: %s",
 			projectName, err.Error())
 	}
 
@@ -156,7 +156,7 @@ func (pm *PodMutator) setNodeAffinityForDefaultNodePools(pod *v1.Pod, nodePoolsN
 		matchExpressionToAdd := v1.NodeSelectorRequirement{}
 		created, err := pm.createMatchExpressionForNodePool(nodePoolName, &matchExpressionToAdd)
 		if err != nil {
-			log.Printf("Failed to create a match expression for node pool %s, err: %s", nodePoolName, err.Error())
+			log.Error().Msgf("Failed to create a match expression for node pool %s, err: %s", nodePoolName, err.Error())
 			return err
 		}
 		if created {
@@ -216,7 +216,7 @@ func (pm *PodMutator) createMatchExpressionForNodePool(
 		return false, err
 	}
 	if phase == patch.NodePoolDeleting {
-		log.Printf("error: node pool %s is %s - can't submit to this node pool", nodePoolName, patch.NodePoolDeleting)
+		log.Error().Msgf("node pool %s is %s - can't submit to this node pool", nodePoolName, patch.NodePoolDeleting)
 		return false, nil
 	}
 

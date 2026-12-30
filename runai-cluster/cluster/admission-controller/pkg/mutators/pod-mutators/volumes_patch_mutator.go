@@ -8,9 +8,9 @@ package pod_mutators
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"reflect"
 
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 	v1 "k8s.io/api/core/v1"
 
@@ -28,28 +28,28 @@ func (pm *PodMutator) patchVolumesAndMounts(pod *v1.Pod, _ *v1beta1.AdmissionReq
 	if !ok {
 		return nil
 	}
-	log.Println("Found volume patch annotation")
+	log.Info().Msg("Found volume patch annotation")
 
 	mountsAnnotationValue, ok := pod.Annotations[volumeMountsPatchAnnotationKey]
 	if !ok {
 		return nil
 	}
-	log.Println("Found volume mount patch annotation")
+	log.Info().Msg("Found volume mount patch annotation")
 
 	volumes, err := parseVolumesAnnotation(volumesAnnotationValue)
 	if err != nil {
-		log.Printf("Failed to parse volume patch annotation: %v\n", err)
+		log.Error().Msgf("Failed to parse volume patch annotation: %v", err)
 		return err
 	}
 
 	if err = validatePatchVolumes(volumes); err != nil {
-		log.Printf("Rejected volume patch annotation: %v\n", err)
+		log.Error().Msgf("Rejected volume patch annotation: %v", err)
 		return err
 	}
 
 	volumeMounts, err := parseVolumeMountsAnnotation(mountsAnnotationValue)
 	if err != nil {
-		log.Printf("Failed to parse volume mount patch annotation: %v\n", err)
+		log.Error().Msgf("Failed to parse volume mount patch annotation: %v", err)
 		return err
 	}
 

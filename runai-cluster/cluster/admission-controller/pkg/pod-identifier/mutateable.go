@@ -6,11 +6,11 @@
 package pod_identifier
 
 import (
-	"log"
 	"strconv"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
+	"github.com/rs/zerolog/log"
 	v1 "k8s.io/api/core/v1"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/types"
@@ -31,7 +31,7 @@ func IsOwnerWorkflow(pod *v1.Pod) bool {
 	// kubeflow pipelines also have a workflow owner - so this case is a generalization of it
 	for _, ownerReference := range pod.OwnerReferences {
 		if ownerReference.Kind == "Workflow" {
-			log.Printf("Pod %s has a workflow owner - could be a kubeflow pipeline", pod.Name)
+			log.Info().Msgf("Pod %s has a workflow owner - could be a kubeflow pipeline", pod.Name)
 			return true
 		}
 	}
@@ -41,7 +41,7 @@ func IsOwnerWorkflow(pod *v1.Pod) bool {
 func IsKubeflowNotebook(pod *v1.Pod) bool {
 	for labelName := range pod.Labels {
 		if labelName == notebookLabelName {
-			log.Printf("Pod %s is a kubeflow notebook", pod.Name)
+			log.Info().Msgf("Pod %s is a kubeflow notebook", pod.Name)
 			return true
 		}
 	}
@@ -69,7 +69,7 @@ func isSchedulerEnforcedForNamespace(namespace *v1.Namespace) bool {
 
 	val, err := strconv.ParseBool(enforce)
 	if err != nil {
-		log.Printf("Could not parse %s annotation value for namespace %s. Value: %t",
+		log.Error().Msgf("Could not parse %s annotation value for namespace %s. Value: %t",
 			constants.EnforceSchedulerAnnotationName, namespace.Name, val)
 		return false
 	}
