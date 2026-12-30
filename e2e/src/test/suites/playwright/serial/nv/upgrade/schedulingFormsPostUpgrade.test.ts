@@ -4,7 +4,11 @@
  */
 
 import { expect, Page, test } from '@playwright/test';
+import { StatusCodes } from 'http-status-codes';
+import { Nodepool } from '../../../../../../modules/api/apis/clusterApi';
+import { Department, Project } from '../../../../../../modules/api/apis/orgUnitApi';
 import {
+    config,
     flowRootState,
     infoUtils,
     logger,
@@ -21,14 +25,26 @@ import {
 } from '../../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import {
     entityRow,
+    NODE_POOLS_API,
+    NodePoolDiscoveryFixture,
     rejectSchedulingWrites,
-    runCleanups
+    runCleanups,
+    SchedulingFormResources,
+    schedulingModeCapabilities,
+    waitForPost
 } from '../../../../../../modules/helpers/utils/testing/SchedulingFormsTestUtils';
 import { AuthPage } from '../../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../../modules/ui/runaiV2/pages/BrowserEngine';
 import { NodePoolPage } from '../../../../../../modules/ui/runaiV2/pages/NodePoolPage';
-import { OrgUnitsForm } from '../../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
-import { loadUpgradeSnapshot, SchedulingFormsUpgradeSnapshot } from './schedulingFormsUpgradeCommon';
+import { GPU_ALLOCATION_STEP, OrgUnitsForm } from '../../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
+import {
+    allocationsByPool,
+    LegacyOrgUnitSnapshot,
+    LegacyPoolRole,
+    LegacyPoolSnapshot,
+    loadUpgradeSnapshot,
+    SchedulingFormsUpgradeSnapshot
+} from './schedulingFormsUpgradeCommon';
 
 test.use({ testIdAttribute: 'aid' });
 
@@ -40,7 +56,11 @@ shouldRunTests(settings.isUpgradesTests)(() => {
             let snapshot: SchedulingFormsUpgradeSnapshot;
 
             test.beforeAll(async () => {
-                snapshot = loadUpgradeSnapshot();
+                const saved = loadUpgradeSnapshot();
+                expect(saved.clusterId, 'Upgrade snapshot belongs to the connected cluster').toBe(
+                    flowRootState.cluster.uuid
+                );
+                snapshot = saved;
                 const postVersion = await infoUtils.getControlPlaneVersion();
                 logger.info(
                     `Running post-upgrade verification (pre=${snapshot.preUpgradeControlPlaneVersion} -> post=${postVersion})`
@@ -55,7 +75,7 @@ shouldRunTests(settings.isUpgradesTests)(() => {
             });
 
             test.afterEach('Archive browser recording', async ({}, testInfo) => {
-                if (browser.currentPage) {
+                if (browser?.currentPage) {
                     await browser.stopAndArchive(testInfo, 'scheduling-forms-post-upgrade');
                 }
             });
@@ -88,296 +108,345 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                 expect(errors, 'Post-upgrade resource cleanup failed').toEqual([]);
             });
 
+            function legacyPool(role: LegacyPoolRole): LegacyPoolSnapshot {
+                const pool = snapshot.pools.find((entry) => entry.role === role);
+                expect(pool, `Snapshot pool ${role}`).toBeDefined();
+                return pool;
+            }
+
+            function legacyPair(role: LegacyPoolRole): [LegacyOrgUnitSnapshot, LegacyOrgUnitSnapshot] {
+                const department = snapshot.departments.find((entry) => entry.poolRole === role);
+                const project = snapshot.projects.find((entry) => entry.poolRole === role);
+                expect(department, `Snapshot department for ${role}`).toBeDefined();
+                expect(project, `Snapshot project for ${role}`).toBeDefined();
+                return [department, project];
+            }
+
+            function editKind(unit: LegacyOrgUnitSnapshot): 'departments' | 'projects' {
+                return unit.kind === 'department' ? 'departments' : 'projects';
+            }
+
+            async function readUnit(unit: LegacyOrgUnitSnapshot): Promise<Department | Project> {
+                return unit.kind === 'department'
+                    ? orgUnitUtils.getDepartment(unit.id)
+                    : orgUnitUtils.getProject(unit.id);
+            }
+
+            async function openGpuAllocation(
+                form: OrgUnitsForm,
+                unit: LegacyOrgUnitSnapshot,
+                poolName: string
+            ): Promise<void> {
+                await form.openEditStep(
+                    editKind(unit),
+                    { id: unit.id, clusterId: snapshot.clusterId },
+                    GPU_ALLOCATION_STEP
+                );
+                await form.selectSchedulingPool(poolName);
+            }
+
+            async function expectGpuAllocation(
+                unit: { name: string },
+                field: 'Guaranteed GPUs' | 'Max GPU allocation',
+                value: number | 'Unlimited'
+            ): Promise<void> {
+                await expect(
+                    entityRow(page, unit.name).getByRole('button', {
+                        name: `${field} for ${unit.name}: ${value}`,
+                        exact: true
+                    })
+                ).toBeVisible();
+            }
+
+            async function expectProjectPriority(project: LegacyOrgUnitSnapshot): Promise<void> {
+                expect((await orgUnitUtils.getProject(project.id)).defaultNodePools ?? []).toEqual(
+                    project.defaultNodePools
+                );
+                for (const [index, name] of project.defaultNodePools.entries()) {
+                    await expect(page.getByTestId(`node-pools-priority-list-item-number-${name}`)).toHaveText(
+                        String(index + 1)
+                    );
+                }
+            }
+
             test('Verify legacy node pool scheduling capabilities are preserved on upgrade (T6736354)', async () => {
                 test.setTimeout(240_000);
                 const nodePools = new NodePoolPage(page);
                 const form = new OrgUnitsForm(page);
 
-                for (const poolSnap of snapshot.pools) {
-                    await test.step(`Verify legacy pool ${poolSnap.name} [${poolSnap.role}] stays Guaranteed quota`, async () => {
-                        const livePool = (await nodePoolUtils.getNodePoolById(poolSnap.id)).body;
-                        const caps = livePool.schedulingCapabilities;
-                        expect(caps.quota).toBe(true);
-                        expect(caps.ranks).toBe(true);
-                        expect(caps.limits).toBe(true);
-                        if (poolSnap.capabilities.cpuQuota !== undefined) {
-                            expect(caps.cpuQuota).toBe(poolSnap.capabilities.cpuQuota);
-                        }
-                        if (poolSnap.capabilities.adjustableWeights !== undefined) {
-                            expect(caps.adjustableWeights).toBe(poolSnap.capabilities.adjustableWeights);
-                        }
+                for (const pool of snapshot.pools) {
+                    await test.step(`Verify legacy pool ${pool.name} stays Guaranteed quota`, async () => {
+                        const { body } = await nodePoolUtils.getNodePoolById(pool.id);
+                        expect(body.schedulingCapabilities).toMatchObject({
+                            quota: true,
+                            ranks: true,
+                            limits: true,
+                            ...pool.effectiveSettings
+                        });
 
-                        await nodePools.openSchedulingStep(poolSnap.name);
+                        await nodePools.openSchedulingStep(pool.name);
                         await expect(nodePools.schedulingMode('guaranteed')).toBeChecked();
                         await expect(nodePools.schedulingMode('proportional')).toBeDisabled();
                         await expect(nodePools.schedulingMode('ranked')).toBeDisabled();
 
                         const advanced = await nodePools.openAdvancedSchedulingSettings();
                         await expect(advanced.getByTestId('max-allocation-toggle')).toBeChecked();
-                        if (caps.cpuQuota) {
-                            await expect(advanced.getByTestId('cpu-quota-toggle')).toBeChecked();
-                        } else {
-                            await expect(advanced.getByTestId('cpu-quota-toggle')).not.toBeChecked();
-                        }
+                        await expect(advanced.getByTestId('cpu-quota-toggle')).toBeChecked({
+                            checked: pool.effectiveSettings.cpuQuota
+                        });
+                        await expect(
+                            advanced.getByRole('radio', {
+                                name: pool.effectiveSettings.adjustableWeights ? 'Custom' : 'Automatic',
+                                exact: true
+                            })
+                        ).toBeChecked();
                         await page.getByTestId('scheduling-close').click();
                     });
                 }
 
-                await test.step('Compare Department and Project allocations, ranks, weights, limits, and pool order with baseline', async () => {
-                    for (const deptSnap of snapshot.departments) {
-                        const liveDept = await orgUnitUtils.getDepartment(deptSnap.id);
-                        expect(liveDept.resources.map((entry) => entry.nodePool.id)).toEqual(
-                            deptSnap.poolOrder
-                        );
-                        const liveRes = liveDept.resources.find(
-                            (entry) => entry.nodePool.id === deptSnap.poolId
-                        );
-                        expect(liveRes?.gpu?.deserved).toBe(deptSnap.poolResources?.gpu?.deserved);
-                        expect(liveRes?.gpu?.limit ?? -1).toBe(deptSnap.poolResources?.gpu?.limit ?? -1);
-                        expect(liveRes?.rank).toBe(deptSnap.poolResources?.rank);
-                        if (deptSnap.poolResources?.gpu?.overQuotaWeight !== undefined) {
-                            expect(liveRes?.gpu?.overQuotaWeight).toBe(
-                                deptSnap.poolResources.gpu.overQuotaWeight
-                            );
-                        }
-                        if (deptSnap.poolResources?.cpu?.deserved !== undefined) {
-                            expect(liveRes?.cpu?.deserved).toBe(deptSnap.poolResources.cpu.deserved);
-                        }
-                        if (deptSnap.poolResources?.memory?.deserved !== undefined) {
-                            expect(liveRes?.memory?.deserved).toBe(deptSnap.poolResources.memory.deserved);
-                        }
-                    }
-
-                    for (const projSnap of snapshot.projects) {
-                        const liveProj = await orgUnitUtils.getProject(projSnap.id);
-                        expect(liveProj.resources.map((entry) => entry.nodePool.id)).toEqual(
-                            projSnap.poolOrder
-                        );
-                        const liveRes = liveProj.resources.find(
-                            (entry) => entry.nodePool.id === projSnap.poolId
-                        );
-                        expect(liveRes?.gpu?.deserved).toBe(projSnap.poolResources?.gpu?.deserved);
-                        expect(liveRes?.gpu?.limit ?? -1).toBe(projSnap.poolResources?.gpu?.limit ?? -1);
-                        expect(liveRes?.rank).toBe(projSnap.poolResources?.rank);
-                        if (projSnap.poolResources?.gpu?.overQuotaWeight !== undefined) {
-                            expect(liveRes?.gpu?.overQuotaWeight).toBe(
-                                projSnap.poolResources.gpu.overQuotaWeight
-                            );
-                        }
-                        if (projSnap.poolResources?.cpu?.deserved !== undefined) {
-                            expect(liveRes?.cpu?.deserved).toBe(projSnap.poolResources.cpu.deserved);
-                        }
-                        if (projSnap.poolResources?.memory?.deserved !== undefined) {
-                            expect(liveRes?.memory?.deserved).toBe(projSnap.poolResources.memory.deserved);
-                        }
+                await test.step('Compare allocations by pool ID and saved priority with the pre-upgrade baseline', async () => {
+                    for (const unit of [...snapshot.departments, ...snapshot.projects]) {
+                        const live = await readUnit(unit);
+                        expect(allocationsByPool(live.resources), unit.name).toEqual(unit.allocations);
+                        expect(live.defaultNodePools ?? [], unit.name).toEqual(unit.defaultNodePools);
                     }
                 });
 
-                await test.step('Verify legacy Department and Project GPU allocation in V3 UI forms', async () => {
-                    const poolSnap = snapshot.pools.find((p) => p.role === 'finite-cpu-auto-weights');
-                    const deptSnap = snapshot.departments.find(
-                        (d) => d.poolRole === 'finite-cpu-auto-weights'
-                    );
-                    const projSnap = snapshot.projects.find((p) => p.poolRole === 'finite-cpu-auto-weights');
-                    expect(poolSnap && deptSnap && projSnap).toBeTruthy();
+                await test.step('Reopen legacy Department and Project forms and verify GPU values and priority', async () => {
+                    const { name } = legacyPool('finite-cpu-auto-weights');
+                    const [department, project] = legacyPair('finite-cpu-auto-weights');
+                    for (const unit of [department, project]) {
+                        const gpu = unit.allocations[unit.poolId].gpu;
+                        await openGpuAllocation(form, unit, name);
+                        await expectGpuAllocation(unit, 'Guaranteed GPUs', gpu.deserved);
+                        await expectGpuAllocation(
+                            unit,
+                            'Max GPU allocation',
+                            gpu.limit === -1 ? 'Unlimited' : gpu.limit
+                        );
+                    }
+                    await expectProjectPriority(project);
+                });
 
-                    const deptTarget = { id: deptSnap.id, clusterId: snapshot.clusterId };
-                    const projTarget = { id: projSnap.id, clusterId: snapshot.clusterId };
-
-                    await form.openEditStep('departments', deptTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await expect(
-                        entityRow(page, deptSnap.name).getByRole('button', {
-                            name: `Guaranteed GPUs for ${deptSnap.name}: ${deptSnap.poolResources?.gpu?.deserved ?? 0}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
-                    await expect(
-                        entityRow(page, deptSnap.name).getByRole('button', {
-                            name: `Max GPU allocation for ${deptSnap.name}: ${deptSnap.poolResources?.gpu?.limit ?? 'Unlimited'}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
-
-                    await form.openEditStep('projects', projTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await expect(
-                        entityRow(page, projSnap.name).getByRole('button', {
-                            name: `Guaranteed GPUs for ${projSnap.name}: ${projSnap.poolResources?.gpu?.deserved ?? 0}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
-                    await expect(
-                        entityRow(page, projSnap.name).getByRole('button', {
-                            name: `Max GPU allocation for ${projSnap.name}: ${projSnap.poolResources?.gpu?.limit ?? 'Unlimited'}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
+                await test.step('Create a new pool on the upgraded cluster and verify the Proportional default', async () => {
+                    const fixture = new NodePoolDiscoveryFixture();
+                    try {
+                        await fixture.mockSelectorOptions(page);
+                        await page.goto(new URL('/node-pools', config.tenantUrl).href);
+                        await page.locator(nodePools.addNewNodePoolBtn).waitFor({ state: 'visible' });
+                        await nodePools.openCreateNodePoolForm(
+                            {
+                                name: fixture.name,
+                                labelKey: fixture.key,
+                                labelValue: fixture.name
+                            },
+                            snapshot.clusterName
+                        );
+                        const [created] = await Promise.all([
+                            waitForPost(page, NODE_POOLS_API),
+                            page.locator(nodePools.createNodePoolCloseBtn).click()
+                        ]);
+                        expect(created.status()).toBe(StatusCodes.CREATED);
+                        const pool: Nodepool = await created.json();
+                        await expect(page).toHaveURL((url) => url.pathname === '/node-pools');
+                        const { body } = await nodePoolUtils.getNodePoolById(pool.id);
+                        expect(body.schedulingCapabilities).toMatchObject({
+                            ...schedulingModeCapabilities.proportional
+                        });
+                        await nodePools.openSchedulingStep(pool.name);
+                        await expect(nodePools.schedulingMode('proportional')).toBeChecked();
+                    } finally {
+                        try {
+                            await page.unrouteAll({ behavior: 'ignoreErrors' });
+                        } finally {
+                            await fixture.cleanup();
+                        }
+                    }
                 });
             });
 
             test('Verify legacy values are preserved and editable after upgrade (T6736355)', async () => {
-                test.setTimeout(240_000);
+                test.setTimeout(360_000);
                 const nodePools = new NodePoolPage(page);
                 const form = new OrgUnitsForm(page);
+                const finitePool = legacyPool('finite-cpu-auto-weights');
+                const [department, project] = legacyPair('finite-cpu-auto-weights');
+                const { body: originalPool } = await nodePoolUtils.getNodePoolById(finitePool.id);
 
-                const poolSnap = snapshot.pools.find((p) => p.role === 'finite-cpu-auto-weights');
-                const deptSnap = snapshot.departments.find((d) => d.poolRole === 'finite-cpu-auto-weights');
-                const projSnap = snapshot.projects.find((p) => p.poolRole === 'finite-cpu-auto-weights');
-                expect(poolSnap && deptSnap && projSnap).toBeTruthy();
-
-                const deptTarget = { id: deptSnap.id, clusterId: snapshot.clusterId };
-                const projTarget = { id: projSnap.id, clusterId: snapshot.clusterId };
-                const origPool = (await nodePoolUtils.getNodePoolById(poolSnap.id)).body;
-                const origDept = await orgUnitUtils.getDepartment(deptSnap.id);
-                const origProj = await orgUnitUtils.getProject(projSnap.id);
+                async function saveGpuValue(
+                    unit: LegacyOrgUnitSnapshot,
+                    poolName: string,
+                    field: 'Guaranteed GPUs' | 'Max GPU allocation',
+                    value: number | 'Unlimited'
+                ): Promise<void> {
+                    const key = field === 'Guaranteed GPUs' ? 'deserved' : 'limit';
+                    await openGpuAllocation(form, unit, poolName);
+                    await form.editGpuAllocation(unit.name, field, value === 'Unlimited' ? '' : value);
+                    expect((await form.savePoolGpuAllocation(editKind(unit))).ok()).toBe(true);
+                    await expect
+                        .poll(
+                            async () =>
+                                allocationsByPool((await readUnit(unit)).resources)[unit.poolId].gpu[key]
+                        )
+                        .toBe(value === 'Unlimited' ? -1 : value);
+                    await openGpuAllocation(form, unit, poolName);
+                    await expectGpuAllocation(unit, field, value);
+                }
 
                 await test.step('Leave unchanged Node Pool, Department, and Project forms without sending writes', async () => {
                     const writes = await rejectSchedulingWrites(page);
                     try {
-                        await nodePools.openSchedulingStep(poolSnap.name);
+                        await nodePools.openSchedulingStep(finitePool.name);
                         await expect(nodePools.schedulingMode('guaranteed')).toBeChecked();
-                        await expect(entityRow(page, deptSnap.name)).toBeVisible();
+                        await expect(entityRow(page, department.name)).toBeVisible();
                         await page.getByTestId('scheduling-close').click();
                         await expect(page).toHaveURL((url) => url.pathname === '/node-pools');
 
-                        await form.openEditStep('departments', deptTarget, 'gpu-allocation');
-                        await form.selectSchedulingPool(poolSnap.name);
-                        const deptSave = page.getByTestId('save-gpu-allocation');
-                        if (await deptSave.isEnabled()) {
-                            await deptSave.click();
-                        } else {
-                            await page.getByTestId('wizard-close-btn').click();
+                        for (const unit of [department, project]) {
+                            await openGpuAllocation(form, unit, finitePool.name);
+                            const save = page.getByTestId(
+                                unit.kind === 'department' ? 'save-gpu-allocation' : 'save-projects'
+                            );
+                            if (await save.isEnabled()) {
+                                await save.click();
+                            } else {
+                                await page.getByTestId('wizard-close-btn').click();
+                            }
                         }
-
-                        await form.openEditStep('projects', projTarget, 'gpu-allocation');
-                        await form.selectSchedulingPool(poolSnap.name);
-                        const projSave = page.getByTestId('save-projects');
-                        if (await projSave.isEnabled()) {
-                            await projSave.click();
-                        } else {
-                            await page.getByTestId('wizard-close-btn').click();
-                        }
-
                         expect(writes).toEqual([]);
                     } finally {
                         await page.unrouteAll({ behavior: 'ignoreErrors' });
                     }
 
                     expect(
-                        (await nodePoolUtils.getNodePoolById(poolSnap.id)).body.schedulingCapabilities
-                    ).toEqual(origPool.schedulingCapabilities);
-                    expect((await orgUnitUtils.getDepartment(deptSnap.id)).resources).toEqual(
-                        origDept.resources
-                    );
-                    expect((await orgUnitUtils.getProject(projSnap.id)).resources).toEqual(
-                        origProj.resources
-                    );
+                        (await nodePoolUtils.getNodePoolById(finitePool.id)).body.schedulingCapabilities
+                    ).toEqual(originalPool.schedulingCapabilities);
+                    for (const unit of [department, project]) {
+                        const live = await readUnit(unit);
+                        expect(allocationsByPool(live.resources)).toEqual(unit.allocations);
+                        expect(live.defaultNodePools ?? []).toEqual(unit.defaultNodePools);
+                    }
                 });
 
-                await test.step('Edit and restore legacy Node Pool Description through V3 wizard', async () => {
-                    const originalDescription = origPool.description ?? '';
-                    const updatedDescription = `Post-upgrade description for ${poolSnap.name}`;
-                    const descriptionInput = page.getByRole('textbox', { name: 'Description', exact: true });
+                await test.step('Edit and restore legacy Node Pool Description', async () => {
+                    const previous = originalPool.description ?? '';
+                    const description = page.getByRole('textbox', { name: 'Description', exact: true });
+                    const updated = `Post-upgrade description for ${finitePool.name}`;
+                    for (const [before, after] of [
+                        [previous, updated],
+                        [updated, previous]
+                    ]) {
+                        await nodePools.openWizardEditStep(finitePool.name, 'Description', 'identity');
+                        await expect(description).toHaveValue(before);
+                        await description.fill(after);
+                        await page.getByTestId('identity-save-continue').click();
+                        await expect(page.getByTestId('wizard-step-item-scheduling')).toHaveAttribute(
+                            'aria-current',
+                            'step'
+                        );
+                        await expect
+                            .poll(
+                                async () =>
+                                    (await nodePoolUtils.getNodePoolById(finitePool.id)).body.description ??
+                                    ''
+                            )
+                            .toBe(after);
+                    }
+                });
 
-                    await nodePools.openWizardEditStep(poolSnap.name, 'Description', 'identity');
-                    await descriptionInput.fill(updatedDescription);
-                    await page.getByTestId('identity-save-continue').click();
-                    await expect(page.getByTestId('wizard-step-item-scheduling')).toHaveAttribute(
-                        'aria-current',
-                        'step'
+                await test.step('Edit and restore legacy GPU allocations and verify Project priority after reopening', async () => {
+                    for (const unit of [department, project]) {
+                        const previous = unit.allocations[unit.poolId].gpu.deserved;
+                        await saveGpuValue(unit, finitePool.name, 'Guaranteed GPUs', previous + 1);
+                        if (unit.kind === 'project') await expectProjectPriority(unit);
+                        await saveGpuValue(unit, finitePool.name, 'Guaranteed GPUs', previous);
+                    }
+                });
+
+                await test.step('Set the first finite Department and Project GPU limits, then restore Unlimited', async () => {
+                    const pool = legacyPool('unlimited-limits-custom-weights');
+                    const [unlimitedDept, unlimitedProj] = legacyPair(pool.role);
+                    for (const unit of [unlimitedDept, unlimitedProj]) {
+                        await openGpuAllocation(form, unit, pool.name);
+                        await expectGpuAllocation(unit, 'Max GPU allocation', 'Unlimited');
+                    }
+                    try {
+                        await saveGpuValue(unlimitedDept, pool.name, 'Max GPU allocation', 5);
+                        await saveGpuValue(unlimitedProj, pool.name, 'Max GPU allocation', 4);
+                    } finally {
+                        const errors = await runCleanups(
+                            [unlimitedProj, unlimitedDept].map((unit) => async (): Promise<void> => {
+                                if (
+                                    allocationsByPool((await readUnit(unit)).resources)[pool.id].gpu.limit !==
+                                    -1
+                                ) {
+                                    await saveGpuValue(unit, pool.name, 'Max GPU allocation', 'Unlimited');
+                                }
+                            })
+                        );
+                        expect(errors, 'Restore legacy Unlimited limits').toEqual([]);
+                    }
+                });
+
+                await test.step('Save the first positive quota and a rank change for a legacy zero-quota Department', async () => {
+                    const pool = legacyPool('zero-quota-non-default-rank');
+                    const [zeroQuota] = legacyPair(pool.role);
+                    const before = zeroQuota.allocations[pool.id];
+                    await nodePools.openSchedulingStep(pool.name);
+                    await nodePools.expandSchedulingRanks();
+                    await expectGpuAllocation(zeroQuota, 'Guaranteed GPUs', 0);
+                    await nodePools.editGuaranteedGpuDraft(zeroQuota.name, 1);
+                    await nodePools.moveDepartmentsToRank([zeroQuota.name], 'Low');
+                    await nodePools.saveSchedulingAndClose();
+                    await expect
+                        .poll(async () => allocationsByPool((await readUnit(zeroQuota)).resources)[pool.id])
+                        .toMatchObject({ gpu: { deserved: 1 }, rank: 'Low' });
+                    await nodePools.openSchedulingStep(pool.name);
+                    await nodePools.expandSchedulingRanks();
+                    await expectGpuAllocation(zeroQuota, 'Guaranteed GPUs', 1);
+                    await nodePools.editGuaranteedGpuDraft(zeroQuota.name, before.gpu.deserved);
+                    await nodePools.moveDepartmentsToRank([zeroQuota.name], before.rank);
+                    await nodePools.saveSchedulingAndClose();
+                    await expect
+                        .poll(async () => allocationsByPool((await readUnit(zeroQuota)).resources)[pool.id])
+                        .toMatchObject({ gpu: { deserved: before.gpu.deserved }, rank: before.rank });
+                });
+
+                await test.step('Save the first allocation on the legacy pool created without allocations', async () => {
+                    const pool = legacyPool('empty-legacy');
+                    const [departments, projects] = await Promise.all([
+                        orgUnitUtils.getDepartments(undefined, { allPages: true }),
+                        orgUnitUtils.getProjectsByClusterId(snapshot.clusterId, undefined, { allPages: true })
+                    ]);
+                    const existing = [...departments, ...projects].flatMap(({ resources }) =>
+                        (resources ?? []).filter(
+                            ({ nodePool, gpu }) => nodePool.id === pool.id && gpu?.deserved
+                        )
                     );
+                    expect(existing).toEqual([]);
 
-                    await expect
-                        .poll(async () => (await nodePoolUtils.getNodePoolById(poolSnap.id)).body.description)
-                        .toBe(updatedDescription);
-
-                    await nodePools.openWizardEditStep(poolSnap.name, 'Description', 'identity');
-                    await expect(descriptionInput).toHaveValue(updatedDescription);
-                    await descriptionInput.fill(originalDescription);
-                    await page.getByTestId('identity-save-continue').click();
-                    await expect
-                        .poll(
-                            async () =>
-                                (await nodePoolUtils.getNodePoolById(poolSnap.id)).body.description ?? ''
-                        )
-                        .toBe(originalDescription);
-                });
-
-                await test.step('Edit and restore legacy Department GPU allocation through V3 form', async () => {
-                    const origGpu = deptSnap.poolResources?.gpu?.deserved ?? 4;
-                    const updatedGpu = origGpu + 1;
-
-                    await form.openEditStep('departments', deptTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await form.editGpuAllocation(deptSnap.name, 'Guaranteed GPUs', updatedGpu);
-                    await form.savePoolGpuAllocation('departments');
-
-                    await expect
-                        .poll(
-                            async () =>
-                                (await orgUnitUtils.getDepartment(deptSnap.id)).resources.find(
-                                    (entry) => entry.nodePool.id === poolSnap.id
-                                )?.gpu?.deserved
-                        )
-                        .toBe(updatedGpu);
-
-                    await form.openEditStep('departments', deptTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await expect(
-                        entityRow(page, deptSnap.name).getByRole('button', {
-                            name: `Guaranteed GPUs for ${deptSnap.name}: ${updatedGpu}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
-                    await form.editGpuAllocation(deptSnap.name, 'Guaranteed GPUs', origGpu);
-                    await form.savePoolGpuAllocation('departments');
-                    await expect
-                        .poll(
-                            async () =>
-                                (await orgUnitUtils.getDepartment(deptSnap.id)).resources.find(
-                                    (entry) => entry.nodePool.id === poolSnap.id
-                                )?.gpu?.deserved
-                        )
-                        .toBe(origGpu);
-                });
-
-                await test.step('Edit and restore legacy Project GPU allocation through V3 form', async () => {
-                    const origGpu = projSnap.poolResources?.gpu?.deserved ?? 2;
-                    const updatedGpu = origGpu + 1;
-
-                    await form.openEditStep('projects', projTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await form.editGpuAllocation(projSnap.name, 'Guaranteed GPUs', updatedGpu);
-                    await form.savePoolGpuAllocation('projects');
-
-                    await expect
-                        .poll(
-                            async () =>
-                                (await orgUnitUtils.getProject(projSnap.id)).resources.find(
-                                    (entry) => entry.nodePool.id === poolSnap.id
-                                )?.gpu?.deserved
-                        )
-                        .toBe(updatedGpu);
-
-                    await form.openEditStep('projects', projTarget, 'gpu-allocation');
-                    await form.selectSchedulingPool(poolSnap.name);
-                    await expect(
-                        entityRow(page, projSnap.name).getByRole('button', {
-                            name: `Guaranteed GPUs for ${projSnap.name}: ${updatedGpu}`,
-                            exact: true
-                        })
-                    ).toBeVisible();
-                    await form.editGpuAllocation(projSnap.name, 'Guaranteed GPUs', origGpu);
-                    await form.savePoolGpuAllocation('projects');
-                    await expect
-                        .poll(
-                            async () =>
-                                (await orgUnitUtils.getProject(projSnap.id)).resources.find(
-                                    (entry) => entry.nodePool.id === poolSnap.id
-                                )?.gpu?.deserved
-                        )
-                        .toBe(origGpu);
+                    const fixtures = new SchedulingFormResources();
+                    try {
+                        const created = await fixtures.createDepartment(pool.id);
+                        await nodePools.openSchedulingStep(pool.name);
+                        await expect(nodePools.schedulingMode('guaranteed')).toBeChecked();
+                        await nodePools.expandSchedulingRanks();
+                        await nodePools.editGuaranteedGpuDraft(created.name, 1);
+                        await nodePools.saveSchedulingAndClose();
+                        await expect
+                            .poll(
+                                async () =>
+                                    allocationsByPool(
+                                        (await orgUnitUtils.getDepartment(created.id)).resources
+                                    )[pool.id]?.gpu.deserved
+                            )
+                            .toBe(1);
+                        await nodePools.openSchedulingStep(pool.name);
+                        await nodePools.expandSchedulingRanks();
+                        await expectGpuAllocation(created, 'Guaranteed GPUs', 1);
+                    } finally {
+                        await fixtures.cleanup();
+                    }
                 });
             });
         });

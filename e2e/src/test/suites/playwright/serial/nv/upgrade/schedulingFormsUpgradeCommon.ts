@@ -14,7 +14,23 @@ export type LegacyPoolRole =
     | 'finite-cpu-auto-weights'
     | 'unlimited-limits-custom-weights'
     | 'zero-quota-non-default-rank'
-    | 'zero-quota-custom-weights';
+    | 'zero-quota-custom-weights'
+    | 'empty-legacy';
+
+export type LegacySchedulingSettings = Required<
+    Pick<SchedulingCapabilities, 'cpuQuota' | 'adjustableWeights'>
+>;
+
+type PoolAllocations = Record<string, Omit<Resources, 'nodePool'>>;
+
+export function allocationsByPool(resources: Resources[]): PoolAllocations {
+    return Object.fromEntries(
+        resources.map(({ nodePool, gpu, cpu, memory, rank }) => [
+            nodePool.id,
+            { gpu: { ...gpu, limit: gpu?.limit ?? -1 }, cpu, memory, rank }
+        ])
+    );
+}
 
 export interface LegacyPoolSnapshot {
     role: LegacyPoolRole;
@@ -23,7 +39,7 @@ export interface LegacyPoolSnapshot {
     labelKey: string;
     labelValue: string;
     description: string;
-    capabilities: Partial<SchedulingCapabilities>;
+    effectiveSettings: LegacySchedulingSettings;
 }
 
 export interface LegacyOrgUnitSnapshot {
@@ -33,11 +49,12 @@ export interface LegacyOrgUnitSnapshot {
     parentId?: string;
     poolRole: LegacyPoolRole;
     poolId: string;
-    poolOrder: string[];
-    poolResources: Resources | undefined;
+    defaultNodePools: string[];
+    allocations: PoolAllocations;
 }
 
 export interface SchedulingFormsUpgradeSnapshot {
+    schemaVersion: 2;
     createdAt: string;
     preUpgradeControlPlaneVersion: string;
     clusterId: string;
@@ -57,7 +74,13 @@ export function loadUpgradeSnapshot(): SchedulingFormsUpgradeSnapshot {
             `Upgrade snapshot not found at ${SCHEDULING_FORMS_UPGRADE_SNAPSHOT_PATH}. Run schedulingFormsPreUpgrade.test.ts before upgrading.`
         );
     }
-    return JSON.parse(
+    const snapshot = JSON.parse(
         fs.readFileSync(SCHEDULING_FORMS_UPGRADE_SNAPSHOT_PATH, 'utf-8')
     ) as SchedulingFormsUpgradeSnapshot;
+    if (snapshot.schemaVersion !== 2) {
+        throw new Error(
+            'The upgrade snapshot is missing the effective settings and pool priorities. Reseed on the source build.'
+        );
+    }
+    return snapshot;
 }

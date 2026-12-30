@@ -10,6 +10,17 @@ import { config, logger, waitUtils } from '../../../helpers';
 import { expect } from '@playwright/test';
 import { QTable } from '../components/QTable';
 
+export const GPU_ALLOCATION_STEP = 'gpu-quota' as const;
+
+type OrgUnitsEditStep =
+    | typeof GPU_ALLOCATION_STEP
+    | 'scope-name'
+    | 'over-quota'
+    | 'cpu-quota'
+    | 'scheduling-rules'
+    | 'access-rules'
+    | 'projects';
+
 export enum OrgUnitsFormName {
     Description = 'Description',
     GpuQuota = 'GPU quota',
@@ -149,7 +160,7 @@ export class OrgUnitsForm extends BaseV2Page {
         this.quotaMessageDiv = '.quota-message';
 
         this.clusterAndNameStepDiv = '[aid="wizard-step-item-scope-name"]';
-        this.gpuQuotaStepDiv = '[aid="wizard-step-item-gpu-quota"]';
+        this.gpuQuotaStepDiv = `[aid="wizard-step-item-${GPU_ALLOCATION_STEP}"]`;
         this.gpuOverQuotaStepDiv = '[aid="wizard-step-item-over-quota"]';
         this.cpuQuotaStepDiv = '[aid="wizard-step-item-cpu-quota"]';
         this.schedulingRulesStepDiv = '[aid="wizard-step-item-scheduling-rules"]';
@@ -167,7 +178,7 @@ export class OrgUnitsForm extends BaseV2Page {
     async openEditStep(
         kind: 'departments' | 'projects',
         entity: { id: string; clusterId: string },
-        stepName: string
+        stepName: OrgUnitsEditStep
     ): Promise<void> {
         logger.info(`Opening ${kind} ${entity.id} edit wizard step "${stepName}"`);
         const url = new URL(`/${kind}/edit/${encodeURIComponent(entity.id)}`, config.tenantUrl);
@@ -190,7 +201,7 @@ export class OrgUnitsForm extends BaseV2Page {
     async editGpuAllocation(
         name: string,
         field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank',
-        value: number
+        value: number | ''
     ): Promise<void> {
         const row = this.page.getByRole('row').filter({ has: this.page.getByText(name, { exact: true }) });
         await row.getByRole('button', { name: `${field} for ${name}:` }).click();

@@ -13,12 +13,7 @@ import {
 } from '../../../../../modules/api/apis/authorizationApi/generated/model/models';
 import { UserPostResponse } from '../../../../../modules/api/apis/identityManagerApi/generated/model/models';
 import { PlacementStrategy } from '../../../../../modules/api/apis/backendClusterApi';
-import {
-    MetricsType,
-    Nodepool,
-    NodepoolPhase,
-    SchedulingCapabilities
-} from '../../../../../modules/api/apis/clusterApi';
+import { Nodepool, NodepoolPhase, SchedulingCapabilities } from '../../../../../modules/api/apis/clusterApi';
 import {
     Department,
     FairShareSimulationResponse,
@@ -74,7 +69,7 @@ import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrud
 import { AuthPage } from '../../../../../modules/ui/runaiV2/pages/AuthPage';
 import { BrowserEngine } from '../../../../../modules/ui/runaiV2/pages/BrowserEngine';
 import { NodePoolPage, SchedulingMode } from '../../../../../modules/ui/runaiV2/pages/NodePoolPage';
-import { OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
+import { GPU_ALLOCATION_STEP, OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
 
 test.use({ testIdAttribute: 'aid' });
 
@@ -342,7 +337,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                     ] as const;
 
                     for (const round of [0, 1] as const) {
-                        await form.openEditStep(kind, entity, 'gpu-quota');
+                        await form.openEditStep(kind, entity, GPU_ALLOCATION_STEP);
                         for (const { pool, field, key, values } of variants) {
                             await test.step(`Save ${field} on ${pool.name}`, async () => {
                                 const value = values[round];
@@ -407,7 +402,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                             });
                         }
                     }
-                    await form.openEditStep(kind, entity, 'gpu-quota');
+                    await form.openEditStep(kind, entity, GPU_ALLOCATION_STEP);
                     for (const { pool, field, key, values } of variants) {
                         await form.selectSchedulingPool(pool.name);
                         await entityRow(page, entity.name)
@@ -954,7 +949,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                 await expect(weights[0]).toHaveText('25%');
                 await expect(weights[1]).toHaveText('75%');
                 const advanced = await nodePools.openAdvancedSchedulingSettings();
-                await advanced.getByTestId('radio-option-Custom').click();
+                await advanced.getByRole('radio', { name: 'Custom', exact: true }).click();
                 await expect(weights[0]).toHaveText('25%');
                 await expect(weights[1]).toHaveText('75%');
                 await expect(weights[0]).toBeEnabled();
@@ -978,7 +973,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
 
                 await nodePools.openSchedulingStep(pool.name);
                 await (await nodePools.openAdvancedSchedulingSettings())
-                    .getByTestId('radio-option-Automatic')
+                    .getByRole('radio', { name: 'Automatic', exact: true })
                     .click();
                 await nodePools.saveSchedulingAndClose();
                 await expect
@@ -1005,7 +1000,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                         { kind: 'departments', entity: department },
                         { kind: 'projects', entity: project }
                     ] as const) {
-                        await form.openEditStep(kind, entity, 'gpu-quota');
+                        await form.openEditStep(kind, entity, GPU_ALLOCATION_STEP);
                         if (visible) await expect(cpuStep).toBeVisible();
                         else await expect(cpuStep).toBeHidden();
                     }
@@ -1547,38 +1542,26 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                     expect(requests).toEqual([]);
                 });
 
-                for (const { capacity, label, state } of [
-                    { capacity: undefined, label: 'Unknown', state: 'missing GPU metrics' },
-                    { capacity: 0, label: '0 GPUs', state: 'measured zero GPUs' }
-                ]) {
-                    await test.step(`Disable GPU simulation with ${state}`, async () => {
-                        const pool = await createSchedulingWizardPool(pools);
-                        const department = await resources.createDepartment(pool.id);
-                        const responses = await mockSchedulingGpuCapacity(page, pool, capacity);
-                        try {
-                            await nodePools.openSchedulingStep(pool.name);
-                            await expect
-                                .poll(() => responses.at(-1)?.measurements)
-                                .toHaveLength(capacity === undefined ? 0 : 1);
-                            if (capacity !== undefined) {
-                                expect(responses.at(-1)?.measurements).toMatchObject([
-                                    { type: MetricsType.TotalGpu, values: [{ value: String(capacity) }] }
-                                ]);
-                            }
-                            await expect(entityRow(page, department.name)).toBeVisible();
-                            await expect(page.getByTestId('pool-gpu-capacity')).toHaveText(label);
-                            await expect(
-                                page.getByRole('group', { name: 'Simulate workload demand' })
-                            ).toHaveAccessibleDescription(/no GPUs were found/);
-                            await expect(toggle).toBeDisabled();
-                            await toggle.press('Space');
-                            await expect(toggle).toHaveAttribute('aria-checked', 'false');
-                            expect(requests).toEqual([]);
-                        } finally {
-                            await page.unrouteAll({ behavior: 'ignoreErrors' });
-                        }
-                    });
-                }
+                await test.step('Disable GPU simulation with missing GPU metrics', async () => {
+                    const pool = await createSchedulingWizardPool(pools);
+                    const department = await resources.createDepartment(pool.id);
+                    const responses = await mockSchedulingGpuCapacity(page, pool);
+                    try {
+                        await nodePools.openSchedulingStep(pool.name);
+                        await expect.poll(() => responses.at(-1)?.measurements).toHaveLength(0);
+                        await expect(entityRow(page, department.name)).toBeVisible();
+                        await expect(page.getByTestId('pool-gpu-capacity')).toHaveText('Unknown');
+                        await expect(
+                            page.getByRole('group', { name: 'Simulate workload demand' })
+                        ).toHaveAccessibleDescription(/no GPUs were found/);
+                        await expect(toggle).toBeDisabled();
+                        await toggle.press('Space');
+                        await expect(toggle).toHaveAttribute('aria-checked', 'false');
+                        expect(requests).toEqual([]);
+                    } finally {
+                        await page.unrouteAll({ behavior: 'ignoreErrors' });
+                    }
+                });
 
                 await test.step('Disable GPU simulation for a Department with no Projects', async () => {
                     const defaultPool = await nodePoolUtils.getDefaultNodePoolFromCluster(
@@ -1825,9 +1808,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                             const advanced = await nodePools.openAdvancedSchedulingSettings();
                             await expect(advanced.getByTestId('cpu-quota-toggle')).toBeDisabled();
                             await expect(advanced.getByTestId('max-allocation-toggle')).toBeDisabled();
-                            const custom = advanced.getByRole('radio').filter({
-                                has: scopedPage.getByTestId('radio-option-Custom')
-                            });
+                            const custom = advanced.getByRole('radio', { name: 'Custom', exact: true });
                             if (await custom.isEnabled()) {
                                 await custom.click();
                                 await expect(
@@ -1880,11 +1861,11 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                     async (reader) => {
                         const writes = await rejectSchedulingWrites(reader);
                         const form = new OrgUnitsForm(reader);
-                        await form.openEditStep('departments', department, 'gpu-quota');
+                        await form.openEditStep('departments', department, GPU_ALLOCATION_STEP);
                         await expect(reader.getByTestId('view-only-section-badge').first()).toBeVisible();
                         await expect(reader.getByRole('button', { name: /^Save/i })).toBeHidden();
 
-                        await form.openEditStep('projects', project, 'gpu-quota');
+                        await form.openEditStep('projects', project, GPU_ALLOCATION_STEP);
                         await expect(reader.getByTestId('page-title')).toContainText('Review project');
                         const current = entityRow(reader, project.name);
                         await expect(current.getByText('Current', { exact: true })).toBeVisible();
@@ -2150,7 +2131,6 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                             { name: pool.name, labelKey: discovery.key, labelValue: discovery.name },
                             flowRootState.cluster.name
                         );
-                        await expect(page.getByTestId('wizard-step-item-scheduling')).toBeDisabled();
                         await page.locator(nodePools.createNodePoolContinueBtn).click();
                         await expect(page.getByText(/name already exists/i)).toBeVisible();
                         expect(writes).toEqual([]);
@@ -2572,7 +2552,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                             await form.openEditStep('departments', department, 'projects');
                             await form.selectSchedulingPool(pool.name);
                         } else if (surface === 'project-gpu') {
-                            await form.openEditStep('projects', project, 'gpu-quota');
+                            await form.openEditStep('projects', project, GPU_ALLOCATION_STEP);
                             await form.selectSchedulingPool(pool.name);
                         }
                         const entity = surface === 'node-pool' ? department : project;

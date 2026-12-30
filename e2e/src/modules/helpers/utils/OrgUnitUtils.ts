@@ -80,7 +80,7 @@ export const MIN_OVER_QUOTA_WEIGHT = 0.01;
 export const expectedOQWhenAwOff = (deserved: number): number =>
     deserved === 0 ? MIN_OVER_QUOTA_WEIGHT : deserved;
 
-type NodePoolResourceValues = Omit<Partial<ResourcesNullable>, 'nodePool'>;
+export type NodePoolResourceValues = Omit<Partial<ResourcesNullable>, 'nodePool'>;
 
 type SchedulingSnapshotData = {
     resourcesByUnit: Map<string, Resources[]>;

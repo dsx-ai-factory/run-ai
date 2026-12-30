@@ -45,7 +45,7 @@ import { PlacementStrategy as PlacementStrategyClusterApi } from '../../../../..
 import { Phase } from '../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import { Preemptibility } from '../../../../../modules/api/apis/workloadsApi/generated/model/preemptibility';
 import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrudUtils';
-import { OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
+import { GPU_ALLOCATION_STEP, OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
 import {
     createOrgUnitThroughForm,
     NODE_POOLS_API,
@@ -764,7 +764,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                                     saved.resources.find((entry) => entry.nodePool.id === pool.id)?.gpu
                                         .deserved
                                 ).toBe(gpuQuota);
-                                await form.openEditStep('projects', saved, 'gpu-quota');
+                                await form.openEditStep('projects', saved, GPU_ALLOCATION_STEP);
                                 await selectPool.click();
                                 await expect(priority).toHaveText('1');
                                 await expect(
@@ -777,7 +777,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                             });
 
                         await test.step('Save and reopen the Department pool order', async () => {
-                            await form.openEditStep('departments', department, 'gpu-quota');
+                            await form.openEditStep('departments', department, GPU_ALLOCATION_STEP);
                             await selectPool.click();
                             if (await form.moveNodePoolToFirst(nodePoolName)) {
                                 await page.getByTestId('save-gpu-allocation').click();
@@ -789,7 +789,7 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                                             .defaultNodePools?.[0]
                                 )
                                 .toBe(nodePoolName);
-                            await form.openEditStep('departments', department, 'gpu-quota');
+                            await form.openEditStep('departments', department, GPU_ALLOCATION_STEP);
                             await selectPool.click();
                             await expect(priority).toHaveText('1');
                             await expect(
