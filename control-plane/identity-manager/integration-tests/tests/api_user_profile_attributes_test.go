@@ -46,6 +46,179 @@ type userProfilePermissions struct {
 	Edit []string `json:"edit"`
 }
 
+func TestUserProfile_ManagedAttributesAreAdminOnly(t *testing.T) {
+	ctx := context.Background()
+	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	defer realmCleanup(t, ctx, realmName, true)
+	require.NoError(t, err)
+
+	adminToken := keycloakAdminToken(t)
+	permissions := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
+
+	for _, attribute := range managedUserProfileAttributes {
+		attributePermissions, found := permissions[attribute]
+		require.True(t, found)
+		require.Equal(t, []string{"admin"}, attributePermissions.Edit)
+		require.Equal(t, []string{"admin"}, attributePermissions.View)
+	}
+}
+
+func TestUserProfile_RealmReconcileRestoresStalePermissions(t *testing.T) {
+	ctx := context.Background()
+	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	defer realmCleanup(t, ctx, realmName, true)
+	require.NoError(t, err)
+
+	adminToken := keycloakAdminToken(t)
+	stale := userProfilePermissions{View: []string{"admin", "user"}, Edit: []string{"admin", "user"}}
+
+	profile := getUserProfileConfig(t, realmName, adminToken)
+	for _, attribute := range managedUserProfileAttributes {
+		setAttributePermissions(t, profile, attribute, stale)
+	}
+	putUserProfileConfig(t, realmName, adminToken, profile)
+
+	permissions := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
+	require.Equalf(t, []string{"admin", "user"}, permissions[iamUtils.Groups].Edit,
+		"precondition: the realm must start with the stale permission")
+
+	reconcilerType, err := openapi.NewReconcilerTypeFromValue(string(openapi.RECONCILERTYPE_REALMS))
+	require.NoError(t, err)
+	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realmName, reconcilerType))
+
+	require.Eventuallyf(t, func() bool {
+		current := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
+		for _, attribute := range managedUserProfileAttributes {
+			if !slices.Equal(current[attribute].Edit, []string{"admin"}) {
+				return false
+			}
+		}
+		return true
+	}, reconcileWaitTimeout, reconcilePollInterval,
+		"realm reconcile must restore admin-only edit on every managed attribute")
+
+	permissions = userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
+	for _, attribute := range managedUserProfileAttributes {
+		require.Equal(t, []string{"admin"}, permissions[attribute].Edit)
+		require.Equal(t, []string{"admin"}, permissions[attribute].View)
+	}
+}
+
+func TestUserProfile_AdminCanSetGroups(t *testing.T) {
+	ctx := context.Background()
+	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	defer realmCleanup(t, ctx, realmName, true)
+	require.NoError(t, err)
+
+	userID, _, _, err := TestStepsClient.CreateUser(TestStepsClient.SetContextValues(ctx, "1"), realmName, nil)
+	require.NoError(t, err)
+
+	adminToken := keycloakAdminToken(t)
+	status, body := setUserAttributeAsAdmin(t, realmName, adminToken, userID, iamUtils.Groups, []string{"admin-set-group"})
+	require.Equalf(t, http.StatusNoContent, status, "admin must still be able to set %s: %s", iamUtils.Groups, string(body))
+
+	attributes := getUserAttributes(t, realmName, adminToken, userID)
+	require.Equal(t, []string{"admin-set-group"}, attributes[iamUtils.Groups])
+}
+
+func TestUserProfile_AccountClientsAreDisabled(t *testing.T) {
+	ctx := context.Background()
+	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	defer realmCleanup(t, ctx, realmName, true)
+	require.NoError(t, err)
+
+	adminToken := keycloakAdminToken(t)
+	for _, clientID := range []string{"account", "account-console"} {
+		uuid := keycloakClientUUID(t, realmName, adminToken, clientID)
+		status, body := keycloakDo(t, http.MethodGet,
+			fmt.Sprintf("%s/admin/realms/%s/clients/%s", keycloakAuthBaseURL, realmName, uuid), adminToken, nil)
+		require.Equal(t, http.StatusOK, status, "get client: %s", string(body))
+
+		var client struct {
+			Enabled bool `json:"enabled"`
+		}
+		require.NoError(t, json.Unmarshal(body, &client))
+		require.Falsef(t, client.Enabled, "client %s must be disabled in a tenant realm", clientID)
+	}
+}
+
+func accountConsoleToken(t *testing.T, realm, username, password string) string {
+	t.Helper()
+	verifier := generatePKCECodeVerifier()
+	redirectURI := fmt.Sprintf("http://%s:8090/auth/realms/%s/account/", KeycloakDomain, realm)
+	authorizeURL := buildKeycloakAuthorizeURL(realm, "account-console", redirectURI,
+		generatePKCECodeChallengeS256(verifier))
+	code := simulateKeycloakBrowserLogin(t, authorizeURL, username, password)
+
+	resp, err := NewLocalhostOverrideClient().PostForm(
+		fmt.Sprintf("http://%s:8090/auth/realms/%s/protocol/openid-connect/token", KeycloakDomain, realm),
+		url.Values{
+			"grant_type":    {"authorization_code"},
+			"client_id":     {"account-console"},
+			"code":          {code},
+			"redirect_uri":  {redirectURI},
+			"code_verifier": {verifier},
+		})
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	var token struct {
+		AccessToken string `json:"access_token"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&token))
+	require.NotEmpty(t, token.AccessToken, "account-console did not issue a token")
+	return token.AccessToken
+}
+
+func TestUserProfile_UserCannotChangeManagedAttributesViaAccountAPI(t *testing.T) {
+	ctx := context.Background()
+	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
+	defer realmCleanup(t, ctx, realmName, true)
+	require.NoError(t, err)
+
+	userID, username, password, err := TestStepsClient.CreateUser(
+		TestStepsClient.SetContextValues(ctx, "1"), realmName, nil)
+	require.NoError(t, err)
+
+	adminToken := keycloakAdminToken(t)
+	setClientEnabled(t, realmName, adminToken, "account", true)
+	setClientEnabled(t, realmName, adminToken, "account-console", true)
+
+	status, body := setUserAttributeAsAdmin(t, realmName, adminToken, userID, iamUtils.Groups, []string{"assigned-group"})
+	require.Equalf(t, http.StatusNoContent, status, "seed %s: %s", iamUtils.Groups, string(body))
+
+	userToken := accountConsoleToken(t, realmName, username, password)
+	before := getUserAttributes(t, realmName, adminToken, userID)
+
+	forged := map[string][]string{}
+	for _, attribute := range managedUserProfileAttributes {
+		forged[attribute] = []string{"forged-" + attribute}
+	}
+
+	accountStatus, accountBody := keycloakDo(t, http.MethodPost,
+		fmt.Sprintf("%s/realms/%s/account/", keycloakAuthBaseURL, realmName), userToken, map[string]any{
+			"username":   username,
+			"email":      username,
+			"firstName":  "Integration",
+			"lastName":   "Test",
+			"attributes": forged,
+		})
+
+	require.Equalf(t, http.StatusBadRequest, accountStatus,
+		"the account API must reject the write: %s", string(accountBody))
+	require.Containsf(t, string(accountBody), "error-user-attribute-read-only",
+		"the account API must reject the write because the attribute is read-only: %s", string(accountBody))
+
+	after := getUserAttributes(t, realmName, adminToken, userID)
+	require.Equal(t, []string{"assigned-group"}, after[iamUtils.Groups])
+	for _, attribute := range managedUserProfileAttributes {
+		require.NotContainsf(t, after[attribute], "forged-"+attribute,
+			"user stored a forged value in managed attribute %s", attribute)
+		require.Equalf(t, before[attribute], after[attribute],
+			"user changed managed attribute %s through the account API", attribute)
+	}
+}
+
 func keycloakAdminToken(t *testing.T) string {
 	t.Helper()
 	httpClient := NewLocalhostOverrideClient()
@@ -194,181 +367,4 @@ func setUserAttributeAsAdmin(t *testing.T, realm, adminToken, userID, attribute 
 	return keycloakDo(t, http.MethodPut,
 		fmt.Sprintf("%s/admin/realms/%s/users/%s", keycloakAuthBaseURL, realm, userID), adminToken,
 		map[string]any{"attributes": attributes})
-}
-
-func TestUserProfile_ManagedAttributesAreAdminOnly(t *testing.T) {
-	ctx := context.Background()
-	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	defer realmCleanup(t, ctx, realmName, true)
-	require.NoError(t, err)
-
-	adminToken := keycloakAdminToken(t)
-	permissions := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
-
-	for _, attribute := range managedUserProfileAttributes {
-		attributePermissions, found := permissions[attribute]
-		require.Truef(t, found, "managed attribute %s is missing from the realm user profile", attribute)
-		require.Equalf(t, []string{"admin"}, attributePermissions.Edit,
-			"managed attribute %s must not be editable by the user", attribute)
-		require.Equalf(t, []string{"admin"}, attributePermissions.View,
-			"managed attribute %s must not be viewable by the user", attribute)
-	}
-}
-
-func TestUserProfile_RealmReconcileRestoresStalePermissions(t *testing.T) {
-	ctx := context.Background()
-	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	defer realmCleanup(t, ctx, realmName, true)
-	require.NoError(t, err)
-
-	adminToken := keycloakAdminToken(t)
-	stale := userProfilePermissions{View: []string{"admin", "user"}, Edit: []string{"admin", "user"}}
-
-	profile := getUserProfileConfig(t, realmName, adminToken)
-	for _, attribute := range managedUserProfileAttributes {
-		setAttributePermissions(t, profile, attribute, stale)
-	}
-	putUserProfileConfig(t, realmName, adminToken, profile)
-
-	permissions := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
-	require.Equal(t, []string{"admin", "user"}, permissions[iamUtils.Groups].Edit,
-		"precondition: the realm must start with the stale permission")
-
-	reconcilerType, err := openapi.NewReconcilerTypeFromValue(string(openapi.RECONCILERTYPE_REALMS))
-	require.NoError(t, err)
-	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realmName, reconcilerType))
-
-	require.Eventuallyf(t, func() bool {
-		current := userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
-		for _, attribute := range managedUserProfileAttributes {
-			if !slices.Equal(current[attribute].Edit, []string{"admin"}) {
-				return false
-			}
-		}
-		return true
-	}, reconcileWaitTimeout, reconcilePollInterval,
-		"realm reconcile must restore admin-only edit on every managed attribute")
-
-	permissions = userProfilePermissionsByAttribute(t, getUserProfileConfig(t, realmName, adminToken))
-	for _, attribute := range managedUserProfileAttributes {
-		require.Equalf(t, []string{"admin"}, permissions[attribute].Edit,
-			"realm reconcile must restore admin-only edit on %s", attribute)
-		require.Equalf(t, []string{"admin"}, permissions[attribute].View,
-			"realm reconcile must restore admin-only view on %s", attribute)
-	}
-}
-
-func TestUserProfile_AdminCanSetGroups(t *testing.T) {
-	ctx := context.Background()
-	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	defer realmCleanup(t, ctx, realmName, true)
-	require.NoError(t, err)
-
-	userID, _, _, err := TestStepsClient.CreateUser(TestStepsClient.SetContextValues(ctx, "1"), realmName, nil)
-	require.NoError(t, err)
-
-	adminToken := keycloakAdminToken(t)
-	status, body := setUserAttributeAsAdmin(t, realmName, adminToken, userID, iamUtils.Groups, []string{"admin-set-group"})
-	require.Equalf(t, http.StatusNoContent, status, "admin must still be able to set %s: %s", iamUtils.Groups, string(body))
-
-	attributes := getUserAttributes(t, realmName, adminToken, userID)
-	require.Equal(t, []string{"admin-set-group"}, attributes[iamUtils.Groups])
-}
-
-func TestUserProfile_AccountClientsAreDisabled(t *testing.T) {
-	ctx := context.Background()
-	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	defer realmCleanup(t, ctx, realmName, true)
-	require.NoError(t, err)
-
-	adminToken := keycloakAdminToken(t)
-	for _, clientID := range []string{"account", "account-console"} {
-		uuid := keycloakClientUUID(t, realmName, adminToken, clientID)
-		status, body := keycloakDo(t, http.MethodGet,
-			fmt.Sprintf("%s/admin/realms/%s/clients/%s", keycloakAuthBaseURL, realmName, uuid), adminToken, nil)
-		require.Equal(t, http.StatusOK, status, "get client: %s", string(body))
-
-		var client struct {
-			Enabled bool `json:"enabled"`
-		}
-		require.NoError(t, json.Unmarshal(body, &client))
-		require.Falsef(t, client.Enabled, "client %s must be disabled in a tenant realm", clientID)
-	}
-}
-
-func accountConsoleToken(t *testing.T, realm, username, password string) string {
-	t.Helper()
-	verifier := generatePKCECodeVerifier()
-	redirectURI := fmt.Sprintf("http://%s:8090/auth/realms/%s/account/", KeycloakDomain, realm)
-	authorizeURL := buildKeycloakAuthorizeURL(realm, "account-console", redirectURI,
-		generatePKCECodeChallengeS256(verifier))
-	code := simulateKeycloakBrowserLogin(t, authorizeURL, username, password)
-
-	resp, err := NewLocalhostOverrideClient().PostForm(
-		fmt.Sprintf("http://%s:8090/auth/realms/%s/protocol/openid-connect/token", KeycloakDomain, realm),
-		url.Values{
-			"grant_type":    {"authorization_code"},
-			"client_id":     {"account-console"},
-			"code":          {code},
-			"redirect_uri":  {redirectURI},
-			"code_verifier": {verifier},
-		})
-	require.NoError(t, err)
-	defer resp.Body.Close()
-
-	var token struct {
-		AccessToken string `json:"access_token"`
-	}
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&token))
-	require.NotEmpty(t, token.AccessToken, "account-console did not issue a token")
-	return token.AccessToken
-}
-
-func TestUserProfile_UserCannotChangeManagedAttributesViaAccountAPI(t *testing.T) {
-	ctx := context.Background()
-	realmName, _, err := TestStepsClient.CreateRealm(ctx, nil, nil)
-	defer realmCleanup(t, ctx, realmName, true)
-	require.NoError(t, err)
-
-	userID, username, password, err := TestStepsClient.CreateUser(
-		TestStepsClient.SetContextValues(ctx, "1"), realmName, nil)
-	require.NoError(t, err)
-
-	adminToken := keycloakAdminToken(t)
-	setClientEnabled(t, realmName, adminToken, "account", true)
-	setClientEnabled(t, realmName, adminToken, "account-console", true)
-
-	status, body := setUserAttributeAsAdmin(t, realmName, adminToken, userID, iamUtils.Groups, []string{"assigned-group"})
-	require.Equalf(t, http.StatusNoContent, status, "seed %s: %s", iamUtils.Groups, string(body))
-
-	userToken := accountConsoleToken(t, realmName, username, password)
-	before := getUserAttributes(t, realmName, adminToken, userID)
-
-	forged := map[string][]string{}
-	for _, attribute := range managedUserProfileAttributes {
-		forged[attribute] = []string{"forged-" + attribute}
-	}
-
-	accountStatus, accountBody := keycloakDo(t, http.MethodPost,
-		fmt.Sprintf("%s/realms/%s/account/", keycloakAuthBaseURL, realmName), userToken, map[string]any{
-			"username":   username,
-			"email":      username,
-			"firstName":  "Integration",
-			"lastName":   "Test",
-			"attributes": forged,
-		})
-
-	require.Equalf(t, http.StatusBadRequest, accountStatus,
-		"the account API must reject the write: %s", string(accountBody))
-	require.Containsf(t, string(accountBody), "error-user-attribute-read-only",
-		"the account API must reject the write because the attribute is read-only: %s", string(accountBody))
-
-	after := getUserAttributes(t, realmName, adminToken, userID)
-	require.Equal(t, []string{"assigned-group"}, after[iamUtils.Groups])
-	for _, attribute := range managedUserProfileAttributes {
-		require.NotContainsf(t, after[attribute], "forged-"+attribute,
-			"user stored a forged value in managed attribute %s", attribute)
-		require.Equalf(t, before[attribute], after[attribute],
-			"user changed managed attribute %s through the account API", attribute)
-	}
 }

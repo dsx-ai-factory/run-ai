@@ -7,6 +7,7 @@ package client_reconciler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -72,9 +73,9 @@ func (cr *ClientsReconciler) Reconcile(ctx context.Context, realm string, force 
 		return err
 	}
 
-	// Disabling obsolete clients is a hardening step: a failure must not block the rest of the realm reconcile.
-	if err := cr.disableObsoleteClients(ctx, realm); err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Failed to disable obsolete clients for realm %s: %v", realm, err)
+	// Disabling clients is a hardening step: a failure must not block the rest of the realm reconcile.
+	if err := cr.disableClients(ctx, realm); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Warnf("Failed to disable clients for realm %s: %v", realm, err)
 	}
 
 	return nil
@@ -106,19 +107,21 @@ func (cr *ClientsReconciler) reconcileDefaultClients(ctx context.Context, realm 
 	return nil
 }
 
-// disableObsoleteClients disables Keycloak default clients that Run:ai does not use in tenant realms.
-// admin-cli is created by Keycloak in every realm and is not used in tenant realms, so it is disabled
-// (with its direct access grants) on every reconcile. Keycloak rejects deleting it with a
-// 400, so it is disabled instead. It is never touched in the master realm, where the identity-manager
-// admin login still uses it.
-func (cr *ClientsReconciler) disableObsoleteClients(ctx context.Context, realm string) error {
+// disableClients disables Keycloak default clients that Run:ai does not use in tenant realms:
+// admin-cli, and the account clients that serve the account console and its REST API, through
+// which a user could otherwise edit their own profile attributes. Keycloak rejects deleting them
+// with a 400, so they are disabled instead, on every reconcile. They are never touched in the
+// master realm, where the identity-manager admin login still uses admin-cli. Every client is
+// attempted even if an earlier one fails.
+func (cr *ClientsReconciler) disableClients(ctx context.Context, realm string) error {
 	if realm == utils.MASTER_REALM {
 		return nil
 	}
+	var failures []error
 	for _, clientID := range slices.Concat(obsoleteClientIDs, blockedClientIDs) {
 		if err := cr.clientReconcilerHelper.DisableClientIfExists(ctx, realm, clientID); err != nil {
-			return fmt.Errorf("failed to disable client %s in realm %s: %w", clientID, realm, err)
+			failures = append(failures, fmt.Errorf("failed to disable client %s in realm %s: %w", clientID, realm, err))
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }

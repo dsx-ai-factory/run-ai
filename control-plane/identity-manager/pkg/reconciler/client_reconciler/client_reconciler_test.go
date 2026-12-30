@@ -176,9 +176,13 @@ func TestReconcileAdminCliDisableFailureDoesNotFailReconcile(t *testing.T) {
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DeleteClientIfExists", context.Background(), realmName, utils.RUNAI_CLI_CLIENT_ID).Return(nil)
 	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ADMIN_CLI_CLIENT_ID).Return(errors.New("disable failed"))
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID).Return(nil)
+	reconcilerHelperMock.On("DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID).Return(nil)
 
 	err := testSubject.Reconcile(context.Background(), realmName, true)
 	assert.Nil(t, err)
+	reconcilerHelperMock.AssertCalled(t, "DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CLIENT_ID)
+	reconcilerHelperMock.AssertCalled(t, "DisableClientIfExists", context.Background(), realmName, utils.KEYCLOAK_ACCOUNT_CONSOLE_ID)
 }
 
 func TestReconcileNeverDisablesAdminCliInMasterRealm(t *testing.T) {
