@@ -9,7 +9,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { logger } from '../logger/logger';
 import { config, settings } from '../config/config';
-import { teams } from '../config/tags';
+import { cleanTestTitle, parseTeamTags } from '../config/tags';
 import { TestInfo } from 'playwright/test';
 import { fetchTestResults } from '../../../../aggregateResultsPerTeam';
 
@@ -20,11 +20,6 @@ const __dirname = dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..', '..', '..', '..');
 const skipReportPath = path.join(projectRoot, 'skips_report.txt');
 const skipReportHtml = path.join(projectRoot, 'skips_report.html');
-const teamLabels = Object.values(teams);
-
-function capitalize(str: string): string {
-    return str.charAt(0).toUpperCase() + str.slice(1);
-}
 
 function reportField(value: string): string {
     return value.replace(/[\t\r\n]+/g, ' ').trim();
@@ -51,37 +46,15 @@ function logSkip(testName: string, reason: string, teamName: string, labels: str
 
 function addUnrecordedSkip(testName: string, teamName: string, labels: string[], reason: string): void {
     if (teamName && testName) {
-        logSkip(testName, reason || 'No reason recorded', capitalize(teamName), labels);
+        logSkip(testName, reason || 'No reason recorded', teamName, labels);
     } else {
         logger.error('Team name or test name is missing when adding an unrecorded skip.');
     }
 }
 
-//remove tags
-function cleanTestTitle(title: string): string {
-    return title.replace(/@\w+/g, '').trim();
-}
-
 function isTestNameInSkipReport(testName: string): boolean {
     const reportContent = fs.readFileSync(skipReportPath, 'utf8');
     return reportContent.includes(testName);
-}
-
-function extractTagsFromPlaywright(testInfo: TestInfo): string[] {
-    const labels: string[] = [];
-    const tagRegex = /@([\w-]+)/g;
-
-    testInfo.titlePath.forEach((title: string) => {
-        let match;
-        while ((match = tagRegex.exec(title)) !== null) {
-            const foundLabel = match[1];
-            if (!labels.includes(foundLabel) && !Object.keys(teams).includes(foundLabel)) {
-                labels.push(foundLabel);
-            }
-        }
-    });
-
-    return labels;
 }
 
 export function goOverSkippedTestsFromAllureResults(): void {
@@ -104,30 +77,13 @@ export function goOverSkippedTestsFromAllureResults(): void {
     }
 }
 
-
-function findTeamNameFromPlaywrightTestInfo(testInfo: TestInfo): string {
-    const teamTags = Object.values(teams);
-    const reversedTitlePath = [...testInfo.titlePath].reverse();
-
-    const matchingTag = reversedTitlePath.find((element) => teamTags.some((tag) => element.includes(tag)));
-
-    if (matchingTag) {
-        const teamName = Object.keys(teams).find((key) => {
-            const tags = matchingTag.match(/@\w+/g);
-            return tags?.includes(teams[key]);
-        });
-        return teamName ? capitalize(teamName) : 'Not specified';
-    }
-    return 'Not specified';
-}
-
 export function skipPlaywrightTest(testContext: any, testInfo: TestInfo, reason: string): void {
     if (!reason.trim()) {
         throw new Error('A skipped test must include a reason.');
     }
     const cleanedTitle = cleanTestTitle(testInfo.title);
-    const teamName = findTeamNameFromPlaywrightTestInfo(testInfo);
-    const labels = extractTagsFromPlaywright(testInfo);
+    const { team, tags: labels } = parseTeamTags([...testInfo.titlePath].reverse().join(' '), testInfo.tags);
+    const teamName = team ?? 'not specified';
     if (process.env.CREATE_SKIPS_REPORT) {
         logSkip(cleanedTitle, reason, teamName, labels);
     }
@@ -323,10 +279,10 @@ export function generateSkipsHTMLReport(): void {
         </html>`;
 
         const teamLabels: { [key: string]: string } = {
-            Viper: 'label-purple',
-            Phoenix: 'label-cyan',
-            Scheduler: 'label-burgundy',
-            'Not specified': 'label-gray'
+            'runai-platform': 'label-purple',
+            infra: 'label-cyan',
+            scheduler: 'label-burgundy',
+            'not specified': 'label-gray'
         };
 
         const rows = fs
