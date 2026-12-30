@@ -949,7 +949,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                 await expect(weights[0]).toHaveText('25%');
                 await expect(weights[1]).toHaveText('75%');
                 const advanced = await nodePools.openAdvancedSchedulingSettings();
-                await advanced.getByRole('radio', { name: 'Custom', exact: true }).click();
+                await advanced.getByRole('radio', { name: /^Custom\b/ }).click();
                 await expect(weights[0]).toHaveText('25%');
                 await expect(weights[1]).toHaveText('75%');
                 await expect(weights[0]).toBeEnabled();
@@ -973,7 +973,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
 
                 await nodePools.openSchedulingStep(pool.name);
                 await (await nodePools.openAdvancedSchedulingSettings())
-                    .getByRole('radio', { name: 'Automatic', exact: true })
+                    .getByRole('radio', { name: /^Automatic\b/ })
                     .click();
                 await nodePools.saveSchedulingAndClose();
                 await expect
@@ -1808,7 +1808,7 @@ supportedFrom(SupportedVersions.V3_1)(() => {
                             const advanced = await nodePools.openAdvancedSchedulingSettings();
                             await expect(advanced.getByTestId('cpu-quota-toggle')).toBeDisabled();
                             await expect(advanced.getByTestId('max-allocation-toggle')).toBeDisabled();
-                            const custom = advanced.getByRole('radio', { name: 'Custom', exact: true });
+                            const custom = advanced.getByRole('radio', { name: /^Custom\b/ });
                             if (await custom.isEnabled()) {
                                 await custom.click();
                                 await expect(

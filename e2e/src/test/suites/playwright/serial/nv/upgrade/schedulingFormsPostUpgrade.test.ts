@@ -196,8 +196,7 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                         });
                         await expect(
                             advanced.getByRole('radio', {
-                                name: pool.effectiveSettings.adjustableWeights ? 'Custom' : 'Automatic',
-                                exact: true
+                                name: pool.effectiveSettings.adjustableWeights ? /^Custom\b/ : /^Automatic\b/
                             })
                         ).toBeChecked();
                         await page.getByTestId('scheduling-close').click();
