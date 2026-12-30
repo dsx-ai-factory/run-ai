@@ -278,7 +278,7 @@ The following callers can reach the endpoint:
 
 ## Adding Networking to an Existing Workload
 
-To expose a workload that is already running, for example one that you submitted from the UI or the CLI, send an update request with `PUT /api/v2/workloads/<WORKLOAD-ID>`. Use the workload ID that the submit request returns in `metadata.id`, or get it from the workload details in the UI. The request body contains the same `manifest` that you submitted, together with the `metadata.configuration.networking` configuration from [Step 3](workload-endpoint-authorization.md#step-3-submitting-a-workload-with-a-protected-endpoint). To protect a Service that the workload already creates, use the `ref` form from [Step 5](workload-endpoint-authorization.md#step-5-protecting-a-service-your-workload-creates).
+To expose a workload that is already running, for example one that you submitted from the UI or the CLI, send an update request with the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API (`PUT /api/v2/workloads/<WORKLOAD-ID>`). Use the workload ID that the submit request returns in `metadata.id`, or get it from the workload details in the UI. The request body contains the same `manifest` that you submitted, together with the `metadata.configuration.networking` configuration from [Step 3](workload-endpoint-authorization.md#step-3-submitting-a-workload-with-a-protected-endpoint). To protect a Service that the workload already creates, use the `ref` form from [Step 5](workload-endpoint-authorization.md#step-5-protecting-a-service-your-workload-creates).
 
 ## Cleaning Up
 
