@@ -6,6 +6,8 @@
 package workflow
 
 import (
+	"fmt"
+
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/cmd/runaicli/project"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/cmdtxn"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/consts"
@@ -42,7 +44,8 @@ func newSubmitCommand() *cobra.Command {
 				return cmdtxn.CmdErrorPrintAndSet(cmd, "Failed to submit workflow", err)
 			}
 
-			cmd.Printf("Submitted workflow %q in project %q.\nID: %s\n", submittedWorkflow.Name, projectName, submittedWorkflow.WorkloadID)
+			tracking := fmt.Sprintf(followingWorkflow, submittedWorkflow.Name, projectName)
+			cmd.Println(fmt.Sprintf(consts.SuccessSubmit, "workflow", submittedWorkflow.Name, tracking))
 			return nil
 		},
 	}

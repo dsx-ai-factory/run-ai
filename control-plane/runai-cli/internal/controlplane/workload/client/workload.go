@@ -33,7 +33,8 @@ type typedWorkloadResponse interface {
 		openapi.Inference |
 		openapi.Workspace |
 		openapi.DistributedWorkload |
-		openapi.DistributedInference
+		openapi.DistributedInference |
+		openapi.Workflow
 }
 
 type BackendWorkloadServiceClient struct {
