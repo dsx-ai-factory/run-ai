@@ -23,7 +23,7 @@ The following apply to each tenant cluster.
 | ------------------------------------- | -------------------- |
 | NVIDIA GPU Operator<sup>1</sup>       | 25.10 - 26.7.1        |
 | NVIDIA DRA driver<sup>2</sup>         | 25.8 - 25.12          |
-| NVIDIA Network Operator               | 25.10 - 26.7         |
+| NVIDIA Network Operator               | 26.7 - 26.10         |
 | Prometheus / Kube‑Prometheus Stack    | 3.13.1 / 88.6.5 and above |
 
 <sup>1</sup> GPU Operator 26.7.1 is required to use GPU fractions, alongside CUDA driver r615 or later. GPU Operator 26.7.1 does not default to CUDA driver r615, so the driver version must be set explicitly. See [GPU Memory Fractions](../../platform-management/runai-scheduler/resource-optimization/memory-fractions.md#prerequisites).
