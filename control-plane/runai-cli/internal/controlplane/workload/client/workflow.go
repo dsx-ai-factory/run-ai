@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/httputils"
 	apipage "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/page"
@@ -51,6 +52,18 @@ func (bsc *BackendWorkloadServiceClient) CreateWorkflow(ctx context.Context, nam
 func (bsc *BackendWorkloadServiceClient) GetWorkflow(ctx context.Context, workloadID string) (*openapi.Workflow, error) {
 	request := bsc.apiClient.WorkflowsAPI.GetWorkflow(ctx, workloadID)
 	return handleTypedWorkloadResponse(request.Execute())
+}
+
+func (bsc *BackendWorkloadServiceClient) DeleteWorkflow(ctx context.Context, workloadID string) error {
+	clientConfig := *bsc.apiClient.GetConfig()
+	httpClient := *clientConfig.HTTPClient
+	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	clientConfig.HTTPClient = &httpClient
+	request := openapi.NewAPIClient(&clientConfig).WorkflowsAPI.DeleteWorkflow(ctx, workloadID)
+	_, err := httputils.HandleResponse(request.Execute())
+	return err
 }
 
 func (bsc *BackendWorkloadServiceClient) GetWorkflowProgress(ctx context.Context, workloadID string) ([]openapi.WorkflowProgressEntry, error) {
