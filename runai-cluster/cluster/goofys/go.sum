@@ -92,8 +92,8 @@ github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27 h1:HvY7lu
 github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.27/go.mod h1:QM166Z/kawWmKiKzAwe6pU90qCI7PPSaZO5KbaB1S/Q=
 github.com/envoyproxy/go-control-plane v0.14.0 h1:hbG2kr4RuFj222B6+7T83thSPqLjwBIfQawTkC++2HA=
 github.com/envoyproxy/go-control-plane v0.14.0/go.mod h1:NcS5X47pLl/hfqxU70yPwL9ZMkUlwlKxtAohpi2wBEU=
-github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261228140055-1ac2994f9052 h1:aE6zsdFGooMzk2zQwJ5tkLN0ax1KuiKhupsth2E69Js=
-github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261228140055-1ac2994f9052/go.mod h1:8aJjXHCyom83gER8bUW7Sm7hcjkyVWyyvy7NGq8yhK8=
+github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261230164829-3fed7c3664e1 h1:ZdH5kZp6PWtd7BvaJDA5MaydYEb7uoadpWISjKR/giE=
+github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261230164829-3fed7c3664e1/go.mod h1:8aJjXHCyom83gER8bUW7Sm7hcjkyVWyyvy7NGq8yhK8=
 github.com/envoyproxy/go-control-plane/ratelimit v0.1.0 h1:/G9QYbddjL25KvtKTv3an9lx6VBE2cnb8wp1vEGNYGI=
 github.com/envoyproxy/go-control-plane/ratelimit v0.1.0/go.mod h1:Wk+tMFAFbCXaJPzVVHnPgRKdUdwW/KdbRt94AzgRee4=
 github.com/envoyproxy/protoc-gen-validate v1.3.4 h1:pLBI0bZPgzMexIMvBvC72LGf2pN+6Ws4P0GHw49NnxA=
