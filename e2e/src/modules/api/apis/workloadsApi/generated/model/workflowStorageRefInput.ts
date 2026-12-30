@@ -13,17 +13,21 @@
 import { RequestFile } from './models';
 
 /**
-* The outputs of another task that the task reads.
+* The outputs of another task, or a directory in the storage\'s bucket, that the task reads.
 */
 export class WorkflowStorageRefInput {
     /**
-    * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. (mandatory)
+    * The group of the task whose output the task reads. It must be a group that the task\'s group depends on, directly or through other groups. Either `group` or `directory` must be set.
     */
     'group'?: string | null;
     /**
     * The task whose output the task reads, which must have an output in the same storage. It can be omitted when the group has a single task.
     */
     'task'?: string | null;
+    /**
+    * A directory in the storage\'s bucket that the task reads, instead of the output of another task of the workflow. It is a path from the root of the bucket, such as a dataset\'s directory, or the output of a task of an earlier workflow, which is in <namespace>/<workflow>/<group>/<task>/<replica>. Currently, only a single replica is supported, and its number is 0. Only a directory can be read, not a single file, and the task fails before it starts if the directory doesn\'t exist. Either `group` or `directory` must be set.
+    */
+    'directory'?: string | null;
     /**
     * The path of the folder in the task\'s container. (mandatory)
     */
@@ -40,6 +44,11 @@ export class WorkflowStorageRefInput {
         {
             "name": "task",
             "baseName": "task",
+            "type": "string"
+        },
+        {
+            "name": "directory",
+            "baseName": "directory",
             "type": "string"
         },
         {

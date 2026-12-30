@@ -17,5 +17,6 @@ export enum WorkloadActionType {
     Update = <any> 'update',
     Delete = <any> 'delete',
     Suspend = <any> 'suspend',
-    Resume = <any> 'resume'
+    Resume = <any> 'resume',
+    Cancel = <any> 'cancel'
 }

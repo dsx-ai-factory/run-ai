@@ -25,7 +25,7 @@ export class WorkflowS3StorageRef {
     'name'?: string | null;
     'type'?: WorkflowStorageType | null;
     /**
-    * The outputs of other tasks that the task reads.
+    * The outputs of other tasks, and the directories in the storage\'s bucket, that the task reads.
     */
     'inputs'?: Array<WorkflowStorageRefInput> | null;
     'output'?: WorkflowS3StorageRefOutput | null;

@@ -16,14 +16,17 @@ import localVarRequest from 'request';
 import http from 'http';
 
 /* tslint:disable:no-unused-locals */
+import { BatchResponse } from '../model/batchResponse';
 import { HttpResponse } from '../model/httpResponse';
 import { SubmissionErrorV2 } from '../model/submissionErrorV2';
 import { Workflow } from '../model/workflow';
+import { WorkflowBatch } from '../model/workflowBatch';
 import { WorkflowCreationRequest } from '../model/workflowCreationRequest';
 import { WorkflowProgressResponse } from '../model/workflowProgressResponse';
 import { WorkflowProgressSyncRequest } from '../model/workflowProgressSyncRequest';
 import { WorkflowProgressSyncResponse } from '../model/workflowProgressSyncResponse';
 import { WorkflowProgressUpdateRequest } from '../model/workflowProgressUpdateRequest';
+import { WorkflowRunStateRequest } from '../model/workflowRunStateRequest';
 
 import { ObjectSerializer, Authentication, VoidAuth, Interceptor } from '../model/models';
 import { HttpBasicAuth, HttpBearerAuth, ApiKeyAuth, OAuth } from '../model/models';
@@ -101,6 +104,83 @@ export class WorkflowsApi {
         this.interceptors.push(interceptor);
     }
 
+    /**
+     * Cancel workflows submitted through the workflows API, including while Creating. Each workflow is checked independently; failures do not prevent eligible workflows from being canceled. A single-item failure returns its HTTP error, following workload batch conventions.
+     * @summary Workflow batch operations.
+     * @param workflowBatch 
+     */
+    public async batchWorkflows (workflowBatch: WorkflowBatch, options: {headers: {[name: string]: string}} = {headers: {}}) : Promise<{ response: http.IncomingMessage; body: BatchResponse;  }> {
+        const localVarPath = this.basePath + '/api/v1/workflows/batch';
+        let localVarQueryParameters: any = {};
+        let localVarHeaderParams: any = (<any>Object).assign({}, this._defaultHeaders);
+        const produces = ['application/json'];
+        // give precedence to 'application/json'
+        if (produces.indexOf('application/json') >= 0) {
+            localVarHeaderParams.Accept = 'application/json';
+        } else {
+            localVarHeaderParams.Accept = produces.join(',');
+        }
+        let localVarFormParams: any = {};
+
+        // verify required parameter 'workflowBatch' is not null or undefined
+        if (workflowBatch === null || workflowBatch === undefined) {
+            throw new Error('Required parameter workflowBatch was null or undefined when calling batchWorkflows.');
+        }
+
+        (<any>Object).assign(localVarHeaderParams, options.headers);
+
+        let localVarUseFormData = false;
+
+        let localVarRequestOptions: localVarRequest.Options = {
+            method: 'POST',
+            qs: localVarQueryParameters,
+            headers: localVarHeaderParams,
+            uri: localVarPath,
+            useQuerystring: this._useQuerystring,
+            /////Start: Modified by @Run.AI /////
+            qsStringifyOptions: { arrayFormat: 'comma' },
+            /////End: Modified by @Run.AI /////
+            json: true,
+            body: ObjectSerializer.serialize(workflowBatch, "WorkflowBatch")
+        };
+
+        let authenticationPromise = Promise.resolve();
+        if (this.authentications.bearerAuth.accessToken) {
+            authenticationPromise = authenticationPromise.then(() => this.authentications.bearerAuth.applyToRequest(localVarRequestOptions));
+        }
+        authenticationPromise = authenticationPromise.then(() => this.authentications.default.applyToRequest(localVarRequestOptions));
+
+        let interceptorPromise = authenticationPromise;
+        for (const interceptor of this.interceptors) {
+            interceptorPromise = interceptorPromise.then(() => interceptor(localVarRequestOptions));
+        }
+
+        return interceptorPromise.then(() => {
+            if (Object.keys(localVarFormParams).length) {
+                if (localVarUseFormData) {
+                    (<any>localVarRequestOptions).formData = localVarFormParams;
+                } else {
+                    localVarRequestOptions.form = localVarFormParams;
+                }
+            }
+            return new Promise<{ response: http.IncomingMessage; body: BatchResponse;  }>((resolve, reject) => {
+                localVarRequest(localVarRequestOptions, (error, response, body) => {
+                    if (error) {
+                        reject(error);
+                    } else {
+                        if (response.statusCode && response.statusCode >= 200 && response.statusCode <= 299) {
+                            body = ObjectSerializer.deserialize(body, "BatchResponse");
+                            resolve({ response: response, body: body });
+                        } else {
+                            /////Start: Modified by @Run.AI /////
+                            reject(new HttpError(response, body, response.statusCode, localVarRequestOptions));
+                            /////End: Modified by @Run.AI /////
+                        }
+                    }
+                });
+            });
+        });
+    }
     /**
      * Create a workflow of groups of tasks. A group starts once the groups that it depends on have completed, and the tasks of a group are scheduled together. 
      * @summary Create a workflow.
@@ -403,6 +483,90 @@ export class WorkflowsApi {
                     } else {
                         if (response.statusCode && response.statusCode >= 200 && response.statusCode <= 299) {
                             body = ObjectSerializer.deserialize(body, "WorkflowProgressResponse");
+                            resolve({ response: response, body: body });
+                        } else {
+                            /////Start: Modified by @Run.AI /////
+                            reject(new HttpError(response, body, response.statusCode, localVarRequestOptions));
+                            /////End: Modified by @Run.AI /////
+                        }
+                    }
+                });
+            });
+        });
+    }
+    /**
+     * Cancel a workflow submitted through the workflows API, including while it is Creating. Canceling terminates its tasks and preserves workflow history. Resume is not supported.
+     * @summary Set the run state of a workflow.
+     * @param workloadId The  Universally Unique Identifier (UUID) of the workload.
+     * @param workflowRunStateRequest 
+     */
+    public async setWorkflowRunState (workloadId: string, workflowRunStateRequest: WorkflowRunStateRequest, options: {headers: {[name: string]: string}} = {headers: {}}) : Promise<{ response: http.IncomingMessage; body: HttpResponse;  }> {
+        const localVarPath = this.basePath + '/api/v1/workflows/{workloadId}/runState'
+            .replace('{' + 'workloadId' + '}', encodeURIComponent(String(workloadId)));
+        let localVarQueryParameters: any = {};
+        let localVarHeaderParams: any = (<any>Object).assign({}, this._defaultHeaders);
+        const produces = ['application/json'];
+        // give precedence to 'application/json'
+        if (produces.indexOf('application/json') >= 0) {
+            localVarHeaderParams.Accept = 'application/json';
+        } else {
+            localVarHeaderParams.Accept = produces.join(',');
+        }
+        let localVarFormParams: any = {};
+
+        // verify required parameter 'workloadId' is not null or undefined
+        if (workloadId === null || workloadId === undefined) {
+            throw new Error('Required parameter workloadId was null or undefined when calling setWorkflowRunState.');
+        }
+
+        // verify required parameter 'workflowRunStateRequest' is not null or undefined
+        if (workflowRunStateRequest === null || workflowRunStateRequest === undefined) {
+            throw new Error('Required parameter workflowRunStateRequest was null or undefined when calling setWorkflowRunState.');
+        }
+
+        (<any>Object).assign(localVarHeaderParams, options.headers);
+
+        let localVarUseFormData = false;
+
+        let localVarRequestOptions: localVarRequest.Options = {
+            method: 'PATCH',
+            qs: localVarQueryParameters,
+            headers: localVarHeaderParams,
+            uri: localVarPath,
+            useQuerystring: this._useQuerystring,
+            /////Start: Modified by @Run.AI /////
+            qsStringifyOptions: { arrayFormat: 'comma' },
+            /////End: Modified by @Run.AI /////
+            json: true,
+            body: ObjectSerializer.serialize(workflowRunStateRequest, "WorkflowRunStateRequest")
+        };
+
+        let authenticationPromise = Promise.resolve();
+        if (this.authentications.bearerAuth.accessToken) {
+            authenticationPromise = authenticationPromise.then(() => this.authentications.bearerAuth.applyToRequest(localVarRequestOptions));
+        }
+        authenticationPromise = authenticationPromise.then(() => this.authentications.default.applyToRequest(localVarRequestOptions));
+
+        let interceptorPromise = authenticationPromise;
+        for (const interceptor of this.interceptors) {
+            interceptorPromise = interceptorPromise.then(() => interceptor(localVarRequestOptions));
+        }
+
+        return interceptorPromise.then(() => {
+            if (Object.keys(localVarFormParams).length) {
+                if (localVarUseFormData) {
+                    (<any>localVarRequestOptions).formData = localVarFormParams;
+                } else {
+                    localVarRequestOptions.form = localVarFormParams;
+                }
+            }
+            return new Promise<{ response: http.IncomingMessage; body: HttpResponse;  }>((resolve, reject) => {
+                localVarRequest(localVarRequestOptions, (error, response, body) => {
+                    if (error) {
+                        reject(error);
+                    } else {
+                        if (response.statusCode && response.statusCode >= 200 && response.statusCode <= 299) {
+                            body = ObjectSerializer.deserialize(body, "HttpResponse");
                             resolve({ response: response, body: body });
                         } else {
                             /////Start: Modified by @Run.AI /////

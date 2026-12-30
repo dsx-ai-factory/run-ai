@@ -597,6 +597,8 @@ export * from './updateSpecSpec';
 export * from './updateSpecSpecAllOf';
 export * from './updateWorkloadsSettingByKeyRequest';
 export * from './workflow';
+export * from './workflowBatch';
+export * from './workflowBatchAction';
 export * from './workflowComputeProfile';
 export * from './workflowCreationRequest';
 export * from './workflowFields';
@@ -611,6 +613,8 @@ export * from './workflowProgressResponse';
 export * from './workflowProgressSyncRequest';
 export * from './workflowProgressSyncResponse';
 export * from './workflowProgressUpdateRequest';
+export * from './workflowRunState';
+export * from './workflowRunStateRequest';
 export * from './workflowS3Common';
 export * from './workflowS3Instance';
 export * from './workflowS3StorageRef';
@@ -1327,6 +1331,8 @@ import { UpdateSpecSpec } from './updateSpecSpec';
 import { UpdateSpecSpecAllOf } from './updateSpecSpecAllOf';
 import { UpdateWorkloadsSettingByKeyRequest } from './updateWorkloadsSettingByKeyRequest';
 import { Workflow } from './workflow';
+import { WorkflowBatch } from './workflowBatch';
+import { WorkflowBatchAction } from './workflowBatchAction';
 import { WorkflowComputeProfile } from './workflowComputeProfile';
 import { WorkflowCreationRequest } from './workflowCreationRequest';
 import { WorkflowFields } from './workflowFields';
@@ -1341,6 +1347,8 @@ import { WorkflowProgressResponse } from './workflowProgressResponse';
 import { WorkflowProgressSyncRequest } from './workflowProgressSyncRequest';
 import { WorkflowProgressSyncResponse } from './workflowProgressSyncResponse';
 import { WorkflowProgressUpdateRequest } from './workflowProgressUpdateRequest';
+import { WorkflowRunState } from './workflowRunState';
+import { WorkflowRunStateRequest } from './workflowRunStateRequest';
 import { WorkflowS3Common } from './workflowS3Common';
 import { WorkflowS3Instance } from './workflowS3Instance';
 import { WorkflowS3StorageRef } from './workflowS3StorageRef';
@@ -1513,8 +1521,10 @@ let enumsMap: {[index: string]: any} = {
         "TolerationEffect": TolerationEffect,
         "TolerationOperator": TolerationOperator,
         "UidGidSource": UidGidSource,
+        "WorkflowBatchAction": WorkflowBatchAction,
         "WorkflowProgressEntryStatus": WorkflowProgressEntryStatus,
         "WorkflowProgressEntryType": WorkflowProgressEntryType,
+        "WorkflowRunState": WorkflowRunState,
         "WorkflowStorageType": WorkflowStorageType,
         "WorkloadActionType": WorkloadActionType,
         "WorkloadDesiredPhase": WorkloadDesiredPhase,
@@ -2074,6 +2084,7 @@ let typeMap: {[index: string]: any} = {
     "UpdateSpecSpecAllOf": UpdateSpecSpecAllOf,
     "UpdateWorkloadsSettingByKeyRequest": UpdateWorkloadsSettingByKeyRequest,
     "Workflow": Workflow,
+    "WorkflowBatch": WorkflowBatch,
     "WorkflowComputeProfile": WorkflowComputeProfile,
     "WorkflowCreationRequest": WorkflowCreationRequest,
     "WorkflowFields": WorkflowFields,
@@ -2086,6 +2097,7 @@ let typeMap: {[index: string]: any} = {
     "WorkflowProgressSyncRequest": WorkflowProgressSyncRequest,
     "WorkflowProgressSyncResponse": WorkflowProgressSyncResponse,
     "WorkflowProgressUpdateRequest": WorkflowProgressUpdateRequest,
+    "WorkflowRunStateRequest": WorkflowRunStateRequest,
     "WorkflowS3Common": WorkflowS3Common,
     "WorkflowS3Instance": WorkflowS3Instance,
     "WorkflowS3StorageRef": WorkflowS3StorageRef,

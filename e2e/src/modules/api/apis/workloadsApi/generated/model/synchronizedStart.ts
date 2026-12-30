@@ -13,7 +13,7 @@
 import { RequestFile } from './models';
 
 /**
-* Makes all the tasks of the group start their commands at the same moment, once all of them are ready.
+* Makes all the tasks of the group start their commands at the same moment, once all of them are ready. The tasks reach each other on the group\'s groupPort.
 */
 export class SynchronizedStart {
     /**
@@ -21,13 +21,9 @@ export class SynchronizedStart {
     */
     'enabled'?: boolean | null = false;
     /**
-    * The port that the tasks of the group use to reach each other before they start. It must be a port that the group\'s tasks don\'t use. (mandatory when enabled)
+    * How long, in seconds, each task waits for the group\'s other tasks. The default is 600.
     */
-    'port'?: number | null;
-    /**
-    * How long, in seconds, each task waits for the group\'s other tasks. (mandatory when enabled)
-    */
-    'timeoutSeconds'?: number | null;
+    'timeoutSeconds'?: number | null = 600;
 
     static discriminator: string | undefined = undefined;
 
@@ -36,11 +32,6 @@ export class SynchronizedStart {
             "name": "enabled",
             "baseName": "enabled",
             "type": "boolean"
-        },
-        {
-            "name": "port",
-            "baseName": "port",
-            "type": "number"
         },
         {
             "name": "timeoutSeconds",
