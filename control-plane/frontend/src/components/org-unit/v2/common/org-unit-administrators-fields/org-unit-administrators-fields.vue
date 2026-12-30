@@ -318,13 +318,33 @@ defineExpose({ validate, save, reset, hasPendingAdministrators: computed(() => u
 
   .subject-select,
   .role-select {
-    width: 380px;
+    width: 250px;
     max-width: 100%;
   }
 
   .subject-addable-multi-select {
     margin: var(--org-unit-field-gap, var(--space-xl)) 0;
-    width: 90%;
+    width: 100%;
+  }
+
+  :deep(.q-field:not(.q-field--float) .q-field__label) {
+    height: auto;
+    min-height: 21px;
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  :deep(.q-field--float .q-field__label) {
+    top: 0;
+    height: auto;
+    min-height: 17px;
+    transform: none;
+    font-size: 12px;
+    line-height: 16.8px;
+  }
+
+  .subject-addable-multi-select :deep(.q-field__label) {
+    transition-property: top, font-size, line-height, max-width;
   }
 
   .subject-select + .role-select {

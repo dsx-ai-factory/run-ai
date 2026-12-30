@@ -181,13 +181,6 @@
   margin-right: 10px;
   line-height: 21px;
 }
-.scheduling-new-department .administrator-rule .subject-select,
-.scheduling-new-department .administrator-rule .role-select {
-  width: 250px;
-}
-.scheduling-new-department .administrator-rule .subject-addable-multi-select {
-  width: 100%;
-}
 .scheduling-new-department .runai-base-dialog-footer .footer {
   gap: 16px;
 }
@@ -224,22 +217,4 @@
 }
 .scheduling-new-department .add-administrator {
   min-width: 160px;
-}
-
-.scheduling-new-department .administrator-rule .q-field:not(.q-field--float) .q-field__label {
-  height: auto;
-  min-height: 21px;
-  font-size: 14px;
-  line-height: 21px;
-}
-.scheduling-new-department .administrator-rule .q-field--float .q-field__label {
-  top: 0;
-  height: auto;
-  min-height: 17px;
-  transform: none;
-  font-size: 12px;
-  line-height: 16.8px;
-}
-.scheduling-new-department .administrator-rule .subject-addable-multi-select .q-field__label {
-  transition-property: top, font-size, line-height, max-width;
 }
