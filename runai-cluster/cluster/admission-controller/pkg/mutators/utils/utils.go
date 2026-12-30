@@ -9,8 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 
+	"github.com/rs/zerolog/log"
 	"golang.org/x/exp/slices"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -48,7 +48,7 @@ func NodeAffinityTypesFromAnnotation(project *unstructured.Unstructured, interac
 
 	var nodeTypes []string
 	if err := json.Unmarshal([]byte(encoded), &nodeTypes); err != nil {
-		log.Printf("error: failed to parse annotation %s of project %s: %v",
+		log.Error().Msgf("failed to parse annotation %s of project %s: %v",
 			annotationKey, project.GetName(), err)
 		return nil
 	}
@@ -96,7 +96,7 @@ func GetProjectResource(client kubeClient.Client, projectName string) (*unstruct
 		} else {
 			err = fmt.Errorf("error: could not get project %s, err: %w", projectName, err)
 		}
-		log.Printf("%s", err.Error())
+		log.Error().Msg(err.Error())
 		return nil, err
 	}
 	return project, nil
@@ -143,7 +143,7 @@ func getPriorityClassValue(reader client.Reader, priorityClassName string) int32
 
 	// Fail closed to train (preemptible): an unresolved/typo priority class must not be classified
 	// as interactive by borrowing the cluster default priority.
-	log.Printf("Failed to get priorityClass <%s> (%v); defaulting to train priority",
+	log.Error().Msgf("Failed to get priorityClass <%s> (%v); defaulting to train priority",
 		priorityClassName, err)
 	return priority.TrainPriorityValue
 }

@@ -6,8 +6,7 @@
 package pod_controller_mutators
 
 import (
-	"log"
-
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 
 	kube_client2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/kube-client"
@@ -31,7 +30,7 @@ func NewPodControllerMutator(client kube_client2.Client, params *types.MutatingP
 func (pcm *PodControllerMutator) ControllerMutateAll(podController *types.PodControllerCommon,
 	ar *v1beta1.AdmissionRequest) error {
 	if !pcm.shouldMutateController(podController) {
-		log.Printf("Job isn't a runai job, scheduler: %v - do nothing",
+		log.Info().Msgf("Job isn't a runai job, scheduler: %v - do nothing",
 			podController.Spec.Template.Spec.SchedulerName)
 		return nil
 	}

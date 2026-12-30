@@ -8,9 +8,9 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"strconv"
 
+	"github.com/rs/zerolog/log"
 	"gomodules.xyz/jsonpatch/v2"
 
 	kube_client2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/kube-client"
@@ -83,14 +83,14 @@ func getPatchesFromDiff(orig *types.PodControllerCommon,
 		return nil, err
 	}
 
-	log.Printf("Applying the following patches:")
+	log.Info().Msg("Applying the following patches:")
 	for idx, patch := range patches {
-		log.Printf("%s -> %s", strconv.Itoa(idx), patch)
+		log.Info().Msgf("%s -> %s", strconv.Itoa(idx), patch)
 	}
 
 	marshaledPatch, err := json.Marshal(patches)
 	if err != nil {
-		log.Printf("could not mashal into JSON, the JSON patch: %s", err)
+		log.Error().Msgf("could not mashal into JSON, the JSON patch: %s", err)
 		return nil, err
 	}
 	return marshaledPatch, nil
