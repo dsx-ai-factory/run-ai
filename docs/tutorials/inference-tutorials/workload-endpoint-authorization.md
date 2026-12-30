@@ -1,6 +1,6 @@
 # Exposing a Workload Endpoint with Authorization
 
-This tutorial shows how to expose a workload endpoint outside the cluster and control who can call it. You configure networking as part of the workload submission through the [Workloads v2](api:main-api:POST/api/v2/workloads) API. NVIDIA Run:ai creates the Service, publishes it through the route object you supply, and, when you add authorization, places an authentication proxy in front of it.
+This tutorial shows how to expose a workload endpoint outside the cluster and control who can call it. You configure networking through the [Workloads v2](api:main-api:POST/api/v2/workloads) API, either when you submit the workload or later by updating it. NVIDIA Run:ai creates the Service, publishes it through the route object you supply, and, when you add authorization, places an authentication proxy in front of it.
 
 In this tutorial, you will learn how to:
 
@@ -81,7 +81,7 @@ Check these rules before you submit:
 * Only the list that `authorizationType` selects can have values. `authenticatedUsers` requires both lists to be empty.
 * Each group name in `authorizedGroups` is 2 to 64 characters. It starts and ends with a letter or digit, and it can contain letters, digits, `-`, `_`, and `.`.
 * For `httpRoute`, `parentRefs` must name a Gateway that exists in your cluster.
-* Networking is set when you submit the workload. A workload update keeps the existing networking configuration.
+* To add networking to a workload that is already running, or to change it, send an update request, as described in [Adding Networking to an Existing Workload](workload-endpoint-authorization.md#adding-networking-to-an-existing-workload). An update request that does not include `networking` keeps the existing networking configuration.
 
 The API rejects a request with more than one Service per endpoint. The cluster validates the authorization rules when it creates the workload. If the cluster rejects them, the submit request still succeeds. The workload then reports `syncInfo.status` as `Failed`, with the validation error in `syncInfo.message`.
 
@@ -275,6 +275,10 @@ The following callers can reach the endpoint:
   ```bash
   curl -i https://my-app.<YOUR-DOMAIN>/
   ```
+
+## Adding Networking to an Existing Workload
+
+To expose a workload that is already running, for example one that you submitted from the UI or the CLI, send an update request with `PUT /api/v2/workloads/<WORKLOAD-ID>`. Use the workload ID that the submit request returns in `metadata.id`, or get it from the workload details in the UI. The request body contains the same `manifest` that you submitted, together with the `metadata.configuration.networking` configuration from [Step 3](workload-endpoint-authorization.md#step-3-submitting-a-workload-with-a-protected-endpoint). To protect a Service that the workload already creates, use the `ref` form from [Step 5](workload-endpoint-authorization.md#step-5-protecting-a-service-your-workload-creates).
 
 ## Cleaning Up
 
