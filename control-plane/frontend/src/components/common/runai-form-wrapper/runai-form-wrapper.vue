@@ -37,6 +37,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
+import type { QForm } from "quasar";
 
 // cmps
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
@@ -95,7 +96,7 @@ export default defineComponent({
       modalValue: false as boolean,
       eventEmitterlistenerId: "" as string,
       action: null as LEAVE_REASON | null,
-      formEl: null as HTMLFormElement | null,
+      formEl: null as QForm | null,
     };
   },
   created() {
@@ -105,7 +106,7 @@ export default defineComponent({
     );
   },
   mounted() {
-    this.formEl = this.$refs.formEl as HTMLFormElement;
+    this.formEl = this.$refs.formEl as QForm;
     window.addEventListener("beforeunload", this.beforeRefresh);
   },
   methods: {
@@ -150,7 +151,12 @@ export default defineComponent({
     initFirstState(): void {
       this.initialData = toString(this.formState);
     },
-    validate(): Promise<boolean> {
+    validate(): Promise<boolean> | null {
+      if (this.scrollToError) {
+        this.formEl
+          ?.getValidationComponents()
+          .sort((a, b) => (a.$el.compareDocumentPosition(b.$el) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1));
+      }
       return this.formEl && this.formEl.validate();
     },
     async onValidationError(): Promise<void> {

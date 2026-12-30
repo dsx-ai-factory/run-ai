@@ -4,7 +4,7 @@
  */
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { QInput, Quasar } from "quasar";
-import { h } from "vue";
+import { h, ref } from "vue";
 import { createTestingPinia } from "@pinia/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RunaiFormWrapper from "./runai-form-wrapper.vue";
@@ -45,6 +45,26 @@ it("reveals only the first invalid field when scrolling is enabled", async () =>
   expect(await wrapper.vm.validate()).toBe(false);
   expect(first.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   expect(second.scrollIntoView).not.toHaveBeenCalled();
+});
+
+it("stops at the first field on screen even when it was added last", async () => {
+  const showFirst = ref(false);
+  const field = (key: string) => h(QInput, { key, modelValue: "", rules: [() => "Required"] });
+  const wrapper = mount(RunaiFormWrapper, {
+    props: { formState: {}, scrollToError: true },
+    global: { plugins: [Quasar] },
+    slots: { default: () => [showFirst.value && field("first"), field("second")] },
+  });
+  wrappers.push(wrapper);
+  showFirst.value = true;
+  await wrapper.vm.$nextTick();
+  const [first, second] = wrapper.findAll(".q-field");
+  first.element.scrollIntoView = vi.fn();
+  second.element.scrollIntoView = vi.fn();
+
+  expect(await wrapper.vm.validate()).toBe(false);
+  expect(first.element.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(second.classes()).not.toContain("q-field--error");
 });
 
 describe("form navigation while persistence is pending", () => {
