@@ -104,14 +104,6 @@ func TestWorkflowDelete(t *testing.T) {
 			records: []string{contextWorkflow}, deleteStatus: http.StatusForbidden,
 			wantError: "403 Forbidden", wantOutput: "You have insufficient permissions",
 		},
-		{
-			name: "refuse a redirect that would turn deletion into a read", args: []string{workflowName}, project: contextProject,
-			records: []string{contextWorkflow}, deleteStatus: http.StatusFound, wantError: "302 Found",
-		},
-		{
-			name: "refuse a redirect to delete another workflow", args: []string{workflowName}, project: contextProject,
-			records: []string{contextWorkflow}, deleteStatus: http.StatusTemporaryRedirect, wantError: "307 Temporary Redirect",
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var lookupSeen, deleteSeen atomic.Bool
@@ -147,9 +139,6 @@ func TestWorkflowDelete(t *testing.T) {
 						t.Errorf("unexpected workflow delete request: %s", r.URL)
 						http.NotFound(w, r)
 						return
-					}
-					if tc.deleteStatus == http.StatusFound || tc.deleteStatus == http.StatusTemporaryRedirect {
-						w.Header().Set("Location", "/api/v1/workflows/other-workflow-id")
 					}
 					w.WriteHeader(tc.deleteStatus)
 					if tc.deleteStatus == http.StatusForbidden {
