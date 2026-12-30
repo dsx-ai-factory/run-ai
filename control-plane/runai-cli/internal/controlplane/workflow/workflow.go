@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	WorkloadType = "Workflow"
+	WorkloadType           = "Workflow"
+	workflowNotFoundFormat = "workflow %q not found in project %q"
 	// Upgraded deployments can still have duplicate names from before the unique index.
 	lookupLimit = 2
 )
@@ -54,15 +55,21 @@ func GetByName(instance *config.Instance, workflowName, projectName string, sour
 		return nil, nil, err
 	}
 	matches := page.GetWorkloads()
-	if len(matches) == 1 {
-		match := &matches[0]
+	for _, match := range matches {
 		inScope := source == SlimWorkloads ||
 			match.GetType() == WorkloadType && match.ProjectName == projectName && match.ClusterId == clusterID
-		if inScope && match.Name == workflowName && match.Id != "" {
-			return match, workloads, nil
+		if !inScope || match.Name != workflowName || match.Id == "" {
+			return nil, nil, fmt.Errorf(workflowNotFoundFormat, workflowName, projectName)
 		}
 	}
-	return nil, nil, fmt.Errorf("workflow %q not found in project %q", workflowName, projectName)
+	switch len(matches) {
+	case 0:
+		return nil, nil, fmt.Errorf(workflowNotFoundFormat, workflowName, projectName)
+	case 1:
+		return &matches[0], workloads, nil
+	default:
+		return nil, nil, fmt.Errorf("multiple workflows named %q found in project %q", workflowName, projectName)
+	}
 }
 
 func listMatches(ctx context.Context, workloads *client.BackendWorkloadServiceClient, filters []string, source LookupSource) (*openapi.GetWorkloadsSlimResponse, error) {

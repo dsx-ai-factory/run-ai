@@ -299,7 +299,7 @@ Priority Class:\s+normal`))
 		{
 			name: "multiple matches", args: []string{"train-v1"},
 			exchanges: []exchange{lookup(contextProject, `[{"id":"workflow-id","name":"train-v1"},{"id":"duplicate-id","name":"train-v1"}]`)},
-			wantError: `workflow "train-v1" not found in project "context-project"`,
+			wantError: `multiple workflows named "train-v1" found in project "context-project"`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

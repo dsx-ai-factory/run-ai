@@ -80,11 +80,16 @@ func TestWorkflowDelete(t *testing.T) {
 		},
 		{
 			name: "multiple workflows found", args: []string{workflowName}, project: contextProject,
-			records: []string{contextWorkflow, record("duplicate-id", contextProject, false)}, wantError: notFound,
+			records:   []string{contextWorkflow, record("duplicate-id", contextProject, false)},
+			wantError: `multiple workflows named "train-v1" found in project "context-project"`,
 		},
 		{
 			name: "refuse a result from another project", args: []string{workflowName}, project: contextProject,
 			records: []string{record(workloadID, "other-project", true)}, wantError: notFound,
+		},
+		{
+			name: "refuse duplicate results spanning projects", args: []string{workflowName}, project: contextProject,
+			records: []string{contextWorkflow, record("other-project-id", "other-project", true)}, wantError: notFound,
 		},
 		{
 			name: "refuse a non-workflow result", args: []string{workflowName}, project: contextProject,
