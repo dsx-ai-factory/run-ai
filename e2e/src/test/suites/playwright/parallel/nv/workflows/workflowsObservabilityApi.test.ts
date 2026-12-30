@@ -23,6 +23,8 @@ import { kubeCli } from '../../../../../../modules/cli';
 import { Project } from '../../../../../../modules/api/apis/orgUnitApi';
 import { Phase } from '../../../../../../modules/api/apis/workloadsApi/generated/model/phase';
 import {
+    HistoryRecord,
+    HistoryRecordType,
     Workload,
     Workflow,
     WorkflowProgressEntry,
@@ -33,11 +35,6 @@ import {
 
 supportedFrom(SupportedVersions.V3_1)(function () {
     test.describe(`Native Workflow Observability API Tests, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.loong}`, function () {
-        test.skip(
-            true,
-            'Blocked by https://github.com/run-ai/devops-tracker/issues/143: CI cluster lacks Argo Workflow CRD at v1alpha1'
-        );
-
         const PHASE_TIMEOUT_SEC = 120;
         let defaultNodePoolId: string;
         let defaultNodePoolName: string;
@@ -59,6 +56,11 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             );
 
         test.beforeAll(async () => {
+            test.skip(
+                !(await workflowUtils.hasArgoWorkflowCrd()),
+                'Requires the Argo Workflow CRD serving v1alpha1'
+            );
+
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
             defaultNodePoolName = defaultNp.name;
@@ -104,16 +106,21 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     ]
                 })
             ]);
+
             if (settled[0].status === 'fulfilled') {
                 sharedRetryWf = settled[0].value;
             }
+
             if (settled[1].status === 'fulfilled') {
                 sharedFourStageWf = settled[1].value;
             }
+
             const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
             if (rejected) {
                 throw rejected.reason;
             }
+
             await Promise.all([
                 workloadsUtilsV2.waitForWorkloadsPhase(
                     [sharedRetryWf.workloadId],
@@ -126,6 +133,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     PHASE_TIMEOUT_SEC
                 )
             ]);
+
             await Promise.all([
                 workflowUtils.waitForWorkflowProgress(
                     sharedRetryWf.workloadId,
@@ -154,11 +162,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             const results = await Promise.allSettled(
                 createdWorkflowIds.map((id) => workflowUtils.deleteWorkflow(id))
             );
+
             results.forEach((res, idx) => {
                 if (res.status === 'rejected') {
                     logger.warn(`Failed cleanup for workflow ${createdWorkflowIds[idx]}: ${res.reason}`);
                 }
             });
+
             createdWorkflowIds = [];
         });
 
@@ -168,11 +178,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     .filter((wf) => wf?.workloadId)
                     .map((wf) => workflowUtils.deleteWorkflow(wf.workloadId))
             );
+
             sharedResults.forEach((res) => {
                 if (res.status === 'rejected') {
                     logger.warn(`Failed shared workflow cleanup: ${res.reason}`);
                 }
             });
+
             if (project?.id) {
                 await orgUnitUtils
                     .deleteProject(project.id)
@@ -223,6 +235,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 const pods = await workflowUtils.listWorkflowPods(projectNs, wf.name);
                 const t1Pod = pods.find((p) => p.metadata?.labels?.['run.ai/workflow-task'] === 't1');
                 expect(t1Pod?.metadata?.name).toBeDefined();
+
                 await kubeCli.execInPod(
                     t1Pod?.metadata?.name as string,
                     projectNs,
@@ -237,6 +250,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     Phase.Completed,
                     PHASE_TIMEOUT_SEC
                 );
+
                 const entries = await workflowUtils.waitForWorkflowProgress(
                     wf.workloadId,
                     (list) =>
@@ -245,6 +259,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     'Wait for group g2 task t2 (attempt 1) to reach Completed in /progress',
                     60
                 );
+
                 const t2 = entries.find((e) => e.path === 'g2(1).t2');
                 expect(t2?.podId).toBeTruthy();
                 expect(t2?.nodeName).toBeTruthy();
@@ -330,8 +345,8 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     60,
                     3
                 );
-
                 expect(taskWorkloads).toHaveLength(2);
+
                 const logsByAttempt = await Promise.all(
                     taskWorkloads.map((w) =>
                         workflowUtils.getTaskAttemptLogs(project.name, w.externalWorkloadName as string)
@@ -344,6 +359,52 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 expect(markers[0]).not.toBe(markers[1]);
                 expect(logsByAttempt[0]).not.toContain(`ATTEMPT_POD=${markers[1]}`);
                 expect(logsByAttempt[1]).not.toContain(`ATTEMPT_POD=${markers[0]}`);
+            });
+        });
+
+        test('Record workflow actions in workload history (T6741017)', async () => {
+            let wf: Workflow;
+
+            await test.step('Submit and cancel a workflow', async () => {
+                wf = await submitCpu('wf-history', {
+                    groups: [{ name: 'g1', tasks: [workflowUtils.buildShellTask('t1', 'sleep 120')] }]
+                });
+                track(wf.workloadId);
+
+                await workloadsUtilsV2.waitForWorkloadsPhase(
+                    [wf.workloadId],
+                    Phase.Running,
+                    PHASE_TIMEOUT_SEC
+                );
+
+                await workflowUtils.cancelWorkflow(wf.workloadId);
+                await workloadsUtilsV2.waitForWorkloadsPhase(
+                    [wf.workloadId],
+                    Phase.Stopped,
+                    PHASE_TIMEOUT_SEC
+                );
+            });
+
+            await test.step('Verify workload history records Stopped PhaseUpdate after cancellation', async () => {
+                const isStoppedUpdate = (r: HistoryRecord): boolean =>
+                    r.meta.type === HistoryRecordType.PhaseUpdate &&
+                    r.spec.phaseUpdate?.phase === Phase.Stopped;
+                let historyRecords: HistoryRecord[] = [];
+
+                await waitUtils.waitForCondition(
+                    async () => {
+                        const { body } = await workloadsUtilsV2.getWorkloadHistory(wf.workloadId);
+                        historyRecords = body.records ?? [];
+
+                        return historyRecords.some(isStoppedUpdate);
+                    },
+                    `Wait for Stopped PhaseUpdate in workload history for ${wf.workloadId}`,
+                    true,
+                    60,
+                    3
+                );
+
+                expect(historyRecords.some(isStoppedUpdate)).toBe(true);
             });
         });
     });

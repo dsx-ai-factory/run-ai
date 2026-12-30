@@ -216,7 +216,12 @@ class KubeCli extends KubeCliContextProvider {
         return await this.BatchV1Api.readNamespacedJob({ name, namespace });
     }
 
-    async createS3Bucket(podName: string, namespace: string): Promise<void> {
+    async createS3Bucket(
+        podName: string,
+        namespace: string,
+        bucketName = 'my-new-bucket',
+        objectKey = 'e2e-test-file'
+    ): Promise<void> {
         // Complete the upload and verify it through S3 before the mount test starts.
         const podManifest: V1Pod = {
             apiVersion: 'v1',
@@ -257,10 +262,10 @@ class KubeCli extends KubeCliContextProvider {
                                 '  if [ "$attempt" -ge 10 ]; then echo "MinIO did not become ready" >&2; exit 1; fi',
                                 '  sleep 2',
                                 'done',
-                                'aws --endpoint-url "$endpoint" s3api head-bucket --bucket my-new-bucket || aws --endpoint-url "$endpoint" s3api create-bucket --bucket my-new-bucket',
+                                `aws --endpoint-url "$endpoint" s3api head-bucket --bucket ${bucketName} || aws --endpoint-url "$endpoint" s3api create-bucket --bucket ${bucketName}`,
                                 'printf "s3 mount test\\n" > /tmp/e2e-test-file',
-                                'aws --endpoint-url "$endpoint" s3api put-object --bucket my-new-bucket --key e2e-test-file --body /tmp/e2e-test-file',
-                                'aws --endpoint-url "$endpoint" s3api head-object --bucket my-new-bucket --key e2e-test-file'
+                                `aws --endpoint-url "$endpoint" s3api put-object --bucket ${bucketName} --key ${objectKey} --body /tmp/e2e-test-file`,
+                                `aws --endpoint-url "$endpoint" s3api head-object --bucket ${bucketName} --key ${objectKey}`
                             ].join('\n')
                         ]
                     }
@@ -1981,6 +1986,41 @@ class KubeCli extends KubeCliContextProvider {
             logger.error('Error updating runaiconfig:', error);
             return false;
         }
+    }
+
+    async setSchedulingShardArg(
+        argName: string,
+        value: string | null,
+        shardName = 'default'
+    ): Promise<string | undefined> {
+        const shard = (await this.CustomObjectsApi.getClusterCustomObject({
+            group: 'kai.scheduler',
+            version: 'v1',
+            plural: 'schedulingshards',
+            name: shardName
+        })) as { spec?: { args?: Record<string, string> } };
+
+        const args = { ...(shard.spec?.args ?? {}) };
+        const previousValue = args[argName];
+
+        if (value === null) {
+            delete args[argName];
+        } else {
+            args[argName] = value;
+        }
+
+        await this.CustomObjectsApi.patchClusterCustomObject({
+            group: 'kai.scheduler',
+            version: 'v1',
+            plural: 'schedulingshards',
+            name: shardName,
+            body: [{ op: 'add', path: '/spec/args', value: args }]
+        });
+
+        await waitUtils.waitForDeploymentArgRollout(`runai-scheduler-${shardName}`, 'runai', argName, value);
+        await new Promise((r) => setTimeout(r, 15000));
+
+        return previousValue;
     }
 }
 
