@@ -28,9 +28,10 @@ services:
     build:
       context: ../
       dockerfile: Dockerfile
+      args:
+        BIN_DIR: bin/integration
     environment:
       - SERVICE_NAME=bff-service
-      - USE_MOCKS=true
       - NOTIFICATIONS_ENABLED=false
       - SERVER_HEALTH_ENDPOINT=/health
       - CACHE_ENABLED=true

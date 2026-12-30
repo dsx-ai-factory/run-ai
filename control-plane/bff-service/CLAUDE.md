@@ -16,11 +16,12 @@ Targets come from the service `Makefile` plus the shared includes
 | `build-go` | `build-go-amd` + `build-go-arm` — both arch binaries |
 | `build-go-amd` | Compiles the service for `GOOS=linux GOARCH=amd64` (FIPS `GOFIPS140=v1.0.0`) inside the Go builder container → `bin/bff-service-amd64` |
 | `build-go-arm` | Same for `arm64` → `bin/bff-service-arm64` |
+| `build-go-integration` | Runs `build-go` in its own make run with `BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration`, so the mock binary lands in `bin/integration/`, not `bin/` |
 | `unit-test` | `build` + `test-go` — compile then run unit tests |
 | `test` | `build-go` + `test-go` + `docker-compose-integration-tests-up` |
 | `test-go` | Runs the Go unit tests in the builder container |
 | `mockery` / `validate_mockery` | Installs mockery `v3.2.5` (if needed) and regenerates test mocks |
-| `run-local` | `build-go` then brings up the `localdebug` docker-compose profile |
+| `run-local` | `build-go-integration` then brings up the `localdebug` docker-compose profile |
 | `build-integration-tests` | Builds `integration-tests/tests` as a test binary + `docker compose build` |
 | `docker-compose-integration-tests-up` | Runs the full compose integration suite (abort-on-container-exit) |
 | `docker-compose-integration-tests-debug` | Same suite without the failure handler |
@@ -35,7 +36,8 @@ Targets come from the service `Makefile` plus the shared includes
 
 - Generated code: OpenAPI server stubs + Go client are generated (openapi-generator `v7.12.0`, `VERSIONED_CLIENT=true`), and mockery v3 mocks from `.mockery.yml` (shared targets `make generate-mocks`, or `make generate-mocks-local` without Docker). `make build` runs `openapi-build` first; run generation before hand-building and never edit generated dirs.
 - Runtime base image: final image is `FROM scratch`; a `registry.access.redhat.com/ubi9/ubi-minimal` stage supplies `/etc/passwd`, certs (`/etc/ssl`, `/etc/pki`) and a writable `/tmp`. Runs as user `65532:65532`. Bundles SQL migrations (`pkg/database/migrations/up|down`) and the swagger bundle.
-- Build args: `TARGETARCH` (selects `bin/bff-service-$TARGETARCH`).
+- Build args: `TARGETARCH` and `BIN_DIR` (default `bin`; together they select `$BIN_DIR/bff-service-$TARGETARCH`). The integration compose sets `BIN_DIR=bin/integration`.
+- Mocks are a build-time flag: `UseMocks` in `Configuration` (`internal/config/types.go`) is tagged `mapstructure:"use_mocks" config:"bflag"`, so the config registry ignores env vars, config files and secrets for it and a `USE_MOCKS` env var has no effect. The shared `build-go` target turns `BUILD_FLAGS` into `-X runai-common-packages/config.BuildFlags=...`; it is empty for normal builds. `make build-go-integration` is the intended way to set `use_mocks:true`, writing to `bin/integration/`. Passing `BUILD_FLAGS=use_mocks:true` to `make build-go` on the command line would still build a mock binary into `bin/`; an exported `BUILD_FLAGS` environment variable is ignored.
 - Build command (what local-dev.sh actually runs for this service): it is in `CP_GO_SERVICES`, so `build_go_service` runs, in two steps:
   1. Compile the amd64 binary in the builder container:
      `make build-go-amd OS=linux ARCH=amd64 DOCKERHUB_PROXY= GITHUB_TOKEN=`
