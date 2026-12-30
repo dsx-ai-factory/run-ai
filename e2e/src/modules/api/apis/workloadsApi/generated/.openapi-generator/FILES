@@ -622,6 +622,8 @@ model/updateSpecSpec.ts
 model/updateSpecSpecAllOf.ts
 model/updateWorkloadsSettingByKeyRequest.ts
 model/workflow.ts
+model/workflowBatch.ts
+model/workflowBatchAction.ts
 model/workflowComputeProfile.ts
 model/workflowCreationRequest.ts
 model/workflowFields.ts
@@ -636,6 +638,8 @@ model/workflowProgressResponse.ts
 model/workflowProgressSyncRequest.ts
 model/workflowProgressSyncResponse.ts
 model/workflowProgressUpdateRequest.ts
+model/workflowRunState.ts
+model/workflowRunStateRequest.ts
 model/workflowS3Common.ts
 model/workflowS3Instance.ts
 model/workflowS3StorageRef.ts

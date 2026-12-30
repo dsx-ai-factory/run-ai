@@ -20,6 +20,10 @@ export class WorkflowGroupsInner {
     */
     'dependsOn'?: Array<string> | null;
     /**
+    * The port on which the tasks of the group reach each other, to start their commands at the same moment (synchronizedStart), and, in a group without a leader, to stop the group\'s other tasks when one of them asks to be rescheduled. It must be a port that the group\'s tasks don\'t use. The default is 9900.
+    */
+    'groupPort'?: number | null = 9900;
+    /**
     * The name of the group\'s lead task. When the leader ends, the group ends with the leader\'s result, and the group\'s other tasks are stopped. Without a leader, the group ends when all its tasks have ended, and fails if any of them failed.
     */
     'leader'?: string | null;
@@ -41,6 +45,11 @@ export class WorkflowGroupsInner {
             "name": "dependsOn",
             "baseName": "dependsOn",
             "type": "Array<string>"
+        },
+        {
+            "name": "groupPort",
+            "baseName": "groupPort",
+            "type": "number"
         },
         {
             "name": "leader",
