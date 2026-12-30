@@ -12,12 +12,17 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-installer/installer/internal/orchestrator2"
 )
 
+// gatewayWebSocketDocsURL is the "Enable WebSocket Support" section of the
+// Kubernetes Gateway API page in the published self-hosted documentation.
+const gatewayWebSocketDocsURL = "https://docs.nvidia.com/run-ai/self-hosted/documentation/installation-and-configuration/config/networking/kubernetes-gateway-api#enable-websocket-support"
+
 // CheckExternalConnection is a read-only preflight check that confirms the
 // external routing the spec selects is present and ready on the cluster: the
 // configured IngressClass exists (ingress mode), or the Gateway API is installed
 // and the referenced Gateway is programmed (Gateway API mode). The installer
 // does not install the ingress controller or the Gateway, so these are
 // preconditions — a missing/unready front-door is a failure, not a warning.
+// A ready Gateway that does not allow WebSocket upgrades is only a warning.
 //
 // Exactly one mode is populated by the builder: IngressClassName for ingress, or
 // GatewayName+GatewayNamespace for Gateway API.
@@ -104,5 +109,33 @@ func (a CheckExternalConnection) checkGateway(ctx context.Context, deps orchestr
 			Remediation: "wait for the Gateway controller to accept and program the gateway (its listeners and address must be provisioned)",
 		}, nil
 	}
-	return orchestrator2.ActionResult{}, nil
+
+	return a.checkWebSocket(ctx, deps, gw)
+}
+
+// checkWebSocket warns when the Gateway is ready but nothing enables WebSocket
+// upgrades on it. Run:ai streams workload logs, terminals and Jupyter over
+// WebSocket, and a Gateway that is Accepted and Programmed still rejects the
+// upgrade (HTTP 403) until a policy allows it. This is a warning, not a failure:
+// the Gateway and its controller are customer-owned, only KGateway can be
+// inspected, and the policy can be added after install.
+func (a CheckExternalConnection) checkWebSocket(ctx context.Context, deps orchestrator2.Deps, gw string) (orchestrator2.ActionResult, error) {
+	ws, err := deps.ClusterProbe.GatewayWebSocketPolicy(ctx, a.GatewayNamespace, a.GatewayName)
+	if err != nil {
+		return orchestrator2.ActionResult{
+			Status:      orchestrator2.StatusWarn,
+			Reason:      fmt.Sprintf("could not verify that gateway %s allows WebSocket upgrades: %v", gw, err),
+			Remediation: "grant the installer permission to get gatewayclasses and to list gateway.kgateway.dev listenerpolicies, or confirm manually that WebSocket upgrades are enabled on the Gateway",
+		}, nil
+	}
+
+	if !ws.ControllerSupported || ws.Enabled {
+		return orchestrator2.ActionResult{}, nil
+	}
+
+	return orchestrator2.ActionResult{
+		Status:      orchestrator2.StatusWarn,
+		Reason:      fmt.Sprintf("no policy enabling WebSocket upgrades was found for gateway %s; workload logs and terminals will fail with HTTP 403", gw),
+		Remediation: "create a KGateway ListenerPolicy that enables the websocket upgrade on the Gateway, as described in " + gatewayWebSocketDocsURL,
+	}, nil
 }

@@ -159,3 +159,82 @@ func TestPreflight_ExternalConnection_GatewayReady(t *testing.T) {
 	assert.True(t, hasPipelineEvent(evs, "pipeline_succeeded", "runai"))
 	assert.NotEmpty(t, helm.Calls)
 }
+
+func readyGateway() map[string]orchestrator2.GatewayStatus {
+	return map[string]orchestrator2.GatewayStatus{"gw-system/my-gw": {Found: true, Accepted: true, Programmed: true}}
+}
+
+// TestPreflight_ExternalConnection_GatewayWebSocketPolicyMissing verifies a
+// ready KGateway Gateway with no WebSocket-upgrade policy is a non-blocking
+// warning, since logs and terminals would fail with HTTP 403.
+func TestPreflight_ExternalConnection_GatewayWebSocketPolicyMissing(t *testing.T) {
+	probe := &harness.FakeClusterProbe{
+		Version:           "v1.30.0",
+		AllowAll:          true,
+		Gateways:          readyGateway(),
+		GatewayWebSockets: map[string]orchestrator2.GatewayWebSocketStatus{"gw-system/my-gw": {ControllerSupported: true, Enabled: false}},
+	}
+	err, evs, helm := runPreflightWith(t, gatewayConfig(), probe)
+
+	require.NoError(t, err)
+	assert.Equal(t, "warning", preflightOutcome(t, evs))
+	result := externalConnResult(t, evs)
+	assert.Equal(t, "warn", result["status"])
+	assert.Contains(t, result["reason"], "no policy enabling WebSocket upgrades")
+	assert.Contains(t, result["remediation"], "kubernetes-gateway-api#enable-websocket-support")
+	assert.NotEmpty(t, helm.Calls, "a warning must not block the install")
+}
+
+// TestPreflight_ExternalConnection_GatewayWebSocketPolicyPresent verifies no
+// finding when a policy enables WebSocket upgrades.
+func TestPreflight_ExternalConnection_GatewayWebSocketPolicyPresent(t *testing.T) {
+	probe := &harness.FakeClusterProbe{
+		Version:           "v1.30.0",
+		AllowAll:          true,
+		Gateways:          readyGateway(),
+		GatewayWebSockets: map[string]orchestrator2.GatewayWebSocketStatus{"gw-system/my-gw": {ControllerSupported: true, Enabled: true}},
+	}
+	err, evs, _ := runPreflightWith(t, gatewayConfig(), probe)
+
+	require.NoError(t, err)
+
+	step := findEvent(evs, "step_succeeded", "preflight-external-connection")
+	require.NotNil(t, step)
+	assert.Empty(t, step["results"])
+}
+
+// TestPreflight_ExternalConnection_GatewayWebSocketUnsupportedController
+// verifies no finding for a controller the installer cannot inspect.
+func TestPreflight_ExternalConnection_GatewayWebSocketUnsupportedController(t *testing.T) {
+	probe := &harness.FakeClusterProbe{
+		Version:           "v1.30.0",
+		AllowAll:          true,
+		Gateways:          readyGateway(),
+		GatewayWebSockets: map[string]orchestrator2.GatewayWebSocketStatus{"gw-system/my-gw": {ControllerSupported: false}},
+	}
+	err, evs, _ := runPreflightWith(t, gatewayConfig(), probe)
+
+	require.NoError(t, err)
+
+	step := findEvent(evs, "step_succeeded", "preflight-external-connection")
+	require.NotNil(t, step)
+	assert.Empty(t, step["results"])
+}
+
+// TestPreflight_ExternalConnection_GatewayWebSocketProbeError verifies a probe
+// error is a non-blocking warning.
+func TestPreflight_ExternalConnection_GatewayWebSocketProbeError(t *testing.T) {
+	probe := &harness.FakeClusterProbe{
+		Version:             "v1.30.0",
+		AllowAll:            true,
+		Gateways:            readyGateway(),
+		GatewayWebSocketErr: errors.New("forbidden"),
+	}
+	err, evs, helm := runPreflightWith(t, gatewayConfig(), probe)
+
+	require.NoError(t, err)
+	result := externalConnResult(t, evs)
+	assert.Equal(t, "warn", result["status"])
+	assert.Contains(t, result["reason"], "could not verify that gateway gw-system/my-gw allows WebSocket upgrades")
+	assert.NotEmpty(t, helm.Calls)
+}

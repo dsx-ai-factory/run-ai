@@ -33,12 +33,46 @@ var gatewayGVR = schema.GroupVersionResource{
 
 const gatewayAPIGroup = "gateway.networking.k8s.io"
 
+// gatewayClassGVR is the Gateway API GatewayClass resource, read to learn which
+// controller programs a Gateway.
+var gatewayClassGVR = schema.GroupVersionResource{
+	Group:    gatewayAPIGroup,
+	Version:  "v1",
+	Resource: "gatewayclasses",
+}
+
+// kgatewayControllerName is the controllerName KGateway sets on its GatewayClass.
+const kgatewayControllerName = "kgateway.dev/kgateway"
+
+// kgatewayListenerPolicyGVR and kgatewayHTTPListenerPolicyGVR are the KGateway
+// policies that can enable HTTP upgrades (WebSocket) on a Gateway. The newer
+// ListenerPolicy carries them under httpSettings; the older HTTPListenerPolicy
+// carries them at the top level of its spec.
+var (
+	kgatewayListenerPolicyGVR = schema.GroupVersionResource{
+		Group: "gateway.kgateway.dev", Version: "v1alpha1", Resource: "listenerpolicies",
+	}
+	kgatewayHTTPListenerPolicyGVR = schema.GroupVersionResource{
+		Group: "gateway.kgateway.dev", Version: "v1alpha1", Resource: "httplistenerpolicies",
+	}
+)
+
 // GatewayStatus is the readiness of a Gateway API Gateway, distilled from its
 // status conditions. Found is false when the Gateway does not exist.
 type GatewayStatus struct {
 	Found      bool
 	Accepted   bool
 	Programmed bool
+}
+
+// GatewayWebSocketStatus reports whether a Gateway allows WebSocket upgrades.
+// ControllerSupported is false when the Gateway's controller is one the probe
+// does not know how to inspect (so Enabled is meaningless and the caller must
+// not draw a conclusion). Enabled is true when a policy attached to the Gateway
+// enables the WebSocket upgrade.
+type GatewayWebSocketStatus struct {
+	ControllerSupported bool
+	Enabled             bool
 }
 
 const nodeLeaseNamespace = "kube-node-lease"
@@ -111,6 +145,10 @@ type ClusterProbe interface {
 	// GatewayStatus returns the readiness of a Gateway API Gateway (whether it
 	// exists and its Accepted/Programmed conditions).
 	GatewayStatus(ctx context.Context, namespace, name string) (GatewayStatus, error)
+	// GatewayWebSocketPolicy reports whether a policy attached to the Gateway
+	// enables WebSocket upgrades. Only KGateway is inspected today; for any
+	// other controller ControllerSupported is false.
+	GatewayWebSocketPolicy(ctx context.Context, namespace, name string) (GatewayWebSocketStatus, error)
 }
 
 // defaultStorageClassAnnotations are the (stable and beta) annotations that mark
@@ -284,6 +322,114 @@ func (p *realClusterProbe) GatewayStatus(ctx context.Context, namespace, name st
 		}
 	}
 	return status, nil
+}
+
+func (p *realClusterProbe) GatewayWebSocketPolicy(ctx context.Context, namespace, name string) (GatewayWebSocketStatus, error) {
+	gw, err := p.dyn.Resource(gatewayGVR).Namespace(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return GatewayWebSocketStatus{}, err
+	}
+
+	className, _, _ := unstructured.NestedString(gw.Object, "spec", "gatewayClassName")
+
+	class, err := p.dyn.Resource(gatewayClassGVR).Get(ctx, className, metav1.GetOptions{})
+	if err != nil {
+		return GatewayWebSocketStatus{}, err
+	}
+
+	controller, _, _ := unstructured.NestedString(class.Object, "spec", "controllerName")
+	if controller != kgatewayControllerName {
+		return GatewayWebSocketStatus{ControllerSupported: false}, nil
+	}
+
+	status := GatewayWebSocketStatus{ControllerSupported: true}
+
+	for _, src := range []struct {
+		gvr     schema.GroupVersionResource
+		enables func(map[string]any) bool
+	}{
+		{kgatewayListenerPolicyGVR, listenerPolicyEnablesWebSocket},
+		{kgatewayHTTPListenerPolicyGVR, httpListenerPolicyEnablesWebSocket},
+	} {
+		list, err := p.dyn.Resource(src.gvr).Namespace(namespace).List(ctx, metav1.ListOptions{})
+		if apierrors.IsNotFound(err) {
+			// The policy CRD is not installed (older/newer KGateway), so there
+			// are no policies of this kind.
+			continue
+		}
+
+		if err != nil {
+			return GatewayWebSocketStatus{}, err
+		}
+
+		for _, item := range list.Items {
+			if policyTargetsGateway(item.Object, name) && src.enables(item.Object) {
+				status.Enabled = true
+				return status, nil
+			}
+		}
+	}
+
+	return status, nil
+}
+
+// policyTargetsGateway reports whether a KGateway policy's spec.targetRefs
+// reference the named Gateway. Policies must live in the Gateway's namespace, so
+// the caller lists only that namespace.
+func policyTargetsGateway(policy map[string]any, gatewayName string) bool {
+	refs, _, _ := unstructured.NestedSlice(policy, "spec", "targetRefs")
+	for _, r := range refs {
+		ref, ok := r.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		if ref["kind"] == "Gateway" && ref["name"] == gatewayName {
+			return true
+		}
+	}
+
+	return false
+}
+
+// listenerPolicyEnablesWebSocket reports whether a ListenerPolicy enables the
+// websocket upgrade in spec.default or in any spec.perPort entry (a perPort
+// entry replaces default for its port, so either location counts).
+func listenerPolicyEnablesWebSocket(policy map[string]any) bool {
+	if upgradesContainWebSocket(policy, "spec", "default", "httpSettings", "upgradeConfig", "enabledUpgrades") {
+		return true
+	}
+
+	perPort, _, _ := unstructured.NestedSlice(policy, "spec", "perPort")
+	for _, e := range perPort {
+		entry, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		if upgradesContainWebSocket(entry, "listener", "httpSettings", "upgradeConfig", "enabledUpgrades") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// httpListenerPolicyEnablesWebSocket reports whether a legacy HTTPListenerPolicy
+// enables the websocket upgrade (spec.upgradeConfig.enabledUpgrades).
+func httpListenerPolicyEnablesWebSocket(policy map[string]any) bool {
+	return upgradesContainWebSocket(policy, "spec", "upgradeConfig", "enabledUpgrades")
+}
+
+func upgradesContainWebSocket(obj map[string]any, path ...string) bool {
+	upgrades, _, _ := unstructured.NestedStringSlice(obj, path...)
+	for _, u := range upgrades {
+		if strings.EqualFold(u, "websocket") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // nodeRoles extracts role names from node-role.kubernetes.io/<role> labels.
