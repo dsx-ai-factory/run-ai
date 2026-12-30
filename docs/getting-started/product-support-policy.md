@@ -51,7 +51,6 @@ NVIDIA Run:ai ships three components: control plane, cluster, and CLI, released 
 | 3.0 (latest) | October 13, 2026 | July 13, 2027 | October 13, 2027 |
 | 2.26 | July 12, 2026 | April 12, 2027 | July 12, 2027 |
 | 2.25 | May 3, 2026 | February 3, 2027 | May 3, 2027 |
-| 2.24 | January 18, 2026 | October 18, 2026 | January 18, 2027 |
 
 If a deployment is approaching the end of support, plan an upgrade to stay current on security fixes and functionality.
 

@@ -31,20 +31,19 @@ Before upgrading NVIDIA Run:ai, verify that your Kubernetes or OpenShift distrib
 | 3.0                   | 1.35 to 1.37                  | 4.20 to 4.22                 |
 | 2.26                  | 1.34 to 1.36                  | 4.18 to 4.22                 |
 | 2.25                  | 1.33 to 1.35                  | 4.18 to 4.22                 |
-| 2.24                  | 1.33 to 1.35                  | 4.17 to 4.22                 |
 
 For information on supported versions of managed Kubernetes, consult the release notes provided by your Kubernetes service provider. For an up-to-date end-of-life statement see [Kubernetes Release History](https://kubernetes.io/releases/) or [OpenShift Container Platform Life Cycle Policy](https://access.redhat.com/support/policy/updates/openshift).
 
 ## Changes to Plan For
 
-The following changes were introduced in 3.0 and apply when you upgrade from 2.2x to 3.1 and above. If you are upgrading from 3.0 to 3.1 or later, they do not apply. Review each one and determine whether it applies to your environment.
+The following changes were introduced in 3.0 and apply when you upgrade from 2.2x to 3.1 and above. If you are already on 3.0, you can skip this section. Otherwise, review each one and determine whether it applies to your environment.
 
 ### NVIDIA CUDA-Based GPU Fractions
 
-GPU fractions remain supported in v3.0, now powered by NVIDIA CUDA instead of the previous proprietary engine. This affects every cluster running fractional GPU workloads:
+GPU fractions are now powered by NVIDIA CUDA instead of the previous proprietary engine. Upgrading a cluster that runs fractional GPU workloads requires the following:
 
 * Running and pending workloads using GPU fractions must be suspended (native workload types) or deleted (supported workload types) before the NVIDIA Run:ai upgrade begins.
-* CUDA 13.4 or later, CUDA driver r615 or later, and GPU Operator 26.7.1 or later are required for fractions to work on v3.0.
+* CUDA 13.4 or later, CUDA driver r615 or later, and GPU Operator 26.7.1 or later are required for GPU fractions to work.
 * GPU Operator 26.7.1 does not default to CUDA driver r615. Set the driver version explicitly.
 * The GPU Operator must be installed with `cdi.nriPluginEnabled` set to `false` (`--set cdi.nriPluginEnabled=false`). GPU memory fractions do not function while the NRI plugin is enabled.
 * For [supported workload types](../../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md), Kubernetes manifests using dynamic fractions (a fraction request with a memory limit) require migration to a new annotation. [Native workload types](../../workloads-in-nvidia-run-ai/workload-types/native-workloads.md) keep the same UI, API, and CLI fields - NVIDIA Run:ai converts them to the new annotation format automatically.
@@ -54,18 +53,18 @@ See [Migrate GPU Fractions](migrate-gpu-fractions.md) for the full procedure.
 
 ### Unified Controller for All Workload Types
 
-The controllers and CRDs behind native workload types (workspace, training, distributed training, standard inference, distributed inference) are removed in v3.0 and replaced by a single, unified controller and CRD.
+NVIDIA Run:ai now manages all workload types through a single, unified controller and CRD. The separate controllers and CRDs that previously managed workspaces, training, distributed training, standard inference, and distributed inference are removed.
 
-Running and pending native workloads that were submitted through a legacy workload type before upgrading are affected by the upgrade, and some capabilities are unavailable until the workload is resubmitted. Identify running and pending workloads on legacy types now so you can plan for resubmission after upgrading.
+Workloads that are running or pending when you upgrade were submitted before the unified controller existed. This guide calls them legacy workloads. After the upgrade, some of their capabilities are unavailable until you resubmit them. Identify these workloads now so you can plan for resubmission.
 
 See [Migrate Legacy Workloads](migrate-legacy-workloads.md) for the affected capabilities and the resubmission procedure.
 
 ### GPU Memory Swap Disabled
 
-The node-level scheduler was deprecated in v2.25 and GPU memory swap in v2.26. In v3.0, both are disabled:
+GPU memory swap and the node-level scheduler are now disabled and cannot be re-enabled. The node-level scheduler was deprecated in v2.25 and GPU memory swap in v2.26. The upgrade changes the following:
 
 * The `swapEnabled` and `nodeLevelSchedulerEnabled` API fields accept only `false`. Setting either to `true` returns an API error.
-* Upgrading to v3.0 forces both fields to `false`, even if they were previously `true`. Neither can be re-enabled afterward.
+* The upgrade forces both fields to `false`, even if they were previously `true`. Neither can be re-enabled afterward.
 * Other `gpuResourceOptimization` fields, such as `cpuSwapMemorySize` and `reservedGpuMemoryForSwapOperations`, can still be set through the API, but their values are ignored and not sent to the cluster.
 * Node pools no longer shows the **Resource utilization optimization** section.
 
@@ -83,5 +82,5 @@ Upgrading the GPU Operator does not install or change the [NVIDIA DRA driver](ht
 1. [Back up your deployment](backup-before-upgrading.md), including cluster and control plane configuration and any third-party services such as PostgreSQL and metrics storage.
 2. If you use GPU fractions, suspend or delete running and pending workloads using GPU fractions and migrate any dynamic fractions YAML as described in [Migrate GPU Fractions](migrate-gpu-fractions.md).
 3. [Upgrade NVIDIA Run:ai](upgrade.md): prepare the software artifacts, then upgrade the control plane followed by the cluster.
-4. [Migrate legacy workloads](migrate-legacy-workloads.md) if they apply to your environment, including resubmitting running and pending workloads on legacy types and resubmitting any GPU fraction workloads suspended or deleted in step 2.
+4. [Migrate legacy workloads](migrate-legacy-workloads.md) if they apply to your environment, including resubmitting legacy workloads that are running or pending and resubmitting any GPU fraction workloads suspended or deleted in step 2.
 5. Verify affected functionality - confirm the cluster is **Connected**, GPU fractions are enforcing their limits, and resubmitted workloads behave as expected.
