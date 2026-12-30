@@ -338,6 +338,8 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, cm)).To(Succeed())
 		Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(`pluginRef: "?prefix-cache-scorer"?\n\s+weight: 100\n`))
 		Expect(cm.Data["default-plugins.yaml"]).NotTo(ContainSubstring("queue-scorer"))
+		Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(`- type: "?utilization-detector"?\n`), "the filter is declared whatever the scorers are")
+		Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(`- pluginRef: "?utilization-detector"?\n`), "the filter is in the scheduling profile whatever the scorers are")
 
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
 		Expect(dep.Spec.Template.Annotations[render.ConfigHashAnnotation]).NotTo(Equal(hashBefore), "pod template must change so the EPP restarts")

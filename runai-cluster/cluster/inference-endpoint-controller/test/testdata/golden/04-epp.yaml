@@ -25,6 +25,7 @@ data:
     - type: queue-scorer
     - type: kv-cache-utilization-scorer
     - type: prefix-cache-scorer
+    - type: utilization-detector     # filter: leaves out replicas with stale metrics, a full queue or a full KV cache
     - type: metrics-data-source
       parameters:
         scheme: "http"
@@ -34,6 +35,7 @@ data:
     schedulingProfiles:
     - name: default
       plugins:
+      - pluginRef: utilization-detector
       - pluginRef: queue-scorer
         weight: 30                   # page: "How many requests is this pod already handling?"
       - pluginRef: kv-cache-utilization-scorer
