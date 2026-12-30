@@ -24,9 +24,11 @@ The following table describes the main fields of a workflow request. For the ful
 | ----- | ----------- |
 | `name` | The name of the workflow. Set `useGivenNameAsPrefix` to `true` to have NVIDIA Run:ai add a random suffix to the name. |
 | `projectId`, `clusterId` | The project and the cluster to submit the workflow to. |
-| `spec.groups[]` | The groups of the workflow. Each group has a `name`, a list of `tasks`, and optional `dependsOn`, `leader`, `synchronizedStart`, and `nodePools` fields. A group name must be unique in the workflow, begin with a letter, and end with a letter or a digit. The `leader` is the name of the main task of the group. When the leader ends, the group ends with the result of the leader, and the other tasks of the group are stopped. Without a leader, the group ends when all its tasks have ended. |
+| `spec.groups[]` | The groups of the workflow. Each group has a `name`, a list of `tasks`, and optional `dependsOn`, `leader`, `synchronizedStart`, `groupPort`, and `nodePools` fields. A group name must be unique in the workflow, begin with a letter, and end with a letter or a digit. The `leader` is the name of the main task of the group. When the leader ends, the group ends with the result of the leader, and the other tasks of the group are stopped. Without a leader, the group ends when all its tasks have ended. |
+| `spec.groups[].synchronizedStart` | Makes all the tasks of the group start their commands at the same moment, once all of them are ready. It has `enabled` (the default is `false`) and `timeoutSeconds`, the number of seconds that each task waits for the other tasks of the group (the default is `600`). |
+| `spec.groups[].groupPort` | The port on which the tasks of the group reach each other, to start their commands at the same moment, and, in a group without a leader, to stop the other tasks of the group when one of them is retried. Use a port that the tasks of the group do not use. The range is 1 to 65535, and the default is `9900`. |
 | `spec.groups[].dependsOn` | The names of the groups that must finish successfully before this group starts. If one of them fails, this group does not start. |
-| `spec.groups[].tasks[]` | The tasks of the group. A task has an `image` and a `command` (the `command` is mandatory), and optional `name`, `args`, `environmentVariables`, `labels`, `annotations`, `imagePullSecrets`, `probes`, `retry`, `successExitCodes`, `security`, `storage`, and `storageRef` fields. A task name can be omitted in a group with a single task, and the task then takes the name of the group. For `retry` and `successExitCodes`, see [Retries and exit codes](#retries-and-exit-codes). |
+| `spec.groups[].tasks[]` | The tasks of the group. A task has an `image`, and optional `command`, `name`, `args`, `environmentVariables`, `labels`, `annotations`, `imagePullSecrets`, `probes`, `retry`, `successExitCodes`, `security`, `storage`, and `storageRef` fields. A task name can be omitted in a group with a single task, and the task then takes the name of the group. When you omit the `command`, the task runs the default command of its image (the `ENTRYPOINT` and `CMD` that the image defines). Omitting the `command` is supported for images in public registries. A `command` that is set but empty or malformed is rejected. For `retry` and `successExitCodes`, see [Retries and exit codes](#retries-and-exit-codes). |
 | `spec.compute[]` | Reusable compute profiles, such as CPU, memory, and GPU requests. A task references a profile with `computeRef`. |
 | `spec.placement[]` | Reusable placement profiles, such as required node affinity and tolerations. A task references a profile with `placementRef`. |
 | `spec.storage` | Storage definitions that tasks reference with `storageRef`. For passing files between tasks, see [Data inputs and outputs](#data-inputs-and-outputs). |
@@ -114,7 +116,6 @@ NVIDIA Run:ai validates the request when it receives it, and rejects a request t
 
 | Problem | Error message |
 | ------- | ------------- |
-| A task has no `command` | `group 'g1', task 't1': value for 'command' must be provided` |
 | Groups depend on each other | `dependsOn: the groups depend on each other in a cycle: a -> b -> a` |
 | A task references a profile that does not exist | `group 'a', task 'a': computeRef: compute 'nope' doesn't exist` |
 
@@ -128,9 +129,9 @@ In this release, the storage is an S3 bucket.
 
 1. Define the bucket once in the workflow's `spec.storage.s3`.
 2. In the task that produces files, add a `storageRef` with an `output.mountPath`. When the task ends, NVIDIA Run:ai copies the files in this folder to the bucket.
-3. In a task of a later group, add a `storageRef` with `inputs`. Each input names the `group` and `task` whose output to read, and a `mountPath` where the files appear in the container. The files are available before the command of the task starts.
+3. In a task of a later group, add a `storageRef` with `inputs`. Each input names the `group` and `task` whose output to read, or a `directory` in the bucket (see [Read a directory from the bucket](#read-a-directory-from-the-bucket)), and a `mountPath` where the files appear in the container. The files are available before the command of the task starts.
 
-The group that reads the files must depend on the producing group, directly or indirectly, through `dependsOn`.
+A group that reads the output of another group must depend on the producing group, directly or indirectly, through `dependsOn`.
 
 ### Storage Fields
 
@@ -143,8 +144,9 @@ The group that reads the files must depend on the producing group, directly or i
 | `storageRef[].name` | The name of the storage in `spec.storage.s3`. |
 | `storageRef[].type` | The type of the storage. The only value is `s3`. |
 | `storageRef[].output.mountPath` | The folder in the container of the task where the task writes its output files. |
-| `storageRef[].inputs[].group` | The group of the task whose output to read. |
+| `storageRef[].inputs[].group` | The group of the task whose output to read. Set either `group` or `directory`. |
 | `storageRef[].inputs[].task` | The task whose output to read. You can omit it when the group has a single task. |
+| `storageRef[].inputs[].directory` | A directory in the bucket to read, instead of the output of a task. See [Read a directory from the bucket](#read-a-directory-from-the-bucket). |
 | `storageRef[].inputs[].mountPath` | The folder in the container where the files appear. |
 
 A `mountPath` cannot be directly under `/`. For example, use `/mnt/in` and not `/in`.
@@ -158,6 +160,20 @@ When the task ends, its files are copied to the following location in the bucket
 ```
 
 The namespace is the namespace of the project. Every attempt of a task copies its files to the same location, so a later attempt overwrites the files of an earlier one.
+
+### Read a Directory from the Bucket
+
+A task can also read a directory that already exists in the bucket, such as a dataset, or the output of a task of an earlier workflow. In the input, set `directory` instead of `group` and `task`:
+
+```json
+"inputs": [
+  { "directory": "datasets/robots", "mountPath": "/mnt/in/robots" }
+]
+```
+
+* The `directory` is a path from the root of the bucket. To read the output of a task of an earlier workflow, use its location, `<namespace>/<workflow>/<group>/<task>/0`. See [Where output files are stored](#where-output-files-are-stored).
+* Only a directory can be read, not a single file.
+* The task fails before it starts if the directory does not exist.
 
 ### Storage Example
 
@@ -299,12 +315,12 @@ If the task exits with `42` every time, it runs 3 times, as `<workflow>.train(0)
 ### Limitations
 
 * **A task alone in its group** - Each retry is a new attempt in a new pod, as described in [When a task is retried](#when-a-task-is-retried).
-* **A group of several tasks without a leader** - Retries are not supported. NVIDIA Run:ai rejects a request that sets `retry` on a task of such a group.
-* **A group with a leader** - The leader cannot have a retry. Each of the other tasks can, but its retry works differently. When its command exits with a code in `retry.onExitCodes`, NVIDIA Run:ai runs the command again in the same container, up to `retry.limit` times. The task keeps its pod, so a retry is not listed as a new `Task` workload, and the task is not retried when it is preempted or its pod is lost. The group ends with the result of the leader, whatever the results of the other tasks.
+* **A group of several tasks without a leader** - A retry of any task restarts the whole group, in new pods. The group restarts up to the sum of the `retry.limit` values of its tasks, whichever task is retried.
+* **A group with a leader** - A retry of the leader restarts the whole group, in new pods. Each of the other tasks can also have a retry, but its retry works differently. When its command exits with a code in `retry.onExitCodes`, NVIDIA Run:ai runs the command again in the same container, up to `retry.limit` times. The task keeps its pod, so a retry is not listed as a new `Task` workload, and the task is not retried when it is preempted or its pod is lost. The group ends with the result of the leader, whatever the results of the other tasks.
 
 ## Monitor a Workflow
 
-You can monitor a workflow in the Workloads list, and in more detail with the workflow progress.
+You can monitor a workflow in the Workloads list, and in more detail with the workflow progress. With the CLI, use [runai workflow list](../reference/cli/runai/runai_workflow_list.md) to list workflows, and [runai workflow describe](../reference/cli/runai/runai_workflow_describe.md) to see the groups, attempts, and tasks of a workflow in a single tree, with their status, duration, and messages.
 
 ### Workloads List
 
@@ -378,6 +394,7 @@ Attempt numbers in the progress start at `1`, while the name of a `Task` workloa
 | `Failed` | The entry ended with a failure. |
 | `Omitted` | The group does not run because a group that it depends on failed. An omitted group has no task entries. |
 | `Preempted` | The scheduler evicted the pod of the entry, for example to run a workload with a higher priority. The `message` gives the reason. |
+| `Stopped` | The entry ended because the workflow was canceled, and not because it failed on its own. The `message` is `Stopped when the workflow was canceled.` A task that had not started when the workflow was canceled stays `NotStarted`. |
 
 A `Preempted` status requires the scheduler to mark the pods that it evicts. If it does not, such an entry shows `Failed`. For the setting, see [Workflows](../installation-and-configuration/installation/install-using-helm/prerequisites-and-features.md#workflows) in the manual Helm installation guide.
 
@@ -432,6 +449,10 @@ curl -L -X PATCH 'https://<COMPANY-URL>/api/v1/workflows/<WORKLOAD-ID>/runState'
 ```
 
 The API accepts the request with the status `202`, and the workflow ends asynchronously.
+
+To cancel several workflows in one request, use [Workflow batch operations](api:main-api:POST/api/v1/workflows/batch) with the `ids` of up to 100 workflows and `"action": "cancel"`. NVIDIA Run:ai checks each workflow independently, so a workflow that cannot be canceled does not prevent the others from being canceled, and the response gives a result for each workflow.
+
+You can also cancel a workflow with **Stop** on the Workloads page in the NVIDIA Run:ai user interface.
 
 <Note>
 A canceled workflow cannot be resumed. To run it again, [submit](#submit-a-workflow) a new workflow. To remove a canceled workflow, see [Delete a workflow](#delete-a-workflow).

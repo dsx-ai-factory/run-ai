@@ -1233,6 +1233,8 @@ navigation:
         contents:
         - page: runai workflow
           path: ../../docs/reference/cli/runai/runai_workflow.md
+        - page: runai workflow describe
+          path: ../../docs/reference/cli/runai/runai_workflow_describe.md
         - page: runai workflow list
           path: ../../docs/reference/cli/runai/runai_workflow_list.md
         - page: runai workflow submit
