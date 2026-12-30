@@ -7,6 +7,7 @@ import { QInput, Quasar } from "quasar";
 import { h, ref } from "vue";
 import { createTestingPinia } from "@pinia/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { RunaiDurationInput } from "@/components/common/runai-duration-input";
 import RunaiFormWrapper from "./runai-form-wrapper.vue";
 import { requestToLeave } from "@/services/infra/router.service/router.service";
 import { eventEmitter } from "@/services/infra/event-emitter.service/event-emitter.service";
@@ -45,6 +46,38 @@ it("reveals only the first invalid field when scrolling is enabled", async () =>
   expect(await wrapper.vm.validate()).toBe(false);
   expect(first.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   expect(second.scrollIntoView).not.toHaveBeenCalled();
+});
+
+it.each(["Days", "Hours"])("focuses %s when the duration validator fails", async (field) => {
+  const duration = ref(0);
+  const wrapper = mount(RunaiFormWrapper, {
+    attachTo: document.body,
+    props: { formState: {}, scrollToError: true },
+    global: { plugins: [Quasar] },
+    slots: {
+      default: () => [
+        h(RunaiDurationInput, {
+          modelValue: duration.value,
+          "onUpdate:modelValue": (value: number | null) => (duration.value = value ?? 0),
+          hideSeconds: true,
+          highlightNegativeFields: true,
+          rules: [(value: number) => value > 0 || "Required"],
+        }),
+        h("button", "Save"),
+      ],
+    },
+  });
+  wrappers.push(wrapper);
+  const input = wrapper.get<HTMLInputElement>(`input[aria-label="${field}"]`);
+  if (field === "Hours") await input.setValue("-2");
+  const container = input.element.closest(".q-field");
+  if (!container) throw new Error("Missing duration field");
+  container.scrollIntoView = vi.fn();
+  wrapper.get("button").element.focus();
+
+  expect(await wrapper.vm.validate()).toBe(false);
+  expect(container.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  expect(document.activeElement).toBe(input.element);
 });
 
 it("stops at the first field on screen even when it was added last", async () => {

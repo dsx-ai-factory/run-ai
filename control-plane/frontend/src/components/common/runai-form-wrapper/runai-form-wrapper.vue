@@ -162,7 +162,12 @@ export default defineComponent({
     async onValidationError(): Promise<void> {
       if (!this.scrollToError) return;
       await this.$nextTick();
-      this.$el.querySelector(".q-field--error")?.scrollIntoView({ block: "nearest" });
+      const firstError: HTMLElement | null = this.$el.querySelector(".q-field--error");
+      if (!firstError) return;
+      firstError.scrollIntoView({ block: "nearest" });
+      if (!firstError.contains(document.activeElement)) {
+        firstError.querySelector("input")?.focus({ preventScroll: true });
+      }
     },
     handleOnEnterKey(): void {
       if (this.enterCallback) {
