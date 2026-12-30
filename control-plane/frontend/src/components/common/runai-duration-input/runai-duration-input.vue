@@ -13,7 +13,7 @@
       stack-label
       hide-bottom-space
       no-error-icon
-      :error="hasValidationError"
+      :error="fieldHasError(days)"
       type="number"
       label="Days"
       v-model="days"
@@ -29,7 +29,7 @@
       stack-label
       hide-bottom-space
       no-error-icon
-      :error="hasValidationError"
+      :error="fieldHasError(hours)"
       type="number"
       :max="23"
       label="Hours"
@@ -45,7 +45,7 @@
       stack-label
       hide-bottom-space
       no-error-icon
-      :error="hasValidationError"
+      :error="fieldHasError(minutes)"
       type="number"
       :max="59"
       label="Minutes"
@@ -62,7 +62,7 @@
       stack-label
       hide-bottom-space
       no-error-icon
-      :error="hasValidationError"
+      :error="fieldHasError(seconds)"
       type="number"
       :max="59"
       label="Seconds"
@@ -103,6 +103,7 @@ export default defineComponent({
       type: [Number, null, undefined] as PropType<number | null | undefined>,
       required: true,
     },
+    highlightNegativeFields: Boolean,
     hideSeconds: {
       type: Boolean as PropType<boolean>,
       default: false,
@@ -142,6 +143,14 @@ export default defineComponent({
     this.updateCombinedRules();
   },
   computed: {
+    totalTime(): number {
+      let totalTime = 0;
+      totalTime += Number(this.seconds) || 0;
+      totalTime += Number(this.minutes) * MINUTE_IN_SECONDS || 0;
+      totalTime += Number(this.hours) * HOUR_IN_SECONDS || 0;
+      totalTime += Number(this.days) * DAY_IN_SECONDS || 0;
+      return totalTime;
+    },
     hasValidationError(): boolean {
       if (this.hideSeconds && this.modelValue === 0) return this.validationField?.hasError ?? false;
       return this.combinedRules.some((rule) => {
@@ -157,6 +166,10 @@ export default defineComponent({
     },
   },
   methods: {
+    fieldHasError(value: string | number | null): boolean {
+      if (this.highlightNegativeFields && Number(this.modelValue) < 0) return Number(value) < 0;
+      return this.hasValidationError;
+    },
     updateCombinedRules(): void {
       this.combinedRules = [...(this.rules ?? []), nonNegativeRule];
     },
@@ -184,16 +197,12 @@ export default defineComponent({
         return;
       }
 
-      let totalTime = 0;
-      totalTime += Number(this.seconds) || 0;
-      totalTime += Number(this.minutes) * MINUTE_IN_SECONDS || 0;
-      totalTime += Number(this.hours) * HOUR_IN_SECONDS || 0;
-      totalTime += Number(this.days) * DAY_IN_SECONDS || 0;
-      this.$emit("update:model-value", totalTime);
+      this.$emit("update:model-value", this.totalTime);
     },
   },
   watch: {
     modelValue() {
+      if (this.highlightNegativeFields && this.totalTime < 0 && this.modelValue === this.totalTime) return;
       this.initModelValue();
     },
     rules() {
