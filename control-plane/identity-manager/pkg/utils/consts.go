@@ -84,6 +84,8 @@ const (
 	RunaiInstallerClientId         = "runai-internal.installer"
 	CLI_CLIENT_ID                  = "cli"
 	KEYCLOAK_ADMIN_CLI_CLIENT_ID   = "admin-cli"
+	KEYCLOAK_ACCOUNT_CLIENT_ID     = "account"
+	KEYCLOAK_ACCOUNT_CONSOLE_ID    = "account-console"
 	RUNAI_MCP_CLIENT_ID            = "runai-mcp"
 	ClientTypeWorkloadsAuth        = "workloads_auth"
 )
