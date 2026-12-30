@@ -14,7 +14,7 @@
       role="status"
       :variant="ENotificationBarVariant.Warning"
     >
-      The total assigned quota exceeds {{ isProject ? "the department's quota" : "the node pool's total" }} by
+      The total assigned quota exceeds {{ isProject ? "the department's total" : "the node pool's total" }} by
       {{ formatGpuCount(quotaExcess) }}. {{ entityTitle }}s may not receive their full guaranteed quota.
     </notification-alert-bar>
     <runai-page-actions

@@ -80,13 +80,13 @@
         class="quota-hint"
       >
         <template v-if="recommendedMinimum != null"
-          >Recommended: From {{ recommendedMinimum
+          >Recommended: {{ isProject ? "From" : "from" }} {{ recommendedMinimum
           }}<template v-if="recommendedMaximum != null"> to {{ recommendedMaximum }}</template
           >.<br
         /></template>
         Non-preemptible workload usage:
         {{ formatGpuCount(context.nonPreemptibleUsage) }}.<br />
-        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}.</template>
+        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}</template>
       </p>
       <q-spinner v-if="loading" color="primary" size="20px" role="progressbar" aria-label="Loading project quotas" />
       <template v-if="!validation.errors.length">

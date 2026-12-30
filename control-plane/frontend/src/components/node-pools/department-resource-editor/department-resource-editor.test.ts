@@ -277,7 +277,7 @@ describe("department resource editor", () => {
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
     expect(wrapper.getComponent(QInput).props("hideBottomSpace")).toBe(true);
-    expect(wrapper.get(".quota-hint").text()).toContain("From 10");
+    expect(wrapper.get(".quota-hint").text()).toContain("from 10");
     wrapper.unmount();
   });
   it("recommends and warns against the capacity remaining after other finite quotas", async () => {
@@ -654,7 +654,7 @@ describe("quota hint", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".quota-hint").text()).toContain(`From 0 to ${expected}.`);
+    expect(wrapper.get(".quota-hint").text()).toContain(`from 0 to ${expected}.`);
     wrapper.unmount();
   });
 
@@ -669,13 +669,13 @@ describe("quota hint", () => {
       },
       global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
     });
-    expect(wrapper.get(".quota-hint").text()).toContain("From 8 to 16.");
+    expect(wrapper.get(".quota-hint").text()).toContain("from 8 to 16.");
     wrapper.unmount();
   });
 
   for (const tc of [
-    { name: "a department", entity: EOrgUnitSchedulingEntity.Department, want: "Node pool’s total: 144 GPUs." },
-    { name: "a project", entity: EOrgUnitSchedulingEntity.Project, want: "Department’s quota: 144 GPUs." },
+    { name: "a department", entity: EOrgUnitSchedulingEntity.Department, want: "Node pool’s total: 144 GPUs" },
+    { name: "a project", entity: EOrgUnitSchedulingEntity.Project, want: "Department’s quota: 144 GPUs" },
   ]) {
     it(`names the ceiling for ${tc.name}`, () => {
       const wrapper = mount(Editor, {
@@ -688,7 +688,7 @@ describe("quota hint", () => {
         },
         global: { plugins: [Quasar], stubs: { EditableCellPopup: popup } },
       });
-      expect(wrapper.get(".quota-hint").text()).toContain(tc.want);
+      expect(wrapper.get(".quota-hint").text().endsWith(tc.want)).toBe(true);
       wrapper.unmount();
     });
   }

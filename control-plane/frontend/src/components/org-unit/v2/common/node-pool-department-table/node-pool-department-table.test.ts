@@ -2126,7 +2126,7 @@ describe("projects of a department", () => {
     const over = mountProjects({ draft: guaranteed, capacity: 100, quotaCeiling: 4, aggregates: totals });
     const unlimited = mountProjects({ draft: guaranteed, capacity: 4, aggregates: totals });
 
-    expect(over.get(".quota-warning").text()).toContain("exceeds the department's quota by 2 GPUs");
+    expect(over.get(".quota-warning").text()).toContain("exceeds the department's total by 2 GPUs");
     expect(over.get(".quota-warning").text()).toContain("Projects may not receive");
     expect(unlimited.find(".quota-warning").exists()).toBe(false);
     over.unmount();
