@@ -13254,7 +13254,7 @@ SOFTWARE.
 Copyright in it - BlueOak-1.0.0
 License Text(https://spdx.org/licenses/BlueOak-1.0.0.html)
 Components:
-  @isaacs/nonrecursive-glob-match 1.1.0
+  @isaacs/nonrecursive-glob-match 1.1.14
   path-scurry 4.1.2
 
 # Blue Oak Model License
@@ -13317,7 +13317,7 @@ software or this license, under any kind of legal claim.***
 Copyright in it - BlueOak-1.0.0
 License Text(https://spdx.org/licenses/BlueOak-1.0.0.html)
 Components:
-  minimatch 11.0.13
+  minimatch 11.0.31
 
 # Blue Oak Model License
 
