@@ -84,7 +84,7 @@ func TestUserProfile_RealmReconcileRestoresStalePermissions(t *testing.T) {
 
 	reconcilerType, err := openapi.NewReconcilerTypeFromValue(string(openapi.RECONCILERTYPE_REALMS))
 	require.NoError(t, err)
-	require.NoError(t, TestStepsClient.ReconcileRealmForced(ctx, realmName, reconcilerType))
+	require.NoError(t, TestStepsClient.ReconcileRealm(ctx, realmName, reconcilerType))
 
 	deadline := time.Now().Add(reconcileWaitTimeout)
 	for {
