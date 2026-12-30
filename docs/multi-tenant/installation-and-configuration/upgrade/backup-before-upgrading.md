@@ -1,6 +1,6 @@
 # Back Up Before Upgrading
 
-Before upgrading NVIDIA Run:ai, back up your deployment so you can restore it if the upgrade fails or needs to be rolled back. Back up the following configuration and data. If you need to restore any of these afterward, see [Backup and Restore](../operations/maintenance/cluster-restore.md).
+Before upgrading NVIDIA Run:ai, back up your deployment so you can restore it if the upgrade fails or needs to be rolled back. Back up the following configuration and data. To restore cluster configurations, see [Backup and Restore](../operations/maintenance/cluster-restore.md). A validated procedure for restoring the control plane is not currently available.
 
 ## Cluster Configuration
 
