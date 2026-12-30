@@ -263,7 +263,7 @@
                 ><div class="department-name-content">
                   <runai-ellipsis-text-with-tooltip :text="row.name" /><span
                     v-if="row.id === currentDepartmentId"
-                    class="current-department-chip text-b-body1"
+                    class="current-department-chip text-b-body1 q-ml-auto"
                     aid="current-department-chip"
                     >Current</span
                   ><span v-if="ownRowOnly && ranked && row.rank" class="own-row-rank text-b-sub" aid="own-row-rank">{{
