@@ -246,13 +246,22 @@ Priority Class:\s+normal`))
 			wantError: "response does not match workload ID",
 		},
 		{
-			name: "Argo manifest reports the Run:ai workflow requirement", args: []string{"train-v1"},
+			name: "Argo manifest shows the workload describe command", args: []string{"train-v1"},
 			exchanges: append(missingWorkflowDetails, exchange{
 				path: workloadDetailsPath,
 				body: `{"sourceApi":"WorkloadsV2","additionalFields":{"nativeWorkflow":false}}`,
 			}),
-			wantError:  "workflow describe supports only Run:ai workflows",
-			wantOutput: "Error: Failed to describe workflow. workflow describe supports only Run:ai workflows",
+			wantError:  `workflow "train-v1" has no saved Run:ai workflow spec`,
+			wantOutput: "For workload details, run 'runai workload describe train-v1 -p context-project'",
+		},
+		{
+			name: "external Argo workflow reports the missing spec", args: []string{"train-v1"},
+			exchanges: append(missingWorkflowDetails, exchange{
+				path: workloadDetailsPath,
+				body: `{"additionalFields":{"nativeWorkflow":false}}`,
+			}),
+			wantError:  `workflow "train-v1" has no saved Run:ai workflow spec`,
+			wantOutput: "Error: Failed to describe workflow. workflow \"train-v1\" has no saved Run:ai workflow spec. Create a Run:ai workflow with 'runai workflow submit'\n",
 		},
 		{
 			name: "unconfirmed workflow origin preserves not found", args: []string{"train-v1"},
