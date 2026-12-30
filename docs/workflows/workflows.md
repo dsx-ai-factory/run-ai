@@ -28,7 +28,7 @@ The following table describes the main fields of a workflow request. For the ful
 | `spec.groups[].synchronizedStart` | Makes all the tasks of the group start their commands at the same moment, once all of them are ready. It has `enabled` (the default is `false`) and `timeoutSeconds`, the number of seconds that each task waits for the other tasks of the group (the default is `600`). |
 | `spec.groups[].groupPort` | The port on which the tasks of the group reach each other, to start their commands at the same moment, and, in a group without a leader, to stop the other tasks of the group when one of them is retried. Use a port that the tasks of the group do not use. The range is 1 to 65535, and the default is `9900`. |
 | `spec.groups[].dependsOn` | The names of the groups that must finish successfully before this group starts. If one of them fails, this group does not start. |
-| `spec.groups[].tasks[]` | The tasks of the group. A task has an `image`, and optional `command`, `name`, `args`, `environmentVariables`, `labels`, `annotations`, `imagePullSecrets`, `probes`, `retry`, `successExitCodes`, `security`, `storage`, and `storageRef` fields. A task name can be omitted in a group with a single task, and the task then takes the name of the group. When you omit the `command`, the task runs the default command of its image (the `ENTRYPOINT` and `CMD` that the image defines). Omitting the `command` is supported for images in public registries. A `command` that is set but empty or malformed is rejected. For `retry` and `successExitCodes`, see [Retries and exit codes](#retries-and-exit-codes). |
+| `spec.groups[].tasks[]` | The tasks of the group. A task has an `image`, and optional `command`, `name`, `args`, `environmentVariables`, `labels`, `annotations`, `imagePullSecrets`, `probes`, `retry`, `successExitCodes`, `security`, `storage`, and `storageRef` fields. A task name can be omitted in a group with a single task, and the task then takes the name of the group. When you omit the `command`, the task runs the default command of its image (the `ENTRYPOINT` and `CMD` that the image defines). Omitting the `command` is supported for images in public registries. For a private image, set the `command`. A `command` that is set but empty or malformed is rejected. For `retry` and `successExitCodes`, see [Retries and exit codes](#retries-and-exit-codes). |
 | `spec.compute[]` | Reusable compute profiles, such as CPU, memory, and GPU requests. A task references a profile with `computeRef`. |
 | `spec.placement[]` | Reusable placement profiles, such as required node affinity and tolerations. A task references a profile with `placementRef`. |
 | `spec.storage` | Storage definitions that tasks reference with `storageRef`. For passing files between tasks, see [Data inputs and outputs](#data-inputs-and-outputs). |
@@ -144,9 +144,9 @@ A group that reads the output of another group must depend on the producing grou
 | `storageRef[].name` | The name of the storage in `spec.storage.s3`. |
 | `storageRef[].type` | The type of the storage. The only value is `s3`. |
 | `storageRef[].output.mountPath` | The folder in the container of the task where the task writes its output files. |
-| `storageRef[].inputs[].group` | The group of the task whose output to read. Set either `group` or `directory`. |
+| `storageRef[].inputs[].group` | The group of the task whose output to read. Set either `group` or `directory`, and not both. |
 | `storageRef[].inputs[].task` | The task whose output to read. You can omit it when the group has a single task. |
-| `storageRef[].inputs[].directory` | A directory in the bucket to read, instead of the output of a task. See [Read a directory from the bucket](#read-a-directory-from-the-bucket). |
+| `storageRef[].inputs[].directory` | A directory in the bucket to read, instead of the output of a task. You cannot set it together with `group` or `task`. See [Read a directory from the bucket](#read-a-directory-from-the-bucket). |
 | `storageRef[].inputs[].mountPath` | The folder in the container where the files appear. |
 
 A `mountPath` cannot be directly under `/`. For example, use `/mnt/in` and not `/in`.
@@ -171,7 +171,7 @@ A task can also read a directory that already exists in the bucket, such as a da
 ]
 ```
 
-* The `directory` is a path from the root of the bucket. To read the output of a task of an earlier workflow, use its location, `<namespace>/<workflow>/<group>/<task>/0`. See [Where output files are stored](#where-output-files-are-stored).
+* The `directory` is a path from the root of the bucket. It cannot be the root itself, and you cannot set it together with `group` or `task`. To read the output of a task of an earlier workflow, use its location, `<namespace>/<workflow>/<group>/<task>/0`. See [Where output files are stored](#where-output-files-are-stored).
 * Only a directory can be read, not a single file.
 * The task fails before it starts if the directory does not exist.
 
