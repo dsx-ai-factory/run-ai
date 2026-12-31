@@ -78,19 +78,14 @@ func (dinfComposer *DistributedInferenceToLWSComposer) composeRolloutStrategy(
 			return workloadsApi.NewError(http.StatusBadRequest,
 				"rolloutStrategy: maxUnavailable and maxSurge must not be negative")
 		}
-		// With zero replicas there is nothing to roll; LWS skips these checks too,
-		// and enforcing them would block scaling a workload down to zero.
+		// With zero replicas there is nothing to roll; LWS skips this check too, and enforcing it
+		// would block scaling a workload down to zero. There is deliberately no upper bound against
+		// replicas: LWS has none, and one would block scaling down a workload whose stored strategy
+		// exceeds the new replica count.
 		replicaCount := convutils.Deref(replicas, int32(constants.DefaultDistributedInferenceReplicas))
-		if replicaCount > 0 {
-			if info.maxUnavailable+info.maxSurge == 0 {
-				return workloadsApi.NewError(http.StatusBadRequest,
-					"rolloutStrategy: maxUnavailable and maxSurge cannot both be 0")
-			}
-			if info.maxUnavailable > replicaCount || info.maxSurge > replicaCount {
-				return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf(
-					"rolloutStrategy: maxUnavailable (%d) and maxSurge (%d) must not be greater than replicas (%d)",
-					info.maxUnavailable, info.maxSurge, replicaCount))
-			}
+		if replicaCount > 0 && info.maxUnavailable+info.maxSurge == 0 {
+			return workloadsApi.NewError(http.StatusBadRequest,
+				"rolloutStrategy: maxUnavailable and maxSurge cannot both be 0")
 		}
 		return rollingUpdateConfigurationToLWS(&info, target, nil)
 	}

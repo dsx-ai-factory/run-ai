@@ -306,11 +306,13 @@ func fillRolloutStrategyDefaultsInSpec(spec map[string]interface{}, policyDefaul
 	if hasMaxUnavailable && hasMaxSurge {
 		return
 	}
+	// The spec holds numbers as json.Number (gojsonq.LoadJson), and policy validation cannot
+	// compare a raw int32 against them, so the filled values use the same representation.
 	if !hasMaxUnavailable {
-		block[rolloutMaxUnavailableField] = rolloutStrategyDefault(policyDefaults, rolloutMaxUnavailableField)
+		block[rolloutMaxUnavailableField] = gojsonq.NormalizeNumbers(rolloutStrategyDefault(policyDefaults, rolloutMaxUnavailableField))
 	}
 	if !hasMaxSurge {
-		block[rolloutMaxSurgeField] = rolloutStrategyDefault(policyDefaults, rolloutMaxSurgeField)
+		block[rolloutMaxSurgeField] = gojsonq.NormalizeNumbers(rolloutStrategyDefault(policyDefaults, rolloutMaxSurgeField))
 	}
 }
 

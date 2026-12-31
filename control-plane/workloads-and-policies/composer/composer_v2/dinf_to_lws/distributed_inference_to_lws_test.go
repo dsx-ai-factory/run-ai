@@ -489,26 +489,12 @@ var _ = Describe("DistributedInferenceToLWSComposer", func() {
 				},
 				"cannot both be 0",
 			),
-			Entry("rollout strategy with maxSurge greater than replicas",
-				func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-					spec.SetReplicas(1)
-					spec.SetRolloutStrategy(newRolloutStrategy(convutils.Ref(int32(0)), convutils.Ref(int32(2))))
-				},
-				"must not be greater than replicas",
-			),
-			Entry("rollout strategy with maxUnavailable greater than replicas",
-				func(spec *workloadsApi.DistributedInferenceSpecSpec) {
-					spec.SetReplicas(2)
-					spec.SetRolloutStrategy(newRolloutStrategy(convutils.Ref(int32(3)), nil))
-				},
-				"must not be greater than replicas",
-			),
-			Entry("rollout strategy checked against the default of 1 replica when replicas is unset",
+			Entry("rollout strategy with maxUnavailable and maxSurge both 0 and replicas unset",
 				func(spec *workloadsApi.DistributedInferenceSpecSpec) {
 					spec.UnsetReplicas()
-					spec.SetRolloutStrategy(newRolloutStrategy(nil, convutils.Ref(int32(2))))
+					spec.SetRolloutStrategy(newRolloutStrategy(convutils.Ref(int32(0)), convutils.Ref(int32(0))))
 				},
-				"must not be greater than replicas (1)",
+				"cannot both be 0",
 			),
 			Entry("rollout strategy with a negative value",
 				func(spec *workloadsApi.DistributedInferenceSpecSpec) {
@@ -517,6 +503,35 @@ var _ = Describe("DistributedInferenceToLWSComposer", func() {
 				},
 				"must not be negative",
 			),
+		)
+
+		// LWS has no upper bound against replicas, and one would block scaling down a workload
+		// whose stored rollout strategy exceeds the new replica count.
+		DescribeTable("accepts rollout values greater than replicas",
+			func(replicas *int32, maxUnavailable, maxSurge int32) {
+				spec := workloadsApi.NewDistributedInferenceSpecSpec()
+				spec.SetLeader(*newLeader())
+				servingPort := workloadsApi.NewDistributedInferenceServingPort()
+				servingPort.SetPort(8080)
+				servingPort.SetExposeExternally(false)
+				spec.SetServingPort(*servingPort)
+				if replicas != nil {
+					spec.SetReplicas(*replicas)
+				}
+				spec.SetRolloutStrategy(newRolloutStrategy(convutils.Ref(maxUnavailable), convutils.Ref(maxSurge)))
+				target := NewMinimalLeaderWorkerSetTarget()
+
+				composeErr := newComposer().Compose(context.Background(), spec, target)()
+
+				Expect(composeErr).To(BeNil())
+				config := target.LeaderWorkerSet.Spec.RolloutStrategy.RollingUpdateConfiguration
+				Expect(config).NotTo(BeNil())
+				Expect(config.MaxUnavailable.IntValue()).To(Equal(int(maxUnavailable)))
+				Expect(config.MaxSurge.IntValue()).To(Equal(int(maxSurge)))
+			},
+			Entry("maxSurge 2 with 1 replica", convutils.Ref(int32(1)), int32(0), int32(2)),
+			Entry("maxUnavailable 3 with 2 replicas", convutils.Ref(int32(2)), int32(3), int32(0)),
+			Entry("maxSurge 2 with replicas unset", nil, int32(1), int32(2)),
 		)
 
 	})
