@@ -3,12 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Locator, Page } from 'playwright';
+import { Locator, Page, Response } from 'playwright';
 import { BaseV2Page } from './BaseV2Page';
 import { RoleDisplayName } from '../../../../modules/helpers/config/roleMapping';
-import { logger, waitUtils } from '../../../helpers';
+import { config, logger, waitUtils } from '../../../helpers';
 import { expect } from '@playwright/test';
 import { QTable } from '../components/QTable';
+
+export const GPU_ALLOCATION_STEP = 'gpu-quota' as const;
+
+type OrgUnitsEditStep =
+    | typeof GPU_ALLOCATION_STEP
+    | 'scope-name'
+    | 'over-quota'
+    | 'cpu-quota'
+    | 'scheduling-rules'
+    | 'access-rules'
+    | 'projects';
 
 export enum OrgUnitsFormName {
     Description = 'Description',
@@ -149,7 +160,7 @@ export class OrgUnitsForm extends BaseV2Page {
         this.quotaMessageDiv = '.quota-message';
 
         this.clusterAndNameStepDiv = '[aid="wizard-step-item-scope-name"]';
-        this.gpuQuotaStepDiv = '[aid="wizard-step-item-gpu-quota"]';
+        this.gpuQuotaStepDiv = `[aid="wizard-step-item-${GPU_ALLOCATION_STEP}"]`;
         this.gpuOverQuotaStepDiv = '[aid="wizard-step-item-over-quota"]';
         this.cpuQuotaStepDiv = '[aid="wizard-step-item-cpu-quota"]';
         this.schedulingRulesStepDiv = '[aid="wizard-step-item-scheduling-rules"]';
@@ -162,6 +173,98 @@ export class OrgUnitsForm extends BaseV2Page {
         await this.page.locator(this.clusterAndNameStepDiv).click();
         await this.page.waitForLoadState('networkidle');
         await this.page.waitForTimeout(500);
+    }
+
+    async openEditStep(
+        kind: 'departments' | 'projects',
+        entity: { id: string; clusterId: string },
+        stepName: OrgUnitsEditStep
+    ): Promise<void> {
+        logger.info(`Opening ${kind} ${entity.id} edit wizard step "${stepName}"`);
+        const url = new URL(`/${kind}/edit/${encodeURIComponent(entity.id)}`, config.tenantUrl);
+        url.searchParams.set('clusterId', entity.clusterId);
+        url.searchParams.set('stepName', stepName);
+        await this.page.goto(url.href);
+        await expect(this.page.locator(`[aid="wizard-step-item-${stepName}"]`)).toHaveAttribute(
+            'aria-current',
+            'step'
+        );
+    }
+
+    async selectSchedulingPool(poolName: string): Promise<void> {
+        const pool = this.page.locator(`[aid="node-pools-priority-list-select-${poolName}"]`);
+        await pool.click();
+        await expect(pool).toHaveAttribute('aria-current', 'true');
+        logger.info(`Selected scheduling node pool ${poolName}`);
+    }
+
+    async editGpuAllocation(
+        name: string,
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank',
+        value: number | ''
+    ): Promise<void> {
+        const row = this.page.getByRole('row').filter({ has: this.page.getByText(name, { exact: true }) });
+        await row.getByRole('button', { name: `${field} for ${name}:` }).click();
+        const editor = this.page.getByRole('dialog', { name: field, exact: true });
+        await expect(editor.getByRole('progressbar', { name: 'Loading project quotas' })).toBeHidden();
+        await editor.getByRole('spinbutton', { name: field, exact: true }).fill(String(value));
+        await editor.getByRole('button', { name: /^apply$/i }).click();
+        await expect(editor).toBeHidden();
+        logger.info(`Updated ${field} for ${name} to ${value}`);
+    }
+
+    async savePoolGpuAllocation(kind: 'departments' | 'projects'): Promise<Response> {
+        const aid = kind === 'departments' ? 'save-gpu-allocation' : 'save-projects';
+        return this.savePoolAllocation(kind, aid);
+    }
+
+    async savePoolCpuAllocation(kind: 'departments' | 'projects'): Promise<Response> {
+        return this.savePoolAllocation(kind, 'save-cpu-allocation');
+    }
+
+    async selectCpuMemoryUnit(unit: 'GB' | 'MB' | 'MiB'): Promise<void> {
+        await this.page.getByRole('combobox', { name: 'Unit', exact: true }).click();
+        await this.page.getByRole('option', { name: unit, exact: true }).click();
+    }
+
+    private async savePoolAllocation(kind: 'departments' | 'projects', aid: string): Promise<Response> {
+        const path = `/api/v1/org-unit/${kind}/node-pool-resources/batch-patch`;
+        const [response] = await Promise.all([
+            this.page.waitForResponse(
+                (response) =>
+                    response.request().method() === 'POST' && new URL(response.url()).pathname === path
+            ),
+            this.page.locator(`[aid="${aid}"]`).click()
+        ]);
+        logger.info(`Saved ${kind} pool allocation (${aid}) with status ${response.status()}`);
+        return response;
+    }
+
+    async moveNodePoolToFirst(poolName: string): Promise<boolean> {
+        const priority = this.page.locator(`[aid="node-pools-priority-list-item-number-${poolName}"]`);
+        const moveUp = this.page.getByRole('button', { name: `Move ${poolName} up`, exact: true });
+        await expect(priority).toHaveText(/^[1-9]\d*$/);
+        const position = Number(await priority.innerText());
+        for (let current = position; current > 1; current--) {
+            await moveUp.click();
+            await expect(priority).toHaveText(String(current - 1));
+        }
+        return position > 1;
+    }
+
+    async selectAdministrator(email: string, role: RoleDisplayName): Promise<void> {
+        await this.page.locator('[aid="add-administrator"]').click();
+        const userEmail = this.page.getByRole('combobox', { name: 'User(s) email', exact: true });
+        await userEmail.fill(email);
+        await this.page
+            .getByRole('option')
+            .filter({ has: this.page.getByText(email, { exact: true }) })
+            .click();
+        const select = this.page.locator('[aid="administrator-role"]').getByRole('combobox');
+        if ((await select.inputValue()) !== role) {
+            await select.click();
+            await this.page.getByRole('option', { name: role, exact: true }).click();
+        }
     }
 
     async navigateToGpuQuotaStep(): Promise<void> {

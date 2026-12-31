@@ -12,16 +12,13 @@ import * as child_process from 'node:child_process';
 export class BashCli {
     commandTimeoutMS: number;
 
-    constructor() {
+    constructor(private readonly envOverrides: NodeJS.ProcessEnv = {}) {
         this.commandTimeoutMS = settings.taskTimeoutMS;
     }
 
-    private separateCommandAndArgs(commandInput: string): Array<string | Array<string>> {
-        const cmdArgs = commandInput.split(' ');
-        if (cmdArgs.length > 0) {
-            const cmd = cmdArgs.splice(0, 1)[0];
-            return [cmd, cmdArgs];
-        }
+    private separateCommandAndArgs(commandInput: string | [string, ...string[]]): [string, string[]] {
+        const [cmd, ...cmdArgs] = typeof commandInput === 'string' ? commandInput.split(' ') : commandInput;
+        return [cmd, cmdArgs];
     }
 
     execFile(scriptData: string): string {
@@ -30,23 +27,28 @@ export class BashCli {
         return this.exec(`bash ${scriptPath}`);
     }
 
-    execWithOutput(commandInput: string, throwOnErr = true): child_process.SpawnSyncReturns<string> {
+    execWithOutput(
+        commandInput: string | [string, ...string[]],
+        throwOnErr = true,
+        logDescription?: string
+    ): child_process.SpawnSyncReturns<string> {
+        const usesShell = typeof commandInput === 'string';
         const [cmd, cmdArgs] = this.separateCommandAndArgs(commandInput);
-        logger.debug(`run command ${commandInput}`);
-        logger.debug(`command ${cmd}, with args ${cmdArgs}`);
+        const description = logDescription ?? (usesShell ? commandInput : commandInput.join(' '));
+        logger.debug(`run command ${description}`);
         const output = spawn.sync(cmd, cmdArgs, {
             timeout: settings.taskTimeoutMS,
             encoding: 'utf8',
-            shell: true,
+            shell: usesShell,
             env: {
                 ...process.env,
-                KUBECONFIG: config.kubeconfigPath
+                KUBECONFIG: config.kubeconfigPath,
+                ...this.envOverrides
             }
         });
         if (!throwOnErr || (output.status === 0 && output.output)) return output;
-        throw new Error(
-            `run command ${commandInput} failed with code ${output.status}, stdout: ${output.stdout}, stderr: ${output.stderr}`
-        );
+        const details = logDescription ? '' : `, stdout: ${output.stdout}, stderr: ${output.stderr}`;
+        throw new Error(`run command ${description} failed with code ${output.status}${details}`);
     }
 
     exec(commandInput: string): string {

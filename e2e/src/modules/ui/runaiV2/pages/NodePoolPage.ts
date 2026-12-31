@@ -4,13 +4,17 @@
  */
 
 import { BaseV2Page } from './BaseV2Page';
-import { Page, Response } from 'playwright';
+import { expect } from '@playwright/test';
+import { Locator, Page, Response } from 'playwright';
 import { NodePoolCreateRequest, PlacementStrategy } from '../../../api/apis/backendClusterApi';
-import { logger, nodePoolUtils, waitUtils } from '../../../helpers';
+import { config, logger, nodePoolUtils, waitUtils } from '../../../helpers';
 import { MENU_SUB_ITEMS, MENU_SUBJECT_NAMES } from '../../utils/sidenavUtils';
 import { QTable } from '../components/QTable';
 
+const NODE_POOLS_PATH = '/node-pools';
 const WAIT_FOR_NODE_POOL_REMOVED_MSG = 'wait for node pool to remove from table';
+
+export type SchedulingMode = 'proportional' | 'ranked' | 'guaranteed';
 
 export class NodePoolPage extends BaseV2Page {
     //tabs
@@ -141,16 +145,33 @@ export class NodePoolPage extends BaseV2Page {
         await this.toggleFoldingSubSection(this.placementSection, true);
     }
 
-    private async createNodePool(
-        request: NodePoolCreateRequest,
-        destination: 'close' | 'continue'
+    async openCreateNodePoolForm(
+        request: Pick<NodePoolCreateRequest, 'name' | 'labelKey' | 'labelValue'>,
+        clusterName?: string
     ): Promise<void> {
+        await this.page.locator(this.addNewNodePoolBtn).click();
+        if (clusterName) {
+            const cluster = this.page.getByRole('combobox', { name: 'Cluster', exact: true });
+            if (!(await cluster.inputValue()).includes(clusterName)) {
+                await cluster.click();
+                await this.page
+                    .getByRole('option')
+                    .filter({ has: this.page.getByText(clusterName, { exact: true }) })
+                    .click();
+            }
+        }
         await this.fillInputBySelector(this.nodePoolNameInput, request.name);
         if (request.labelKey && request.labelValue) {
             await this.selectOptionByExactValue(this.nodePoolLabelKeyInput, request.labelKey);
             await this.selectOptionByExactValue(this.nodePoolLabelValueInput, request.labelValue);
         }
+    }
 
+    private async createNodePool(
+        request: NodePoolCreateRequest,
+        destination: 'close' | 'continue'
+    ): Promise<void> {
+        await this.openCreateNodePoolForm(request);
         const submitBtn =
             destination === 'close' ? this.createNodePoolCloseBtn : this.createNodePoolContinueBtn;
         await Promise.all([
@@ -164,7 +185,6 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async createBasicNodePool(request: NodePoolCreateRequest): Promise<void> {
-        await this.page.locator(this.addNewNodePoolBtn).click();
         await this.createNodePool(request, 'close');
         await this.page.locator(this.addNewNodePoolBtn).waitFor({ state: 'visible' });
         logger.debug(`Node pool ${request.name} created successfully`);
@@ -178,7 +198,6 @@ export class NodePoolPage extends BaseV2Page {
             return;
         }
 
-        await this.page.locator(this.addNewNodePoolBtn).click();
         await this.createNodePool(request, 'continue');
         await this.page.locator(this.topologyStepBtn).click();
         await this.openPlacementSection();
@@ -217,9 +236,8 @@ export class NodePoolPage extends BaseV2Page {
     }
 
     async clickOnNodePoolRowByName(name: string): Promise<void> {
-        return await this.page
-            .locator(`.runai-table-row > td${this.nodePoolNameCol}:has-text("${name}")`)
-            .click();
+        const nameCell = this.page.getByRole('cell', { name, exact: true });
+        await this.page.locator(`${this.tableRow} > td${this.nodePoolNameCol}`).and(nameCell).click();
     }
 
     async clickOnCellByRowIndex(cell: string, nodePoolIndexRow: number): Promise<void> {
@@ -228,6 +246,110 @@ export class NodePoolPage extends BaseV2Page {
 
     async clickOnEditButton(): Promise<void> {
         await this.page.locator(this.editNodePoolBtn).click();
+    }
+
+    async openSchedulingStep(poolName: string): Promise<void> {
+        await this.openWizardEditStep(poolName, 'Scheduling mode', 'scheduling');
+    }
+
+    schedulingMode(mode: SchedulingMode): Locator {
+        return this.page.locator(`[aid="mode-${mode}"]`);
+    }
+
+    async selectSchedulingMode(mode: SchedulingMode): Promise<void> {
+        const option = this.schedulingMode(mode);
+        await option.click();
+        await expect(option).toBeChecked();
+        logger.info(`Selected scheduling mode "${mode}"`);
+    }
+
+    async saveSchedulingAndClose(): Promise<void> {
+        await this.page.locator('[aid="scheduling-save-close"]').click();
+        await expect(this.page).toHaveURL((url) => url.pathname === NODE_POOLS_PATH);
+        logger.info('Saved scheduling settings and closed wizard');
+    }
+
+    async openAdvancedSchedulingSettings(): Promise<Locator> {
+        const settings = this.page.locator('aside[aria-label="Advanced settings"]');
+        if (!(await settings.isVisible())) {
+            await this.page.locator('[aid="advanced-settings"]').click();
+        }
+        await expect(settings).toBeVisible();
+        return settings;
+    }
+
+    async moveDepartmentsToRank(departments: string[], rank: string): Promise<void> {
+        for (const name of departments) {
+            await this.page.getByRole('checkbox', { name: `Select ${name}`, exact: true }).click();
+        }
+        await this.page.locator('[aid="move-departments"]').click();
+        const dialog = this.page.getByRole('dialog', { name: 'Move to Rank' });
+        await dialog.getByRole('combobox', { name: 'Destination rank' }).click();
+        await this.page.getByRole('option', { name: rank, exact: true }).click();
+        await dialog.getByRole('button', { name: /^Move \d+ Department/i }).click();
+        await expect(dialog).toBeHidden();
+    }
+
+    async expandSchedulingRanks(): Promise<void> {
+        const collapsed = await this.page
+            .locator('[aid^="rank-"][aria-expanded="false"]')
+            .evaluateAll((elements) => elements.map((element) => element.getAttribute('aid')));
+        for (const aid of collapsed) await this.page.locator(`[aid="${aid}"]`).click();
+    }
+
+    async setSimulatedGpuDemand(slider: Locator, value: number): Promise<void> {
+        await slider.evaluate((input: HTMLInputElement, gpus) => {
+            input.value = String(gpus);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, value);
+        await expect(slider).toHaveValue(String(value));
+    }
+
+    async openWizardEditStep(poolName: string, menuItem: string, step: string): Promise<void> {
+        logger.info(`Opening node pool ${poolName} wizard step "${step}"`);
+        await this.page.goto(new URL(NODE_POOLS_PATH, config.tenantUrl).href);
+        await this.clickOnNodePoolRowByName(poolName);
+        await this.clickOnEditButton();
+        await this.page.getByRole('menuitem', { name: menuItem, exact: true }).click();
+        await this.page.locator(`[aid="wizard-step-item-${step}"][aria-current="step"]`).waitFor();
+    }
+
+    async editDepartmentGpuDraft(
+        departmentName: string,
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank',
+        value: number | string
+    ): Promise<void> {
+        const editor = await this.openDepartmentGpuEditor(departmentName, field);
+        await editor.getByRole('spinbutton', { name: field, exact: true }).fill(String(value));
+        await editor.getByRole('button', { name: /^apply$/i }).click();
+        await expect(editor).toBeHidden();
+        logger.info(`Updated draft ${field} for ${departmentName} to ${value}`);
+    }
+
+    async editGuaranteedGpuDraft(departmentName: string, gpu: number): Promise<void> {
+        await this.editDepartmentGpuDraft(departmentName, 'Guaranteed GPUs', gpu);
+    }
+
+    async openDepartmentGpuEditor(
+        departmentName: string,
+        field: 'Guaranteed GPUs' | 'Max GPU allocation' | 'Weight' | 'Weight within rank'
+    ): Promise<Locator> {
+        const row = this.page
+            .getByRole('row')
+            .filter({ has: this.page.getByText(departmentName, { exact: true }) });
+        if (!(await row.isVisible())) {
+            const collapsedRanks = this.page.locator('[aid^="rank-"][aria-expanded="false"]');
+            for (const rank of await collapsedRanks.all()) {
+                if (await row.isVisible()) break;
+                await rank.click();
+            }
+        }
+        await row.getByRole('button', { name: `${field} for ${departmentName}:` }).click();
+        const editor = this.page.getByRole('dialog', { name: field, exact: true });
+        await expect(editor).toBeVisible();
+        await expect(editor.getByRole('progressbar', { name: 'Loading project quotas' })).toBeHidden();
+        return editor;
     }
 
     async clickOnDeleteButton(): Promise<void> {

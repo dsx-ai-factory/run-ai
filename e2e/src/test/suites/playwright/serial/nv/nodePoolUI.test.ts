@@ -4,6 +4,7 @@
  */
 
 import { test, expect, DEBUG_TAGS } from '../../../../helpers/DebugInfoCollector';
+import { StatusCodes } from 'http-status-codes';
 import { tags } from '../../../../../modules/helpers/config/tags';
 import { supportedFrom, SupportedVersions } from '../../../../../modules/helpers/utils/SupporetedEnvsUtils';
 import {
@@ -28,7 +29,6 @@ import {
 } from '../../../../../modules/api/apis/backendClusterApi';
 import { Project as V1Project } from '../../../../../modules/api/apis/projectsDepartmentsApi';
 import { Project, Department } from '../../../../../modules/api/apis/orgUnitApi';
-import { Scope } from '../../../../../modules/api/apis/assetsApi';
 import { HybridForm } from '../../../../../modules/ui/runaiV2/pages/HybridSubmissionForm';
 import { NodeUtils } from '../../../../../modules/helpers/utils/NodeUtils';
 import { LoginUi } from '../../../../../modules/ui/runaiV2/pages/LoginUiUtils';
@@ -36,25 +36,31 @@ import { TrainingWorkload, config, nodePoolUtils, nodeUtils } from '../../../../
 import { logger } from '../../../../../modules/helpers/logger/logger';
 import { kubeCli } from '../../../../../modules/cli';
 import {
+    Nodepool,
     NodepoolUpdateFields,
     SchedulingConfiguration,
     GpuPodsPlacementStrategy
 } from '../../../../../modules/api/apis/clusterApi';
 import { PlacementStrategy as PlacementStrategyClusterApi } from '../../../../../modules/api/apis/clusterApi';
 import { Phase } from '../../../../../modules/api/apis/workloadsApi/generated/model/phase';
+import { Preemptibility } from '../../../../../modules/api/apis/workloadsApi/generated/model/preemptibility';
 import { WorkloadType } from '../../../../../modules/helpers/utils/WorkloadsCrudUtils';
-import { DepartmentPageV2 } from '../../../../../modules/ui/runaiV2/pages/DepartmentPageV2';
-import { ProjectPageV2 } from '../../../../../modules/ui/runaiV2/pages/ProjectPageV2';
-import { skipPlaywrightTest } from '../../../../../modules/helpers/utils/SkippedTestUtils';
-import { TestInfo } from '@playwright/test';
+import { GPU_ALLOCATION_STEP, OrgUnitsForm } from '../../../../../modules/ui/runaiV2/pages/OrgUnitsForm';
+import {
+    createOrgUnitThroughForm,
+    NODE_POOLS_API,
+    openNewDepartment,
+    openNewProject,
+    runCleanups,
+    SchedulingFormResources,
+    waitForPost
+} from '../../../../../modules/helpers/utils/testing/SchedulingFormsTestUtils';
 
 test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.workloads} ${tags.resource.nodepools} ${tags.teams.loong}, debugTags: ${DEBUG_TAGS.SYSTEM_LOGS}`, () => {
     supportedFrom(SupportedVersions.V2_18)(function () {
         let browserEngine: BrowserEngine;
         let authPage: AuthPage;
         let nodePoolPage: NodePoolPage;
-        let departmentPage: DepartmentPageV2;
-        let projectPage: ProjectPageV2;
         let workloadPage: WorkloadPage;
         let hybridForm: HybridForm;
         let gpuType: string;
@@ -66,8 +72,6 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
         let currentWorkloadNames: string[] = [];
         let loginUi: LoginUi;
         let videoName = '';
-        let createdDepartments: string[] = [];
-        let createdProjects: string[] = [];
 
         const TEST_NODE_POOL_LABEL_KEY = 'nodepool';
         const TEST_NODE_POOL_LABEL_VALUE = 'nptest';
@@ -111,8 +115,6 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             await browserEngine.start();
             authPage = new AuthPage(browserEngine.currentPage);
             nodePoolPage = new NodePoolPage(browserEngine.currentPage);
-            departmentPage = new DepartmentPageV2(browserEngine.currentPage);
-            projectPage = new ProjectPageV2(browserEngine.currentPage);
             workloadPage = new WorkloadPage(browserEngine.currentPage);
             hybridForm = new HybridForm(browserEngine.currentPage);
             loginUi = new LoginUi(browserEngine.currentPage);
@@ -159,32 +161,8 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
                     }
                     currentWorkloadNames = [];
                 }
-                if (createdProjects.length > 0) {
-                    for (const projectId of createdProjects) {
-                        try {
-                            await orgUnitUtils.deleteProjectAndNamespace(projectId, `project-${projectId}`);
-                        } catch (e) {
-                            logger.error(`Failed to delete project ${projectId}: ${e}`);
-                        }
-                    }
-                    createdProjects = [];
-                }
             } catch (e) {
-                logger.error('Project cleanup failed:', e);
-            }
-            try {
-                if (createdDepartments.length > 0) {
-                    for (const departmentId of createdDepartments) {
-                        try {
-                            await orgUnitUtils.deleteDepartment(departmentId);
-                        } catch (e) {
-                            logger.error(`Failed to delete department ${departmentId}: ${e}`);
-                        }
-                    }
-                    createdDepartments = [];
-                }
-            } catch (e) {
-                logger.error('Department cleanup failed:', e);
+                logger.error('Workload cleanup failed:', e);
             }
             try {
                 const nodes = await kubeCli.getNodes('nvidia.com/gpu.present=true');
@@ -662,161 +640,239 @@ test.describe(`Node Pool UI E2E Tests, tags: ${tags.tool.ui} ${tags.resource.wor
             });
         });
 
-        test('T4060000: Department node pool priority', async function ({}, testInfo: TestInfo) {
-            skipPlaywrightTest(
-                test,
-                testInfo,
-                'Creates its department and project through the V2 form steps, which the V3 forms replace'
-            );
+        supportedFrom(SupportedVersions.V3_1)(function () {
+            test.describe('V3 node pool priority', () => {
+                test.use({ testIdAttribute: 'aid' });
 
-            test.setTimeout(300 * 1000);
-            videoName = 'nodepool-department-priority';
+                test('T4060000: Department node pool priority', async () => {
+                    test.setTimeout(300_000);
+                    videoName = 'nodepool-department-priority';
 
-            let workerNodeName: string;
-            let nodePoolName: string;
-            let createdDepartment: Department;
-            let priorityProjectName: string;
-            let priorityNamespace: string;
-            const customLabelKey = 'nodepool1';
-            const customLabelValue = 'nptest1';
-            const workloadCount = 3;
-            // createAndWaitWorkloads uses the two-gpus compute template by default.
-            const gpuQuota = workloadCount * 2;
+                    const page = browserEngine.currentPage;
+                    const form = new OrgUnitsForm(page);
+                    const resources = new SchedulingFormResources();
+                    const admin = flowRootState.users.system_administrator;
+                    const researcher = flowRootState.users.l1_researcher;
+                    const cluster = flowRootState.cluster;
+                    const workloadCount = 3;
+                    const gpusPerWorkload = 2;
+                    const gpuQuota = workloadCount * gpusPerWorkload;
+                    const nodePoolName = objectGenerator.generateShortNameByPrefix('np-priority', 8);
+                    const labelKey = `0.e2e.run.ai/${nodePoolName}`;
+                    const departmentName = resources.newName('departments', 'dept-priority');
+                    const priorityProjectName = resources.newName('projects', 'proj-priority');
+                    const defaultPool = await nodePoolUtils.getDefaultNodePoolFromCluster(admin.accessToken);
+                    const worker = (await nodeUtils.getGpuNodes(gpuType)).find(
+                        (node) =>
+                            defaultPool.status?.nodes?.includes(node.name) &&
+                            node.gpuInfo.gpuCount >= gpuQuota
+                    );
+                    expect(
+                        worker,
+                        `A ready worker with at least ${gpuQuota} GPUs in the default pool is required`
+                    ).toBeDefined();
+                    const selectPool = page.getByTestId(`node-pools-priority-list-select-${nodePoolName}`);
+                    const priority = page.getByTestId(`node-pools-priority-list-item-number-${nodePoolName}`);
+                    const gpuStep = page.getByTestId('wizard-step-item-gpu-quota');
+                    const trainings: { id: string; name: string }[] = [];
 
-            await test.step('Setup: Label worker node for node pool affinity', async () => {
-                const nodes = await nodeUtils.getAllNodes();
-                workerNodeName = nodes.body.nodes.find((node) => node.name.includes('worker'))?.name;
-                expect(workerNodeName).not.toBeUndefined();
+                    try {
+                        const pool =
+                            await test.step('Create a Guaranteed quota pool for the labeled worker', async () => {
+                                await kubeCli.labelNode(worker.name, labelKey, nodePoolName);
+                                await waitUtils.waitForNodeLabel(labelKey, nodePoolName);
+                                await nodePoolPage.navigateToNodePools();
+                                await nodePoolPage.openCreateNodePoolForm(
+                                    { name: nodePoolName, labelKey, labelValue: nodePoolName },
+                                    cluster.name
+                                );
+                                const [created] = await Promise.all([
+                                    waitForPost(page, NODE_POOLS_API),
+                                    page.locator(nodePoolPage.createNodePoolContinueBtn).click()
+                                ]);
+                                expect(created.status()).toBe(StatusCodes.CREATED);
+                                const pool: Nodepool = await created.json();
+                                await expect(page.getByTestId('wizard-step-item-scheduling')).toHaveAttribute(
+                                    'aria-current',
+                                    'step',
+                                    { timeout: 45_000 }
+                                );
+                                await nodePoolPage.selectSchedulingMode('guaranteed');
+                                await nodePoolPage.saveSchedulingAndClose();
+                                const saved = await nodePoolUtils.waitForClusterNodePoolPhase(pool.id);
+                                expect(saved).toMatchObject({
+                                    name: nodePoolName,
+                                    labelKey,
+                                    labelValue: nodePoolName,
+                                    status: { nodes: [worker.name] },
+                                    schedulingCapabilities: { quota: true, ranks: true }
+                                });
+                                return saved;
+                            });
 
-                await kubeCli.labelNode(workerNodeName, customLabelKey, customLabelValue);
-                await waitUtils.waitForNodeLabel(customLabelKey, customLabelValue);
+                        const department =
+                            await test.step('Create the Department and save its GPU allocation', async () => {
+                                await openNewDepartment(page, departmentName);
+                                const created = await createOrgUnitThroughForm<Department>(
+                                    page,
+                                    'departments',
+                                    () => page.getByTestId('wizard-primary-btn').click()
+                                );
+                                expect(created).toMatchObject({
+                                    name: departmentName,
+                                    clusterId: cluster.uuid
+                                });
+                                await expect(gpuStep).toHaveAttribute('aria-current', 'step');
+                                await selectPool.click();
+                                await nodePoolPage.editGuaranteedGpuDraft(created.name, gpuQuota);
+                                await page.getByTestId('save-gpu-allocation').click();
+                                await expect
+                                    .poll(
+                                        async () =>
+                                            (await orgUnitUtils.getDepartment(created.id)).resources.find(
+                                                (entry) => entry.nodePool.id === pool.id
+                                            )?.gpu.deserved
+                                    )
+                                    .toBe(gpuQuota);
+                                return created;
+                            });
+
+                        const priorityProject =
+                            await test.step('Save and reopen the Project GPU allocation and pool order', async () => {
+                                await openNewProject(page, department, priorityProjectName);
+                                const created = await createOrgUnitThroughForm<Project>(
+                                    page,
+                                    'projects',
+                                    () => page.getByTestId('wizard-primary-btn').click()
+                                );
+                                expect(created).toMatchObject({
+                                    name: priorityProjectName,
+                                    parentId: department.id
+                                });
+                                await expect(gpuStep).toHaveAttribute('aria-label', 'GPU allocation');
+                                await expect(gpuStep).toHaveAttribute('aria-current', 'step');
+                                await selectPool.click();
+                                await form.moveNodePoolToFirst(nodePoolName);
+                                await nodePoolPage.editGuaranteedGpuDraft(created.name, gpuQuota);
+                                await page.getByTestId('wizard-primary-btn').click();
+                                await page.getByTestId('unsaved-changes-save').click();
+                                await expect(page.getByTestId('unsaved-changes-save')).toBeHidden();
+
+                                const saved = await orgUnitUtils.getProject(created.id);
+                                expect(saved.defaultNodePools?.[0]).toBe(nodePoolName);
+                                expect(
+                                    saved.resources.find((entry) => entry.nodePool.id === pool.id)?.gpu
+                                        .deserved
+                                ).toBe(gpuQuota);
+                                await form.openEditStep('projects', saved, GPU_ALLOCATION_STEP);
+                                await selectPool.click();
+                                await expect(priority).toHaveText('1');
+                                await expect(
+                                    page.getByRole('button', {
+                                        name: `Guaranteed GPUs for ${saved.name}: ${gpuQuota}`,
+                                        exact: true
+                                    })
+                                ).toBeVisible();
+                                return saved;
+                            });
+
+                        await test.step('Save and reopen the Department pool order', async () => {
+                            await form.openEditStep('departments', department, GPU_ALLOCATION_STEP);
+                            await selectPool.click();
+                            if (await form.moveNodePoolToFirst(nodePoolName)) {
+                                await page.getByTestId('save-gpu-allocation').click();
+                            }
+                            await expect
+                                .poll(
+                                    async () =>
+                                        (await orgUnitUtils.getDepartment(department.id))
+                                            .defaultNodePools?.[0]
+                                )
+                                .toBe(nodePoolName);
+                            await form.openEditStep('departments', department, GPU_ALLOCATION_STEP);
+                            await selectPool.click();
+                            await expect(priority).toHaveText('1');
+                            await expect(
+                                page.getByRole('button', {
+                                    name: `Guaranteed GPUs for ${department.name}: ${gpuQuota}`,
+                                    exact: true
+                                })
+                            ).toBeVisible();
+                        });
+
+                        await test.step('Run three GPU workloads on the labeled worker as an L1 researcher', async () => {
+                            const namespace =
+                                priorityProject.status?.namespace ||
+                                Utils.namespaceFromProjectName(priorityProject.name);
+                            await waitUtils.waitForNamespaceToExist(namespace);
+                            for (let index = 0; index < workloadCount; index++) {
+                                const { body: training } = await workloadsCrudUtils.createTraining(
+                                    objectGenerator.generateShortNameByPrefix('priority-np-job'),
+                                    true,
+                                    cluster.uuid,
+                                    priorityProject.id,
+                                    {
+                                        image: config.quickStartImage.ubuntu,
+                                        command: 'sleep 300',
+                                        compute: { gpuDevicesRequest: gpusPerWorkload },
+                                        preemptibility: Preemptibility.Preemptible
+                                    },
+                                    researcher.accessToken
+                                );
+                                trainings.push({ id: training.workloadId, name: training.name });
+                            }
+                            await Promise.all(
+                                trainings.map(({ id }) =>
+                                    workloadsCrudUtils.waitForWorkloadPhase(
+                                        id,
+                                        Phase.Running,
+                                        WorkloadType.TRAINING,
+                                        undefined,
+                                        120
+                                    )
+                                )
+                            );
+                            await assertWorkloadsOnSpecificNode(
+                                trainings.map(({ name }) => name),
+                                namespace,
+                                worker.name
+                            );
+                        });
+                    } finally {
+                        const errors = await runCleanups([
+                            async (): Promise<void> => {
+                                workloadsCrudUtils.accessToken = admin.accessToken;
+                                const deletions = await Promise.allSettled(
+                                    trainings.map(({ id }) => workloadsCrudUtils.deleteTraining(id))
+                                );
+                                expect(
+                                    deletions.every(({ status }) => status === 'fulfilled'),
+                                    'The test workloads should be deleted'
+                                ).toBe(true);
+                            },
+                            (): Promise<void> => resources.cleanup(),
+                            async (): Promise<void> => {
+                                const pools = await nodePoolUtils.getAllNodePoolsByClusterAndValidate(
+                                    admin.accessToken,
+                                    cluster.uuid,
+                                    [`name==${nodePoolName}`]
+                                );
+                                for (const pool of pools.filter((pool) => pool.labelKey === labelKey)) {
+                                    await nodePoolUtils.cleanupSchedulingPool({
+                                        nodePoolId: pool.id,
+                                        nodePoolName: pool.name
+                                    });
+                                }
+                            },
+                            async (): Promise<void> => {
+                                await kubeCli.unLabelNode(worker.name, labelKey);
+                                expect((await kubeCli.getNodeLabels(worker.name))[labelKey]).toBeUndefined();
+                            }
+                        ]);
+                        expect(errors, 'Node pool priority test cleanup failed').toEqual([]);
+                    }
+                });
             });
-
-            try {
-                await test.step('Create node pool with custom node affinity', async () => {
-                    nodePoolName = 'np-priority';
-                    nodePoolName = objectGenerator.generateNameByPrefix(nodePoolName);
-                    createdNodePools.push(nodePoolName);
-
-                    await nodePoolPage.navigateToNodePools();
-                    const nodePoolRequest: NodePoolCreateRequest = {
-                        name: nodePoolName,
-                        labelKey: customLabelKey,
-                        labelValue: customLabelValue
-                    };
-                    await nodePoolPage.createBasicNodePool(nodePoolRequest);
-                    expect(await nodePoolPage.isTableIncludeNodePool(nodePoolName)).toBe(true);
-                    await nodePoolUtils.waitForNodePoolCrdProperty(
-                        nodePoolName,
-                        'status',
-                        (status) =>
-                            status?.phase === NodePool.StatusEnum.Ready &&
-                            status.nodes?.some(
-                                (node) =>
-                                    node.name === workerNodeName && node.status === NodePool.StatusEnum.Ready
-                            )
-                    );
-
-                    const createdNodePool = (await waitUtils.waitForObject(
-                        async () => {
-                            const allNodePools = await nodePoolUtils.getAllBackendNodePoolsAndValidate();
-                            return allNodePools.find((np) => np.name === nodePoolName);
-                        },
-                        `wait for nodePool ${nodePoolName} to be created`,
-                        30
-                    )) as NodePool;
-
-                    expect(createdNodePool).toBeDefined();
-                    expect(createdNodePool.id).toBeDefined();
-
-                    expect(createdNodePool.labelKey).toBe(customLabelKey);
-                    expect(createdNodePool.labelValue).toBe(customLabelValue);
-                });
-
-                await test.step('Create department with node pool priority configuration', async () => {
-                    const departmentName = objectGenerator.generateNameByPrefix('dept-priority');
-
-                    await departmentPage.goToPage();
-                    await departmentPage.createDepartment(departmentName, undefined, [
-                        { [nodePoolName]: gpuQuota }
-                    ]);
-
-                    createdDepartment = (await waitUtils.waitForObject(
-                        async () => {
-                            const allDepartments = await orgUnitUtils.getDepartments();
-                            return allDepartments.find((dept) => dept.name === departmentName);
-                        },
-                        `wait for department ${departmentName} to be created`,
-                        30
-                    )) as Department;
-
-                    expect(createdDepartment).toBeDefined();
-                    expect(createdDepartment.id).toBeDefined();
-                    createdDepartments.push(createdDepartment.id);
-                });
-
-                await test.step('Create project under department with node pool at top priority', async () => {
-                    priorityProjectName = objectGenerator.generateNameByPrefix('proj-priority');
-
-                    await projectPage.goToPage();
-                    await projectPage.createProject(
-                        priorityProjectName,
-                        undefined,
-                        [{ [nodePoolName]: gpuQuota }],
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        {
-                            scope: Scope.Department,
-                            scopeEntityName: createdDepartment.name
-                        }
-                    );
-
-                    const createdProject = (await waitUtils.waitForObject(
-                        async () => {
-                            const allProjects = await orgUnitUtils.getProjectsByClusterId();
-                            return allProjects.find((proj) => proj.name === priorityProjectName);
-                        },
-                        `wait for project ${priorityProjectName} to be created`,
-                        30
-                    )) as Project;
-
-                    expect(createdProject).toBeDefined();
-                    expect(createdProject.id).toBeDefined();
-                    createdProjects.push(createdProject.id);
-                });
-
-                await test.step('Submit workloads as L1 researcher', async () => {
-                    await loginAsUser(authPage, loginUi, flowRootState.users.l1_researcher);
-
-                    currentWorkloadNames = await createAndWaitWorkloads(
-                        hybridForm,
-                        workloadPage,
-                        workloadCount,
-                        [nodePoolName],
-                        priorityProjectName,
-                        flowRootState.cluster.name,
-                        'priority-np-job'
-                    );
-                });
-
-                await test.step('Verify workloads are scheduled on the correct node', async () => {
-                    priorityNamespace = Utils.namespaceFromProjectName(priorityProjectName);
-                    await assertWorkloadsOnSpecificNode(
-                        currentWorkloadNames,
-                        priorityNamespace,
-                        workerNodeName
-                    );
-                    logger.info(
-                        `Successfully verified that all ${currentWorkloadNames.length} workloads are running on node ${workerNodeName}`
-                    );
-                });
-            } finally {
-                await test.step('Cleanup: Remove node labels', async () => {
-                    await kubeCli.unLabelNode(workerNodeName, customLabelKey);
-                });
-            }
         });
 
         test('T5073840: Edit node pool GPU replacement strategy', async function () {

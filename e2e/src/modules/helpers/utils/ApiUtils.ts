@@ -282,6 +282,14 @@ export class ApiUtils {
         await this.setLimitOverQuotaSubscription(true, accessToken);
     }
 
+    async isLimitOverQuotaSubscriptionEnabled(
+        accessToken = flowRootState.users.system_administrator.accessToken
+    ): Promise<boolean> {
+        orgUnitService.settingsApi.accessToken = accessToken;
+        const { body } = await orgUnitService.settingsApi.getOrgUnitSettings();
+        return body.limitQuotaOverSubscription.enabled;
+    }
+
     async disableLimitOverQuotaSubscription(accessToken?: string): Promise<void> {
         await this.setLimitOverQuotaSubscription(false, accessToken);
     }

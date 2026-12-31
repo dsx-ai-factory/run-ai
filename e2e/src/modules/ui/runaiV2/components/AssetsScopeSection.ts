@@ -17,6 +17,10 @@ export class AssetsScopeSection extends BaseV2Page {
 
     searchElement: string;
 
+    private readonly orgTreeSearchInput: string;
+
+    private readonly orgTreeNodeHeader: string;
+
     tenantScopeLabel: string;
 
     departmentScopeLabel: string;
@@ -39,8 +43,10 @@ export class AssetsScopeSection extends BaseV2Page {
         this.scopeTreeBtn = '[aid="scope-tree-btn"]';
         this.scopeModalSelectBtn = '[aid="org-tree-modal-select-btn"]';
         this.searchElement = '[placeholder="Search for a cluster, department, or project"]';
+        this.orgTreeSearchInput = '[aid="org-tree-search-input"]';
+        this.orgTreeNodeHeader = '.q-tree__node-header';
 
-        this.tenantScopeLabel = '.q-tree__node-header >> nth=0';
+        this.tenantScopeLabel = `${this.orgTreeNodeHeader} >> nth=0`;
         this.clusterScopeLabel = '.q-tree__children > div > div >> nth=0';
         this.departmentScopeLabel =
             '.q-tree__children > div > div:nth-child(2) > div > div > div > .q-tree__node-header-content >> nth=0';
@@ -50,6 +56,19 @@ export class AssetsScopeSection extends BaseV2Page {
         this.departmentScopeCheckbox = 'div[role="checkbox"] >> nth=2';
         this.projectScopeCheckboxDepartmentsEnabled = 'div[role="checkbox"] >> nth=3';
         this.projectScopeCheckboxDepartmentsDisabled = 'div[role="checkbox"] >> nth=2';
+    }
+
+    async selectDepartmentByPath(clusterName: string, departmentName: string): Promise<void> {
+        await this.page.locator(this.scopeTreeBtn).click();
+        await this.page.locator(this.orgTreeSearchInput).fill(departmentName);
+        const pathSuffix = `/${clusterName}/${departmentName}`;
+        const departmentLabel = this.page.locator(`[aid$=${JSON.stringify(pathSuffix)}]`);
+        await this.page
+            .locator(this.orgTreeNodeHeader)
+            .filter({ has: departmentLabel })
+            .getByRole('checkbox')
+            .check();
+        await this.page.locator(this.scopeModalSelectBtn).click();
     }
 
     private async clickOnCurrentClusterLabel(): Promise<void> {
