@@ -1988,39 +1988,53 @@ class KubeCli extends KubeCliContextProvider {
         }
     }
 
-    async setSchedulingShardArg(
-        argName: string,
-        value: string | null,
-        shardName = 'default'
-    ): Promise<string | undefined> {
-        const shard = (await this.CustomObjectsApi.getClusterCustomObject({
-            group: 'kai.scheduler',
+    async getRunaiSchedulerExtraArg(argName: string): Promise<string | undefined> {
+        const rc = (await this.CustomObjectsApi.getNamespacedCustomObject({
+            group: 'run.ai',
             version: 'v1',
-            plural: 'schedulingshards',
-            name: shardName
-        })) as { spec?: { args?: Record<string, string> } };
+            namespace: 'runai',
+            plural: 'runaiconfigs',
+            name: 'runai'
+        })) as {
+            spec?: { 'runai-scheduler'?: { args?: { extraArgs?: Record<string, string> } } };
+        };
 
-        const args = { ...(shard.spec?.args ?? {}) };
-        const previousValue = args[argName];
+        return rc.spec?.['runai-scheduler']?.args?.extraArgs?.[argName];
+    }
+
+    async setRunaiSchedulerExtraArg(argName: string, value: string | null): Promise<void> {
+        const rc = (await this.CustomObjectsApi.getNamespacedCustomObject({
+            group: 'run.ai',
+            version: 'v1',
+            namespace: 'runai',
+            plural: 'runaiconfigs',
+            name: 'runai'
+        })) as {
+            spec?: { 'runai-scheduler'?: { args?: { extraArgs?: Record<string, string> } } };
+        };
+
+        const schedulerCfg = { ...(rc.spec?.['runai-scheduler'] ?? {}) };
+        const schedulerArgs = { ...(schedulerCfg.args ?? {}) };
+        const extraArgs = { ...(schedulerArgs.extraArgs ?? {}) };
 
         if (value === null) {
-            delete args[argName];
+            delete extraArgs[argName];
         } else {
-            args[argName] = value;
+            extraArgs[argName] = value;
         }
 
-        await this.CustomObjectsApi.patchClusterCustomObject({
-            group: 'kai.scheduler',
-            version: 'v1',
-            plural: 'schedulingshards',
-            name: shardName,
-            body: [{ op: 'add', path: '/spec/args', value: args }]
-        });
+        schedulerArgs.extraArgs = extraArgs;
+        schedulerCfg.args = schedulerArgs;
 
-        await waitUtils.waitForDeploymentArgRollout(`runai-scheduler-${shardName}`, 'runai', argName, value);
-        await new Promise((r) => setTimeout(r, 15000));
+        const ok = await this.patchRunaiConfig([
+            { op: 'add', path: '/spec/runai-scheduler', value: schedulerCfg }
+        ]);
 
-        return previousValue;
+        if (!ok) {
+            throw new Error(`Failed to patch RunaiConfig runai-scheduler extraArg ${argName}=${value}`);
+        }
+
+        await waitUtils.waitForDeploymentArgRollout('runai-scheduler-default', 'runai', argName, value);
     }
 }
 

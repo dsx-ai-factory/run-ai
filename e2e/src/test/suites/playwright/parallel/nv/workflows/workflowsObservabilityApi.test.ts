@@ -15,6 +15,7 @@ import {
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
+import { isArgoWorkflowsInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import {
     supportedFrom,
     SupportedVersions
@@ -56,10 +57,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             );
 
         test.beforeAll(async () => {
-            test.skip(
-                !(await workflowUtils.hasArgoWorkflowCrd()),
-                'Requires the Argo Workflow CRD serving v1alpha1'
-            );
+            test.skip(!(await isArgoWorkflowsInstalled()), 'Requires the Argo Workflow CRD serving v1alpha1');
 
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);

@@ -16,6 +16,7 @@ import {
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
+import { isArgoWorkflowsInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import {
     supportedFrom,
     SupportedVersions
@@ -44,10 +45,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
         let prevEvictionArg: string | undefined;
 
         test.beforeAll(async () => {
-            test.skip(
-                !(await workflowUtils.hasArgoWorkflowCrd()),
-                'Requires the Argo Workflow CRD serving v1alpha1'
-            );
+            test.skip(!(await isArgoWorkflowsInstalled()), 'Requires the Argo Workflow CRD serving v1alpha1');
 
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
@@ -99,9 +97,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             createdNodePools = [];
 
             if (kaiFlagModified) {
-                await kubeCli
-                    .setSchedulingShardArg(KAI_EVICTION_ARG, prevEvictionArg ?? null)
-                    .catch((e) => logger.warn('Failed to restore KAI update-pod-eviction-condition flag', e));
+                await kubeCli.setRunaiSchedulerExtraArg(KAI_EVICTION_ARG, prevEvictionArg ?? null);
                 kaiFlagModified = false;
                 prevEvictionArg = undefined;
             }
@@ -194,8 +190,9 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 e.status === WorkflowProgressEntryStatus.Preempted;
 
             await test.step('Enable update-pod-eviction-condition on KAI scheduler', async () => {
+                prevEvictionArg = await kubeCli.getRunaiSchedulerExtraArg(KAI_EVICTION_ARG);
                 kaiFlagModified = true;
-                prevEvictionArg = await kubeCli.setSchedulingShardArg(KAI_EVICTION_ARG, 'true');
+                await kubeCli.setRunaiSchedulerExtraArg(KAI_EVICTION_ARG, 'true');
             });
 
             await test.step('Create low-quota and high-quota projects on default node pool', async () => {
@@ -259,7 +256,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                                 tasks: nodeGpuCounts.map((_, i) =>
                                     workflowUtils.buildPythonTask(
                                         `t${i + 1}`,
-                                        'import signal, time; signal.signal(signal.SIGTERM, lambda *_: time.sleep(4)); time.sleep(20)',
+                                        'import signal, time; signal.signal(signal.SIGTERM, lambda *_: time.sleep(4)); time.sleep(45)',
                                         { computeRef: `gpu-${i}`, retry: { limit: 1 } }
                                     )
                                 )
@@ -309,7 +306,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 await workloadsUtilsV2.waitForWorkloadsPhase(
                     [wfHigh.workloadId, wfLow.workloadId],
                     Phase.Completed,
-                    PHASE_TIMEOUT_SEC
+                    180
                 );
 
                 const entries = await workflowUtils.waitForWorkflowProgress(

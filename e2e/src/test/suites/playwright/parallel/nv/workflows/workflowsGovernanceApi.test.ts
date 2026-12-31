@@ -18,6 +18,7 @@ import {
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
+import { isArgoWorkflowsInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import {
     supportedFrom,
     SupportedVersions
@@ -71,10 +72,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
         };
 
         test.beforeAll(async () => {
-            test.skip(
-                !(await workflowUtils.hasArgoWorkflowCrd()),
-                'Requires the Argo Workflow CRD serving v1alpha1'
-            );
+            test.skip(!(await isArgoWorkflowsInstalled()), 'Requires the Argo Workflow CRD serving v1alpha1');
 
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
@@ -623,26 +621,33 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         {
                             name: 'g1',
                             tasks: [
-                                workflowUtils.buildShellTask('t1', 'sleep 15', { retry: { limit: 1 } }),
-                                workflowUtils.buildShellTask('t2', 'sleep 15')
+                                workflowUtils.buildShellTask('t1', 'sleep 120', { retry: { limit: 1 } }),
+                                workflowUtils.buildShellTask('t2', 'sleep 120')
                             ]
                         }
                     ]
                 });
 
-                await workflowUtils.waitForWorkflowProgress(
+                const runningEntries = await workflowUtils.waitForWorkflowProgress(
                     wfPodDel.workloadId,
-                    (list) =>
-                        list.find((e) => e.path === 'g1(1).t1')?.status ===
-                            WorkflowProgressEntryStatus.Running &&
-                        list.find((e) => e.path === 'g1(1).t2')?.status ===
-                            WorkflowProgressEntryStatus.Running,
-                    'Wait for g1(1).t1 and g1(1).t2 to reach Running in /progress',
+                    (list) => {
+                        const t1 = list.find((e) => e.path === 'g1(1).t1');
+                        const t2 = list.find((e) => e.path === 'g1(1).t2');
+
+                        return (
+                            t1?.status === WorkflowProgressEntryStatus.Running &&
+                            Boolean(t1?.podId) &&
+                            t2?.status === WorkflowProgressEntryStatus.Running &&
+                            Boolean(t2?.podId)
+                        );
+                    },
+                    'Wait for g1(1).t1 and g1(1).t2 to reach Running with podId in /progress',
                     90
                 );
 
+                const t1PodUid = runningEntries.find((e) => e.path === 'g1(1).t1')?.podId;
                 const pods = await workflowUtils.listWorkflowPods(projectNs, wfPodDel.name);
-                const t1Pod = pods.find((p) => p.metadata?.labels?.['run.ai/workflow-task'] === 't1');
+                const t1Pod = pods.find((p) => p.metadata?.uid === t1PodUid);
                 expect(t1Pod?.metadata?.name).toBeDefined();
 
                 await kubeCli.deletePod(t1Pod?.metadata?.name as string, projectNs);
@@ -654,9 +659,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                             (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2'
                         );
 
-                        return t2Entries.length === 2 && t2Entries.every((e) => Boolean(e.podId));
+                        return (
+                            t2Entries.length === 2 &&
+                            t2Entries[0].status !== WorkflowProgressEntryStatus.Running &&
+                            t2Entries.every((e) => Boolean(e.podId))
+                        );
                     },
-                    'Wait for t2 to restart into attempt 2 with podId after t1 pod deletion',
+                    'Wait for t2 attempt 1 to stop and attempt 2 to start with podId after t1 pod deletion',
                     90
                 );
 
@@ -664,6 +673,9 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2'
                 );
 
+                expect([WorkflowProgressEntryStatus.Failed, WorkflowProgressEntryStatus.Stopped]).toContain(
+                    t2Attempts[0].status
+                );
                 expect(t2Attempts[0].podId).toBeTruthy();
                 expect(t2Attempts[1].podId).toBeTruthy();
                 expect(t2Attempts[0].podId).not.toBe(t2Attempts[1].podId);

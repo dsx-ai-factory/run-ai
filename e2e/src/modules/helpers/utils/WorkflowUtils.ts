@@ -5,7 +5,6 @@
 
 import http from 'http';
 import axios from 'axios';
-import { StatusCodes } from 'http-status-codes';
 import { V1Pod } from '@kubernetes/client-node';
 import { workloadsCrudService } from '../../api';
 import {
@@ -61,19 +60,6 @@ export class WorkflowUtils {
             labelSelector: `run.ai/workflow=${workflowName}`
         });
         return pods.items;
-    }
-
-    async hasArgoWorkflowCrd(version = 'v1alpha1'): Promise<boolean> {
-        const argoWorkflowCrd = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
-            name: 'workflows.argoproj.io'
-        }).catch((error) => {
-            if (error.code !== StatusCodes.NOT_FOUND) {
-                throw error;
-            }
-
-            return undefined;
-        });
-        return Boolean(argoWorkflowCrd?.spec.versions.some((v) => v.name === version && v.served));
     }
 
     async getTaskAttemptLogs(

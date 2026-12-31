@@ -710,6 +710,8 @@ export class WaitUtils {
         expectedValue: string | null,
         timeout = 90
     ): Promise<void> {
+        const isAvailable = this.isDeploymentReadyFn(deploymentName, namespace);
+
         await this.waitForCondition(
             async () => {
                 const dep = await kubeCli.AppsV1Api.readNamespacedDeployment({
@@ -734,14 +736,14 @@ export class WaitUtils {
                 }
 
                 const desiredReplicas = dep.spec?.replicas ?? 1;
-
-                return (
+                const replicasReady =
                     desiredReplicas > 0 &&
                     dep.status?.replicas === desiredReplicas &&
                     dep.status?.updatedReplicas === desiredReplicas &&
                     dep.status?.readyReplicas === desiredReplicas &&
-                    dep.status?.availableReplicas === desiredReplicas
-                );
+                    dep.status?.availableReplicas === desiredReplicas;
+
+                return replicasReady && (await isAvailable());
             },
             `Wait for ${namespace}/${deploymentName} rollout with ${argName}=${expectedValue}`,
             true,

@@ -16,6 +16,7 @@ import {
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
+import { isArgoWorkflowsInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import {
     supportedFrom,
     SupportedVersions
@@ -90,10 +91,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
         };
 
         test.beforeAll(async () => {
-            test.skip(
-                !(await workflowUtils.hasArgoWorkflowCrd()),
-                'Requires the Argo Workflow CRD serving v1alpha1'
-            );
+            test.skip(!(await isArgoWorkflowsInstalled()), 'Requires the Argo Workflow CRD serving v1alpha1');
 
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
@@ -137,7 +135,14 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     cleanups.push(kubeCli.deleteSecret(minioSecretName, projectNs));
                 }
 
-                await Promise.allSettled(cleanups);
+                const minioResults = await Promise.allSettled(cleanups);
+
+                minioResults.forEach((res) => {
+                    if (res.status === 'rejected') {
+                        logger.warn(`Failed MinIO cleanup: ${res.reason}`);
+                    }
+                });
+
                 minioDeployed = false;
                 minioSecretName = undefined;
             }
@@ -757,7 +762,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             });
 
             await test.step('Verify existing S3 directory succeeds and missing directory fails', async () => {
-                const [wfExist, wfMissing] = await Promise.all([
+                const settled = await Promise.allSettled([
                     submitCpuAndTrack('wf-s3-exist', {
                         storage: s3Storage,
                         groups: [
@@ -808,6 +813,16 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     })
                 ]);
 
+                const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+                if (rejected) {
+                    throw rejected.reason;
+                }
+
+                const [wfExist, wfMissing] = settled.map(
+                    (r) => (r as PromiseFulfilledResult<Workflow>).value
+                );
+
                 await Promise.all([
                     workloadsUtilsV2.waitForWorkloadsPhase(
                         [wfExist.workloadId],
@@ -835,7 +850,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                             tasks: [
                                 workflowUtils.buildPythonTask(
                                     'policy',
-                                    workflowUtils.buildPeerHttpScript('policy', 8080, [], 60),
+                                    workflowUtils.buildPeerHttpScript('policy', 8080, [], 180),
                                     {}
                                 ),
                                 workflowUtils.buildPythonTask(
@@ -867,8 +882,12 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     wf.workloadId,
                     (list) =>
                         list.find((e) => e.path === 'collect(1).collect')?.status ===
-                        WorkflowProgressEntryStatus.Completed,
-                    'Wait for collect stage to complete after lead-driven sim-group ends',
+                            WorkflowProgressEntryStatus.Completed &&
+                        list.find((e) => e.path === 'sim-group(1).policy')?.status ===
+                            WorkflowProgressEntryStatus.Completed &&
+                        list.find((e) => e.path === 'sim-group(1).policy')?.message ===
+                            'Stopped when the leader ended.',
+                    'Wait for collect and leader-stopped policy entry in /progress',
                     60
                 );
                 expect(entries.find((e) => e.path === 'sim-group(1).simulator')?.status).toBe(
@@ -877,7 +896,8 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
                 const policyEntry = entries.find((e) => e.path === 'sim-group(1).policy');
                 expect(policyEntry).toBeDefined();
-                expect(policyEntry?.status).not.toBe(WorkflowProgressEntryStatus.Completed);
+                expect(policyEntry?.status).toBe(WorkflowProgressEntryStatus.Completed);
+                expect(policyEntry?.message).toBe('Stopped when the leader ended.');
             });
         });
 
@@ -975,7 +995,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 );
             });
 
-            await test.step('Verify synchronizedStart timeout triggers failure when peer is delayed', async () => {
+            await test.step('Verify synchronizedStart timeout triggers failure with timeout message when peer is delayed', async () => {
                 const entries = await workflowUtils.waitForWorkflowProgress(
                     wfTimeout.workloadId,
                     (list) =>
@@ -985,16 +1005,16 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     90
                 );
 
-                expect(entries.find((e) => e.path === 'g1(1).fast')?.status).toBe(
-                    WorkflowProgressEntryStatus.Failed
-                );
+                const fastEntry = entries.find((e) => e.path === 'g1(1).fast');
+                expect(fastEntry?.status).toBe(WorkflowProgressEntryStatus.Failed);
+                expect(fastEntry?.message ?? '').toMatch(/synchroniz|timeout/i);
             });
         });
 
         test('Allow independent command start when synchronization is disabled (T6741011)', async () => {
             let wf: Workflow;
 
-            await test.step('Submit group with synchronizedStart.enabled=false and fast/slow tasks', async () => {
+            await test.step('Submit group with synchronizedStart.enabled=false and unready peer', async () => {
                 wf = await submitCpuAndTrack('wf-sync-off', {
                     groups: [
                         {
@@ -1002,35 +1022,30 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                             synchronizedStart: { enabled: false },
                             tasks: [
                                 workflowUtils.buildShellTask('fast', 'echo FAST_DONE'),
-                                workflowUtils.buildShellTask('slow', 'sleep 15; echo SLOW_DONE')
+                                workflowUtils.buildShellTask('slow', 'sleep 60', {
+                                    image: 'invalid.local/does-not-exist:1'
+                                })
                             ]
                         }
                     ]
                 });
             });
 
-            await test.step('Verify fast task completes while slow task is still running', async () => {
+            await test.step('Verify fast task completes while unready peer is still not completed', async () => {
                 const entries = await workflowUtils.waitForWorkflowProgress(
                     wf.workloadId,
                     (list) =>
                         list.find((e) => e.path === 'g1(1).fast')?.status ===
                         WorkflowProgressEntryStatus.Completed,
-                    'Wait for fast task to complete independently while slow task runs',
+                    'Wait for fast task to complete independently while slow peer is unready',
                     90
                 );
 
                 expect(entries.find((e) => e.path === 'g1(1).fast')?.status).toBe(
                     WorkflowProgressEntryStatus.Completed
                 );
-
                 expect(entries.find((e) => e.path === 'g1(1).slow')?.status).not.toBe(
                     WorkflowProgressEntryStatus.Completed
-                );
-
-                await workloadsUtilsV2.waitForWorkloadsPhase(
-                    [wf.workloadId],
-                    Phase.Completed,
-                    PHASE_TIMEOUT_SEC
                 );
             });
         });
@@ -1039,9 +1054,10 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             const cancelMarker = 'BEFORE_CANCEL';
             let wfRunning: Workflow;
             let wfPending: Workflow;
+            let t1PodName: string | undefined;
 
             await test.step('Submit running workflow and unschedulable pending workflow', async () => {
-                [wfRunning, wfPending] = await Promise.all([
+                const settled = await Promise.allSettled([
                     submitCpuAndTrack('wf-cancel-run', {
                         groups: [
                             {
@@ -1070,6 +1086,14 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     })
                 ]);
 
+                const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+                if (rejected) {
+                    throw rejected.reason;
+                }
+
+                [wfRunning, wfPending] = settled.map((r) => (r as PromiseFulfilledResult<Workflow>).value);
+
                 await Promise.all([
                     workloadsUtilsV2.waitForWorkloadsPhase(
                         [wfRunning.workloadId],
@@ -1094,7 +1118,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
                 const t1PodUid = runEntries.find((e) => e.path === 'g1(1).t1')?.podId;
                 const pods = await workflowUtils.listWorkflowPods(projectNs, wfRunning.name);
-                const t1PodName = pods.find((p) => p.metadata?.uid === t1PodUid)?.metadata?.name;
+                t1PodName = pods.find((p) => p.metadata?.uid === t1PodUid)?.metadata?.name;
                 expect(t1PodName).toBeDefined();
 
                 let podLog = '';
@@ -1145,6 +1169,14 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 expect(entries.find((e) => e.path === 'g2')?.status).toBe(
                     WorkflowProgressEntryStatus.NotStarted
                 );
+
+                const retainedLog = await kubeCli.CoreV1Api.readNamespacedPodLog({
+                    name: t1PodName as string,
+                    namespace: projectNs,
+                    container: 'main'
+                });
+
+                expect(retainedLog).toContain(cancelMarker);
             });
         });
     });

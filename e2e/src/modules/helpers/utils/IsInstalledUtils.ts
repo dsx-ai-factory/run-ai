@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { StatusCodes } from 'http-status-codes';
 import { bashCli, kubeCli } from '../../cli';
 import { logger, flowRootState, clusterService, crds } from '..';
 import { DisplayedCluster } from '../../api/apis/clusterApi';
@@ -29,6 +30,20 @@ export async function isDynamoInstalled(): Promise<boolean> {
 export async function isSnapshotInstalled(): Promise<boolean> {
     // The same fact Run:ai turns its snapshot integration on by.
     return kubeCli.isCrdInstalled(crds.snapshotJobCrd);
+}
+
+export async function isArgoWorkflowsInstalled(version = 'v1alpha1'): Promise<boolean> {
+    const argoWorkflowCrd = await kubeCli.ApiextensionsV1Api.readCustomResourceDefinition({
+        name: 'workflows.argoproj.io'
+    }).catch((error) => {
+        if (error.code !== StatusCodes.NOT_FOUND) {
+            throw error;
+        }
+
+        return undefined;
+    });
+
+    return Boolean(argoWorkflowCrd?.spec.versions.some((v) => v.name === version && v.served));
 }
 
 const isDgdVersionServed = async (crd: CustomResourceDefinition): Promise<boolean> => {
