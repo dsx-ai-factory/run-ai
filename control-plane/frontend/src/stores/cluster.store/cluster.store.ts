@@ -142,7 +142,12 @@ export const useClusterStore = defineStore("Cluster", {
       await clusterService.remove(uuid);
       removeSavedInstallationType(uuid);
       this.clusters = this.clusters.filter((cluster) => cluster.uuid !== uuid);
-      await useAuthStore().loadUserOrgUnits();
+      // The cluster is already deleted here, so a failed refresh must not reach callers as a failed delete.
+      try {
+        await useAuthStore().loadUserOrgUnits();
+      } catch (error: unknown) {
+        console.error("Cluster deleted, but refreshing the org units failed:", error);
+      }
     },
     async updateCluster(uuid: string, updatedCluster: DisplayedCluster): Promise<void> {
       await clusterService.update(uuid, updatedCluster);
