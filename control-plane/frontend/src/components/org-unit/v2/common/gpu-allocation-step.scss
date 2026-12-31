@@ -20,11 +20,7 @@
 }
 
 .allocation-actions {
-  gap: var(--space-m);
-  height: 60px;
-  border-top: 1px solid var(--border-subtle);
   margin-top: calc(-1 * var(--space-m));
-  padding: 0 var(--space-m);
 }
 
 .allocation-message {

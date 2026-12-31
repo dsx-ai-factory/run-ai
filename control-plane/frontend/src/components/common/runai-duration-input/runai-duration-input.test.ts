@@ -5,7 +5,7 @@
 
 import type { VueWrapper } from "@vue/test-utils";
 import { mount } from "@vue/test-utils";
-import { Quasar, type ValidationRule } from "quasar";
+import { QField, Quasar, type ValidationRule } from "quasar";
 import { describe } from "vitest";
 import { errorMessages } from "@/common/error-message.constant";
 import { RunaiDurationInput } from ".";
@@ -34,6 +34,37 @@ describe("runai-duration-input.vue", () => {
       await runaiDurationInputCmp.setProps({ hideSeconds: true });
       expect(runaiDurationInputCmp.find('[aid="seconds-input"]').exists()).toBe(false);
     });
+  });
+
+  test("keeps empty duration inputs neutral until validation and clears the error after correction", async () => {
+    mountComponent(0, true, [(value: number) => value > 0 || errorMessages.DURATION_GREATER_THAN_ZERO]);
+    await runaiDurationInputCmp.setProps({ highlightNegativeFields: true });
+    const errors = () => runaiDurationInputCmp.findAll(".duration-field.q-field--error");
+    expect(errors()).toHaveLength(0);
+
+    expect(await runaiDurationInputCmp.getComponent(QField).vm.validate()).toBe(false);
+    expect(errors()).toHaveLength(3);
+    expect(runaiDurationInputCmp.text()).toContain(errorMessages.DURATION_GREATER_THAN_ZERO);
+
+    await runaiDurationInputCmp.setProps({ modelValue: 3600 });
+    expect(errors()).toHaveLength(0);
+  });
+
+  test.each([
+    ["days", -172800],
+    ["hours", -7200],
+    ["minutes", -120],
+  ] as const)("only highlights the negative %s field when requested", async (field, total) => {
+    mountComponent(0, true);
+    await runaiDurationInputCmp.setProps({ highlightNegativeFields: true });
+    const input = runaiDurationInputCmp.get(`[aid="${field}-input"]`);
+    await input.setValue("-2");
+    await runaiDurationInputCmp.setProps({ modelValue: total });
+
+    const errors = runaiDurationInputCmp.findAll(".duration-field.q-field--error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0].element.contains(input.element)).toBe(true);
+    expect(await runaiDurationInputCmp.getComponent(QField).vm.validate()).toBe(false);
   });
 
   describe("When model value is 0", () => {

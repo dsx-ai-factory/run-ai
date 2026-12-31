@@ -6,7 +6,13 @@
 <template>
   <section :class="['runai-form-wrapper', fullWidth ? 'full-width' : 'medium-width']">
     <!-- @submit.prevent blocks the native submit fired by Enter; @keydown.enter runs the custom callback first -->
-    <q-form ref="formEl" @submit.prevent @keydown.enter="handleOnEnterKey" :greedy="greedy">
+    <q-form
+      ref="formEl"
+      @submit.prevent
+      @keydown.enter="handleOnEnterKey"
+      :greedy="greedy"
+      @validation-error="onValidationError"
+    >
       <slot />
     </q-form>
 
@@ -31,6 +37,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
+import type { QForm } from "quasar";
 
 // cmps
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog";
@@ -80,6 +87,7 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    scrollToError: Boolean,
   },
   data() {
     return {
@@ -88,7 +96,7 @@ export default defineComponent({
       modalValue: false as boolean,
       eventEmitterlistenerId: "" as string,
       action: null as LEAVE_REASON | null,
-      formEl: null as HTMLFormElement | null,
+      formEl: null as QForm | null,
     };
   },
   created() {
@@ -98,7 +106,7 @@ export default defineComponent({
     );
   },
   mounted() {
-    this.formEl = this.$refs.formEl as HTMLFormElement;
+    this.formEl = this.$refs.formEl as QForm;
     window.addEventListener("beforeunload", this.beforeRefresh);
   },
   methods: {
@@ -143,8 +151,23 @@ export default defineComponent({
     initFirstState(): void {
       this.initialData = toString(this.formState);
     },
-    validate(): Promise<boolean> {
+    validate(): Promise<boolean> | null {
+      if (this.scrollToError) {
+        this.formEl
+          ?.getValidationComponents()
+          .sort((a, b) => (a.$el.compareDocumentPosition(b.$el) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1));
+      }
       return this.formEl && this.formEl.validate();
+    },
+    async onValidationError(): Promise<void> {
+      if (!this.scrollToError) return;
+      await this.$nextTick();
+      const firstError: HTMLElement | null = this.$el.querySelector(".q-field--error");
+      if (!firstError) return;
+      firstError.scrollIntoView({ block: "nearest" });
+      if (!firstError.contains(document.activeElement)) {
+        firstError.querySelector("input")?.focus({ preventScroll: true });
+      }
     },
     handleOnEnterKey(): void {
       if (this.enterCallback) {

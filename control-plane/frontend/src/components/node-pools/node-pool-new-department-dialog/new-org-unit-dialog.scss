@@ -49,11 +49,16 @@
   min-height: 32px;
   margin: 0;
 }
+.new-department-form {
+  --org-unit-field-gap: var(--space-xl);
+}
+.scheduling-new-project .new-department-form {
+  --org-unit-field-gap: var(--space-m);
+}
 .new-department-form .department-cluster {
   width: 655px;
   max-width: 100%;
-  margin-top: 26px;
-  margin-bottom: 26px;
+  margin-block: var(--org-unit-field-gap);
   padding-bottom: 24px;
 }
 .scheduling-new-department .department-cluster .q-field__control {
@@ -173,16 +178,8 @@
   border-color: #bdbdbd;
 }
 .scheduling-new-department .administrator-title > .row > span {
-  min-width: 224px;
   margin-right: 10px;
   line-height: 21px;
-}
-.scheduling-new-department .administrator-rule .subject-select,
-.scheduling-new-department .administrator-rule .role-select {
-  width: 250px;
-}
-.scheduling-new-department .administrator-rule .subject-addable-multi-select {
-  width: 100%;
 }
 .scheduling-new-department .runai-base-dialog-footer .footer {
   gap: 16px;
@@ -212,7 +209,6 @@
   .runai-base-dialog-footer
   .footer
   :is([aid="create-department"], [aid="create-project"]) {
-  min-width: 164px;
   box-shadow: var(--shadow-s);
 
   &::before {
@@ -221,22 +217,4 @@
 }
 .scheduling-new-department .add-administrator {
   min-width: 160px;
-}
-
-.scheduling-new-department .administrator-rule .q-field:not(.q-field--float) .q-field__label {
-  height: auto;
-  min-height: 21px;
-  font-size: 14px;
-  line-height: 21px;
-}
-.scheduling-new-department .administrator-rule .q-field--float .q-field__label {
-  top: 0;
-  height: auto;
-  min-height: 17px;
-  transform: none;
-  font-size: 12px;
-  line-height: 16.8px;
-}
-.scheduling-new-department .administrator-rule .subject-addable-multi-select .q-field__label {
-  transition-property: top, font-size, line-height, max-width;
 }

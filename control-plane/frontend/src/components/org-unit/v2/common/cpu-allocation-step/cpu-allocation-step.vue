@@ -374,6 +374,24 @@ defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
   width: 180px;
 }
 
+.cpu-allocation-content :deep(.q-input) {
+  .q-field__control {
+    height: auto;
+  }
+
+  .q-field__label {
+    top: 0;
+    transform: none;
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .q-field__native {
+    padding: 22px 0 10px;
+    line-height: 21px;
+  }
+}
+
 .cpu-allocation-content :deep(.q-select) {
   width: 60px;
 }
@@ -387,13 +405,6 @@ defineExpose({ save, discard, showInvalid, isDirty, savesInFooter });
   width: 180px;
   min-width: 0;
   margin-top: 7px;
-}
-
-.cpu-allocation-actions {
-  gap: var(--space-m);
-  height: 48px;
-  padding: 0 var(--space-m);
-  border-top: 1px solid var(--border-subtle);
 }
 
 .cpu-allocation-message {

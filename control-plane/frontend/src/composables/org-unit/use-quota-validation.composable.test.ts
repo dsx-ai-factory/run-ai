@@ -481,7 +481,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota exceeds the available department quota. To remain within the quota, enter a number up to 32 cores.",
+        "The project's quota exceeds the department's quota. To remain within the quota, enter a number up to 32 cores.",
       );
     });
 
@@ -506,7 +506,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 8 cores.",
+        "The project's quota is less than the usage by Non-preemptible workloads. To remain above the usage, enter a number above 8 cores.",
       );
     });
 
@@ -613,7 +613,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota exceeds the available department quota. To remain within the quota, enter a number up to 256 GB.",
+        "The project's quota exceeds the department's quota. To remain within the quota, enter a number up to 256 GB.",
       );
     });
 
@@ -638,7 +638,7 @@ describe("useQuotaValidation", () => {
       });
       expect(validation.quotaState.value).toBe(EQuotaInputState.Warning);
       expect(validation.quotaMessage.value).toContain(
-        "The project's quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above 64 GB.",
+        "The project's quota is less than the usage by Non-preemptible workloads. To remain above the usage, enter a number above 64 GB.",
       );
     });
 
@@ -862,7 +862,7 @@ describe("useQuotaValidation", () => {
         resourceUnit: "cores",
       });
       // Non-preemptible check comes first in the composable
-      expect(validation.quotaMessage.value).toContain("less than the usage by non-preemptible workloads");
+      expect(validation.quotaMessage.value).toContain("less than the usage by Non-preemptible workloads");
     });
 
     const departmentOverPoolWithUnlimitedProjects = () => {
@@ -996,7 +996,7 @@ describe("useQuotaValidation", () => {
         entityType: EQuotaEntity.project,
       });
       expect(validation.quotaMessage.value).toBe(
-        "The project's quota exceeds the available department quota. To remain within the quota, enter a number up to 100 cores.",
+        "The project's quota exceeds the department's quota. To remain within the quota, enter a number up to 100 cores.",
       );
     });
 

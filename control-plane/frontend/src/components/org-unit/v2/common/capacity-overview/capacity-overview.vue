@@ -60,7 +60,7 @@ withDefaults(defineProps<Props>(), { loading: false, loadingLabel: "Loading capa
 
 .capacity {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   gap: var(--space-s);
 }
 

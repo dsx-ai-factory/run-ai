@@ -5,7 +5,7 @@
 <template>
   <editable-cell-popup
     :class="{
-      'unlimited-allocation': kind === EResourceEditorKind.Limit && (value == null || value === -1),
+      'unlimited-allocation': isUnlimited,
       'resource-cell--error': active && !loading && validation.errors.length > 0,
       'resource-cell--warning': active && !loading && !validation.errors.length && validation.warnings.length > 0,
     }"
@@ -80,13 +80,13 @@
         class="quota-hint"
       >
         <template v-if="recommendedMinimum != null"
-          >Recommended: From {{ recommendedMinimum
-          }}<template v-if="quotaBudget"> to {{ quotaBudget.available }}</template
+          >Recommended: {{ isProject ? "From" : "from" }} {{ recommendedMinimum
+          }}<template v-if="recommendedMaximum != null"> to {{ recommendedMaximum }}</template
           >.<br
         /></template>
         Non-preemptible workload usage:
         {{ formatGpuCount(context.nonPreemptibleUsage) }}.<br />
-        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}.</template>
+        <template v-if="context.capacity != null">{{ capacityLabel }}: {{ formatGpuCount(context.capacity) }}</template>
       </p>
       <q-spinner v-if="loading" color="primary" size="20px" role="progressbar" aria-label="Loading project quotas" />
       <template v-if="!validation.errors.length">
@@ -146,11 +146,13 @@ const editorTitle = computed(
         ? "Max GPU allocation"
         : "Guaranteed GPUs"),
 );
+const isUnlimited = computed(
+  () =>
+    (props.kind === EResourceEditorKind.Limit && props.value == null) ||
+    (props.kind !== EResourceEditorKind.Weight && props.value === -1),
+);
 const shownValue = computed(() =>
-  (props.kind === EResourceEditorKind.Limit && props.value == null) ||
-  (props.kind !== EResourceEditorKind.Weight && props.value === -1)
-    ? "Unlimited"
-    : String(props.displayValue ?? props.value ?? "Unknown"),
+  isUnlimited.value ? "Unlimited" : String(props.displayValue ?? props.value ?? "Unknown"),
 );
 const rankedWeight = computed(() => props.title === "Weight within rank");
 const weightHelp = computed(
@@ -194,6 +196,12 @@ const proposedWeightPercentage = computed(() => {
 const context = ref<IDepartmentValidationContext>(props.context ?? {});
 const recommendedMinimum = computed(() => recommendedDepartmentQuotaMinimum(context.value));
 const quotaBudget = computed(() => departmentQuotaBudget(props.value, context.value));
+const recommendedMaximum = computed(() => {
+  const available = quotaBudget.value?.available;
+  const minimum = recommendedMinimum.value;
+  if (available == null || minimum == null || props.limit == null) return available;
+  return props.limit >= minimum ? Math.min(available, props.limit) : available;
+});
 const errorMessage = computed(() =>
   validation.value.errors
     .map((message) => {

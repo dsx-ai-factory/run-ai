@@ -5,7 +5,7 @@
 
 <template>
   <section class="access-rules-step">
-    <runai-expansion-item label="Access Rules" default-opened prevent-top-padding-when-open disable-closing>
+    <runai-expansion-item label="Access rules" default-opened prevent-top-padding-when-open disable-closing>
       <access-rule-management
         ref="accessRuleManagementRef"
         :form-options="props.formOptions"

@@ -17,7 +17,7 @@
     :class="[customClass, actualArrowClass]"
     transition-show="scale"
     transition-hide="scale"
-    @show="onShow"
+    @show="scheduleReposition"
     @hide="onHide"
     @after-show="onAfterShow"
   >
@@ -342,19 +342,6 @@ export default defineComponent({
         }
       }, 100);
     },
-    onShow(): void {
-      // Use nextTick to ensure DOM is updated, then add a small delay for positioning
-      this.$nextTick(() => {
-        this.positionDetectionTimeout = setTimeout(() => {
-          if (this.showPopover && !this.isClosing) {
-            // Only detect position if we haven't already
-            if (!this.actualPosition) {
-              this.detectActualPosition();
-            }
-          }
-        }, 300); // Increased delay to ensure Quasar has finished positioning
-      });
-    },
     onHide(): void {
       // Reset position when hiding
       this.actualPosition = null;
@@ -450,13 +437,18 @@ export default defineComponent({
       if (!arrowSide || offscreen) return "";
 
       const horizontal = arrowSide === "up" || arrowSide === "down";
-      const targetCenter = horizontal
-        ? (Math.max(targetRect.left, 0) + Math.min(targetRect.right, window.innerWidth)) / 2
-        : (Math.max(targetRect.top, 0) + Math.min(targetRect.bottom, window.innerHeight)) / 2;
       const start = horizontal ? popupRect.left : popupRect.top;
       const length = horizontal ? popupRect.width : popupRect.height;
-      const position = targetCenter - start;
-      if (position < ARROW_INSET || position > length - ARROW_INSET) return "";
+      const targetStart = Math.max(horizontal ? targetRect.left : targetRect.top, 0) - start;
+      const viewportEnd = horizontal ? window.innerWidth : window.innerHeight;
+      const targetEnd = Math.min(horizontal ? targetRect.right : targetRect.bottom, viewportEnd) - start;
+      let position = (targetStart + targetEnd) / 2;
+      if (position < ARROW_INSET || position > length - ARROW_INSET) {
+        const overlapStart = Math.max(targetStart, ARROW_INSET);
+        const overlapEnd = Math.min(targetEnd, length - ARROW_INSET);
+        if (overlapStart > overlapEnd) return "";
+        position = (overlapStart + overlapEnd) / 2;
+      }
 
       popupElement.style.setProperty("--guided-tour-arrow-offset", `${Math.round(position)}px`);
       return `q-menu--arrow-${arrowSide}`;

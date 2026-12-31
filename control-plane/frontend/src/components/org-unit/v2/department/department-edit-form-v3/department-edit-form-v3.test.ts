@@ -1870,14 +1870,19 @@ describe("DepartmentEditFormV3", () => {
       {
         name: "a guaranteed quota pool",
         capabilities: mockCpuEnabledNodePool.schedulingCapabilities,
-        details: ["Guaranteed GPUs 4", "Rank High", "Weight 3", "Max GPU allocation Unlimited"],
+        details: ["Guaranteed GPUs 4"],
       },
       {
         name: "a Ranked pool",
         capabilities: { quota: false, ranks: true, adjustableWeights: true, limits: false },
-        details: ["Rank High", "Weight 3"],
+        details: [],
       },
-    ])("lists the values $name supports in the summary as the table changes", async ({ capabilities, details }) => {
+      {
+        name: "a Proportional pool",
+        capabilities: { quota: false, ranks: false, adjustableWeights: true, limits: true, cpuQuota: false },
+        details: [],
+      },
+    ])("shows only applicable guaranteed GPUs for $name in the summary", async ({ capabilities, details }) => {
       const wrapper = await mountAtStep(EStepNames.GpuQuota, {
         isNewDepartment: false,
         nodePoolsMinimal: [{ ...mockCpuEnabledNodePool, schedulingCapabilities: capabilities }, mockCpuDisabledNodePool],

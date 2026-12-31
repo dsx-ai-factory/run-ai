@@ -79,12 +79,9 @@
         />
       </q-card-section>
     </q-card>
-    <template v-if="shouldShowSaveButton">
-      <q-separator />
-      <q-card-actions align="right" class="q-px-lg">
-        <q-btn color="primary" flat label="Save" @click="$emit('save')" />
-      </q-card-actions>
-    </template>
+    <q-card-actions v-if="shouldShowSaveButton" align="right" class="scheduling-rules-actions">
+      <q-btn color="primary" flat label="Save" @click="$emit('save')" />
+    </q-card-actions>
   </runai-expansion-item>
 </template>
 
@@ -640,3 +637,9 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="scss">
+:deep(.workload-type) {
+  width: min(240px, 100%);
+}
+</style>

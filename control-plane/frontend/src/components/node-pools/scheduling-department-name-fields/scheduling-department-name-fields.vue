@@ -64,7 +64,7 @@ const nameRules: ValidationRule[] = [validateEntityName, isNameUnique];
 </script>
 <style scoped lang="scss">
 .scheduling-department-name-fields {
-  margin-bottom: 26px;
+  margin-bottom: var(--org-unit-field-gap);
 }
 .department-name-title {
   display: flex;
@@ -75,10 +75,10 @@ const nameRules: ValidationRule[] = [validateEntityName, isNameUnique];
 .department-name-input {
   width: 510px;
   max-width: 100%;
-  margin-top: 26px;
 }
+.department-name-input,
 .department-description-input {
-  margin-top: 26px;
+  margin-top: var(--org-unit-field-gap);
 }
 .scheduling-department-name-fields :deep(.q-field__label) {
   font-size: 14px;
