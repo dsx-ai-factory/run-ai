@@ -14391,7 +14391,7 @@ SOFTWARE.
 Copyright Johannes Kaufmann - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.3
+  github.com/JohannesKaufmann/html-to-markdown/v2 v2.6.0
 
 MIT License
 
@@ -23011,7 +23011,6 @@ Components:
   github.com/devfile/api/v2/pkg v2.2.2
   github.com/go-logr/stdr v1.2.2
   github.com/go-openapi/core/json v0.0.5
-  github.com/go-openapi/go-yaml v0.0.8
   github.com/go-openapi/go-yaml v0.1.0
   github.com/go-openapi/jsonpointer v1.0.0
   github.com/go-openapi/jsonpointer v1.0.1
@@ -23398,52 +23397,52 @@ Components:
   github.com/go-openapi/swag v0.25.1
   github.com/go-openapi/swag v0.27.1
   github.com/go-openapi/swag v0.29.2
-  github.com/go-openapi/swag v0.31.0
+  github.com/go-openapi/swag v0.32.0
   github.com/go-openapi/swag/cmdutils v0.25.1
   github.com/go-openapi/swag/cmdutils v0.27.1
   github.com/go-openapi/swag/cmdutils v0.29.2
-  github.com/go-openapi/swag/cmdutils v0.31.0
+  github.com/go-openapi/swag/cmdutils v0.32.0
   github.com/go-openapi/swag/conv v0.25.1
   github.com/go-openapi/swag/conv v0.27.1
   github.com/go-openapi/swag/conv v0.29.2
-  github.com/go-openapi/swag/conv v0.31.0
+  github.com/go-openapi/swag/conv v0.32.0
   github.com/go-openapi/swag/fileutils v0.25.1
   github.com/go-openapi/swag/fileutils v0.27.1
   github.com/go-openapi/swag/fileutils v0.29.2
-  github.com/go-openapi/swag/fileutils v0.31.0
+  github.com/go-openapi/swag/fileutils v0.32.0
   github.com/go-openapi/swag/jsonname v0.25.1
   github.com/go-openapi/swag/jsonutils v0.25.1
   github.com/go-openapi/swag/jsonutils v0.27.1
   github.com/go-openapi/swag/jsonutils v0.29.2
-  github.com/go-openapi/swag/jsonutils v0.31.0
+  github.com/go-openapi/swag/jsonutils v0.32.0
   github.com/go-openapi/swag/loading v0.25.1
   github.com/go-openapi/swag/loading v0.27.1
   github.com/go-openapi/swag/loading v0.29.2
-  github.com/go-openapi/swag/loading v0.31.0
+  github.com/go-openapi/swag/loading v0.32.0
   github.com/go-openapi/swag/mangling v0.25.1
   github.com/go-openapi/swag/mangling v0.27.1
   github.com/go-openapi/swag/mangling v0.29.2
-  github.com/go-openapi/swag/mangling v0.31.0
+  github.com/go-openapi/swag/mangling v0.32.0
   github.com/go-openapi/swag/netutils v0.25.1
   github.com/go-openapi/swag/netutils v0.27.1
   github.com/go-openapi/swag/netutils v0.29.2
-  github.com/go-openapi/swag/netutils v0.31.0
+  github.com/go-openapi/swag/netutils v0.32.0
   github.com/go-openapi/swag/pools v0.27.1
   github.com/go-openapi/swag/pools v0.29.2
-  github.com/go-openapi/swag/pools v0.31.0
+  github.com/go-openapi/swag/pools v0.32.0
   github.com/go-openapi/swag/stringutils v0.25.1
   github.com/go-openapi/swag/stringutils v0.27.1
   github.com/go-openapi/swag/stringutils v0.29.2
-  github.com/go-openapi/swag/stringutils v0.31.0
+  github.com/go-openapi/swag/stringutils v0.32.0
   github.com/go-openapi/swag/typeutils v0.25.1
   github.com/go-openapi/swag/typeutils v0.27.1
   github.com/go-openapi/swag/typeutils v0.29.2
-  github.com/go-openapi/swag/typeutils v0.31.0
+  github.com/go-openapi/swag/typeutils v0.32.0
   github.com/go-openapi/swag/yamlutils v0.25.1
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
-  github.com/go-openapi/swag/yamlutils v0.31.0
-  github.com/go-openapi/validate v1.2.2
+  github.com/go-openapi/swag/yamlutils v0.32.0
+  github.com/go-openapi/validate v1.2.3
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
@@ -24253,6 +24252,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   github.com/aws/smithy-go/ptr v1.28.5
   github.com/aws/smithy-go/ptr v1.33.1
+  github.com/aws/smithy-go/ptr v1.34.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
   github.com/russellhaering/goxmldsig v1.6.2
   github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -31926,6 +31926,7 @@ NOTICE of github.com/aws/smithy-go, github.com/awslabs/operatorpkg
 Components:
   github.com/aws/smithy-go v1.28.5
   github.com/aws/smithy-go v1.33.1
+  github.com/aws/smithy-go v1.34.0
   github.com/awslabs/operatorpkg v0.0.0-20261030165915-63f6f735c934
 
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
@@ -31955,7 +31956,6 @@ This product includes software developed at CoreOS, Inc.
 --------------------------------------------------------------------------------
 NOTICE of github.com/go-openapi/go-yaml
 Components:
-  github.com/go-openapi/go-yaml v0.0.8
   github.com/go-openapi/go-yaml v0.1.0
 
 Copyright 2026 go-swagger maintainers
