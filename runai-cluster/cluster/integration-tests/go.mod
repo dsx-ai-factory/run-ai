@@ -217,7 +217,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads => ../../common/supported-workloads
 
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
-
 )
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client => ../../../control-plane/cluster-service/pkg/client

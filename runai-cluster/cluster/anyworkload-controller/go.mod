@@ -179,4 +179,3 @@ require (
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos => ../dromos
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1 => ../dromos/api/v1alpha1
-

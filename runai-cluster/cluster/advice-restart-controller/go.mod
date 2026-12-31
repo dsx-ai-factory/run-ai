@@ -151,7 +151,6 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/topology =
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
 
-
 replace k8s.io/client-go => k8s.io/client-go v0.35.4
 
 replace k8s.io/api => k8s.io/api v0.35.4

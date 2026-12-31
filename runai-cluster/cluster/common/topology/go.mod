@@ -31,4 +31,3 @@ require (
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../../sdk
 
 replace k8s.io/client-go => k8s.io/client-go v0.35.4
-
