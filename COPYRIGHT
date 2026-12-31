@@ -22475,7 +22475,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 2.0.3
   github.com/envoyproxy/go-control-plane/envoy v1.39.1-0.20260819172001-e6e3fd93e4be
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261228140055-1ac2994f9052
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261230164829-3fed7c3664e1
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
   github.com/go-logr/zerologr v1.2.3
