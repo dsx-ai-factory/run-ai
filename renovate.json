@@ -64,11 +64,13 @@
       "groupSlug": "{{{packageFileDir}}}-dependencies"
     },
     {
-      "description": "Require manual review for E2E dependency updates during rollout.",
+      "description": "Run the regular E2E checks by omitting skip-env-setup for E2E updates.",
       "matchFileNames": [
         "e2e/**"
       ],
-      "automerge": false
+      "labels": [
+        "renovate"
+      ]
     },
     {
       "description": "Keep the default test exclusions outside E2E. Only the NIM test service needs updates under e2e/src/test.",
@@ -120,12 +122,13 @@
       "groupSlug": "e2e-dev-dependencies"
     },
     {
-      "description": "Skip E2E on release branches until their workflows also require manual review.",
+      "description": "Limit E2E updates on release branches to release-3.1.",
       "matchFileNames": [
         "e2e/**"
       ],
       "matchBaseBranches": [
-        "release-*"
+        "release-*",
+        "!release-3.1"
       ],
       "enabled": false
     },
