@@ -88,6 +88,7 @@ through the [`Makefile`](Makefile), which includes the shared control-plane make
 | `make build-go` | `build-go-amd` + `build-go-arm` — both arch binaries |
 | `make build-go-amd` | Compile `cmd/main.go` for `GOOS=linux GOARCH=amd64` (FIPS `GOFIPS140=v1.0.0`) in the Go builder container → `bin/metrics-service-amd64` |
 | `make build-go-arm` | Same for `arm64` → `bin/metrics-service-arm64` |
+| `make build-go-integration` | `build-go` with `BUILD_FLAGS=use_mocks:true` and `BUILD_DIR=bin/integration`; writes the mock-enabled binaries for the integration tests |
 | `make lint` | `lint-go` — run golangci-lint in the builder container |
 | `make purify` | `purify-go` — `go fmt` + `go vet` + `go mod tidy` |
 | `make validate` | `openapi-validate` — validate the OpenAPI spec (yaml + generated code up-to-date + public routes) |
