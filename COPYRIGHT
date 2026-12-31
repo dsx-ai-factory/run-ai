@@ -14998,7 +14998,7 @@ SOFTWARE.
 Copyright Johannes Kaufmann - MIT
 License Text(https://spdx.org/licenses/MIT.html)
 Components:
-  github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.3
+  github.com/JohannesKaufmann/html-to-markdown/v2 v2.6.0
 
 MIT License
 
@@ -22988,7 +22988,7 @@ License Text(https://spdx.org/licenses/Apache-2.0.html)
 Components:
   @kubernetes/client-node 1.4.0
   github.com/envoyproxy/go-control-plane/envoy v1.39.0
-  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261228140055-1ac2994f9052
+  github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261230164829-3fed7c3664e1
   github.com/go-logr/logr v1.4.3
   github.com/go-logr/logr v1.4.4
   github.com/go-logr/zapr v1.3.0
@@ -23973,7 +23973,7 @@ Components:
   github.com/go-openapi/swag/yamlutils v0.27.1
   github.com/go-openapi/swag/yamlutils v0.29.2
   github.com/go-openapi/swag/yamlutils v0.31.0
-  github.com/go-openapi/validate v1.2.2
+  github.com/go-openapi/validate v1.2.3
   github.com/golang/mock/gomock v1.6.0
   github.com/google/btree v1.1.3
   github.com/google/gnostic-models v0.7.0
