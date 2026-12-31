@@ -43,3 +43,16 @@ runai workflow delete train-v1 -p my-project`
 	deleteSuccessMsg       = "Deleting workflow '%s'...\n"
 	failedToDeleteWorkflow = "Failed to delete workflow"
 )
+
+const (
+	taskShortMsg = "workflow task management"
+
+	taskExecShortMsg   = "Run a command in the latest running attempt of a workflow task"
+	taskExecExample    = "runai workflow task exec train-v1 --task train -p my-project -- hostname"
+	taskFlag           = "task"
+	taskFlagUsage      = "Name of the task in the workflow (required)"
+	groupFlag          = "group"
+	groupFlagUsage     = "Name of the group. Required when the task name appears in more than one group"
+	taskExecStdinUsage = "Pass standard input to the container"
+	taskExecTTYUsage   = "Allocate a terminal"
+)

@@ -31,6 +31,7 @@ const (
 	EqualOp        Operator = "=="
 	NoEqualOp      Operator = "!="
 	GreaterEqualOp Operator = ">="
+	StartsWithOp   Operator = "=^"
 )
 
 type Filter struct {
@@ -53,6 +54,11 @@ func NewWorkloadStatusFilter(workloadState string) *Filter {
 
 func NameFilter(workloadName string) *Filter {
 	return &Filter{Name, workloadName, EqualOp}
+}
+
+// NamePrefixFilter matches workloads whose name starts with the given prefix.
+func NamePrefixFilter(namePrefix string) *Filter {
+	return &Filter{Name, namePrefix, StartsWithOp}
 }
 
 func NewCreatedAtFilter(createdAt string) *Filter {
