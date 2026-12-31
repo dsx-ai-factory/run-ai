@@ -20,11 +20,11 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	dvapi "github.com/dsx-ai-factory/run-ai/runai-clients/datavolumes-service-client/generated"
 	dvclientmock "github.com/dsx-ai-factory/run-ai/runai-clients/datavolumes-service-client/mocks"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/integdb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/utils/ptr"
 )
 
 func TestDataVolumes(t *ginkgoTesting.T) {
@@ -76,29 +76,29 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 					{
 						Id:            "dv-id1",
 						Name:          "dv-1",
-						Description:   utils.Ref("desciprtion-1"),
+						Description:   ptr.To("desciprtion-1"),
 						ProjectId:     "4500001",
-						ClusterId:     utils.Ref("cluster-id-1"),
-						CreatedAt:     utils.Ref(time.Now().AddDate(0, 0, -1)),
-						CreatedBy:     utils.Ref("tester1"),
-						UpdatedAt:     utils.Ref(time.Now()),
-						UpdatedBy:     utils.Ref("tester2"),
+						ClusterId:     ptr.To("cluster-id-1"),
+						CreatedAt:     ptr.To(time.Now().AddDate(0, 0, -1)),
+						CreatedBy:     ptr.To("tester1"),
+						UpdatedAt:     ptr.To(time.Now()),
+						UpdatedBy:     ptr.To("tester2"),
 						OriginPvcName: "origin-pvc-1",
 						Status: dvapi.DatavolumeStatus{
 							Phase:        dvapi.DATAVOLUMEPHASE_READY,
-							PhaseMessage: utils.Ref("Ready for action"),
+							PhaseMessage: ptr.To("Ready for action"),
 						},
 					},
 					{
 						Id:            "dv-id2",
 						Name:          "dv-2",
-						Description:   utils.Ref("desciprtion-2"),
+						Description:   ptr.To("desciprtion-2"),
 						ProjectId:     "4500002",
-						ClusterId:     utils.Ref("cluster-id-1"),
-						CreatedAt:     utils.Ref(time.Now().AddDate(0, 0, -1)),
-						CreatedBy:     utils.Ref("tester1"),
-						UpdatedAt:     utils.Ref(time.Now()),
-						UpdatedBy:     utils.Ref("tester2"),
+						ClusterId:     ptr.To("cluster-id-1"),
+						CreatedAt:     ptr.To(time.Now().AddDate(0, 0, -1)),
+						CreatedBy:     ptr.To("tester1"),
+						UpdatedAt:     ptr.To(time.Now()),
+						UpdatedBy:     ptr.To("tester2"),
 						OriginPvcName: "origin-pvc-2",
 						Status: dvapi.DatavolumeStatus{
 							Phase: dvapi.DATAVOLUMEPHASE_CREATING,
@@ -112,7 +112,7 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 						Name:        mockResp.Datavolumes[0].Name,
 						Description: mockResp.Datavolumes[0].Description,
 						Scope:       api.SCOPE_PROJECT,
-						ProjectId:   utils.Ref(int32(4500001)),
+						ProjectId:   ptr.To(int32(4500001)),
 						ClusterId:   mockResp.Datavolumes[0].ClusterId,
 						Id:          mockResp.Datavolumes[0].Id,
 						Kind:        api.ASSETKIND_DATA_VOLUME,
@@ -137,7 +137,7 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 						Name:        mockResp.Datavolumes[1].Name,
 						Description: mockResp.Datavolumes[1].Description,
 						Scope:       api.SCOPE_PROJECT,
-						ProjectId:   utils.Ref(int32(4500001)), // even that the dv is set on project id 4500002, the asset is set on the requested project 4500001
+						ProjectId:   ptr.To(int32(4500001)), // even that the dv is set on project id 4500002, the asset is set on the requested project 4500001
 						ClusterId:   mockResp.Datavolumes[1].ClusterId,
 						Id:          mockResp.Datavolumes[1].Id,
 						Kind:        api.ASSETKIND_DATA_VOLUME,
@@ -162,7 +162,7 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 			dvClientMock.On("GetDatavolumes", ctx, dvapi.DATAVOLUMEREQUESTTYPE_USABLE_IN_PROJECT, "4500001", int32(LimitDvRequestSize), int32(0), []string(nil), "", "").
 				Return(&mockResp, nil)
 			actual, err := adapter.ListDataVolumes(ctx, &query_types.QueryParams{
-				ProjectId: utils.Ref(int32(4500001)),
+				ProjectId: ptr.To(int32(4500001)),
 			})
 			Expect(err).To(BeNil())
 			Expect(actual).To(BeEquivalentTo(expected))
@@ -174,8 +174,8 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 			var overideRequsetLimit = int32(10)
 			mockResps := []dvapi.GetDatavolumes200Response{
 				// sending a slice with 10 zero-value data-volumes as we don't care about the content, just as long as there are something there
-				{Next: utils.Ref(int32(10)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
-				{Next: utils.Ref(int32(20)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(10)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(20)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
 				//  last resp doesn't have another page
 				{Next: nil, Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, 2)},
 			}
@@ -196,11 +196,11 @@ var _ = Describe("Test data volumes adapter", Ordered, func() {
 			var overideRequsetLimit = int32(10)
 			var overrideMaxResult = 40
 			mockResps := []dvapi.GetDatavolumes200Response{
-				{Next: utils.Ref(int32(10)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
-				{Next: utils.Ref(int32(20)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
-				{Next: utils.Ref(int32(30)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(10)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(20)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(30)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
 				// last resp have another page, but it doesn't get called as the max result was reach
-				{Next: utils.Ref(int32(40)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
+				{Next: ptr.To(int32(40)), Datavolumes: make([]dvapi.DatavolumeNoSharedScopes, overideRequsetLimit)},
 			}
 			dvClientMock.On("GetDatavolumes", ctx, dvapi.DATAVOLUMEREQUESTTYPE_USABLE_IN_PROJECT, "4500001", overideRequsetLimit, int32(0), []string(nil), "", "").
 				Return(&mockResps[0], nil)

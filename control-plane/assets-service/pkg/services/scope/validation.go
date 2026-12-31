@@ -14,7 +14,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/pkg/database/dbtables"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
+	"k8s.io/utils/ptr"
 	"net/http"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/assets-service/generated/pkg/api"
@@ -149,7 +149,7 @@ func GetNameValidationQuery(
 			if err != nil {
 				return nil, api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("failed to get ancestors for department: %v", *departmentId), errors.New(err.Message))
 			}
-			clusterId = utils.Ref(ancestors.GetClusterUuid())
+			clusterId = ptr.To(ancestors.GetClusterUuid())
 		}
 		nameValidationQuery.Add(fmt.Sprintf(` OR (%v.scope = ? AND %v.cluster_id = ?)`, dbtables.TableNameAssetsMeta, dbtables.TableNameAssetsMeta), api.SCOPE_CLUSTER, *clusterId)
 		nameValidationQuery.Add(fmt.Sprintf(` OR (%v.scope = ? AND %v.department_id = ?)`, dbtables.TableNameAssetsMeta, dbtables.TableNameAssetsMeta), api.SCOPE_DEPARTMENT, *departmentId)
@@ -176,8 +176,8 @@ func GetNameValidationQuery(
 			if err != nil {
 				return nil, api.NewError(http.StatusServiceUnavailable, fmt.Sprintf("failed to get ancestors for project: %v", *projectId), errors.New(err.Message))
 			}
-			departmentId = utils.Ref(ancestors.GetDepartmentId())
-			clusterId = utils.Ref(ancestors.GetClusterUuid())
+			departmentId = ptr.To(ancestors.GetDepartmentId())
+			clusterId = ptr.To(ancestors.GetClusterUuid())
 		}
 		nameValidationQuery.Add(fmt.Sprintf(` OR (%v.scope = ? AND %v.cluster_id = ?)`, dbtables.TableNameAssetsMeta, dbtables.TableNameAssetsMeta), api.SCOPE_CLUSTER, *clusterId)
 		nameValidationQuery.Add(fmt.Sprintf(` OR (%v.scope = ? AND %v.department_id = ?)`, dbtables.TableNameAssetsMeta, dbtables.TableNameAssetsMeta), api.SCOPE_DEPARTMENT, *departmentId)

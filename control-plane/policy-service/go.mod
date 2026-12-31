@@ -42,7 +42,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk v0.0.0-20250907093507-4e419875bd3d // indirect
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common v0.0.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20251016112722-024bf1e7a8f1 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.8 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/emicklei/go-restful/v3 v3.13.0 // indirect
@@ -285,7 +284,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../runai-cluster/common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../runai-cluster/common/priority
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../runai-cluster/common/top-owner
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../runai-cluster/common/utils
 )
 
 replace github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client => ../../runai-clients/assets-service-client

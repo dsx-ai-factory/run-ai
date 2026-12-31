@@ -153,7 +153,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0-20251016112722-024bf1e7a8f1
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0-20260511140503-2c38687ee310
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.1
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0
 	github.com/evanphx/json-patch/v5 v5.9.11
@@ -181,4 +180,3 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos => ../drom
 
 replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1 => ../dromos/api/v1alpha1
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ./../../common/utils

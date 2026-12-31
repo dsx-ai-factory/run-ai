@@ -13,8 +13,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	sdkglobal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	workloadconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/config"
-	commonutils "github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/utils/ptr"
 )
 
 const (
@@ -37,11 +37,11 @@ func UsernameLoaderInitContainerResources() (corev1.ResourceRequirements, error)
 // On OpenShift, the SCC assigns a UID from the namespace's allowed range.
 func UsernameLoaderSecurityContext() *corev1.SecurityContext {
 	securityContext := &corev1.SecurityContext{
-		AllowPrivilegeEscalation: commonutils.Ref(false),
-		RunAsNonRoot:             commonutils.Ref(true),
+		AllowPrivilegeEscalation: ptr.To(false),
+		RunAsNonRoot:             ptr.To(true),
 	}
 	if !workloadconfig.IsOpenshift() {
-		securityContext.RunAsUser = commonutils.Ref(UsernameLoaderRunAsUser)
+		securityContext.RunAsUser = ptr.To(UsernameLoaderRunAsUser)
 	}
 	return securityContext
 }

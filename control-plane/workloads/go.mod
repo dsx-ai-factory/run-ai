@@ -34,7 +34,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk v0.0.0-20250907093507-4e419875bd3d
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities v1.0.5
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2 v2.4.8
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.1
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0
@@ -303,7 +302,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../runai-cluster/common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../runai-cluster/common/priority
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../runai-cluster/common/top-owner
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../runai-cluster/common/utils
 	github.com/dsx-ai-factory/run-ai/runai-operator/cluster/common/utils => ../../runai-operator/cluster/common/utils
 )
 

@@ -25,7 +25,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/queryapi"
 	"github.com/dsx-ai-factory/run-ai/runai-clients/policy-service-client/structs"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 
 	"k8s.io/utils/ptr"
 )
@@ -55,9 +54,9 @@ func WorkloadTypeConfigDbToApi(workloadType models.ExternalWorkloadTypeConfigVie
 		PriorityName:   workloadType.PriorityName,
 		Preemptibility: api.WorkloadTypePreemptibility(workloadType.Preemptibility),
 		CreatedAt:      workloadType.CreatedAt,
-		CreatedBy:      utils.Deref(workloadType.CreatedBy),
+		CreatedBy:      ptr.Deref(workloadType.CreatedBy, ""),
 		UpdatedAt:      workloadType.UpdatedAt,
-		UpdatedBy:      utils.Deref(workloadType.UpdatedBy),
+		UpdatedBy:      ptr.Deref(workloadType.UpdatedBy, ""),
 		Source:         workloadType.Source,
 
 		Group:              workloadType.Group,

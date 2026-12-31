@@ -39,7 +39,6 @@ require (
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client v0.0.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils v1.0.2 // indirect
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.1 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.15 // indirect
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx v1.1.7 // indirect
@@ -153,7 +152,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../common/utils
 	github.com/golang/mock => github.com/golang/mock v1.4.4
 )
 

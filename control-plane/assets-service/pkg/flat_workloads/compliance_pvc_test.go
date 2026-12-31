@@ -18,7 +18,7 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/testutils"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
+	"k8s.io/utils/ptr"
 
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
 
@@ -643,7 +643,7 @@ var _ = Describe("PVC compliance tests", func() {
 					},
 					Spec: api.DatasourceListResponseAssetSpec{
 						DataVolume: &api.DataVolumeAssetSpec{
-							Id: utils.Ref(uuid.NewString()),
+							Id: ptr.To(uuid.NewString()),
 						},
 					},
 					Status: &api.AssetClusterStatusInfo{
@@ -659,7 +659,7 @@ var _ = Describe("PVC compliance tests", func() {
 					},
 					Spec: api.DatasourceListResponseAssetSpec{
 						DataVolume: &api.DataVolumeAssetSpec{
-							Id: utils.Ref(uuid.NewString()),
+							Id: ptr.To(uuid.NewString()),
 						},
 					},
 					Status: &api.AssetClusterStatusInfo{

@@ -7,13 +7,14 @@ package parsers
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	openapi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/workload_fields/field_groups"
 	field_types "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/workload_fields/field_types"
 
-	cu "github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
@@ -81,7 +82,7 @@ func nativeStorageRefs(workloadName, namespace string, sf field_groups.StorageFi
 
 	pvcs := sf.Pvcs.Deref()
 	idx := 0
-	for _, nick := range cu.SortedKeys(pvcs) {
+	for _, nick := range slices.Sorted(maps.Keys(pvcs)) {
 		pvc := pvcs[nick].Value
 		if pvc == nil || ptr.Deref(pvc.Ephemeral, false) {
 			continue
@@ -91,28 +92,28 @@ func nativeStorageRefs(workloadName, namespace string, sf field_groups.StorageFi
 	}
 
 	secretVolumes := sf.SecretVolumes.Deref()
-	for _, nick := range cu.SortedKeys(secretVolumes) {
+	for _, nick := range slices.Sorted(maps.Keys(secretVolumes)) {
 		if item := secretVolumes[nick].Value; item != nil {
 			refs = appendStorageRef(refs, v1alpha1.StorageRefKindSecret, ptr.Deref(item.Name, ""))
 		}
 	}
 
 	configMapVolumes := sf.ConfigMapVolumes.Deref()
-	for _, nick := range cu.SortedKeys(configMapVolumes) {
+	for _, nick := range slices.Sorted(maps.Keys(configMapVolumes)) {
 		if item := configMapVolumes[nick].Value; item != nil {
 			refs = appendStorageRef(refs, v1alpha1.StorageRefKindConfigMap, ptr.Deref(item.Name, ""))
 		}
 	}
 
 	gitSync := sf.GitSync.Deref()
-	for _, nick := range cu.SortedKeys(gitSync) {
+	for _, nick := range slices.Sorted(maps.Keys(gitSync)) {
 		if item := gitSync[nick].Value; item != nil {
 			refs = appendStorageRef(refs, v1alpha1.StorageRefKindSecret, ptr.Deref(item.SecretName, ""))
 		}
 	}
 
 	s3buckets := sf.S3buckets.Deref()
-	for _, nick := range cu.SortedKeys(s3buckets) {
+	for _, nick := range slices.Sorted(maps.Keys(s3buckets)) {
 		if item := s3buckets[nick].Value; item != nil {
 			refs = appendStorageRef(refs, v1alpha1.StorageRefKindSecret, ptr.Deref(item.SecretName, ""))
 		}
@@ -124,7 +125,7 @@ func nativeStorageRefs(workloadName, namespace string, sf field_groups.StorageFi
 			zap.S().Warnf("Failed to parse imagePullSecrets for workload <%s/%s>, error: %s",
 				namespace, workloadName, err.Error())
 		} else {
-			for _, name := range cu.SortedKeys(names) {
+			for _, name := range slices.Sorted(maps.Keys(names)) {
 				refs = appendStorageRef(refs, v1alpha1.StorageRefKindSecret, name)
 			}
 		}

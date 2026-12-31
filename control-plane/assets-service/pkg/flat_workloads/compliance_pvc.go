@@ -18,9 +18,9 @@ import (
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	k8sTrackerApi "github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client/generated"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
+	"k8s.io/utils/ptr"
 )
 
 // patchPvcStorageClassCompliance patch StorageClassCompliance for pvc assets.
@@ -35,8 +35,8 @@ func (cip *ComplianceInfoPatcher) patchPvcStorageClassCompliance(ctx context.Con
 		if ptrs.Meta.Kind != api.ASSETKIND_PVC {
 			continue
 		}
-		if _, exists := pvcs[utils.Deref(ptrs.Meta.ClusterId)]; !exists {
-			pvcs[utils.Deref(ptrs.Meta.ClusterId)] = make(map[string][]string)
+		if _, exists := pvcs[ptr.Deref(ptrs.Meta.ClusterId, "")]; !exists {
+			pvcs[ptr.Deref(ptrs.Meta.ClusterId, "")] = make(map[string][]string)
 		}
 		pvcSpec, ok := castPatchSpecToPvcSpec(ptrs.Spec)
 		if !ok {
@@ -48,7 +48,7 @@ func (cip *ComplianceInfoPatcher) patchPvcStorageClassCompliance(ctx context.Con
 			continue
 		}
 		if pvcSpec.ClaimInfo.StorageClass != nil {
-			pvcs[utils.Deref(ptrs.Meta.ClusterId)][*pvcSpec.ClaimInfo.StorageClass] = append(pvcs[utils.Deref(ptrs.Meta.ClusterId)][*pvcSpec.ClaimInfo.StorageClass], assetId)
+			pvcs[ptr.Deref(ptrs.Meta.ClusterId, "")][*pvcSpec.ClaimInfo.StorageClass] = append(pvcs[ptr.Deref(ptrs.Meta.ClusterId, "")][*pvcSpec.ClaimInfo.StorageClass], assetId)
 		}
 	}
 	// if no pvc was found, nothing to do here

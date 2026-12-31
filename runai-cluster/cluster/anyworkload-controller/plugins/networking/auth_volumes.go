@@ -11,8 +11,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/config"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/utils/ptr"
 )
 
 const EnvVarPrefixCARunAi = "CUSTOM_CA"
@@ -22,11 +22,11 @@ func ComposeCAVolume(envVarPrefix string) corev1.Volume {
 		Name: config.GetCustomCASecret(envVarPrefix),
 		VolumeSource: corev1.VolumeSource{
 			Secret: &corev1.SecretVolumeSource{
-				DefaultMode: utils.Ref(int32(420)),
+				DefaultMode: ptr.To(int32(420)),
 				Items: []corev1.KeyToPath{
 					{Key: config.GetCustomCAKey(envVarPrefix), Path: config.GetCustomCAKey(envVarPrefix)},
 				},
-				Optional:   utils.Ref(true),
+				Optional:   ptr.To(true),
 				SecretName: config.GetCustomCASecret(envVarPrefix),
 			},
 		},
@@ -59,7 +59,7 @@ func ComposeAuthProxyVolumes() []corev1.Volume {
 				ConfigMap: &corev1.ConfigMapVolumeSource{
 					LocalObjectReference: corev1.LocalObjectReference{Name: oauth2proxy.ConfigMapName},
 					Items:                []corev1.KeyToPath{{Key: oauth2proxy.TemplateKey, Path: oauth2proxy.TemplateKey}},
-					Optional:             utils.Ref(true),
+					Optional:             ptr.To(true),
 				},
 			},
 		})

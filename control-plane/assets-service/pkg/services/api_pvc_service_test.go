@@ -22,9 +22,9 @@ import (
 	k8sObjectsApi "github.com/dsx-ai-factory/run-ai/runai-clients/k8s-objects-tracker-client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 	checkerClusterClient "github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/clients/cluster"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
+	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/clients/policies"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
@@ -216,7 +216,7 @@ var _ = Describe("TestPVCAsset", func() {
 
 		It("should return status ok when autoDelete set to true", func() {
 			createRequest := testing.BuildRandomProjectPVCAsset(randoms)
-			createRequest.Meta.AutoDelete = utils.Ref(true)
+			createRequest.Meta.AutoDelete = ptr.To(true)
 
 			mock := k8sObjectsTracker.NewSimpleMockClient()
 
@@ -337,17 +337,17 @@ var _ = Describe("TestPVCAsset", func() {
 			mockResp := dvapi.DatavolumeNoSharedScopes{
 				Id:            "dv-id",
 				Name:          "datavolume-1",
-				Description:   utils.Ref("description"),
+				Description:   ptr.To("description"),
 				ProjectId:     "4500001",
 				ClusterId:     pvc.Meta.ClusterId,
-				CreatedAt:     utils.Ref(time.Now().AddDate(0, 0, -1)),
-				CreatedBy:     utils.Ref("tester1"),
-				UpdatedAt:     utils.Ref(time.Now()),
-				UpdatedBy:     utils.Ref("tester2"),
+				CreatedAt:     ptr.To(time.Now().AddDate(0, 0, -1)),
+				CreatedBy:     ptr.To("tester1"),
+				UpdatedAt:     ptr.To(time.Now()),
+				UpdatedBy:     ptr.To("tester2"),
 				OriginPvcName: pvc.Meta.Name,
 				Status: dvapi.DatavolumeStatus{
 					Phase:        dvapi.DATAVOLUMEPHASE_READY,
-					PhaseMessage: utils.Ref("Ready for action"),
+					PhaseMessage: ptr.To("Ready for action"),
 				},
 			}
 
