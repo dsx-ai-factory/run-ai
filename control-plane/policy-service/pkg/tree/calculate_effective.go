@@ -57,6 +57,7 @@ type EffectiveContext struct {
 	PolicyById   map[string]*dbmodel.PolicyWithOptionalEffective
 	Hierarchy    []FallbackAndRealPolicies
 	GvkWorkload  bool // true if we are calculating effective of GVK workload rather than native workload.
+	InMemory     bool // true if the calculated effective policies must not be stored
 }
 
 func (ec EffectiveContext) findInheritedPolicy(calculatedIndex int) int {
@@ -183,7 +184,7 @@ func (ht *HierarchyTree) calculateEffectivePolicyAt(ctx context.Context, tx orm.
 
 		logging.WithCtx(runaictx.LoggerHook(ctx)).Infof("[%s] effective policy of %s copied from its given policy", ht.treeId.ToString(), effectiveContext.OrgUnits[idxToCalculate].String())
 
-		return currentEffectivePolicy, dao.UpsertEffectivePolicy(ctx, tx, currentEffectivePolicy)
+		return currentEffectivePolicy, storeEffectivePolicy(ctx, tx, effectiveContext, currentEffectivePolicy)
 	}
 
 	// if the effective policy of the parent scope is missing, calculate it.
@@ -264,7 +265,20 @@ func (ht *HierarchyTree) calculateEffectivePolicyAt(ctx context.Context, tx orm.
 		}
 	}
 
-	return &currentEffectivePolicy, dao.UpsertEffectivePolicy(ctx, tx, &currentEffectivePolicy)
+	return &currentEffectivePolicy, storeEffectivePolicy(ctx, tx, effectiveContext, &currentEffectivePolicy)
+}
+
+// storeEffectivePolicy upserts the calculated effective policy. an in-memory calculation is not stored, but gets the
+// same clean-up as the upsert so that both return the same effective policy.
+func storeEffectivePolicy(ctx context.Context, tx orm.DB, effectiveContext *EffectiveContext, effectivePolicy *dbmodel.EffectivePolicy) *api.Error {
+	if !effectiveContext.InMemory {
+		return dao.UpsertEffectivePolicy(ctx, tx, effectivePolicy)
+	}
+
+	effectivePolicy.DeletedAt = nil
+	effectivePolicy.DefaultsV2 = database.CleanMap(effectivePolicy.DefaultsV2)
+	effectivePolicy.RulesV2 = database.CleanMap(effectivePolicy.RulesV2)
+	return nil
 }
 
 // NormalizeAllowOverrideInGvkRules ensures every GVK rule in the given rules

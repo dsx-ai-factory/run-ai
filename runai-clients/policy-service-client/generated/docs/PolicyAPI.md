@@ -926,7 +926,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -955,7 +955,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1000,7 +1000,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1029,7 +1029,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1138,7 +1138,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1167,7 +1167,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1348,7 +1348,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1377,7 +1377,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1554,7 +1554,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1583,7 +1583,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1628,7 +1628,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1657,7 +1657,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1770,7 +1770,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1799,7 +1799,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 
@@ -1844,7 +1844,7 @@ func main() {
 	departmentId := "1" // string | Filter using the department id. (optional)
 	projectId := "1" // string | project id to filter by (optional)
 	clusterId := "d73a738f-fab3-430a-8fa3-5241493d7128" // string | Filter using the Universally Unique Identifier (UUID) of the cluster. (optional)
-	noCreationMode := true // bool | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy (optional)
+	noCreationMode := true // bool | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy (optional)
 
 	configuration := openapiclient.NewConfiguration()
 	apiClient := openapiclient.NewAPIClient(configuration)
@@ -1873,7 +1873,7 @@ Name | Type | Description  | Notes
  **departmentId** | **string** | Filter using the department id. | 
  **projectId** | **string** | project id to filter by | 
  **clusterId** | **string** | Filter using the Universally Unique Identifier (UUID) of the cluster. | 
- **noCreationMode** | **bool** | Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy | 
+ **noCreationMode** | **bool** | Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy | 
 
 ### Return type
 

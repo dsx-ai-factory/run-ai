@@ -8,6 +8,7 @@ package dao
 import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/policy-service/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -102,11 +103,18 @@ var _ = Describe("SystemPolicy", func() {
 	})
 
 	Describe("HandleSystemPolicy", func() {
+		const findSystemPolicyQuery = `SELECT * FROM policies WHERE (policies.workload_type = ? AND policies.scope = ?) AND policies.deleted_at IS NULL`
+
+		type storedSystemPolicy struct {
+			ID   string
+			Name string
+		}
+
 		It("creates a new version", func() {
 			m := setupDaoMock(GinkgoT())
+			storedId := uuid.NewString()
 
-			m.ExpectQuery(`SELECT * FROM policies WHERE (policies.workload_type = ? AND policies.scope = ?) AND policies.deleted_at IS NULL`).
-				Returns([]struct{ ID string }{})
+			m.ExpectQuery(findSystemPolicyQuery).Returns([]struct{ ID string }{})
 
 			m.ExpectQuery(`SELECT id FROM policies WHERE gvk_workload IS NOT TRUE`).
 				Returns([]struct{ ID string }{})
@@ -116,7 +124,48 @@ var _ = Describe("SystemPolicy", func() {
 			m.ExpectExec(`INSERT INTO policies (id,created_at,updated_at,deleted_at,created_by,updated_by,deleted_by,name,workload_type,scope,tenant_id,cluster_id,department_id,project_id,defaults_v2,rules_v2,imposed_assets,gvk_workload,validation_status,validation_issues) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).Returns(1)
 			tx.Commit()
 
+			m.ExpectQuery(findSystemPolicyQuery).
+				Returns([]storedSystemPolicy{{ID: storedId, Name: SystemPolicy.Meta.Name}})
+
 			HandleSystemPolicy()
+
+			Expect(SystemPolicyRecord().ID.String()).To(Equal(storedId))
+			Expect(SystemPolicyRecord().PolicyId.String()).To(Equal(storedId))
+		})
+
+		It("replaces an older version", func() {
+			m := setupDaoMock(GinkgoT())
+			storedId := uuid.NewString()
+
+			m.ExpectQuery(findSystemPolicyQuery).
+				Returns([]storedSystemPolicy{{ID: storedId, Name: "system-policy-older-version"}})
+
+			m.ExpectQuery(`SELECT id FROM policies WHERE gvk_workload IS NOT TRUE`).
+				Returns([]struct{ ID string }{})
+
+			tx := m.ExpectTransaction()
+			tx.Begin()
+			m.ExpectExec(`UPDATE policies SET created_at=?,created_by=?,defaults_v2=?,deleted_at=?,gvk_workload=?,imposed_assets=?,name=?,rules_v2=?,updated_at=?,updated_by=?,validation_issues=?,validation_status=? WHERE policies.id = ?`).Returns(1)
+			tx.Commit()
+
+			m.ExpectQuery(findSystemPolicyQuery).
+				Returns([]storedSystemPolicy{{ID: storedId, Name: SystemPolicy.Meta.Name}})
+
+			HandleSystemPolicy()
+
+			Expect(SystemPolicyRecord().ID.String()).To(Equal(storedId))
+		})
+
+		It("keeps the stored version", func() {
+			m := setupDaoMock(GinkgoT())
+			storedId := uuid.NewString()
+
+			m.ExpectQuery(findSystemPolicyQuery).
+				Returns([]storedSystemPolicy{{ID: storedId, Name: SystemPolicy.Meta.Name}})
+
+			HandleSystemPolicy()
+
+			Expect(SystemPolicyRecord().ID.String()).To(Equal(storedId))
 		})
 	})
 })

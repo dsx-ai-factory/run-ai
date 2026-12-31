@@ -2807,7 +2807,7 @@ func (r ApiGetDistributedInferencePolicyV2Request) ClusterId(clusterId string) A
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetDistributedInferencePolicyV2Request) NoCreationMode(noCreationMode bool) ApiGetDistributedInferencePolicyV2Request {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -3013,7 +3013,7 @@ func (r ApiGetDistributedPolicyV2Request) ClusterId(clusterId string) ApiGetDist
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetDistributedPolicyV2Request) NoCreationMode(noCreationMode bool) ApiGetDistributedPolicyV2Request {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -3383,7 +3383,7 @@ func (r ApiGetFallbackPolicyRequest) ClusterId(clusterId string) ApiGetFallbackP
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetFallbackPolicyRequest) NoCreationMode(noCreationMode bool) ApiGetFallbackPolicyRequest {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -3919,7 +3919,7 @@ func (r ApiGetInferencePolicyV2Request) ClusterId(clusterId string) ApiGetInfere
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetInferencePolicyV2Request) NoCreationMode(noCreationMode bool) ApiGetInferencePolicyV2Request {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -4451,7 +4451,7 @@ func (r ApiGetNimServicePolicyRequest) ClusterId(clusterId string) ApiGetNimServ
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetNimServicePolicyRequest) NoCreationMode(noCreationMode bool) ApiGetNimServicePolicyRequest {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -4657,7 +4657,7 @@ func (r ApiGetPolicyCrossTypeRequest) ClusterId(clusterId string) ApiGetPolicyCr
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetPolicyCrossTypeRequest) NoCreationMode(noCreationMode bool) ApiGetPolicyCrossTypeRequest {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -5012,7 +5012,7 @@ func (r ApiGetTrainingPolicyV2Request) ClusterId(clusterId string) ApiGetTrainin
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetTrainingPolicyV2Request) NoCreationMode(noCreationMode bool) ApiGetTrainingPolicyV2Request {
 	r.noCreationMode = &noCreationMode
 	return r
@@ -5218,7 +5218,7 @@ func (r ApiGetWorkspacePolicyV2Request) ClusterId(clusterId string) ApiGetWorksp
 	return r
 }
 
-// Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+// Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
 func (r ApiGetWorkspacePolicyV2Request) NoCreationMode(noCreationMode bool) ApiGetWorkspacePolicyV2Request {
 	r.noCreationMode = &noCreationMode
 	return r
