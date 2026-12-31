@@ -8,7 +8,6 @@ require (
 )
 
 require (
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0-20250408104737-6a14b23817ad // indirect
 	github.com/fxamacker/cbor/v2 v2.9.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
@@ -33,4 +32,3 @@ replace github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../../sdk
 
 replace k8s.io/client-go => k8s.io/client-go v0.35.4
 
-replace github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ./../../../common/utils

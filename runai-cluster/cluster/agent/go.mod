@@ -29,7 +29,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants v0.0.0
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.4
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/logging v1.0.20
@@ -227,7 +226,6 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants => ../../common/constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority => ../../common/priority
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner => ../../common/top-owner
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../common/utils
 )
 
 replace k8s.io/client-go => k8s.io/client-go v0.35.4

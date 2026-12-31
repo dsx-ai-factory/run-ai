@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	kaiv1alpha1 "github.com/kai-scheduler/api/kai/v1alpha1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/utils/ptr"
@@ -343,7 +342,7 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 			result = append(result, swagger.NodeStatusConditionDetails{
 				Type:    conditionType,
 				Reason:  "ErrorSearchingForNvidiaComponent",
-				Message: utils.Ref(err.Error()),
+				Message: ptr.To(err.Error()),
 			})
 			continue
 		}
@@ -352,7 +351,7 @@ func (nodeParser *NodeParser) calculateMissingNvidiaComponentsConditions(node *c
 			result = append(result, swagger.NodeStatusConditionDetails{
 				Type:    conditionType,
 				Reason:  conditionType,
-				Message: utils.Ref(fmt.Sprintf("%s pod is missing from node", nodeParser.nvidiaComponents.PodName(node, nvidiaComponentName))),
+				Message: ptr.To(fmt.Sprintf("%s pod is missing from node", nodeParser.nvidiaComponents.PodName(node, nvidiaComponentName))),
 			})
 		}
 	}
@@ -460,14 +459,14 @@ func calculateUnschedulableCondition(node *corev1.Node) []swagger.NodeStatusCond
 		return []swagger.NodeStatusConditionDetails{{
 			Type:    UndrainedMigratedNode,
 			Reason:  UndrainedMigratedNode,
-			Message: utils.Ref("node is Unschedualble due to nodepool migration while node is undrained"),
+			Message: ptr.To("node is Unschedualble due to nodepool migration while node is undrained"),
 		}}
 	}
 
 	return []swagger.NodeStatusConditionDetails{{
 		Type:    SchedulingDisabled,
 		Reason:  SchedulingDisabled,
-		Message: utils.Ref("node was marked Unschedulable"),
+		Message: ptr.To("node was marked Unschedulable"),
 	}}
 }
 
@@ -511,7 +510,7 @@ func gpuFractioningConditionDetails(reason, message string) []swagger.NodeStatus
 	return []swagger.NodeStatusConditionDetails{{
 		Type:    MissingGpuFractioningPrerequisite,
 		Reason:  reason,
-		Message: utils.Ref(message),
+		Message: ptr.To(message),
 	}}
 }
 

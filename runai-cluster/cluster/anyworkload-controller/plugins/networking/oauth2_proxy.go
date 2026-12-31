@@ -16,8 +16,8 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants/oauth2proxy"
 	workloadconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-common/config"
-	commonutils "github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/utils/ptr"
 )
 
 const (
@@ -224,8 +224,8 @@ func BuildOAuth2ProxyContainer(cfg OAuth2ProxyConfig) (*corev1.Container, error)
 		},
 		VolumeMounts: volumeMounts,
 		SecurityContext: &corev1.SecurityContext{
-			AllowPrivilegeEscalation: commonutils.Ref(false),
-			RunAsNonRoot:             commonutils.Ref(true),
+			AllowPrivilegeEscalation: ptr.To(false),
+			RunAsNonRoot:             ptr.To(true),
 		},
 	}
 

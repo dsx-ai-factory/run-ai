@@ -10,7 +10,6 @@ import (
 	"k8s.io/utils/ptr"
 	"strconv"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -85,7 +84,7 @@ type ConfigMapVolumeItemValue struct {
 func (c *ConfigMapVolumeItemValue) VolumeMount(name string) corev1.VolumeMount {
 	return corev1.VolumeMount{
 		Name:      name,
-		MountPath: utils.Deref(c.MountPath),
+		MountPath: ptr.Deref(c.MountPath, ""),
 		SubPath:   ptr.Deref(c.SubPath, ""),
 	}
 }
@@ -99,7 +98,7 @@ func (c *ConfigMapVolumeItemValue) Volume(name string) corev1.Volume {
 		VolumeSource: corev1.VolumeSource{
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				LocalObjectReference: corev1.LocalObjectReference{
-					Name: utils.Deref(c.Name),
+					Name: ptr.Deref(c.Name, ""),
 				},
 				DefaultMode: toInt32PtrFromOctalString(c.DefaultMode),
 			},

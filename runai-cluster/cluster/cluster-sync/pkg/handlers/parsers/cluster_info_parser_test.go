@@ -8,7 +8,6 @@ package parsers
 import (
 	swagger "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gopkg.in/yaml.v2"
@@ -96,12 +95,12 @@ var _ = Describe("ClusterInfoParser", func() {
 			Expect(parsedClusterInfo.Version).To(Equal(runaiPublic.Version))
 			statusValue := parsedClusterInfo.Status.Get()
 			Expect(statusValue.Dependencies.Required["gpu-stack"].Available).To(Equal(*runaiPublic.Dependencies.Required["gpu-stack"].Available))
-			Expect(statusValue.Dependencies.Required["gpu-stack"].Reason).To(Equal(utils.Ref(runaiPublic.Dependencies.Required["gpu-stack"].Reason)))
+			Expect(statusValue.Dependencies.Required["gpu-stack"].Reason).To(Equal(ptr.To(runaiPublic.Dependencies.Required["gpu-stack"].Reason)))
 			Expect(statusValue.Dependencies.Required["gpu-stack"].Components).ToNot(BeNil())
 			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["nvidia"].Available).To(Equal(*runaiPublic.Dependencies.Required["gpu-stack"].Components["nvidia"].Available))
-			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["nvidia"].Reason).To(Equal(utils.Ref(runaiPublic.Dependencies.Required["gpu-stack"].Components["nvidia"].Reason)))
+			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["nvidia"].Reason).To(Equal(ptr.To(runaiPublic.Dependencies.Required["gpu-stack"].Components["nvidia"].Reason)))
 			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["amd"].Available).To(Equal(*runaiPublic.Dependencies.Required["gpu-stack"].Components["amd"].Available))
-			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["amd"].Reason).To(Equal(utils.Ref(runaiPublic.Dependencies.Required["gpu-stack"].Components["amd"].Reason)))
+			Expect((*statusValue.Dependencies.Required["gpu-stack"].Components)["amd"].Reason).To(Equal(ptr.To(runaiPublic.Dependencies.Required["gpu-stack"].Components["amd"].Reason)))
 
 			operands := *statusValue.Operands
 			Expect(operands["a"].Ready).To(Equal(runaiPublic.RunaiConfigStatus.OperandStatuses["a"].Ready))

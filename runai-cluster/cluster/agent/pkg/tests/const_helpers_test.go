@@ -17,7 +17,6 @@ import (
 	org_unit_openapi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	assets_openapi "github.com/dsx-ai-factory/run-ai/runai-clients/assets-service-client/generated"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/utils/ptr"
@@ -1775,7 +1774,7 @@ var (
 					Size:         *assets_openapi.NewNullableString(convutils.Ref("5G")),
 					VolumeMode:   *assets_openapi.NewNullablePvcVolumeMode(convutils.Ref(assets_openapi.PVCVOLUMEMODE_FILESYSTEM)),
 				}),
-				DataSharing: *assets_openapi.NewNullableBool(utils.Ref(true)),
+				DataSharing: *assets_openapi.NewNullableBool(ptr.To(true)),
 			}),
 		},
 	}

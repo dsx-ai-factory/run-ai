@@ -33,7 +33,6 @@ require (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/priority v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/supported-workloads v0.0.0-00010101000000-000000000000
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/top-owner v0.0.0-00010101000000-000000000000
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils v0.0.0
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/config v1.3.4
 	github.com/dsx-ai-factory/run-ai/runai-common-packages/fips v1.0.0
 	github.com/go-logr/zapr v1.3.0
@@ -261,7 +260,6 @@ replace (
 
 	github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities => ../../common/cluster-capabilities
 
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../common/utils
 )
 
 replace github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client => ../../../control-plane/cluster-service/pkg/client

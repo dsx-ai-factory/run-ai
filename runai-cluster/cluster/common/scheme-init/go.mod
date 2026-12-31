@@ -109,5 +109,4 @@ replace (
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants => ../constants
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/dromos/api/v1alpha1 => ../../dromos/api/v1alpha1
 	github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk => ../../sdk
-	github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils => ../../../common/utils
 )

@@ -19,9 +19,9 @@ import (
 	infwv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/inferenceworkload/v2alpha1"
 	iwv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/interactiveworkload/v2alpha1"
 	twv2 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/workload-controller/pkg/api/trainingworkload/v2alpha1"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	kaiv1alpha1 "github.com/kai-scheduler/api/kai/v1alpha1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/utils/ptr"
 
 	"testing"
 	"time"
@@ -549,7 +549,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
 			Expect(parsedNodeInfo.Conditions).To(BeEmpty())
 			Expect(parsedNodeInfo.Taints).To(Equal([]clustersvcswagger.NodeTaint{
-				{Key: "key", Value: utils.Ref("Value"), Effect: string(corev1.TaintEffectNoSchedule)}}))
+				{Key: "key", Value: ptr.To("Value"), Effect: string(corev1.TaintEffectNoSchedule)}}))
 			Expect(parsedNodeInfo.NodePool).To(Equal(nodePoolName))
 			Expect(parsedNodeInfo.CreatedAt).To(Equal(node.CreationTimestamp.Time))
 			Expect(parsedNodeInfo.GpuInfo.IsSet()).To(BeFalse())
@@ -585,12 +585,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    string(corev1.NodeMemoryPressure),
 					Reason:  "KubeletHasDiskPressure",
-					Message: utils.Ref("kubelet has disk pressure"),
+					Message: ptr.To("kubelet has disk pressure"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.NodeNotReadyConditionType,
 					Reason:  "KubeletReady",
-					Message: utils.Ref("kubelet is posting not ready status"),
+					Message: ptr.To("kubelet is posting not ready status"),
 				},
 			))
 		})
@@ -610,14 +610,14 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodeInfo.NodePool).To(Equal(nodePoolName))
 			Expect(parsedNodeInfo.CreatedAt).To(Equal(node.CreationTimestamp.Time))
 			Expect(parsedNodeInfo.Taints).To(Equal([]clustersvcswagger.NodeTaint{
-				{Key: "key", Effect: string(corev1.TaintEffectPreferNoSchedule), Value: utils.Ref("")}}))
+				{Key: "key", Effect: string(corev1.TaintEffectPreferNoSchedule), Value: ptr.To("")}}))
 
 			Expect(parsedNodeInfo.Conditions).To(HaveLen(1))
 			Expect(parsedNodeInfo.Conditions).To(ConsistOf(
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.SchedulingDisabled,
 					Reason:  parsers.SchedulingDisabled,
-					Message: utils.Ref("node was marked Unschedulable"),
+					Message: ptr.To("node was marked Unschedulable"),
 				},
 			))
 		})
@@ -637,7 +637,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.UndrainedMigratedNode,
 					Reason:  parsers.UndrainedMigratedNode,
-					Message: utils.Ref("node is Unschedualble due to nodepool migration while node is undrained"),
+					Message: ptr.To("node is Unschedualble due to nodepool migration while node is undrained"),
 				},
 			))
 		})
@@ -656,7 +656,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNrtHealthyPrerequisite,
 					Reason:  "Missing",
-					Message: utils.Ref("NRT prerequisite missing"),
+					Message: ptr.To("NRT prerequisite missing"),
 				},
 			))
 		})
@@ -675,7 +675,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNrtHealthyPrerequisite,
 					Reason:  "Missing",
-					Message: utils.Ref("NRT prerequisite missing"),
+					Message: ptr.To("NRT prerequisite missing"),
 				},
 			))
 		})
@@ -700,17 +700,17 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.SchedulingDisabled,
 					Reason:  parsers.SchedulingDisabled,
-					Message: utils.Ref("node was marked Unschedulable"),
+					Message: ptr.To("node was marked Unschedulable"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    string(corev1.NodePIDPressure),
 					Reason:  "KubeletHasSufficientPID",
-					Message: utils.Ref("kubelet has no sufficient PID available"),
+					Message: ptr.To("kubelet has no sufficient PID available"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.NodeNotReadyConditionType,
 					Reason:  "KubeletReady",
-					Message: utils.Ref("kubelet is posting not ready status"),
+					Message: ptr.To("kubelet is posting not ready status"),
 				},
 			))
 		})
@@ -744,12 +744,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    string(corev1.NodeDiskPressure),
 					Reason:  "",
-					Message: utils.Ref(""),
+					Message: ptr.To(""),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.NodeNotReadyConditionType,
 					Reason:  "KubeletReady",
-					Message: utils.Ref("kubelet is posting not ready status"),
+					Message: ptr.To("kubelet is posting not ready status"),
 				},
 			))
 		})
@@ -779,7 +779,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    string(corev1.NodeMemoryPressure),
 					Reason:  "KubeletHasDiskPressure",
-					Message: utils.Ref("kubelet has disk pressure"),
+					Message: ptr.To("kubelet has disk pressure"),
 				},
 			))
 		})
@@ -802,12 +802,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+					Message: ptr.To("nvidia-container-toolkit pod is missing from node"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaDcgmExporter,
 					Reason:  parsers.MissingNvidiaDcgmExporter,
-					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+					Message: ptr.To("nvidia-dcgm-exporter pod is missing from node"),
 				},
 			))
 
@@ -874,7 +874,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+					Message: ptr.To("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
 				},
 			))
 		})
@@ -890,7 +890,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
+					Message: ptr.To("nvidia-dra-driver-kubelet-plugin pod is missing from node"),
 				},
 			))
 		})
@@ -905,7 +905,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaDcgmExporter,
 					Reason:  parsers.MissingNvidiaDcgmExporter,
-					Message: utils.Ref("nvidia-dcgm-exporter-dra pod is missing from node"),
+					Message: ptr.To("nvidia-dcgm-exporter-dra pod is missing from node"),
 				},
 			))
 		})
@@ -932,12 +932,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+					Message: ptr.To("nvidia-container-toolkit pod is missing from node"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaDcgmExporter,
 					Reason:  parsers.MissingNvidiaDcgmExporter,
-					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+					Message: ptr.To("nvidia-dcgm-exporter pod is missing from node"),
 				},
 			))
 		})
@@ -969,12 +969,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+					Message: ptr.To("nvidia-container-toolkit pod is missing from node"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaDcgmExporter,
 					Reason:  parsers.MissingNvidiaDcgmExporter,
-					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+					Message: ptr.To("nvidia-dcgm-exporter pod is missing from node"),
 				},
 			))
 		})
@@ -997,12 +997,12 @@ var _ = Describe("Parsers", Ordered, func() {
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaContainerToolkit,
 					Reason:  parsers.MissingNvidiaContainerToolkit,
-					Message: utils.Ref("nvidia-container-toolkit pod is missing from node"),
+					Message: ptr.To("nvidia-container-toolkit pod is missing from node"),
 				},
 				clustersvcswagger.NodeStatusConditionDetails{
 					Type:    parsers.MissingNvidiaDcgmExporter,
 					Reason:  parsers.MissingNvidiaDcgmExporter,
-					Message: utils.Ref("nvidia-dcgm-exporter pod is missing from node"),
+					Message: ptr.To("nvidia-dcgm-exporter pod is missing from node"),
 				},
 			))
 		})
@@ -1061,7 +1061,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodeInfo.Status).To(Equal(parsers.ReadyPhase))
 			Expect(parsedNodeInfo.Conditions).To(HaveLen(1))
 			Expect(parsedNodeInfo.Taints).To(Equal([]clustersvcswagger.NodeTaint{
-				{Key: "key", Value: utils.Ref("Value"), Effect: string(corev1.TaintEffectNoSchedule)}}))
+				{Key: "key", Value: ptr.To("Value"), Effect: string(corev1.TaintEffectNoSchedule)}}))
 			Expect(parsedNodeInfo.NodePool).To(Equal(nodePoolName))
 			Expect(parsedNodeInfo.CreatedAt).To(Equal(node.CreationTimestamp.Time))
 			Expect(parsedNodeInfo.GpuInfo.IsSet()).To(BeFalse())
@@ -1277,13 +1277,13 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodesInfo[0]).To(Equal(clustersvcswagger.NodeForSync{
 				Name: node2Name,
 				NodeInfo: clustersvcswagger.NodeInfo{
-					Labels: utils.Ref(node2.Labels),
+					Labels: ptr.To(node2.Labels),
 					Status: parsers.NotReadyPhase,
 					Conditions: []clustersvcswagger.NodeStatusConditionDetails{
 						{
 							Type:    parsers.SchedulingDisabled,
 							Reason:  parsers.SchedulingDisabled,
-							Message: utils.Ref("node was marked Unschedulable"),
+							Message: ptr.To("node was marked Unschedulable"),
 						},
 					},
 					Taints:          []clustersvcswagger.NodeTaint{},
@@ -1298,7 +1298,7 @@ var _ = Describe("Parsers", Ordered, func() {
 			Expect(parsedNodesInfo[1]).To(Equal(clustersvcswagger.NodeForSync{
 				Name: nodeName,
 				NodeInfo: clustersvcswagger.NodeInfo{
-					Labels:          utils.Ref(node.Labels),
+					Labels:          ptr.To(node.Labels),
 					Status:          parsers.ReadyPhase,
 					Conditions:      []clustersvcswagger.NodeStatusConditionDetails{},
 					Taints:          []clustersvcswagger.NodeTaint{},
@@ -1543,7 +1543,7 @@ var _ = Describe("Parsers", Ordered, func() {
 				Expect(parsedNodeInfo.Conditions).To(Equal([]clustersvcswagger.NodeStatusConditionDetails{{
 					Type:    parsers.MissingGpuFractioningPrerequisite,
 					Reason:  "MpsdNotReady",
-					Message: utils.Ref("mps daemon is not running"),
+					Message: ptr.To("mps daemon is not running"),
 				}}))
 			})
 
@@ -1567,7 +1567,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					parsers.MissingPrerequisitesPhase, []clustersvcswagger.NodeStatusConditionDetails{{
 						Type:   parsers.MissingGpuFractioningPrerequisite,
 						Reason: parsers.GpuFractioningNotManaged,
-						Message: utils.Ref("GPU fractions are not supported on this node - " +
+						Message: ptr.To("GPU fractions are not supported on this node - " +
 							"it is not covered by the GPU fractioning operator."),
 					}}),
 				Entry("unknown status is treated as unsupported",
@@ -1575,7 +1575,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					parsers.MissingPrerequisitesPhase, []clustersvcswagger.NodeStatusConditionDetails{{
 						Type:   parsers.MissingGpuFractioningPrerequisite,
 						Reason: parsers.GpuFractioningNotManaged,
-						Message: utils.Ref("GPU fractions are not supported on this node - " +
+						Message: ptr.To("GPU fractions are not supported on this node - " +
 							"it is not covered by the GPU fractioning operator."),
 					}}),
 				Entry("unsupported driver",
@@ -1585,7 +1585,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					parsers.MissingPrerequisitesPhase, []clustersvcswagger.NodeStatusConditionDetails{{
 						Type:   parsers.MissingGpuFractioningPrerequisite,
 						Reason: "GPUDriverVersionUnsupported",
-						Message: utils.Ref(
+						Message: ptr.To(
 							"NVIDIA driver major version 570 is below minimum supported major version 615"),
 					}}),
 				Entry("an empty reason falls back to the condition type",
@@ -1593,7 +1593,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					parsers.MissingPrerequisitesPhase, []clustersvcswagger.NodeStatusConditionDetails{{
 						Type:    parsers.MissingGpuFractioningPrerequisite,
 						Reason:  parsers.MissingGpuFractioningPrerequisite,
-						Message: utils.Ref(""),
+						Message: ptr.To(""),
 					}}),
 				Entry("crashlooping daemon passes the kubelet reason through",
 					[]corev1.NodeCondition{gpuFractioningCondition(corev1.ConditionFalse,
@@ -1601,7 +1601,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					parsers.MissingPrerequisitesPhase, []clustersvcswagger.NodeStatusConditionDetails{{
 						Type:    parsers.MissingGpuFractioningPrerequisite,
 						Reason:  "CrashLoopBackOff",
-						Message: utils.Ref("mpsd pod is not ready: CrashLoopBackOff"),
+						Message: ptr.To("mpsd pod is not ready: CrashLoopBackOff"),
 					}}),
 			)
 
@@ -1627,7 +1627,7 @@ var _ = Describe("Parsers", Ordered, func() {
 					clustersvcswagger.NodeStatusConditionDetails{
 						Type:    parsers.MissingGpuFractioningPrerequisite,
 						Reason:  "GPUDriverVersionMissing",
-						Message: utils.Ref("driver label is missing"),
+						Message: ptr.To("driver label is missing"),
 					}))
 			})
 		})

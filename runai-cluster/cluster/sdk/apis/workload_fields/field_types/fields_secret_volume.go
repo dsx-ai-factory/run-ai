@@ -8,8 +8,8 @@ package field_types
 import (
 	"fmt"
 
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/utils/ptr"
 )
 
 const (
@@ -79,7 +79,7 @@ type SecretVolumeItemValue struct {
 func (s *SecretVolumeItemValue) VolumeMount(name string) corev1.VolumeMount {
 	return corev1.VolumeMount{
 		Name:      name,
-		MountPath: utils.Deref(s.MountPath),
+		MountPath: ptr.Deref(s.MountPath, ""),
 	}
 }
 
@@ -91,7 +91,7 @@ func (s *SecretVolumeItemValue) Volume(name string) corev1.Volume {
 		Name: name,
 		VolumeSource: corev1.VolumeSource{
 			Secret: &corev1.SecretVolumeSource{
-				SecretName:  utils.Deref(s.Name),
+				SecretName:  ptr.Deref(s.Name, ""),
 				DefaultMode: toInt32PtrFromOctalString(s.DefaultMode),
 			},
 		},

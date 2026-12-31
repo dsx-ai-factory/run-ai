@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/agent/pkg/metrics"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/utils"
 
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/concurrency"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
@@ -35,6 +34,7 @@ import (
 	"github.com/rs/zerolog/log"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -283,7 +283,7 @@ func (p *PoliciesHandler) ProcessPoliciesConcurrently(numPoliciesToSync int, num
 					UpdateAttemptTime: convutils.Ref(time.Now()),
 				}
 				if perWorkloadError[idx-start] != nil {
-					syncReport.theReport.Updates[idx].Message = *policy_openapi.NewNullableString(utils.Ref(perWorkloadError[idx-start].Error()))
+					syncReport.theReport.Updates[idx].Message = *policy_openapi.NewNullableString(ptr.To(perWorkloadError[idx-start].Error()))
 				}
 			}
 		}()
