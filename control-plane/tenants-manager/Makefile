@@ -32,11 +32,15 @@ unit-test: build test-ginkgo ## Run unit-tests.
 .PHONY: unit-test
 
 # Run integration tests locally with the localdebug profile
-run-local: build-go
-	cd integration-tests && docker-compose --profile localdebug up -V --remove-orphans --force-recreate --abort-on-container-exit
+run-local: build-go-integration
+	cd integration-tests && docker-compose --profile localdebug up --build -V --remove-orphans --force-recreate --abort-on-container-exit
 .PHONY: run-local
 
-build-integration-tests: build-integration-tests-generic
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
+build-integration-tests: build-go-integration build-integration-tests-generic
 	# build dockers
 	docker compose -f ./integration-tests/docker-compose.yaml build
 

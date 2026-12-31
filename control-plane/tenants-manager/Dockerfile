@@ -12,6 +12,7 @@ RUN mkdir -p /temp/tmp && \
 FROM scratch
 
 ARG TARGETARCH
+ARG BIN_DIR=bin
 ENV TARGETARCH=$TARGETARCH
 
 # Identity & Permissions
@@ -25,7 +26,7 @@ COPY --from=base /etc/pki/ /etc/pki/
 # Writable Filesystem: Copy /temp's contents into / so /tmp lands at /tmp as a child (mode preserved)
 COPY --from=base /temp /
 
-COPY /bin/tenants-manager-$TARGETARCH tenants-manager
+COPY ${BIN_DIR}/tenants-manager-$TARGETARCH tenants-manager
 COPY NOTICE .
 
 USER 65532:65532
