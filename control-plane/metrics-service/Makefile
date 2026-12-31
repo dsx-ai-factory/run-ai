@@ -37,7 +37,11 @@ build: openapi-build build-go generate-mocks-client ## Build the service.
 openapi-lint: openapi-lint-generic ## Lint the swagger bundle.
 .PHONY: openapi-lint
 
-build-integration-tests: build-integration-tests-generic
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
+build-integration-tests: build-go-integration build-integration-tests-generic
 	# build dockers
 	AGENT_PORT=8090 docker compose -f ./integration-tests/docker-compose.yaml build
 

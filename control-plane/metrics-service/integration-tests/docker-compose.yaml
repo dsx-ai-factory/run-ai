@@ -34,7 +34,10 @@ services:
   metrics-service:
     profiles:
       - run-setup
-    build: ../
+    build:
+      context: ../
+      args:
+        BIN_DIR: bin/integration
     depends_on:
       postgres:
         condition: service_healthy

@@ -40,8 +40,8 @@ The service is responsible for:
 - **Cleaner** — an optional background job that purges old report rows from the database.
 
 It depends on **cluster-service** (to resolve cluster versions/names) and **tenants-manager**
-(tenant metadata), calls **audit-service** for audit events, and can run entirely against mocks
-(`use_mocks: true`) for local development. The API surface is described in
+(tenant metadata), calls **audit-service** for audit events, and the integration-test build
+(`make build-go-integration`) runs entirely against mocks. The API surface is described in
 [`swagger/source/openapi.yaml`](swagger/source/openapi.yaml) and bundled into
 [`swagger/_build/`](swagger/_build).
 
@@ -88,6 +88,7 @@ through the [`Makefile`](Makefile), which includes the shared control-plane make
 | `make build-go` | `build-go-amd` + `build-go-arm` — both arch binaries |
 | `make build-go-amd` | Compile `cmd/main.go` for `GOOS=linux GOARCH=amd64` (FIPS `GOFIPS140=v1.0.0`) in the Go builder container → `bin/metrics-service-amd64` |
 | `make build-go-arm` | Same for `arm64` → `bin/metrics-service-arm64` |
+| `make build-go-integration` | `build-go` with `BUILD_FLAGS=use_mocks:true` and `BUILD_DIR=bin/integration`; writes the mock-enabled binaries for the integration tests |
 | `make lint` | `lint-go` — run golangci-lint in the builder container |
 | `make purify` | `purify-go` — `go fmt` + `go vet` + `go mod tidy` |
 | `make validate` | `openapi-validate` — validate the OpenAPI spec (yaml + generated code up-to-date + public routes) |
@@ -152,7 +153,6 @@ as the source of truth:
 
 ```yaml
 log_level: debug            # service log level
-use_mocks: true             # run against mocked cluster/tenant clients (local/dev)
 reports:                    # background reports pipeline
   processor_run_interval_sec: 2
   s3_config:
@@ -180,7 +180,7 @@ cron_jobs:                  # report retry/stuck-detection scheduling
 
 Top-level sections:
 
-- **`log_level` / `use_mocks`** — service-wide settings (`ServiceConfiguration`).
+- **`log_level`** — service-wide setting (`ServiceConfiguration`). `UseMocks` in the same struct is a build-time flag (`config:"bflag"`), not read from this file.
 - **`metrics`** — a map keyed by logical metric name; each entry declares a `cross_version_query`
   and a `queries` map keyed by Run:AI version. `FILTERS`, `RANGE`, and `QUANTILE` placeholders
   are substituted by the injector chain at query time.

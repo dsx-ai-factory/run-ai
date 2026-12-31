@@ -123,13 +123,11 @@ func TestInitConfig_CustomServiceConfiguration(t *testing.T) {
 	defer config.FlushAll()
 	configContent := `
 log_level: debug
-use_mocks: true
 `
 	err := initConfigForTesting(t, configContent)
 	assert.NoError(t, err)
 	serviceConf := config.Get[*ServiceConfiguration]()
 	assert.Equal(t, "debug", serviceConf.LogLevel)
-	assert.Equal(t, true, serviceConf.UseMocks)
 }
 
 func TestInitConfig_CustomClusters(t *testing.T) {

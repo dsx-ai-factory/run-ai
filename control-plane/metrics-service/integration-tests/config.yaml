@@ -1,5 +1,4 @@
 log_level: debug
-use_mocks: true
 service_name: metrics-service
 reports:
   processor_run_interval_sec: 2
