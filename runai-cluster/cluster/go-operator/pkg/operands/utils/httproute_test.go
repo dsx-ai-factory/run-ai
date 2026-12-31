@@ -6,14 +6,14 @@
 package utils
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
+	"testing"
 )
 
-var _ = Describe("HTTPRouteAccepted", func() {
-	It("should return true when Accepted condition is True", func() {
+func TestHTTPRouteAccepted(t *testing.T) {
+	t.Run("should return true when Accepted condition is True", func(t *testing.T) {
 		status := gwv1.HTTPRouteStatus{
 			RouteStatus: gwv1.RouteStatus{
 				Parents: []gwv1.RouteParentStatus{{
@@ -25,11 +25,11 @@ var _ = Describe("HTTPRouteAccepted", func() {
 			},
 		}
 		accepted, msg := HTTPRouteAccepted(status)
-		Expect(accepted).To(BeTrue())
-		Expect(msg).To(BeEmpty())
+		assert.True(t, accepted)
+		assert.Empty(t, msg)
 	})
 
-	It("should return false when Accepted condition is False", func() {
+	t.Run("should return false when Accepted condition is False", func(t *testing.T) {
 		status := gwv1.HTTPRouteStatus{
 			RouteStatus: gwv1.RouteStatus{
 				Parents: []gwv1.RouteParentStatus{{
@@ -42,18 +42,18 @@ var _ = Describe("HTTPRouteAccepted", func() {
 			},
 		}
 		accepted, msg := HTTPRouteAccepted(status)
-		Expect(accepted).To(BeFalse())
-		Expect(msg).To(Equal("gateway not found"))
+		assert.False(t, accepted)
+		assert.Equal(t, "gateway not found", msg)
 	})
 
-	It("should return false when no parents exist", func() {
+	t.Run("should return false when no parents exist", func(t *testing.T) {
 		status := gwv1.HTTPRouteStatus{}
 		accepted, msg := HTTPRouteAccepted(status)
-		Expect(accepted).To(BeFalse())
-		Expect(msg).To(ContainSubstring("no gateway"))
+		assert.False(t, accepted)
+		assert.Contains(t, msg, "no gateway")
 	})
 
-	It("should return false when parents exist but no Accepted condition", func() {
+	t.Run("should return false when parents exist but no Accepted condition", func(t *testing.T) {
 		status := gwv1.HTTPRouteStatus{
 			RouteStatus: gwv1.RouteStatus{
 				Parents: []gwv1.RouteParentStatus{{
@@ -65,7 +65,7 @@ var _ = Describe("HTTPRouteAccepted", func() {
 			},
 		}
 		accepted, msg := HTTPRouteAccepted(status)
-		Expect(accepted).To(BeFalse())
-		Expect(msg).To(ContainSubstring("accepted"))
+		assert.False(t, accepted)
+		assert.Contains(t, msg, "accepted")
 	})
-})
+}

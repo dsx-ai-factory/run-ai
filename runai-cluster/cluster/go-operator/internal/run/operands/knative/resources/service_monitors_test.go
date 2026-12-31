@@ -7,10 +7,11 @@ package resources
 
 import (
 	"context"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
@@ -20,159 +21,108 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("ServiceMonitors", func() {
-	var (
-		k8s         rclient.Client
-		runaiConfig *runv1.RunaiConfig
-		ctx         context.Context
-	)
+type serviceMonitorFixture struct {
+	k8s         rclient.Client
+	runaiConfig *runv1.RunaiConfig
+	ctx         context.Context
+}
 
-	BeforeEach(func() {
-		k8s = fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
-		ctx = context.Background()
-		runaiConfig = &runv1.RunaiConfig{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "runai",
-				Namespace: "runai",
-			},
-		}
-		runaiConfig.SetDefaultsWhereNeeded()
-	})
+func newServiceMonitorFixture(createServiceMonitors *bool) *serviceMonitorFixture {
+	runaiConfig := &runv1.RunaiConfig{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "runai",
+			Namespace: "runai",
+		},
+	}
+	runaiConfig.SetDefaultsWhereNeeded()
+	runaiConfig.Spec.Knative.CreateServiceMonitors = createServiceMonitors
+	return &serviceMonitorFixture{
+		k8s:         fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build(),
+		runaiConfig: runaiConfig,
+		ctx:         context.Background(),
+	}
+}
 
-	Describe("shouldCreateServiceMonitors", func() {
-		Context("when CreateServiceMonitors is enabled", func() {
-			BeforeEach(func() {
-				runaiConfig.Spec.Knative.CreateServiceMonitors = ptr.To(true)
-			})
-
-			It("should return true", func() {
-				Expect(shouldCreateServiceMonitors(runaiConfig)).To(BeTrue())
-			})
+func TestServiceMonitors(t *testing.T) {
+	t.Run("shouldCreateServiceMonitors", func(t *testing.T) {
+		t.Run("when CreateServiceMonitors is enabled should return true", func(t *testing.T) {
+			f := newServiceMonitorFixture(ptr.To(true))
+			assert.True(t, shouldCreateServiceMonitors(f.runaiConfig))
 		})
 
-		Context("when CreateServiceMonitors is disabled", func() {
-			BeforeEach(func() {
-				runaiConfig.Spec.Knative.CreateServiceMonitors = ptr.To(false)
-			})
-
-			It("should return false", func() {
-				Expect(shouldCreateServiceMonitors(runaiConfig)).To(BeFalse())
-			})
+		t.Run("when CreateServiceMonitors is disabled should return false", func(t *testing.T) {
+			f := newServiceMonitorFixture(ptr.To(false))
+			assert.False(t, shouldCreateServiceMonitors(f.runaiConfig))
 		})
 
-		Context("when CreateServiceMonitors is nil", func() {
-			BeforeEach(func() {
-				runaiConfig.Spec.Knative.CreateServiceMonitors = nil
-			})
-
-			It("should return false", func() {
-				Expect(shouldCreateServiceMonitors(runaiConfig)).To(BeFalse())
-			})
+		t.Run("when CreateServiceMonitors is nil should return false", func(t *testing.T) {
+			f := newServiceMonitorFixture(nil)
+			assert.False(t, shouldCreateServiceMonitors(f.runaiConfig))
 		})
 	})
 
-	Describe("ServiceMonitorResource", func() {
-		Context("when CreateServiceMonitors is enabled", func() {
-			BeforeEach(func() {
-				runaiConfig.Spec.Knative.CreateServiceMonitors = ptr.To(true)
-			})
+	t.Run("ServiceMonitorResource", func(t *testing.T) {
+		t.Run("when CreateServiceMonitors is enabled", func(t *testing.T) {
+			t.Run("controller resource should be enabled and return a service monitor", func(t *testing.T) {
+				f := newServiceMonitorFixture(ptr.To(true))
+				resource := NewServiceMonitorResource("knative", f.k8s, f.runaiConfig, "controller")
+				assert.True(t, resource.Enabled())
+				assert.Equal(t, "knative", resource.OperandName())
 
-			It("controller resource should be enabled and return a service monitor", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "controller")
-				Expect(resource.Enabled()).To(BeTrue())
-				Expect(resource.OperandName()).To(Equal("knative"))
-
-				obj, err := resource.Object(ctx)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(obj).ToNot(BeNil())
+				obj, err := resource.Object(f.ctx)
+				require.NoError(t, err)
+				require.NotNil(t, obj)
 
 				sm := obj.(*monitoringv1.ServiceMonitor)
-				Expect(sm.Name).To(Equal("knative-serving-controller"))
-				Expect(sm.Namespace).To(Equal("runai"))
-				Expect(sm.Spec.Selector.MatchLabels["app"]).To(Equal("controller"))
+				assert.Equal(t, "knative-serving-controller", sm.Name)
+				assert.Equal(t, "runai", sm.Namespace)
+				assert.Equal(t, "controller", sm.Spec.Selector.MatchLabels["app"])
 			})
 
-			It("autoscaler resource should be enabled and return a service monitor", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "autoscaler")
-				Expect(resource.Enabled()).To(BeTrue())
+			for _, app := range []string{"autoscaler", "activator", "webhook"} {
+				t.Run(app+" resource should be enabled and return a service monitor", func(t *testing.T) {
+					f := newServiceMonitorFixture(ptr.To(true))
+					resource := NewServiceMonitorResource("knative", f.k8s, f.runaiConfig, app)
+					assert.True(t, resource.Enabled())
 
-				obj, err := resource.Object(ctx)
-				Expect(err).ToNot(HaveOccurred())
+					obj, err := resource.Object(f.ctx)
+					require.NoError(t, err)
 
-				sm := obj.(*monitoringv1.ServiceMonitor)
-				Expect(sm.Name).To(Equal("knative-serving-autoscaler"))
-				Expect(sm.Namespace).To(Equal("runai"))
-				Expect(sm.Spec.Selector.MatchLabels["app"]).To(Equal("autoscaler"))
-			})
+					sm := obj.(*monitoringv1.ServiceMonitor)
+					assert.Equal(t, "knative-serving-"+app, sm.Name)
+					assert.Equal(t, "runai", sm.Namespace)
+					assert.Equal(t, app, sm.Spec.Selector.MatchLabels["app"])
+				})
+			}
 
-			It("activator resource should be enabled and return a service monitor", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "activator")
-				Expect(resource.Enabled()).To(BeTrue())
-
-				obj, err := resource.Object(ctx)
-				Expect(err).ToNot(HaveOccurred())
-
-				sm := obj.(*monitoringv1.ServiceMonitor)
-				Expect(sm.Name).To(Equal("knative-serving-activator"))
-				Expect(sm.Namespace).To(Equal("runai"))
-				Expect(sm.Spec.Selector.MatchLabels["app"]).To(Equal("activator"))
-			})
-
-			It("webhook resource should be enabled and return a service monitor", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "webhook")
-				Expect(resource.Enabled()).To(BeTrue())
-
-				obj, err := resource.Object(ctx)
-				Expect(err).ToNot(HaveOccurred())
-
-				sm := obj.(*monitoringv1.ServiceMonitor)
-				Expect(sm.Name).To(Equal("knative-serving-webhook"))
-				Expect(sm.Namespace).To(Equal("runai"))
-				Expect(sm.Spec.Selector.MatchLabels["app"]).To(Equal("webhook"))
-			})
-
-			It("status should return error when service monitor doesn't exist", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "controller")
-				err := resource.Status(ctx)
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("is missing"))
+			t.Run("status should return error when service monitor doesn't exist", func(t *testing.T) {
+				f := newServiceMonitorFixture(ptr.To(true))
+				resource := NewServiceMonitorResource("knative", f.k8s, f.runaiConfig, "controller")
+				err := resource.Status(f.ctx)
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "is missing")
 			})
 		})
 
-		Context("when CreateServiceMonitors is disabled", func() {
-			BeforeEach(func() {
-				runaiConfig.Spec.Knative.CreateServiceMonitors = ptr.To(false)
-			})
+		t.Run("when CreateServiceMonitors is disabled", func(t *testing.T) {
+			for _, app := range []string{"controller", "autoscaler", "activator", "webhook"} {
+				t.Run(app+" resource should be disabled", func(t *testing.T) {
+					f := newServiceMonitorFixture(ptr.To(false))
+					resource := NewServiceMonitorResource("knative", f.k8s, f.runaiConfig, app)
+					assert.False(t, resource.Enabled())
+				})
+			}
 
-			It("controller resource should be disabled", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "controller")
-				Expect(resource.Enabled()).To(BeFalse())
-			})
-
-			It("autoscaler resource should be disabled", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "autoscaler")
-				Expect(resource.Enabled()).To(BeFalse())
-			})
-
-			It("activator resource should be disabled", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "activator")
-				Expect(resource.Enabled()).To(BeFalse())
-			})
-
-			It("webhook resource should be disabled", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "webhook")
-				Expect(resource.Enabled()).To(BeFalse())
-			})
-
-			It("should still return object even when disabled", func() {
-				resource := NewServiceMonitorResource("knative", k8s, runaiConfig, "controller")
-				obj, err := resource.Object(ctx)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(obj).ToNot(BeNil())
+			t.Run("should still return object even when disabled", func(t *testing.T) {
+				f := newServiceMonitorFixture(ptr.To(false))
+				resource := NewServiceMonitorResource("knative", f.k8s, f.runaiConfig, "controller")
+				obj, err := resource.Object(f.ctx)
+				require.NoError(t, err)
+				require.NotNil(t, obj)
 
 				sm := obj.(*monitoringv1.ServiceMonitor)
-				Expect(sm.Name).To(Equal("knative-serving-controller"))
+				assert.Equal(t, "knative-serving-controller", sm.Name)
 			})
 		})
 	})
-})
+}

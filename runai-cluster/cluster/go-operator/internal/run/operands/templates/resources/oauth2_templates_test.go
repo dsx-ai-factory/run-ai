@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/templates"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/templates/resources/configmaps"
@@ -16,8 +17,8 @@ import (
 	kcfake "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client/fake"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,193 +36,224 @@ const (
 	TemplateKey              = "error.html"
 )
 
-var _ = Describe("OAuth2 templates ConfigMap", func() {
-	var (
-		ctx         context.Context
-		runaiConfig runv1.RunaiConfig
-		k8s         client.Client
-		resource    *configmaps.OAuth2Templates
-	)
+type oauth2TemplatesFixture struct {
+	ctx         context.Context
+	runaiConfig runv1.RunaiConfig
+	k8s         client.Client
+	resource    *configmaps.OAuth2Templates
+}
 
-	BeforeEach(func() {
-		ctx = context.Background()
-		runaiConfig = runv1.RunaiConfig{
-			TypeMeta:   metav1.TypeMeta{APIVersion: runv1.GroupVersion.String(), Kind: runv1.RunaiConfigKind},
-			ObjectMeta: metav1.ObjectMeta{Name: "runai", Namespace: "operator-namespace", UID: "owner"},
-		}
-		scheme := runtime.NewScheme()
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		Expect(runv1.AddToScheme(scheme)).To(Succeed())
-		k8s = fake.NewClientBuilder().WithScheme(scheme).Build()
-		resource = configmaps.NewOAuth2Templates("templates", k8s, runaiConfig)
-	})
-
-	controllerReference := func() metav1.OwnerReference {
-		return *metav1.NewControllerRef(&runaiConfig, runv1.GroupVersion.WithKind(runv1.RunaiConfigKind))
+func newOAuth2TemplatesFixture(t *testing.T) *oauth2TemplatesFixture {
+	t.Helper()
+	f := &oauth2TemplatesFixture{ctx: context.Background()}
+	f.runaiConfig = runv1.RunaiConfig{
+		TypeMeta:   metav1.TypeMeta{APIVersion: runv1.GroupVersion.String(), Kind: runv1.RunaiConfigKind},
+		ObjectMeta: metav1.ObjectMeta{Name: "runai", Namespace: "operator-namespace", UID: "owner"},
 	}
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, runv1.AddToScheme(scheme))
+	f.k8s = fake.NewClientBuilder().WithScheme(scheme).Build()
+	f.resource = configmaps.NewOAuth2Templates("templates", f.k8s, f.runaiConfig)
+	return f
+}
 
-	reconcile := func(ownResources bool) error {
-		cluster := &runv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: runv1.ClusterName, UID: "cluster-owner"}}
-		return cu.CreateOrUpdateResources(k8s, ctx, []operands.Resource{resource}, &runaiConfig, cluster, ownResources)
-	}
+func (f *oauth2TemplatesFixture) controllerReference() metav1.OwnerReference {
+	return *metav1.NewControllerRef(&f.runaiConfig, runv1.GroupVersion.WithKind(runv1.RunaiConfigKind))
+}
 
-	It("registers a cluster-wide source with the Run:ai error page in the operator namespace", func() {
-		operand := templates.Operand(kcfake.New(k8s, k8s, nil), runaiConfig)
+func (f *oauth2TemplatesFixture) reconcile(ownResources bool) error {
+	cluster := &runv1.Cluster{ObjectMeta: metav1.ObjectMeta{Name: runv1.ClusterName, UID: "cluster-owner"}}
+	return cu.CreateOrUpdateResources(f.k8s, f.ctx, []operands.Resource{f.resource}, &f.runaiConfig, cluster, ownResources)
+}
+
+func TestOAuth2TemplatesConfigMap(t *testing.T) {
+	t.Run("registers a cluster-wide source with the Run:ai error page in the operator namespace", func(t *testing.T) {
+		f := newOAuth2TemplatesFixture(t)
+		operand := templates.Operand(kcfake.New(f.k8s, f.k8s, nil), f.runaiConfig)
 		var registered *configmaps.OAuth2Templates
 		for _, candidate := range operand.Resources() {
 			if templateResource, ok := candidate.(*configmaps.OAuth2Templates); ok {
 				registered = templateResource
 			}
 		}
-		Expect(registered).NotTo(BeNil())
+		require.NotNil(t, registered)
 
-		obj, err := registered.Object(ctx)
-		Expect(err).NotTo(HaveOccurred())
+		obj, err := registered.Object(f.ctx)
+		require.NoError(t, err)
 		configMap := obj.(*corev1.ConfigMap)
-		Expect(configMap.Name).To(Equal(ConfigMapName))
-		Expect(configMap.Namespace).To(Equal(runaiConfig.Namespace))
-		Expect(configMap.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
-		Expect(configMap.Data).To(HaveLen(1))
-		Expect(configMap.Data[TemplateKey]).To(ContainSubstring("Sorry, we can't let you see this page."))
+		assert.Equal(t, ConfigMapName, configMap.Name)
+		assert.Equal(t, f.runaiConfig.Namespace, configMap.Namespace)
+		assert.Equal(t, "true", configMap.Labels[ClusterWideResourceLabel])
+		require.Len(t, configMap.Data, 1)
+		assert.Contains(t, configMap.Data[TemplateKey], "Sorry, we can't let you see this page.")
 	})
 
-	It("repairs template content and the replication label while preserving metadata", func() {
-		obj, err := resource.Object(ctx)
-		Expect(err).NotTo(HaveOccurred())
+	t.Run("repairs template content and the replication label while preserving metadata", func(t *testing.T) {
+		f := newOAuth2TemplatesFixture(t)
+		obj, err := f.resource.Object(f.ctx)
+		require.NoError(t, err)
 		expectedData := obj.(*corev1.ConfigMap).Data
 		existing := obj.(*corev1.ConfigMap).DeepCopy()
 		existing.UID = "existing-configmap"
 		existing.Labels = map[string]string{"custom-label": "preserved", ClusterWideResourceLabel: "false"}
 		existing.Annotations = map[string]string{"custom-annotation": "preserved"}
-		existing.OwnerReferences = []metav1.OwnerReference{controllerReference()}
+		existing.OwnerReferences = []metav1.OwnerReference{f.controllerReference()}
 		existing.BinaryData = map[string][]byte{TemplateKey: []byte("outdated page")}
 		existing.Data = nil
-		Expect(k8s.Create(ctx, existing)).To(Succeed())
+		require.NoError(t, f.k8s.Create(f.ctx, existing))
 
-		obj, err = resource.Object(ctx)
-		Expect(err).NotTo(HaveOccurred())
+		obj, err = f.resource.Object(f.ctx)
+		require.NoError(t, err)
 		actual := obj.(*corev1.ConfigMap)
-		Expect(actual.Data).To(Equal(expectedData))
-		Expect(actual.BinaryData).To(BeNil())
-		Expect(actual.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
-		Expect(actual.Labels).To(HaveKeyWithValue("custom-label", "preserved"))
-		Expect(actual.Annotations).To(Equal(existing.Annotations))
-		Expect(actual.OwnerReferences).To(Equal(existing.OwnerReferences))
-		Expect(actual.UID).To(Equal(existing.UID))
-		Expect(actual.ResourceVersion).To(Equal(existing.ResourceVersion))
+		assert.Equal(t, expectedData, actual.Data)
+		assert.Nil(t, actual.BinaryData)
+		assert.Equal(t, "true", actual.Labels[ClusterWideResourceLabel])
+		assert.Equal(t, "preserved", actual.Labels["custom-label"])
+		assert.Equal(t, existing.Annotations, actual.Annotations)
+		assert.Equal(t, existing.OwnerReferences, actual.OwnerReferences)
+		assert.Equal(t, existing.UID, actual.UID)
+		assert.Equal(t, existing.ResourceVersion, actual.ResourceVersion)
 	})
 
 	for _, ownResources := range []bool{true, false} {
-		Context(fmt.Sprintf("with ownResources=%t", ownResources), func() {
-			DescribeTable("leaves a foreign ConfigMap unchanged", func(change func(*corev1.ConfigMap)) {
-				existing := &corev1.ConfigMap{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: ConfigMapName, Namespace: runaiConfig.Namespace,
-						Labels: map[string]string{"custom-label": "preserved"},
-					},
-					Data:       map[string]string{"legacy": "preserved"},
-					BinaryData: map[string][]byte{TemplateKey: []byte("existing page")},
+		t.Run(fmt.Sprintf("with ownResources=%t", ownResources), func(t *testing.T) {
+			t.Run("leaves a foreign ConfigMap unchanged", func(t *testing.T) {
+				for _, tc := range []struct {
+					name   string
+					change func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap)
+				}{
+					{"foreign controller", func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						owner := f.controllerReference()
+						owner.APIVersion = "apps/v1"
+						owner.Kind = "Deployment"
+						owner.Name = "other-controller"
+						owner.UID = "other-owner"
+						cm.OwnerReferences = []metav1.OwnerReference{owner}
+					}},
+					{"different controller UID", func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						owner := f.controllerReference()
+						owner.UID = "previous-owner"
+						cm.OwnerReferences = []metav1.OwnerReference{owner}
+					}},
+					{"different annotated owner", func(_ *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						cm.Annotations = map[string]string{runv1.NamespacedNameAnnotation: "other-namespace/runai"}
+					}},
+					{"different annotated owner type", func(_ *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						cm.Annotations = map[string]string{runv1.TypeAnnotation: "OtherController.run.ai"}
+					}},
+				} {
+					t.Run(tc.name, func(t *testing.T) {
+						f := newOAuth2TemplatesFixture(t)
+						existing := &corev1.ConfigMap{
+							ObjectMeta: metav1.ObjectMeta{
+								Name: ConfigMapName, Namespace: f.runaiConfig.Namespace,
+								Labels: map[string]string{"custom-label": "preserved"},
+							},
+							Data:       map[string]string{"legacy": "preserved"},
+							BinaryData: map[string][]byte{TemplateKey: []byte("existing page")},
+						}
+						tc.change(f, existing)
+						require.NoError(t, f.k8s.Create(f.ctx, existing))
+						before := existing.DeepCopy()
+
+						require.Error(t, f.reconcile(ownResources))
+
+						actual := &corev1.ConfigMap{}
+						require.NoError(t, f.k8s.Get(f.ctx, client.ObjectKeyFromObject(existing), actual))
+						assert.Equal(t, before, actual)
+					})
 				}
-				change(existing)
-				Expect(k8s.Create(ctx, existing)).To(Succeed())
-				before := existing.DeepCopy()
+			})
 
-				Expect(reconcile(ownResources)).To(HaveOccurred())
+			t.Run("repairs an eligible ConfigMap", func(t *testing.T) {
+				for _, tc := range []struct {
+					name   string
+					change func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap)
+				}{
+					{"unowned legacy source", func(*oauth2TemplatesFixture, *corev1.ConfigMap) {}},
+					{"current RunaiConfig controller and non-controller Cluster owner", func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						cm.OwnerReferences = []metav1.OwnerReference{
+							f.controllerReference(),
+							{APIVersion: runv1.GroupVersion.String(), Kind: runv1.ClusterKind, Name: runv1.ClusterName, UID: "cluster-owner"},
+						}
+					}},
+					{"matching remote ownership annotations", func(f *oauth2TemplatesFixture, cm *corev1.ConfigMap) {
+						cm.Annotations = map[string]string{
+							runv1.NamespacedNameAnnotation: client.ObjectKeyFromObject(&f.runaiConfig).String(),
+							runv1.TypeAnnotation:           runv1.GroupVersion.WithKind(runv1.RunaiConfigKind).GroupKind().String(),
+						}
+					}},
+				} {
+					t.Run(tc.name, func(t *testing.T) {
+						f := newOAuth2TemplatesFixture(t)
+						obj, err := f.resource.Object(f.ctx)
+						require.NoError(t, err)
+						existing := obj.(*corev1.ConfigMap)
+						expectedData := existing.Data
+						existing.Data = nil
+						existing.BinaryData = map[string][]byte{TemplateKey: []byte("outdated page")}
+						existing.Labels = map[string]string{ClusterWideResourceLabel: "false"}
+						tc.change(f, existing)
+						require.NoError(t, f.k8s.Create(f.ctx, existing))
 
-				actual := &corev1.ConfigMap{}
-				Expect(k8s.Get(ctx, client.ObjectKeyFromObject(existing), actual)).To(Succeed())
-				Expect(actual).To(Equal(before))
-			},
-				Entry("foreign controller", func(cm *corev1.ConfigMap) {
-					owner := controllerReference()
-					owner.APIVersion = "apps/v1"
-					owner.Kind = "Deployment"
-					owner.Name = "other-controller"
-					owner.UID = "other-owner"
-					cm.OwnerReferences = []metav1.OwnerReference{owner}
-				}),
-				Entry("different controller UID", func(cm *corev1.ConfigMap) {
-					owner := controllerReference()
-					owner.UID = "previous-owner"
-					cm.OwnerReferences = []metav1.OwnerReference{owner}
-				}),
-				Entry("different annotated owner", func(cm *corev1.ConfigMap) {
-					cm.Annotations = map[string]string{runv1.NamespacedNameAnnotation: "other-namespace/runai"}
-				}),
-				Entry("different annotated owner type", func(cm *corev1.ConfigMap) {
-					cm.Annotations = map[string]string{runv1.TypeAnnotation: "OtherController.run.ai"}
-				}),
-			)
+						require.NoError(t, f.reconcile(ownResources))
 
-			DescribeTable("repairs an eligible ConfigMap", func(change func(*corev1.ConfigMap)) {
-				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
-				existing := obj.(*corev1.ConfigMap)
-				expectedData := existing.Data
-				existing.Data = nil
-				existing.BinaryData = map[string][]byte{TemplateKey: []byte("outdated page")}
-				existing.Labels = map[string]string{ClusterWideResourceLabel: "false"}
-				change(existing)
-				Expect(k8s.Create(ctx, existing)).To(Succeed())
-
-				Expect(reconcile(ownResources)).To(Succeed())
-
-				actual := &corev1.ConfigMap{}
-				Expect(k8s.Get(ctx, client.ObjectKeyFromObject(existing), actual)).To(Succeed())
-				Expect(actual.Data).To(Equal(expectedData))
-				Expect(actual.BinaryData).To(BeNil())
-				Expect(actual.Labels).To(HaveKeyWithValue(ClusterWideResourceLabel, "true"))
-				Expect(resource.Status(ctx)).To(Succeed())
-			},
-				Entry("unowned legacy source", func(*corev1.ConfigMap) {}),
-				Entry("current RunaiConfig controller and non-controller Cluster owner", func(cm *corev1.ConfigMap) {
-					cm.OwnerReferences = []metav1.OwnerReference{
-						controllerReference(),
-						{APIVersion: runv1.GroupVersion.String(), Kind: runv1.ClusterKind, Name: runv1.ClusterName, UID: "cluster-owner"},
-					}
-				}),
-				Entry("matching remote ownership annotations", func(cm *corev1.ConfigMap) {
-					cm.Annotations = map[string]string{
-						runv1.NamespacedNameAnnotation: client.ObjectKeyFromObject(&runaiConfig).String(),
-						runv1.TypeAnnotation:           runv1.GroupVersion.WithKind(runv1.RunaiConfigKind).GroupKind().String(),
-					}
-				}),
-			)
+						actual := &corev1.ConfigMap{}
+						require.NoError(t, f.k8s.Get(f.ctx, client.ObjectKeyFromObject(existing), actual))
+						assert.Equal(t, expectedData, actual.Data)
+						assert.Nil(t, actual.BinaryData)
+						assert.Equal(t, "true", actual.Labels[ClusterWideResourceLabel])
+						assert.NoError(t, f.resource.Status(f.ctx))
+					})
+				}
+			})
 		})
 	}
 
-	It("reports a missing source as not ready", func() {
-		Expect(kerrors.IsNotFound(resource.Status(ctx))).To(BeTrue())
+	t.Run("reports a missing source as not ready", func(t *testing.T) {
+		f := newOAuth2TemplatesFixture(t)
+		assert.True(t, kerrors.IsNotFound(f.resource.Status(f.ctx)))
 	})
 
-	DescribeTable("checks the live source before reporting ready", func(change func(*corev1.ConfigMap), ready bool) {
-		obj, err := resource.Object(ctx)
-		Expect(err).NotTo(HaveOccurred())
-		configMap := obj.(*corev1.ConfigMap)
-		change(configMap)
-		Expect(k8s.Create(ctx, configMap)).To(Succeed())
-		if ready {
-			Expect(resource.Status(ctx)).To(Succeed())
-		} else {
-			Expect(resource.Status(ctx)).To(HaveOccurred())
+	t.Run("checks the live source before reporting ready", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			change func(*corev1.ConfigMap)
+			ready  bool
+		}{
+			{"current template and replication label", func(*corev1.ConfigMap) {}, true},
+			{"outdated template", func(cm *corev1.ConfigMap) { cm.Data[TemplateKey] = "old page" }, false},
+			{"missing template", func(cm *corev1.ConfigMap) { cm.Data = nil }, false},
+			{"missing replication label", func(cm *corev1.ConfigMap) { cm.Labels = nil }, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f := newOAuth2TemplatesFixture(t)
+				obj, err := f.resource.Object(f.ctx)
+				require.NoError(t, err)
+				configMap := obj.(*corev1.ConfigMap)
+				tc.change(configMap)
+				require.NoError(t, f.k8s.Create(f.ctx, configMap))
+				if tc.ready {
+					assert.NoError(t, f.resource.Status(f.ctx))
+				} else {
+					assert.Error(t, f.resource.Status(f.ctx))
+				}
+			})
 		}
-	},
-		Entry("current template and replication label", func(*corev1.ConfigMap) {}, true),
-		Entry("outdated template", func(cm *corev1.ConfigMap) { cm.Data[TemplateKey] = "old page" }, false),
-		Entry("missing template", func(cm *corev1.ConfigMap) { cm.Data = nil }, false),
-		Entry("missing replication label", func(cm *corev1.ConfigMap) { cm.Labels = nil }, false),
-	)
+	})
 
-	It("preserves API errors from object construction and status", func() {
+	t.Run("preserves API errors from object construction and status", func(t *testing.T) {
+		f := newOAuth2TemplatesFixture(t)
 		readErr := errors.New("API unavailable")
-		k8s = fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		k8s := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
 				return readErr
 			},
 		}).Build()
-		resource = configmaps.NewOAuth2Templates("templates", k8s, runaiConfig)
-		_, err := resource.Object(ctx)
-		Expect(errors.Is(err, readErr)).To(BeTrue())
-		Expect(errors.Is(resource.Status(ctx), readErr)).To(BeTrue())
+		resource := configmaps.NewOAuth2Templates("templates", k8s, f.runaiConfig)
+		_, err := resource.Object(f.ctx)
+		assert.True(t, errors.Is(err, readErr))
+		assert.True(t, errors.Is(resource.Status(f.ctx), readErr))
 	})
-})
+}

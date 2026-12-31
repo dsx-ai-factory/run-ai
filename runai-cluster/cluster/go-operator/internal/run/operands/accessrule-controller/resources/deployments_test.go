@@ -10,23 +10,31 @@ import (
 	"testing"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
 )
 
-func TestResources(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "AccessRule resources")
-}
-
-var _ = Describe("NMC webhook identities", func() {
-	DescribeTable("authorizes configured accounts without trusting names in other namespaces",
-		func(account string, extra, expected []string) {
+func TestNMCWebhookIdentities(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		account  string
+		extra    []string
+		expected []string
+	}{
+		{"default installation retains UID authorization", "", nil, []string{}},
+		{"NMC account without an extra allowlist", "main-account", nil,
+			[]string{"system:serviceaccount:custom-runai:main-account"}},
+		{"chart-provided account and configured extras", "main-account",
+			[]string{"main-account", "extra-account", "system:serviceaccount:management:ops"},
+			[]string{"system:serviceaccount:custom-runai:main-account", "system:serviceaccount:custom-runai:extra-account", "system:serviceaccount:management:ops"}},
+		{"extras without an NMC account", "", []string{"extra-account", ""},
+			[]string{"system:serviceaccount:custom-runai:extra-account"}},
+	} {
+		t.Run("authorizes configured accounts without trusting names in other namespaces/"+tc.name, func(t *testing.T) {
 			config := &runaiv1.RunaiConfig{}
 			config.SetDefaultsWhereNeeded()
 			config.Namespace = "custom-runai"
-			config.Spec.Internal.Global.NMC.ServiceAccountName = account
-			config.Spec.Internal.Global.NMC.AllowedServiceAccounts = extra
+			config.Spec.Internal.Global.NMC.ServiceAccountName = tc.account
+			config.Spec.Internal.Global.NMC.AllowedServiceAccounts = tc.extra
 			var allowed []string
 			args := buildContainerArgs(config.Spec.AccessRuleController, config)
 			for i, arg := range args {
@@ -34,9 +42,9 @@ var _ = Describe("NMC webhook identities", func() {
 					allowed = strings.Split(args[i+1], ",")
 				}
 			}
-			Expect(allowed).To(ConsistOf(expected))
-			for _, username := range expected {
-				Expect(allowedServiceAccounts(username, allowed)).To(BeTrue(), username)
+			assert.ElementsMatch(t, tc.expected, allowed)
+			for _, username := range tc.expected {
+				assert.True(t, allowedServiceAccounts(username, allowed), username)
 			}
 			for _, username := range []string{
 				"system:serviceaccount:tenant:main-account",
@@ -45,19 +53,11 @@ var _ = Describe("NMC webhook identities", func() {
 				"system:serviceaccount:custom-runai:unrelated",
 				"",
 			} {
-				Expect(allowedServiceAccounts(username, allowed)).To(BeFalse(), username)
+				assert.False(t, allowedServiceAccounts(username, allowed), username)
 			}
-		},
-		Entry("default installation retains UID authorization", "", []string(nil), []string{}),
-		Entry("NMC account without an extra allowlist", "main-account", []string(nil),
-			[]string{"system:serviceaccount:custom-runai:main-account"}),
-		Entry("chart-provided account and configured extras", "main-account",
-			[]string{"main-account", "extra-account", "system:serviceaccount:management:ops"},
-			[]string{"system:serviceaccount:custom-runai:main-account", "system:serviceaccount:custom-runai:extra-account", "system:serviceaccount:management:ops"}),
-		Entry("extras without an NMC account", "", []string{"extra-account", ""},
-			[]string{"system:serviceaccount:custom-runai:extra-account"}),
-	)
-})
+		})
+	}
+}
 
 func allowedServiceAccounts(username string, allowedServiceAccounts []string) bool {
 	if username == "" {

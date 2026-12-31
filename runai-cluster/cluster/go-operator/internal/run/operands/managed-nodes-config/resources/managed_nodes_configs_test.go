@@ -7,10 +7,11 @@ package resources
 
 import (
 	"context"
+	"strings"
 	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1alpha1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1alpha1"
@@ -29,150 +30,161 @@ const (
 	UseKaiNodePools = true
 )
 
-func TestResources(t *testing.T) {
-	RegisterFailHandler(Fail)
+const nodeLabelKey = "example.com/managed"
 
-	RunSpecs(t, "ManagedNodesConfig")
+var inclusionCriteria = corev1.NodeSelector{
+	NodeSelectorTerms: []corev1.NodeSelectorTerm{{
+		MatchExpressions: []corev1.NodeSelectorRequirement{{
+			Key:      nodeLabelKey,
+			Operator: corev1.NodeSelectorOpExists,
+		}},
+	}},
+}
+
+type managedNodesConfigFixture struct {
+	ctx         context.Context
+	runaiConfig *runv1.RunaiConfig
+	scheme      *runtime.Scheme
+}
+
+func newManagedNodesConfigFixture(t *testing.T) *managedNodesConfigFixture {
+	t.Helper()
+	scheme := runtime.NewScheme()
+	require.NoError(t, runv1alpha1.AddToScheme(scheme))
+	require.NoError(t, kaiv1alpha1.AddToScheme(scheme))
+
+	runaiConfig := &runv1.RunaiConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: runv1.DefaultName, Namespace: runv1.DefaultNamespace},
+	}
+	runaiConfig.SetDefaultsWhereNeeded()
+	runaiConfig.Spec.Global.ManagedNodes.InclusionCriteria = &inclusionCriteria
+	return &managedNodesConfigFixture{ctx: context.Background(), runaiConfig: runaiConfig, scheme: scheme}
+}
+
+// clientWithConditions seeds both CRDs' singletons with the same conditions, so the
+// status result does not depend on which one the const selects.
+func (f *managedNodesConfigFixture) clientWithConditions(conditions []metav1.Condition) rclient.Client {
+	return fake.NewClientBuilder().WithScheme(f.scheme).WithObjects(
+		&runv1alpha1.ManagedNodesConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
+			Status:     runv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
+		},
+		&kaiv1alpha1.ManagedNodesConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
+			Status:     kaiv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
+		},
+	).Build()
+}
+
+func appliedCondition(status metav1.ConditionStatus, reason string) []metav1.Condition {
+	return []metav1.Condition{{
+		Type:    appliedConditionType,
+		Status:  status,
+		Reason:  reason,
+		Message: "some message",
+	}}
+}
+
+func containsSubstring(t *testing.T, reasons []string, substr string) {
+	t.Helper()
+	for _, r := range reasons {
+		if strings.Contains(r, substr) {
+			return
+		}
+	}
+	t.Errorf("no reason contains %q: %v", substr, reasons)
 }
 
 // UseKaiNodePools is a compile-time const, so only one branch of the operand is
-// reachable in any given build. The status specs follow the nodepool-utils convention:
+// reachable in any given build. The status tests follow the nodepool-utils convention:
 // every fixture is written to BOTH CRDs with identical content, so those assertions hold
 // whichever value the const has. Only the API group differs between the branches - the
 // object name is the same either way - so just the type assertion is selected off the
 // const. Delete the legacy fixtures and branches alongside the else branch.
-var _ = Describe("ManagedNodesConfig", func() {
-	const nodeLabelKey = "example.com/managed"
+func TestManagedNodesConfig(t *testing.T) {
+	t.Run("rendering", func(t *testing.T) {
+		t.Run("renders into the CRD group the flag selects", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
+			obj, err := ManagedNodesConfigForRunaiConfig(f.ctx, f.clientWithConditions(nil), f.runaiConfig)
 
-	var (
-		ctx         context.Context
-		runaiConfig *runv1.RunaiConfig
-		scheme      *runtime.Scheme
-	)
-
-	inclusionCriteria := corev1.NodeSelector{
-		NodeSelectorTerms: []corev1.NodeSelectorTerm{{
-			MatchExpressions: []corev1.NodeSelectorRequirement{{
-				Key:      nodeLabelKey,
-				Operator: corev1.NodeSelectorOpExists,
-			}},
-		}},
-	}
-
-	// clientWithConditions seeds both CRDs' singletons with the same conditions, so the
-	// status result does not depend on which one the const selects.
-	clientWithConditions := func(conditions []metav1.Condition) rclient.Client {
-		return fake.NewClientBuilder().WithScheme(scheme).WithObjects(
-			&runv1alpha1.ManagedNodesConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
-				Status:     runv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
-			},
-			&kaiv1alpha1.ManagedNodesConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: ManagedNodesConfigName},
-				Status:     kaiv1alpha1.ManagedNodesConfigStatus{Conditions: conditions},
-			},
-		).Build()
-	}
-
-	appliedCondition := func(status metav1.ConditionStatus, reason string) []metav1.Condition {
-		return []metav1.Condition{{
-			Type:    appliedConditionType,
-			Status:  status,
-			Reason:  reason,
-			Message: "some message",
-		}}
-	}
-
-	BeforeEach(func() {
-		ctx = context.Background()
-
-		scheme = runtime.NewScheme()
-		Expect(runv1alpha1.AddToScheme(scheme)).To(Succeed())
-		Expect(kaiv1alpha1.AddToScheme(scheme)).To(Succeed())
-
-		runaiConfig = &runv1.RunaiConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: runv1.DefaultName, Namespace: runv1.DefaultNamespace},
-		}
-		runaiConfig.SetDefaultsWhereNeeded()
-		runaiConfig.Spec.Global.ManagedNodes.InclusionCriteria = &inclusionCriteria
-	})
-
-	Describe("rendering", func() {
-		It("renders into the CRD group the flag selects", func() {
-			obj, err := ManagedNodesConfigForRunaiConfig(ctx, clientWithConditions(nil), runaiConfig)
-
-			Expect(err).ToNot(HaveOccurred())
+			require.NoError(t, err)
 			if UseKaiNodePools {
-				Expect(obj).To(BeAssignableToTypeOf(&kaiv1alpha1.ManagedNodesConfig{}))
+				assert.IsType(t, &kaiv1alpha1.ManagedNodesConfig{}, obj)
 			} else {
-				Expect(obj).To(BeAssignableToTypeOf(&runv1alpha1.ManagedNodesConfig{}))
+				assert.IsType(t, &runv1alpha1.ManagedNodesConfig{}, obj)
 			}
 		})
 
 		// The name must not change with the group: go-operator pins it for the deployed
 		// controller via --managed-nodes-config-name, so a renamed object would be written
 		// by the operand and read by nobody.
-		It("names the object the same in either group, carrying the inclusion criteria", func() {
-			obj, err := ManagedNodesConfigForRunaiConfig(ctx, clientWithConditions(nil), runaiConfig)
+		t.Run("names the object the same in either group, carrying the inclusion criteria", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
+			obj, err := ManagedNodesConfigForRunaiConfig(f.ctx, f.clientWithConditions(nil), f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(obj.GetName()).To(Equal(ManagedNodesConfigName))
+			require.NoError(t, err)
+			assert.Equal(t, ManagedNodesConfigName, obj.GetName())
 			switch mnc := obj.(type) {
 			case *kaiv1alpha1.ManagedNodesConfig:
-				Expect(mnc.Spec.InclusionCriteria).To(Equal(inclusionCriteria))
+				assert.Equal(t, inclusionCriteria, mnc.Spec.InclusionCriteria)
 			case *runv1alpha1.ManagedNodesConfig:
-				Expect(mnc.Spec.InclusionCriteria).To(Equal(inclusionCriteria))
+				assert.Equal(t, inclusionCriteria, mnc.Spec.InclusionCriteria)
 			}
 		})
 	})
 
-	Describe("status", func() {
-		It("is not ready when the managed-nodes-config is missing", func() {
-			emptyClient := fake.NewClientBuilder().WithScheme(scheme).Build()
+	t.Run("status", func(t *testing.T) {
+		t.Run("is not ready when the managed-nodes-config is missing", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
+			emptyClient := fake.NewClientBuilder().WithScheme(f.scheme).Build()
 
-			status, err := ManagedNodesConfigStatus(ctx, emptyClient, runaiConfig)
+			status, err := ManagedNodesConfigStatus(f.ctx, emptyClient, f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(status.Ready).To(BeFalse())
-			Expect(status.Reasons).To(ContainElement(ContainSubstring("is missing")))
+			require.NoError(t, err)
+			assert.False(t, status.Ready)
+			containsSubstring(t, status.Reasons, "is missing")
 		})
 
-		It("is not ready when the applied condition has not been reported yet", func() {
-			status, err := ManagedNodesConfigStatus(ctx, clientWithConditions(nil), runaiConfig)
+		t.Run("is not ready when the applied condition has not been reported yet", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
+			status, err := ManagedNodesConfigStatus(f.ctx, f.clientWithConditions(nil), f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(status.Ready).To(BeFalse())
-			Expect(status.Reasons).To(ContainElement(ContainSubstring("no applied condition")))
+			require.NoError(t, err)
+			assert.False(t, status.Ready)
+			containsSubstring(t, status.Reasons, "no applied condition")
 		})
 
-		It("is ready when the config is applied", func() {
+		t.Run("is ready when the config is applied", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
 			conditions := appliedCondition(metav1.ConditionTrue, string(runv1alpha1.MNCConditionReasonAllNodesIncludedCorrectly))
 
-			status, err := ManagedNodesConfigStatus(ctx, clientWithConditions(conditions), runaiConfig)
+			status, err := ManagedNodesConfigStatus(f.ctx, f.clientWithConditions(conditions), f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(status.Ready).To(BeTrue())
+			require.NoError(t, err)
+			assert.True(t, status.Ready)
 		})
 
 		// Nodes still waiting to be excluded are the steady state while the controller
 		// drains them, so this reason must not hold the operand back.
-		It("is ready when the config is not applied only because nodes are still to be excluded", func() {
+		t.Run("is ready when the config is not applied only because nodes are still to be excluded", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
 			conditions := appliedCondition(metav1.ConditionFalse, toBeExcludedNodesReason)
 
-			status, err := ManagedNodesConfigStatus(ctx, clientWithConditions(conditions), runaiConfig)
+			status, err := ManagedNodesConfigStatus(f.ctx, f.clientWithConditions(conditions), f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(status.Ready).To(BeTrue())
+			require.NoError(t, err)
+			assert.True(t, status.Ready)
 		})
 
-		It("is not ready when the config failed to apply for any other reason", func() {
+		t.Run("is not ready when the config failed to apply for any other reason", func(t *testing.T) {
+			f := newManagedNodesConfigFixture(t)
 			conditions := appliedCondition(metav1.ConditionFalse, "SomeOtherReason")
 
-			status, err := ManagedNodesConfigStatus(ctx, clientWithConditions(conditions), runaiConfig)
+			status, err := ManagedNodesConfigStatus(f.ctx, f.clientWithConditions(conditions), f.runaiConfig)
 
-			Expect(err).ToNot(HaveOccurred())
-			Expect(status.Ready).To(BeFalse())
-			Expect(status.Reasons).To(ContainElement(ContainSubstring("is not applied: some message")))
+			require.NoError(t, err)
+			assert.False(t, status.Ready)
+			containsSubstring(t, status.Reasons, "is not applied: some message")
 		})
 	})
-})
+}

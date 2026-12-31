@@ -7,44 +7,47 @@ package controller_utils
 
 import (
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"testing"
 )
 
-var _ = Describe("Finalizer", func() {
+func TestFinalizer(t *testing.T) {
 	var (
 		resource *runaiv1.RunaiConfig
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		resource = &runaiv1.RunaiConfig{}
-	})
+	}
 
-	Context("HasFinalizer()", func() {
-		It("should return false when a finalizer is missing", func() {
-			Expect(HasFinalizer(resource, runaiv1.Finalizer)).To(BeFalse())
+	t.Run("HasFinalizer()", func(t *testing.T) {
+		t.Run("should return false when a finalizer is missing", func(t *testing.T) {
+			beforeEach1(t)
+			assert.False(t, HasFinalizer(resource, runaiv1.Finalizer))
 		})
 
-		It("should return true when a finalizer exists", func() {
+		t.Run("should return true when a finalizer exists", func(t *testing.T) {
+			beforeEach1(t)
 			resource.SetFinalizers([]string{runaiv1.Finalizer})
-			Expect(HasFinalizer(resource, runaiv1.Finalizer)).To(BeTrue())
+			assert.True(t, HasFinalizer(resource, runaiv1.Finalizer))
 		})
 	})
 
-	Context("AddFinalizer()", func() {
-		It("should add a finalizer", func() {
-			Expect(resource.GetFinalizers()).To(BeEmpty())
+	t.Run("AddFinalizer()", func(t *testing.T) {
+		t.Run("should add a finalizer", func(t *testing.T) {
+			beforeEach1(t)
+			assert.Empty(t, resource.GetFinalizers())
 			AddFinalizer(resource, runaiv1.Finalizer)
-			Expect(resource.GetFinalizers()).To(ContainElement(runaiv1.Finalizer))
+			assert.Contains(t, resource.GetFinalizers(), runaiv1.Finalizer)
 		})
 	})
 
-	Context("RemoveFinalizer()", func() {
-		It("should remove a finalizer", func() {
+	t.Run("RemoveFinalizer()", func(t *testing.T) {
+		t.Run("should remove a finalizer", func(t *testing.T) {
+			beforeEach1(t)
 			AddFinalizer(resource, runaiv1.Finalizer)
 			RemoveFinalizer(resource, runaiv1.Finalizer)
-			Expect(resource.GetFinalizers()).To(BeEmpty())
+			assert.Empty(t, resource.GetFinalizers())
 		})
 	})
-})
+}

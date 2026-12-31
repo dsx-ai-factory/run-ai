@@ -8,9 +8,10 @@ package legacycleanup
 import (
 	"context"
 	"errors"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -19,8 +20,8 @@ import (
 	ktesting "k8s.io/client-go/testing"
 )
 
-var _ = Describe("Idempotent preparation", func() {
-	It("patches only the allowlisted legacy workload finalizer", func() {
+func TestIdempotentPreparation(t *testing.T) {
+	t.Run("patches only the allowlisted legacy workload finalizer", func(t *testing.T) {
 		descriptor := legacyWorkloadResources[0]
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetResourceVersion("7")
@@ -28,39 +29,39 @@ var _ = Describe("Idempotent preparation", func() {
 		client := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
 			map[schema.GroupVersionResource]string{descriptor.GVR: "TrainingWorkloadList"}, workload)
 
-		Expect(removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer)).To(Succeed())
+		require.NoError(t, removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer))
 		updated, err := client.Resource(descriptor.GVR).Namespace(workload.GetNamespace()).Get(
 			context.Background(), workload.GetName(), metav1.GetOptions{})
-		Expect(err).NotTo(HaveOccurred())
-		Expect(updated.GetFinalizers()).To(Equal([]string{"foreign.example/finalizer"}))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"foreign.example/finalizer"}, updated.GetFinalizers())
 		patchAction, ok := client.Actions()[0].(ktesting.PatchAction)
-		Expect(ok).To(BeTrue())
-		Expect(string(patchAction.GetPatch())).To(ContainSubstring("/metadata/uid"))
+		assert.True(t, ok)
+		assert.Contains(t, string(patchAction.GetPatch()), "/metadata/uid")
 	})
 
-	It("does not issue a patch when the finalizer is already absent", func() {
+	t.Run("does not issue a patch when the finalizer is already absent", func(t *testing.T) {
 		descriptor := legacyWorkloadResources[0]
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetFinalizers([]string{"foreign.example/finalizer"})
 		client := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme(), workload)
 
-		Expect(removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer)).To(Succeed())
-		Expect(client.Actions()).To(HaveLen(0))
+		require.NoError(t, removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer))
+		require.Len(t, client.Actions(), 0)
 	})
 
-	It("treats a workload that disappears before the patch as prepared", func() {
+	t.Run("treats a workload that disappears before the patch as prepared", func(t *testing.T) {
 		descriptor := legacyWorkloadResources[0]
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetResourceVersion("7")
 		workload.SetFinalizers([]string{legacyWorkloadFinalizer})
 		client := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme())
 
-		Expect(removeObjectFinalizer(
+		require.NoError(t, removeObjectFinalizer(
 			context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer,
-		)).To(Succeed())
+		))
 	})
 
-	It("retries a finalizer patch after an optimistic-concurrency conflict", func() {
+	t.Run("retries a finalizer patch after an optimistic-concurrency conflict", func(t *testing.T) {
 		descriptor := legacyWorkloadResources[0]
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetResourceVersion("7")
@@ -77,11 +78,11 @@ var _ = Describe("Idempotent preparation", func() {
 			return false, nil, nil
 		})
 
-		Expect(removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer)).To(Succeed())
-		Expect(patches).To(Equal(2))
+		require.NoError(t, removeObjectFinalizer(context.Background(), client, descriptor.GVR, workload, legacyWorkloadFinalizer))
+		assert.Equal(t, 2, patches)
 	})
 
-	It("removes only the allowlisted finalizer from a terminating workload without waiting", func() {
+	t.Run("removes only the allowlisted finalizer from a terminating workload without waiting", func(t *testing.T) {
 		descriptor := legacyWorkloadResources[0]
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetResourceVersion("7")
@@ -90,12 +91,12 @@ var _ = Describe("Idempotent preparation", func() {
 		workload.SetFinalizers([]string{"foreign.example/finalizer", legacyWorkloadFinalizer})
 		client := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme(), workload)
 
-		Expect(prepareWorkload(context.Background(), client, descriptor, workload)).To(Succeed())
+		require.NoError(t, prepareWorkload(context.Background(), client, descriptor, workload))
 		updated, err := client.Resource(descriptor.GVR).Namespace(workload.GetNamespace()).Get(
 			context.Background(), workload.GetName(), metav1.GetOptions{})
-		Expect(err).NotTo(HaveOccurred())
-		Expect(updated.GetFinalizers()).To(Equal([]string{"foreign.example/finalizer"}))
-		Expect(client.Actions()).To(HaveLen(2))
-		Expect(client.Actions()[0].GetVerb()).To(Equal("patch"))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"foreign.example/finalizer"}, updated.GetFinalizers())
+		require.Len(t, client.Actions(), 2)
+		assert.Equal(t, "patch", client.Actions()[0].GetVerb())
 	})
-})
+}

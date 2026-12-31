@@ -6,17 +6,16 @@
 package secrets_test
 
 import (
-	"context"
 	"fmt"
+	"testing"
+
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/secrets"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 const (
@@ -25,94 +24,88 @@ const (
 	DeploymentNS         = "any"
 )
 
-var _ = Describe("Secret Mounting", func() {
-	var (
-		ctx       context.Context
-		k8sClient client.Client
-	)
-
-	BeforeEach(func() {
-		ctx = context.Background()
-		k8sClient = fake.NewFakeClient()
+func TestSecretMounting_Mount(t *testing.T) {
+	t.Run("no secret", func(t *testing.T) {
+		ctx, k8sClient := newSecretsFixture()
+		d := createDeployment()
+		err := secrets.MountToDeployment(ctx, k8sClient, d)
+		require.NoError(t, err)
+		require.Len(t, d.Spec.Template.Spec.Volumes, 0)
+		require.Len(t, d.Spec.Template.Spec.Containers, 0)
 	})
-	Context("Mount", Ordered, func() {
-		It("no secret", func() {
-			d := createDeployment()
-			err := secrets.MountToDeployment(ctx, k8sClient, d)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(d.Spec.Template.Spec.Volumes).To(HaveLen(0))
-			Expect(d.Spec.Template.Spec.Containers).To(HaveLen(0))
-		})
 
-		It("has secret but without data", func() {
-			d := createDeployment()
-			secret := createSecret()
-			err := k8sClient.Create(ctx, secret)
-			Expect(err).ToNot(HaveOccurred())
+	t.Run("has secret but without data", func(t *testing.T) {
+		ctx, k8sClient := newSecretsFixture()
+		d := createDeployment()
+		secret := createSecret()
+		err := k8sClient.Create(ctx, secret)
+		require.NoError(t, err)
 
-			err = secrets.MountToDeployment(ctx, k8sClient, d)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(d.Spec.Template.Spec.Volumes).To(HaveLen(0))
-			Expect(d.Spec.Template.Spec.Containers).To(HaveLen(0))
-		})
-
-		It("has secret but without data", func() {
-			d := createDeployment()
-			secret := createSecret()
-			err := k8sClient.Create(ctx, secret)
-			Expect(err).ToNot(HaveOccurred())
-
-			err = secrets.MountToDeployment(ctx, k8sClient, d)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(d.Spec.Template.Spec.Volumes).To(HaveLen(0))
-			Expect(d.Spec.Template.Spec.Containers).To(HaveLen(0))
-		})
-
-		It("deployment without containers - volume added", func() {
-			d := createDeployment()
-			secret := createSecret()
-			secret.Data = make(map[string][]byte)
-			secret.Data[DeploymentName] = []byte("bla")
-			err := k8sClient.Create(ctx, secret)
-			Expect(err).ToNot(HaveOccurred())
-
-			err = secrets.MountToDeployment(ctx, k8sClient, d)
-			Expect(err).ToNot(HaveOccurred())
-			volumes := d.Spec.Template.Spec.Volumes
-			Expect(volumes).To(HaveLen(1))
-			Expect(d.Spec.Template.Spec.Containers).To(HaveLen(0))
-			Expect(volumes[0].Secret.Items).To(HaveLen(1))
-		})
-
-		It("deployment with containers - volume added and mounted", func() {
-			d := createDeployment()
-			containers := &d.Spec.Template.Spec.Containers
-			*containers = make([]corev1.Container, 0)
-			*containers = append(*containers, corev1.Container{
-				Name:  "cont1",
-				Image: "image1",
-			})
-
-			secret := createSecret()
-			secret.Data = make(map[string][]byte)
-			secret.Data[DeploymentName] = []byte("bla")
-			err := k8sClient.Create(ctx, secret)
-			Expect(err).ToNot(HaveOccurred())
-
-			err = secrets.MountToDeployment(ctx, k8sClient, d)
-			Expect(err).ToNot(HaveOccurred())
-			volumes := d.Spec.Template.Spec.Volumes
-			Expect(volumes).To(HaveLen(1))
-			Expect(*containers).To(HaveLen(1))
-			vs := volumes[0].Secret
-			Expect(vs.SecretName).To(Equal(DeploymentSecretName))
-
-			Expect((*containers)[0].VolumeMounts).To(HaveLen(1))
-			vm := (*containers)[0].VolumeMounts
-			Expect(vm[0].Name).To(Equal(DeploymentSecretName))
-		})
+		err = secrets.MountToDeployment(ctx, k8sClient, d)
+		require.NoError(t, err)
+		require.Len(t, d.Spec.Template.Spec.Volumes, 0)
+		require.Len(t, d.Spec.Template.Spec.Containers, 0)
 	})
-})
+
+	t.Run("has secret but without data", func(t *testing.T) {
+		ctx, k8sClient := newSecretsFixture()
+		d := createDeployment()
+		secret := createSecret()
+		err := k8sClient.Create(ctx, secret)
+		require.NoError(t, err)
+
+		err = secrets.MountToDeployment(ctx, k8sClient, d)
+		require.NoError(t, err)
+		require.Len(t, d.Spec.Template.Spec.Volumes, 0)
+		require.Len(t, d.Spec.Template.Spec.Containers, 0)
+	})
+
+	t.Run("deployment without containers - volume added", func(t *testing.T) {
+		ctx, k8sClient := newSecretsFixture()
+		d := createDeployment()
+		secret := createSecret()
+		secret.Data = make(map[string][]byte)
+		secret.Data[DeploymentName] = []byte("bla")
+		err := k8sClient.Create(ctx, secret)
+		require.NoError(t, err)
+
+		err = secrets.MountToDeployment(ctx, k8sClient, d)
+		require.NoError(t, err)
+		volumes := d.Spec.Template.Spec.Volumes
+		require.Len(t, volumes, 1)
+		require.Len(t, d.Spec.Template.Spec.Containers, 0)
+		require.Len(t, volumes[0].Secret.Items, 1)
+	})
+
+	t.Run("deployment with containers - volume added and mounted", func(t *testing.T) {
+		ctx, k8sClient := newSecretsFixture()
+		d := createDeployment()
+		containers := &d.Spec.Template.Spec.Containers
+		*containers = make([]corev1.Container, 0)
+		*containers = append(*containers, corev1.Container{
+			Name:  "cont1",
+			Image: "image1",
+		})
+
+		secret := createSecret()
+		secret.Data = make(map[string][]byte)
+		secret.Data[DeploymentName] = []byte("bla")
+		err := k8sClient.Create(ctx, secret)
+		require.NoError(t, err)
+
+		err = secrets.MountToDeployment(ctx, k8sClient, d)
+		require.NoError(t, err)
+		volumes := d.Spec.Template.Spec.Volumes
+		require.Len(t, volumes, 1)
+		require.Len(t, *containers, 1)
+		vs := volumes[0].Secret
+		assert.Equal(t, DeploymentSecretName, vs.SecretName)
+
+		require.Len(t, (*containers)[0].VolumeMounts, 1)
+		vm := (*containers)[0].VolumeMounts
+		assert.Equal(t, DeploymentSecretName, vm[0].Name)
+	})
+}
 
 func createDeployment() *appsv1.Deployment {
 	return &appsv1.Deployment{

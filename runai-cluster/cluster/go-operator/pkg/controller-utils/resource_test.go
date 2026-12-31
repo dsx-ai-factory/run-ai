@@ -6,8 +6,8 @@
 package controller_utils
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -18,36 +18,36 @@ import (
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 )
 
-var _ = Describe("specField", func() {
-	It("returns Spec for types that have one", func() {
+func TestSpecField(t *testing.T) {
+	t.Run("returns Spec for types that have one", func(t *testing.T) {
 		dep := &appsv1.Deployment{
 			Spec: appsv1.DeploymentSpec{
 				MinReadySeconds: 5,
 			},
 		}
 		spec, ok := specField(dep)
-		Expect(ok).To(BeTrue())
-		Expect(spec).To(Equal(dep.Spec))
+		assert.True(t, ok)
+		assert.Equal(t, dep.Spec, spec)
 	})
 
-	It("returns (nil, false) for types without a Spec field", func() {
+	t.Run("returns (nil, false) for types without a Spec field", func(t *testing.T) {
 		cm := &corev1.ConfigMap{Data: map[string]string{"k": "v"}}
 		_, ok := specField(cm)
-		Expect(ok).To(BeFalse())
+		assert.False(t, ok)
 
 		sec := &corev1.Secret{Data: map[string][]byte{"k": []byte("v")}}
 		_, ok = specField(sec)
-		Expect(ok).To(BeFalse())
+		assert.False(t, ok)
 
 		role := &rbacv1.Role{Rules: []rbacv1.PolicyRule{{Verbs: []string{"get"}}}}
 		_, ok = specField(role)
-		Expect(ok).To(BeFalse())
+		assert.False(t, ok)
 	})
-})
+}
 
-var _ = Describe("specsDiffer", func() {
-	Context("with types that have a Spec field", func() {
-		It("returns false when Spec is identical even if metadata differs", func() {
+func TestSpecsDiffer(t *testing.T) {
+	t.Run("with types that have a Spec field", func(t *testing.T) {
+		t.Run("returns false when Spec is identical even if metadata differs", func(t *testing.T) {
 			// This is the engine-config repro scenario: server-side churn on
 			// resourceVersion/labels/annotations should not be treated as a
 			// reason to issue an Update.
@@ -70,20 +70,20 @@ var _ = Describe("specsDiffer", func() {
 				},
 				Spec: appsv1.DeploymentSpec{MinReadySeconds: 5},
 			}
-			Expect(specsDiffer(existing, desired)).To(BeFalse())
+			assert.False(t, specsDiffer(existing, desired))
 		})
 
-		It("returns true when Spec differs", func() {
+		t.Run("returns true when Spec differs", func(t *testing.T) {
 			existing := &appsv1.Deployment{
 				Spec: appsv1.DeploymentSpec{MinReadySeconds: 5},
 			}
 			desired := &appsv1.Deployment{
 				Spec: appsv1.DeploymentSpec{MinReadySeconds: 10},
 			}
-			Expect(specsDiffer(existing, desired)).To(BeTrue())
+			assert.True(t, specsDiffer(existing, desired))
 		})
 
-		It("returns false when Quantity values use different equivalent representations", func() {
+		t.Run("returns false when Quantity values use different equivalent representations", func(t *testing.T) {
 			// This is the engine-config root-cause repro: resource.Quantity has
 			// multiple internal representations of the same value ("100Mi" via
 			// BinarySI vs "104857600" via DecimalSI) that reflect.DeepEqual
@@ -122,10 +122,10 @@ var _ = Describe("specsDiffer", func() {
 					},
 				},
 			}
-			Expect(specsDiffer(existing, desired)).To(BeFalse())
+			assert.False(t, specsDiffer(existing, desired))
 		})
 
-		It("returns false for two Services with identical Spec but different ClusterIP-derived state", func() {
+		t.Run("returns false for two Services with identical Spec but different ClusterIP-derived state", func(t *testing.T) {
 			existing := &corev1.Service{
 				ObjectMeta: metav1.ObjectMeta{ResourceVersion: "2"},
 				Spec: corev1.ServiceSpec{
@@ -139,12 +139,12 @@ var _ = Describe("specsDiffer", func() {
 					Ports: []corev1.ServicePort{{Port: 80}},
 				},
 			}
-			Expect(specsDiffer(existing, desired)).To(BeFalse())
+			assert.False(t, specsDiffer(existing, desired))
 		})
 	})
 
-	Context("with types that do NOT have a Spec field", func() {
-		It("falls back to whole-object DeepEqual", func() {
+	t.Run("with types that do NOT have a Spec field", func(t *testing.T) {
+		t.Run("falls back to whole-object DeepEqual", func(t *testing.T) {
 			// ConfigMap has no Spec, so any metadata difference falls through
 			// to whole-object comparison. This is the documented fallback for
 			// resource kinds without a fast concurrent writer.
@@ -157,10 +157,10 @@ var _ = Describe("specsDiffer", func() {
 				Data:       map[string]string{"k": "v"},
 			}
 			// resourceVersion differs → whole-object compare returns differ=true.
-			Expect(specsDiffer(existing, desired)).To(BeTrue())
+			assert.True(t, specsDiffer(existing, desired))
 		})
 
-		It("returns false for identical Data with identical metadata", func() {
+		t.Run("returns false for identical Data with identical metadata", func(t *testing.T) {
 			existing := &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{Name: "c"},
 				Data:       map[string]string{"k": "v"},
@@ -169,18 +169,18 @@ var _ = Describe("specsDiffer", func() {
 				ObjectMeta: metav1.ObjectMeta{Name: "c"},
 				Data:       map[string]string{"k": "v"},
 			}
-			Expect(specsDiffer(existing, desired)).To(BeFalse())
+			assert.False(t, specsDiffer(existing, desired))
 		})
 
-		It("returns true for ConfigMaps with different Data", func() {
+		t.Run("returns true for ConfigMaps with different Data", func(t *testing.T) {
 			existing := &corev1.ConfigMap{Data: map[string]string{"k": "v1"}}
 			desired := &corev1.ConfigMap{Data: map[string]string{"k": "v2"}}
-			Expect(specsDiffer(existing, desired)).To(BeTrue())
+			assert.True(t, specsDiffer(existing, desired))
 		})
 	})
-})
+}
 
-var _ = Describe("ownerRefDrift", func() {
+func TestOwnerRefDrift(t *testing.T) {
 	runaiConfigOwner := metav1.OwnerReference{
 		APIVersion: runaiv1.GroupVersion.String(),
 		Kind:       runaiv1.RunaiConfigKind,
@@ -192,19 +192,19 @@ var _ = Describe("ownerRefDrift", func() {
 		return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{OwnerReferences: owners}}
 	}
 
-	It("returns true when only the existing object has the RunaiConfig owner reference", func() {
-		Expect(ownerRefDrift(withOwners(runaiConfigOwner, otherOwner), withOwners(otherOwner))).To(BeTrue())
+	t.Run("returns true when only the existing object has the RunaiConfig owner reference", func(t *testing.T) {
+		assert.True(t, ownerRefDrift(withOwners(runaiConfigOwner, otherOwner), withOwners(otherOwner)))
 	})
 
-	It("returns false when the desired object still sets it", func() {
-		Expect(ownerRefDrift(withOwners(runaiConfigOwner), withOwners(runaiConfigOwner))).To(BeFalse())
+	t.Run("returns false when the desired object still sets it", func(t *testing.T) {
+		assert.False(t, ownerRefDrift(withOwners(runaiConfigOwner), withOwners(runaiConfigOwner)))
 	})
 
-	It("returns false when the existing object has no RunaiConfig owner reference", func() {
-		Expect(ownerRefDrift(withOwners(otherOwner), withOwners())).To(BeFalse())
+	t.Run("returns false when the existing object has no RunaiConfig owner reference", func(t *testing.T) {
+		assert.False(t, ownerRefDrift(withOwners(otherOwner), withOwners()))
 	})
 
-	It("ignores owner references added by other controllers", func() {
-		Expect(ownerRefDrift(withOwners(otherOwner), withOwners(otherOwner, otherOwner))).To(BeFalse())
+	t.Run("ignores owner references added by other controllers", func(t *testing.T) {
+		assert.False(t, ownerRefDrift(withOwners(otherOwner), withOwners(otherOwner, otherOwner)))
 	})
-})
+}

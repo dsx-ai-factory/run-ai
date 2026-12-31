@@ -7,56 +7,60 @@ package resources
 
 import (
 	"context"
+	"testing"
 
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	runaiv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Deployment", func() {
-	BeforeEach(func() {
-		GinkgoT().Setenv("IMG_THIRD_PARTY_VALKEY_REGISTRY", "docker.io")
-		GinkgoT().Setenv("IMG_THIRD_PARTY_VALKEY_REPOSITORY", "valkey/valkey")
-		GinkgoT().Setenv("IMG_THIRD_PARTY_VALKEY_TAG", "9.0.4")
-	})
+func TestDeployment(t *testing.T) {
+	beforeEach := func(t *testing.T) {
+		t.Setenv("IMG_THIRD_PARTY_VALKEY_REGISTRY", "docker.io")
+		t.Setenv("IMG_THIRD_PARTY_VALKEY_REPOSITORY", "valkey/valkey")
+		t.Setenv("IMG_THIRD_PARTY_VALKEY_TAG", "9.0.4")
+	}
 
-	buildDeployment := func() *appsv1.Deployment {
+	buildDeployment := func(t *testing.T) *appsv1.Deployment {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
 		resource := NewDeploymentResource("cluster-redis", fakeClient, runaiConfig)
 		obj, err := resource.Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		return obj.(*appsv1.Deployment)
 	}
 
-	It("should use the official valkey image from RunaiConfig defaults", func() {
-		deployment := buildDeployment()
-		Expect(deployment.Spec.Template.Spec.Containers[0].Image).To(Equal("docker.io/valkey/valkey:9.0.4"))
+	t.Run("should use the official valkey image from RunaiConfig defaults", func(t *testing.T) {
+		beforeEach(t)
+		deployment := buildDeployment(t)
+		assert.Equal(t, "docker.io/valkey/valkey:9.0.4", deployment.Spec.Template.Spec.Containers[0].Image)
 	})
 
-	It("should start valkey-server with the mounted config file", func() {
-		deployment := buildDeployment()
+	t.Run("should start valkey-server with the mounted config file", func(t *testing.T) {
+		beforeEach(t)
+		deployment := buildDeployment(t)
 		container := deployment.Spec.Template.Spec.Containers[0]
-		Expect(container.Command).To(Equal([]string{"valkey-server"}))
-		Expect(container.Args).To(Equal([]string{"/usr/local/etc/valkey/valkey.conf"}))
+		assert.Equal(t, []string{"valkey-server"}, container.Command)
+		assert.Equal(t, []string{"/usr/local/etc/valkey/valkey.conf"}, container.Args)
 	})
 
-	It("should mount valkey config from the cluster-redis secret", func() {
-		deployment := buildDeployment()
+	t.Run("should mount valkey config from the cluster-redis secret", func(t *testing.T) {
+		beforeEach(t)
+		deployment := buildDeployment(t)
 		container := deployment.Spec.Template.Spec.Containers[0]
-		Expect(container.Env).To(BeEmpty())
-		Expect(container.VolumeMounts).To(ConsistOf(
-			v1.VolumeMount{Name: "valkey-config", MountPath: "/usr/local/etc/valkey"},
-			v1.VolumeMount{Name: "valkey-data", MountPath: "/data"},
-		))
-		Expect(deployment.Spec.Template.Spec.Volumes).To(ConsistOf(
-			v1.Volume{
+		assert.Empty(t, container.Env)
+		assert.ElementsMatch(t, []v1.VolumeMount{
+			{Name: "valkey-config", MountPath: "/usr/local/etc/valkey"},
+			{Name: "valkey-data", MountPath: "/data"},
+		}, container.VolumeMounts)
+		assert.ElementsMatch(t, []v1.Volume{
+			{
 				Name: "valkey-config",
 				VolumeSource: v1.VolumeSource{
 					Secret: &v1.SecretVolumeSource{
@@ -65,35 +69,37 @@ var _ = Describe("Deployment", func() {
 					},
 				},
 			},
-			v1.Volume{
+			{
 				Name: "valkey-data",
 				VolumeSource: v1.VolumeSource{
 					EmptyDir: &v1.EmptyDirVolumeSource{},
 				},
 			},
-		))
+		}, deployment.Spec.Template.Spec.Volumes)
 	})
 
-	It("should harden the pod and container security context", func() {
-		deployment := buildDeployment()
-		Expect(deployment.Spec.Template.Spec.AutomountServiceAccountToken).To(Equal(ptr.To(false)))
+	t.Run("should harden the pod and container security context", func(t *testing.T) {
+		beforeEach(t)
+		deployment := buildDeployment(t)
+		assert.Equal(t, ptr.To(false), deployment.Spec.Template.Spec.AutomountServiceAccountToken)
 		container := deployment.Spec.Template.Spec.Containers[0]
-		Expect(container.SecurityContext).To(Equal(&v1.SecurityContext{
+		assert.Equal(t, &v1.SecurityContext{
 			AllowPrivilegeEscalation: ptr.To(false),
 			RunAsNonRoot:             ptr.To(true),
 			RunAsUser:                ptr.To(valkeyImageUID),
 			ReadOnlyRootFilesystem:   ptr.To(true),
-		}))
+		}, container.SecurityContext)
 	})
 
-	It("should omit runAsUser on OpenShift", func() {
+	t.Run("should omit runAsUser on OpenShift", func(t *testing.T) {
+		beforeEach(t)
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		runaiConfig.Spec.Internal.Global.Platform.KubernetesFlavor = runaiv1internal.KubernetesFlavorOpenShift
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
 		resource := NewDeploymentResource("cluster-redis", fakeClient, runaiConfig)
 		obj, err := resource.Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		deployment := obj.(*appsv1.Deployment)
-		Expect(deployment.Spec.Template.Spec.Containers[0].SecurityContext.RunAsUser).To(BeNil())
+		assert.Nil(t, deployment.Spec.Template.Spec.Containers[0].SecurityContext.RunAsUser)
 	})
-})
+}

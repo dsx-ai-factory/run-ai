@@ -7,40 +7,41 @@ package resources
 
 import (
 	"context"
+	"testing"
 
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Secret", func() {
+func TestSecret(t *testing.T) {
 	const operandName = "anyworkload-controller"
 
-	It("should wait until the cluster-redis secret exists", func() {
+	t.Run("should wait until the cluster-redis secret exists", func(t *testing.T) {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		existingSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), nil)
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).WithObjects(existingSecret).Build()
 		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
 
 		_, err := resource.Object(context.Background())
-		Expect(err).To(MatchError("redis secret /cluster-redis is not ready"))
+		assert.EqualError(t, err, "redis secret /cluster-redis is not ready")
 
 		redisSecret := newClusterRedisSecret(runaiConfig.GetNamespace(), map[string][]byte{
 			WorkloadAuthRedisPasswordKey: []byte("redis-password"),
 		})
-		Expect(fakeClient.Create(context.Background(), redisSecret)).To(Succeed())
+		require.NoError(t, fakeClient.Create(context.Background(), redisSecret))
 
 		obj, err := resource.Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		secret := obj.(*v1.Secret)
-		Expect(secret.Data[WorkloadAuthRedisPasswordKey]).To(Equal([]byte("redis-password")))
+		assert.Equal(t, []byte("redis-password"), secret.Data[WorkloadAuthRedisPasswordKey])
 	})
 
-	It("should wait until the cluster-redis secret contains a password", func() {
+	t.Run("should wait until the cluster-redis secret contains a password", func(t *testing.T) {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		workloadsAuthSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), nil)
 		redisSecret := newClusterRedisSecret(runaiConfig.GetNamespace(), nil)
@@ -50,10 +51,10 @@ var _ = Describe("Secret", func() {
 		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
 
 		_, err := resource.Object(context.Background())
-		Expect(err).To(MatchError("redis secret /cluster-redis does not contain OAUTH2_PROXY_REDIS_PASSWORD"))
+		assert.EqualError(t, err, "redis secret /cluster-redis does not contain OAUTH2_PROXY_REDIS_PASSWORD")
 	})
 
-	It("should copy the password from the cluster-redis secret", func() {
+	t.Run("should copy the password from the cluster-redis secret", func(t *testing.T) {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		workloadsAuthSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), map[string][]byte{
 			WorkloadAuthRedisPasswordKey: []byte("old-password"),
@@ -67,37 +68,42 @@ var _ = Describe("Secret", func() {
 		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
 
 		obj, err := resource.Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		secret := obj.(*v1.Secret)
-		Expect(secret.Data[WorkloadAuthRedisPasswordKey]).To(Equal([]byte("redis-password")))
+		assert.Equal(t, []byte("redis-password"), secret.Data[WorkloadAuthRedisPasswordKey])
 	})
 
-	DescribeTable("should report not ready when the live secret is missing a required key", func(missingKey string) {
-		runaiConfig := utils.GetDefaultRunaiConfig()
-		workloadsAuthSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), map[string][]byte{
-			oAuthClientIDKey:           []byte("client-id"),
-			oAuthProxyCookieSecretKey:  []byte("cookie-secret"),
-			oAuthProxyRedisPasswordKey: []byte("redis-password"),
-		})
-		delete(workloadsAuthSecret.Data, missingKey)
-		workloadsAuthSecret.UID = "existing-uid"
-		redisSecret := newClusterRedisSecret(runaiConfig.GetNamespace(), map[string][]byte{
-			WorkloadAuthRedisPasswordKey: []byte("redis-password"),
-		})
-		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).
-			WithObjects(workloadsAuthSecret, redisSecret).
-			Build()
-		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
+	t.Run("should report not ready when the live secret is missing a required key", func(t *testing.T) {
+		for _, tc := range []struct{ name, missingKey string }{
+			{"client ID", oAuthClientIDKey},
+			{"client secret", oAuthClientSecretKey},
+			{"cookie secret", oAuthProxyCookieSecretKey},
+			{"Redis password", oAuthProxyRedisPasswordKey},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				runaiConfig := utils.GetDefaultRunaiConfig()
+				workloadsAuthSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), map[string][]byte{
+					oAuthClientIDKey:           []byte("client-id"),
+					oAuthProxyCookieSecretKey:  []byte("cookie-secret"),
+					oAuthProxyRedisPasswordKey: []byte("redis-password"),
+				})
+				delete(workloadsAuthSecret.Data, tc.missingKey)
+				workloadsAuthSecret.UID = "existing-uid"
+				redisSecret := newClusterRedisSecret(runaiConfig.GetNamespace(), map[string][]byte{
+					WorkloadAuthRedisPasswordKey: []byte("redis-password"),
+				})
+				fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).
+					WithObjects(workloadsAuthSecret, redisSecret).
+					Build()
+				resource := NewSecretResource(operandName, fakeClient, runaiConfig)
 
-		Expect(resource.Status(context.Background())).To(MatchError("secret [/workloads-auth] does not contain " + missingKey))
-	},
-		Entry("client ID", oAuthClientIDKey),
-		Entry("client secret", oAuthClientSecretKey),
-		Entry("cookie secret", oAuthProxyCookieSecretKey),
-		Entry("Redis password", oAuthProxyRedisPasswordKey),
-	)
+				assert.EqualError(t, resource.Status(context.Background()),
+					"secret [/workloads-auth] does not contain "+tc.missingKey)
+			})
+		}
+	})
 
-	It("should report ready when the live secret contains every required key", func() {
+	t.Run("should report ready when the live secret contains every required key", func(t *testing.T) {
 		runaiConfig := utils.GetDefaultRunaiConfig()
 		workloadsAuthSecret := newWorkloadsAuthSecret(runaiConfig.GetNamespace(), map[string][]byte{
 			oAuthClientIDKey:           []byte("client-id"),
@@ -107,9 +113,9 @@ var _ = Describe("Secret", func() {
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).WithObjects(workloadsAuthSecret).Build()
 		resource := NewSecretResource(operandName, fakeClient, runaiConfig)
 
-		Expect(resource.Status(context.Background())).To(Succeed())
+		assert.NoError(t, resource.Status(context.Background()))
 	})
-})
+}
 
 func newWorkloadsAuthSecret(namespace string, data map[string][]byte) *v1.Secret {
 	if data == nil {

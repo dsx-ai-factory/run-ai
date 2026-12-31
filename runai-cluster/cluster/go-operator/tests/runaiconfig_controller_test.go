@@ -6,23 +6,23 @@
 package tests
 
 import (
-	ccontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/controllers/run"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
 	controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/controllers/run"
-	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
-	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("RunaiConfig Controller", func() {
-	Context("Resources", func() {
-		It("should have resources to control", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			managedOperands := ccontroller.NewManagedOperands(apiCtx, hybridClient, hybridClient, runaiConfig)
-			resources, err := controller.ResourcesForOperands(apiCtx,
+func TestRunaiConfigController(t *testing.T) {
+	t.Run("Resources", func(t *testing.T) {
+		t.Run("should have resources to control", func(t *testing.T) {
+			f := newFixture(t)
+			hybridClient := f.hybridClient()
+			managedOperands := controller.NewManagedOperands(f.apiCtx, hybridClient, hybridClient, f.runaiConfig)
+			resources, err := controller.ResourcesForOperands(f.apiCtx,
 				managedOperands.GetRemoteClusterEnabled())
-			ExpectNoErr(err)
-			Expect(resources.CreateOrUpdate).NotTo(BeEmpty())
+			require.NoError(t, err)
+			require.NotEmpty(t, resources.CreateOrUpdate)
 		})
 	})
-})
+}

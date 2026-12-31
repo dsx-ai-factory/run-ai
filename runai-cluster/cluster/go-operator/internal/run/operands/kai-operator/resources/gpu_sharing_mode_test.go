@@ -7,9 +7,7 @@ package resources
 
 import (
 	"context"
-
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"testing"
 
 	kaiv1 "github.com/kai-scheduler/api/kai/v1"
 	kaicommon "github.com/kai-scheduler/api/kai/v1/common"
@@ -25,6 +23,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // gpuAPIs describes which GPU-related APIs the fake cluster serves.
@@ -40,10 +40,10 @@ type gpuAPIs struct {
 	failGPUClusterWith error
 }
 
-func gpuSharingTestClient(apis gpuAPIs) client.Client {
+func gpuSharingTestClient(t *testing.T, apis gpuAPIs) client.Client {
 	s := runtime.NewScheme()
-	Expect(clientgoscheme.AddToScheme(s)).To(Succeed())
-	Expect(kaiv1.AddToScheme(s)).To(Succeed())
+	require.NoError(t, clientgoscheme.AddToScheme(s))
+	require.NoError(t, kaiv1.AddToScheme(s))
 
 	gpuClusterGVK := gpuClusterListGVK
 	gpuClusterGVK.Kind = "GPUCluster"
@@ -91,56 +91,78 @@ func gpuSharingTestClient(apis gpuAPIs) client.Client {
 		}).Build()
 }
 
-var _ = Describe("GPU sharing mode", func() {
-	DescribeTable("is picked from the GPU Operator mode and the fractioning API",
-		func(apis gpuAPIs, expectedMode kaicommon.GpuSharingMode) {
-			kaiConfig := buildKAIConfigWith(gpuSharingTestClient(apis), defaultRunaiConfig())
-
-			Expect(kaiConfig.Spec.Global.GpuSharingMode).To(Equal(ptr.To(expectedMode)))
-			// KAI derives admission's GPU sharing from the mode, so it must not be pinned.
-			Expect(kaiConfig.Spec.Admission.GPUSharing).To(BeNil())
-		},
-		Entry("ClusterPolicy cluster with the fractioning API and its default config",
+func TestGPUSharingMode(t *testing.T) {
+	cases := []struct {
+		name         string
+		apis         gpuAPIs
+		expectedMode kaicommon.GpuSharingMode
+	}{
+		{
+			"ClusterPolicy cluster with the fractioning API and its default config",
 			gpuAPIs{gpuClusterAPI: true, fractioningAPI: true, fractioningConfig: true},
-			kaicommon.GpuSharingModeNvFractions),
-		Entry("ClusterPolicy cluster whose default fractioning config is not created yet",
+			kaicommon.GpuSharingModeNvFractions,
+		},
+		{
+			"ClusterPolicy cluster whose default fractioning config is not created yet",
 			gpuAPIs{gpuClusterAPI: true, fractioningAPI: true},
-			kaicommon.GpuSharingModeNvFractions),
-		Entry("cluster without the GPUCluster API",
+			kaicommon.GpuSharingModeNvFractions,
+		},
+		{
+			"cluster without the GPUCluster API",
 			gpuAPIs{fractioningAPI: true, fractioningConfig: true},
-			kaicommon.GpuSharingModeNvFractions),
-		Entry("GPUCluster (DRA-only) cluster",
+			kaicommon.GpuSharingModeNvFractions,
+		},
+		{
+			"GPUCluster (DRA-only) cluster",
 			gpuAPIs{gpuClusterAPI: true, gpuCluster: true, fractioningAPI: true, fractioningConfig: true},
-			kaicommon.GpuSharingModeDisabled),
-		Entry("GPUCluster (DRA-only) cluster without the fractioning API",
+			kaicommon.GpuSharingModeDisabled,
+		},
+		{
+			"GPUCluster (DRA-only) cluster without the fractioning API",
 			gpuAPIs{gpuClusterAPI: true, gpuCluster: true},
-			kaicommon.GpuSharingModeDisabled),
-		Entry("cluster without the fractioning API",
+			kaicommon.GpuSharingModeDisabled,
+		},
+		{
+			"cluster without the fractioning API",
 			gpuAPIs{gpuClusterAPI: true},
-			kaicommon.GpuSharingModeDisabled),
-	)
+			kaicommon.GpuSharingModeDisabled,
+		},
+	}
 
-	It("fails instead of guessing when the GPUCluster read fails for another reason", func() {
+	t.Run("is picked from the GPU Operator mode and the fractioning API", func(t *testing.T) {
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				kaiConfig := buildKAIConfigWith(t, gpuSharingTestClient(t, tc.apis), defaultRunaiConfig())
+
+				assert.Equal(t, ptr.To(tc.expectedMode), kaiConfig.Spec.Global.GpuSharingMode)
+				// KAI derives admission's GPU sharing from the mode, so it must not be pinned.
+				assert.Nil(t, kaiConfig.Spec.Admission.GPUSharing)
+			})
+		}
+	})
+
+	t.Run("fails instead of guessing when the GPUCluster read fails for another reason", func(t *testing.T) {
 		forbidden := kerrors.NewForbidden(schema.GroupResource{Group: "nvidia.com", Resource: "gpuclusters"}, "", nil)
-		k8sClient := gpuSharingTestClient(gpuAPIs{gpuClusterAPI: true, fractioningAPI: true, failGPUClusterWith: forbidden})
+		k8sClient := gpuSharingTestClient(t, gpuAPIs{gpuClusterAPI: true, fractioningAPI: true, failGPUClusterWith: forbidden})
 
 		resource, err := KAIConfigForRunaiConfig(context.TODO(), k8sClient, defaultRunaiConfig())
 
-		Expect(err).To(HaveOccurred())
-		Expect(kerrors.IsForbidden(err)).To(BeTrue())
-		Expect(resource).To(BeNil())
+		require.Error(t, err)
+		assert.True(t, kerrors.IsForbidden(err))
+		assert.Nil(t, resource)
 	})
 
-	It("does not read a missing fractioning config object as a missing API", func() {
-		mode, err := GpuSharingModeFor(context.TODO(), gpuSharingTestClient(gpuAPIs{fractioningAPI: true}))
+	t.Run("does not read a missing fractioning config object as a missing API", func(t *testing.T) {
+		mode, err := GpuSharingModeFor(context.TODO(), gpuSharingTestClient(t, gpuAPIs{fractioningAPI: true}))
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(mode).To(Equal(kaicommon.GpuSharingModeNvFractions))
+		require.NoError(t, err)
+		assert.Equal(t, kaicommon.GpuSharingModeNvFractions, mode)
 	})
-})
+}
 
-func buildKAIConfigWith(k8sClient client.Client, runaiConfig *runaiv1.RunaiConfig) *kaiv1.Config {
+func buildKAIConfigWith(t *testing.T, k8sClient client.Client, runaiConfig *runaiv1.RunaiConfig) *kaiv1.Config {
+	t.Helper()
 	resource, err := KAIConfigForRunaiConfig(context.TODO(), k8sClient, runaiConfig)
-	Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 	return resource.(*kaiv1.Config)
 }

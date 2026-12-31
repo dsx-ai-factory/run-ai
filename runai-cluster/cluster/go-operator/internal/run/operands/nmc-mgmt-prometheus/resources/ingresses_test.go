@@ -7,21 +7,22 @@ package resources
 
 import (
 	"context"
+	"testing"
 
 	prom_common "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/prometheus"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Ingress Resource", func() {
+func TestIngressResource(t *testing.T) {
 	var (
 		ctx         context.Context
 		k8sClient   client.Client
@@ -29,7 +30,7 @@ var _ = Describe("Ingress Resource", func() {
 		resource    *IngressResource
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		ctx = context.Background()
 		k8sClient = fake.NewClientBuilder().Build()
 		runaiConfig = &runv1.RunaiConfig{
@@ -49,139 +50,152 @@ var _ = Describe("Ingress Resource", func() {
 			},
 		}
 		resource = NewIngressResource("test-operand", k8sClient, runaiConfig)
-	})
+	}
 
-	Describe("Ingress Class Configuration", func() {
-		Context("when no ingress class is specified", func() {
-			It("should default to nginx", func() {
+	t.Run("Ingress Class Configuration", func(t *testing.T) {
+		t.Run("when no ingress class is specified", func(t *testing.T) {
+			t.Run("should default to nginx", func(t *testing.T) {
+				beforeEach1(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("nginx"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("nginx"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "nginx", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "nginx", ingress.Annotations["kubernetes.io/ingress.class"])
 			})
 		})
 
-		Context("when NMC mgmt prometheus ingress class is specified", func() {
-			BeforeEach(func() {
+		t.Run("when NMC mgmt prometheus ingress class is specified", func(t *testing.T) {
+			beforeEach2 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "nmc-ingress-class",
 				}
-			})
+			}
 
-			It("should use the NMC ingress class", func() {
+			t.Run("should use the NMC ingress class", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach2(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("nmc-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("nmc-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 			})
 		})
 
-		Context("when global ingress class is specified", func() {
-			BeforeEach(func() {
+		t.Run("when global ingress class is specified", func(t *testing.T) {
+			beforeEach3 := func(t *testing.T) {
 				runaiConfig.Spec.Global.Ingress = &global.Ingress{
 					Class: "global-ingress-class",
 				}
-			})
+			}
 
-			It("should use the global ingress class", func() {
+			t.Run("should use the global ingress class", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach3(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("global-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("global-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 			})
 		})
 
-		Context("when both NMC and global ingress classes are specified", func() {
-			BeforeEach(func() {
+		t.Run("when both NMC and global ingress classes are specified", func(t *testing.T) {
+			beforeEach4 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "nmc-ingress-class",
 				}
 				runaiConfig.Spec.Global.Ingress = &global.Ingress{
 					Class: "global-ingress-class",
 				}
-			})
+			}
 
-			It("should prefer NMC ingress class over global", func() {
+			t.Run("should prefer NMC ingress class over global", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach4(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("nmc-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("nmc-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 			})
 		})
 
-		Context("when NMC ingress is set but class is empty", func() {
-			BeforeEach(func() {
+		t.Run("when NMC ingress is set but class is empty", func(t *testing.T) {
+			beforeEach5 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "",
 				}
 				runaiConfig.Spec.Global.Ingress = &global.Ingress{
 					Class: "global-ingress-class",
 				}
-			})
+			}
 
-			It("should fallback to global ingress class", func() {
+			t.Run("should fallback to global ingress class", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach5(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("global-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("global-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 			})
 		})
 	})
 
-	Describe("Ingress Annotations", func() {
-		Context("when NMC ingress annotations are specified", func() {
-			BeforeEach(func() {
+	t.Run("Ingress Annotations", func(t *testing.T) {
+		t.Run("when NMC ingress annotations are specified", func(t *testing.T) {
+			beforeEach6 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Annotations: map[string]string{
 						"nmc-annotation": "nmc-value",
 					},
 				}
-			})
+			}
 
-			It("should include NMC annotations", func() {
+			t.Run("should include NMC annotations", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach6(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Annotations["nmc-annotation"]).To(Equal("nmc-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["nmc-annotation"])
 			})
 		})
 
-		Context("when global ingress annotations are specified", func() {
-			BeforeEach(func() {
+		t.Run("when global ingress annotations are specified", func(t *testing.T) {
+			beforeEach7 := func(t *testing.T) {
 				runaiConfig.Spec.Global.Ingress = &global.Ingress{
 					Annotations: map[string]string{
 						"global-annotation": "global-value",
 					},
 				}
-			})
+			}
 
-			It("should include global annotations", func() {
+			t.Run("should include global annotations", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach7(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
 			})
 		})
 
-		Context("when both NMC and global annotations are specified", func() {
-			BeforeEach(func() {
+		t.Run("when both NMC and global annotations are specified", func(t *testing.T) {
+			beforeEach8 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Annotations: map[string]string{
 						"shared-key":     "nmc-value",
@@ -194,22 +208,24 @@ var _ = Describe("Ingress Resource", func() {
 						"global-annotation": "global-value",
 					},
 				}
-			})
+			}
 
-			It("should merge annotations with NMC taking precedence for shared keys", func() {
+			t.Run("should merge annotations with NMC taking precedence for shared keys", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach8(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
-				Expect(ingress.Annotations["nmc-annotation"]).To(Equal("nmc-value"))
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["nmc-annotation"])
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
 				// NMC annotations are copied after global annotations, so NMC takes precedence
-				Expect(ingress.Annotations["shared-key"]).To(Equal("nmc-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["shared-key"])
 			})
 		})
 
-		Context("when both NMC and global ingress have classes and annotations", func() {
-			BeforeEach(func() {
+		t.Run("when both NMC and global ingress have classes and annotations", func(t *testing.T) {
+			beforeEach9 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "nmc-ingress-class",
 					Annotations: map[string]string{
@@ -224,27 +240,29 @@ var _ = Describe("Ingress Resource", func() {
 						"shared-key":        "global-value",
 					},
 				}
-			})
+			}
 
-			It("should use NMC class and merge annotations with NMC precedence", func() {
+			t.Run("should use NMC class and merge annotations with NMC precedence", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach9(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
 				// Verify NMC class takes precedence
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("nmc-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("nmc-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 
 				// Verify annotations are merged with NMC taking precedence
-				Expect(ingress.Annotations["nmc-annotation"]).To(Equal("nmc-value"))
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
-				Expect(ingress.Annotations["shared-key"]).To(Equal("nmc-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["nmc-annotation"])
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
+				assert.Equal(t, "nmc-value", ingress.Annotations["shared-key"])
 			})
 		})
 
-		Context("when NMC has only annotations and global has class and annotations", func() {
-			BeforeEach(func() {
+		t.Run("when NMC has only annotations and global has class and annotations", func(t *testing.T) {
+			beforeEach10 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Annotations: map[string]string{
 						"nmc-annotation": "nmc-value",
@@ -256,26 +274,28 @@ var _ = Describe("Ingress Resource", func() {
 						"global-annotation": "global-value",
 					},
 				}
-			})
+			}
 
-			It("should use global class and merge both annotations", func() {
+			t.Run("should use global class and merge both annotations", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach10(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
 				// Verify global class is used when NMC class is empty
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("global-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("global-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 
 				// Verify both annotations are present
-				Expect(ingress.Annotations["nmc-annotation"]).To(Equal("nmc-value"))
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["nmc-annotation"])
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
 			})
 		})
 
-		Context("when NMC has class and global has only annotations", func() {
-			BeforeEach(func() {
+		t.Run("when NMC has class and global has only annotations", func(t *testing.T) {
+			beforeEach11 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "nmc-ingress-class",
 				}
@@ -284,25 +304,27 @@ var _ = Describe("Ingress Resource", func() {
 						"global-annotation": "global-value",
 					},
 				}
-			})
+			}
 
-			It("should use NMC class and include global annotations", func() {
+			t.Run("should use NMC class and include global annotations", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach11(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
 				// Verify NMC class is used
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("nmc-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("nmc-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "nmc-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 
 				// Verify global annotation is included
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
 			})
 		})
 
-		Context("when NMC has empty class but annotations, and global has both", func() {
-			BeforeEach(func() {
+		t.Run("when NMC has empty class but annotations, and global has both", func(t *testing.T) {
+			beforeEach12 := func(t *testing.T) {
 				runaiConfig.Spec.Internal.Global.NMC.MgmtPrometheusIngress = &common.Ingress{
 					Class: "",
 					Annotations: map[string]string{
@@ -317,55 +339,60 @@ var _ = Describe("Ingress Resource", func() {
 						"shared-key":        "global-value",
 					},
 				}
-			})
+			}
 
-			It("should use global class but NMC annotations take precedence in merge", func() {
+			t.Run("should use global class but NMC annotations take precedence in merge", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach12(t)
 				obj, err := resource.Object(ctx)
-				Expect(err).NotTo(HaveOccurred())
+				require.NoError(t, err)
 
 				ingress := obj.(*v1.Ingress)
 				// Verify global class is used when NMC class is empty
-				Expect(ingress.Spec.IngressClassName).NotTo(BeNil())
-				Expect(*ingress.Spec.IngressClassName).To(Equal("global-ingress-class"))
-				Expect(ingress.Annotations["kubernetes.io/ingress.class"]).To(Equal("global-ingress-class"))
+				require.NotNil(t, ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", *ingress.Spec.IngressClassName)
+				assert.Equal(t, "global-ingress-class", ingress.Annotations["kubernetes.io/ingress.class"])
 
 				// Verify annotations are merged with NMC taking precedence
-				Expect(ingress.Annotations["nmc-annotation"]).To(Equal("nmc-value"))
-				Expect(ingress.Annotations["global-annotation"]).To(Equal("global-value"))
-				Expect(ingress.Annotations["shared-key"]).To(Equal("nmc-value"))
+				assert.Equal(t, "nmc-value", ingress.Annotations["nmc-annotation"])
+				assert.Equal(t, "global-value", ingress.Annotations["global-annotation"])
+				assert.Equal(t, "nmc-value", ingress.Annotations["shared-key"])
 			})
 		})
 	})
 
-	Describe("Ingress Basic Configuration", func() {
-		It("should set correct name and namespace", func() {
+	t.Run("Ingress Basic Configuration", func(t *testing.T) {
+		t.Run("should set correct name and namespace", func(t *testing.T) {
+			beforeEach1(t)
 			obj, err := resource.Object(ctx)
-			Expect(err).NotTo(HaveOccurred())
+			require.NoError(t, err)
 
 			ingress := obj.(*v1.Ingress)
-			Expect(ingress.Name).To(Equal("nmc-mgmt-prometheus"))
-			Expect(ingress.Namespace).To(Equal("test-namespace"))
+			assert.Equal(t, "nmc-mgmt-prometheus", ingress.Name)
+			assert.Equal(t, "test-namespace", ingress.Namespace)
 		})
 
-		It("should configure correct host and path", func() {
+		t.Run("should configure correct host and path", func(t *testing.T) {
+			beforeEach1(t)
 			obj, err := resource.Object(ctx)
-			Expect(err).NotTo(HaveOccurred())
+			require.NoError(t, err)
 
 			ingress := obj.(*v1.Ingress)
-			Expect(ingress.Spec.Rules).To(HaveLen(1))
-			Expect(ingress.Spec.Rules[0].Host).To(Equal(prom_common.MgmtPrometheusDomain))
-			Expect(ingress.Spec.Rules[0].HTTP.Paths).To(HaveLen(1))
-			Expect(ingress.Spec.Rules[0].HTTP.Paths[0].Path).To(Equal("/"))
+			require.Len(t, ingress.Spec.Rules, 1)
+			assert.Equal(t, prom_common.MgmtPrometheusDomain, ingress.Spec.Rules[0].Host)
+			require.Len(t, ingress.Spec.Rules[0].HTTP.Paths, 1)
+			assert.Equal(t, "/", ingress.Spec.Rules[0].HTTP.Paths[0].Path)
 		})
 
-		It("should configure TLS", func() {
+		t.Run("should configure TLS", func(t *testing.T) {
+			beforeEach1(t)
 			obj, err := resource.Object(ctx)
-			Expect(err).NotTo(HaveOccurred())
+			require.NoError(t, err)
 
 			ingress := obj.(*v1.Ingress)
-			Expect(ingress.Spec.TLS).To(HaveLen(1))
-			Expect(ingress.Spec.TLS[0].Hosts).To(ContainElement(prom_common.MgmtPrometheusDomain))
-			Expect(ingress.Spec.TLS[0].SecretName).To(Equal(tlsSecretName))
+			require.Len(t, ingress.Spec.TLS, 1)
+			assert.Contains(t, ingress.Spec.TLS[0].Hosts, prom_common.MgmtPrometheusDomain)
+			assert.Equal(t, tlsSecretName, ingress.Spec.TLS[0].SecretName)
 		})
 	})
-})
+}

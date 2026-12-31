@@ -8,78 +8,82 @@ package legacycleanup
 import (
 	"context"
 	"fmt"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("Permission preflight", func() {
-	It("checks every required permission before mutation", func() {
+func TestPermissionPreflight(t *testing.T) {
+	t.Run("checks every required permission before mutation", func(t *testing.T) {
 		reviewer := &fakePermissionReviewer{}
 		permissions := []requiredPermission{
 			{Verb: "list", Group: "run.ai", Resource: "trainingworkloads"},
 			{Verb: "patch", Group: "run.ai", Resource: "trainingworkloads"},
 		}
-		Expect(checkPermissions(context.Background(), reviewer, permissions)).To(Succeed())
-		Expect(reviewer.reviewed).To(Equal(permissions))
+		require.NoError(t, checkPermissions(context.Background(), reviewer, permissions))
+		assert.Equal(t, permissions, reviewer.reviewed)
 	})
 
-	It("reports the exact denied verb, resource, and scope", func() {
+	t.Run("reports the exact denied verb, resource, and scope", func(t *testing.T) {
 		reviewer := &fakePermissionReviewer{deny: requiredPermission{
 			Verb: "patch", Group: "run.ai", Resource: "trainingworkloads", Namespace: "project-a",
 		}}
 		err := checkPermissions(context.Background(), reviewer, []requiredPermission{reviewer.deny})
-		Expect(err).To(MatchError(And(
-			ContainSubstring("patch"), ContainSubstring("run.ai/trainingworkloads"), ContainSubstring("project-a"),
-		)))
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "patch")
+		assert.ErrorContains(t, err, "run.ai/trainingworkloads")
+		assert.ErrorContains(t, err, "project-a")
 	})
 
-	It("fails on a SelfSubjectAccessReview error", func() {
+	t.Run("fails on a SelfSubjectAccessReview error", func(t *testing.T) {
 		reviewer := &fakePermissionReviewer{reviewError: fmt.Errorf("review unavailable")}
 		err := checkPermissions(context.Background(), reviewer, []requiredPermission{{Verb: "get", Resource: "secrets"}})
-		Expect(err).To(MatchError(ContainSubstring("review unavailable")))
+		require.ErrorContains(t, err, "review unavailable")
 	})
 
-	It("does not require the pre-upgrade backup ConfigMap", func() {
+	t.Run("does not require the pre-upgrade backup ConfigMap", func(t *testing.T) {
 		management := &fakePermissionReviewer{}
 		workload := &fakePermissionReviewer{}
 		runner := &Runner{ManagementReviewer: management, WorkloadReviewer: workload}
 
-		Expect(runner.checkAllPermissions(context.Background(), nil)).To(Succeed())
-		Expect(management.reviewed).NotTo(ContainElement(requiredPermission{
+		require.NoError(t, runner.checkAllPermissions(context.Background(), nil))
+		assert.NotContains(t, management.reviewed, requiredPermission{
 			Verb: "get", Resource: "configmaps", Namespace: "runai", Name: "runai",
-		}))
+		})
 	})
 
-	It("requests only permissions used by the cleanup transaction", func() {
+	t.Run("requests only permissions used by the cleanup transaction", func(t *testing.T) {
 		management := &fakePermissionReviewer{}
 		workload := &fakePermissionReviewer{}
 		runner := &Runner{ManagementReviewer: management, WorkloadReviewer: workload}
 
-		Expect(runner.checkAllPermissions(context.Background(), nil)).To(Succeed())
-		Expect(management.reviewed).To(ConsistOf(
-			requiredPermission{Verb: "create", Group: "authorization.k8s.io", Resource: "selfsubjectaccessreviews"},
-			requiredPermission{Verb: "get", Group: "run.ai", Resource: "runaiconfigs", Namespace: "runai", Name: "runai"},
-		))
-		Expect(workload.reviewed).To(ContainElements(
-			requiredPermission{Verb: "create", Group: "authorization.k8s.io", Resource: "selfsubjectaccessreviews"},
-			requiredPermission{Verb: "list", Group: "admissionregistration.k8s.io", Resource: "validatingwebhookconfigurations"},
-			requiredPermission{Verb: "list", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations"},
-			requiredPermission{Verb: "delete", Group: "apps", Resource: "deployments", Namespace: "runai", Name: "workload-controller"},
-			requiredPermission{Verb: "list", Resource: "pods", Namespace: "runai"},
-			requiredPermission{Verb: "delete", Resource: "services", Namespace: "runai", Name: "workload-controller"},
-			requiredPermission{Verb: "list", Group: "rbac.authorization.k8s.io", Resource: "rolebindings"},
-			requiredPermission{Verb: "delete", Group: "rbac.authorization.k8s.io", Resource: "rolebindings"},
-			requiredPermission{Verb: "get", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations", Name: "runai-pod-controller-mutation"},
-			requiredPermission{Verb: "update", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations", Name: "runai-pod-controller-mutation"},
-		))
+		require.NoError(t, runner.checkAllPermissions(context.Background(), nil))
+		assert.ElementsMatch(t, []requiredPermission{
+			{Verb: "create", Group: "authorization.k8s.io", Resource: "selfsubjectaccessreviews"},
+			{Verb: "get", Group: "run.ai", Resource: "runaiconfigs", Namespace: "runai", Name: "runai"},
+		}, management.reviewed)
+		for _, permission := range []requiredPermission{
+			{Verb: "create", Group: "authorization.k8s.io", Resource: "selfsubjectaccessreviews"},
+			{Verb: "list", Group: "admissionregistration.k8s.io", Resource: "validatingwebhookconfigurations"},
+			{Verb: "list", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations"},
+			{Verb: "delete", Group: "apps", Resource: "deployments", Namespace: "runai", Name: "workload-controller"},
+			{Verb: "list", Resource: "pods", Namespace: "runai"},
+			{Verb: "delete", Resource: "services", Namespace: "runai", Name: "workload-controller"},
+			{Verb: "list", Group: "rbac.authorization.k8s.io", Resource: "rolebindings"},
+			{Verb: "delete", Group: "rbac.authorization.k8s.io", Resource: "rolebindings"},
+			{Verb: "get", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations", Name: "runai-pod-controller-mutation"},
+			{Verb: "update", Group: "admissionregistration.k8s.io", Resource: "mutatingwebhookconfigurations", Name: "runai-pod-controller-mutation"},
+		} {
+			assert.Contains(t, workload.reviewed, permission)
+		}
 		for _, descriptor := range legacyWorkloadResources {
-			Expect(workload.reviewed).To(ContainElement(requiredPermission{
+			assert.Contains(t, workload.reviewed, requiredPermission{
 				Verb: "get", Group: "apiextensions.k8s.io", Resource: "customresourcedefinitions", Name: descriptor.CRDName,
-			}))
+			})
 		}
 	})
-})
+}
 
 type fakePermissionReviewer struct {
 	reviewed    []requiredPermission

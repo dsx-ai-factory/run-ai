@@ -18,7 +18,7 @@ make test-kind
 - Copy the `internal/run/operands/agent` package to `internal/run/operands/$OPERAND`, rename it to the name of your newly added operand
 - Update the `name` constant within `internal/run/operands/$OPERAND/operand.go` file
 - Create `resourceFunctions` and `resourceStatusFunctions` within the `internal/run/operands/$OPERAND/resource` package (signatures can be found in the slice definitions in `operand.go`), each resource kind in a separate file
-- Write any tests that do not require mocking in your package, use `ginkgo` to write your tests
+- Write any tests that do not require mocking in your package, use standard `go test` with `testify` (table-driven tests and `t.Run` subtests) to write your tests
 - Update the `resourceFunctions` and `resourceStatusFunctions` slices with the functions you implemented
 - Include your new operand in the `ManagedOperands()` function of the `RunaiConfig` controller at `controllers/run/managed_operands.go`
 - Implement any tests that require mocking in a new file in the `tests` package, tests in that package are designed to be run against both mocked and live clusters, peek at the `tests/utils` package for some helpful functions

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/consts"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
@@ -17,9 +18,6 @@ import (
 	runv1_prometheus "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/prometheus"
 	runv1_internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
 	kai_consts "github.com/kai-scheduler/api/constants"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
-	"github.com/onsi/gomega/format"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
@@ -29,6 +27,8 @@ import (
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -46,15 +46,13 @@ var expectedMonitoredNamespaces = []string{
 	runv1.DefaultNamespace,
 }
 
-var _ = Describe("Prometheuses", func() {
+func TestPrometheuses(t *testing.T) {
 	var (
 		ctx       = context.Background()
 		k8sReader client.WithWatch
 	)
 
-	format.MaxLength = 0
-
-	BeforeEach(func() {
+	beforeEach := func(t *testing.T) {
 		k8sReader = fake.NewClientBuilder().
 			WithScheme(scheme_init.Scheme()).
 			WithObjects(
@@ -72,7 +70,7 @@ var _ = Describe("Prometheuses", func() {
 				},
 			).
 			Build()
-	})
+	}
 
 	type TestCase struct {
 		runaiConfig  *runv1.RunaiConfig
@@ -631,7 +629,8 @@ var _ = Describe("Prometheuses", func() {
 	}
 
 	for caseName, caseDetails := range cases {
-		It(fmt.Sprintf("should propagate prometheus configuration correctly: %s", caseName), func() {
+		t.Run(fmt.Sprintf("should propagate prometheus configuration correctly: %s", caseName), func(t *testing.T) {
+			beforeEach(t)
 			reader := client.Reader(k8sReader)
 			if len(caseDetails.extraObjects) > 0 {
 				reader = fake.NewClientBuilder().
@@ -644,37 +643,38 @@ var _ = Describe("Prometheuses", func() {
 					Build()
 			}
 			resource := NewPrometheusResource("prometheus", reader, caseDetails.runaiConfig)
-			Expect(resource).ToNot(BeNil())
+			require.NotNil(t, resource)
 
 			obj, err := resource.Object(ctx)
-			Expect(obj).To(BeAssignableToTypeOf(&monitoringv1.Prometheus{}))
-			Expect(err).ToNot(HaveOccurred())
+			assert.IsType(t, &monitoringv1.Prometheus{}, obj)
+			require.NoError(t, err)
 
 			objJSON, err := json.MarshalIndent(obj, "", "  ")
-			Expect(err).ToNot(HaveOccurred())
+			require.NoError(t, err)
 
 			expectedJSON, err := json.MarshalIndent(caseDetails.expected, "", "  ")
-			Expect(err).ToNot(HaveOccurred())
+			require.NoError(t, err)
 
 			err = os.WriteFile("expected.json", expectedJSON, 0644)
-			Expect(err).ToNot(HaveOccurred())
+			require.NoError(t, err)
 			err = os.WriteFile("actual.json", objJSON, 0644)
-			Expect(err).ToNot(HaveOccurred())
+			require.NoError(t, err)
 
-			Expect(cmp.Diff(expectedJSON, objJSON)).To(BeEmpty())
+			assert.Empty(t, cmp.Diff(expectedJSON, objJSON))
 
-			Expect(string(objJSON)).To(Equal(string(expectedJSON)), caseName)
+			assert.Equal(t, string(expectedJSON), string(objJSON))
 		})
 	}
 
-	It("does not carry over the RunaiConfig owner reference of a Prometheus created before 2.22, keeping other owners", func() {
+	t.Run("does not carry over the RunaiConfig owner reference of a Prometheus created before 2.22, keeping other owners", func(t *testing.T) {
+		beforeEach(t)
 		var runaiConfig *runv1.RunaiConfig
 		for _, caseDetails := range cases {
 			runaiConfig = caseDetails.runaiConfig
 			break
 		}
 
-		Expect(k8sReader.Create(ctx, &monitoringv1.Prometheus{
+		require.NoError(t, k8sReader.Create(ctx, &monitoringv1.Prometheus{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "runai",
 				Namespace: "runai",
@@ -683,18 +683,18 @@ var _ = Describe("Prometheuses", func() {
 					{APIVersion: "example.com/v1", Kind: "Other", Name: "other", UID: "other-uid"},
 				},
 			},
-		})).To(Succeed())
+		}))
 
 		obj, err := NewPrometheusResource("prometheus", k8sReader, runaiConfig).Object(ctx)
-		Expect(err).ToNot(HaveOccurred())
+		require.NoError(t, err)
 
 		owners := obj.GetOwnerReferences()
-		Expect(owners).To(HaveLen(1))
-		Expect(owners[0].Kind).To(Equal("Other"))
+		require.Len(t, owners, 1)
+		assert.Equal(t, "Other", owners[0].Kind)
 	})
-})
+}
 
-var _ = Describe("shouldEnableOTLPReceiver", func() {
+func TestShouldEnableOTLPReceiver(t *testing.T) {
 	var ctx = context.Background()
 
 	makeRunaiConfig := func(enabled *bool) *runv1.RunaiConfig {
@@ -718,32 +718,32 @@ var _ = Describe("shouldEnableOTLPReceiver", func() {
 			Build()
 	}
 
-	It("returns true, nil when flag is enabled and Knative is available", func() {
+	t.Run("returns true, nil when flag is enabled and Knative is available", func(t *testing.T) {
 		enabled, err := shouldEnableOTLPReceiver(ctx, makeRunaiConfig(ptr.To(true)), makeReader(true))
-		Expect(err).ToNot(HaveOccurred())
-		Expect(enabled).To(BeTrue())
+		require.NoError(t, err)
+		assert.True(t, enabled)
 	})
 
-	It("returns false, nil when flag is enabled but Knative is unavailable", func() {
+	t.Run("returns false, nil when flag is enabled but Knative is unavailable", func(t *testing.T) {
 		enabled, err := shouldEnableOTLPReceiver(ctx, makeRunaiConfig(ptr.To(true)), makeReader(false))
-		Expect(err).ToNot(HaveOccurred())
-		Expect(enabled).To(BeFalse())
+		require.NoError(t, err)
+		assert.False(t, enabled)
 	})
 
-	It("returns false, nil when flag is disabled", func() {
+	t.Run("returns false, nil when flag is disabled", func(t *testing.T) {
 		enabled, err := shouldEnableOTLPReceiver(ctx, makeRunaiConfig(ptr.To(false)), makeReader(true))
-		Expect(err).ToNot(HaveOccurred())
-		Expect(enabled).To(BeFalse())
+		require.NoError(t, err)
+		assert.False(t, enabled)
 	})
 
-	It("returns an error when flag is enabled but the runai-public ConfigMap is missing", func() {
+	t.Run("returns an error when flag is enabled but the runai-public ConfigMap is missing", func(t *testing.T) {
 		emptyReader := fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
 		_, err := shouldEnableOTLPReceiver(ctx, makeRunaiConfig(ptr.To(true)), emptyReader)
-		Expect(err).To(HaveOccurred())
+		require.Error(t, err)
 	})
-})
+}
 
-var _ = Describe("getMonitoredNamespaces", func() {
+func TestGetMonitoredNamespaces(t *testing.T) {
 	var ctx = context.Background()
 
 	newConfig := func() *runv1.RunaiConfig {
@@ -757,17 +757,17 @@ var _ = Describe("getMonitoredNamespaces", func() {
 		return &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"runai/queue": name}}}
 	}
 
-	It("returns a sorted list without duplicates", func() {
+	t.Run("returns a sorted list without duplicates", func(t *testing.T) {
 		reader := fake.NewClientBuilder().
 			WithScheme(scheme_init.Scheme()).
 			WithObjects(projectNamespace("zeta"), projectNamespace("alpha"), projectNamespace("monitoring")).
 			Build()
 
 		namespaces, err := getMonitoredNamespaces(ctx, newConfig(), reader)
-		Expect(err).ToNot(HaveOccurred())
-		Expect(namespaces).To(Equal([]string{
+		require.NoError(t, err)
+		assert.Equal(t, []string{
 			"alpha", consts.DGXCSystemNamespace, consts.KubeSystemForRKEMonitoringNamespace,
 			consts.MonitoringNamespace, consts.OpenshiftMonitoringNamespace, "runai", "zeta",
-		}))
+		}, namespaces)
 	})
-})
+}

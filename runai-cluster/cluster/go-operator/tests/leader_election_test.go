@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
@@ -51,14 +51,12 @@ func startManager(t *testing.T, mgr manager.Manager, ctx context.Context) {
 }
 
 func TestLeaderElectionSingleLeaderAndFailover(t *testing.T) {
-	g := NewWithT(t)
-
 	// Set up envtest environment for this test
 	testEnv := &envtest.Environment{
 		CRDDirectoryPaths: []string{filepath.Join("..", "config", "crd", "bases")},
 	}
 	cfg, err := testEnv.Start()
-	g.Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 	defer func() { _ = testEnv.Stop() }()
 
 	// mgrA with election enabled
@@ -67,7 +65,7 @@ func TestLeaderElectionSingleLeaderAndFailover(t *testing.T) {
 		LeaderElection:   true,
 		LeaderElectionID: "runai-leader-election-test",
 	})
-	g.Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 
 	// mgrB with the same election ID
 	mgrB, err := ctrl.NewManager(cfg, ctrl.Options{
@@ -75,7 +73,7 @@ func TestLeaderElectionSingleLeaderAndFailover(t *testing.T) {
 		LeaderElection:   true,
 		LeaderElectionID: "runai-leader-election-test",
 	})
-	g.Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 
 	started := make(chan string, 2)
 	_ = mgrA.Add(leaderGateRunnable{elected: mgrA.Elected(), started: started, id: "A"})
@@ -124,21 +122,19 @@ func TestLeaderElectionSingleLeaderAndFailover(t *testing.T) {
 }
 
 func TestLeaderElectionDisabledStartsImmediately(t *testing.T) {
-	g := NewWithT(t)
-
 	// Set up envtest environment for this test
 	testEnv := &envtest.Environment{
 		CRDDirectoryPaths: []string{filepath.Join("..", "config", "crd", "bases")},
 	}
 	cfg, err := testEnv.Start()
-	g.Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 	defer func() { _ = testEnv.Stop() }()
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:         scheme_init.Scheme(),
 		LeaderElection: false,
 	})
-	g.Expect(err).NotTo(HaveOccurred())
+	require.NoError(t, err)
 
 	started := make(chan string, 1)
 	// Closed channel to simulate immediate election pass
