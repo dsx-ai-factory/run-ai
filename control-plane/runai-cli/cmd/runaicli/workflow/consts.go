@@ -43,3 +43,11 @@ runai workflow delete train-v1 -p my-project`
 	deleteSuccessMsg       = "Deleting workflow '%s'...\n"
 	failedToDeleteWorkflow = "Failed to delete workflow"
 )
+
+const (
+	cancelShortMsg = "Cancel a Run:ai workflow"
+	cancelExample  = `runai workflow cancel train-v1
+runai workflow cancel train-v1 -p my-project`
+	cancelSuccessMsg       = "Canceling workflow '%s'...\n"
+	failedToCancelWorkflow = "Failed to cancel workflow"
+)
