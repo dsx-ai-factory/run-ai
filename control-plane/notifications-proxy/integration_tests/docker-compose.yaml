@@ -31,11 +31,12 @@ services:
     build:
       context: ../
       dockerfile: Dockerfile
+      args:
+        BIN_DIR: bin/integration
     ports:
       - "8080:8080"
     environment:
       - SERVICE_NAME=notifications-proxy-service
-      - USE_MOCKS=true
       - NOTIFY_CONFIG_URL=http://notifications-service:8085
       - SERVICE_PORT=8080
       - PUBSUB_TYPE=redis

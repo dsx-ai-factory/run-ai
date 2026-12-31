@@ -12,6 +12,7 @@ RUN mkdir -p /temp/tmp && \
 FROM scratch
 
 ARG TARGETARCH
+ARG BIN_DIR=bin
 ENV TARGETARCH=$TARGETARCH
 
 # --- Identity & Permissions ---
@@ -26,7 +27,7 @@ COPY --from=base /etc/pki/ /etc/pki/
 COPY --from=base /temp /
 
 WORKDIR /
-COPY bin/notifications-proxy-$TARGETARCH /notifications-proxy
+COPY ${BIN_DIR}/notifications-proxy-$TARGETARCH /notifications-proxy
 COPY internal/database/migrations/up/* ./migrations/up/
 COPY internal/database/migrations/down/* ./migrations/down/
 COPY swagger/_build/* ./swagger/
