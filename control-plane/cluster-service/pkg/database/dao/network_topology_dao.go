@@ -245,6 +245,10 @@ func createClusterNetworkTopology(ctx context.Context, tx orm.DB, tenantId int32
 }
 
 func updateClusterNetworkTopology(ctx context.Context, tx orm.DB, tenantId int32, clusterUuid uuid.UUID, networkTopologyFields api.NetworkTopologySyncFields) *api.Error {
+	return updateNetworkTopologyGrove(ctx, tx, tenantId, clusterUuid, NetworkTopologiesClusterSource, networkTopologyFields)
+}
+
+func updateNetworkTopologyGrove(ctx context.Context, tx orm.DB, tenantId int32, clusterUuid uuid.UUID, source string, networkTopologyFields api.NetworkTopologySyncFields) *api.Error {
 	if networkTopologyFields.Name == "" {
 		return api.NewError(http.StatusBadRequest, "Network Topology Name is required", nil)
 	}
@@ -260,7 +264,7 @@ func updateClusterNetworkTopology(ctx context.Context, tx orm.DB, tenantId int32
 		Where("tenant_id = ?", tenantId).
 		Where("cluster_id = ?", clusterUuid.String()).
 		Where("name = ?", networkTopologyFields.Name).
-		Where("source = ?", NetworkTopologiesClusterSource).
+		Where("source = ?", source).
 		Where("deleted_at IS NULL").
 		Select("grove_name", "grove_domains", "grove_conditions").
 		Updates(&update)
@@ -276,9 +280,10 @@ func updateClusterNetworkTopology(ctx context.Context, tx orm.DB, tenantId int32
 	return nil
 }
 
-func setRunAiTopologiesPhaseToReady(ctx context.Context, tx orm.DB, tenantId int32, clusterUuid uuid.UUID, request api.NetworkTopologySyncRequest) *api.Error {
-	runAiNames := adapters.NewNetworkTopologiesSyncAdapter(request.NetworkTopologies).
-		BySources(NetworkTopologiesRunAiSource).ToNames()
+func syncRunAiTopologies(ctx context.Context, tx orm.DB, tenantId int32, clusterUuid uuid.UUID, request api.NetworkTopologySyncRequest) *api.Error {
+	runAiTopologies := adapters.NewNetworkTopologiesSyncAdapter(request.NetworkTopologies).
+		BySources(NetworkTopologiesRunAiSource)
+	runAiNames := runAiTopologies.ToNames()
 
 	if len(runAiNames) == 0 {
 		return nil
@@ -299,6 +304,15 @@ func setRunAiTopologiesPhaseToReady(ctx context.Context, tx orm.DB, tenantId int
 		return api.NewError(http.StatusInternalServerError, "Failed to update runAi topologies phase", err)
 	}
 
+	// Run:ai owns the levels. Grove reports the binding, including when it is removed.
+	for _, fields := range runAiTopologies.ToFields() {
+		if fields.Action == api.NETWORKTOPOLOGYSYNCACTION_DELETE {
+			continue
+		}
+		if apiErr := updateNetworkTopologyGrove(ctx, tx, tenantId, clusterUuid, NetworkTopologiesRunAiSource, fields); apiErr != nil {
+			return apiErr
+		}
+	}
 	return nil
 }
 
@@ -358,9 +372,8 @@ func fullSyncNetworkTopologies(ctx context.Context, tenantId int32, subjectId st
 		}
 	}
 
-	// Set cluster topologies phase to ready after successful sync
-	if err := setRunAiTopologiesPhaseToReady(ctx, tx, tenantId, clusterUuid, request); err != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to set Cluster Netowrk Topologies Phase to Ready in cluster <%s>, error: %v",
+	if err := syncRunAiTopologies(ctx, tx, tenantId, clusterUuid, request); err != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to sync Run:ai topologies in cluster <%s>, error: %v",
 			clusterUuid.String(), err)
 		tx.RollbackTo("sp")
 	} else {
@@ -426,9 +439,8 @@ func syncActionNetworkTopologies(ctx context.Context, tenantId int32, subjectId 
 		}
 	}
 
-	// Set cluster topologies phase to ready after successful sync
-	if apiErr := setRunAiTopologiesPhaseToReady(ctx, tx, tenantId, clusterUuid, request); apiErr != nil {
-		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to set cluster topologies phase to ready: %v", apiErr)
+	if apiErr := syncRunAiTopologies(ctx, tx, tenantId, clusterUuid, request); apiErr != nil {
+		logging.WithCtx(runaictx.LoggerHook(ctx)).Errorf("Failed to sync Run:ai topologies: %v", apiErr)
 		return apiErr
 	}
 
