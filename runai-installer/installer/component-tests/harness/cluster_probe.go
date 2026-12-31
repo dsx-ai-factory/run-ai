@@ -54,6 +54,12 @@ type FakeClusterProbe struct {
 	GatewayAPIErr    error
 	GatewayStatusErr error
 	Gateways         map[string]orchestrator2.GatewayStatus // key "namespace/name"
+
+	// GatewayWebSockets is the WebSocket policy status per Gateway ("namespace/name").
+	// A Gateway not listed is reported as ControllerSupported=false (no finding)
+	// unless AllowAll is set, so existing gateway tests are unaffected.
+	GatewayWebSockets   map[string]orchestrator2.GatewayWebSocketStatus
+	GatewayWebSocketErr error
 }
 
 func (f *FakeClusterProbe) ServerVersion(context.Context) (string, error) {
@@ -133,4 +139,12 @@ func (f *FakeClusterProbe) GatewayStatus(_ context.Context, namespace, name stri
 		return orchestrator2.GatewayStatus{Found: true, Accepted: true, Programmed: true}, nil
 	}
 	return f.Gateways[namespace+"/"+name], nil
+}
+
+func (f *FakeClusterProbe) GatewayWebSocketPolicy(_ context.Context, namespace, name string) (orchestrator2.GatewayWebSocketStatus, error) {
+	if f.GatewayWebSocketErr != nil {
+		return orchestrator2.GatewayWebSocketStatus{}, f.GatewayWebSocketErr
+	}
+
+	return f.GatewayWebSockets[namespace+"/"+name], nil
 }
