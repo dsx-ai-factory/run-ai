@@ -80,34 +80,6 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                 }
             });
 
-            test.afterAll('Clean up seeded upgrade resources', async () => {
-                if (!snapshot || process.env.KEEP_UPGRADE_RESOURCES === 'true') return;
-                const errors = await runCleanups([
-                    ...snapshot.projects.map(
-                        (project) => (): Promise<void> =>
-                            orgUnitUtils.cleanupSchedulingProject({
-                                kind: 'project',
-                                id: project.id,
-                                name: project.name,
-                                namespace: Utils.namespaceFromProjectName(project.name)
-                            })
-                    ),
-                    ...snapshot.departments.map(
-                        (department) => (): Promise<void> =>
-                            orgUnitUtils.cleanupSchedulingDepartment({
-                                kind: 'department',
-                                id: department.id,
-                                name: department.name
-                            })
-                    ),
-                    ...snapshot.pools.map(
-                        (pool) => (): Promise<void> =>
-                            nodePoolUtils.deleteNodePoolByIdWithWait(pool.id, pool.name)
-                    )
-                ]);
-                expect(errors, 'Post-upgrade resource cleanup failed').toEqual([]);
-            });
-
             function legacyPool(role: LegacyPoolRole): LegacyPoolSnapshot {
                 const pool = snapshot.pools.find((entry) => entry.role === role);
                 expect(pool, `Snapshot pool ${role}`).toBeDefined();
@@ -447,6 +419,40 @@ shouldRunTests(settings.isUpgradesTests)(() => {
                         await fixtures.cleanup();
                     }
                 });
+            });
+        });
+
+        test.describe(`Scheduling forms post-upgrade cleanup ${tags.runOn.postUpgrade} ${tags.teams.loong} ${tags.tool.ui} ${tags.resource.nodepools}`, () => {
+            test('Clean up seeded upgrade resources', async () => {
+                if (process.env.KEEP_UPGRADE_RESOURCES === 'true') return;
+                const snapshot = loadUpgradeSnapshot();
+                expect(snapshot.clusterId, 'Upgrade snapshot belongs to the connected cluster').toBe(
+                    flowRootState.cluster.uuid
+                );
+                const errors = await runCleanups([
+                    ...snapshot.projects.map(
+                        (project) => (): Promise<void> =>
+                            orgUnitUtils.cleanupSchedulingProject({
+                                kind: 'project',
+                                id: project.id,
+                                name: project.name,
+                                namespace: Utils.namespaceFromProjectName(project.name)
+                            })
+                    ),
+                    ...snapshot.departments.map(
+                        (department) => (): Promise<void> =>
+                            orgUnitUtils.cleanupSchedulingDepartment({
+                                kind: 'department',
+                                id: department.id,
+                                name: department.name
+                            })
+                    ),
+                    ...snapshot.pools.map(
+                        (pool) => (): Promise<void> =>
+                            nodePoolUtils.deleteNodePoolByIdWithWait(pool.id, pool.name)
+                    )
+                ]);
+                expect(errors, 'Post-upgrade resource cleanup failed').toEqual([]);
             });
         });
     });
