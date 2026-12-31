@@ -4,12 +4,12 @@
 -->
 
 <template>
-  <runai-expansion-item label="Department name & description" default-opened :section-invalid="sectionInvalid">
-    <template #subheader>
-      <span>
-        {{ departmentName || "&lt;Department name&gt;" }}
-      </span>
-    </template>
+  <runai-expansion-item
+    label="Department name & description"
+    default-opened
+    :section-invalid="sectionInvalid"
+    disable-closing
+  >
     <div class="row">
       <div class="col-7">
         <runai-tooltip-wrapper :display-tooltip="isInputDisabled" :tooltip-text="disabledTooltipText" follow-pointer>

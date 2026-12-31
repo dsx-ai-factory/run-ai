@@ -7,7 +7,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { usePermissionStore } from "@/stores/permissions.store";
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { Notify, QInput, QOptionGroup, Quasar } from "quasar";
+import { Notify, QInput, Quasar } from "quasar";
 import { RunaiToggle } from "@/components/common/runai-toggle/index";
 import { RunaiBaseDialog } from "@/components/common/runai-base-dialog/index";
 import Settings from "@/components/node-pools/node-pool-scheduling-settings/node-pool-scheduling-settings.vue";
@@ -221,21 +221,26 @@ describe("scheduling settings draft interactions", () => {
       wrapper.unmount();
     }
   });
-  it("changes custom weights through the local radio group and prevents readonly patches", async () => {
+  it("keeps weight help available when the radio buttons are read-only", async () => {
     const wrapper = mount(Settings, {
       props: { draft },
       global: { plugins: [Quasar] },
     });
-    const options = wrapper.findComponent(QOptionGroup);
-    expect(options.attributes("aria-label")).toBe("Weight within rank");
-    expect(options.props("modelValue")).toBe("automatic");
-    options.vm.$emit("update:model-value", "custom");
+    const options = wrapper.get('[role="radiogroup"][aria-label="Weight within rank"]');
+    const [automatic, custom] = options.findAll('[role="radio"]');
+    expect(automatic.attributes("aria-checked")).toBe("true");
+    await custom.trigger("click");
     expect(wrapper.emitted("patch")).toEqual([[{ automaticWeights: false }]]);
     await wrapper.setProps({ readonly: true });
-    expect(options.props("disable")).toBe(true);
-    const help = options.findAllComponents({ name: "runai-tooltip" });
-    expect(help.map((tooltip) => tooltip.props("interactive"))).toEqual([true, true]);
-    options.vm.$emit("update:model-value", "automatic");
+    expect(automatic.attributes("aria-disabled")).toBe("true");
+    expect(custom.attributes("aria-disabled")).toBe("true");
+    const help = options.findAll("button");
+    expect(help).toHaveLength(2);
+    for (const button of help) {
+      expect(button.element.closest('[aria-disabled="true"]')).toBeNull();
+      await button.trigger("click");
+    }
+    await custom.trigger("click");
     expect(wrapper.emitted("patch")).toHaveLength(1);
     wrapper.unmount();
   });

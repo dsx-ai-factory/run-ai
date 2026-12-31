@@ -108,7 +108,7 @@ export default defineComponent({
     display: none;
   }
   .runai-expansion-icon {
-    color: var(--icon-default, #707070);
+    --icon-default: #{$primary};
     .q-icon {
       font-size: var(--icon-size-default) !important;
     }

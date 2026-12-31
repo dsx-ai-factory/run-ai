@@ -437,6 +437,21 @@ describe("simulation capacity", () => {
     expect(wrapper.find(".max-allocation-marker").exists()).toBe(false);
   });
 
+  it.each([EOrgUnitSchedulingEntity.Department, EOrgUnitSchedulingEntity.Project])(
+    "restores the %s guaranteed quota bar when simulation is turned off",
+    async (entity) => {
+      wrapper = renderSimulation(16);
+      await wrapper.setProps({ entity, draft: { ...draft, mode: ESchedulingMode.Guaranteed }, ranks: ["MediumLow"] });
+      const toggle = wrapper.get('[role="switch"]');
+      const fill = () => wrapper.get<HTMLElement>(".guaranteed-allocation").element.style.width;
+      expect(fill()).toBe("18.75%");
+      await toggle.trigger("click");
+      expect(wrapper.find(".guaranteed-allocation").exists()).toBe(false);
+      await toggle.trigger("click");
+      expect(fill()).toBe("18.75%");
+    },
+  );
+
   it("shows a loading track until the selected mode has allocations", async () => {
     const result = {
       orgUnits: [
@@ -2111,7 +2126,7 @@ describe("projects of a department", () => {
     const over = mountProjects({ draft: guaranteed, capacity: 100, quotaCeiling: 4, aggregates: totals });
     const unlimited = mountProjects({ draft: guaranteed, capacity: 4, aggregates: totals });
 
-    expect(over.get(".quota-warning").text()).toContain("exceeds the department's quota by 2 GPUs");
+    expect(over.get(".quota-warning").text()).toContain("exceeds the department's total by 2 GPUs");
     expect(over.get(".quota-warning").text()).toContain("Projects may not receive");
     expect(unlimited.find(".quota-warning").exists()).toBe(false);
     over.unmount();

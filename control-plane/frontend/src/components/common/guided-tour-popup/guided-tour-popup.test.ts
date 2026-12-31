@@ -35,6 +35,17 @@ describe("guided tour popup", () => {
     wrapper.unmount();
   });
 
+  it("points at the overlapping part of a wide target when its center falls outside the popup", () => {
+    const wrapper = mountPopup();
+    const popup = document.createElement("div");
+
+    const arrow = wrapper.vm.placeArrow(popup, rect(550, 100, 450, 120), rect(0, 230, 1000, 300), "down");
+
+    expect(arrow).toBe("q-menu--arrow-down");
+    expect(popup.style.getPropertyValue("--guided-tour-arrow-offset")).toBe("225px");
+    wrapper.unmount();
+  });
+
   it("hides the arrow when the target is beyond the popup's span or offscreen", () => {
     const wrapper = mountPopup();
     const popup = document.createElement("div");

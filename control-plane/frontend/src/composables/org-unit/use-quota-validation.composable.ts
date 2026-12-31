@@ -184,7 +184,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
     if (isUnderAllocatedNonPreemptible.value) {
       // If the allocated value is 0 or less, don't suggest entering a specific number
       if (allocatedNonPreemptible.value > 0) {
-        return `The ${entityName}'s quota is less than the usage by non-preemptible workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
+        return `The ${entityName}'s quota is less than the usage by ${resourceName === "GPU" ? "non-preemptible" : "Non-preemptible"} workloads. To remain above the usage, enter a number above ${formatValueWithUnit(allocatedNonPreemptible.value, unit)}.`;
       }
       return `The ${entityName}'s quota is less than the usage by non-preemptible workloads.`;
     }
@@ -200,7 +200,7 @@ export function useQuotaValidation(options: UseQuotaValidationOptions) {
       // If the parent limit is 0 or less, don't suggest entering a specific number
       if (parentLimit.value !== null && parentLimit.value > 0) {
         if (entityType === EQuotaEntity.project) {
-          return `The project's quota exceeds the available department quota. To remain within the quota, enter a number up to ${formatValueWithUnit(parentLimit.value, unit)}.`;
+          return `The project's quota exceeds the ${resourceName === "GPU" ? "available department quota" : "department's quota"}. To remain within the quota, enter a number up to ${formatValueWithUnit(parentLimit.value, unit)}.`;
         } else {
           return `The department's quota exceeds the node pool's total. To remain within the limit, enter a number up to ${formatValueWithUnit(parentLimit.value, unit)}.`;
         }

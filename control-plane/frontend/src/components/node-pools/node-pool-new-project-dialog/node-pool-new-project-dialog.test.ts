@@ -78,16 +78,19 @@ const create = async () => {
   await flushPromises();
 };
 describe("new project creation", () => {
-  it("shows the current department path as a read-only scope", async () => {
+  it("shows the current department path in a disabled field", async () => {
     await render();
-    const scope = document.querySelector<HTMLInputElement>('input[aria-label="Scope"]');
-    expect(scope?.value).toBe("runai/Tokyo/research");
-    expect(scope?.readOnly).toBe(true);
+    const department = document.querySelector<HTMLInputElement>('input[aria-label="Department"]');
+    expect(department?.value).toBe("runai/Tokyo/research");
+    expect(department?.disabled).toBe(true);
+    expect(document.body.textContent).toContain(
+      "The project will be created under the following department and can use all of its node pools",
+    );
   });
 
   it("uses the known department name until the scope tree loads", async () => {
     await render({ departmentId: "not-in-tree", departmentName: "vision" });
-    expect(document.querySelector<HTMLInputElement>('input[aria-label="Scope"]')?.value).toBe("Tokyo/vision");
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Department"]')?.value).toBe("Tokyo/vision");
   });
 
   it("requires a name before checking uniqueness", async () => {

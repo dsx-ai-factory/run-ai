@@ -30,6 +30,7 @@ alwaysApply: true
 - Avoid modifying unrelated code
 - Avoid changing existing comments
 - Avoid cleanup unless specifically instructed
+- Check user-visible changes, including review suggestions, against Figma or an explicit [UX decision](../../CLAUDE.md#ux-changes)
 - Accomplish goals with minimum changes
 - Code change = potential for bugs and technical debt
 

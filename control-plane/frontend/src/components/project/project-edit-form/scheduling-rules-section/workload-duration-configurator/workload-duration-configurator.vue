@@ -23,8 +23,8 @@
         :reset-tooltip-text="getResetTooltipText(workload)"
         :aid="workloadDurationAid(workload)"
       >
-        <div class="row items-center q-pt-md">
-          <div class="col-4 q-mr-md">
+        <div class="row items-center q-pt-md b-gap-xl">
+          <div class="workload-type">
             <runai-select
               label="Workload type"
               @update:model-value="onWorkloadSelect(workload, $event, index)"
@@ -35,9 +35,10 @@
               :disable="!!workload.inheritedDuration || readOnly"
             />
           </div>
-          <div class="col">
+          <div class="col duration-fields">
             <runai-duration-input
               hide-seconds
+              highlight-negative-fields
               @update:model-value="updateDuration(workload, $event, index)"
               :model-value="getWorkloadDuration(workload)"
               :rules="[durationValidation, ($event) => inheritedDurationValidation($event, workload)]"
@@ -186,3 +187,13 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="scss">
+.duration-fields {
+  min-width: 120px;
+}
+
+.duration-fields :deep(.runai-duration-inputs) {
+  column-gap: var(--space-xl);
+}
+</style>

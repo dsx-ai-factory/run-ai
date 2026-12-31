@@ -8,6 +8,7 @@
     ref="formWrapperRef"
     :form-state="{}"
     :init-dirty="hasUnsavedEdits"
+    :scroll-to-error="currentStep?.name === EStepNames.SchedulingRules"
     full-width
     class="project-edit-form-v3"
     :class="{ 'project-edit-form-v3--compact': isCompactLayout }"

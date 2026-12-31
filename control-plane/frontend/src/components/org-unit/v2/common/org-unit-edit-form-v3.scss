@@ -13,19 +13,50 @@
   }
 }
 
-.runai-expansion-item.prevent-top-padding.q-expansion-item--popup:last-child {
+.runai-expansion-item.prevent-top-padding.q-expansion-item--popup:last-child,
+.scheduling-rules-step :deep(.runai-expansion-item.prevent-top-padding.q-expansion-item--popup),
+.access-rules-step :deep(.runai-expansion-item.prevent-top-padding.q-expansion-item--popup) {
   padding-bottom: 0;
+}
+
+.scheduling-rules-step :deep(.q-field--error) {
+  scroll-margin-top: $header-height;
+}
+
+.scheduling-rules-step :deep(.q-field:not(.q-field--float) .q-field__label),
+.access-rules-step :deep(.q-field:not(.q-field--float) .q-field__label) {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.scheduling-rules-step :deep(.btn-icon-sm),
+.access-rules-step :deep(.btn-icon-sm),
+.access-rules-step :deep(.form-footer-wrapper .q-btn) {
+  min-height: var(--button-size-default);
+  padding: 0 10px;
 }
 
 .node-pool-step {
   background: var(--bg-primary-default);
   box-shadow: var(--shadow-s);
 
-  :deep(.allocation-actions .q-btn),
-  :deep(.cpu-allocation-actions .q-btn) {
-    min-height: var(--button-size-default);
-    min-width: 55px;
-    padding: 0 10px;
+  :deep(.node-pools-priority-list-content),
+  :deep(.runai-expansion-item),
+  :deep(.q-expansion-item__container),
+  :deep(.q-expansion-item__content),
+  :deep(.runai-expansion-content),
+  :deep(.runai-expansion-body),
+  :deep(.cpu-allocation-step) {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+  }
+
+  :deep(.gpu-allocation-step),
+  :deep(.projects-step),
+  :deep(.department-section),
+  :deep(.cpu-allocation-content) {
+    flex-grow: 1;
   }
 
   :deep(.runai-expansion-item.q-expansion-item--popup) {
@@ -44,7 +75,22 @@
   }
 }
 
-:deep(.wizard-content-footer) .org-unit-form-footer {
+.node-pool-step :deep(.allocation-actions),
+.node-pool-step :deep(.cpu-allocation-actions),
+.scheduling-rules-step :deep(.scheduling-rules-actions) {
+  gap: var(--space-m);
+  height: 50px;
+  padding: 0 var(--space-m);
+  border-top: 1px solid var(--border-subtle);
+
+  .q-btn {
+    min-height: var(--button-size-default);
+    min-width: 55px;
+    padding: 0 10px;
+  }
+}
+
+:deep(.org-unit-form-footer) {
   padding-top: 30px;
 }
 
