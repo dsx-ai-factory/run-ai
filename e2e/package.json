@@ -58,7 +58,7 @@
         "crypto": "^1.0.1",
         "crypto-js": "^4.1.1",
         "dotenv": "^16.0.1",
-        "glob": "^15.0.3",
+        "glob": "^15.0.20",
         "http-status-codes": "^2.2.0",
         "js-yaml": "^4.3.3",
         "jwt-decode": "^3.1.2",
