@@ -33,7 +33,6 @@ MULTI_TENANCY_ENABLED: "true"
 HOST_HEADER: "FakeHostHeader"
 TENANT_DOMAIN_TEMPLATE: https://localhost.example.com
 TRACING_ENABLED: "false"
-USE_MOCKS: "true"
 ALLOW_HTTP_IDP_URLS: "true"
 
 CACHE_TYPE: redis
