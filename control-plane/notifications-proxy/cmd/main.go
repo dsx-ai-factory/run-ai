@@ -12,6 +12,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-proxy/internal/authorization"
 	"github.com/dsx-ai-factory/run-ai/control-plane/notifications-proxy/internal/events_listeners"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/cache/v2"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/config"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaipubsub"
 
@@ -23,7 +24,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/metrics"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/tracing"
-	"k8s.io/utils/env"
 
 	authorization_client "github.com/dsx-ai-factory/run-ai/control-plane/authorization/pkg/client"
 
@@ -60,7 +60,7 @@ func init() {
 
 	authorization_client.Init(nil)
 
-	if b, _ := env.GetBool("USE_MOCKS", false); b {
+	if config.Get[*proxy_config.ServiceConfig]().UseMocks {
 		logging.Infof("Using mock for authorization client")
 		authorization_client.SetMockAuthorizationClient(&authorization.AuthMock{})
 	}

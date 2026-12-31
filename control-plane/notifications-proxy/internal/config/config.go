@@ -27,8 +27,10 @@ type ServiceConfig struct {
 	NotifyConfigUrl     string `mapstructure:"notify_config_url"`
 	RunaiEnvDomain      string `mapstructure:"runai_env_domain" validate:"required"`
 	MultiTenancyEnabled *bool  `mapstructure:"multi_tenancy_enabled"`
+	UseMocks            bool   `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (c *ServiceConfig) SetDefaults() {
 	c.NotifyConfigUrl = "http://runai-backend-notifications-service:8080"
+	c.UseMocks = false
 }

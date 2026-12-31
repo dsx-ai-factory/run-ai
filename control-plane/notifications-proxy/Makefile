@@ -76,7 +76,11 @@ build-notifications-service-bin: git-config-command
 
 INTEG_TESTS_PACKAGE=./integration_tests/tests/
 
-build-integration-tests: build-notifications-service-bin build-integration-tests-generic
+build-go-integration:
+	${MAKE} build-go BUILD_FLAGS=use_mocks:true BUILD_DIR=bin/integration
+.PHONY: build-go-integration
+
+build-integration-tests: build-notifications-service-bin build-go-integration build-integration-tests-generic
 	docker image rm integration_tests-notifications-proxy --force
 	docker image rm integration_tests-notification-proxy-integration-test --force
 	docker compose -f $(DOCKER_COMPOSE_FILE) build

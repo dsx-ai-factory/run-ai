@@ -177,7 +177,6 @@ docker-compose stack and the service's config defaults.
 | `NOTIFY_CONFIG_URL` | Upstream `notifications-service` config endpoint | `http://runai-backend-notifications-service:8080` |
 | `SLACK_BASE_URL` | Slack API base URL (mockable in tests) | `https://slack.com` |
 | `SECRETS_MOUNT_PATH` | Directory of mounted secret files | `/etc/secrets` |
-| `USE_MOCKS` | Use the mock authorization client (tests only) | `false` |
 | `DB_HOST` | PostgreSQL host | — |
 | `DB_PORT` | PostgreSQL port | `5432` |
 | `DB_NAME` | PostgreSQL database name | — |
