@@ -73,7 +73,8 @@ func listPoliciesForTest(router chi.Router, tenantId int32, url string) api.Poli
 }
 
 type SupportedPolicyForTest interface {
-	api.WorkspacePolicyV2 | api.TrainingPolicyV2 | api.DistributedPolicyV2 | api.InferencePolicyV2 | api.DistributedInferencePolicyV2 | api.FallbackPolicy | api.NimServicePolicy
+	api.WorkspacePolicyV2 | api.TrainingPolicyV2 | api.DistributedPolicyV2 | api.InferencePolicyV2 | api.DistributedInferencePolicyV2 | api.FallbackPolicy | api.NimServicePolicy |
+		map[string]interface{}
 }
 
 func getPolicyForTest[T SupportedPolicyForTest](router chi.Router, tenantId int32, url string) T {
@@ -114,16 +115,6 @@ func getInferencePolicyForTest(router chi.Router, tenantId int32, url string) ap
 
 func getFallbackPolicyForTest(router chi.Router, tenantId int32, url string) api.FallbackPolicy {
 	return getPolicyForTest[api.FallbackPolicy](router, tenantId, url)
-}
-
-func expectingNotToFindPolicy(router chi.Router, tenantId int32, url string) {
-	requestGet, err := http.NewRequest("GET", url, nil)
-	Expect(err).To(BeNil())
-	requestGet.Header = *headerForAdmin(tenantId)
-
-	responseGet := httptest.NewRecorder()
-	router.ServeHTTP(responseGet, requestGet.WithContext(tenantContextForTest(tenantId)))
-	Expect(responseGet.Code).To(Equal(http.StatusNotFound))
 }
 
 func deletePolicyForTest(router chi.Router, tenantId int32, url string) {

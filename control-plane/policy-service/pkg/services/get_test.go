@@ -182,17 +182,52 @@ var _ = Describe("GetTest", func() {
 	})
 
 	Context("noCreationMode", func() {
-		It("should return true only if tenant created policy", func() {
+		expectTenantWithoutPolicies := func(tenantId int32) {
+			count, err := dao.CountGivenPoliciesOfTenant(tenantContextForTest(tenantId))
+			Expect(err).To(BeNil())
+			Expect(count).To(BeZero())
+		}
+
+		DescribeTable("tenant without policies gets the same effective policy, without creating policies",
+			func(url string, getParams string) {
+				withoutCreation := getPolicyForTest[map[string]interface{}](router, 1, fmt.Sprintf("%s?%s&noCreationMode=true", url, getParams))
+				Expect(withoutCreation["meta"]).To(HaveKeyWithValue("id", uuid.Nil.String()))
+				Expect(withoutCreation["effective"]).NotTo(BeEmpty())
+				expectTenantWithoutPolicies(1)
+
+				withCreation := getPolicyForTest[map[string]interface{}](router, 1, fmt.Sprintf("%s?%s", url, getParams))
+				Expect(withoutCreation["effective"]).To(Equal(withCreation["effective"]))
+			},
+			Entry("workspace of project", urlPolicyWorkspace, "scope=project&projectId=1111"),
+			Entry("workspace of department", urlPolicyWorkspace, "scope=department&departmentId=111"),
+			Entry("workspace of tenant", urlPolicyWorkspace, "scope=tenant"),
+			Entry("training", urlPolicyTraining, "scope=project&projectId=1111"),
+			Entry("distributed", urlPolicyDistributed, "scope=project&projectId=1111"),
+			Entry("inference", urlPolicyInference, "scope=project&projectId=1111"),
+			Entry("distributed inference", urlPolicyDistributedInference, "scope=project&projectId=1111"),
+			Entry("nim service", urlPolicyNimService, "scope=project&projectId=1111"),
+			Entry("fallback", urlPolicyFallback, "scope=project&projectId=1111"),
+		)
+
+		It("tenant without policies gets the system policy", func() {
+			workspacePolicy := getWorkspacePolicyForTest(router, 1, fmt.Sprintf("%s?scope=project&projectId=1111&noCreationMode=true", urlPolicyWorkspace))
+
+			Expect(workspacePolicy.Meta.Name).To(Equal("empty-policy-project-1111"))
+			Expect(*workspacePolicy.Policy).To(Equal(api.WorkspacePolicyDefaultsAndRulesV2{}))
+			expectedSystemPolicy := &api.WorkspacePolicyDefaultsAndRulesV2{}
+			dao.InjectSystemPolicyForTesting(expectedSystemPolicy)
+			testutils.Expect(*workspacePolicy.Effective).ToEqual(expectedSystemPolicy)
+			Expect(workspacePolicy.EffectiveUpdatedAt).To(BeTemporally("==", dao.SystemPolicyRecord().Policy.UpdatedAt))
+		})
+
+		It("tenant with policies gets its stored policy", func() {
 			urlPolicy := fmt.Sprintf("%s?scope=project&projectId=1111", urlPolicyWorkspace)
-			noCreateStr := "&noCreationMode=true"
 
-			expectingNotToFindPolicy(router, 1, urlPolicy+noCreateStr)
+			// get without noCreationMode creates the policies of the tenant
+			createdPolicy := getWorkspacePolicyForTest(router, 1, urlPolicy)
 
-			// we want to make sure that the first get did not create any policy
-			expectingNotToFindPolicy(router, 1, urlPolicy+noCreateStr)
-
-			// get without noCreationMode will create the policy
-			getWorkspacePolicyForTest(router, 1, urlPolicy)
+			storedPolicy := getWorkspacePolicyForTest(router, 1, urlPolicy+"&noCreationMode=true")
+			Expect(storedPolicy.Meta.Id).To(Equal(createdPolicy.Meta.Id))
 		})
 	})
 

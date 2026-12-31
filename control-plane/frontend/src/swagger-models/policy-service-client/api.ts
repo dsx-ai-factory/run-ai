@@ -21703,7 +21703,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -21764,7 +21764,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -21865,7 +21865,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -22007,7 +22007,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -22144,7 +22144,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -22205,7 +22205,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -22304,7 +22304,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -22365,7 +22365,7 @@ export const PolicyApiAxiosParamCreator = function (configuration?: Configuratio
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23468,7 +23468,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23483,7 +23483,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23509,7 +23509,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23547,7 +23547,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23584,7 +23584,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23599,7 +23599,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23625,7 +23625,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -23640,7 +23640,7 @@ export const PolicyApiFp = function(configuration?: Configuration) {
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24050,7 +24050,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24064,7 +24064,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24088,7 +24088,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24123,7 +24123,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24157,7 +24157,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24171,7 +24171,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24195,7 +24195,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24209,7 +24209,7 @@ export const PolicyApiFactory = function (configuration?: Configuration, basePat
          * @param {string} [departmentId] Filter using the department id.
          * @param {string} [projectId] project id to filter by
          * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-         * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+         * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -24624,7 +24624,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24640,7 +24640,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24668,7 +24668,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24709,7 +24709,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24749,7 +24749,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24765,7 +24765,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24793,7 +24793,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi
@@ -24809,7 +24809,7 @@ export class PolicyApi extends BaseAPI {
      * @param {string} [departmentId] Filter using the department id.
      * @param {string} [projectId] project id to filter by
      * @param {string} [clusterId] Filter using the Universally Unique Identifier (UUID) of the cluster.
-     * @param {boolean} [noCreationMode] Indicates that the policy should be returned only if the tenant has at least one given policy, otherwise it should not be created and instead return error 404. This is done for the frontend which needs the policy info also for tenants that are not using policy
+     * @param {boolean} [noCreationMode] Indicates that no policy should be created for a tenant that does not have any given policy. For such a tenant, the returned policy is derived from the system policy alone without being stored, and its id is the nil UUID. This is done for the internal services which need the policy info also for tenants that are not using policy
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof PolicyApi

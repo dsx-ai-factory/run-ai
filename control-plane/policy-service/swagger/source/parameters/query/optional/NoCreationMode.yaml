@@ -2,8 +2,9 @@ name: noCreationMode
 in: query
 required: false
 x-internal: true
-description: Indicates that the policy should be returned only if the tenant has at least one
-  given policy, otherwise it should not be created and instead return error 404. This is done
-  for the frontend which needs the policy info also for tenants that are not using policy
+description: Indicates that no policy should be created for a tenant that does not have any
+  given policy. For such a tenant, the returned policy is derived from the system policy alone
+  without being stored, and its id is the nil UUID. This is done for the internal services
+  which need the policy info also for tenants that are not using policy
 schema:
   type: boolean

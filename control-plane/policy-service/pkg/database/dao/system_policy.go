@@ -17,6 +17,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/jsonutils/gojsonq"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb"
+	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaidb/orm"
 	. "github.com/onsi/gomega" //nolint:staticcheck // dot-import is the idiomatic gomega usage in test helpers
 )
 
@@ -73,9 +74,20 @@ type effectiveTypes interface {
 
 var systemPolicyDB dbmodel.PolicyWithOptionalEffective
 
+// SystemPolicyRecord returns a copy of the system policy record, which the caller may modify.
+func SystemPolicyRecord() *dbmodel.PolicyWithOptionalEffective {
+	record := systemPolicyDB
+	record.Policy.DefaultsV2 = systemPolicyDB.Policy.DefaultsV2.Clone()
+	record.Policy.RulesV2 = systemPolicyDB.Policy.RulesV2.Clone()
+	record.EffectivePolicy.DefaultsV2 = systemPolicyDB.EffectivePolicy.DefaultsV2.Clone()
+	record.EffectivePolicy.RulesV2 = systemPolicyDB.EffectivePolicy.RulesV2.Clone()
+	return &record
+}
+
 func HandleSystemPolicy() {
 	logging.Infof("handle system policy")
 
+	ctx := context.Background()
 	db := runaidb.DB()
 
 	systemPolicyDB = dbmodel.PolicyWithOptionalEffective{
@@ -100,37 +112,26 @@ func HandleSystemPolicy() {
 	systemPolicyDB.EffectivePolicy.DefaultsV2 = defaults
 	systemPolicyDB.EffectivePolicy.RulesV2 = rules
 
-	newVersion := false
-
 	//
 	//   get the system policy from the table in order to check if there is a new version of it
 	//
-	storedSystemPolicy, err := FindGivenPolicyOfOrgUnit(context.Background(), db, api.SCOPETYPE_SYSTEM, nil, nil, nil,
+	storedSystemPolicy, err := FindGivenPolicyOfOrgUnit(ctx, db, api.SCOPETYPE_SYSTEM, nil, nil, nil,
 		FallbackPolicyAsType, false)
 	if err != nil {
 		logging.Errorf("failed to load system policy from DB: %s: %v", err.Message, err.Details)
 		return
-	} else if storedSystemPolicy == nil {
-		newVersion = true
-		logging.Infof("new system policy %s, remove all effective policies from DB", SystemPolicy.Meta.Name)
-	} else {
-		newVersion = storedSystemPolicy.Name != SystemPolicy.Meta.Name
-
-		systemPolicyDB.ID = storedSystemPolicy.ID
-		systemPolicyDB.PolicyId = storedSystemPolicy.ID
-
-		if newVersion {
-			logging.Infof("new system policy: %s (was: %s), remove all effective policies from DB", SystemPolicy.Meta.Name, storedSystemPolicy.Name)
-		}
 	}
 
-	//
-	//   if there is a new version, update it and also remove all the effective policies, because they will have
-	//   to be re-calculated
-	//
-	if !newVersion {
-		logging.Infof("effective policies are uptodate with the sdystem policies")
+	if storedSystemPolicy != nil && storedSystemPolicy.Name == SystemPolicy.Meta.Name {
+		logging.Infof("effective policies are up to date with the system policy %s", SystemPolicy.Meta.Name)
+		useStoredSystemPolicy(storedSystemPolicy)
 		return
+	}
+
+	if storedSystemPolicy == nil {
+		logging.Infof("new system policy %s, remove all effective policies from DB", SystemPolicy.Meta.Name)
+	} else {
+		logging.Infof("new system policy: %s (was: %s), remove all effective policies from DB", SystemPolicy.Meta.Name, storedSystemPolicy.Name)
 	}
 
 	//
@@ -138,24 +139,57 @@ func HandleSystemPolicy() {
 	//   legacy non-GVK path, so we discard the returned descendant ids —
 	//   only the GVK flows feed them into the breakdown-cache cleanup.
 	//
-	_, err = SoftDeleteEffectivePoliciesOfSubtree(context.Background(), db, systemScope, scopes.FallbackPolicyAsType)
+	_, err = SoftDeleteEffectivePoliciesOfSubtree(ctx, db, systemScope, scopes.FallbackPolicyAsType)
 	if err != nil {
 		logging.Errorf("failed to delete all effective policies: %s: %v", err.Message, err.Details)
 	} else {
 		logging.Infof("deleted all effective policies")
 	}
 
-	//
-	//   update the system policy in policy table. we do not use the policy itself from
-	//   the DB, we mainly need to keep the name in order to identify a new revision of
-	//   the system policy
-	//
-	err = AddPolicy(context.Background(), db, &systemPolicyDB.Policy)
+	err = saveSystemPolicy(ctx, db, storedSystemPolicy)
 	if err != nil {
 		logging.Errorf("failed to save system policy: %s: %v", err.Message, err.Details)
 	}
 
-	systemPolicyDB.PolicyId = systemPolicyDB.ID
+	// another replica may have stored the same version first, so load the stored record either way
+	storedSystemPolicy, err = FindGivenPolicyOfOrgUnit(ctx, db, api.SCOPETYPE_SYSTEM, nil, nil, nil,
+		FallbackPolicyAsType, false)
+	if err != nil {
+		logging.Errorf("failed to load system policy from DB: %s: %v", err.Message, err.Details)
+		return
+	}
+	if storedSystemPolicy == nil || storedSystemPolicy.Name != SystemPolicy.Meta.Name {
+		logging.Errorf("system policy %s is not stored in DB", SystemPolicy.Meta.Name)
+		return
+	}
+
+	useStoredSystemPolicy(storedSystemPolicy)
+}
+
+// saveSystemPolicy stores the current version of the system policy, replacing the stored version if there is one.
+// we do not use the policy itself from the DB, we mainly need to keep the name in order to identify a new revision of
+// the system policy.
+func saveSystemPolicy(ctx context.Context, db orm.DB, storedSystemPolicy *dbmodel.Policy) *api.Error {
+	// only the stored record has the fallback type. the effective calculation must keep treating the in-memory
+	// system policy as a regular policy and not as a fallback policy.
+	record := systemPolicyDB.Policy
+	record.WorkloadType = FallbackPolicyAsType
+
+	if storedSystemPolicy == nil {
+		return AddPolicy(ctx, db, &record)
+	}
+
+	record.ID = storedSystemPolicy.ID
+	record.CreatedAt = storedSystemPolicy.CreatedAt
+	record.CreatedBy = storedSystemPolicy.CreatedBy
+	return UpdatePolicySpec(ctx, db, &record)
+}
+
+func useStoredSystemPolicy(storedSystemPolicy *dbmodel.Policy) {
+	systemPolicyDB.ID = storedSystemPolicy.ID
+	systemPolicyDB.PolicyId = storedSystemPolicy.ID
+	systemPolicyDB.CreatedAt = storedSystemPolicy.CreatedAt
+	systemPolicyDB.Policy.UpdatedAt = storedSystemPolicy.UpdatedAt
 }
 
 func InjectSystemPolicyForTesting[T effectiveTypes](effectivePolicy *T) {

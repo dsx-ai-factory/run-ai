@@ -17,7 +17,6 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
-	"net/http"
 	"strconv"
 )
 
@@ -56,8 +55,9 @@ func getPolicy(ctx context.Context, request *tree.GenericPolicyRequest, options 
 	}
 
 	//  in no creation mode we first look on the db and if there is no given policy for this tenant
-	//  we return not found error. this is done because frontend sends a lot of get policy requests
-	//  for tenant that do not have any policy and we do not want to create trees for those tenant
+	//  we calculate the effective policy in memory, from the system policy alone. this is done because
+	//  the workloads and assets services get the policy for every submission and listing, also for
+	//  tenants that do not have any policy, and we do not want to create trees for those tenants
 	//  until they create their first policy.
 	if request.NoCreationMode {
 		count, err := dao.CountGivenPoliciesOfTenant(ctx)
@@ -66,7 +66,7 @@ func getPolicy(ctx context.Context, request *tree.GenericPolicyRequest, options 
 		}
 
 		if count == 0 {
-			return nil, api.NewError(http.StatusNotFound, "the tenant does not have any policies yet", nil)
+			return tree.HandleGetRequestOfTenantWithoutPolicies(ctx, request)
 		}
 	}
 
