@@ -59,6 +59,13 @@ func (bsc *BackendWorkloadServiceClient) DeleteWorkflow(ctx context.Context, wor
 	return err
 }
 
+func (bsc *BackendWorkloadServiceClient) CancelWorkflow(ctx context.Context, workloadID string) error {
+	runState := openapi.NewWorkflowRunStateRequest(openapi.WORKFLOWRUNSTATE_CANCEL)
+	request := bsc.apiClient.WorkflowsAPI.SetWorkflowRunState(ctx, workloadID).WorkflowRunStateRequest(*runState)
+	_, err := httputils.HandleResponse(request.Execute())
+	return err
+}
+
 func (bsc *BackendWorkloadServiceClient) GetWorkflowProgress(ctx context.Context, workloadID string) ([]openapi.WorkflowProgressEntry, error) {
 	var entries []openapi.WorkflowProgressEntry
 	var offset int32
