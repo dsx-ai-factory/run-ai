@@ -18,6 +18,7 @@ import {
     workflowUtils,
     workloadsUtilsV2
 } from '../../../../../../modules/helpers';
+import { isArgoWorkflowsInstalled } from '../../../../../../modules/helpers/utils/IsInstalledUtils';
 import {
     supportedFrom,
     SupportedVersions
@@ -29,6 +30,7 @@ import { PhaseReason } from '../../../../../../modules/api/apis/workloadsApi/gen
 import {
     ImagePullPolicy,
     Workflow,
+    WorkflowProgressEntryStatus,
     WorkflowProgressEntryType,
     WorkflowSpecSpec
 } from '../../../../../../modules/api/apis/workloadsApi/generated/api';
@@ -36,11 +38,6 @@ import { kubeCli } from '../../../../../../modules/cli';
 
 supportedFrom(SupportedVersions.V3_1)(function () {
     test.describe(`Native Workflow Governance, Options & Security API Tests, tags: ${tags.tool.api} ${tags.resource.workloads} ${tags.teams.loong}`, function () {
-        test.skip(
-            true,
-            'Blocked by https://github.com/run-ai/devops-tracker/issues/143: CI cluster lacks Argo Workflow CRD at v1alpha1'
-        );
-
         const PHASE_TIMEOUT_SEC = 120;
         let defaultNodePoolId: string;
         let defaultNodePoolName: string;
@@ -75,6 +72,8 @@ supportedFrom(SupportedVersions.V3_1)(function () {
         };
 
         test.beforeAll(async () => {
+            test.skip(!(await isArgoWorkflowsInstalled()), 'Requires the Argo Workflow CRD serving v1alpha1');
+
             const defaultNp = await nodePoolUtils.getDefaultNodePoolFromBackend();
             defaultNodePoolId = String(defaultNp.id);
             defaultNodePoolName = defaultNp.name;
@@ -171,10 +170,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         ]
                     })
                 ]);
+
                 const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
                 if (rejected) {
                     throw rejected.reason;
                 }
+
                 [wfOk, wfFail, wfRetry] = settled.map((r) => (r as PromiseFulfilledResult<Workflow>).value);
             });
 
@@ -202,6 +204,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     'Wait for all 3 retry attempts of task t1 to appear in /progress',
                     60
                 );
+
                 const attempts = entries.filter(
                     (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't1'
                 );
@@ -227,6 +230,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     token: Buffer.from('super-secret-val').toString('base64')
                 });
                 createdSecrets.push(secretName);
+
                 const regAsset = await credentialUtils.createDockerRegistryAsset({
                     meta: { name: pullSecretAssetName, scope: Scope.Project, projectId: Number(project.id) },
                     spec: {
@@ -236,8 +240,10 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     }
                 });
                 createdRegistryAssetIds.push(regAsset.meta.id);
+
                 pullSecretName = regAsset.clusterInfo?.resources?.[0]?.name as string;
                 expect(pullSecretName).toBeTruthy();
+
                 await waitUtils.waitForSecret(pullSecretName, projectNs);
             });
 
@@ -265,6 +271,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         }
                     ]
                 });
+
                 await workloadsUtilsV2.waitForWorkloadsPhase(
                     [wf.workloadId],
                     Phase.Completed,
@@ -275,6 +282,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
             await test.step('Verify Secret references exist on Pod and plaintext is not exposed', async () => {
                 const { body: fetched } = await workflowUtils.getWorkflow(wf.workloadId);
                 expect(JSON.stringify(fetched)).not.toContain('super-secret-val');
+
                 const pods = await workflowUtils.listWorkflowPods(projectNs, wf.name);
                 expect(pods.length).toBeGreaterThan(0);
                 expect(JSON.stringify(pods)).not.toContain('super-secret-val');
@@ -292,9 +300,11 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 const cmMeta = await dataSourcesUtils.createConfigMapResource('wf-cm', projectNs);
                 cmName = cmMeta.name as string;
                 createdConfigMaps.push(cmName);
+
                 await kubeCli.createSecret(secretName, projectNs, {
                     token: Buffer.from('super-secret-val').toString('base64')
                 });
+
                 createdSecrets.push(secretName);
             });
 
@@ -335,6 +345,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
 
             await test.step('Verify completion, pod metadata isolation, and Secret non-exposure', async () => {
                 await workloadsUtilsV2.waitForWorkloadsPhase([wfId], Phase.Completed, PHASE_TIMEOUT_SEC);
+
                 const { body: fetched } = await workflowUtils.getWorkflow(wfId);
                 expect(JSON.stringify(fetched)).not.toContain('super-secret-val');
 
@@ -343,6 +354,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                     (p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'configured'
                 );
                 const sibPod = pods.find((p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'sibling');
+
                 expect(cfgPod).toBeDefined();
                 expect(sibPod).toBeDefined();
                 expect(cfgPod?.metadata?.labels?.['qa-task']).toBe('configured');
@@ -368,6 +380,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         }
                     ]
                 });
+
                 createdProjectIds.push(quotaProject.id);
             });
 
@@ -382,6 +395,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         true
                     )
                 );
+
                 wf1Id = track(wf1.workloadId);
                 await workloadsUtilsV2.waitForWorkloadsPhase([wf1Id], Phase.Running, PHASE_TIMEOUT_SEC);
             });
@@ -397,12 +411,14 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         true
                     )
                 );
+
                 wf2Id = track(wf2.workloadId);
                 const pendingWf = await workloadsUtilsV2.waitForWorkloadPendingReason(
                     wf2Id,
                     [PhaseReason.OverLimit, PhaseReason.NonPreemptibleOverQuota],
                     60
                 );
+
                 expect(pendingWf.phaseReason).toBe(PhaseReason.OverLimit);
             });
 
@@ -428,6 +444,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 expect((await workflowUtils.getWorkflow(wfId, viewerToken)).response.statusCode).toBe(
                     StatusCodes.OK
                 );
+
                 expect(
                     (await workflowUtils.getWorkflowProgress(wfId, undefined, undefined, viewerToken))
                         .response.statusCode
@@ -448,11 +465,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         viewerToken
                     )
                 );
+
                 expect([StatusCodes.FORBIDDEN, StatusCodes.NOT_FOUND]).toContain(createErr.statusCode);
 
                 const deleteErr = await workflowUtils.extractHttpError(() =>
                     workflowUtils.deleteWorkflow(wfId, viewerToken)
                 );
+
                 expect([StatusCodes.FORBIDDEN, StatusCodes.NOT_FOUND]).toContain(deleteErr.statusCode);
             });
         });
@@ -474,6 +493,7 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                         }
                     ]
                 });
+
                 await workloadsUtilsV2.waitForWorkloadsPhase(
                     [wf.workloadId],
                     Phase.Completed,
@@ -487,11 +507,13 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 const normalPod = pods.find(
                     (p) => p.metadata?.labels?.['run.ai/workflow-task'] === 'normal-task'
                 );
+
                 expect(netPod).toBeDefined();
                 expect(normalPod).toBeDefined();
 
                 const netMain = netPod?.spec?.containers?.find((c) => c.name === 'main');
                 const normalMain = normalPod?.spec?.containers?.find((c) => c.name === 'main');
+
                 expect(netMain).toBeDefined();
                 expect(normalMain).toBeDefined();
                 expect(netMain?.securityContext?.privileged).toBe(true);
@@ -499,6 +521,239 @@ supportedFrom(SupportedVersions.V3_1)(function () {
                 expect(netPod?.spec?.dnsPolicy).toBe('ClusterFirstWithHostNet');
                 expect(normalMain?.securityContext?.privileged).toBeFalsy();
                 expect(normalPod?.spec?.hostNetwork).toBeFalsy();
+            });
+        });
+
+        test('Restart the group when its deciding task retries (T6740997)', async () => {
+            let wf: Workflow;
+
+            await test.step('Submit leader group with synchronizedStart and retry on exit code 6', async () => {
+                wf = await submitCpuAndTrack('wf-lead-restart', {
+                    groups: [
+                        {
+                            name: 'g1',
+                            leader: 'lead',
+                            synchronizedStart: { enabled: true },
+                            tasks: [
+                                workflowUtils.buildShellTask('lead', 'sleep 3; exit 6', {
+                                    retry: { limit: 1, onExitCodes: [{ from: 6, to: 6 }] }
+                                }),
+                                workflowUtils.buildShellTask('worker', 'sleep 60')
+                            ]
+                        }
+                    ]
+                });
+            });
+
+            await test.step('Verify both lead and worker get new Pod UIDs on attempt 2 and old pods terminate', async () => {
+                await workloadsUtilsV2.waitForWorkloadsPhase(
+                    [wf.workloadId],
+                    Phase.Failed,
+                    PHASE_TIMEOUT_SEC
+                );
+
+                const entries = await workflowUtils.waitForWorkflowProgress(
+                    wf.workloadId,
+                    (list) =>
+                        list.filter((e) => e.type === WorkflowProgressEntryType.Task && e.name === 'lead')
+                            .length === 2 &&
+                        list.filter((e) => e.type === WorkflowProgressEntryType.Task && e.name === 'worker')
+                            .length === 2,
+                    'Wait for 2 attempts of both lead and worker in /progress',
+                    60
+                );
+
+                for (const taskName of ['lead', 'worker']) {
+                    const attempts = entries.filter(
+                        (e) => e.type === WorkflowProgressEntryType.Task && e.name === taskName
+                    );
+
+                    expect(attempts[0].podId).toBeTruthy();
+                    expect(attempts[1].podId).toBeTruthy();
+                    expect(attempts[0].podId).not.toBe(attempts[1].podId);
+                }
+            });
+        });
+
+        test('Restart a no-lead group when a task reschedules or its pod is deleted (T6741023)', async () => {
+            await test.step('Verify reschedule on one task stops sibling and restarts whole no-lead group', async () => {
+                const wfResched = await submitCpuAndTrack('wf-nolead-resched', {
+                    groups: [
+                        {
+                            name: 'g1',
+                            tasks: [
+                                workflowUtils.buildShellTask('t1', 'sleep 3; exit 7', {
+                                    retry: { limit: 1, onExitCodes: [{ from: 7, to: 7 }] }
+                                }),
+                                workflowUtils.buildShellTask('t2', 'sleep 60')
+                            ]
+                        }
+                    ]
+                });
+
+                await workloadsUtilsV2.waitForWorkloadsPhase(
+                    [wfResched.workloadId],
+                    Phase.Failed,
+                    PHASE_TIMEOUT_SEC
+                );
+
+                const entries = await workflowUtils.waitForWorkflowProgress(
+                    wfResched.workloadId,
+                    (list) =>
+                        list.filter((e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2')
+                            .length === 2,
+                    'Wait for t2 to be restarted with 2 attempts in /progress',
+                    60
+                );
+
+                const t2Attempts = entries.filter(
+                    (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2'
+                );
+
+                expect(t2Attempts[0].podId).toBeTruthy();
+                expect(t2Attempts[1].podId).toBeTruthy();
+                expect(t2Attempts[0].podId).not.toBe(t2Attempts[1].podId);
+            });
+
+            await test.step('Verify deleting one task pod stops sibling and restarts whole no-lead group', async () => {
+                const wfPodDel = await submitCpuAndTrack('wf-nolead-poddel', {
+                    groups: [
+                        {
+                            name: 'g1',
+                            tasks: [
+                                workflowUtils.buildShellTask('t1', 'sleep 120', { retry: { limit: 1 } }),
+                                workflowUtils.buildShellTask('t2', 'sleep 120')
+                            ]
+                        }
+                    ]
+                });
+
+                const runningEntries = await workflowUtils.waitForWorkflowProgress(
+                    wfPodDel.workloadId,
+                    (list) => {
+                        const t1 = list.find((e) => e.path === 'g1(1).t1');
+                        const t2 = list.find((e) => e.path === 'g1(1).t2');
+
+                        return (
+                            t1?.status === WorkflowProgressEntryStatus.Running &&
+                            Boolean(t1?.podId) &&
+                            t2?.status === WorkflowProgressEntryStatus.Running &&
+                            Boolean(t2?.podId)
+                        );
+                    },
+                    'Wait for g1(1).t1 and g1(1).t2 to reach Running with podId in /progress',
+                    90
+                );
+
+                const t1PodUid = runningEntries.find((e) => e.path === 'g1(1).t1')?.podId;
+                const pods = await workflowUtils.listWorkflowPods(projectNs, wfPodDel.name);
+                const t1Pod = pods.find((p) => p.metadata?.uid === t1PodUid);
+                expect(t1Pod?.metadata?.name).toBeDefined();
+
+                await kubeCli.deletePod(t1Pod?.metadata?.name as string, projectNs);
+
+                const entries = await workflowUtils.waitForWorkflowProgress(
+                    wfPodDel.workloadId,
+                    (list) => {
+                        const t2Entries = list.filter(
+                            (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2'
+                        );
+
+                        return (
+                            t2Entries.length === 2 &&
+                            t2Entries[0].status !== WorkflowProgressEntryStatus.Running &&
+                            t2Entries.every((e) => Boolean(e.podId))
+                        );
+                    },
+                    'Wait for t2 attempt 1 to stop and attempt 2 to start with podId after t1 pod deletion',
+                    90
+                );
+
+                const t2Attempts = entries.filter(
+                    (e) => e.type === WorkflowProgressEntryType.Task && e.name === 't2'
+                );
+
+                expect([WorkflowProgressEntryStatus.Failed, WorkflowProgressEntryStatus.Stopped]).toContain(
+                    t2Attempts[0].status
+                );
+                expect(t2Attempts[0].podId).toBeTruthy();
+                expect(t2Attempts[1].podId).toBeTruthy();
+                expect(t2Attempts[0].podId).not.toBe(t2Attempts[1].podId);
+            });
+        });
+
+        test('Retry a non-lead task without restarting healthy peers (T6741012)', async () => {
+            const retryMarker = 'WORKER_TRY';
+            let wf: Workflow;
+
+            await test.step('Submit leader group where non-lead worker-a retries in-place', async () => {
+                wf = await submitCpuAndTrack('wf-nonlead-retry', {
+                    groups: [
+                        {
+                            name: 'g1',
+                            leader: 'lead',
+                            tasks: [
+                                workflowUtils.buildShellTask('lead', 'sleep 25; echo LEAD_DONE'),
+                                workflowUtils.buildShellTask('worker-a', `echo ${retryMarker}; exit 7`, {
+                                    retry: { limit: 1, onExitCodes: [{ from: 7, to: 7 }] }
+                                }),
+                                workflowUtils.buildShellTask('worker-b', 'sleep 25; echo WB_DONE')
+                            ]
+                        }
+                    ]
+                });
+            });
+
+            await test.step('Verify worker-a retried in-place (1 attempt/Pod UID) and logs show rerun', async () => {
+                await workflowUtils.waitForWorkflowProgress(
+                    wf.workloadId,
+                    (list) =>
+                        list.find((e) => e.path === 'g1(1).worker-a')?.status ===
+                        WorkflowProgressEntryStatus.Failed,
+                    'Wait for non-lead worker-a to exhaust in-place retry while lead is running',
+                    90
+                );
+
+                const entries = await workflowUtils.getAllWorkflowProgressEntries(wf.workloadId);
+                const workerAAttempts = entries.filter(
+                    (e) => e.type === WorkflowProgressEntryType.Task && e.name === 'worker-a'
+                );
+                const workerBAttempts = entries.filter(
+                    (e) => e.type === WorkflowProgressEntryType.Task && e.name === 'worker-b'
+                );
+                expect(workerAAttempts).toHaveLength(1);
+                expect(workerBAttempts).toHaveLength(1);
+
+                const workerAPodId = workerAAttempts[0]?.podId as string;
+                expect(workerAPodId).toBeTruthy();
+
+                const wfPods = await workflowUtils.listWorkflowPods(projectNs, wf.name);
+                const workerAPod = wfPods.find((p) => p.metadata?.uid === workerAPodId);
+                expect(workerAPod?.metadata?.name).toBeDefined();
+
+                const logText = await kubeCli.CoreV1Api.readNamespacedPodLog({
+                    name: workerAPod?.metadata?.name as string,
+                    namespace: projectNs,
+                    container: 'main'
+                });
+
+                expect(logText.split(retryMarker).length - 1).toBe(2);
+
+                await workloadsUtilsV2.waitForWorkloadsPhase(
+                    [wf.workloadId],
+                    Phase.Completed,
+                    PHASE_TIMEOUT_SEC
+                );
+
+                const finalEntries = await workflowUtils.getAllWorkflowProgressEntries(wf.workloadId);
+
+                for (const peer of ['lead', 'worker-b']) {
+                    const peerAttempts = finalEntries.filter(
+                        (e) => e.type === WorkflowProgressEntryType.Task && e.name === peer
+                    );
+
+                    expect(peerAttempts).toHaveLength(1);
+                }
             });
         });
     });
