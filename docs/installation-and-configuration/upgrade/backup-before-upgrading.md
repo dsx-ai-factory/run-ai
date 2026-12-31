@@ -30,7 +30,7 @@ helm get values runai-backend -n runai-backend > runai_controlplane_values_backu
 
 ## Third-Party Services
 
-NVIDIA Run:ai v3.0 changes how third-party service images are sourced: instead of NVIDIA Run:ai bundling these images, you now pull them yourself from the upstream registry or your own mirror.
+Back up the third-party services that NVIDIA Run:ai depends on. NVIDIA Run:ai no longer bundles their images, and you pull them from the upstream registry or your own mirror. If you are upgrading from 2.2x, ensure the registries are accessible from the cluster before you upgrade. See [Third-Party Services](../system-requirements/third-party-services.md) for the required registries.
 
 ### Database Storage
 

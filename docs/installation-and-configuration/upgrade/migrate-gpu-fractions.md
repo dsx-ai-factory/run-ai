@@ -1,6 +1,8 @@
 # Migrate GPU Fractions
 
-GPU fractions remain supported in v3.0, now powered by NVIDIA CUDA instead of the previous proprietary engine. This makes the capability part of the standard NVIDIA stack, with broader compatibility and long-term maintenance by NVIDIA.
+GPU fractions are now powered by NVIDIA CUDA instead of the previous proprietary engine. This makes the capability part of the standard NVIDIA stack, with broader compatibility and long-term maintenance by NVIDIA.
+
+This migration was introduced in 3.0 and applies when you upgrade from 2.2x to 3.1 and above. If you are already on 3.0, you can skip it.
 
 The upgrade affects every cluster running fractional GPU workloads. The submission method determines whether the workload's request needs to be rewritten before it is resubmitted:
 
@@ -22,31 +24,31 @@ The upgrade affects every cluster running fractional GPU workloads. The submissi
 
 This section applies only to [supported workload types](../../workloads-in-nvidia-run-ai/workload-types/supported-workload-types.md) whose manifest sets a fraction limit. [Native workload types](../../workloads-in-nvidia-run-ai/workload-types/native-workloads.md) use the same UI, API, and CLI fields as before - NVIDIA Run:ai converts them to the new annotation format automatically.
 
-In releases up to v2.26, a dynamic fraction was expressed in two places: the fraction request was an annotation, while the fraction limit was the container environment variable `RUNAI_GPU_MEMORY_LIMIT`. In v3.0, the limit becomes an annotation alongside the request.
+In earlier releases, a dynamic fraction was expressed in two places: the fraction request was an annotation, while the fraction limit was the container environment variable `RUNAI_GPU_MEMORY_LIMIT`. Now, the limit is an annotation alongside the request.
 
 <Warning>
 
 **Warning**
 
-Every supported workload type that sets `RUNAI_GPU_MEMORY_LIMIT` must be migrated. The environment variable is no longer honored in v3.0 - a workload that still uses it is treated as a request without a limit, silently losing its burst ceiling.
+Every supported workload type that sets `RUNAI_GPU_MEMORY_LIMIT` must be migrated. The environment variable is no longer honored - a workload that still uses it is treated as a request without a limit, silently losing its burst ceiling.
 
 </Warning>
 
-Fraction request annotations (`gpu-fraction`, `gpu-memory`, `gpu-fraction-num-devices`, `gpu-fraction-container-name`) are unchanged in v3.0 - see [Dynamic Fractions](../../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md) for their definitions.
+The fraction request annotations (`gpu-fraction`, `gpu-memory`, `gpu-fraction-num-devices`, and `gpu-fraction-container-name`) do not change. Keep them as they are. See [Dynamic Fractions](../../platform-management/runai-scheduler/resource-optimization/dynamic-memory-fractions.md) for their definitions.
 
-The fraction limit replaces the environment variable with one of two annotations, depending on whether the request uses an absolute size or a portion:
+The fraction limit is now set with one of two annotations that replace the `RUNAI_GPU_MEMORY_LIMIT` environment variable. Use the annotation that matches how the request is expressed, as an absolute size or as a portion:
 
-| Up to v2.26 | v3.0 | Value format |
+| Request | Limit annotation (replaces `RUNAI_GPU_MEMORY_LIMIT`) | Value format |
 | --- | --- | --- |
-| `env: RUNAI_GPU_MEMORY_LIMIT` | `nvidia.com/container.<container>.gpu-memory.limit` | Absolute size in Kubernetes units, for example `"80G"` |
-| `env: RUNAI_GPU_MEMORY_LIMIT` | `kai.scheduler/container.<container>.gpu-memory.portion.limit` | Portion, for example `"0.8"` |
+| `gpu-memory` (absolute size) | `nvidia.com/container.<container>.gpu-memory.limit` | Absolute size in Kubernetes units, for example `"80G"` |
+| `gpu-fraction` (portion) | `kai.scheduler/container.<container>.gpu-memory.portion.limit` | Portion, for example `"0.8"` |
 
 Substitute `<container>` with the name of the container receiving the fraction - the same container named by `gpu-fraction-container-name`, or the first container in the pod if that annotation is omitted. Match the limit form to the request form: pair `gpu-memory` with the absolute limit annotation, and `gpu-fraction` with the portion limit annotation.
 
 **Example - absolute memory size:**
 
 ```yaml
-# Before (up to v2.26)
+# Before
 metadata:
   annotations:
     gpu-memory: "4000"            # Memory size in MiB
@@ -56,10 +58,10 @@ spec:
   containers:
   - name: app
     env:
-    - name: RUNAI_GPU_MEMORY_LIMIT   # REMOVE: no longer honored in v3.0
+    - name: RUNAI_GPU_MEMORY_LIMIT   # REMOVE: no longer honored
       value: "8000M"
 
-# After (v3.0)
+# After
 metadata:
   annotations:
     gpu-memory: "4000"                                    # Memory size in MiB
@@ -73,7 +75,7 @@ spec:
 **Example - portion of GPU memory:**
 
 ```yaml
-# Before (up to v2.26)
+# Before
 metadata:
   annotations:
     gpu-fraction: "0.5"
@@ -83,10 +85,10 @@ spec:
   containers:
   - name: app
     env:
-    - name: RUNAI_GPU_MEMORY_LIMIT   # REMOVE: no longer honored in v3.0
+    - name: RUNAI_GPU_MEMORY_LIMIT   # REMOVE: no longer honored
       value: "0.8"
 
-# After (v3.0)
+# After
 metadata:
   annotations:
     gpu-fraction: "0.5"
@@ -158,7 +160,7 @@ Supported workload types were deleted, not suspended, in Step 1, so there is no 
 
 * Confirm all GPU nodes report CUDA driver r615 or later. A single node on an older driver accepts workloads not using GPU fractions but rejects workloads using GPU fractions, producing scheduling failures that are easy to misdiagnose. Verify this explicitly rather than assuming it from the GPU Operator version, since GPU Operator 26.7.1 does not default to r615.
 * Confirm the GPU Operator is at 26.7.1 or later, that `cdi.nriPluginEnabled` is set to `false`, and that its pods are `Running` across the cluster (`kubectl get pods -n gpu-operator`).
-* Confirm the platform reports v3.0.
+* Confirm the platform reports v3.1 or later.
 * Submit a small test workload requesting a fraction and confirm it reaches `Running` rather than remaining `Pending`.
 * For a migrated dynamic fraction workload, confirm the limit annotation is present on the pod and that the container is held to its ceiling - a missed limit annotation runs normally but without a burst ceiling, so verify explicitly rather than inferring from a successful start.
 * Resubmit and confirm production workloads using GPU fractions, including any using SM-sharing.
@@ -171,19 +173,19 @@ Supported workload types were deleted, not suspended, in Step 1, so there is no 
 | Only some workloads using GPU fractions are `Pending`; others run | Mixed driver versions across the node pool | Audit the driver version node by node rather than cluster-wide, and upgrade any node below r615 |
 | GPU Operator is at 26.7.1 or later, but GPU nodes still report a driver older than r615 | GPU Operator 26.7.1 does not default to CUDA driver r615 | Set the driver version to r615 or later explicitly in the GPU Operator configuration (`driver.version`) - do not rely on the GPU Operator default |
 | Workloads using GPU fractions do not function even though the GPU Operator and driver versions are correct | The NRI plugin is enabled in the GPU Operator (`cdi.nriPluginEnabled=true`) | Set `cdi.nriPluginEnabled` to `false` in the GPU Operator configuration and confirm the GPU Operator pods restart |
-| A dynamic fraction workload runs but is not held to its limit | `RUNAI_GPU_MEMORY_LIMIT` is still in the manifest and was not replaced by the annotation; v3.0 ignores the variable | Migrate the manifest as described above. This failure is silent - audit manifests rather than waiting for a symptom |
+| A dynamic fraction workload runs but is not held to its limit | `RUNAI_GPU_MEMORY_LIMIT` is still in the manifest and was not replaced by the annotation; the variable is ignored | Migrate the manifest as described above. This failure is silent - audit manifests rather than waiting for a symptom |
 | The limit annotation is present but has no effect | The container name in the annotation key does not match a container in the pod, or does not match `gpu-fraction-container-name` | Confirm the `<container>` element of the annotation key matches the container name exactly, including case |
 | The limit is interpreted as the wrong kind of value | An absolute limit was paired with a portion request, or the reverse | Pair `gpu-memory` with the `nvidia.com/…gpu-memory.limit` key, and `gpu-fraction` with the `kai.scheduler/…portion.limit` key |
 | Workloads fail to start after enabling SM-sharing | Insufficient SM capacity for the number of concurrent workloads using GPU fractions requested | Revert to time-slicing by removing the annotation, then reintroduce SM-sharing with fewer concurrent fractions |
-| OpenShift cluster cannot install GPU Operator 26.7.1 | The OCP version is outside the GPU Operator 26.7.1 support matrix | Upgrade OCP to a supported version. NVIDIA Run:ai v3.0 can be installed in the meantime; fractions remain disabled until the stack is compatible |
+| OpenShift cluster cannot install GPU Operator 26.7.1 | The OCP version is outside the GPU Operator 26.7.1 support matrix | Upgrade OCP to a supported version. You can upgrade NVIDIA Run:ai in the meantime; fractions remain disabled until the stack is compatible |
 
 ## Optional: Configure GPU Compute Sharing Mode
 
-NVIDIA Run:ai v3.0 introduces a choice of how workloads using GPU fractions share GPU compute, set per workload with the `nvidia.com/gpu-compute-sharing-mode` annotation. This is optional new functionality - you do not need to configure it to complete the upgrade, and omitting it preserves existing behavior.
+You can choose how workloads using GPU fractions share GPU compute, set per workload with the `nvidia.com/gpu-compute-sharing-mode` annotation. This is optional new functionality - you do not need to configure it to complete the upgrade, and omitting it preserves existing behavior.
 
-Workloads migrated from v2.26 or below retain time-slicing behavior without any change. Adopting SM-sharing is an opt-in decision that can be made after the upgrade.
+Workloads migrated from 2.2x retain time-slicing behavior without any change. Adopting SM-sharing is an opt-in decision that can be made after the upgrade.
 
 | Mode | Annotation value | Behavior | When to use |
 | --- | --- | --- | --- |
-| Time-slicing (default) | `"time-slicing"` | Workloads take sequential turns on the GPU compute engines | The default; fully isolated error domain, behaves as GPU sharing did before v3.0 |
+| Time-slicing (default) | `"time-slicing"` | Workloads take sequential turns on the GPU compute engines | The default; fully isolated error domain, behaves as GPU sharing did in earlier releases |
 | SM-sharing | `"sm-sharing"` | Workloads run concurrently on separate streaming multiprocessors (SMs) | Opt-in; uses a shared MPS context for all workloads sharing a GPU, with a shared error domain |

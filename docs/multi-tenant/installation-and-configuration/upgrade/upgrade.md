@@ -116,7 +116,7 @@ helm upgrade runai-backend -n runai-backend runai/control-plane \
 
 **Note**
 
-These flags are new in v3.0, so add them explicitly when upgrading from v2.26 or earlier. `--reset-then-reuse-values` keeps the rest of your current configuration, such as your domain and tenant administrator settings. When you upgrade from v3.0 or later, it also keeps these flags, so you do not need to pass them again.
+These flags were introduced in 3.0. If you are upgrading from 2.2x, add them explicitly. If you are already on 3.0 or later, `--reset-then-reuse-values` keeps them, so you do not need to pass them again. It also keeps the rest of your current configuration, such as your domain and tenant administrator settings.
 
 </Note>
 
