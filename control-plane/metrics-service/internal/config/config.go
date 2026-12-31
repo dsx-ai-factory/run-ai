@@ -37,11 +37,12 @@ func Init(configPath string, secretsFolderPath string) error {
 
 type ServiceConfiguration struct {
 	LogLevel string `mapstructure:"log_level"`
-	UseMocks bool   `mapstructure:"use_mocks"`
+	UseMocks bool   `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (c *ServiceConfiguration) SetDefaults() {
 	c.LogLevel = "info"
+	c.UseMocks = false
 }
 
 func registerConfigs() error {
