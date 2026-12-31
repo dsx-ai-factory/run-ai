@@ -4,7 +4,7 @@
 -->
 
 <template>
-  <div>
+  <div class="scheduling-rules-step">
     <scheduling-rules-section
       v-model:scheduling-rules="localSchedulingRules"
       v-model:node-types="localNodeTypes"
@@ -23,7 +23,10 @@
     />
 
     <!-- Single node pool: show footer-style buttons (like first step) -->
-    <q-card-section v-if="isSingleNodePool && !readOnly" class="row justify-end q-gutter-x-sm q-px-none">
+    <q-card-section
+      v-if="isSingleNodePool && !readOnly"
+      class="org-unit-form-footer row justify-end q-gutter-x-sm q-px-none"
+    >
       <q-btn flat color="primary" label="Close" @click="emit('close')" />
       <q-btn
         color="primary"

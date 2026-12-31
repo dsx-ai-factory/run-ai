@@ -14,7 +14,7 @@
       role="status"
       :variant="ENotificationBarVariant.Warning"
     >
-      The total assigned quota exceeds {{ isProject ? "the department's quota" : "the node pool's total" }} by
+      The total assigned quota exceeds {{ isProject ? "the department's total" : "the node pool's total" }} by
       {{ formatGpuCount(quotaExcess) }}. {{ entityTitle }}s may not receive their full guaranteed quota.
     </notification-alert-bar>
     <runai-page-actions
@@ -213,6 +213,7 @@
               <q-td :colspan="columns.length"
                 ><div class="rank-row">
                   <q-btn
+                    class="runai-icon-btn--default"
                     flat
                     round
                     dense
@@ -262,7 +263,7 @@
                 ><div class="department-name-content">
                   <runai-ellipsis-text-with-tooltip :text="row.name" /><span
                     v-if="row.id === currentDepartmentId"
-                    class="current-department-chip text-b-body1"
+                    class="current-department-chip text-b-body1 q-ml-auto"
                     aid="current-department-chip"
                     >Current</span
                   ><span v-if="ownRowOnly && ranked && row.rank" class="own-row-rank text-b-sub" aid="own-row-rank">{{
@@ -1174,7 +1175,6 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .scheduling-actions :deep([aid="new-project"]) {
   height: 38px;
   min-height: 38px;
-  width: 174px;
   padding: 0 10px;
   font-weight: 500;
   line-height: 20px;
@@ -1268,7 +1268,7 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   table-layout: fixed;
   width: 100%;
 }
-.scheduling-table :deep(th) {
+.scheduling-table th {
   height: 60px;
   padding: 10px;
   vertical-align: top;
@@ -1459,9 +1459,10 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
   }
 }
 .selected-department {
-  background: var(--bg-primary-pressed);
+  background: var(--table-selected);
 }
 .selected-department :deep(.cell-trigger) {
+  background: var(--bg-primary-default);
   border-color: var(--border-pressed);
 }
 .result-bar {
@@ -1621,11 +1622,8 @@ async function quotaContext(row: IDepartmentSchedulingEdit) {
 .result-tooltip-entry:first-child:has(> .swatch-guaranteed) {
   min-height: 20px;
 }
-.result-tooltip-entry:first-child > .swatch-guaranteed {
-  margin-right: 8px;
-}
 .result-tooltip-line {
-  width: 20px;
+  width: 12px;
   height: 20px;
   overflow: hidden;
   position: relative;

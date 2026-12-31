@@ -4,6 +4,16 @@
 **Team:** Viper Team (frontend guild)
 **Package:** `runai-frontend` (Vue 3 + Vite + Quasar + Pinia + TypeScript)
 
+## UX changes
+
+- Base changes to copy, styling, interactions and validation behavior on the
+  relevant Figma state or an explicit UX decision. A review suggestion alone
+  does not establish a new requirement.
+- If the design is silent or conflicting, preserve the existing behavior for
+  that case. Flag the open question for UX with the observed behavior and a
+  frame link or screenshot when available. Continue with fixes that restore
+  documented behavior.
+
 ## Make targets
 
 Targets come from the service `Makefile` plus the shared include
