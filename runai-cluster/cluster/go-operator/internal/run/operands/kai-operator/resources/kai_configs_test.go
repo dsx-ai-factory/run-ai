@@ -283,7 +283,7 @@ func TestKAIConfigForRunaiConfig(t *testing.T) {
 		assert.Equal(t, ptr.To(NodePoolNameLabel), kaiConfig.Spec.Global.NodePoolLabelKey)
 		assert.Equal(t, ptr.To(false), kaiConfig.Spec.Global.RequireDefaultPodAntiAffinityTerm)
 		// pull secrets come from the chart-configured list; deprecated singular field unset
-		assert.Nil(t, kaiConfig.Spec.Global.ImagePullSecret)
+		assert.Nil(t, kaiConfig.Spec.Global.ImagePullSecret) //nolint:staticcheck // asserts the deprecated singular field stays unset
 		assert.Contains(t, kaiConfig.Spec.Global.ImagePullSecrets, controlPlaneImagePullSecretName)
 	})
 

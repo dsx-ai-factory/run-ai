@@ -69,19 +69,21 @@ func argoAdmissionFixtures() (*admissionv1.ValidatingWebhookConfiguration, *admi
 			Service:  &admissionv1.ServiceReference{Namespace: "runai", Name: "anyworkload-controller", Path: &path},
 		}
 	}
-	return &admissionv1.ValidatingWebhookConfiguration{
-			ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupValidationName},
-			Webhooks: []admissionv1.ValidatingWebhook{
-				{ClientConfig: clientConfig(ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-				{ClientConfig: clientConfig(ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			},
-		}, &admissionv1.MutatingWebhookConfiguration{
-			ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupMutationName},
-			Webhooks: []admissionv1.MutatingWebhook{
-				{ClientConfig: clientConfig(ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-				{ClientConfig: clientConfig(ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
-			},
-		}
+	validating := &admissionv1.ValidatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupValidationName},
+		Webhooks: []admissionv1.ValidatingWebhook{
+			{ClientConfig: clientConfig(ArgoSetupPodValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupResourceValidationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}
+	mutating := &admissionv1.MutatingWebhookConfiguration{
+		ObjectMeta: metav1.ObjectMeta{Name: ArgoSetupMutationName},
+		Webhooks: []admissionv1.MutatingWebhook{
+			{ClientConfig: clientConfig(ArgoSetupPodMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+			{ClientConfig: clientConfig(ArgoSetupServiceMutationPath), FailurePolicy: ptr.To(admissionv1.Fail)},
+		},
+	}
+	return validating, mutating
 }
 
 func TestKRMConfigForRunaiConfig(t *testing.T) {

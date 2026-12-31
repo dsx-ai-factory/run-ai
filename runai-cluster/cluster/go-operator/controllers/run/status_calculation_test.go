@@ -87,7 +87,7 @@ func TestStatusCalculation_CalculateOperandStatusMap(t *testing.T) {
 
 				assert.False(t, operandStatusMap[statusTestOperandName].Ready)
 				assert.ElementsMatch(t, []string{"reason1", "reason2"}, operandStatusMap[statusTestOperandName].Reasons)
-				assert.True(t, operandStatusMap[statusTestOperandName].LastTransitionTime.Time.After(f.runaiConfig.Status.OperandStatuses[statusTestOperandName].LastTransitionTime.Time))
+				assert.True(t, operandStatusMap[statusTestOperandName].LastTransitionTime.After(f.runaiConfig.Status.OperandStatuses[statusTestOperandName].LastTransitionTime.Time))
 			})
 		})
 	})
@@ -111,7 +111,7 @@ func TestStatusCalculation_CalculateOperandStatusMap(t *testing.T) {
 				operandStatusMap := f.calculate(t)
 
 				assert.True(t, operandStatusMap[statusTestOperandName].Ready)
-				assert.True(t, operandStatusMap[statusTestOperandName].LastTransitionTime.Time.After(f.runaiConfig.Status.OperandStatuses[statusTestOperandName].LastTransitionTime.Time))
+				assert.True(t, operandStatusMap[statusTestOperandName].LastTransitionTime.After(f.runaiConfig.Status.OperandStatuses[statusTestOperandName].LastTransitionTime.Time))
 			})
 		})
 	})

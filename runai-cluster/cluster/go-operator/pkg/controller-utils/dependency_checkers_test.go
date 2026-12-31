@@ -98,7 +98,6 @@ func TestDependencyCheckers(t *testing.T) {
 							Namespace: consts.OpenshiftMonitoringNamespace,
 						},
 					}).Build()
-
 			}
 
 			t.Run("should return the openshift-monitoring namespace when a single operator is installed", func(t *testing.T) {

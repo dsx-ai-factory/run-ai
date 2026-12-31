@@ -100,11 +100,11 @@ func TestOperandUtils(t *testing.T) {
 
 			require.Len(t, result, 1)
 			assert.Equal(t, caVolumeName, result[0].Name)
-			assert.Equal(t, "my-secret", result[0].VolumeSource.Secret.SecretName)
-			require.Len(t, result[0].VolumeSource.Secret.Items, 1)
-			assert.Equal(t, "ca.crt", result[0].VolumeSource.Secret.Items[0].Key)
-			assert.Equal(t, caMountFile, result[0].VolumeSource.Secret.Items[0].Path)
-			assert.Nil(t, result[0].VolumeSource.Secret.Optional)
+			assert.Equal(t, "my-secret", result[0].Secret.SecretName)
+			require.Len(t, result[0].Secret.Items, 1)
+			assert.Equal(t, "ca.crt", result[0].Secret.Items[0].Key)
+			assert.Equal(t, caMountFile, result[0].Secret.Items[0].Path)
+			assert.Nil(t, result[0].Secret.Optional)
 		})
 	})
 

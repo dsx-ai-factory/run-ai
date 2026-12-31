@@ -122,7 +122,6 @@ func TestLegacyWorkloadCleanupTransaction(t *testing.T) {
 		require.NoError(t, runner.Run(context.Background()))
 		require.NoError(t, runner.Run(context.Background()))
 	})
-
 }
 
 type allowAllReviewer struct{}

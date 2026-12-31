@@ -21,7 +21,6 @@ import (
 )
 
 func TestNMCPrometheusHTTPRoute(t *testing.T) {
-
 	var runaiConfig *runv1.RunaiConfig
 
 	beforeEach := func(t *testing.T) {
