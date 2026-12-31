@@ -509,6 +509,13 @@ navigation:
     - page: AI Applications
       slug: submit-ai-applications
       path: ../../docs/ai-applications/ai-applications.md
+  - section: Workflows
+    contents:
+    - page: Introduction to Workflows
+      path: ../../docs/workflows/introduction-to-workflows.md
+    - page: Workflows
+      slug: submit-workflows
+      path: ../../docs/workflows/workflows.md
   - section: Tutorials
     contents:
     - section: Training Tutorials
@@ -1224,6 +1231,16 @@ navigation:
         contents:
         - page: runai whoami
           path: ../../docs/reference/cli/runai/runai_whoami.md
+      - section: Workflow
+        contents:
+        - page: runai workflow
+          path: ../../docs/reference/cli/runai/runai_workflow.md
+        - page: runai workflow describe
+          path: ../../docs/reference/cli/runai/runai_workflow_describe.md
+        - page: runai workflow list
+          path: ../../docs/reference/cli/runai/runai_workflow_list.md
+        - page: runai workflow submit
+          path: ../../docs/reference/cli/runai/runai_workflow_submit.md
       - section: Workload
         contents:
         - page: runai workload

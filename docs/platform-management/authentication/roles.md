@@ -93,6 +93,7 @@ Legacy roles are **deprecated** and will be removed in a future release. Review 
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -141,6 +142,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✗ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✗ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✗ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✗ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✗ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✗ | ✗ | ✗ | ✗ |
@@ -186,6 +188,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -232,6 +235,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -278,6 +282,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -324,6 +329,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -370,6 +376,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -416,6 +423,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -462,6 +470,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -508,6 +517,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -554,6 +564,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -600,6 +611,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -646,6 +658,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -692,6 +705,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -738,6 +752,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✗ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✗ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -784,6 +799,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -830,6 +846,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -876,6 +893,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✓ | ✓ | ✓ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✓ | ✓ | ✓ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✓ | ✓ | ✓ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✓ | ✓ | ✓ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✓ | ✓ | ✓ |
@@ -922,6 +940,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✗ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |
@@ -968,6 +987,7 @@ A system role that you assign to a [service account](service-accounts.md) at clu
 | Users minimal | ✓ | ✗ | ✗ | ✗ |
 | [Inferences](../../workloads-in-nvidia-run-ai/using-inference/nvidia-run-ai-inference-overview.md) | ✓ | ✗ | ✗ | ✗ |
 | [Trainings](../../workloads-in-nvidia-run-ai/using-training/train-models.md) | ✓ | ✗ | ✗ | ✗ |
+| [Workflows](../../workflows/introduction-to-workflows.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workload properties](../../workloads-in-nvidia-run-ai/workloads.md#managing-workload-properties) | ✓ | ✗ | ✗ | ✗ |
 | [Workloads](../../workloads-in-nvidia-run-ai/workloads.md) | ✓ | ✗ | ✗ | ✗ |
 | [Workspaces](../../workloads-in-nvidia-run-ai/using-workspaces/running-workspace.md) | ✓ | ✗ | ✗ | ✗ |

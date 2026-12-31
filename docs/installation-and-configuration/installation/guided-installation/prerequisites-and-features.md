@@ -34,6 +34,7 @@ On IPv6-only clusters, verify that each prerequisite and feature you install sup
 | NIM Operator | Feature | NVIDIA Inference Microservices |
 | Grove | Feature | Multi-component, gang-scheduled workload orchestration (for example, disaggregated Dynamo deployments) |
 | Dynamo | Feature | Inference pipeline optimization |
+| Argo Workflows | Feature | Workflows |
 | Snapshot | Feature | Fast replica startup for inference by restoring from a snapshot |
 
 ## Custom Helm Values
@@ -366,6 +367,12 @@ For air-gapped installation instructions, see [Installation](https://github.com/
 The [Dynamo Operator](https://docs.nvidia.com/dynamo) is a Kubernetes operator that simplifies the deployment, configuration, and lifecycle management of DynamoGraphs. NVIDIA Run:ai provides out-of-the-box support for submitting Dynamo workloads [via YAML](../../../workloads-in-nvidia-run-ai/submit-via-yaml.md).
 
 For air-gapped installation instructions, see the [Installation Guide for Dynamo Kubernetes Platform](https://docs.nvidia.com/dynamo/kubernetes/getting-started/introduction).
+
+### Workflows
+
+NVIDIA Run:ai uses [Argo Workflows](https://argo-workflows.readthedocs.io/) to enable [workflows](../../../workflows/introduction-to-workflows.md) - multi-step pipelines of dependent CPU and GPU tasks that run as one unit, in the order that their dependencies require.
+
+The installer does not install Argo Workflows. To enable this capability, install it manually by following [Workflows](../install-using-helm/prerequisites-and-features.md#workflows) in the manual Helm installation guide.
 
 ### Snapshot
 
