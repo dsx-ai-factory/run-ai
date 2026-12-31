@@ -6,7 +6,7 @@
 package config
 
 type Configuration struct {
-	UseMocks         bool `mapstructure:"use_mocks"`
+	UseMocks         bool `mapstructure:"use_mocks" config:"bflag"`
 	AllowHTTPIdpUrls bool `mapstructure:"allow_http_idp_urls"`
 }
 
