@@ -21,6 +21,7 @@ workflow management
 ### SEE ALSO
 
 * [runai](runai.md)	 - Run:ai Command-line Interface
+* [runai workflow delete](runai_workflow_delete.md)	 - Delete a workflow
 * [runai workflow describe](runai_workflow_describe.md)	 - Describe a Run:ai workflow
 * [runai workflow list](runai_workflow_list.md)	 - List workflows
 * [runai workflow submit](runai_workflow_submit.md)	 - Submit a workflow from a YAML file

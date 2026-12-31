@@ -53,6 +53,12 @@ func (bsc *BackendWorkloadServiceClient) GetWorkflow(ctx context.Context, worklo
 	return handleTypedWorkloadResponse(request.Execute())
 }
 
+func (bsc *BackendWorkloadServiceClient) DeleteWorkflow(ctx context.Context, workloadID string) error {
+	request := bsc.apiClient.WorkflowsAPI.DeleteWorkflow(ctx, workloadID)
+	_, err := httputils.HandleResponse(request.Execute())
+	return err
+}
+
 func (bsc *BackendWorkloadServiceClient) GetWorkflowProgress(ctx context.Context, workloadID string) ([]openapi.WorkflowProgressEntry, error) {
 	var entries []openapi.WorkflowProgressEntry
 	var offset int32

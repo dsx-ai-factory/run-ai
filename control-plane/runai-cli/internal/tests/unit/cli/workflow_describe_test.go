@@ -230,7 +230,7 @@ Priority Class:\s+normal`))
 		{
 			name: "lookup ID missing", args: []string{"train-v1"},
 			exchanges: []exchange{lookup(contextProject, `[{"name":"train-v1"}]`)},
-			wantError: "lookup response is missing its ID",
+			wantError: `workflow "train-v1" not found in project "context-project"`,
 		},
 		{
 			name: "lookup name mismatch", args: []string{"train-v1"},

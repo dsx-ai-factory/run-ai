@@ -21,5 +21,5 @@ var Cmd = &cobra.Command{
 }
 
 func init() {
-	Cmd.AddCommand(newListCommand(), newSubmitCommand(), newDescribeCommand())
+	Cmd.AddCommand(newListCommand(), newSubmitCommand(), newDescribeCommand(), newDeleteCommand())
 }

@@ -13,15 +13,13 @@ import (
 	apipage "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/api/page"
 	apilist "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/api/list"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/project"
+	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workflow"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/client"
 	workloadlist "github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/internal/controlplane/workload/list"
 	"github.com/dsx-ai-factory/run-ai/control-plane/runai-cli/pkg/config"
 )
 
-const (
-	workflowWorkloadType = "Workflow"
-	maxPageSize          = 500
-)
+const maxPageSize = 500
 
 type Options struct {
 	Project string
@@ -57,7 +55,7 @@ func List(instance *config.Instance, options Options) (*Output, error) {
 
 	filters := filter.NewBuilder().
 		WithClusterID(clusterID).
-		WithWorkloadType(workflowWorkloadType).
+		WithWorkloadType(workflow.WorkloadType).
 		WithProject(options.Project).
 		WithWorkloadStatus(options.Status).
 		WithCreatedAt(options.Page.NextToken.GetTimestamp())
