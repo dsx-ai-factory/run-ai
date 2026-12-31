@@ -43,9 +43,10 @@ services:
     build:
       context: ../
       dockerfile: Dockerfile
+      args:
+        BIN_DIR: bin/integration
     environment:
       - SERVICE_NAME=tenants-manager
-      - USE_MOCKS=true
       - NOTIFICATIONS_ENABLED=false
       - SERVER_HEALTH_ENDPOINT=/
     env_file: config/tenants-manager/config.yaml

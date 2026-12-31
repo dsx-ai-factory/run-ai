@@ -6,7 +6,7 @@
 package config
 
 type Configuration struct {
-	UseMocks bool `mapstructure:"use_mocks"`
+	UseMocks bool `mapstructure:"use_mocks" config:"bflag"`
 }
 
 func (c *Configuration) SetDefaults() {
