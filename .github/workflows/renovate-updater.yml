@@ -11,7 +11,7 @@ on:
       - reopened
 
 permissions:
-  contents: read
+  pull-requests: read
 
 jobs:
   renovate-pr-updater:
@@ -25,17 +25,33 @@ jobs:
       github.event.pull_request.user.login == 'runai-infra-team' &&
       github.event.sender.login == 'runai-infra-team'
     runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Check whether the PR can be approved automatically
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        shell: bash
+        run: |
+          # Require manual review for E2E, including mixed PRs and incomplete file lists.
+          automatic=$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" |
+            jq -s --argjson expected "$CHANGED_FILES" '
+              add | length > 0 and length == $expected and
+              all(.[]; (.filename | startswith("e2e/") | not))')
+          echo "automatic=$automatic" >> "$GITHUB_OUTPUT"
+
       - name: Enable Pull Request Automerge
-        if: github.event.action != 'synchronize'
-        run: gh pr merge ${{ github.event.pull_request.number }} --auto --squash
+        if: steps.scope.outputs.automatic == 'true' && github.event.action != 'synchronize'
+        run: gh pr merge "$PR_NUMBER" --auto --squash
         env:
           GITHUB_TOKEN: ${{ secrets.GIT_HUB_APPROVER_TOKEN }}
-          
+
       - name: Enable Pull Request review
-        run: gh pr review ${{ github.event.pull_request.number }} --approve
+        if: steps.scope.outputs.automatic == 'true'
+        run: gh pr review "$PR_NUMBER" --approve
         env:
           GITHUB_TOKEN: ${{ secrets.GIT_HUB_APPROVER_TOKEN }}
 
