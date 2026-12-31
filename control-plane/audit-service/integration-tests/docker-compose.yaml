@@ -19,7 +19,10 @@ services:
     profiles:
       - run-setup
     container_name: audit-service
-    build: ../
+    build:
+      context: ../
+      args:
+        BIN_DIR: bin/integration
     env_file: config/config.yaml
     depends_on:
       postgres:

@@ -177,7 +177,6 @@ directory named by `SECRETS_MOUNT_PATH`.
 | `AUDIT_RECORD_CLEANER_ENABLED` | Enable the retention cleaner | `true` |
 | `AUDIT_RECORD_CLEANER_INTERVAL_HOURS` | Cleaner run interval | `24` |
 | `AUDIT_RECORD_TTL_DAYS` | Delete audit records older than this | `90` |
-| `USE_MOCKS` | Use a mock authorization client (tests/local) | `false` |
 
 See [`integration-tests/config/config.yaml`](integration-tests/config/config.yaml)
 for a working example of these values.

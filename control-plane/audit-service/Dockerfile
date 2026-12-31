@@ -12,6 +12,7 @@ RUN mkdir -p /temp/tmp && \
 FROM scratch
 
 ARG TARGETARCH
+ARG BIN_DIR=bin
 ENV TARGETARCH=$TARGETARCH
 
 # Identity & Permissions
@@ -26,7 +27,7 @@ COPY --from=base /etc/pki/ /etc/pki/
 COPY --from=base /temp /
 
 WORKDIR /
-COPY bin/audit-service-$TARGETARCH /audit-service
+COPY ${BIN_DIR}/audit-service-$TARGETARCH /audit-service
 COPY internal/database/migrations/up/* ./migrations/up/
 COPY internal/database/migrations/down/* ./migrations/down/
 COPY swagger/_build/* ./swagger/
