@@ -3019,6 +3019,71 @@ var _ = Describe("WorkloadsV2Impl", func() {
 	})
 
 	Context("priority VS preemptible", func() {
+		It("projects Dynamo scheduling into the effective manifest on create and priority changes", func() {
+			checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+				WithCluster(randoms.ClusterId, clusterInfoOf(randoms, "3.1.0")))
+			checker.InitClustersCache(defaultClusterCacheConfig())
+			defaultWorkloadsMock.WithWorkloadType(workloadsApi.WorkloadTypeConfig{
+				Name: "DynamoGraphDeployment", Group: "nvidia.com", CategoryId: "inference", PriorityId: "default-priority",
+				ClusterStatuses: []workloadsApi.WorkloadTypeStatus{{
+					ClusterId: convutils.Ref(randoms.ClusterId), Version: convutils.Ref("v1beta1"), Phase: convutils.Ref("Ready"),
+				}},
+			})
+			manifest := map[string]any{
+				"apiVersion": "nvidia.com/v1beta1",
+				"kind":       "DynamoGraphDeployment",
+				"metadata":   map[string]any{"name": "graph"},
+				"spec": map[string]any{
+					"labels":     map[string]any{"team": "research"},
+					"components": []any{map[string]any{"name": "frontend", "type": "frontend"}},
+				},
+			}
+			expectScheduling := func(workload *api.WorkloadV2, after int64, priority string, preemptibility api.Preemptibility) {
+				GinkgoHelper()
+				Expect(workload.RawManifest).To(Equal(manifest))
+				spec := workload.WorkloadManifest["spec"]
+				Expect(spec).To(HaveKeyWithValue("priorityClassName", priority))
+				Expect(spec).To(HaveKeyWithValue("labels", Equal(map[string]any{
+					"team": "research", constants.LabelPreemptibilityName: string(preemptibility),
+				})))
+				updates := getUpdatesForTest(router, randoms, after, 50, emptyClusterReports)
+				Expect(updates.Workloads).To(HaveLen(1))
+				Expect(updates.Workloads[0].WorkloadManifest).To(Equal(workload.WorkloadManifest))
+			}
+
+			request := &api.WorkloadV2CreateRequest{
+				Metadata: api.WorkloadV2MetadataCreateParams{
+					Name: "graph", ProjectId: randoms.ProjectIdStr,
+					Category: convutils.Ref("inference"), Priority: convutils.Ref("high"),
+				},
+				Manifest: manifest,
+			}
+			dryRun := httptest.NewRequest(http.MethodPost, testHost+urlWorkloads+"?dryRun=true", makePayload(request))
+			dryRun.Header = *headerForAdmin(randoms)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, dryRun)
+			Expect(response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+			var preview api.WorkloadV2
+			Expect(json.Unmarshal(response.Body.Bytes(), &preview)).To(Succeed())
+			Expect(preview.Metadata.Priority).To(HaveValue(Equal("high")))
+			Expect(preview.Metadata.Preemptibility).To(HaveValue(Equal(api.PREEMPTIBILITY_NON_PREEMPTIBLE)))
+			Expect(getUpdatesForTest(router, randoms, 0, 50, emptyClusterReports).Workloads).To(BeEmpty())
+
+			id, created := createWorkloadForTest(router, randoms, request)
+			expectScheduling(created, 0, "high", api.PREEMPTIBILITY_NON_PREEMPTIBLE)
+			ctx := setContext(randoms.TenantIdStr, adminUser, nil)
+			Expect(dao.DbApplyWorkloadUpdateReport(ctx, randoms.ClusterId, id, &api.WorkloadUpdateReport{
+				RunnerUid: uuid.NewString(), UpdateCount: created.Metadata.UpdateCount,
+				State: api.WORKLOADUPDATEREPORTSTATE_ACCEPTED, ObservedGeneration: convutils.Ref(int64(1)),
+			})).To(BeNil())
+
+			updated := updateWorkloadForTest(router, randoms, id, &api.WorkloadV2UpdateRequest{
+				Metadata: api.WorkloadV2MetadataUpdateParams{Priority: convutils.Ref("low")},
+				Manifest: created.RawManifest,
+			})
+			expectScheduling(updated, created.Metadata.UpdateCount, "low", api.PREEMPTIBILITY_PREEMPTIBLE)
+		})
+
 		It("should populate all updates to the cluster and return the workload in get", func() {
 			for idx, combination := range prioPremCombinations {
 				toCreate := api.WorkloadV2CreateRequest{

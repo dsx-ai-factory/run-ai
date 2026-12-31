@@ -268,6 +268,9 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 		if _, _, stampErr := stampPodOwnershipLabels(ctx, dryRunRecord.EffectiveManifest, uuid.NewString(), workloadType, manifestResourceInfo); stampErr != nil {
 			validationErrors.Add(NewConfigurationError(fmt.Sprintf("failed to stamp pod ownership labels: %v", stampErr)))
 		}
+		if err := w.gvkPluginFactory.CreatePlugin(manifestResourceInfo.ToGvk()).ApplyScheduling(ctx, dryRunRecord.EffectiveManifest, project.ClusterId, nil); err != nil {
+			validationErrors.Add(NewConfigurationError(err.Error()))
+		}
 		if validationErrors.HasErrors() {
 			return nil, validationErrors.ToSubmissionErrors()
 		}
@@ -405,6 +408,10 @@ func (w *WorkloadsV2Impl) CreateWorkloadV2WithDryRun(ctx context.Context, reques
 			submissionErrs = append(submissionErrs, *ToSubmissionErrorV2(e))
 		}
 		return nil, submissionErrs
+	}
+
+	if err := w.gvkPluginFactory.CreatePlugin(manifestResourceInfo.ToGvk()).ApplyScheduling(ctx, qRecord.EffectiveManifest, project.ClusterId, nil); err != nil {
+		return nil, SingleError(NewConfigurationError(err.Error()))
 	}
 
 	// The contract is private server state. Setting it only after policy
@@ -957,6 +964,7 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	qRecord.ResourceVersion = resourceInfo.Version
 	qRecord.ResourceKind = resourceInfo.Kind
 
+	previous := &plugins.PreviousManifest{Raw: qRecord.RawManifest, Effective: qRecord.EffectiveManifest}
 	qRecord.RawManifest = manifest
 	qRecord.EffectiveManifest = effectiveManifest
 
@@ -1009,6 +1017,10 @@ func (w *WorkloadsV2Impl) updateWorkloadV2(ctx context.Context, workloadId strin
 	polErrs := ApplyPolicy(ctx, qRecord, PolicyMaxErrorsInUpdate)
 	if len(polErrs) > 0 {
 		return nil, polErrs[0]
+	}
+
+	if err := w.gvkPluginFactory.CreatePlugin(manifestResourceInfo.ToGvk()).ApplyScheduling(ctx, qRecord.EffectiveManifest, project.ClusterId, previous); err != nil {
+		return nil, SubmissionErrorToApiError(NewConfigurationError(err.Error()))
 	}
 
 	// Existing records created before this contract remain unchanged. Records
