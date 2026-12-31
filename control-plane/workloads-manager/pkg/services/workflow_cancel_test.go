@@ -128,3 +128,53 @@ func TestGenericSuspendDeletionEligibilityUnchanged(t *testing.T) {
 	record := &models.WorkloadsQueueRecord{ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)}
 	g.Expect(validateSuspendAllowed(record, workloadsApi.PHASE_RUNNING)).To(BeNil())
 }
+
+// Workflow cancellation reuses suspend validation, so its rejection must say
+// cancel, while a generic suspend keeps the suspend wording.
+func TestSuspendValidationWording(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		record  *models.WorkloadsQueueRecord
+		phase   workloadsApi.Phase
+		message string
+	}{
+		{
+			name:    "stopped workflow cancellation",
+			record:  &models.WorkloadsQueueRecord{TranslatedFromV1: true, ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_STOPPED)},
+			phase:   workloadsApi.PHASE_STOPPED,
+			message: "cancellation request is not permitted for Stopped workloads",
+		},
+		{
+			name:    "stopped generic suspend",
+			record:  &models.WorkloadsQueueRecord{ResourceGroup: "batch", ResourceKind: "Job", DesiredPhase: string(api.DESIREDPHASE_STOPPED)},
+			phase:   workloadsApi.PHASE_STOPPED,
+			message: "suspend request is not permitted for Stopped workloads",
+		},
+		{
+			name:    "unsynced stopped workflow cancellation",
+			record:  &models.WorkloadsQueueRecord{TranslatedFromV1: true, ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_STOPPED)},
+			phase:   "",
+			message: `cannot cancel workload in desired phase "Stopped"; only Running workloads can be canceled`,
+		},
+		{
+			name:    "unsynced stopped generic suspend",
+			record:  &models.WorkloadsQueueRecord{ResourceGroup: "batch", ResourceKind: "Job", DesiredPhase: string(api.DESIREDPHASE_STOPPED)},
+			phase:   "",
+			message: `cannot suspend workload in desired phase "Stopped"; only Running workloads can be suspended`,
+		},
+		{
+			name:    "workflow cancellation marked for deletion",
+			record:  &models.WorkloadsQueueRecord{TranslatedFromV1: true, ResourceGroup: "argoproj.io", ResourceKind: "Workflow", DesiredPhase: string(api.DESIREDPHASE_DELETED)},
+			phase:   workloadsApi.PHASE_RUNNING,
+			message: "cannot cancel workload marked for deletion",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			err := validateSuspendAllowed(tc.record, tc.phase)
+			g.Expect(err).NotTo(BeNil())
+			g.Expect(err.Code).To(Equal(int32(http.StatusBadRequest)))
+			g.Expect(err.Message).To(Equal(tc.message))
+		})
+	}
+}
