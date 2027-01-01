@@ -110,8 +110,8 @@ describe("form-security-section.vue", () => {
     const numberInputs = settings.findAllComponents(PolicyNumberInput);
     expect(numberInputs).toHaveLength(2);
     expect(numberInputs.every((input) => input.props("isInteger"))).toBe(true);
-    expect(numberInputs[0].vm.minRule(-1)).toBe("Enter a value equal or above 0");
-    expect(numberInputs[1].vm.minRule(-1)).toBe("Enter a value equal or above 0");
+    expect(numberInputs[0].vm.minRule(-1)).toBe("Enter a value equal to or above 0");
+    expect(numberInputs[1].vm.minRule(-1)).toBe("Enter a value equal to or above 0");
     expect(settings.vm.isSupplementalGroupsValid("group-one")).toBe(errorMessages.SUPPLEMENTAL_GROUPS_NOT_VALID);
   });
 
