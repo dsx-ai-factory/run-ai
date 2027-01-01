@@ -103,21 +103,4 @@ The NVIDIA Run:ai control plane installation can be [customized](../../configura
 
 ## Restore the Control Plane
 
-Follow the steps below to restore the control plane including previously backed-up data and configurations:
-
-1. Recreate the Kubernetes environment - Begin by provisioning a new Kubernetes or OpenShift cluster that meets all NVIDIA Run:ai installation [requirements](../../system-requirements/README.md).
-2. Restore Persistent Volumes - Recover the PVs and ensure these volumes are correctly reattached or restored from your backup solution:
-   * PostgreSQL database - Stores control plane metadata
-   * Thanos - Stores workload metrics and historical data
-3. Reinstall the control plane - Install the NVIDIA Run:ai control plane for [Connected](../../installation/guided-installation/connected/multi-cluster.md#install-the-control-plane) or [Air-Gapped](../../installation/guided-installation/air-gapped/multi-cluster.md#install-the-control-plane) environments on the newly created cluster. During installation:
-   * Use the saved Helm configuration overrides to preserve custom settings
-   * Connect the control plane to the recovered PostgreSQL volume
-   * Reconnect Thanos to the restored metrics volume
-
-<Note>
-
-**Note**
-
-For external PostgreSQL databases, ensure the appropriate connection details and credentials are reconfigured. See [Using an External PostgreSQL Instance](../../system-requirements/third-party-services.md#using-an-external-postgresql-instance) for more details.
-
-</Note>
+A validated procedure for restoring the control plane is not currently available. Restoring from a backup can affect synchronization with connected clusters.
