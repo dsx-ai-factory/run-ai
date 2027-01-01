@@ -585,7 +585,7 @@ func tryParseWorkloadTypeParamsInner(requestedCategoryId, requestedPriorityId st
 	result := &dao.WorkloadTypeCreateUpdateFieldsParsed{}
 
 	if isUpdate {
-		if requestedCategoryId == "" && requestedPriorityId == "" && !requestedPreemptibility.IsValid() {
+		if requestedCategoryId == "" && requestedPriorityId == "" && (requestedPreemptibility == nil || !requestedPreemptibility.IsValid()) {
 			err = errors.Join(err, errors.New("at least one of categoryId, priorityId or preemptibility must be provided"))
 		}
 	} else {
