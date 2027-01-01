@@ -278,6 +278,40 @@ var _ = Describe("TestCredentialsGenericSecrets", func() {
 				Expect(createHttpResp.Code).To(Equal(http.StatusBadRequest))
 				Expect(createHttpResp.Body.String()).To(ContainSubstring("keyValuePairs should not be provided when creating credentials from existing secret"))
 			})
+
+			DescribeTable("should fail if a key cannot be a key of the Kubernetes Secret",
+				func(keys []string, expectedMessage string) {
+					keyValuePairs := []api.KeyValuePair{}
+					for _, key := range keys {
+						keyValuePairs = append(keyValuePairs, api.KeyValuePair{
+							Key:   convutils.Ref(key),
+							Value: convutils.Ref(testutils.RandString(10)),
+						})
+					}
+					creationRequest := api.GenericSecretCreationRequest{
+						Meta: api.AssetCreationRequest{
+							Name:      testutils.RandString(5),
+							Scope:     api.SCOPE_PROJECT,
+							ProjectId: convutils.Ref(int32(randoms.ProjectId)),
+						},
+						Spec: api.GenericSecretCreationSpec{
+							KeyValuePairs: &keyValuePairs,
+						},
+					}
+
+					createHttpReq, err := http.NewRequest("POST", urlGenericSecret, makePayload(creationRequest))
+					Expect(err).To(BeNil())
+					createHttpReq.Header = *headerForAdmin(randoms)
+
+					createHttpResp := httptest.NewRecorder()
+					router.ServeHTTP(createHttpResp, createHttpReq)
+					Expect(createHttpResp.Code).To(Equal(http.StatusBadRequest))
+					Expect(createHttpResp.Body.String()).To(ContainSubstring(expectedMessage))
+				},
+				Entry("key with a space", []string{"my key"}, "keyValuePairs[0].key is not a valid Kubernetes Secret key"),
+				Entry("key with a slash", []string{"token", "path/to/key"}, "keyValuePairs[1].key is not a valid Kubernetes Secret key"),
+				Entry("repeated key", []string{"token", "token"}, "keyValuePairs[1].key repeats the key of keyValuePairs[0]"),
+			)
 		})
 
 		Context("existing secret not in the cluster", func() {
