@@ -37,15 +37,54 @@ The NVIDIA Run:ai platform discovers these MIG profiles as whole GPU devices as 
 
 Users can submit workloads by requesting a specific number of GPU devices (X GPU) and NVIDIA Run:ai will allocate X MIG slices (logical devices). The NVIDIA Run:ai platform deducts X GPUs from the workload’s [Project quota](../organization/projects.md), regardless of whether this ‘logical GPU’ represents 1/3 of a physical GPU device or 1/7 of a physical GPU device.
 
+The resource request does not name a MIG profile. To run on a specific profile, select the nodes by their `nvidia.com/gpu.product` label, which includes a `-MIG-<profile>` suffix in single strategy, or submit to a [node pool](../../aiinitiatives/resources/node-pools.md) defined on that label. For example:
+
+```yaml
+spec:
+  nodeSelector:
+    nvidia.com/gpu.product: A100-SXM4-40GB-MIG-3g.20gb
+  containers:
+    - name: example-container
+      resources:
+        limits:
+          nvidia.com/gpu: 1
+```
+
 ## Configuring Mixed MIG Strategy
 
 When deploying MIG using mixed strategy, each GPU in a [node](../../aiinitiatives/resources/nodes.md) can be configured with a different combination of MIG profiles such as 2×2g.20gb and 3×1g.10gb. For details on supported combinations per GPU type, refer to [Supported MIG Profiles](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/index.html#supported-mig-profiles).
 
 In mixed strategy, physical GPU devices continue to be displayed as physical GPU devices by CUDA, and each MIG profile is shown individually. The NVIDIA Run:ai platform identifies the physical GPU devices normally, however, MIG profiles are not visible in the UI or node APIs.
 
-When submitting third-party workloads with this strategy, the user should explicitly specify the exact requested MIG profile (for example, nvidia.com/gpu.product: A100-SXM4-40GB-MIG-3g.20gb). The NVIDIA Run:ai [Scheduler](../../runai-scheduler/scheduling/how-the-scheduler-works.md) finds a node that can provide this specific profile and binds it to the workload.
+When submitting third-party workloads with this strategy, the user should explicitly request the exact MIG profile as a container resource named `nvidia.com/mig-<profile>` (for example, `nvidia.com/mig-3g.20gb`). The NVIDIA Run:ai [Scheduler](../../runai-scheduler/scheduling/how-the-scheduler-works.md) finds a node that can provide this specific profile and binds it to the workload.
+
+For example:
+
+```yaml
+spec:
+  containers:
+    - name: example-container
+      resources:
+        limits:
+          nvidia.com/mig-3g.20gb: 1
+```
+
+In mixed strategy, the `nvidia.com/gpu.product` node label holds the GPU model alone, so it cannot be used to select a MIG profile.
 
 A third-party workload submitted with a MIG profile of type Xg.Ygb (e.g. 3g.40gb or 2g.20gb) is considered as consuming X GPUs. These X GPUs will be deducted from the workload’s project quota of GPUs. For example, a 3g.40gb profile deducts 3 GPUs from the associated Project’s quota, while 2g.20gb deducts 2 GPUs from the associated Project’s quota. This is done to maintain a logical ratio according to the characteristics of the MIG profile.
+
+## Nodes with Different MIG Configurations
+
+MIG profiles are configured per node, so the nodes of one cluster can hold different profiles or have MIG disabled. The [MIG strategy](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-operator-mig.html), however, is set by the NVIDIA GPU Operator for the whole cluster, and it determines how a workload requests GPUs on each node:
+
+| Cluster strategy | Node or GPU configuration | Resource to request |
+| --- | --- | --- |
+| Single | All GPUs on the node have the same MIG profile | `nvidia.com/gpu`, and select the profile with the `nvidia.com/gpu.product` label |
+| Single | MIG disabled on the node | `nvidia.com/gpu` |
+| Mixed | GPU with MIG enabled | `nvidia.com/mig-<profile>` |
+| Mixed | GPU with MIG disabled | `nvidia.com/gpu` |
+
+In single strategy, a `nvidia.com/gpu` request that does not select nodes by label or node pool can be scheduled on either a full GPU or a MIG slice. A node that combines different profiles, or GPUs with MIG enabled and disabled, is not valid in single strategy (its `nvidia.com/gpu.product` label ends in `-MIG-INVALID`). Such a layout requires mixed strategy.
 
 ## Best Practices for Administrators
 
