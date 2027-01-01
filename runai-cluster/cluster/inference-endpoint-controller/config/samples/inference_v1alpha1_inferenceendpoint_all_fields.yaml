@@ -41,6 +41,8 @@ spec:
       - type: prefixCache # Prefers Pods already holding the prompt prefix.
         weight: 10
       # Each type may occur once. Weight 0 keeps a scorer loaded but ignores its score.
+      # scheduling.prefixCacheAffinity belongs to the llm-d-router-v1.1 profile and cannot be set
+      # with gie-v1.5: see inference_v1alpha1_inferenceendpoint_llm_d_router.yaml.
 
 # Controller-written status: illustrative output only, not user configuration.
 # The values below are examples, not an observed cluster state. They show every

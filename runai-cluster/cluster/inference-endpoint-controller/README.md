@@ -17,6 +17,8 @@ operand as not ready.
 Install Gateway API v1 CRDs, InferencePool v1, and the GIE v1alpha2
 InferenceModelRewrite and InferenceObjective CRDs (the endpoint picker watches
 them) on the workload cluster.
+The llm-d-router picker (`epp.profile: llm-d-router-v1.1`) watches the same two kinds in the
+`llm-d.ai` group instead, and only on a cluster that has those CRDs; it starts without them.
 The pinned test manifests are under `test/crds/`. Configure a compatible Gateway
 implementation and an existing Gateway before creating an endpoint. These upstream
 components are prerequisites; the Run:ai chart installs the Run:ai-owned
@@ -74,7 +76,8 @@ another policy that selects the EPP Pod and allows 8081 lets other Pods skip the
 the policies that select the EPP Pod in the endpoint's namespace.
 
 Use `config/samples/inference_v1alpha1_inferenceendpoint.yaml` for the baseline
-API and `_tuned.yaml` for scorer weights. The API group remains `inference.platform.run.ai/v1alpha1`.
+API, `_tuned.yaml` for scorer weights and `_llm_d_router.yaml` for the llm-d-router picker
+(`epp.profile: llm-d-router-v1.1`). The API group remains `inference.platform.run.ai/v1alpha1`.
 The controller manages routing resources; it does not create serving workloads.
 
 ## Build and validation

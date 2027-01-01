@@ -86,6 +86,36 @@ func DNSLabel(value string) string {
 	return label
 }
 
+// Profile names the endpoint-picker configuration the templates render. The
+// controller resolves epp.profile to one of these before rendering.
+type Profile string
+
+const (
+	// ProfileGIE renders the GIE picker configuration: the weighted Scorers.
+	ProfileGIE Profile = "gie"
+	// ProfileLLMDRouter renders the llm-d-router picker configuration for the
+	// filter-then-load method. It has no weights, so it takes no Scorers; it is
+	// tuned by PrefixCacheAffinity.
+	ProfileLLMDRouter Profile = "llm-d-router"
+)
+
+// DefaultMaxTTFTPenaltyMs is the MaxTTFTPenaltyMs rendered when the input sets
+// no PrefixCacheAffinity. It is the measured value; the llm-d default is 18000.
+const DefaultMaxTTFTPenaltyMs = 5000
+
+// PrefixCacheAffinity is the setting of the llm-d-router picker's
+// prefix-cache-affinity filter, the "filter" of filter-then-load.
+type PrefixCacheAffinity struct {
+	// Enabled renders the filter and the prefix producer it reads. Without them
+	// the picker chooses by load alone.
+	Enabled bool
+	// MaxTTFTPenaltyMs is how many milliseconds later the first token may come
+	// from the best pod that holds the prompt prefix than from the best pod
+	// without it, before the picker stops preferring the prefix. Read only when
+	// Enabled.
+	MaxTTFTPenaltyMs int32
+}
+
 // Scorer is one GIE scoring plugin and its weight in the default profile.
 type Scorer struct {
 	// Plugin is the GIE plugin type, for example "queue-scorer".
@@ -128,8 +158,13 @@ type Input struct {
 	// EppImage is the endpoint-picker container image. The controller resolves
 	// epp.profile to its pinned image before rendering.
 	EppImage string
-	// Scorers and their weights. Empty means DefaultScorers.
+	// Profile is the picker configuration to render. Empty means ProfileGIE.
+	Profile Profile
+	// Scorers and their weights, for ProfileGIE only. Empty means DefaultScorers.
 	Scorers []Scorer
+	// PrefixCacheAffinity tunes the filter, for ProfileLLMDRouter only. Nil means
+	// the filter is on with DefaultMaxTTFTPenaltyMs.
+	PrefixCacheAffinity *PrefixCacheAffinity
 	// MetricsEngine is the GIE engine whose metric names the EPP reads, for
 	// example "sglang". Empty means the GIE default, vllm.
 	MetricsEngine string
@@ -213,13 +248,43 @@ func (in *Input) validate() error {
 			errs = append(errs, fmt.Errorf("epp.scheduling.scorers[%d] weight %d is outside 0-100", i, s.Weight))
 		}
 	}
+	if in.Profile == "" {
+		in.Profile = ProfileGIE
+	}
+	switch in.Profile {
+	// A setting of the other picker is rejected, not dropped: dropping it would
+	// leave a spec that claims a tuning the picker does not apply.
+	case ProfileGIE:
+		if in.PrefixCacheAffinity != nil {
+			errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity cannot be set with the %s picker: only the %s picker has this filter", in.Profile, ProfileLLMDRouter))
+		}
+		if len(in.Scorers) == 0 {
+			in.Scorers = DefaultScorers()
+		}
+	case ProfileLLMDRouter:
+		if len(in.Scorers) > 0 {
+			errs = append(errs, fmt.Errorf("epp.scheduling.scorers cannot be set with the %s picker: filter-then-load has no scorer weights", in.Profile))
+		}
+		if in.PrefixCacheAffinity == nil {
+			in.PrefixCacheAffinity = &PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: DefaultMaxTTFTPenaltyMs}
+		}
+		// 0 is not a small penalty: the picker reads it as "never leave the prefix".
+		if affinity := in.PrefixCacheAffinity; affinity.Enabled && affinity.MaxTTFTPenaltyMs < 1 {
+			errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs %d is below 1", affinity.MaxTTFTPenaltyMs))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("unknown picker profile %q", in.Profile))
+	}
 	if in.GatewayNamespace == "" {
 		in.GatewayNamespace = in.Namespace
 	}
-	if len(in.Scorers) == 0 {
-		in.Scorers = DefaultScorers()
-	}
 	return errors.Join(errs...)
+}
+
+// UsesLLMDRouter tells the templates to write the llm-d-router picker's
+// configuration and permissions instead of the GIE picker's.
+func (in Input) UsesLLMDRouter() bool {
+	return in.Profile == ProfileLLMDRouter
 }
 
 // Render returns the child objects for the given input in apply order. Every

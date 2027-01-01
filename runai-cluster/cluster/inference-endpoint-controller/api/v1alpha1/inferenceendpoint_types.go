@@ -165,26 +165,66 @@ type ScorerSpec struct {
 	Weight int32 `json:"weight"`
 }
 
-// SchedulingSpec tunes pod selection.
+// DefaultMaxTTFTPenaltyMs is the maxTTFTPenaltyMs of an endpoint that does not
+// set it. It is the measured value; the llm-d default is 18000.
+const DefaultMaxTTFTPenaltyMs = 5000
+
+// PrefixCacheAffinitySpec tunes the llm-d-router filter that keeps a request on
+// the pods that already hold its prompt prefix.
+type PrefixCacheAffinitySpec struct {
+	// enabled turns the filter on. When it is off the picker chooses by load
+	// alone. Defaults to true.
+	// +optional
+	// +kubebuilder:default=true
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// maxTTFTPenaltyMs is how many milliseconds later the first token may come
+	// from the best pod that holds the prefix than from the best pod without it.
+	// Above it the picker stops preferring the prefix for that request. It has no
+	// effect when the filter is off. Defaults to 5000.
+	// +optional
+	// +kubebuilder:default=5000
+	// +kubebuilder:validation:Minimum=1
+	MaxTTFTPenaltyMs *int32 `json:"maxTTFTPenaltyMs,omitempty"`
+}
+
+// SchedulingSpec tunes pod selection. Each setting belongs to one profile, and
+// the controller rejects an endpoint that sets it with the other one.
 type SchedulingSpec struct {
-	// scorers and their weights. Defaults to queue 30, kvCache 20, prefixCache 10.
+	// scorers and their weights, for the gie-v1.5 profile. Defaults to queue 30,
+	// kvCache 20, prefixCache 10.
 	// +optional
 	// +listType=map
 	// +listMapKey=type
 	Scorers []ScorerSpec `json:"scorers,omitempty"`
+
+	// prefixCacheAffinity tunes the prefix-cache affinity filter, for the
+	// llm-d-router-v1.1 profile. Omitted means the filter is on with
+	// maxTTFTPenaltyMs 5000.
+	// +optional
+	PrefixCacheAffinity *PrefixCacheAffinitySpec `json:"prefixCacheAffinity,omitempty"`
 }
 
 // EppProfile identifies a supported endpoint-picker configuration contract.
-// +kubebuilder:validation:Enum=gie-v1.5
+// +kubebuilder:validation:Enum=gie-v1.5;llm-d-router-v1.1
 type EppProfile string
 
 const (
-	// EppProfileGIEV15 selects the GIE v1.5.0 endpoint picker.
+	// EppProfileGIEV15 selects the GIE v1.5.0 endpoint picker, which ranks pods
+	// by the weighted scheduling.scorers.
 	EppProfileGIEV15 EppProfile = "gie-v1.5"
 	// EppImageGIEV15 is the image pinned by EppProfileGIEV15.
 	EppImageGIEV15 = "registry.k8s.io/gateway-api-inference-extension/epp:v1.5.0"
+	// EppProfileLLMDRouterV11 selects the llm-d-router v1.1.0 endpoint picker
+	// with the filter-then-load method: keep the pods that hold the prompt
+	// prefix, then pick the least loaded one. scheduling.prefixCacheAffinity
+	// tunes the first part. The GIE v1.5.0 picker cannot load the plugins this
+	// method needs.
+	EppProfileLLMDRouterV11 EppProfile = "llm-d-router-v1.1"
+	// EppImageLLMDRouterV11 is the image pinned by EppProfileLLMDRouterV11.
+	EppImageLLMDRouterV11 = "ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0"
 	// EnvoyImageGIEV15 is the Envoy image of the GIE v1.5.0 standalone chart. A
-	// protected endpoint runs it next to the EPP.
+	// protected endpoint runs it next to the EPP, whichever profile it has.
 	EnvoyImageGIEV15 = "docker.io/envoyproxy/envoy:distroless-v1.33.2"
 	// EnvoyPort is the port of the EPP Service that a protected endpoint's auth
 	// proxy sends allowed requests to.

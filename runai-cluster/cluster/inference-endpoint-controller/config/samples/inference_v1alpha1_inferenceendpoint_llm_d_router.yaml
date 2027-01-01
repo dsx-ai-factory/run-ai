@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# The llama3 endpoint on the llm-d-router picker, which runs the filter-then-load method:
+# keep the Pods that hold the prompt prefix, then pick the least loaded one.
+#
+#   epp.scheduling.prefixCacheAffinity  → EPP ConfigMap; a change rolls the EPP Deployment
+#                                          (config-hash annotation).
+#   epp.scheduling.scorers              → not allowed with this profile; the endpoint reports
+#                                          Ready=False ApplyFailed.
+apiVersion: inference.platform.run.ai/v1alpha1
+kind: InferenceEndpoint
+metadata:
+  name: llama3
+  namespace: model-serving
+spec:
+  workload:
+    selector:
+      matchLabels:
+        app: vllm-llama3
+    port: 8000
+  routing:
+    gatewayRef:
+      name: inference-agw
+    hostnames:
+    - llama3.test
+  epp:
+    profile: llm-d-router-v1.1    # pins the llm-d-router v1.1.0 image and its configuration
+    scheduling:
+      prefixCacheAffinity:        # omit the whole block for the defaults below
+        enabled: true             # false: the picker chooses by load alone
+        maxTTFTPenaltyMs: 5000    # minimum 1. Above this wait for the first token the prefix is given up.

@@ -120,6 +120,37 @@ var _ = Describe("InferenceEndpoint CRD validation", func() {
 		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
 	})
 
+	It("accepts the llm-d-router profile without scheduling settings", func() {
+		ie := validEndpoint()
+		ie.Spec.Epp.Profile = EppProfileLLMDRouterV11
+		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+		Expect(ie.Spec.Epp.Scheduling).To(BeNil())
+	})
+
+	It("fills the prefix-cache affinity defaults: filter on, the measured penalty", func() {
+		ie := validEndpoint()
+		ie.Spec.Epp.Profile = EppProfileLLMDRouterV11
+		ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{}}
+		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+		affinity := ie.Spec.Epp.Scheduling.PrefixCacheAffinity
+		Expect(affinity.Enabled).To(HaveValue(BeTrue()))
+		Expect(affinity.MaxTTFTPenaltyMs).To(HaveValue(BeEquivalentTo(DefaultMaxTTFTPenaltyMs)), "the schema default and the constant agree")
+	})
+
+	DescribeTable("accepts a prefix-cache affinity setting",
+		func(enabled bool, maxTTFTPenaltyMs int32) {
+			ie := validEndpoint()
+			ie.Spec.Epp.Profile = EppProfileLLMDRouterV11
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{
+				Enabled: &enabled, MaxTTFTPenaltyMs: &maxTTFTPenaltyMs,
+			}}
+			Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+		},
+		Entry("the llm-d penalty", true, int32(18000)),
+		Entry("the smallest penalty", true, int32(1)),
+		Entry("filter off", false, int32(DefaultMaxTTFTPenaltyMs)),
+	)
+
 	It("accepts every sample in config/samples", func() {
 		files, err := filepath.Glob(filepath.Join("..", "..", "config", "samples", "inference_v1alpha1_inferenceendpoint*.yaml"))
 		Expect(err).NotTo(HaveOccurred())
@@ -185,6 +216,16 @@ var _ = Describe("InferenceEndpoint CRD validation", func() {
 		}),
 		Entry("scorer weight above 100", func(ie *InferenceEndpoint) {
 			ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{{Type: ScorerQueue, Weight: 101}}}
+		}),
+		Entry("prefix-cache affinity penalty 0", func(ie *InferenceEndpoint) {
+			penalty := int32(0)
+			ie.Spec.Epp.Profile = EppProfileLLMDRouterV11
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}}
+		}),
+		Entry("negative prefix-cache affinity penalty", func(ie *InferenceEndpoint) {
+			penalty := int32(-1)
+			ie.Spec.Epp.Profile = EppProfileLLMDRouterV11
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}}
 		}),
 		Entry("duplicate scorer type", func(ie *InferenceEndpoint) {
 			ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{

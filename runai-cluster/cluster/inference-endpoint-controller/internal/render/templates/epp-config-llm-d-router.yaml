@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# The endpoint-picker configuration of the llm-d-router picker. epp.yaml includes it as the
+# default-plugins.yaml key of the EPP ConfigMap in place of the GIE configuration. It lives in its
+# own file so that the two configurations change independently.
+#
+# The method is filter-then-load. The filter keeps the Pods that already hold the prompt prefix, and
+# the load score then picks the least loaded Pod among those left. With the filter the prefix cache
+# is kept, with the load score the requests are spread evenly. .PrefixCacheAffinity turns the filter
+# off, which leaves the load score alone, or changes how much waiting the prefix is worth.
+{{- define "epp-config-llm-d-router" }}
+  default-plugins.yaml: |
+    apiVersion: llm-d.ai/v1
+    kind: EndpointPickerConfig
+    plugins:
+{{- if .PrefixCacheAffinity.Enabled }}
+    - type: approx-prefix-cache-producer
+{{- end }}
+{{- /*
+  The load score reads the in-flight tokens this producer counts, and so does the filter's load
+  gate. It is declared, although the picker would add it by default, so that the configuration
+  names everything it depends on.
+*/}}
+    - type: inflight-load-producer
+{{- if .PrefixCacheAffinity.Enabled }}
+    - type: prefix-cache-affinity-filter
+      parameters:
+        maxTTFTPenaltyMs: {{ .PrefixCacheAffinity.MaxTTFTPenaltyMs }}
+{{- end }}
+    - type: token-load-scorer
+    - type: metrics-data-source
+      parameters:
+        scheme: "http"
+        path: "/metrics"
+        insecureSkipVerify: true
+    - type: core-metrics-extractor
+{{- if .MetricsEngine }}
+      parameters:
+        defaultEngine: {{ .MetricsEngine | toJSON }}
+{{- end }}
+    - type: utilization-detector
+    schedulingProfiles:
+    - name: default
+      plugins:
+{{- if .PrefixCacheAffinity.Enabled }}
+      - pluginRef: prefix-cache-affinity-filter
+{{- end }}
+      - pluginRef: token-load-scorer
+        weight: 1
+      - pluginRef: utilization-detector
+{{- end }}
