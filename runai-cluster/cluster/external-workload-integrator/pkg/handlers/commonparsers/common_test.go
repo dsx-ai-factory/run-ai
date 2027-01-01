@@ -99,6 +99,17 @@ var _ = Describe("TestCommonPArsers", Ordered, func() {
 			MultiplyRequestedResourcesPerNumberOfRequestedPods(1, testExternalWorkload)
 			test.ValidateRequestedResources(Default, 1, testExternalWorkload.Spec.RequestedResources, requestedResources)
 		})
+		It("totals per-device GPU memory across two pods", func() {
+			podTemplate.Annotations = map[string]string{
+				"nvidia.com/container.worker.gpu-memory.request": "9G",
+				commonconstants.AnnotationGpuFractionDevices:     "2",
+			}
+			externalWorkload.Spec.RequestedResources = GetPodRequestedResources(podTemplate)
+			MultiplyRequestedResourcesPerNumberOfRequestedPods(2, externalWorkload)
+
+			request := externalWorkload.Spec.RequestedResources.Requests[commonconstants.GpuMemoryResourceName]
+			Expect(request.String()).To(Equal("36G"))
+		})
 		It(">1 replicas", func() {
 			for i := 2; i < 12; i++ {
 				testExternalWorkload = externalWorkload.DeepCopy()
