@@ -12,7 +12,5 @@ properties:
     nullable: true
   profile:
     $ref: "./LoadAwareRoutingProfile.yaml"
-  weights:
-    $ref: "./LoadAwareRoutingWeights.yaml"
   modelServer:
     $ref: "./LoadAwareRoutingModelServer.yaml"

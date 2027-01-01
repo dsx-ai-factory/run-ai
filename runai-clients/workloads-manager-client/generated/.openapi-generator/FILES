@@ -45,7 +45,6 @@ docs/Label.md
 docs/LoadAwareRouting.md
 docs/LoadAwareRoutingModelServer.md
 docs/LoadAwareRoutingProfile.md
-docs/LoadAwareRoutingWeights.md
 docs/MnnvlMode.md
 docs/NIMServiceMetadataCreateParams.md
 docs/NVIDIANIMAPI.md
@@ -174,7 +173,6 @@ model_label.go
 model_load_aware_routing.go
 model_load_aware_routing_model_server.go
 model_load_aware_routing_profile.go
-model_load_aware_routing_weights.go
 model_mnnvl_mode.go
 model_networking_endpoint.go
 model_networking_service.go

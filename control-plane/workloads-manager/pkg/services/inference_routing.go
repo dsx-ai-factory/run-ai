@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"reflect"
 
 	clustersapi "github.com/dsx-ai-factory/run-ai/control-plane/cluster-service/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
@@ -28,9 +27,7 @@ const (
 	loadAwareRoutingUnavailableMessage          = "load-aware routing is not available on this cluster"
 	inferenceRoutingNetworkingOnlyUpdateMessage = "the networking of a workload with load-aware routing can change only through a workload update"
 	inferenceRoutingFixedAtCreationMessage      = "loadAwareRouting settings can only be set when the workload is created"
-	loadAwareRoutingRequiresEnabledMessage      = "profile, weights and modelServer require loadAwareRouting.enabled: true"
-	loadAwareRoutingWeightsNeedCustomMessage    = "weights can only be used with profile: custom"
-	loadAwareRoutingCustomNeedsWeightsMessage   = "profile custom needs weights with at least one weight above 0"
+	loadAwareRoutingRequiresEnabledMessage      = "profile and modelServer require loadAwareRouting.enabled: true"
 	inferenceRoutingUnsupportedWorkloadMessage  = "load-aware routing is supported only for distributed inference and NIM service workloads"
 )
 
@@ -60,37 +57,39 @@ func inferenceRoutingAdapterFor(trustedConvertedFromNative, trustedNIMService bo
 
 // InferenceEndpoint spec.epp fields that the routing settings fill.
 const (
-	eppModelServerKey = "modelServer"
-	eppSchedulingKey  = "scheduling"
-	eppScorersKey     = "scorers"
+	eppModelServerKey         = "modelServer"
+	eppSchedulingKey          = "scheduling"
+	eppPrefixCacheAffinityKey = "prefixCacheAffinity"
 )
 
-// eppScorer is one entry of the InferenceEndpoint spec.epp.scheduling.scorers.
-type eppScorer struct {
-	Type   string `json:"type"`
-	Weight int32  `json:"weight"`
+// eppPrefixCacheAffinity is the InferenceEndpoint
+// spec.epp.scheduling.prefixCacheAffinity: the filter that keeps a request on the
+// replicas that hold its prompt beginning. Both fields are always written, also
+// maxTTFTPenaltyMs with the filter off, where it has no effect: the CRD fills in
+// a missing field, and the cluster waits until the InferenceEndpoint it reads
+// back equals the spec it was sent.
+type eppPrefixCacheAffinity struct {
+	Enabled          bool  `json:"enabled"`
+	MaxTTFTPenaltyMs int32 `json:"maxTTFTPenaltyMs"`
 }
 
-// InferenceEndpoint scorer types.
-const (
-	scorerQueue       = "queue"
-	scorerKVCache     = "kvCache"
-	scorerPrefixCache = "prefixCache"
-)
+// crdDefaultMaxTTFTPenaltyMs is the maxTTFTPenaltyMs the InferenceEndpoint CRD
+// fills in when it is missing. It is the value the routing benchmark measured.
+const crdDefaultMaxTTFTPenaltyMs = 5000
 
-// profileScorers are the weights of the fixed profiles. They are placeholders
-// until the routing benchmark sets them. Users see only the profile name, so
-// the weights can change between releases without changing the API.
-var profileScorers = map[api.LoadAwareRoutingProfile][]eppScorer{
-	api.LOADAWAREROUTINGPROFILE_BALANCED:       {{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}},
-	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {{scorerQueue, 3}, {scorerKVCache, 2}, {scorerPrefixCache, 0}},
-	api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY: {{scorerQueue, 2}, {scorerKVCache, 1}, {scorerPrefixCache, 5}},
+// profilePrefixCacheAffinity are the filter settings of the profiles. Users see
+// only the profile name, so the settings can change between releases without
+// changing the API. 18000 is the llm-d-router default, which stays with the
+// cached prompt for longer.
+var profilePrefixCacheAffinity = map[api.LoadAwareRoutingProfile]eppPrefixCacheAffinity{
+	api.LOADAWAREROUTINGPROFILE_BALANCED:       {Enabled: true, MaxTTFTPenaltyMs: crdDefaultMaxTTFTPenaltyMs},
+	api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY: {Enabled: true, MaxTTFTPenaltyMs: 18000},
+	api.LOADAWAREROUTINGPROFILE_LEAST_LOADED:   {Enabled: false, MaxTTFTPenaltyMs: crdDefaultMaxTTFTPenaltyMs},
 }
 
-// controllerDefaultScorers are the weights the inference endpoint controller
-// applies when an InferenceEndpoint has no scorers, as endpoints created before
-// the routing profiles have.
-var controllerDefaultScorers = []eppScorer{{scorerQueue, 30}, {scorerKVCache, 20}, {scorerPrefixCache, 10}}
+// controllerDefaultPrefixCacheAffinity are the settings the inference endpoint
+// controller applies when an InferenceEndpoint does not set the filter.
+var controllerDefaultPrefixCacheAffinity = eppPrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: crdDefaultMaxTTFTPenaltyMs}
 
 // inferenceRoutingOptedIn reports whether the workload spec selects the inference
 // endpoint path.
@@ -103,41 +102,21 @@ func loadAwareRoutingEnabled(loadAwareRouting *api.LoadAwareRouting) bool {
 }
 
 // validateLoadAwareRouting rejects settings that do not apply, so they are never
-// silently ignored. The schema enforces the enums and the weight range.
+// silently ignored. The schema enforces the enums.
 func validateLoadAwareRouting(loadAwareRouting *api.LoadAwareRouting) *api.SubmissionErrorV2 {
 	if loadAwareRouting == nil {
 		return nil
 	}
 	if !loadAwareRoutingEnabled(loadAwareRouting) {
-		if loadAwareRouting.Profile != nil || loadAwareRouting.Weights != nil || loadAwareRouting.ModelServer != nil {
+		if loadAwareRouting.Profile != nil || loadAwareRouting.ModelServer != nil {
 			return NewConfigurationError(loadAwareRoutingRequiresEnabledMessage)
 		}
-		return nil
-	}
-	custom := effectiveProfile(loadAwareRouting.Profile) == api.LOADAWAREROUTINGPROFILE_CUSTOM
-	if !custom && loadAwareRouting.Weights != nil {
-		return NewConfigurationError(loadAwareRoutingWeightsNeedCustomMessage)
-	}
-	if custom && !anyWeightAboveZero(loadAwareRouting.Weights) {
-		return NewConfigurationError(loadAwareRoutingCustomNeedsWeightsMessage)
 	}
 	return nil
 }
 
-func anyWeightAboveZero(weights *api.LoadAwareRoutingWeights) bool {
-	if weights == nil {
-		return false
-	}
-	for _, weight := range []*int32{weights.Queue, weights.KvCache, weights.PrefixCache} {
-		if convutils.Deref(weight, 0) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // loadAwareRoutingSettings are the keys that only apply while routing is enabled.
-var loadAwareRoutingSettings = []string{"profile", "weights", "modelServer"}
+var loadAwareRoutingSettings = []string{"profile", "modelServer"}
 
 // sentLoadAwareRoutingSettings returns the routing settings that the request
 // itself sets, before the policy defaults are merged in.
@@ -147,7 +126,6 @@ func sentLoadAwareRoutingSettings(loadAwareRouting *api.LoadAwareRouting) map[st
 	}
 	return map[string]bool{
 		"profile":     loadAwareRouting.Profile != nil,
-		"weights":     loadAwareRouting.Weights != nil,
 		"modelServer": loadAwareRouting.ModelServer != nil,
 	}
 }
@@ -193,15 +171,6 @@ func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool
 	if block["modelServer"] == nil {
 		block["modelServer"] = string(api.LOADAWAREROUTINGMODELSERVER_VLLM)
 	}
-	if block["profile"] != string(api.LOADAWAREROUTINGPROFILE_CUSTOM) {
-		if sent["weights"] && block["weights"] == nil {
-			// The merge drops an empty weights map, so the later check would not see it.
-			return NewConfigurationError(loadAwareRoutingWeightsNeedCustomMessage)
-		}
-		if !sent["weights"] {
-			delete(block, "weights")
-		}
-	}
 	return nil
 }
 
@@ -213,21 +182,10 @@ func effectiveProfile(profile *api.LoadAwareRoutingProfile) api.LoadAwareRouting
 	return *profile
 }
 
-// loadAwareRoutingScorers returns the InferenceEndpoint scorers for a validated block.
-func loadAwareRoutingScorers(loadAwareRouting *api.LoadAwareRouting) []eppScorer {
-	profile := effectiveProfile(loadAwareRouting.Profile)
-	if profile != api.LOADAWAREROUTINGPROFILE_CUSTOM {
-		return profileScorers[profile]
-	}
-	weights := loadAwareRouting.Weights
-	if weights == nil {
-		weights = &api.LoadAwareRoutingWeights{}
-	}
-	return []eppScorer{
-		{scorerQueue, convutils.Deref(weights.Queue, 0)},
-		{scorerKVCache, convutils.Deref(weights.KvCache, 0)},
-		{scorerPrefixCache, convutils.Deref(weights.PrefixCache, 0)},
-	}
+// loadAwareRoutingPrefixCacheAffinity returns the InferenceEndpoint filter
+// settings for a validated block.
+func loadAwareRoutingPrefixCacheAffinity(loadAwareRouting *api.LoadAwareRouting) eppPrefixCacheAffinity {
+	return profilePrefixCacheAffinity[effectiveProfile(loadAwareRouting.Profile)]
 }
 
 // resolvedLoadAwareRouting returns the block with its defaults filled in, so the
@@ -361,14 +319,17 @@ func applyInferenceRouting(
 }
 
 // setEppRouting writes the routing settings onto the InferenceEndpoint: the
-// profile's scorers, and the engine unless it is the endpoint picker default vllm.
-// The scorers are resolved here, at creation, so a later change of the profile
-// weights does not change running workloads.
+// profile's filter settings, and the engine unless it is the endpoint picker
+// default vllm. The settings are written in full and resolved here, at creation,
+// so a later change of the profile mapping or of the controller defaults does not
+// change running workloads.
 func setEppRouting(inference *api.ExternalAccessInference, routing *api.WorkloadV2ConfigurationInferenceRouting) {
 	if routing == nil || routing.LoadAwareRouting == nil {
 		return
 	}
-	inference.Epp[eppSchedulingKey] = map[string]interface{}{eppScorersKey: loadAwareRoutingScorers(routing.LoadAwareRouting)}
+	inference.Epp[eppSchedulingKey] = map[string]interface{}{
+		eppPrefixCacheAffinityKey: loadAwareRoutingPrefixCacheAffinity(routing.LoadAwareRouting),
+	}
 	if modelServer := effectiveModelServer(routing.LoadAwareRouting.ModelServer); modelServer != api.LOADAWAREROUTINGMODELSERVER_VLLM {
 		inference.Epp[eppModelServerKey] = string(modelServer)
 	}
@@ -402,30 +363,27 @@ func validateInferenceRoutingUnchanged(existing *models.WorkloadConfiguration, r
 	if existingModelServer(existingInference) != effectiveModelServer(routing.LoadAwareRouting.ModelServer) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
-	scorers, err := existingScorers(existingInference)
+	prefixCacheAffinity, err := existingPrefixCacheAffinity(existingInference)
 	if err != nil {
-		return NewSubmissionError(http.StatusInternalServerError, "read the stored load-aware routing scorers", err)
+		return NewSubmissionError(http.StatusInternalServerError, "read the stored load-aware routing settings", err)
 	}
-	if !reflect.DeepEqual(scorers, loadAwareRoutingScorers(routing.LoadAwareRouting)) {
+	if prefixCacheAffinity != loadAwareRoutingPrefixCacheAffinity(routing.LoadAwareRouting) {
 		return NewConfigurationError(inferenceRoutingFixedAtCreationMessage)
 	}
 	return nil
 }
 
-// sameLoadAwareRouting compares the user's selection, not the weights a fixed
-// profile resolves to, so a later change of the profile weights does not reject
+// sameLoadAwareRouting compares the user's selection, not the settings the
+// profile resolves to, so a later change of the profile mapping does not reject
 // an update that keeps the routing.
 func sameLoadAwareRouting(stored, requested *api.LoadAwareRouting) bool {
-	storedProfile := effectiveProfile(stored.Profile)
-	if storedProfile != effectiveProfile(requested.Profile) || effectiveModelServer(stored.ModelServer) != effectiveModelServer(requested.ModelServer) {
-		return false
-	}
-	return storedProfile != api.LOADAWAREROUTINGPROFILE_CUSTOM || reflect.DeepEqual(loadAwareRoutingScorers(stored), loadAwareRoutingScorers(requested))
+	return effectiveProfile(stored.Profile) == effectiveProfile(requested.Profile) &&
+		effectiveModelServer(stored.ModelServer) == effectiveModelServer(requested.ModelServer)
 }
 
 // keepCreationRouting keeps an updated workload on the routing it was created
-// with: the stored selection and the scorers resolved at creation, which a later
-// change of the profile weights must not replace on a running workload.
+// with: the stored selection and the filter settings resolved at creation, which
+// a later change of the profile mapping must not replace on a running workload.
 func keepCreationRouting(existing, updated *models.WorkloadConfiguration) {
 	existingInference, updatedInference := existingInferenceRouting(existing), existingInferenceRouting(updated)
 	if existingInference == nil || updatedInference == nil {
@@ -439,21 +397,22 @@ func keepCreationRouting(existing, updated *models.WorkloadConfiguration) {
 	updated.LoadAwareRouting = existing.LoadAwareRouting
 }
 
-// existingScorers reads the scorers that the workload was created with.
-func existingScorers(inference *api.ExternalAccessInference) ([]eppScorer, error) {
+// existingPrefixCacheAffinity reads the filter settings that the workload was
+// created with. setEppRouting writes every value, so a stored block is complete.
+func existingPrefixCacheAffinity(inference *api.ExternalAccessInference) (eppPrefixCacheAffinity, error) {
 	scheduling, ok := inference.Epp[eppSchedulingKey].(map[string]interface{})
-	if !ok || scheduling[eppScorersKey] == nil {
-		return controllerDefaultScorers, nil
+	if !ok || scheduling[eppPrefixCacheAffinityKey] == nil {
+		return controllerDefaultPrefixCacheAffinity, nil
 	}
-	raw, err := json.Marshal(scheduling[eppScorersKey])
+	raw, err := json.Marshal(scheduling[eppPrefixCacheAffinityKey])
 	if err != nil {
-		return nil, fmt.Errorf("encode scorers: %w", err)
+		return eppPrefixCacheAffinity{}, fmt.Errorf("encode prefixCacheAffinity: %w", err)
 	}
-	var scorers []eppScorer
-	if err := json.Unmarshal(raw, &scorers); err != nil {
-		return nil, fmt.Errorf("decode scorers: %w", err)
+	var prefixCacheAffinity eppPrefixCacheAffinity
+	if err := json.Unmarshal(raw, &prefixCacheAffinity); err != nil {
+		return eppPrefixCacheAffinity{}, fmt.Errorf("decode prefixCacheAffinity: %w", err)
 	}
-	return scorers, nil
+	return prefixCacheAffinity, nil
 }
 
 // existingModelServer reads the engine that the workload was created with.

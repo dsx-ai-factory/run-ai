@@ -341,7 +341,6 @@ docs/LoadAwareRoutingProfileOptions.md
 docs/LoadAwareRoutingProfileOptionsOptionsInner.md
 docs/LoadAwareRoutingProfileRules.md
 docs/LoadAwareRoutingRules.md
-docs/LoadAwareRoutingWeights.md
 docs/ManifestSnapshotRequest.md
 docs/ManifestSnapshotResponse.md
 docs/MasterSpec.md
@@ -1014,7 +1013,6 @@ model_load_aware_routing_profile_options.go
 model_load_aware_routing_profile_options_options_inner.go
 model_load_aware_routing_profile_rules.go
 model_load_aware_routing_rules.go
-model_load_aware_routing_weights.go
 model_manifest_snapshot_request.go
 model_manifest_snapshot_response.go
 model_master_spec.go

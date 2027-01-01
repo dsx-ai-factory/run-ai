@@ -236,7 +236,6 @@ docs/LoadAwareRoutingProfileOptions.md
 docs/LoadAwareRoutingProfileOptionsOptionsInner.md
 docs/LoadAwareRoutingProfileRules.md
 docs/LoadAwareRoutingRules.md
-docs/LoadAwareRoutingWeights.md
 docs/Mapping.md
 docs/MappingCreUpdRequest.md
 docs/MappingDeleteSpecSelectorsReq.md
@@ -708,7 +707,6 @@ model_load_aware_routing_profile_options.go
 model_load_aware_routing_profile_options_options_inner.go
 model_load_aware_routing_profile_rules.go
 model_load_aware_routing_rules.go
-model_load_aware_routing_weights.go
 model_mapping.go
 model_mapping_cre_upd_request.go
 model_mapping_delete_spec_selectors_req.go

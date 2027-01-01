@@ -49,7 +49,6 @@ pkg/api/model_label.go
 pkg/api/model_load_aware_routing.go
 pkg/api/model_load_aware_routing_model_server.go
 pkg/api/model_load_aware_routing_profile.go
-pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_mnnvl_mode.go
 pkg/api/model_networking_endpoint.go
 pkg/api/model_networking_service.go

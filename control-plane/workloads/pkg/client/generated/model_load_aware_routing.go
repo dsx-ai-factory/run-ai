@@ -25,7 +25,6 @@ type LoadAwareRouting struct {
 	// Turns load-aware routing on.
 	Enabled     NullableBool                        `json:"enabled,omitempty"`
 	Profile     NullableLoadAwareRoutingProfile     `json:"profile,omitempty"`
-	Weights     NullableLoadAwareRoutingWeights     `json:"weights,omitempty"`
 	ModelServer NullableLoadAwareRoutingModelServer `json:"modelServer,omitempty"`
 }
 
@@ -136,49 +135,6 @@ func (o *LoadAwareRouting) UnsetProfile() {
 	o.Profile.Unset()
 }
 
-// GetWeights returns the Weights field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *LoadAwareRouting) GetWeights() LoadAwareRoutingWeights {
-	if o == nil || IsNil(o.Weights.Get()) {
-		var ret LoadAwareRoutingWeights
-		return ret
-	}
-	return *o.Weights.Get()
-}
-
-// GetWeightsOk returns a tuple with the Weights field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *LoadAwareRouting) GetWeightsOk() (*LoadAwareRoutingWeights, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Weights.Get(), o.Weights.IsSet()
-}
-
-// HasWeights returns a boolean if a field has been set.
-func (o *LoadAwareRouting) HasWeights() bool {
-	if o != nil && o.Weights.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetWeights gets a reference to the given NullableLoadAwareRoutingWeights and assigns it to the Weights field.
-func (o *LoadAwareRouting) SetWeights(v LoadAwareRoutingWeights) {
-	o.Weights.Set(&v)
-}
-
-// SetWeightsNil sets the value for Weights to be an explicit nil
-func (o *LoadAwareRouting) SetWeightsNil() {
-	o.Weights.Set(nil)
-}
-
-// UnsetWeights ensures that no value is present for Weights, not even an explicit nil
-func (o *LoadAwareRouting) UnsetWeights() {
-	o.Weights.Unset()
-}
-
 // GetModelServer returns the ModelServer field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *LoadAwareRouting) GetModelServer() LoadAwareRoutingModelServer {
 	if o == nil || IsNil(o.ModelServer.Get()) {
@@ -237,9 +193,6 @@ func (o LoadAwareRouting) ToMap() (map[string]interface{}, error) {
 	}
 	if o.Profile.IsSet() {
 		toSerialize["profile"] = o.Profile.Get()
-	}
-	if o.Weights.IsSet() {
-		toSerialize["weights"] = o.Weights.Get()
 	}
 	if o.ModelServer.IsSet() {
 		toSerialize["modelServer"] = o.ModelServer.Get()

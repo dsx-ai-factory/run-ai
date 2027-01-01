@@ -338,7 +338,6 @@ export * from './loadAwareRoutingProfileOptions';
 export * from './loadAwareRoutingProfileOptionsOptionsInner';
 export * from './loadAwareRoutingProfileRules';
 export * from './loadAwareRoutingRules';
-export * from './loadAwareRoutingWeights';
 export * from './manifestSnapshotRequest';
 export * from './manifestSnapshotResponse';
 export * from './masterSpec';
@@ -1072,7 +1071,6 @@ import { LoadAwareRoutingProfileOptions } from './loadAwareRoutingProfileOptions
 import { LoadAwareRoutingProfileOptionsOptionsInner } from './loadAwareRoutingProfileOptionsOptionsInner';
 import { LoadAwareRoutingProfileRules } from './loadAwareRoutingProfileRules';
 import { LoadAwareRoutingRules } from './loadAwareRoutingRules';
-import { LoadAwareRoutingWeights } from './loadAwareRoutingWeights';
 import { ManifestSnapshotRequest } from './manifestSnapshotRequest';
 import { ManifestSnapshotResponse } from './manifestSnapshotResponse';
 import { MasterSpec } from './masterSpec';
@@ -1851,7 +1849,6 @@ let typeMap: {[index: string]: any} = {
     "LoadAwareRoutingProfileOptionsOptionsInner": LoadAwareRoutingProfileOptionsOptionsInner,
     "LoadAwareRoutingProfileRules": LoadAwareRoutingProfileRules,
     "LoadAwareRoutingRules": LoadAwareRoutingRules,
-    "LoadAwareRoutingWeights": LoadAwareRoutingWeights,
     "ManifestSnapshotRequest": ManifestSnapshotRequest,
     "ManifestSnapshotResponse": ManifestSnapshotResponse,
     "MasterSpec": MasterSpec,

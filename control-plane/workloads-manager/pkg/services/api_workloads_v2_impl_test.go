@@ -1024,7 +1024,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 					Entry("null service", `[{"services":[null]}]`, "networking[0].services[0] must contain spec or ref"),
 					Entry("service with both spec and ref", `[{"services":[{"spec":{"name":"one","selector":{"app":"one"},"ports":[{"port":80}]},"ref":{"name":"one","port":80}}]}]`, "networking[0].services[0] must not contain both spec and ref"),
 					Entry("multiple services", `[{"services":[{"ref":{"name":"one","port":80}},{"ref":{"name":"two","port":80}}]}]`, "networking[0].services must contain at most one service"),
-					Entry("server-set inference routing", `[{"services":[{"spec":{"name":"one","selector":{"app":"one"},"ports":[{"port":80}]}}],"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"gie-v1.5"}}}}]`, "networking[0].externalAccess.inference is set by the server"),
+					Entry("server-set inference routing", `[{"services":[{"spec":{"name":"one","selector":{"app":"one"},"ports":[{"port":80}]}}],"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"llm-d-router-v1.1"}}}}]`, "networking[0].externalAccess.inference is set by the server"),
 				)
 			})
 		}
@@ -1145,7 +1145,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 				Expect(*endpoints).To(HaveLen(1))
 				raw, err := json.Marshal((*endpoints)[0].ExternalAccess.Inference)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`))
+				Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":5000}}}}`))
 			})
 
 			It("rejects an opt-in on a cluster without the integration", func() {
@@ -1207,7 +1207,7 @@ var _ = Describe("WorkloadsV2Impl", func() {
 			})
 
 			Context("update", func() {
-				const optedInBlock = `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`
+				const optedInBlock = `{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":5000}}}}`
 				var id string
 
 				clusterInferenceBlock := func() *api.ExternalAccessInference {

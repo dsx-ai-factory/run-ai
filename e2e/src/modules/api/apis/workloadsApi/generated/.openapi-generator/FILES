@@ -362,7 +362,6 @@ model/loadAwareRoutingProfileOptions.ts
 model/loadAwareRoutingProfileOptionsOptionsInner.ts
 model/loadAwareRoutingProfileRules.ts
 model/loadAwareRoutingRules.ts
-model/loadAwareRoutingWeights.ts
 model/manifestSnapshotRequest.ts
 model/manifestSnapshotResponse.ts
 model/masterSpec.ts

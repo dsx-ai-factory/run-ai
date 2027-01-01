@@ -14,9 +14,10 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-// EPPProfileGIEv15 is the endpoint picker profile backed by the pinned Gateway API
-// Inference Extension v1.5 image; it is the only profile the control plane accepts.
-const EPPProfileGIEv15 = "gie-v1.5"
+// EPPProfileLLMDRouterV11 is the endpoint picker profile backed by the pinned
+// llm-d-router v1.1 image, which filters the replicas by prompt cache and then
+// picks the least loaded one; it is the only profile the control plane accepts.
+const EPPProfileLLMDRouterV11 = "llm-d-router-v1.1"
 
 // GatewayClusterRequiredMessage is returned when a workload opts in on a cluster
 // that has no administrator-enabled Gateway, for example an Ingress-only cluster.
@@ -82,5 +83,5 @@ func resolveDefaults(status *clustersapi.ClusterReportedStatus, forUpdate bool) 
 	if name == "" || len(validation.IsDNS1123Subdomain(name)) != 0 || namespace == "" || len(validation.IsDNS1123Label(namespace)) != 0 {
 		return nil, fmt.Errorf("inference endpoint integration requires a valid administrator Gateway name and namespace")
 	}
-	return &Defaults{GatewayName: name, GatewayNamespace: namespace, EPPProfile: EPPProfileGIEv15}, nil
+	return &Defaults{GatewayName: name, GatewayNamespace: namespace, EPPProfile: EPPProfileLLMDRouterV11}, nil
 }

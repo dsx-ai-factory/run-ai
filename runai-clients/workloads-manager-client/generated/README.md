@@ -135,7 +135,6 @@ Class | Method | HTTP request | Description
  - [LoadAwareRouting](docs/LoadAwareRouting.md)
  - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
  - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
- - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [MnnvlMode](docs/MnnvlMode.md)
  - [NIMServiceMetadataCreateParams](docs/NIMServiceMetadataCreateParams.md)
  - [NetworkingEndpoint](docs/NetworkingEndpoint.md)

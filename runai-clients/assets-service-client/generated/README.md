@@ -398,7 +398,6 @@ Class | Method | HTTP request | Description
  - [LoadAwareRouting](docs/LoadAwareRouting.md)
  - [LoadAwareRoutingModelServer](docs/LoadAwareRoutingModelServer.md)
  - [LoadAwareRoutingProfile](docs/LoadAwareRoutingProfile.md)
- - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [MasterSpec](docs/MasterSpec.md)
  - [MatchExpression](docs/MatchExpression.md)
  - [MatchExpressionOperator](docs/MatchExpressionOperator.md)
