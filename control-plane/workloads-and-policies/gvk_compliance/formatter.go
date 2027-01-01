@@ -43,6 +43,12 @@ type RuntimeFormatter struct {
 	// non-builtin formatters.
 	SpecPath []string
 
+	// ReplaceValue is set for the KeyValue builtin, whose set expression assigns
+	// a single field: a set value replaces a list instead of being appended to
+	// it, and an explicit empty map clears the field. Custom formatters keep
+	// appending, since some (e.g. tolerations) add one element per rule.
+	ReplaceValue bool
+
 	// ArrayKey identifies an element in an array by the value of a specific field
 	// (e.g. the "name" field of a container). It is used by the set enforcement to merge
 	// array elements instead of replacing the whole array.
@@ -76,6 +82,7 @@ func NewRuntimeFormatter(fieldName string, rule *ResolvedRule) *RuntimeFormatter
 
 	var getExprStr, setExprStr *string
 	copyTargetKeys := false
+	replaceValue := false
 	var kvMapSpecPath []string
 
 	if convutils.IsStringHasValue(formatter.Builtin.Get()) {
@@ -90,6 +97,7 @@ func NewRuntimeFormatter(fieldName string, rule *ResolvedRule) *RuntimeFormatter
 		switch builtin {
 		case KeyValueBuiltin:
 			get, set = keyValueExpressions(specPath)
+			replaceValue = true
 		case KeyValueMapBuiltin:
 			get, set = keyValueMapExpressions(specPath, hasSpecRef)
 			copyTargetKeys = true
@@ -117,6 +125,7 @@ func NewRuntimeFormatter(fieldName string, rule *ResolvedRule) *RuntimeFormatter
 	result := &RuntimeFormatter{
 		CopyTargetKeys: copyTargetKeys,
 		SpecPath:       kvMapSpecPath,
+		ReplaceValue:   replaceValue,
 	}
 
 	if arrayKey := formatter.ArrayKey.Get(); arrayKey != nil {

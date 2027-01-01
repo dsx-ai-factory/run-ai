@@ -8,6 +8,10 @@ metadata:
   name: test
 spec:
   activeDeadlineSeconds: 60
+  affinity:
+    nodeAffinity: {}
+    podAffinity: {}
+    podAntiAffinity: {}
   automountServiceAccountToken: true
   containers:
   - image: placeholder

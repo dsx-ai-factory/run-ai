@@ -169,6 +169,11 @@ var policyApplyTests = []TableEntry{
 	Entry("set actions all", policyApplyTestCase{
 		fname: "set_actions_all",
 	}),
+	// set/default with an explicit empty list, string or map replaces the
+	// submitted value instead of being dropped (#8063).
+	Entry("set explicit empty values", policyApplyTestCase{
+		fname: "set_explicit_empty_values",
+	}),
 	// Exercises the two patterns for operating on a map-valued field
 	// (here: synthetic container-level "labels"):
 	//   * a custom formatter that takes a key + value to add or override a
