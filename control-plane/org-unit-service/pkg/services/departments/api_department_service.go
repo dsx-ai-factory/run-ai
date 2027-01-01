@@ -613,7 +613,7 @@ func (s *DepartmentApiService) GetDepartmentsTelemetry(
 	departmentId string,
 	groupBy []string,
 ) (api.ImplResponse, error) {
-	panic("implement me")
+	return services.HandleApiError(*api.NewError(http.StatusNotImplemented, "Department telemetry is not currently supported.", nil)), nil
 }
 
 func (s *DepartmentApiService) GetDepartmentMetrics(
