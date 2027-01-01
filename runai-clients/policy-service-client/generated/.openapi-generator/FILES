@@ -120,6 +120,7 @@ docs/DistributedPolicyOverwriteRequestV2.md
 docs/DistributedPolicyRulesV2.md
 docs/DistributedPolicyRulesV2Worker.md
 docs/DistributedPolicyV2.md
+docs/DropCapability.md
 docs/EffectiveRules.md
 docs/EffectiveRulesEffectiveRulesInner.md
 docs/EmptyDir.md
@@ -593,6 +594,7 @@ model_distributed_policy_overwrite_request_v2.go
 model_distributed_policy_rules_v2.go
 model_distributed_policy_rules_v2_worker.go
 model_distributed_policy_v2.go
+model_drop_capability.go
 model_effective_rules.go
 model_effective_rules_effective_rules_inner.go
 model_empty_dir.go

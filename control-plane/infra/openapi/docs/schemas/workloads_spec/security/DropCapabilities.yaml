@@ -1,0 +1,8 @@
+description: POSIX capabilities to remove from running containers.
+  Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+type: array
+items:
+  $ref: "./DropCapability.yaml"
+example:
+  - ALL
+nullable: true

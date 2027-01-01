@@ -116,6 +116,8 @@ allOf:
           $ref: ./security/AllowPrivilegeEscalation.yaml
         capabilities:
           $ref: ./security/Capabilities.yaml
+        dropCapabilities:
+          $ref: ./security/DropCapabilities.yaml
         hostIpc:
           $ref: ./security/HostIpc.yaml
         hostNetwork:

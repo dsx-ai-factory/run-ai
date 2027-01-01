@@ -107,6 +107,30 @@ func (fc *FieldsComposer) ComposeCapabilities(src []workloadsApi.Capability,
 	}
 }
 
+// ComposeDropCapabilities hands the capabilities to remove from the container to the setter.
+func (fc *FieldsComposer) ComposeDropCapabilities(src []workloadsApi.DropCapability,
+	target any, setter FnMapToMapSetter[workloadsApi.DropCapability], cookie any,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		if len(src) == 0 {
+			return nil
+		}
+
+		capaMap := make(map[string]*workloadsApi.DropCapability)
+
+		for idx, capability := range src {
+			if !capability.IsValid() {
+				return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("security.dropCapabilities: unsupported value %q", capability))
+			}
+			// zero-padded so that the sorted keys keep the requested order
+			key := fmt.Sprintf("capability-%03d", idx)
+			capaMap[key] = &capability
+		}
+
+		return setter(capaMap, target, cookie)
+	}
+}
+
 func (fc *FieldsComposer) ComposeDnsPolicy(hostNetwork *bool, target any, setter FnStringSetter, cookie any) func() *workloadsApi.Error {
 	return func() *workloadsApi.Error {
 		if convutils.BoolIsTrue(hostNetwork) {

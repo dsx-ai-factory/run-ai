@@ -98,6 +98,8 @@ allOf:
           $ref: ../workloads_spec/security/AllowPrivilegeEscalation.yaml
         capabilities:
           $ref: ../workloads_spec/security/Capabilities.yaml
+        dropCapabilities:
+          $ref: ../workloads_spec/security/DropCapabilities.yaml
         hostIpc:
           $ref: ../workloads_spec/security/HostIpc.yaml
         hostNetwork:

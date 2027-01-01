@@ -10,6 +10,8 @@ security:
   uidGidSource: custom
   supplementalGroups: "20,12,61,79"
   seccompProfileType: RuntimeDefault
+  dropCapabilities:
+    - ALL
   capabilities:
     - AUDIT_CONTROL
     - IPC_LOCK

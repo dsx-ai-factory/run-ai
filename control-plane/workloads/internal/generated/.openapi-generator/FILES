@@ -213,6 +213,7 @@ pkg/api/model_distributed_template_update_request.go
 pkg/api/model_distributed_templates_list_response.go
 pkg/api/model_distributed_templates_list_response_item.go
 pkg/api/model_distributed_workload.go
+pkg/api/model_drop_capability.go
 pkg/api/model_element_metric_type.go
 pkg/api/model_empty_dir.go
 pkg/api/model_empty_dir_instance.go

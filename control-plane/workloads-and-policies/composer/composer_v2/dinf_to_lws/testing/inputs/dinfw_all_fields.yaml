@@ -57,6 +57,8 @@ leader:
         uidGidSource: custom
         runAsUid: 1000
         runAsGid: 1000
+        dropCapabilities:
+          - ALL
         capabilities:
             - KILL
             - CHOWN
@@ -163,6 +165,8 @@ worker:
         uidGidSource: custom
         runAsUid: 1001
         runAsGid: 1001
+        dropCapabilities:
+          - ALL
         capabilities:
             - NET_BIND_SERVICE
             - SYS_TIME

@@ -5,6 +5,8 @@ properties:
     $ref: ../../policy_rules/BooleanRules.yaml
   capabilities:
     $ref: ../../policy_rules/ArrayRules.yaml
+  dropCapabilities:
+    $ref: ../../policy_rules/ArrayRules.yaml
   hostIpc:
     $ref: ../../policy_rules/BooleanRules.yaml
   hostNetwork:

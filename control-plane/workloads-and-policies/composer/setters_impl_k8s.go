@@ -395,6 +395,33 @@ func MapToK8sCapabilities(src map[string]*workloadsApi.Capability, target any, _
 	return nil
 }
 
+// MapToK8sDropCapabilities appends the capabilities to the container's drop list, keeping its add list.
+func MapToK8sDropCapabilities(src map[string]*workloadsApi.DropCapability, target any, _ any) *workloadsApi.Error {
+	targetPtr, ok := target.(**corev1.Capabilities)
+	if !ok {
+		return workloadsApi.NewError(http.StatusInternalServerError, fmt.Sprintf("MapToK8sDropCapabilities: target type %T is not **corev1.Capabilities", target))
+	}
+
+	if len(src) == 0 {
+		return nil
+	}
+
+	if *targetPtr == nil {
+		*targetPtr = &corev1.Capabilities{}
+	}
+
+	for _, key := range SortedMapKeys(src) {
+		capability := src[key]
+		if capability == nil {
+			continue
+		}
+
+		(*targetPtr).Drop = append((*targetPtr).Drop, corev1.Capability(string(*capability)))
+	}
+
+	return nil
+}
+
 type VolumesAndMounts struct {
 	Volume      []corev1.Volume
 	VolumeMount []corev1.VolumeMount

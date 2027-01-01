@@ -33,6 +33,11 @@ type SupersetRulesAllOfSecurity struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//DropCapabilities *ArrayRules `json:"dropCapabilities,omitempty"`
+	DropCapabilities *ArrayRules `json:"dropCapabilities,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//HostIpc *BooleanRules `json:"hostIpc,omitempty"`
 	HostIpc *BooleanRules `json:"hostIpc,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -92,6 +97,11 @@ func AssertSupersetRulesAllOfSecurityRequired(obj SupersetRulesAllOfSecurity) er
 	}
 	if obj.Capabilities != nil {
 		if err := AssertArrayRulesRequired(*obj.Capabilities); err != nil {
+			return err
+		}
+	}
+	if obj.DropCapabilities != nil {
+		if err := AssertArrayRulesRequired(*obj.DropCapabilities); err != nil {
 			return err
 		}
 	}
@@ -167,6 +177,16 @@ func AssertSupersetRulesAllOfSecurityConstraints(obj SupersetRulesAllOfSecurity)
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Capabilities != nil {
 		if err := AssertArrayRulesConstraints(*obj.Capabilities); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.DropCapabilities != nil {
+		if err := AssertArrayRulesConstraints(*obj.DropCapabilities); err != nil {
 			return err
 		}
 	}

@@ -31234,6 +31234,58 @@ components:
       minLength: 1
       nullable: true
       type: string
+    DropCapability:
+      enum:
+      - ALL
+      - AUDIT_CONTROL
+      - AUDIT_READ
+      - AUDIT_WRITE
+      - BLOCK_SUSPEND
+      - CHOWN
+      - DAC_OVERRIDE
+      - DAC_READ_SEARCH
+      - FOWNER
+      - FSETID
+      - IPC_LOCK
+      - IPC_OWNER
+      - KILL
+      - LEASE
+      - LINUX_IMMUTABLE
+      - MAC_ADMIN
+      - MAC_OVERRIDE
+      - MKNOD
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - NET_BROADCAST
+      - NET_RAW
+      - SETGID
+      - SETFCAP
+      - SETPCAP
+      - SETUID
+      - SYS_ADMIN
+      - SYS_BOOT
+      - SYS_CHROOT
+      - SYS_MODULE
+      - SYS_NICE
+      - SYS_PACCT
+      - SYS_PTRACE
+      - SYS_RAWIO
+      - SYS_RESOURCE
+      - SYS_TIME
+      - SYS_TTY_CONFIG
+      - SYSLOG
+      - WAKE_ALARM
+      type: string
+    DropCapabilities:
+      description: "POSIX capabilities to remove from running containers. Use ALL\
+        \ to drop every capability, as required by the Kubernetes restricted Pod Security\
+        \ Standard."
+      example:
+      - ALL
+      items:
+        $ref: '#/components/schemas/DropCapability'
+      nullable: true
+      type: array
     Privileged:
       description: "Allow the container running the workload to operate in privileged\
         \ mode, granting it elevated access to the host system. When enabled, the\
@@ -31254,6 +31306,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:
@@ -33555,20 +33617,22 @@ components:
           toolType: pytorch
           toolName: my-pytorch
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         slotsPerWorker: null
         distributedFramework: MPI
         probes:
@@ -34282,20 +34346,22 @@ components:
           gpuPortionLimit: 0.5
         preemptibility: null
         security:
-          privileged: ""
           capabilities:
           - CHOWN
           - KILL
           uidGidSource: fromTheImage
           hostNetwork: false
+          dropCapabilities:
+          - ALL
           hostIpc: false
+          runAsNonRoot: true
+          runAsUid: 500
+          readOnlyRootFilesystem: false
+          privileged: ""
           runAsGid: 30
           supplementalGroups: "2,3,5,8"
           allowPrivilegeEscalation: false
-          runAsNonRoot: true
-          runAsUid: 500
           seccompProfileType: RuntimeDefault
-          readOnlyRootFilesystem: false
         tolerations:
         - seconds: 1
           effect: NoSchedule
@@ -35812,20 +35878,22 @@ components:
             toolType: pytorch
             toolName: my-pytorch
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           slotsPerWorker: null
           distributedFramework: MPI
           probes:
@@ -36495,20 +36563,22 @@ components:
             gpuPortionLimit: 0.5
           preemptibility: null
           security:
-            privileged: ""
             capabilities:
             - CHOWN
             - KILL
             uidGidSource: fromTheImage
             hostNetwork: false
+            dropCapabilities:
+            - ALL
             hostIpc: false
+            runAsNonRoot: true
+            runAsUid: 500
+            readOnlyRootFilesystem: false
+            privileged: ""
             runAsGid: 30
             supplementalGroups: "2,3,5,8"
             allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUid: 500
             seccompProfileType: RuntimeDefault
-            readOnlyRootFilesystem: false
           tolerations:
           - seconds: 1
             effect: NoSchedule
@@ -37365,20 +37435,22 @@ components:
       type: object
     SupersetSpec_allOf_security:
       example:
-        privileged: ""
         capabilities:
         - CHOWN
         - KILL
         uidGidSource: fromTheImage
         hostNetwork: false
+        dropCapabilities:
+        - ALL
         hostIpc: false
+        runAsNonRoot: true
+        runAsUid: 500
+        readOnlyRootFilesystem: false
+        privileged: ""
         runAsGid: 30
         supplementalGroups: "2,3,5,8"
         allowPrivilegeEscalation: false
-        runAsNonRoot: true
-        runAsUid: 500
         seccompProfileType: RuntimeDefault
-        readOnlyRootFilesystem: false
       nullable: true
       properties:
         allowPrivilegeEscalation:
@@ -37396,6 +37468,16 @@ components:
           - KILL
           items:
             $ref: '#/components/schemas/Capability'
+          nullable: true
+          type: array
+        dropCapabilities:
+          description: "POSIX capabilities to remove from running containers. Use\
+            \ ALL to drop every capability, as required by the Kubernetes restricted\
+            \ Pod Security Standard."
+          example:
+          - ALL
+          items:
+            $ref: '#/components/schemas/DropCapability'
           nullable: true
           type: array
         hostIpc:

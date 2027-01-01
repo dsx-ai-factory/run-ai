@@ -2338,6 +2338,12 @@ export interface DistributedInferenceLeaderWorkerDefaultsV2Security {
      */
     'capabilities'?: Array<Capability> | null;
     /**
+     * POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+     * @type {Array<DropCapability>}
+     * @memberof DistributedInferenceLeaderWorkerDefaultsV2Security
+     */
+    'dropCapabilities'?: Array<DropCapability> | null;
+    /**
      * Whether to enable host IPC. Defaults to false.
      * @type {boolean}
      * @memberof DistributedInferenceLeaderWorkerDefaultsV2Security
@@ -2568,6 +2574,12 @@ export interface DistributedInferenceLeaderWorkerRulesV2Security {
      * @memberof DistributedInferenceLeaderWorkerRulesV2Security
      */
     'capabilities'?: ArrayRules | null;
+    /**
+     * 
+     * @type {ArrayRules}
+     * @memberof DistributedInferenceLeaderWorkerRulesV2Security
+     */
+    'dropCapabilities'?: ArrayRules | null;
     /**
      * 
      * @type {BooleanRules}
@@ -4646,6 +4658,57 @@ export interface DistributedPolicyV2 {
      */
     'effectiveUpdatedAt'?: string;
 }
+/**
+ * 
+ * @export
+ * @enum {string}
+ */
+
+export const DropCapability = {
+    All: 'ALL',
+    AuditControl: 'AUDIT_CONTROL',
+    AuditRead: 'AUDIT_READ',
+    AuditWrite: 'AUDIT_WRITE',
+    BlockSuspend: 'BLOCK_SUSPEND',
+    Chown: 'CHOWN',
+    DacOverride: 'DAC_OVERRIDE',
+    DacReadSearch: 'DAC_READ_SEARCH',
+    Fowner: 'FOWNER',
+    Fsetid: 'FSETID',
+    IpcLock: 'IPC_LOCK',
+    IpcOwner: 'IPC_OWNER',
+    Kill: 'KILL',
+    Lease: 'LEASE',
+    LinuxImmutable: 'LINUX_IMMUTABLE',
+    MacAdmin: 'MAC_ADMIN',
+    MacOverride: 'MAC_OVERRIDE',
+    Mknod: 'MKNOD',
+    NetAdmin: 'NET_ADMIN',
+    NetBindService: 'NET_BIND_SERVICE',
+    NetBroadcast: 'NET_BROADCAST',
+    NetRaw: 'NET_RAW',
+    Setgid: 'SETGID',
+    Setfcap: 'SETFCAP',
+    Setpcap: 'SETPCAP',
+    Setuid: 'SETUID',
+    SysAdmin: 'SYS_ADMIN',
+    SysBoot: 'SYS_BOOT',
+    SysChroot: 'SYS_CHROOT',
+    SysModule: 'SYS_MODULE',
+    SysNice: 'SYS_NICE',
+    SysPacct: 'SYS_PACCT',
+    SysPtrace: 'SYS_PTRACE',
+    SysRawio: 'SYS_RAWIO',
+    SysResource: 'SYS_RESOURCE',
+    SysTime: 'SYS_TIME',
+    SysTtyConfig: 'SYS_TTY_CONFIG',
+    Syslog: 'SYSLOG',
+    WakeAlarm: 'WAKE_ALARM'
+} as const;
+
+export type DropCapability = typeof DropCapability[keyof typeof DropCapability];
+
+
 /**
  * 
  * @export
@@ -8290,6 +8353,12 @@ export interface InferencePolicyDefaultsV2AllOfSecurity {
      */
     'capabilities'?: Array<Capability> | null;
     /**
+     * POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+     * @type {Array<DropCapability>}
+     * @memberof InferencePolicyDefaultsV2AllOfSecurity
+     */
+    'dropCapabilities'?: Array<DropCapability> | null;
+    /**
      * Whether to enable host IPC. Defaults to false.
      * @type {boolean}
      * @memberof InferencePolicyDefaultsV2AllOfSecurity
@@ -8792,6 +8861,12 @@ export interface InferencePolicyRulesV2AllOfSecurity {
      * @memberof InferencePolicyRulesV2AllOfSecurity
      */
     'capabilities'?: ArrayRules | null;
+    /**
+     * 
+     * @type {ArrayRules}
+     * @memberof InferencePolicyRulesV2AllOfSecurity
+     */
+    'dropCapabilities'?: ArrayRules | null;
     /**
      * 
      * @type {BooleanRules}
@@ -16469,6 +16544,12 @@ export interface SupersetDefaultsAllOfSecurity {
      */
     'capabilities'?: Array<Capability> | null;
     /**
+     * POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+     * @type {Array<DropCapability>}
+     * @memberof SupersetDefaultsAllOfSecurity
+     */
+    'dropCapabilities'?: Array<DropCapability> | null;
+    /**
      * Whether to enable host IPC. Defaults to false.
      * @type {boolean}
      * @memberof SupersetDefaultsAllOfSecurity
@@ -17377,6 +17458,12 @@ export interface SupersetRulesAllOfSecurity {
      * @memberof SupersetRulesAllOfSecurity
      */
     'capabilities'?: ArrayRules | null;
+    /**
+     * 
+     * @type {ArrayRules}
+     * @memberof SupersetRulesAllOfSecurity
+     */
+    'dropCapabilities'?: ArrayRules | null;
     /**
      * 
      * @type {BooleanRules}

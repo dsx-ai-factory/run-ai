@@ -1516,6 +1516,39 @@ fields:
           - DinfLeaderWorkerRules
           - AssetsEnvSpecOnly
           - WorkflowTaskSpec
+  dropCapabilities:
+    name: "security.dropCapabilities"
+    variants:
+      - spec: security/DropCapabilities.yaml
+        defaults: security/DropCapabilities.yaml
+        rules: ../policy_rules/ArrayRules.yaml
+        targets:
+          - SupersetSpec
+          - SupersetDefaults
+          - SupersetRules
+          - TrainingSpec
+          - TrainingTemplateSpec
+          - TrainingDefaults
+          - TrainingRules
+          - WorkspaceDefaults
+          - WorkspaceSpec
+          - WorkspaceTemplateSpec
+          - WorkspaceRules
+          - InferenceSpec
+          - InferenceTemplateSpec
+          - InferenceDefaults
+          - InferenceRules
+          - DistributedSpec
+          - DistributedTemplateSpec
+          - MasterSpec
+          - MasterTemplateSpec
+          - ReplicaDefaults
+          - ReplicaRules
+          - DinfLeaderWorkerSpec
+          - DinfLeaderWorkerTemplateSpec
+          - DinfLeaderWorkerDefaults
+          - DinfLeaderWorkerRules
+          - WorkflowTaskSpec
   seccompProfileType:
     name: "security.seccompProfileType"
     variants:

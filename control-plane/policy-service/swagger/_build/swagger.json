@@ -5618,6 +5618,61 @@
         ],
         "nullable": true
       },
+      "DropCapability": {
+        "type": "string",
+        "enum": [
+          "ALL",
+          "AUDIT_CONTROL",
+          "AUDIT_READ",
+          "AUDIT_WRITE",
+          "BLOCK_SUSPEND",
+          "CHOWN",
+          "DAC_OVERRIDE",
+          "DAC_READ_SEARCH",
+          "FOWNER",
+          "FSETID",
+          "IPC_LOCK",
+          "IPC_OWNER",
+          "KILL",
+          "LEASE",
+          "LINUX_IMMUTABLE",
+          "MAC_ADMIN",
+          "MAC_OVERRIDE",
+          "MKNOD",
+          "NET_ADMIN",
+          "NET_BIND_SERVICE",
+          "NET_BROADCAST",
+          "NET_RAW",
+          "SETGID",
+          "SETFCAP",
+          "SETPCAP",
+          "SETUID",
+          "SYS_ADMIN",
+          "SYS_BOOT",
+          "SYS_CHROOT",
+          "SYS_MODULE",
+          "SYS_NICE",
+          "SYS_PACCT",
+          "SYS_PTRACE",
+          "SYS_RAWIO",
+          "SYS_RESOURCE",
+          "SYS_TIME",
+          "SYS_TTY_CONFIG",
+          "SYSLOG",
+          "WAKE_ALARM"
+        ]
+      },
+      "DropCapabilities": {
+        "description": "POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/DropCapability"
+        },
+        "example": [
+          "ALL"
+        ],
+        "nullable": true
+      },
       "HostIpc": {
         "description": "Whether to enable host IPC. Defaults to false.",
         "type": "boolean",
@@ -5695,6 +5750,9 @@
         "properties": {
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
+          },
+          "dropCapabilities": {
+            "$ref": "#/components/schemas/DropCapabilities"
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
@@ -7077,6 +7135,9 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
+          },
+          "dropCapabilities": {
+            "$ref": "#/components/schemas/DropCapabilities"
           },
           "hostIpc": {
             "$ref": "#/components/schemas/HostIpc"
@@ -9054,6 +9115,9 @@
               "capabilities": {
                 "$ref": "#/components/schemas/ArrayRules"
               },
+              "dropCapabilities": {
+                "$ref": "#/components/schemas/ArrayRules"
+              },
               "hostIpc": {
                 "$ref": "#/components/schemas/BooleanRules"
               },
@@ -9739,6 +9803,9 @@
             "$ref": "#/components/schemas/BooleanRules"
           },
           "capabilities": {
+            "$ref": "#/components/schemas/ArrayRules"
+          },
+          "dropCapabilities": {
             "$ref": "#/components/schemas/ArrayRules"
           },
           "hostIpc": {
@@ -11867,6 +11934,9 @@
                   "capabilities": {
                     "$ref": "#/components/schemas/Capabilities"
                   },
+                  "dropCapabilities": {
+                    "$ref": "#/components/schemas/DropCapabilities"
+                  },
                   "hostIpc": {
                     "$ref": "#/components/schemas/HostIpc"
                   },
@@ -12122,6 +12192,9 @@
                 "nullable": true,
                 "properties": {
                   "capabilities": {
+                    "$ref": "#/components/schemas/ArrayRules"
+                  },
+                  "dropCapabilities": {
                     "$ref": "#/components/schemas/ArrayRules"
                   },
                   "hostIpc": {

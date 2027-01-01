@@ -209,6 +209,8 @@ LeaderWorkerSet:
                 - KILL
                 - CHOWN
                 - DAC_OVERRIDE
+                drop:
+                - ALL
               runAsGroup: 1000
               runAsUser: 1000
             volumeMounts:
@@ -373,6 +375,8 @@ LeaderWorkerSet:
                 add:
                 - NET_BIND_SERVICE
                 - SYS_TIME
+                drop:
+                - ALL
               runAsGroup: 1001
               runAsUser: 1001
             volumeMounts:

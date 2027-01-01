@@ -23,6 +23,7 @@ var _ MappedNullable = &InferencePolicyRulesV2AllOfSecurity{}
 // InferencePolicyRulesV2AllOfSecurity struct for InferencePolicyRulesV2AllOfSecurity
 type InferencePolicyRulesV2AllOfSecurity struct {
 	Capabilities           NullableArrayRules              `json:"capabilities,omitempty"`
+	DropCapabilities       NullableArrayRules              `json:"dropCapabilities,omitempty"`
 	HostIpc                NullableBooleanRules            `json:"hostIpc,omitempty"`
 	HostNetwork            NullableBooleanRules            `json:"hostNetwork,omitempty"`
 	ReadOnlyRootFilesystem NullableBooleanRules            `json:"readOnlyRootFilesystem,omitempty"`
@@ -92,6 +93,49 @@ func (o *InferencePolicyRulesV2AllOfSecurity) SetCapabilitiesNil() {
 // UnsetCapabilities ensures that no value is present for Capabilities, not even an explicit nil
 func (o *InferencePolicyRulesV2AllOfSecurity) UnsetCapabilities() {
 	o.Capabilities.Unset()
+}
+
+// GetDropCapabilities returns the DropCapabilities field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *InferencePolicyRulesV2AllOfSecurity) GetDropCapabilities() ArrayRules {
+	if o == nil || IsNil(o.DropCapabilities.Get()) {
+		var ret ArrayRules
+		return ret
+	}
+	return *o.DropCapabilities.Get()
+}
+
+// GetDropCapabilitiesOk returns a tuple with the DropCapabilities field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *InferencePolicyRulesV2AllOfSecurity) GetDropCapabilitiesOk() (*ArrayRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.DropCapabilities.Get(), o.DropCapabilities.IsSet()
+}
+
+// HasDropCapabilities returns a boolean if a field has been set.
+func (o *InferencePolicyRulesV2AllOfSecurity) HasDropCapabilities() bool {
+	if o != nil && o.DropCapabilities.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetDropCapabilities gets a reference to the given NullableArrayRules and assigns it to the DropCapabilities field.
+func (o *InferencePolicyRulesV2AllOfSecurity) SetDropCapabilities(v ArrayRules) {
+	o.DropCapabilities.Set(&v)
+}
+
+// SetDropCapabilitiesNil sets the value for DropCapabilities to be an explicit nil
+func (o *InferencePolicyRulesV2AllOfSecurity) SetDropCapabilitiesNil() {
+	o.DropCapabilities.Set(nil)
+}
+
+// UnsetDropCapabilities ensures that no value is present for DropCapabilities, not even an explicit nil
+func (o *InferencePolicyRulesV2AllOfSecurity) UnsetDropCapabilities() {
+	o.DropCapabilities.Unset()
 }
 
 // GetHostIpc returns the HostIpc field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -493,6 +537,9 @@ func (o InferencePolicyRulesV2AllOfSecurity) ToMap() (map[string]interface{}, er
 	toSerialize := map[string]interface{}{}
 	if o.Capabilities.IsSet() {
 		toSerialize["capabilities"] = o.Capabilities.Get()
+	}
+	if o.DropCapabilities.IsSet() {
+		toSerialize["dropCapabilities"] = o.DropCapabilities.Get()
 	}
 	if o.HostIpc.IsSet() {
 		toSerialize["hostIpc"] = o.HostIpc.Get()

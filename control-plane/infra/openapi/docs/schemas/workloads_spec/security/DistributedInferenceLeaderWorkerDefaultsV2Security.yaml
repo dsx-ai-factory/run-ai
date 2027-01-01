@@ -3,6 +3,8 @@ nullable: true
 properties:
   capabilities:
     $ref: ./Capabilities.yaml
+  dropCapabilities:
+    $ref: ./DropCapabilities.yaml
   hostIpc:
     $ref: ./HostIpc.yaml
   hostNetwork:

@@ -58,6 +58,8 @@ BatchJobTarget:
                 add:
                 - KILL
                 - CHOWN
+                drop:
+                - ALL
               readOnlyRootFilesystem: true
               runAsGroup: 30
               runAsNonRoot: false

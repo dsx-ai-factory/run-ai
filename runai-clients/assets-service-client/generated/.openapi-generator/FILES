@@ -149,6 +149,7 @@ docs/DockerRegistryCreationSpec.md
 docs/DockerRegistryListResponse.md
 docs/DockerRegistrySpec.md
 docs/DockerRegistryUpdateRequest.md
+docs/DropCapability.md
 docs/EmptyDir.md
 docs/EmptyDirInstance.md
 docs/EncryptionKeyId.md
@@ -512,6 +513,7 @@ model_docker_registry_creation_spec.go
 model_docker_registry_list_response.go
 model_docker_registry_spec.go
 model_docker_registry_update_request.go
+model_drop_capability.go
 model_empty_dir.go
 model_empty_dir_instance.go
 model_encryption_key_id.go

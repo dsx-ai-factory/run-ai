@@ -28,6 +28,11 @@ type DistributedInferenceLeaderWorkerRulesV2Security struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//DropCapabilities *ArrayRules `json:"dropCapabilities,omitempty"`
+	DropCapabilities *ArrayRules `json:"dropCapabilities,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//HostIpc *BooleanRules `json:"hostIpc,omitempty"`
 	HostIpc *BooleanRules `json:"hostIpc,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -82,6 +87,11 @@ type DistributedInferenceLeaderWorkerRulesV2Security struct {
 func AssertDistributedInferenceLeaderWorkerRulesV2SecurityRequired(obj DistributedInferenceLeaderWorkerRulesV2Security) error {
 	if obj.Capabilities != nil {
 		if err := AssertArrayRulesRequired(*obj.Capabilities); err != nil {
+			return err
+		}
+	}
+	if obj.DropCapabilities != nil {
+		if err := AssertArrayRulesRequired(*obj.DropCapabilities); err != nil {
 			return err
 		}
 	}
@@ -147,6 +157,16 @@ func AssertDistributedInferenceLeaderWorkerRulesV2SecurityConstraints(obj Distri
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.Capabilities != nil {
 		if err := AssertArrayRulesConstraints(*obj.Capabilities); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.DropCapabilities != nil {
+		if err := AssertArrayRulesConstraints(*obj.DropCapabilities); err != nil {
 			return err
 		}
 	}

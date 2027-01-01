@@ -16,6 +16,8 @@ security:
   hostNetwork:    true
   allowPrivilegeEscalation: true
   uidGidSource:            custom
+  dropCapabilities:
+    - ALL
   capabilities:
     - KILL
     - CHOWN

@@ -24,6 +24,8 @@ var _ MappedNullable = &InferenceSpecSpecAllOfSecurity{}
 type InferenceSpecSpecAllOfSecurity struct {
 	// Add POSIX capabilities to running containers. Defaults to the default set of capabilities granted by the container runtime.
 	Capabilities []Capability `json:"capabilities,omitempty"`
+	// POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard.
+	DropCapabilities []DropCapability `json:"dropCapabilities,omitempty"`
 	// Whether to enable host IPC. Defaults to false.
 	HostIpc NullableBool `json:"hostIpc,omitempty"`
 	// Whether to enable host networking. Default to false.
@@ -90,6 +92,39 @@ func (o *InferenceSpecSpecAllOfSecurity) HasCapabilities() bool {
 // SetCapabilities gets a reference to the given []Capability and assigns it to the Capabilities field.
 func (o *InferenceSpecSpecAllOfSecurity) SetCapabilities(v []Capability) {
 	o.Capabilities = v
+}
+
+// GetDropCapabilities returns the DropCapabilities field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *InferenceSpecSpecAllOfSecurity) GetDropCapabilities() []DropCapability {
+	if o == nil {
+		var ret []DropCapability
+		return ret
+	}
+	return o.DropCapabilities
+}
+
+// GetDropCapabilitiesOk returns a tuple with the DropCapabilities field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *InferenceSpecSpecAllOfSecurity) GetDropCapabilitiesOk() ([]DropCapability, bool) {
+	if o == nil || IsNil(o.DropCapabilities) {
+		return nil, false
+	}
+	return o.DropCapabilities, true
+}
+
+// HasDropCapabilities returns a boolean if a field has been set.
+func (o *InferenceSpecSpecAllOfSecurity) HasDropCapabilities() bool {
+	if o != nil && !IsNil(o.DropCapabilities) {
+		return true
+	}
+
+	return false
+}
+
+// SetDropCapabilities gets a reference to the given []DropCapability and assigns it to the DropCapabilities field.
+func (o *InferenceSpecSpecAllOfSecurity) SetDropCapabilities(v []DropCapability) {
+	o.DropCapabilities = v
 }
 
 // GetHostIpc returns the HostIpc field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -491,6 +526,9 @@ func (o InferenceSpecSpecAllOfSecurity) ToMap() (map[string]interface{}, error) 
 	toSerialize := map[string]interface{}{}
 	if o.Capabilities != nil {
 		toSerialize["capabilities"] = o.Capabilities
+	}
+	if o.DropCapabilities != nil {
+		toSerialize["dropCapabilities"] = o.DropCapabilities
 	}
 	if o.HostIpc.IsSet() {
 		toSerialize["hostIpc"] = o.HostIpc.Get()

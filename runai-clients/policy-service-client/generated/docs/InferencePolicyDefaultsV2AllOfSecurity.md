@@ -5,6 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Capabilities** | Pointer to [**[]Capability**](Capability.md) | Add POSIX capabilities to running containers. Defaults to the default set of capabilities granted by the container runtime. | [optional] 
+**DropCapabilities** | Pointer to [**[]DropCapability**](DropCapability.md) | POSIX capabilities to remove from running containers. Use ALL to drop every capability, as required by the Kubernetes restricted Pod Security Standard. | [optional] 
 **HostIpc** | Pointer to **NullableBool** | Whether to enable host IPC. Defaults to false. | [optional] 
 **HostNetwork** | Pointer to **NullableBool** | Whether to enable host networking. Default to false. | [optional] 
 **ReadOnlyRootFilesystem** | Pointer to **NullableBool** | If true, mounts the container&#39;s root filesystem as read-only. | [optional] 
@@ -69,6 +70,41 @@ HasCapabilities returns a boolean if a field has been set.
 `func (o *InferencePolicyDefaultsV2AllOfSecurity) UnsetCapabilities()`
 
 UnsetCapabilities ensures that no value is present for Capabilities, not even an explicit nil
+### GetDropCapabilities
+
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) GetDropCapabilities() []DropCapability`
+
+GetDropCapabilities returns the DropCapabilities field if non-nil, zero value otherwise.
+
+### GetDropCapabilitiesOk
+
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) GetDropCapabilitiesOk() (*[]DropCapability, bool)`
+
+GetDropCapabilitiesOk returns a tuple with the DropCapabilities field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetDropCapabilities
+
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) SetDropCapabilities(v []DropCapability)`
+
+SetDropCapabilities sets DropCapabilities field to given value.
+
+### HasDropCapabilities
+
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) HasDropCapabilities() bool`
+
+HasDropCapabilities returns a boolean if a field has been set.
+
+### SetDropCapabilitiesNil
+
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) SetDropCapabilitiesNil(b bool)`
+
+ SetDropCapabilitiesNil sets the value for DropCapabilities to be an explicit nil
+
+### UnsetDropCapabilities
+`func (o *InferencePolicyDefaultsV2AllOfSecurity) UnsetDropCapabilities()`
+
+UnsetDropCapabilities ensures that no value is present for DropCapabilities, not even an explicit nil
 ### GetHostIpc
 
 `func (o *InferencePolicyDefaultsV2AllOfSecurity) GetHostIpc() bool`

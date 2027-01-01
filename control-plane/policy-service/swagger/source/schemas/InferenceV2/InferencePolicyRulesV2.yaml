@@ -56,6 +56,8 @@ allOf:
       properties:
         capabilities:
           $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/ArrayRules.yaml
+        dropCapabilities:
+          $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/ArrayRules.yaml
         hostIpc:
           $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
         hostNetwork:

@@ -38,6 +38,7 @@ func (dinfComposer *DistributedInferenceToLWSComposer) processSecurityFields(
 			dinfComposer.fc.CopyBoolean(src.ReadOnlyRootFilesystem.Get(), &container.SecurityContext.ReadOnlyRootFilesystem, composer.BoolToBool, nil),
 			dinfComposer.fc.ComposeRunAsNonRoot(src.RunAsNonRoot.Get(), src.Privileged.Get(), &container.SecurityContext.RunAsNonRoot, composer.BoolToBool, nil),
 			dinfComposer.fc.ComposeCapabilities(src.Capabilities, &container.SecurityContext.Capabilities, composer.MapToK8sCapabilities, nil),
+			dinfComposer.fc.ComposeDropCapabilities(src.DropCapabilities, &container.SecurityContext.Capabilities, composer.MapToK8sDropCapabilities, nil),
 			dinfComposer.fc.ComposeSeccompProfile(src.SeccompProfileType.Get(), nil, &container.SecurityContext.SeccompProfile, composer.StringToSeccompProfile, nil),
 		)
 
