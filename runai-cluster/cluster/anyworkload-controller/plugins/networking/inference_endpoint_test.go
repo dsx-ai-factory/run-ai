@@ -37,7 +37,7 @@ import (
 const (
 	testInferenceHost       = "llama-chat-team-a.runai.example.com"
 	testInferenceEndpointID = "inference-test-uid-12345"
-	testInferenceBlock      = `{"epp":{"profile":"gie-v1.5"}}`
+	testInferenceBlock      = `{"epp":{"profile":"llm-d-router-v1.1"}}`
 )
 
 func inferenceTestScheme() *runtime.Scheme {
@@ -239,7 +239,7 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 		Expect(specJSON(obj)).To(MatchJSON(`{
 			"workload":{"selector":{"matchLabels":{"leaderworkerset.sigs.k8s.io/name":"llama-chat","leaderworkerset.sigs.k8s.io/worker-index":"0"}},"port":8000},
 			"routing":{"gatewayRef":{"name":"runai-gateway","namespace":"runai"},"hostnames":["` + testInferenceHost + `"]},
-			"epp":{"profile":"gie-v1.5"}}`))
+			"epp":{"profile":"llm-d-router-v1.1"}}`))
 		Expect(httpRoutes()).To(BeEmpty())
 		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: "llama-chat-leader"}, &corev1.Service{})).To(Succeed())
 
@@ -775,7 +775,7 @@ var _ = Describe("Inference routing (endpoints path)", func() {
 			Expect(specJSON(obj)).To(MatchJSON(`{
 				"workload":{"selector":{"matchLabels":{"app":"` + testNIMServiceName + `"}},"port":8000},
 				"routing":{"gatewayRef":{"name":"runai-gateway","namespace":"runai"},"hostnames":["` + testInferenceHost + `"]},
-				"epp":{"profile":"gie-v1.5"}}`))
+				"epp":{"profile":"llm-d-router-v1.1"}}`))
 			Expect(httpRoutes()).To(BeEmpty())
 			Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: testNamespace, Name: testNIMServiceName}, &corev1.Service{})).
 				To(Satisfy(apierrors.IsNotFound), "the plugin does not read or create the operator's Service")

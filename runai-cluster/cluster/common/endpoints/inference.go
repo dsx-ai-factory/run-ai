@@ -52,7 +52,7 @@ func (c *InferenceConfig) UnmarshalJSON(data []byte) error {
 }
 
 // Validate checks the shape of the inference block. Kubernetes CRD admission
-// validates nested values (profile, scorer weights) when the endpoint is applied.
+// validates nested values (profile, scheduling settings) when the endpoint is applied.
 func (c *InferenceConfig) Validate() error {
 	if c == nil {
 		return fmt.Errorf("externalAccess.inference is required")

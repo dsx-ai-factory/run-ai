@@ -6,7 +6,7 @@
 set -euo pipefail
 
 GATEWAY_API_VERSION="${GATEWAY_API_VERSION:-v1.6.0}"
-GIE_VERSION="${GIE_VERSION:-v1.5.0}"            # last release that ships the reference EPP + x-k8s.io Objective/Rewrite CRDs
+GIE_VERSION="${GIE_VERSION:-v1.5.0}"            # ships the InferencePool v1 CRD
 AGW_VERSION="${AGW_VERSION:-v1.5.0}"
 AGW_NS="${AGW_NS:-agentgateway-system}"
 
@@ -16,7 +16,7 @@ step "1/4 Gateway API ${GATEWAY_API_VERSION} standard CRDs"
 kubectl apply --server-side --force-conflicts -f \
   "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION}/standard-install.yaml"
 
-step "2/4 GIE ${GIE_VERSION} CRDs (InferencePool + x-k8s.io InferenceObjective / InferenceModelRewrite)"
+step "2/4 GIE ${GIE_VERSION} CRDs (InferencePool)"
 kubectl apply --server-side --force-conflicts -f \
   "https://github.com/kubernetes-sigs/gateway-api-inference-extension/releases/download/${GIE_VERSION}/manifests.yaml"
 kubectl get crd | grep -E 'inference\.networking' || { echo "GIE CRDs missing"; exit 1; }

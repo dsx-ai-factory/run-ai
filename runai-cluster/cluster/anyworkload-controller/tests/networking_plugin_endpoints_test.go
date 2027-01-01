@@ -519,7 +519,7 @@ var _ = Describe("Networking Plugin Endpoints (annotation-driven) Integration Te
 			jobset := test.NewJobSetBuilder(workloadName, endpointsNs).WithDefault().Build()
 			_ = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(test.NewValidJobSetKarta()))
 			runner := createEndpointsRunner(managerCtx, k8sClient, "runner-inference", endpointsNs, jobset,
-				inferenceConfig(workloadName, `{"profile":"gie-v1.5"}`))
+				inferenceConfig(workloadName, `{"profile":"llm-d-router-v1.1"}`))
 
 			name, err := endpoints.InferenceEndpointName(runner)
 			Expect(err).NotTo(HaveOccurred())
@@ -583,7 +583,7 @@ var _ = Describe("Networking Plugin Endpoints (annotation-driven) Integration Te
 			jobset := test.NewJobSetBuilder(workloadName, endpointsNs).WithDefault().Build()
 			_ = createKartaWithStatus(managerCtx, k8sClient, newKartaWithValidStatus(test.NewValidJobSetKarta()))
 			runner := createEndpointsRunner(managerCtx, k8sClient, "runner-inference-invalid", endpointsNs, jobset,
-				inferenceConfig(workloadName, `{"profile":"gie-v1.5","unknownOption":true}`))
+				inferenceConfig(workloadName, `{"profile":"llm-d-router-v1.1","unknownOption":true}`))
 
 			Eventually(func() dromosv1alpha1.PluginPhase {
 				if status := networkingStatus(runner); status != nil {

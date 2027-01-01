@@ -18,4 +18,4 @@ spec:
     hostnames:
     - llama3.test
   epp:
-    profile: gie-v1.5           # pins the GIE v1.5.0 image, configuration, ports and startup flags
+    profile: llm-d-router-v1.1  # pins the llm-d-router v1.1.0 image, configuration, ports and startup flags

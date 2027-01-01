@@ -295,7 +295,7 @@ var _ = Describe("Manager", Ordered, func() {
 				g.Expect(err).NotTo(HaveOccurred(), output)
 			}, 3*time.Minute, 5*time.Second).Should(Succeed())
 		},
-			Entry("GIE v1.5", "config/samples/inference_v1alpha1_inferenceendpoint.yaml", "llama3-epp"),
+			Entry("llm-d-router v1.1", "config/samples/inference_v1alpha1_inferenceendpoint.yaml", "llama3-epp"),
 			Entry("CPU simulator", "test/acceptance/02-sim-deployment.yaml", "vllm-llama3"),
 		)
 

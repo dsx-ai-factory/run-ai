@@ -30,7 +30,7 @@ func TestControllers(t *testing.T) {
 }
 
 const (
-	inferenceEndpoints        = `{"schemaVersion":"v1","endpoints":[{"services":[{"ref":{"name":"model","port":8000}}],"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"gie-v1.5"}}}}]}`
+	inferenceEndpoints        = `{"schemaVersion":"v1","endpoints":[{"services":[{"ref":{"name":"model","port":8000}}],"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"llm-d-router-v1.1"}}}}]}`
 	endpointsWithoutInference = `{"schemaVersion":"v1","endpoints":[{"services":[{"ref":{"name":"model","port":8000}}],"externalAccess":{"httpRoute":{}}}]}`
 )
 
@@ -47,7 +47,7 @@ var _ = Describe("wlrSyncFieldsChanged", func() {
 		oldWlr := wlrWithPluginDetails(networkingPluginName, nil)
 		oldWlr.Annotations = map[string]string{endpoints.Annotation: inferenceEndpoints}
 		newWlr := oldWlr.DeepCopy()
-		newWlr.Annotations[endpoints.Annotation] = strings.Replace(inferenceEndpoints, "gie-v1.5", "llm-d-v0.10", 1)
+		newWlr.Annotations[endpoints.Annotation] = strings.Replace(inferenceEndpoints, "llm-d-router-v1.1", "llm-d-router-v1.2", 1)
 		Expect(wlrSyncFieldsChanged(oldWlr, newWlr)).To(BeTrue())
 	})
 

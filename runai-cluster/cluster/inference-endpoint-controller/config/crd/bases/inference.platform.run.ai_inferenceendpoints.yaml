@@ -73,7 +73,6 @@ spec:
                     description: profile selects a versioned configuration, image,
                       startup flags and ports.
                     enum:
-                    - gie-v1.5
                     - llm-d-router-v1.1
                     type: string
                   scheduling:
@@ -81,9 +80,8 @@ spec:
                     properties:
                       prefixCacheAffinity:
                         description: |-
-                          prefixCacheAffinity tunes the prefix-cache affinity filter, for the
-                          llm-d-router-v1.1 profile. Omitted means the filter is on with
-                          maxTTFTPenaltyMs 5000.
+                          prefixCacheAffinity tunes the prefix-cache affinity filter. Omitted means
+                          the filter is on with maxTTFTPenaltyMs 5000.
                         properties:
                           enabled:
                             default: true
@@ -102,37 +100,6 @@ spec:
                             minimum: 1
                             type: integer
                         type: object
-                      scorers:
-                        description: |-
-                          scorers and their weights, for the gie-v1.5 profile. Defaults to queue 30,
-                          kvCache 20, prefixCache 10.
-                        items:
-                          description: ScorerSpec is one scoring signal and how much
-                            it counts.
-                          properties:
-                            type:
-                              description: type of the scorer.
-                              enum:
-                              - queue
-                              - kvCache
-                              - prefixCache
-                              type: string
-                            weight:
-                              description: |-
-                                weight of this scorer relative to the others. 0 keeps the scorer loaded
-                                but ignores its opinion.
-                              format: int32
-                              maximum: 100
-                              minimum: 0
-                              type: integer
-                          required:
-                          - type
-                          - weight
-                          type: object
-                        type: array
-                        x-kubernetes-list-map-keys:
-                        - type
-                        x-kubernetes-list-type: map
                     type: object
                 required:
                 - profile

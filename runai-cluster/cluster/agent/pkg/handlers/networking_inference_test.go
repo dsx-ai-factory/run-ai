@@ -37,7 +37,7 @@ var _ = Describe("Networking endpoint inference transport", func() {
 	}
 
 	It("places the inference block next to httpRoute in the run.ai/endpoints annotation", func() {
-		const inference = `{"epp":{"profile":"gie-v1.5"}}`
+		const inference = `{"epp":{"profile":"llm-d-router-v1.1"}}`
 		cfg, err := wrap(inference)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(cfg.InferenceEndpointIndex()).To(Equal(0))
@@ -49,7 +49,7 @@ var _ = Describe("Networking endpoint inference transport", func() {
 	})
 
 	It("rejects an inference block that cannot be applied before creating a runner", func() {
-		_, err := wrap(`{"epp":{"profile":"gie-v1.5","scheduling":null}}`)
+		_, err := wrap(`{"epp":{"profile":"llm-d-router-v1.1","scheduling":null}}`)
 		Expect(err).To(MatchError(ContainSubstring("must omit unset fields")))
 	})
 
@@ -65,7 +65,7 @@ var _ = Describe("Networking endpoint inference transport", func() {
 	It("does not enable inference routing from an annotation in the workload manifest", func() {
 		manifest := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "apps/v1", "kind": "Deployment"}}
 		manifest.SetAnnotations(map[string]string{endpoints.Annotation: `{"schemaVersion":"v1","endpoints":[{"services":[{"ref":{"name":"x","port":1}}],` +
-			`"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"gie-v1.5"}}}}]}`})
+			`"externalAccess":{"httpRoute":{},"inference":{"epp":{"profile":"llm-d-router-v1.1"}}}}]}`})
 		runner, err := wrapWithWorkloadRunner(manifest, "workload-id", nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(runner.Annotations).NotTo(HaveKey(endpoints.Annotation))

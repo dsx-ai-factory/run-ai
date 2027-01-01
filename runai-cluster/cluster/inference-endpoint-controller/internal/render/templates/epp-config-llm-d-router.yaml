@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The endpoint-picker configuration of the llm-d-router picker. epp.yaml includes it as the
-# default-plugins.yaml key of the EPP ConfigMap in place of the GIE configuration. It lives in its
-# own file so that the two configurations change independently.
+# default-plugins.yaml key of the EPP ConfigMap. It lives in its own file so that the picker
+# configuration changes independently of the objects around it.
 #
 # The method is filter-then-load. The filter keeps the Pods that already hold the prompt prefix, and
 # the load score then picks the least loaded Pod among those left. With the filter the prefix cache

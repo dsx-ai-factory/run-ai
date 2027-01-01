@@ -86,19 +86,6 @@ func DNSLabel(value string) string {
 	return label
 }
 
-// Profile names the endpoint-picker configuration the templates render. The
-// controller resolves epp.profile to one of these before rendering.
-type Profile string
-
-const (
-	// ProfileGIE renders the GIE picker configuration: the weighted Scorers.
-	ProfileGIE Profile = "gie"
-	// ProfileLLMDRouter renders the llm-d-router picker configuration for the
-	// filter-then-load method. It has no weights, so it takes no Scorers; it is
-	// tuned by PrefixCacheAffinity.
-	ProfileLLMDRouter Profile = "llm-d-router"
-)
-
 // DefaultMaxTTFTPenaltyMs is the MaxTTFTPenaltyMs rendered when the input sets
 // no PrefixCacheAffinity. It is the measured value; the llm-d default is 18000.
 const DefaultMaxTTFTPenaltyMs = 5000
@@ -114,23 +101,6 @@ type PrefixCacheAffinity struct {
 	// without it, before the picker stops preferring the prefix. Read only when
 	// Enabled.
 	MaxTTFTPenaltyMs int32
-}
-
-// Scorer is one GIE scoring plugin and its weight in the default profile.
-type Scorer struct {
-	// Plugin is the GIE plugin type, for example "queue-scorer".
-	Plugin string
-	// Weight is the relative weight, 0 to 100.
-	Weight int32
-}
-
-// DefaultScorers are the Track A weights: queue 30, KV cache 20, prefix cache 10.
-func DefaultScorers() []Scorer {
-	return []Scorer{
-		{Plugin: "queue-scorer", Weight: 30},
-		{Plugin: "kv-cache-utilization-scorer", Weight: 20},
-		{Plugin: "prefix-cache-scorer", Weight: 10},
-	}
 }
 
 // Input is everything the templates need. It is a flat projection of the
@@ -158,15 +128,11 @@ type Input struct {
 	// EppImage is the endpoint-picker container image. The controller resolves
 	// epp.profile to its pinned image before rendering.
 	EppImage string
-	// Profile is the picker configuration to render. Empty means ProfileGIE.
-	Profile Profile
-	// Scorers and their weights, for ProfileGIE only. Empty means DefaultScorers.
-	Scorers []Scorer
-	// PrefixCacheAffinity tunes the filter, for ProfileLLMDRouter only. Nil means
-	// the filter is on with DefaultMaxTTFTPenaltyMs.
+	// PrefixCacheAffinity tunes the filter. Nil means the filter is on with
+	// DefaultMaxTTFTPenaltyMs.
 	PrefixCacheAffinity *PrefixCacheAffinity
-	// MetricsEngine is the GIE engine whose metric names the EPP reads, for
-	// example "sglang". Empty means the GIE default, vllm.
+	// MetricsEngine is the engine whose metric names the EPP reads, for example
+	// "sglang". Empty means the picker's default, vllm.
 	MetricsEngine string
 	// AuthProxy, when set, makes the endpoint protected: the route sends every
 	// request to the auth proxy Service, and the EPP Pod gets an Envoy container
@@ -240,51 +206,17 @@ func (in *Input) validate() error {
 	if msgs := validation.IsDNS1123Label(in.MetricsNamespace); len(msgs) > 0 {
 		errs = append(errs, fmt.Errorf("metrics namespace %q is not a DNS label: %s", in.MetricsNamespace, strings.Join(msgs, "; ")))
 	}
-	for i, s := range in.Scorers {
-		if s.Plugin == "" {
-			errs = append(errs, fmt.Errorf("epp.scheduling.scorers[%d] has no plugin", i))
-		}
-		if s.Weight < 0 || s.Weight > 100 {
-			errs = append(errs, fmt.Errorf("epp.scheduling.scorers[%d] weight %d is outside 0-100", i, s.Weight))
-		}
+	if in.PrefixCacheAffinity == nil {
+		in.PrefixCacheAffinity = &PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: DefaultMaxTTFTPenaltyMs}
 	}
-	if in.Profile == "" {
-		in.Profile = ProfileGIE
-	}
-	switch in.Profile {
-	// A setting of the other picker is rejected, not dropped: dropping it would
-	// leave a spec that claims a tuning the picker does not apply.
-	case ProfileGIE:
-		if in.PrefixCacheAffinity != nil {
-			errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity cannot be set with the %s picker: only the %s picker has this filter", in.Profile, ProfileLLMDRouter))
-		}
-		if len(in.Scorers) == 0 {
-			in.Scorers = DefaultScorers()
-		}
-	case ProfileLLMDRouter:
-		if len(in.Scorers) > 0 {
-			errs = append(errs, fmt.Errorf("epp.scheduling.scorers cannot be set with the %s picker: filter-then-load has no scorer weights", in.Profile))
-		}
-		if in.PrefixCacheAffinity == nil {
-			in.PrefixCacheAffinity = &PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: DefaultMaxTTFTPenaltyMs}
-		}
-		// 0 is not a small penalty: the picker reads it as "never leave the prefix".
-		if affinity := in.PrefixCacheAffinity; affinity.Enabled && affinity.MaxTTFTPenaltyMs < 1 {
-			errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs %d is below 1", affinity.MaxTTFTPenaltyMs))
-		}
-	default:
-		errs = append(errs, fmt.Errorf("unknown picker profile %q", in.Profile))
+	// 0 is not a small penalty: the picker reads it as "never leave the prefix".
+	if affinity := in.PrefixCacheAffinity; affinity.Enabled && affinity.MaxTTFTPenaltyMs < 1 {
+		errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs %d is below 1", affinity.MaxTTFTPenaltyMs))
 	}
 	if in.GatewayNamespace == "" {
 		in.GatewayNamespace = in.Namespace
 	}
 	return errors.Join(errs...)
-}
-
-// UsesLLMDRouter tells the templates to write the llm-d-router picker's
-// configuration and permissions instead of the GIE picker's.
-func (in Input) UsesLLMDRouter() bool {
-	return in.Profile == ProfileLLMDRouter
 }
 
 // Render returns the child objects for the given input in apply order. Every

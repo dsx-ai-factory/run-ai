@@ -14,9 +14,6 @@ import (
 )
 
 const (
-	llmDRouterImage  = "ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0"
-	llmDRouterGolden = "04-epp-llm-d-router.yaml"
-
 	pluginPrefixProducer = "approx-prefix-cache-producer"
 	pluginLoadProducer   = "inflight-load-producer"
 	pluginAffinityFilter = "prefix-cache-affinity-filter"
@@ -32,14 +29,6 @@ const (
 	eppDeploymentKey = "Deployment/llama3-epp"
 	eppRoleKey       = "Role/llama3-epp-non-sa"
 )
-
-// llmDRouterInput is the Track A endpoint on the llm-d-router picker.
-func llmDRouterInput() render.Input {
-	in := llama3Input()
-	in.Profile = render.ProfileLLMDRouter
-	in.EppImage = llmDRouterImage
-	return in
-}
 
 // unchanged and sglang are input mutations of the table entries, next to protect.
 func unchanged(*render.Input) {}
@@ -105,43 +94,7 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 	var rendered map[string]*unstructured.Unstructured
 
 	BeforeEach(func() {
-		rendered = byKey(must(render.Render(llmDRouterInput())))
-	})
-
-	It("reproduces the golden ConfigMap and Role exactly", func() {
-		golden := loadGolden(llmDRouterGolden)
-		Expect(golden).To(HaveLen(2))
-		for k, want := range golden {
-			got, ok := rendered[k]
-			Expect(ok).To(BeTrue(), "missing rendered object %s", k)
-			normalizeForGolden(want, got)
-			Expect(got.Object).To(Equal(want.Object), "%s differs from golden", k)
-		}
-	})
-
-	It("changes nothing else in the stack but the picker image", func() {
-		gie := byKey(must(render.Render(llama3Input())))
-		Expect(rendered).To(HaveLen(len(gie)))
-
-		for k, want := range gie {
-			got, ok := rendered[k]
-			Expect(ok).To(BeTrue(), "missing rendered object %s", k)
-			switch k {
-			case eppConfigMapKey, eppRoleKey:
-				continue // compared with the golden file
-			case eppDeploymentKey:
-				// The hash follows the ConfigMap, so only the image is expected to differ.
-				stripPodTemplateAnnotation(want, render.ConfigHashAnnotation)
-				stripPodTemplateAnnotation(got, render.ConfigHashAnnotation)
-				containers, _, err := unstructured.NestedSlice(got.Object, "spec", "template", "spec", "containers")
-				Expect(err).NotTo(HaveOccurred())
-				Expect(containers).To(HaveLen(1))
-				Expect(containers[0].(map[string]any)["image"]).To(Equal(llmDRouterImage))
-				containers[0].(map[string]any)["image"] = llama3Input().EppImage
-				Expect(unstructured.SetNestedSlice(got.Object, containers, "spec", "template", "spec", "containers")).To(Succeed())
-			}
-			Expect(got.Object).To(Equal(want.Object), "%s differs from the GIE stack", k)
-		}
+		rendered = byKey(must(render.Render(llama3Input())))
 	})
 
 	// One entry per setting the control plane can send: the filter on with the
@@ -149,7 +102,7 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 	// llm-d penalty, and off, which leaves the load score alone.
 	DescribeTable("writes the configuration of each prefix-cache affinity setting",
 		func(affinity *render.PrefixCacheAffinity, mutate func(*render.Input), want map[string]any) {
-			in := llmDRouterInput()
+			in := llama3Input()
 			in.PrefixCacheAffinity = affinity
 			mutate(&in)
 			objs := byKey(must(render.Render(in)))
@@ -176,7 +129,7 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 			{Enabled: true, MaxTTFTPenaltyMs: 18000},
 			{Enabled: false},
 		} {
-			in := llmDRouterInput()
+			in := llama3Input()
 			in.PrefixCacheAffinity = affinity
 			hashes[configHash(byKey(must(render.Render(in)))[eppDeploymentKey])] = true
 		}
@@ -184,41 +137,25 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 		Expect(hashes).To(HaveKey(configHash(rendered[eppDeploymentKey])), "no setting is the 5000 ms filter")
 	})
 
-	It("renders none of the GIE scorers", func() {
-		data, _, _ := unstructured.NestedStringMap(rendered[eppConfigMapKey].Object, "data")
-		for _, scorer := range []string{pluginQueue, pluginKVCache, pluginPrefix} {
-			Expect(data[configMapKey]).NotTo(ContainSubstring(scorer))
-		}
-	})
-
-	It("lets the picker read its own API group instead of the GIE one", func() {
+	It("lets the picker read its own API group", func() {
 		Expect(roleAPIGroups(rendered[eppRoleKey])).To(Equal([]string{"llm-d.ai", "inference.networking.k8s.io"}))
-
-		gie := byKey(must(render.Render(llama3Input())))
-		Expect(roleAPIGroups(gie[eppRoleKey])).To(Equal([]string{"inference.networking.x-k8s.io", "inference.networking.k8s.io"}))
-	})
-
-	It("has another config hash than the GIE picker, so changing the profile rolls the EPP Pod", func() {
-		gie := byKey(must(render.Render(llama3Input())))
-		Expect(configHash(rendered[eppDeploymentKey])).To(HaveLen(64), "sha256 hex")
-		Expect(configHash(rendered[eppDeploymentKey])).NotTo(Equal(configHash(gie[eppDeploymentKey])))
 	})
 
 	It("changes the hash with the metrics engine, so an engine change rolls the EPP Pod", func() {
-		in := llmDRouterInput()
+		in := llama3Input()
 		sglang(&in)
 		hash := configHash(byKey(must(render.Render(in)))[eppDeploymentKey])
 		Expect(hash).NotTo(Equal(configHash(rendered[eppDeploymentKey])))
 	})
 
 	It("runs Envoy next to the picker for a protected endpoint", func() {
-		in := llmDRouterInput()
+		in := llama3Input()
 		protect(&in)
 		protected := byKey(must(render.Render(in)))
 
 		containers, _, _ := unstructured.NestedSlice(protected[eppDeploymentKey].Object, "spec", "template", "spec", "containers")
 		Expect(containers).To(HaveLen(2))
-		Expect(containers[0].(map[string]any)["image"]).To(Equal(llmDRouterImage))
+		Expect(containers[0].(map[string]any)["image"]).To(Equal(llama3Input().EppImage))
 		Expect(containers[1].(map[string]any)[keyName]).To(Equal("envoy"))
 		Expect(containers[1].(map[string]any)["image"]).To(Equal(envoyImage))
 
@@ -233,28 +170,13 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 		Expect(rules[0].(map[string]any)["backendRefs"]).To(Equal([]any{map[string]any{keyName: authProxyService, "port": int64(80)}}))
 	})
 
-	DescribeTable("rejects a setting the picker does not apply",
+	DescribeTable("rejects a penalty the picker would not read as a wait",
 		func(mutate func(*render.Input), message string) {
-			in := llmDRouterInput()
+			in := llama3Input()
 			mutate(&in)
 			_, err := render.Render(in)
 			Expect(err).To(MatchError(ContainSubstring(message)))
 		},
-		Entry("scorers with the llm-d-router picker", func(in *render.Input) {
-			in.Scorers = []render.Scorer{{Plugin: pluginQueue, Weight: 30}}
-		}, "epp.scheduling.scorers cannot be set with the llm-d-router picker"),
-		Entry("scorers and a filter setting with the llm-d-router picker", func(in *render.Input) {
-			in.Scorers = []render.Scorer{{Plugin: pluginQueue, Weight: 30}}
-			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: false}
-		}, "epp.scheduling.scorers cannot be set with the llm-d-router picker"),
-		Entry("the filter with the GIE picker", func(in *render.Input) {
-			in.Profile = render.ProfileGIE
-			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: 5000}
-		}, "epp.scheduling.prefixCacheAffinity cannot be set with the gie picker"),
-		Entry("the filter turned off with the GIE picker", func(in *render.Input) {
-			in.Profile = ""
-			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: false}
-		}, "epp.scheduling.prefixCacheAffinity cannot be set with the gie picker"),
 		Entry("the filter on with a penalty of 0, which the picker reads as never leaving the prefix", func(in *render.Input) {
 			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: true}
 		}, "epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs 0 is below 1"),
@@ -262,20 +184,4 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: -1}
 		}, "epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs -1 is below 1"),
 	)
-
-	It("rejects a profile it has no configuration for", func() {
-		in := llama3Input()
-		in.Profile = "llm-d-v0.10"
-		_, err := render.Render(in)
-		Expect(err).To(MatchError(ContainSubstring(`unknown picker profile "llm-d-v0.10"`)))
-	})
-
-	It("renders the GIE configuration when no profile is given", func() {
-		in := llama3Input()
-		in.Profile = render.ProfileGIE
-		explicit := byKey(must(render.Render(in)))
-		implicit := byKey(must(render.Render(llama3Input())))
-		Expect(explicit[eppConfigMapKey].Object).To(Equal(implicit[eppConfigMapKey].Object))
-		Expect(eppConfig(implicit[eppConfigMapKey])["apiVersion"]).To(Equal("inference.networking.x-k8s.io/v1alpha1"))
-	})
 })
