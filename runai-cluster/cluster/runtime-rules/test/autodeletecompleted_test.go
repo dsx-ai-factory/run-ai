@@ -7,6 +7,9 @@ package test
 
 import (
 	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
@@ -16,11 +19,16 @@ import (
 	repoconstants "github.com/dsx-ai-factory/run-ai/runai-cluster/common/constants"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	apiruntime "k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakerunaiclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func sleepToLetControllerHandleEvent() {
@@ -165,5 +173,114 @@ var _ = Describe("runtime-rules AutoDeleteCompleted controller — WorkloadRunne
 		time.Sleep(1 * time.Second)
 		sleepToLetControllerHandleEvent()
 		Expect(runnerExists("ad-noncast")).To(BeTrue())
+	})
+})
+
+var _ = Describe("runtime-rules AutoDeleteCompleted controller — delete failures", func() {
+	startControllerWithDeleteErr := func(deleteErr func(obj client.Object) error) (
+		context.Context,
+		client.WithWatch,
+		*record.FakeRecorder,
+		*atomic.Int32,
+		func(),
+	) {
+		ctx, cancel := context.WithCancel(context.Background())
+		stopper := make(chan struct{})
+		stopped := make(chan struct{})
+		cleanup := func() {
+			close(stopper)
+			<-stopped
+			cancel()
+		}
+
+		ns := BuildNamespace(testNamespaceName, map[string]string{RunaiQueueLabel: testProjectName})
+		projects := BuildProjectFixtures(testProjectName, testNamespaceName, 5, 5)
+		scheme := initSchemaWithRunner()
+
+		watchStarted := make(chan struct{})
+		var markWatchStarted sync.Once
+		var deleteCalls atomic.Int32
+		c := fakerunaiclient.NewClientBuilder().
+			WithScheme(scheme).
+			WithObjects(append(projects, ns)...).
+			WithInterceptorFuncs(interceptor.Funcs{
+				Watch: func(ctx context.Context, cl client.WithWatch, list client.ObjectList, opts ...client.ListOption) (watch.Interface, error) {
+					w, err := cl.Watch(ctx, list, opts...)
+					if _, ok := list.(*dromosv1alpha1.WorkloadRunnerList); err == nil && ok {
+						markWatchStarted.Do(func() { close(watchStarted) })
+					}
+					return w, err
+				},
+				Delete: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+					if _, ok := obj.(*dromosv1alpha1.WorkloadRunner); !ok {
+						return cl.Delete(ctx, obj, opts...)
+					}
+					deleteCalls.Add(1)
+					return deleteErr(obj)
+				},
+			}).
+			Build()
+
+		recorder := record.NewFakeRecorder(10)
+		controller := controllers.NewAutoDeleteCompletedController(ctx, c, recorder,
+			map[string]client.Object{constants.KindWorkloadRunner: &dromosv1alpha1.WorkloadRunner{}})
+		go func() {
+			defer close(stopped)
+			controller.Start(ctx, stopper)
+		}()
+		Eventually(watchStarted, 3*time.Second).Should(BeClosed())
+
+		return ctx, c, recorder, &deleteCalls, cleanup
+	}
+
+	buildCompletedCastRunner := func(name string) *dromosv1alpha1.WorkloadRunner {
+		now := time.Now()
+		runner := BuildWorkloadRunner(testNamespaceName, name, dromosv1alpha1.WorkloadRunnerPhaseCompleted)
+		runner.Spec.Template = apiruntime.RawExtension{
+			Raw: buildJobTemplateRaw(name+"-job", labelsForCastRunner("Training"),
+				map[string]string{constants.AutoDeletionTimeAfterCompletionAnnotation: "0"}),
+		}
+		runner.Annotations = map[string]string{constants.CompletionTimeAnnotation: now.UTC().Format(time.RFC3339)}
+		return runner
+	}
+
+	It("records a Warning AutoDeleteFailed event with the error text when Delete fails", func() {
+		deleteErr := apierrors.NewForbidden(
+			schema.GroupResource{Group: "run.ai", Resource: "workloadrunners"},
+			"ad-delete-err",
+			errors.New("webhook denied deletion"),
+		)
+		ctx, c, recorder, deleteCalls, cleanup := startControllerWithDeleteErr(func(obj client.Object) error {
+			return deleteErr
+		})
+		defer cleanup()
+
+		runner := buildCompletedCastRunner("ad-delete-err")
+		Expect(c.Create(ctx, runner)).To(Succeed())
+
+		var event string
+		Eventually(recorder.Events, 3*time.Second).Should(Receive(&event))
+		Expect(event).To(HavePrefix(corev1.EventTypeWarning + " AutoDeleteFailed auto-delete failed: "))
+		Expect(event).To(ContainSubstring(deleteErr.Error()))
+		Expect(deleteCalls.Load()).To(BeNumerically(">=", 1))
+
+		_, err := kubeConfig.GetWLR(ctx, c, testNamespaceName, "ad-delete-err")
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("does not record a failure event when Delete returns NotFound", func() {
+		ctx, c, recorder, deleteCalls, cleanup := startControllerWithDeleteErr(func(obj client.Object) error {
+			return apierrors.NewNotFound(
+				schema.GroupResource{Group: "run.ai", Resource: "workloadrunners"},
+				obj.GetName(),
+			)
+		})
+		defer cleanup()
+
+		runner := buildCompletedCastRunner("ad-delete-notfound")
+		Expect(c.Create(ctx, runner)).To(Succeed())
+
+		Eventually(func() int32 { return deleteCalls.Load() }, 3*time.Second).Should(BeNumerically(">=", 1))
+		Consistently(recorder.Events, 300*time.Millisecond).ShouldNot(Receive())
 	})
 })
