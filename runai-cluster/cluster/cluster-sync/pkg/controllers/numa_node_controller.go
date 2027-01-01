@@ -61,7 +61,7 @@ func WatchForNRTCRD(ctx context.Context, manager ctrl.Manager) error {
 	}
 	_, err = informer.AddEventHandler(clientgocache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			crd, ok := obj.(*apiextensionsv1.CustomResourceDefinition)
+			crd, ok := filteredObject(obj).(*apiextensionsv1.CustomResourceDefinition)
 			return ok && isNRTCRDAndEstablished(crd)
 		},
 		Handler: clientgocache.ResourceEventHandlerFuncs{
@@ -87,7 +87,9 @@ func AddNumaNodeHandlerToCache(
 	rateLimitedController := cachedClient.NewRateLimitedController(cachedclient.NumaNodeRL, handler)
 	_, err := nrtInformer.AddEventHandler(clientgocache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			nrt, ok := obj.(*nrtv1alpha2.NodeResourceTopology)
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			nrt, ok := filteredObject(obj).(*nrtv1alpha2.NodeResourceTopology)
 			if !ok {
 				return false
 			}

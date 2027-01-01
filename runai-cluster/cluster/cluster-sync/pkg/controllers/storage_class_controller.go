@@ -26,7 +26,9 @@ func AddStorageClassHandlerToCache(backendClient *backendclient.BackendClient, c
 	storageClassInformer := cachedClient.GetInformer(cachedclient.StorageClassType)
 	_, err := storageClassInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			switch filteredObject(obj).(type) {
 			case *storagev1.StorageClass:
 				return backendClient.IsRunaiBackendAvailable()
 			default:

@@ -31,7 +31,9 @@ func AddPodHandlerToCache(backendClient *backendclient.BackendClient, cachedClie
 	podInformer := cachedClient.GetInformer(cachedclient.PodType)
 	_, err := podInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch pod := obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			switch pod := filteredObject(obj).(type) {
 			case *corev1.Pod:
 				zap.S().Debug("Pod added in k8s")
 				if backendClient.IsRunaiBackendAvailable() && pod.Spec.SchedulerName == constants.RunaiSchedulerName {

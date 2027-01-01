@@ -26,7 +26,9 @@ func AddPVCHandlerToCache(backendClient *backendclient.BackendClient, cachedClie
 	pvcInformer := cachedClient.GetInformer(cachedclient.PersistentVolumeClaimType)
 	_, err := pvcInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch pvc := obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which is where the per-item DELETE is issued.
+			switch pvc := filteredObject(obj).(type) {
 			case *corev1.PersistentVolumeClaim:
 				return backendClient.IsRunaiBackendAvailable() &&
 					(util.IsUserExposedPvcForRunai(pvc) || util.IsAssetRelatedResource(&pvc.ObjectMeta)) &&
@@ -60,7 +62,7 @@ func AddPVCHandlerToCache(backendClient *backendclient.BackendClient, cachedClie
 
 	_, err = pvcInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch pvc := obj.(type) {
+			switch pvc := filteredObject(obj).(type) {
 			case *corev1.PersistentVolumeClaim:
 				return backendClient.IsRunaiBackendAvailable() &&
 					util.IsAssetRelatedResource(&pvc.ObjectMeta)

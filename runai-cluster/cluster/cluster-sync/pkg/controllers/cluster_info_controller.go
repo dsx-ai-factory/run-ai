@@ -27,7 +27,9 @@ func AddClusterInfoHandlerToCache(backendClient *backendclient.BackendClient, ca
 	configMapInformer := cachedClient.GetInformer(cachedclient.ConfigMapType)
 	_, err := configMapInformer.AddEventHandler(cache.FilteringResourceEventHandler{
 		FilterFunc: func(obj any) bool {
-			switch configMap := obj.(type) {
+			// Unwrap DeletedFinalStateUnknown tombstones so a missed deletion still
+			// reaches DeleteFunc, which drops the rate-limited cluster-info key.
+			switch configMap := filteredObject(obj).(type) {
 			case *corev1.ConfigMap:
 				return configMap.Name == constants.ClusterInfoConfigMapName &&
 					configMap.Namespace == runaiv1.DefaultNamespace
