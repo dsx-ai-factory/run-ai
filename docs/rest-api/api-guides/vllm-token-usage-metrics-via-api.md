@@ -1,6 +1,6 @@
 # vLLM Token Usage Metrics via API
 
-The vLLM token usage metrics report how many input and output tokens a workload served with vLLM processed over a period you choose. You can use them for chargeback, cost attribution, and capacity planning. NVIDIA Run:ai exposes these metrics through the Workloads API. Each request returns one result that covers the whole period, not a time series.
+The vLLM token usage metrics report how many input and output tokens a workload served with vLLM processed over a period you choose. You can use them for chargeback, cost attribution, and capacity planning. NVIDIA Run:ai exposes these metrics through the Workloads API. The input and output token totals are also available per project and per department through the Projects and Departments APIs. Each request returns one result that covers the whole period, not a time series.
 
 ## Requirements
 
@@ -82,6 +82,26 @@ When there is no data for a metric, its `values` list is empty. Treat a missing 
 NVIDIA Run:ai reads the vLLM token counters of every pod of the workload, in all node pools. Each pod and vLLM engine is calculated separately and then summed for the workload. This keeps pod restarts, scaling, and rolling updates from resetting or double counting the totals. Deleted pods still count for any period they overlap.
 
 The request statistics combine the requests of all pods. For example, if one pod finishes one 100-token request and another pod finishes nine 10-token requests, the average is 19 tokens per request.
+
+## Token Usage per Project and Department
+
+The following `metricType` values are available on the `GET /api/v1/org-unit/projects/{projectId}/metrics` and `GET /api/v1/org-unit/departments/{departmentId}/metrics` endpoints:
+
+* `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period by the vLLM workloads of the project or department, including cached input tokens
+* `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period by the vLLM workloads of the project or department
+
+A project total covers every vLLM workload in the project, in all node pools. A department total is the sum of the totals of its projects. The `numberOfSamples` and `nodepoolName` parameters do not apply to these metrics. The period must be at least one second. If the cluster runs a version earlier than 3.1, the request returns HTTP status 400.
+
+The following example requests the input and output token totals of a department for November:
+
+```bash
+curl -L 'https://<COMPANY-URL>/api/v1/org-unit/departments/<DEPARTMENT-ID>/metrics?metricType=VLLM_PROMPT_TOKENS_TOTAL,VLLM_GENERATION_TOKENS_TOTAL&start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z' \
+-H 'Authorization: Bearer <API-TOKEN>'
+```
+
+The response has the same shape as the workload response, with one value per metric under `measurements`. When no vLLM workload of the project or department ran in the period, the `values` list is empty.
+
+The limitations below also apply to project and department totals, except for workload record cleanup. Project and department totals do not depend on workload records, so they include deleted workloads for as long as their metrics are retained.
 
 ## Limitations
 

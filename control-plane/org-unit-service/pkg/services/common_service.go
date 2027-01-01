@@ -743,6 +743,10 @@ func GetOrgUnitMetrics(ctx context.Context,
 		}
 	}
 
+	if err := validateVLLMTokenUsagePeriod(metricTypes, start, end); err != nil {
+		return HandleError(err, http.StatusBadRequest, "invalid time range for vLLM token usage metrics"), nil
+	}
+
 	measurements := []api.MeasurementResponse{}
 	responseCode := http.StatusOK
 

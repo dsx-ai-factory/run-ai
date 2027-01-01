@@ -3938,7 +3938,7 @@ export interface OrgUnit {
     'parentType'?: ScopeType;
 }
 /**
- * Specify which metric data to request.
+ * Specify which metric data to request.  The vLLM token usage metrics require cluster version 3.1 or later. Each returns one value for the requested `start` to `end` period, so `numberOfSamples` and `nodepoolName` do not apply. The period must be at least one second. If no vLLM inference workloads ran in the period, the measurement has no values.  - `VLLM_PROMPT_TOKENS_TOTAL` - Input tokens processed in the period by the vLLM inference workloads of the project or department, including cached input tokens. - `VLLM_GENERATION_TOKENS_TOTAL` - Output tokens generated in the period by the vLLM inference workloads of the project or department. 
  * @export
  * @enum {string}
  */
@@ -3954,7 +3954,9 @@ export const OrgUnitMetricType = {
     GpuUtilization: 'GPU_UTILIZATION',
     CpuUtilization: 'CPU_UTILIZATION',
     CpuMemoryUtilization: 'CPU_MEMORY_UTILIZATION',
-    WorkloadsCount: 'WORKLOADS_COUNT'
+    WorkloadsCount: 'WORKLOADS_COUNT',
+    VllmPromptTokensTotal: 'VLLM_PROMPT_TOKENS_TOTAL',
+    VllmGenerationTokensTotal: 'VLLM_GENERATION_TOKENS_TOTAL'
 } as const;
 
 export type OrgUnitMetricType = typeof OrgUnitMetricType[keyof typeof OrgUnitMetricType];

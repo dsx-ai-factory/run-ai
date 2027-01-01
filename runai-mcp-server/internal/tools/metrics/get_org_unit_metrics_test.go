@@ -42,6 +42,8 @@ func TestGetOrgUnitMetricsInput_Validate(t *testing.T) {
 		{name: "start_without_end", in: getOrgUnitMetricsInput{OrgType: "project", OrgID: "p", Start: "2026-06-01T00:00:00Z"}, wantErr: "together"},
 		{name: "samples_over_max", in: getOrgUnitMetricsInput{OrgType: "project", OrgID: "p", NumberOfSamples: 1001}, wantErr: "numberOfSamples"},
 		{name: "comma_in_name", in: getOrgUnitMetricsInput{OrgType: "project", OrgName: "a,b"}, wantErr: "commas"},
+		{name: "happy_vllm_tokens", in: getOrgUnitMetricsInput{OrgType: "project", OrgID: "p", MetricTypes: []string{"vllmPromptTokensTotal", "vllmGenerationTokensTotal"}}},
+		{name: "vllm_tokens_with_node_pool", in: getOrgUnitMetricsInput{OrgType: "project", OrgID: "p", MetricTypes: []string{"gpuAllocation", "vllmGenerationTokensTotal"}, NodePoolName: "h100"}, wantErr: "nodePoolName"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,6 +120,30 @@ func TestGetOrgUnitMetricsRun_ResolvesDepartmentByName(t *testing.T) {
 	require.NotNil(t, out.Series)
 	require.Len(t, out.Series.GPUAllocation, 1)
 	assert.Equal(t, float64(3), out.Series.GPUAllocation[0].V)
+}
+
+func TestGetOrgUnitMetricsRun_VLLMTokenTotals(t *testing.T) {
+	client, mux := runaiclienttest.NewServer(t)
+	var gotMetricTypes string
+	mux.HandleFunc("/api/v1/org-unit/departments/d-1/metrics", func(w http.ResponseWriter, r *http.Request) {
+		gotMetricTypes = r.URL.Query().Get("metricType")
+		runaiclienttest.WriteJSON(w, http.StatusOK, map[string]any{
+			"measurements": []map[string]any{
+				measurement("VLLM_PROMPT_TOKENS_TOTAL", [2]string{"5800", "2026-06-02T00:00:00Z"}),
+				measurement("VLLM_GENERATION_TOKENS_TOTAL", [2]string{"70", "2026-06-02T00:00:00Z"}),
+			},
+		})
+	})
+
+	out, err := getOrgUnitMetricsRun(context.Background(), client, getOrgUnitMetricsInput{
+		OrgType: "department", OrgID: "d-1", MetricTypes: []string{"vllmPromptTokensTotal", "vllmGenerationTokensTotal"},
+		Start: "2026-06-01T00:00:00Z", End: "2026-06-02T00:00:00Z",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "VLLM_PROMPT_TOKENS_TOTAL,VLLM_GENERATION_TOKENS_TOTAL", gotMetricTypes)
+	require.NotNil(t, out.Series)
+	assert.Equal(t, []point{{T: "2026-06-02T00:00:00Z", V: 5800}}, out.Series.VLLMPromptTokensTotal, "one total, at the window end")
+	assert.Equal(t, []point{{T: "2026-06-02T00:00:00Z", V: 70}}, out.Series.VLLMGenerationTokensTotal)
 }
 
 func TestGetOrgUnitMetricsRun_AmbiguousName(t *testing.T) {

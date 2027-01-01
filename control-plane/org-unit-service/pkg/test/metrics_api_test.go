@@ -217,6 +217,18 @@ var _ = Describe("Project and Department metrics API tests", Ordered, func() {
 			Expect((*metrics.Measurements[3].Values)[0].Value).To(Equal("10"))
 		})
 
+		It("vLLM token totals are rejected on a cluster before 3.1", func() {
+			metricTypes := []api.OrgUnitMetricType{api.ORGUNITMETRICTYPE_GPU_ALLOCATION, api.ORGUNITMETRICTYPE_VLLM_PROMPT_TOKENS_TOTAL}
+
+			result, err := projectApiService.GetProjectMetrics(ctx, projectId, metricTypes, time.Now().Add(-time.Hour), time.Now(), 10, "", "")
+			Expect(err).To(BeNil())
+			Expect(result.Code).To(Equal(http.StatusBadRequest))
+
+			result, err = departmentApiService.GetDepartmentMetrics(ctx, departmentId, metricTypes, time.Now().Add(-time.Hour), time.Now(), 10, "", "")
+			Expect(err).To(BeNil())
+			Expect(result.Code).To(Equal(http.StatusBadRequest))
+		})
+
 		It("Test department metrics sanity", func() {
 			// get department metrics
 			result, err := departmentApiService.GetDepartmentMetrics(ctx, departmentId, []api.OrgUnitMetricType{api.ORGUNITMETRICTYPE_GPU_QUOTA}, time.Now().Add(-time.Hour), time.Now(), 10, "", "")
