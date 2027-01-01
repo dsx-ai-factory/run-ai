@@ -51,6 +51,12 @@ const (
 	// as a single-place test breakage.
 	rctSyncFailedMessage = "The resource claim template couldn't be synchronized to the cluster"
 
+	// pvcSyncAgentError is the per-object error an agent reports when the API
+	// server rejects a PVC, in the hashicorp/go-multierror text the agent sends.
+	// pvcSyncFailedStatus is the status message DetermineStatus builds from it.
+	pvcSyncAgentError   = "1 error occurred:\n\t* persistentvolumeclaims \"pvc3\" is forbidden: exceeded quota: storage-quota\n\n"
+	pvcSyncFailedStatus = "The data source couldn't be synchronized to the cluster: persistentvolumeclaims \"pvc3\" is forbidden: exceeded quota: storage-quota"
+
 	notReadyMessage        = "This data source can't be selected yet, because it is being synchronized to the cluster."
 	syncFailedMessage      = "This data source can't be selected because it could not synchronize to the cluster. Contact your administrator"
 	issuesFoundMessage     = "This data source can't be selected because its status is \"Issues found\". Contact your administrator"
@@ -619,7 +625,7 @@ var _ = Describe("AgentSync", func() {
 						{
 							Id:          expectedUpdates.Assets[2].Meta.Id,
 							UpdateCount: expectedUpdates.Assets[2].UpdateCount,
-							Message:     convutils.Ref("The data source couldn't be synchronized to the cluster"),
+							Message:     convutils.Ref(pvcSyncAgentError),
 						},
 					},
 				}
@@ -636,7 +642,7 @@ var _ = Describe("AgentSync", func() {
 				expected = map[string]api.AssetClusterStatusInfo{
 					metaToString(pvc1.Meta): {Status: api.ASSETSYNCSTATUSENUM_CREATING},
 					metaToString(pvc2.Meta): {Status: api.ASSETSYNCSTATUSENUM_CREATING},
-					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: "The data source couldn't be synchronized to the cluster"},
+					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: pvcSyncFailedStatus},
 				}
 
 				expectedCompliance = map[string]api.ComplianceInfo{
@@ -689,7 +695,7 @@ var _ = Describe("AgentSync", func() {
 						Url:     salesforceUrl,
 					},
 					metaToString(pvc2.Meta): {Status: api.ASSETSYNCSTATUSENUM_CREATING},
-					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: "The data source couldn't be synchronized to the cluster"},
+					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: pvcSyncFailedStatus},
 				}
 
 				expectedCompliance = map[string]api.ComplianceInfo{
@@ -719,7 +725,7 @@ var _ = Describe("AgentSync", func() {
 						Status: api.ASSETSYNCSTATUSENUM_DELETING,
 					},
 					metaToString(pvc2.Meta): {Status: api.ASSETSYNCSTATUSENUM_CREATING},
-					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: "The data source couldn't be synchronized to the cluster"},
+					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: pvcSyncFailedStatus},
 				}
 
 				expectedCompliance = map[string]api.ComplianceInfo{
@@ -793,7 +799,7 @@ var _ = Describe("AgentSync", func() {
 				//
 				expected = map[string]api.AssetClusterStatusInfo{
 					metaToString(pvc2.Meta): {Status: api.ASSETSYNCSTATUSENUM_CREATING},
-					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: "The data source couldn't be synchronized to the cluster"},
+					metaToString(pvc3.Meta): {Status: api.ASSETSYNCSTATUSENUM_FAILED, Message: pvcSyncFailedStatus},
 				}
 
 				expectedCompliance = map[string]api.ComplianceInfo{
