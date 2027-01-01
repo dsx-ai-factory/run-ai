@@ -23859,7 +23859,7 @@ spec:
                     properties:
                       verbosity:
                         description: |-
-                          Verbosity specifies the logging verbosity of the pod grouper
+                          Verbosity specifies the logging verbosity of the status-updater
                           use 0 for info, -1 for debug
                           ToDo: verify
                         type: integer
