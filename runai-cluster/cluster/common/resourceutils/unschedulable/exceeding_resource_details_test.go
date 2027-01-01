@@ -41,8 +41,8 @@ func TestParseExceedingResource(t *testing.T) {
 					QueueDetails: getPopulatedQuotaDetails(),
 				},
 			},
+			// queueAllocatedNonPreemptible is not requested by the pod group, so it cannot be the exceeding resource
 			expectedExceeding: v1.ResourceList{
-				queueAllocatedNonPreemptible:  resource.MustParse("1"),
 				podgroupRequestNonPreemptible: resource.MustParse("1"),
 			},
 			expectedError: false,
@@ -55,8 +55,8 @@ func TestParseExceedingResource(t *testing.T) {
 					QueueDetails: getPopulatedQuotaDetails(),
 				},
 			},
+			// queueAllocated is not requested by the pod group, so it cannot be the exceeding resource
 			expectedExceeding: v1.ResourceList{
-				queueAllocated:  resource.MustParse("1"),
 				podgroupRequest: resource.MustParse("1"),
 			},
 			expectedError: false,
