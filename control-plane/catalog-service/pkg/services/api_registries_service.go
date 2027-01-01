@@ -14,6 +14,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/catalog-service/pkg/database/models"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/auth"
+	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/logging"
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 )
@@ -104,15 +105,16 @@ func modelToApiRegistryIntegration(ctx context.Context, model models.Registry) a
 	}
 
 	return api.RegistryIntegration{
-		Id:        model.ID.String(),
-		ScopeType: api.ScopeType(model.ScopeType),
-		ScopeId:   model.ScopeId,
-		TenantId:  tenantId,
-		Name:      model.Name,
-		Url:       model.Url,
-		CreatedAt: model.CreatedAt,
-		UpdatedAt: model.UpdatedAt,
-		CreatedBy: model.CreatedBy,
-		UpdatedBy: model.UpdatedBy,
+		Id:          model.ID.String(),
+		ScopeType:   api.ScopeType(model.ScopeType),
+		ScopeId:     model.ScopeId,
+		TenantId:    tenantId,
+		Name:        model.Name,
+		Url:         model.Url,
+		Description: convutils.Deref(model.Description, ""),
+		CreatedAt:   model.CreatedAt,
+		UpdatedAt:   model.UpdatedAt,
+		CreatedBy:   model.CreatedBy,
+		UpdatedBy:   model.UpdatedBy,
 	}
 }
