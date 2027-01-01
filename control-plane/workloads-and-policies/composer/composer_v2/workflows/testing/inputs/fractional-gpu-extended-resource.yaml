@@ -1,0 +1,15 @@
+groups:
+- name: portion
+  tasks:
+  - name: portion
+    image: busybox:1.37
+    command: nvidia-smi
+    computeRef: half-gpu
+compute:
+- name: half-gpu
+  gpuDevicesRequest: 1
+  gpuRequestType: portion
+  gpuMemoryPortionRequest: 0.5
+  extendedResources:
+  - resource: nvidia.com/gpu
+    quantity: "1"
