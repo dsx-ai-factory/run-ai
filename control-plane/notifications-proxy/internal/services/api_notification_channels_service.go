@@ -108,10 +108,10 @@ func (ncs *NotificationChannelsAPIService) DeleteNotificationChannel(ctx context
 	if errors.Is(err, channel.ErrNotSupportedType) {
 		return api.ImplResponse{Code: http.StatusBadRequest}, err
 	}
-	if errors.Is(err, channel.ErrClientFailure) {
-		return api.ImplResponse{Code: http.StatusInternalServerError}, fmt.Errorf("failed to delete channel")
+	if errors.Is(err, channel.ErrNotFound) {
+		return api.ImplResponse{Code: http.StatusNotFound}, fmt.Errorf("channel not found")
 	}
-	return api.ImplResponse{Code: http.StatusInternalServerError}, nil
+	return api.ImplResponse{Code: http.StatusInternalServerError}, fmt.Errorf("failed to delete channel")
 }
 
 func (ncs *NotificationChannelsAPIService) GetNotificationChannel(ctx context.Context, channelId string) (api.ImplResponse, error) {
