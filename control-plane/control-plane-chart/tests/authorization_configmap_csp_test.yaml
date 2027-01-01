@@ -1,0 +1,22 @@
+suite: Authorization ConfigMap CSP flag
+
+templates:
+  - templates/authorization/configmap.yaml
+
+tests:
+  - it: does not set the CSP flag by default
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - notExists:
+          path: data.IS_CSP
+
+  # The authorization service reads this flag from the "is_csp" config key,
+  # which maps to the IS_CSP environment variable.
+  - it: sets IS_CSP when isCSPEnv is enabled
+    set:
+      authorization.config.isCSPEnv: true
+    asserts:
+      - equal:
+          path: data.IS_CSP
+          value: "true"

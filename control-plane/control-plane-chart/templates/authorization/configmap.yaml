@@ -22,7 +22,7 @@ data:
   TENANT_SERVICE_URL: {{ printf "http://%s-%s:%s" $top.Values.fullnameOverride $top.Values.tenantsManager.name ($top.Values.tenantsManager.service.port | toString ) }}
   DATAVOLUMES_SERVICE_URL: {{ printf "http://%s-%s:%s" $top.Values.fullnameOverride $top.Values.datavolumes.name (toString $top.Values.datavolumes.service.port) }}
   {{- if $top.Values.authorization.config.isCSPEnv }}
-  IS_CSP_ENV: "true"
+  IS_CSP: "true"
   {{- end }}
   DB_MIGRATION_FILES: {{ $top.Values.authorization.config.migrationFiles | quote }}
   DB_NAME: {{ $top.Values.authorization.config.dbName | default $top.Values.global.postgresql.auth.database | quote }}
