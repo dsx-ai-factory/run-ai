@@ -5,6 +5,7 @@
 
 import type { IResourcesSectionModel, IGpuRequestModel } from "@/models/compute-resource.model";
 import type { WorkspaceSpecSpecAllOfCompute } from "@/swagger-models/workloads-client/api";
+import { portionToPercent } from "@/utils/format.util";
 
 export interface IGpuResourcesSummary {
   totalGpus: string;
@@ -26,7 +27,7 @@ function computeResourceUISummary(resourcesModel: IResourcesSectionModel): strin
 function _gpuSummary(resourcesModel: IResourcesSectionModel): string | number {
   const { gpuPortionRequest, gpuMemoryRequest } = resourcesModel;
   if (gpuPortionRequest != null && gpuPortionRequest != undefined) {
-    return `${gpuPortionRequest * 100}%`;
+    return portionToPercent(gpuPortionRequest);
   }
   if (gpuMemoryRequest != null && gpuMemoryRequest != undefined) {
     return `${gpuMemoryRequest}B`;

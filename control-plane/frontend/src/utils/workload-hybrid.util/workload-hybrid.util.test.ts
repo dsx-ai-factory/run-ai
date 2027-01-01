@@ -12,10 +12,14 @@ import type {
   IUISuperWorkloadSpec,
 } from "@/models/workload.model";
 import {
+  AssetKind,
   DistributedFramework,
   InternalConnectionType,
+  Scope,
   ServingPortAccessAuthorizationTypeEnum,
   ToolType,
+  type ComputeAsset,
+  type ComputeAssetSpec,
 } from "@/swagger-models/assets-service-client";
 import {
   GpuRequestType,
@@ -2282,4 +2286,55 @@ describe("GPU memory aliases in workload copy and edit", () => {
       expect(JSON.stringify(unified)).toBe(original);
     });
   }
+});
+
+describe("compute asset GPU details in the workload drawer", () => {
+  function gpuMemoryDetails(spec: ComputeAssetSpec) {
+    const asset: ComputeAsset = {
+      meta: {
+        id: "compute-1",
+        name: "Compute resource",
+        kind: AssetKind.Compute,
+        scope: Scope.Project,
+        createdBy: "test-user",
+        createdAt: "2026-12-21T00:00:00Z",
+        updatedBy: "test-user",
+        updatedAt: "2026-12-21T00:00:00Z",
+      },
+      spec: { gpuRequestType: GpuRequestType.Portion, ...spec },
+    };
+    const [item] = workloadHybridUtil.computeListToDrawerItems([asset]);
+    return item.details.find((detail) => detail.title === "GPU memory per device")?.content;
+  }
+
+  it.each([
+    { request: 0.005, limit: 0.29, expected: ["Request: 0.5%", "Limit: 29%"] },
+    { request: 0.501, limit: 0.502, expected: ["Request: 50.1%", "Limit: 50.2%"] },
+  ])("preserves fractional request $request and limit $limit", ({ request, limit, expected }) => {
+    expect(gpuMemoryDetails({ gpuPortionRequest: request, gpuPortionLimit: limit })).toEqual(expected);
+  });
+
+  it("shows explicit zero requests and limits", () => {
+    expect(gpuMemoryDetails({ gpuPortionRequest: 0, gpuPortionLimit: 0 })).toEqual(["Request: 0%", "Limit: 0%"]);
+  });
+
+  it("omits the section when both request and limit are missing", () => {
+    expect(gpuMemoryDetails({ gpuPortionRequest: null })).toBeUndefined();
+  });
+
+  it("shows a present limit without inventing a missing request", () => {
+    expect(gpuMemoryDetails({ gpuPortionRequest: null, gpuPortionLimit: 0.502 })).toEqual(["Limit: 50.2%"]);
+  });
+
+  it("uses memory values when the request type is memory even if portions are present", () => {
+    expect(
+      gpuMemoryDetails({
+        gpuRequestType: GpuRequestType.Memory,
+        gpuPortionRequest: 0.501,
+        gpuPortionLimit: 0.502,
+        gpuMemoryRequest: "4G",
+        gpuMemoryLimit: "8G",
+      }),
+    ).toEqual(["Request: 4 GB", "Limit: 8 GB"]);
+  });
 });
