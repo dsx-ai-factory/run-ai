@@ -2162,12 +2162,16 @@ create_namespace_and_secrets() {
     --namespace="${CP_NAMESPACE}" \
     --dry-run=client -o yaml | kubectl apply -f -
 
-  # runai-cluster namespace: CA secret so the cluster can verify CP's TLS
+  # runai-cluster namespace: CA secret so the cluster can verify CP's TLS.
+  # Labelled cluster-wide (as in the install docs) so Run:ai copies it into project
+  # namespaces, where workload sidecars like runai-oauth2-proxy mount it.
   kubectl create namespace "${RC_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
   kubectl create secret generic runai-ca-cert \
     --from-file=runai-ca.pem="${CERT_DIR}/ca.crt" \
     --namespace="${RC_NAMESPACE}" \
-    --dry-run=client -o yaml | kubectl apply -f -
+    --dry-run=client -o yaml \
+    | kubectl label --local -f - run.ai/cluster-wide=true run.ai/name=runai-ca-cert -o yaml \
+    | kubectl apply -f -
 
   # The operator hardcodes runai-reg-creds as an imagePullSecret on every pod.
   # Create a placeholder so kubelet stops warning about a missing secret.
