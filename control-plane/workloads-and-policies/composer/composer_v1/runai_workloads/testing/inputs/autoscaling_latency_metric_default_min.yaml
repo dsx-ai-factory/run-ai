@@ -1,0 +1,8 @@
+image: ubuntu
+servingPort:
+  container: 8081
+  protocol: http
+autoscaling:
+  maxReplicas: 3
+  metric: latency
+  metricThreshold: 80

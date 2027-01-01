@@ -1,0 +1,8 @@
+image: my-llm:latest
+servingPort:
+  container: 8080
+  authorizationType: public
+autoscaling:
+  maxReplicas: 3
+  metric: latency
+  metricThreshold: 100
