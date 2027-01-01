@@ -48,11 +48,11 @@ Once a new workload type is registered, you can also apply workload policies to 
 
 **Example POST request body:**
 
-```bash
+```json
 {
   "categoryId": "337f5e5d-288b-40d5-be14-901cc3acacc0",
   "priorityId": "a57eab25-838b-40cc-a576-57e4056f1d6c",
-  "preemptibility": "non-preemptible"
+  "preemptibility": "non-preemptible",
   "name": "Deployment",
   "group": "apps",
   "kartas": [
@@ -60,12 +60,19 @@ Once a new workload type is registered, you can also apply workload policies to 
       "spec": {
         "structureDefinition": {
           "rootComponent": {
+            "name": "Deployment",
             "kind": {
               "group": "apps",
               "version": "v1",
               "kind": "Deployment"
-             }
-           }
+            },
+            "statusDefinition": {
+              "phaseDefinition": {
+                "path": ".status.phase"
+              },
+              "statusMappings": {}
+            }
+          }
         }
       }
     }
