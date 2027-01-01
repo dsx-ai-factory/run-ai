@@ -6,9 +6,11 @@
 package services
 
 import (
+	"context"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/models"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/stretchr/testify/assert"
@@ -97,6 +99,103 @@ func TestValidateNodepoolGroupByPhase(t *testing.T) {
 		err := validateNodepoolGroupByPhase([]string{RequestedNodepools}, []api.Phase{api.PHASE_PENDING, api.PHASE_RUNNING})
 		assert.Error(t, err)
 	})
+}
+
+func TestWorkloadModelToApiIngressEndpoints(t *testing.T) {
+	const ingressURL = "https://app.example.com/predict"
+	ingress := api.WorkloadNetworkStatusServicesInnerUrlsInner{
+		Url: ingressURL, SourceKind: "Ingress", SourceName: "app",
+	}
+	node := models.Endpoint{Url: "192.0.2.1:30080", Host: "192.0.2.1", Port: 30080, Protocol: "TCP"}
+	http := models.Endpoint{
+		Url: "http://app.example.com/predict", Host: "app.example.com", Path: "/predict",
+		Protocol: "http", Port: 80, TlsEnabled: ptr.To(false),
+	}
+	https := api.Endpoint{
+		Url: ingressURL, Host: "app.example.com", Path: "/predict",
+		Protocol: "https", Port: 443, TlsEnabled: ptr.To(true),
+	}
+	for _, tc := range []struct {
+		name        string
+		serviceType string
+		endpoints   models.EndpointArray
+		urls        []api.WorkloadNetworkStatusServicesInnerUrlsInner
+		want        []api.Endpoint
+	}{
+		{
+			name:        "NodePort keeps the node address and adds the Ingress once",
+			serviceType: "NodePort", endpoints: models.EndpointArray{node},
+			urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{
+				ingress, {SourceKind: "Service", Url: node.Url}, ingress,
+			},
+			want: []api.Endpoint{{Url: node.Url, Host: node.Host, Port: node.Port, Protocol: node.Protocol}, https},
+		},
+		{
+			name:        "default TLS preserves the discovered HTTP address and adds HTTPS",
+			serviceType: "ClusterIP", endpoints: models.EndpointArray{http},
+			urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{ingress},
+			want: []api.Endpoint{{Url: http.Url, Host: http.Host, Path: http.Path, Port: 80, Protocol: "http", TlsEnabled: ptr.To(false)}, https},
+		},
+		{
+			name:        "explicit TLS keeps the existing endpoint without duplicating it",
+			serviceType: "ClusterIP", endpoints: models.EndpointArray{{Url: ingressURL, Protocol: "HTTPS"}},
+			urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{ingress},
+			want: []api.Endpoint{{Url: ingressURL, Protocol: "HTTPS"}},
+		},
+		{
+			name:        "NIM rewrite pattern does not duplicate the public path",
+			serviceType: "ClusterIP",
+			endpoints:   models.EndpointArray{{Url: ingressURL}},
+			urls:        []api.WorkloadNetworkStatusServicesInnerUrlsInner{{SourceKind: "Ingress", Url: ingressURL + "(/|$)(.*)"}},
+			want:        []api.Endpoint{{Url: ingressURL}},
+		},
+		{
+			name:        "managed Ingress without discovered endpoints",
+			serviceType: "ClusterIP",
+			urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{
+				ingress, {SourceKind: "Ingress", Url: "http://app.example.com:8080/ui"},
+			},
+			want: []api.Endpoint{https, {Url: "http://app.example.com:8080/ui", Host: "app.example.com", Port: 8080, Path: "/ui", Protocol: "http", TlsEnabled: ptr.To(false)}},
+		},
+		{
+			name:        "ignore unrelated or invalid URLs",
+			serviceType: "ClusterIP",
+			want:        []api.Endpoint{},
+			urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{
+				{SourceKind: "Service", Url: "http://internal.example.com"},
+				{SourceKind: "Ingress", Url: "https:///missing-host"},
+				{SourceKind: "Ingress", Url: "https://app.example.com:99999/"},
+				{SourceKind: "Ingress", Url: "tcp://app.example.com/"},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			view := models.WorkloadView{
+				Type: "Deployment", Endpoints: tc.endpoints, Urls: []string{"https://legacy.example.com/"},
+				NetworkStatus: &api.WorkloadNetworkStatus{Services: []api.WorkloadNetworkStatusServicesInner{{
+					Type: tc.serviceType, Name: "app", Urls: tc.urls,
+				}}},
+			}
+			workload := WorkloadModelToApi(context.Background(), view, nil)
+			assert.Equal(t, tc.want, workload.Endpoints)
+		})
+	}
+}
+
+func TestWorkloadModelToApiDistributedInferenceWithoutReadyReplicas(t *testing.T) {
+	view := models.WorkloadView{
+		Type: string(api.WORKLOADTYPE_DISTRIBUTED_INFERENCE),
+		Environments: models.EnvironmentArray{{
+			ReplicaType: ptr.To(string(api.REPLICATYPE_LEADER)),
+			Connections: []models.Connection{{ConnectionType: TypeServingPort}},
+		}},
+		NetworkStatus: &api.WorkloadNetworkStatus{Services: []api.WorkloadNetworkStatusServicesInner{{
+			Urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{{Url: "https://model.example.com/", SourceKind: "Ingress"}},
+		}}},
+	}
+	workload := WorkloadModelToApi(context.Background(), view, nil)
+	assert.Empty(t, workload.Environments[0].Connections[0].Url)
+	assert.Empty(t, workload.Endpoints)
 }
 
 func TestConnectionToEndpoint(t *testing.T) {

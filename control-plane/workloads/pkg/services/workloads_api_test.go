@@ -2225,6 +2225,53 @@ var _ = Describe("Workloads API tests", Ordered, func() {
 			workloadsService.DeleteWorkload(ctx, id)
 		})
 
+		It("Test endpoints - returns both NodePort and Ingress addresses in list, detail and endpoints", func() {
+			id := uuid.NewString()
+			workload := SetupBaseWorkload(id, DefaultProjectId, testing.ClusterUuid1)
+			workload.Type = "Deployment"
+			workload.Endpoints = []api.EndpointSync{{
+				Url: "192.0.2.1:30080", Host: "192.0.2.1", Port: 30080, Protocol: "TCP",
+				SourceRef: api.EndpointSyncAllOfSourceRef{Kind: "Service", Name: "app"},
+			}}
+			workload.NetworkStatus.Services = []api.WorkloadNetworkStatusServicesInner{{
+				Name: "app", Type: "NodePort",
+				Urls: []api.WorkloadNetworkStatusServicesInnerUrlsInner{
+					{Url: "https://app.example.com/", SourceKind: "Ingress", SourceName: "web"},
+					{Url: "192.0.2.1:30080", SourceKind: "Service", SourceName: "app"},
+				},
+			}}
+			response, err := workloadsService.SyncWorkloads(ctx, nil, api.WorkloadsSyncRequest{
+				ProjectId: DefaultProjectId, Workloads: []api.WorkloadSyncFields{workload},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusNoContent))
+			DeferCleanup(func() {
+				deleted, err := workloadsService.DeleteWorkload(ctx, id)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(deleted.Code).To(Equal(http.StatusNoContent))
+			})
+
+			response, err = workloadsService.GetWorkloadEndpoints(ctx, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			endpoints := response.Body.(api.GetWorkloadEndpoints200Response).Endpoints
+			Expect(endpoints).To(ConsistOf(HaveField("Url", "192.0.2.1:30080"), HaveField("Url", "https://app.example.com/")))
+
+			response, err = workloadsService.GetWorkload(ctx, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(response.Code).To(Equal(http.StatusOK))
+			Expect(httpResponseBodyToWorkloadResponse(response).Endpoints).To(Equal(endpoints))
+
+			Eventually(func(g Gomega) {
+				list, err := workloadsService.GetWorkloads(ctx, false, 0, 0, "", "", nil, "")
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(list.Code).To(Equal(http.StatusOK))
+				g.Expect(httpResponseBodyToWorkloadsResponse(list).Workloads).To(ContainElement(SatisfyAll(
+					HaveField("Id", id), HaveField("Endpoints", endpoints),
+				)))
+			}, TimeoutWhenWaitingForView, IntervalWhenWaitingForView).Should(Succeed())
+		})
+
 		It("Test endpoints - GetWorkloadEndpoints derives endpoints from connections for native workloads", func() {
 			id := uuid.NewString()
 			workload := setupInternalWorkloadCreationFields(id)
