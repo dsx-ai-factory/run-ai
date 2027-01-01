@@ -84,6 +84,7 @@ Service:
           - --cookie-name=InferenceWorkload-runai-team-a-my-llm-0
           - --session-store-type=redis
           - --redis-connection-url=redis://redis.runai-backend.svc.cluster.local
+          - --upstream-timeout=300s
           - --force-json-errors=true
           - --allowed-group=serving-port-group
           - --email-domain=*
