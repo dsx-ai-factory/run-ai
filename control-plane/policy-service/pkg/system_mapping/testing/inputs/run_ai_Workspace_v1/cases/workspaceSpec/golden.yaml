@@ -133,6 +133,7 @@ spec:
         name: git-secret-ref
         secretKeyOfPassword: password
         secretKeyOfUser: username
+      sizeLimit: 5Gi
     hostPath:
     - mountPath: /mnt/host
       mountPropagation: None

@@ -232,6 +232,7 @@ var translationBible = map[string][]TranslationGuideline{
 	"storage.git.branch":              attr("storage-Git-Branch", "allGits"),
 	"storage.git.revision":            attr("storage-Git-Revision", "allGits"),
 	"storage.git.path":                attr("storage-Git-Path", "allGits"),
+	"storage.git.sizeLimit":           attr("storage-Git-SizeLimit", "allGits"),
 	"storage.git.passwordSecret":      attr("storage-Git-PasswordSecret", "allGits"),
 	"storage.git.secretKeyOfUser":     attr("storage-Git-SecretKeyOfUser", "allGits"),
 	"storage.git.secretKeyOfPassword": attr("storage-Git-SecretKeyOfPassword", "allGits"),

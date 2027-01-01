@@ -41,6 +41,8 @@ type GitInstance struct {
 	// Use 'true' in case the item is defined in defaults of the policy, and you wish to exclude it from the workload.
 	Exclude   NullableBool         `json:"exclude,omitempty"`
 	SecretRef NullableGitSecretRef `json:"secretRef,omitempty"`
+	// The maximum amount of local storage the Git repository volume may use, including anything the workload writes under the repository path. When exceeded, the kubelet evicts the pod. Specify using Kubernetes quantity format (e.g., 1G, 500Mi). If empty, the volume is unbounded.
+	SizeLimit NullableString `json:"sizeLimit,omitempty" validate:"regexp=^([+]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$"`
 }
 
 // NewGitInstance instantiates a new GitInstance object
@@ -494,6 +496,49 @@ func (o *GitInstance) UnsetSecretRef() {
 	o.SecretRef.Unset()
 }
 
+// GetSizeLimit returns the SizeLimit field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *GitInstance) GetSizeLimit() string {
+	if o == nil || IsNil(o.SizeLimit.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.SizeLimit.Get()
+}
+
+// GetSizeLimitOk returns a tuple with the SizeLimit field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *GitInstance) GetSizeLimitOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.SizeLimit.Get(), o.SizeLimit.IsSet()
+}
+
+// HasSizeLimit returns a boolean if a field has been set.
+func (o *GitInstance) HasSizeLimit() bool {
+	if o != nil && o.SizeLimit.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetSizeLimit gets a reference to the given NullableString and assigns it to the SizeLimit field.
+func (o *GitInstance) SetSizeLimit(v string) {
+	o.SizeLimit.Set(&v)
+}
+
+// SetSizeLimitNil sets the value for SizeLimit to be an explicit nil
+func (o *GitInstance) SetSizeLimitNil() {
+	o.SizeLimit.Set(nil)
+}
+
+// UnsetSizeLimit ensures that no value is present for SizeLimit, not even an explicit nil
+func (o *GitInstance) UnsetSizeLimit() {
+	o.SizeLimit.Unset()
+}
+
 func (o GitInstance) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -533,6 +578,9 @@ func (o GitInstance) ToMap() (map[string]interface{}, error) {
 	}
 	if o.SecretRef.IsSet() {
 		toSerialize["secretRef"] = o.SecretRef.Get()
+	}
+	if o.SizeLimit.IsSet() {
+		toSerialize["sizeLimit"] = o.SizeLimit.Get()
 	}
 	return toSerialize, nil
 }

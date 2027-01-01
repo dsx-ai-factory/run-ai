@@ -378,6 +378,33 @@ var _ = Describe("BuildGitSyncVolumes", func() {
 		Expect(volumes[1].EmptyDir).NotTo(BeNil())
 	})
 
+	It("should leave the emptyDir unbounded when no size limit is set", func() {
+		info.Items = map[string]*GitSyncItem{
+			"repo1": {Nick: "repo1", Repository: "https://github.com/example/repo.git"},
+		}
+
+		volumes := BuildGitSyncVolumes(info)
+
+		Expect(volumes).To(HaveLen(1))
+		Expect(volumes[0].EmptyDir.SizeLimit).To(BeNil())
+	})
+
+	It("should apply each entry's size limit to its own emptyDir", func() {
+		limit := resource.MustParse("5Gi")
+		info.Items = map[string]*GitSyncItem{
+			"alpha": {Nick: "alpha", Repository: "https://github.com/example/repo1.git", SizeLimit: &limit},
+			"beta":  {Nick: "beta", Repository: "https://github.com/example/repo2.git"},
+		}
+
+		volumes := BuildGitSyncVolumes(info)
+
+		Expect(volumes).To(HaveLen(2))
+		Expect(volumes[0].EmptyDir.SizeLimit).NotTo(BeNil())
+		Expect(volumes[0].EmptyDir.SizeLimit.Cmp(limit)).To(Equal(0))
+		Expect(volumes[0].EmptyDir.SizeLimit).NotTo(BeIdenticalTo(&limit))
+		Expect(volumes[1].EmptyDir.SizeLimit).To(BeNil())
+	})
+
 	It("should add the SSH secret volume after the emptyDir when SSH authentication is selected", func() {
 		info.Items = map[string]*GitSyncItem{
 			"repo1": {

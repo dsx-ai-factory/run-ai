@@ -16,15 +16,16 @@ const (
 	Path       = "path"
 	Secret     = "secret"
 	Revision   = "rev"
+	SizeLimit  = "size-limit"
 
 	ParserName = "GitSyncParser"
 )
 
 var (
-	GitSync = []string{Name, Repository, Path, Secret, Revision}
+	GitSync = []string{Name, Repository, Path, Secret, Revision, SizeLimit}
 )
 
-// name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION
+// name=NAME,repository=REPO,path=PATH,secret=SECRET,rev=REVISION,size-limit=SIZE_LIMIT
 
 func NewParser(cmv string) *parser.AttributeMapper {
 	return parser.NewAttributeMapper(cmv, parser.NewLooseMapParser(ParserName, mapset.NewSet[string](GitSync...)))
