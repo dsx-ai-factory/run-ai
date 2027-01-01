@@ -290,6 +290,9 @@ const (
 	// MinVersionOfWorkflows is the first cluster release that can run workflows submitted through the workflows API.
 	MinVersionOfWorkflows
 
+	// MinVersionDynamoGroveScheduling gates projection of scheduling fields into the Dynamo spec.
+	MinVersionDynamoGroveScheduling
+
 	// NOTE -> Make sure to add the min version to the map below
 )
 
@@ -377,6 +380,7 @@ var clusterVersionToCapabilityMap = map[int]string{
 	MinVersionDistributedInferenceStandaloneAuthProxy:   "3.1.0",
 	MinVersionWorkloadUpdateResults:                     "3.1.0",
 	MinVersionOfWorkflows:                               "3.1.0",
+	MinVersionDynamoGroveScheduling:                     "3.1.0",
 }
 
 // ClustersCacheConfig is a struct that holds the configuration for the clusters cache.

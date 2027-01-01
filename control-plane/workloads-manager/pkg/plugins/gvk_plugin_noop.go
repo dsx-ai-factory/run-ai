@@ -6,6 +6,8 @@
 package plugins
 
 import (
+	"context"
+
 	orgUnitApi "github.com/dsx-ai-factory/run-ai/control-plane/org-unit-service/pkg/client/generated"
 )
 
@@ -13,5 +15,9 @@ import (
 type NoOpPlugin struct{}
 
 func (n *NoOpPlugin) ProcessManifest(_ map[string]any, _ *orgUnitApi.Project) error {
+	return nil
+}
+
+func (n *NoOpPlugin) ApplyScheduling(_ context.Context, _ map[string]any, _ string, _ *PreviousManifest) error {
 	return nil
 }

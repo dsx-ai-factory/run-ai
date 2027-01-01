@@ -312,6 +312,7 @@ func TestSyncNetworkTopologiesWithoutFullSync_CreatesClusterTopologiesAndMarksRu
 	mocker.ExpectExec(sqlNTInsert, ntInsertArgs("cluster-topology", NetworkTopologiesClusterSource)...).Returns(1)
 	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
 	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").Returns(1)
+	mocker.ExpectExec(sqlNTUpdateGrove, "", nil, nil, ntTestTenantId, clusterId, "runai-topology", NetworkTopologiesRunAiSource).Returns(1)
 	tx.Commit()
 
 	err := networkTopologyDao.SyncNetworkTopologies(ctx, ntTestTenantId, ntTestSubjectId, clusterUuid, request)
@@ -406,6 +407,58 @@ func TestSyncNetworkTopologiesWithoutFullSync_UpdatesGroveFieldsOnUpdateAction(t
 	require.Nil(t, err)
 }
 
+func TestSyncRunAiNetworkTopologyGrove(t *testing.T) {
+	binding := &api.NetworkTopologySyncGrove{
+		Name: "binding", Domains: []string{"rack", "host"},
+		Conditions: []api.NetworkTopologySyncGroveCondition{
+			{Type: "SchedulerTopologyDrift", Status: "False", Reason: "InSync", Message: "ok", ObservedGeneration: 1},
+		},
+	}
+	for _, tt := range []struct {
+		name   string
+		full   bool
+		action api.NetworkTopologySyncAction
+		grove  *api.NetworkTopologySyncGrove
+	}{
+		{"add", false, api.NETWORKTOPOLOGYSYNCACTION_ADD, binding},
+		{"update", false, api.NETWORKTOPOLOGYSYNCACTION_UPDATE, binding},
+		{"binding removed", false, api.NETWORKTOPOLOGYSYNCACTION_UPDATE, nil},
+		{"delete skips binding update", false, api.NETWORKTOPOLOGYSYNCACTION_DELETE, nil},
+		{"full sync", true, "", binding},
+		{"full sync after removal", true, "", nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			mocker := newSQLMock(t)
+			clusterUuid := uuid.New()
+			clusterId := clusterUuid.String()
+			request := api.NetworkTopologySyncRequest{FullSync: tt.full, NetworkTopologies: []api.NetworkTopologySyncFields{{
+				Name: "api-topology", Source: NetworkTopologiesRunAiSource, Action: tt.action, Grove: tt.grove,
+				Levels: []string{"do-not-overwrite"},
+			}}}
+			tx := mocker.ExpectTransaction()
+			tx.Begin()
+			mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+			if tt.full {
+				mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).Returns([]ntRow{})
+				mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+			}
+			mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "api-topology").Returns(1)
+			if tt.grove != nil {
+				conditions := `[{"type":"SchedulerTopologyDrift","status":"False","reason":"InSync","message":"ok","observedGeneration":1}]`
+				mocker.ExpectExec(sqlNTUpdateGrove, "binding", pq.StringArray{"rack", "host"}, conditions, ntTestTenantId, clusterId, "api-topology", NetworkTopologiesRunAiSource).Returns(1)
+			} else if tt.action != api.NETWORKTOPOLOGYSYNCACTION_DELETE {
+				mocker.ExpectExec(sqlNTUpdateGrove, "", nil, nil, ntTestTenantId, clusterId, "api-topology", NetworkTopologiesRunAiSource).Returns(1)
+			}
+			if tt.full {
+				mocker.ExpectExec(sqlNTSavepoint).Returns(0)
+			}
+			tx.Commit()
+			err := NewNetworkTopologyDao().SyncNetworkTopologies(context.Background(), ntTestTenantId, ntTestSubjectId, clusterUuid, request)
+			require.Nil(t, err)
+		})
+	}
+}
+
 func TestSyncNetworkTopologiesWithoutFullSync_Returns500WhenMarkingRunAiTopologiesReadyFails(t *testing.T) {
 	ctx := context.Background()
 	mocker := newSQLMock(t)
@@ -496,6 +549,7 @@ func TestSyncNetworkTopologiesWithFullSync_KeepsRunAiTopologiesAndMarksRequested
 	mocker.ExpectQuery(sqlNTFindToDeleteNone, ntTestTenantId, clusterId, NetworkTopologiesClusterSource).Returns([]ntRow{})
 	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
 	mocker.ExpectExec(sqlNTRunAiReady1, models.NetworkTopologyPhaseReady, ntTestTenantId, clusterId, NetworkTopologiesRunAiSource, "runai-topology").Returns(1)
+	mocker.ExpectExec(sqlNTUpdateGrove, "", nil, nil, ntTestTenantId, clusterId, "runai-topology", NetworkTopologiesRunAiSource).Returns(1)
 	mocker.ExpectExec(sqlNTSavepoint).Returns(0)
 	tx.Commit()
 
