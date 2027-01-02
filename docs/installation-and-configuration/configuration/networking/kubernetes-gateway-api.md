@@ -72,6 +72,14 @@ NVIDIA Run:ai supports any [conformant Gateway API implementation](https://gatew
 
 Ensure that the Gateway controller is running before proceeding.
 
+<Note>
+
+**Note**
+
+If you plan to use [load-aware routing for inference workloads](../../../workloads-in-nvidia-run-ai/using-inference/load-aware-routing.md), choose a Gateway controller that supports the Inference Extension `InferencePool` resource before you install it. NVIDIA Run:ai uses one Gateway for all workloads, so replacing the controller later affects every route of the cluster. KGateway v2.2.1, used in the example above, does not support `InferencePool`. Refer to [Enable Load-Aware Routing on a Cluster](enable-load-aware-routing.md#supported-gateway-controllers) for the supported controllers.
+
+</Note>
+
 ## Routing Traffic for Workspaces, Training, and Distributed Inference Workloads
 
 The following sections describe how development workspaces, training, and distributed inference workloads are exposed using Gateway API.

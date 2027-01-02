@@ -271,6 +271,10 @@ Select **Volume** to allocate a storage space to your workspace that is persiste
 
 After the workload is created, it is added to the [Workloads](../workloads.md) table, where it can be managed and monitored.
 
+## Load-Aware Routing
+
+By default, requests to a distributed inference workload are not routed by replica load. To send each request to the replica that can serve it best, enable load-aware routing when you create the workload. For more details, see [Load-Aware Routing for Inference Workloads](load-aware-routing.md).
+
 ## Accessing the Inference Workload
 
 You can programmatically consume an inference workload via API by making direct calls to the serving endpoint, typically from other workloads or external integrations. Once an inference workload is deployed, the serving endpoint URL appears in the **Connections** column of the [Workloads](../../workloads-in-nvidia-run-ai/workloads.md#workloads-table) table.
