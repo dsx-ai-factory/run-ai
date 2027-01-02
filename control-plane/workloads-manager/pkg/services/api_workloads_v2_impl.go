@@ -1834,8 +1834,14 @@ func isNativeArgoWorkflow(record *models.WorkloadsQueueRecord) bool {
 // workloads service (pkg/services_crud/change_desired_phase.go), except that native Argo workflows can be
 // canceled before their first task starts.
 func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase workloadsApi.Phase) *api.Error {
+	// Suspending a native Argo workflow is its cancellation, so name that
+	// operation in the rejection instead of the internal suspend it reuses.
+	noun, verb, past := "suspend", "suspend", "suspended"
+	if isNativeArgoWorkflow(qRecord) {
+		noun, verb, past = "cancellation", "cancel", "canceled"
+	}
 	if isNativeArgoWorkflow(qRecord) && (qRecord.DesiredPhase == string(api.DESIREDPHASE_DELETED) || qRecord.DeletedAt.Valid) {
-		return api.NewError(http.StatusBadRequest, "cannot suspend workload marked for deletion", nil)
+		return api.NewError(http.StatusBadRequest, fmt.Sprintf("cannot %s workload marked for deletion", verb), nil)
 	}
 	if actualPhase != "" {
 		if actualPhase == workloadsApi.PHASE_CREATING && isNativeArgoWorkflow(qRecord) {
@@ -1843,13 +1849,13 @@ func validateSuspendAllowed(qRecord *models.WorkloadsQueueRecord, actualPhase wo
 		}
 		if unstoppablePhases[actualPhase] {
 			return api.NewError(http.StatusBadRequest,
-				fmt.Sprintf("suspend request is not permitted for %s workloads", actualPhase), nil)
+				fmt.Sprintf("%s request is not permitted for %s workloads", noun, actualPhase), nil)
 		}
 		return nil
 	}
 	if api.DesiredPhase(qRecord.DesiredPhase) != api.DESIREDPHASE_RUNNING {
 		return api.NewError(http.StatusBadRequest,
-			fmt.Sprintf("cannot suspend workload in desired phase %q; only Running workloads can be suspended", qRecord.DesiredPhase), nil)
+			fmt.Sprintf("cannot %s workload in desired phase %q; only Running workloads can be %s", verb, qRecord.DesiredPhase, past), nil)
 	}
 	return nil
 }
