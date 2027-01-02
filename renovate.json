@@ -25,8 +25,26 @@
     "build/makefile/**",
     "control-plane/infra/openapi/scripts/openapi-scanner/**",
     "control-plane/infra/openapi/scripts/stringvalidator/**",
-    "control-plane/infra/openapi/scripts/xtestcoverage/**"
+    "control-plane/infra/openapi/scripts/xtestcoverage/**",
+    "e2e/**"
   ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__tests__/**",
+    "{test,!(e2e)/**/test}/**",
+    "**/tests/**",
+    "**/__fixtures__/**",
+    "e2e/*_kit/**",
+    "e2e/.nvmrc"
+  ],
+  "npm": {
+    "lockFileMaintenance": {
+      "enabled": true
+    }
+  },
   "prConcurrentLimit": 60,
   "prHourlyLimit": 40,
   "dependencyDashboard": false,
@@ -44,6 +62,75 @@
       "branchName": "{{{branchPrefix}}}-{{{packageFileDir}}}-dependencies",
       "groupName": "{{{packageFileDir}}} dependencies",
       "groupSlug": "{{{packageFileDir}}}-dependencies"
+    },
+    {
+      "description": "Run the regular E2E checks by omitting skip-env-setup for E2E updates.",
+      "matchFileNames": [
+        "e2e/**"
+      ],
+      "labels": [
+        "renovate"
+      ]
+    },
+    {
+      "description": "Keep the default test exclusions outside E2E. Only the NIM test service needs updates under e2e/src/test.",
+      "matchFileNames": [
+        "e2e/src/test/**",
+        "!e2e/**/nim-cpu-image/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Limit weekly npm lockfile refreshes to E2E.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "!e2e/**"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "enabled": false
+    },
+    {
+      "matchFileNames": [
+        "e2e/**"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "matchFileNames": [
+        "e2e/package.json"
+      ],
+      "matchDepTypes": [
+        "engines"
+      ],
+      "enabled": false
+    },
+    {
+      "matchFileNames": [
+        "e2e/package.json"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "groupName": "E2E development dependencies",
+      "groupSlug": "e2e-dev-dependencies"
+    },
+    {
+      "description": "Limit E2E updates on release branches to release-3.1.",
+      "matchFileNames": [
+        "e2e/**"
+      ],
+      "matchBaseBranches": [
+        "release-*",
+        "!release-3.1"
+      ],
+      "enabled": false
     },
     {
       "description": "frontend and frontend-v2 are two separate npm apps that happen to share a folder. Keep them in separate PRs rather than letting the folder-based group key merge them.",
@@ -160,6 +247,18 @@
       "matchStrings": [
         "// renovate: datasource=(?<datasource>[a-zA-Z0-9-._]+?) depName=(?<depName>[^\\s]+?)(?: (?:lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: versioning=(?<versioning>[^\\s]+?))?(?: extractVersion=(?<extractVersion>[^\\s]+?))?(?: registryUrl=(?<registryUrl>[^\\s]+?))?(?: allow=(?<depType>patch|minor|major))?\\s+\\w+\\s*[:=]\\s*\"(?<currentValue>[^\"]+)\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Python build tools installed before the NIM service requirements.",
+      "managerFilePatterns": [
+        "e2e/**/nim-cpu-image/Dockerfile"
+      ],
+      "matchStrings": [
+        "(?<depName>pip|setuptools)==(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "pypi",
+      "versioningTemplate": "pep440"
     }
   ]
 }
