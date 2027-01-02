@@ -21,6 +21,7 @@ type Builder struct {
 	workloadStatus    string
 	workloadFramework api.Framework
 	nameList          []string
+	namePrefix        string
 	createdAt         string
 	source            string
 }
@@ -48,6 +49,9 @@ func (fb *Builder) Build() []Filter {
 	}
 	if len(fb.nameList) > 0 {
 		filters = append(filters, *NameFilter(strings.Join(fb.nameList, "||")))
+	}
+	if fb.namePrefix != "" {
+		filters = append(filters, *NamePrefixFilter(fb.namePrefix))
 	}
 	if fb.createdAt != "" {
 		filters = append(filters, *NewCreatedAtFilter(fb.createdAt))
@@ -96,6 +100,12 @@ func (fb *Builder) WithWorkloadStatus(workloadStatus string) *Builder {
 
 func (fb *Builder) AppendName(name string) *Builder {
 	fb.nameList = append(fb.nameList, name)
+	return fb
+}
+
+// WithNamePrefix matches workloads whose name starts with the given prefix.
+func (fb *Builder) WithNamePrefix(namePrefix string) *Builder {
+	fb.namePrefix = namePrefix
 	return fb
 }
 
