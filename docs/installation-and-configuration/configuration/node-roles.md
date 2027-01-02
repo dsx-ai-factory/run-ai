@@ -29,11 +29,11 @@ By default, NVIDIA Run:ai applies a node affinity rule to prefer nodes that are 
 To set a system role for a node in your Kubernetes cluster using Kubectl, follow these steps:
 
 1. Use the `kubectl get nodes` command to list all the nodes in your cluster and identify the name of the node you want to modify.
-2.  Run one of the following commands to label the node with its role:
+2. Add the role with `=true`, or remove the role label with a trailing `-`.
 
     ```bash
     kubectl label nodes <node-name> node-role.kubernetes.io/runai-system=true
-    kubectl label nodes <node-name> node-role.kubernetes.io/runai-system=false
+    kubectl label nodes <node-name> node-role.kubernetes.io/runai-system-
     ```
 
 <Note>
@@ -47,20 +47,29 @@ To set a system role for a node in your Kubernetes cluster using Kubectl, follow
 
 ### Worker Nodes
 
-NVIDIA Run:ai worker nodes run user-submitted workloads and system-level [DeamonSets](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/) required to operate. This can be managed via [Kubectl](https://kubernetes.io/docs/reference/kubectl/).
+NVIDIA Run:ai worker nodes run user-submitted workloads and system-level [DaemonSets](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/) required to operate. This can be managed via [Kubectl](https://kubernetes.io/docs/reference/kubectl/).
 
-By default, GPU workloads are scheduled on GPU nodes based on the `nvidia.com/gpu.present` label. When `clusterConfig.global.nodeAffinity.restrictScheduling` is set to true via the [Advanced cluster configurations](cluster-config.md):
+By default (`restrictScheduling: false`), KAI Scheduler uses advertised GPU capacity to place GPU workloads. Nodes advertise this capacity through the NVIDIA device plugin or through Dynamic Resource Allocation (DRA) `ResourceSlice` objects. The NVIDIA GPU Operator sets `nvidia.com/gpu.present=true` when Node Feature Discovery detects NVIDIA GPUs. GPU fractioning uses this label to select nodes for its DaemonSets.
 
-* GPU Workloads are scheduled with node affinity rule to require nodes that are labeled with `node-role.kubernetes.io/runai-gpu-worker`
-* CPU-only Workloads are scheduled with node affinity rule to require nodes that are labeled with `node-role.kubernetes.io/runai-cpu-worker`
+Set `clusterConfig.global.nodeAffinity.restrictScheduling` to `true` in the [Advanced cluster configurations](cluster-config.md) to restrict scheduling by worker role. KAI Scheduler enforces worker roles directly in its node filter, independently of any node affinity configured on the workload pod.
+
+* GPU workloads require nodes with the `node-role.kubernetes.io/runai-gpu-worker` label.
+* CPU-only workloads require nodes with the `node-role.kubernetes.io/runai-cpu-worker` label.
+
+Apply the GPU worker label to every GPU node you want KAI Scheduler to use, including nodes managed through a `GPUCluster` resource for DRA. KAI Scheduler excludes GPU capacity on nodes without that label.
 
 To set a worker role for a node in your Kubernetes cluster using Kubectl, follow these steps:
 
 1. Validate the `clusterConfig.global.nodeAffinity.restrictScheduling` is set to true in the [advanced cluster configurations](cluster-config.md).
 2. Use the `kubectl get nodes` command to list all the nodes in your cluster and identify the name of the node you want to modify.
-3.  Run one of the following commands to label the node with its role. Replace the label and value (`true`/`false`) to enable or disable GPU/CPU roles as needed:
+3. Add the worker role with `=true`, or remove the role label with a trailing `-`. KAI Scheduler checks whether the label key exists, so a value of `false` leaves the role active.
 
     ```bash
+    # Add a GPU or CPU worker role.
     kubectl label nodes <node-name> node-role.kubernetes.io/runai-gpu-worker=true
-    kubectl label nodes <node-name> node-role.kubernetes.io/runai-cpu-worker=false
+    kubectl label nodes <node-name> node-role.kubernetes.io/runai-cpu-worker=true
+
+    # Remove a GPU or CPU worker role.
+    kubectl label nodes <node-name> node-role.kubernetes.io/runai-gpu-worker-
+    kubectl label nodes <node-name> node-role.kubernetes.io/runai-cpu-worker-
     ```
