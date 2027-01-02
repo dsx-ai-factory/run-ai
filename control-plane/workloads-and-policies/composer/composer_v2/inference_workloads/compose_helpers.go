@@ -15,6 +15,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer/init_containers"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/gpucompat"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/itemized"
+	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/workloadutils"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
 	corev1 "k8s.io/api/core/v1"
@@ -344,10 +345,17 @@ func (itc *InferenceToKnativeComposer) processServingConfigFields(
 			return nil
 		}
 
+		if err := workloadutils.ValidateServingTimeouts(sc); err != nil {
+			return workloadsApi.NewError(http.StatusBadRequest, err.Error())
+		}
+
 		podMeta := &target.Service.Spec.Template.ObjectMeta
+		revisionSpec := &target.Service.Spec.Template.Spec
 		runner := &composer.StepRunner{}
 		runner.Run(itc.fc.CopyInt(sc.InitializationTimeoutSeconds.Get(), podMeta, initTimeoutToProgressDeadlineAnnotation, nil))
-		runner.Run(itc.fc.CopyInt(sc.RequestTimeoutSeconds.Get(), &target.Service.Spec.Template.Spec.TimeoutSeconds, composer.IntToInt[int64], nil))
+		runner.Run(itc.fc.CopyInt(sc.RequestTimeoutSeconds.Get(), &revisionSpec.TimeoutSeconds, composer.IntToInt[int64], nil))
+		runner.Run(itc.fc.CopyInt(sc.ResponseStartTimeoutSeconds.Get(), &revisionSpec.ResponseStartTimeoutSeconds, composer.IntToInt[int64], nil))
+		runner.Run(itc.fc.CopyInt(sc.IdleTimeoutSeconds.Get(), &revisionSpec.IdleTimeoutSeconds, composer.IntToInt[int64], nil))
 		return runner.Error()
 	}
 }

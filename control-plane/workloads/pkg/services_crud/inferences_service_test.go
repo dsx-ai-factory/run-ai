@@ -716,6 +716,64 @@ var _ = Describe("inference service validations", Ordered, func() {
 
 		})
 
+		Context("native path - response-start and idle timeouts", func() {
+			const notSupported = "is not supported on this cluster version"
+
+			BeforeEach(func() {
+				checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
+					WithCluster(randoms.ClusterId, testing.BuildDisplayedCluster(randoms.ClusterId, "2.22", convutils.Ref(true))).
+					WithCluster(protectedClusterId, testing.BuildDisplayedCluster(protectedClusterId, "2.22", nil)))
+			})
+
+			inferenceRequest := func(sc *api.ServingConfiguration) api.InferenceCreationRequest {
+				return api.InferenceCreationRequest{
+					Name:      "inf-1",
+					ProjectId: randoms.ProjectIdStr,
+					ClusterId: randoms.ClusterId,
+					Spec: api.InferenceSpecSpec{
+						Image:                convutils.Ref("ubuntu"),
+						ServingPort:          &api.ServingPort{Container: convutils.Ref(int32(8080))},
+						ServingConfiguration: sc,
+					},
+				}
+			}
+
+			It("rejects them on create instead of dropping them", func() {
+				createResponse, _ := inferencesService.CreateInference(ctx, inferenceRequest(&api.ServingConfiguration{
+					RequestTimeoutSeconds:       convutils.Ref(int32(600)),
+					ResponseStartTimeoutSeconds: convutils.Ref(int32(60)),
+				}))
+				Expect(createResponse.Code).To(Equal(http.StatusBadRequest))
+				Expect(createResponse.Body.(*workloadsApi.SubmissionErrorV2).Message).To(ContainSubstring("servingConfiguration.responseStartTimeoutSeconds " + notSupported))
+			})
+
+			It("keeps accepting a workload and update without them, and rejects them on update", func() {
+				createResponse, _ := inferencesService.CreateInference(ctx, inferenceRequest(&api.ServingConfiguration{
+					RequestTimeoutSeconds: convutils.Ref(int32(600)),
+				}))
+				Expect(createResponse.Code).To(Equal(http.StatusAccepted))
+				workloadId := createResponse.Body.(workloadsApi.SupersetWorkload).WorkloadId
+
+				updateResponse, _ := inferencesService.UpdateInferenceSpec(ctx, workloadId, api.InferenceUpdateRequest{
+					Spec: api.InferenceUpdateSpecSpec{
+						ServingConfiguration: &api.ServingConfiguration{RequestTimeoutSeconds: convutils.Ref(int32(300))},
+					},
+				})
+				Expect(updateResponse.Code).To(Equal(http.StatusAccepted))
+
+				updateResponse, _ = inferencesService.UpdateInferenceSpec(ctx, workloadId, api.InferenceUpdateRequest{
+					Spec: api.InferenceUpdateSpecSpec{
+						ServingConfiguration: &api.ServingConfiguration{
+							RequestTimeoutSeconds: convutils.Ref(int32(300)),
+							IdleTimeoutSeconds:    convutils.Ref(int32(30)),
+						},
+					},
+				})
+				Expect(updateResponse.Code).To(Equal(http.StatusBadRequest))
+				Expect(updateResponse.Body.(*workloadsApi.SubmissionErrorV2).Message).To(ContainSubstring("servingConfiguration.idleTimeoutSeconds " + notSupported))
+			})
+		})
+
 		//Context("update inference - with serving configuration", func() {
 		//	It("min version valid with AutoScaling deprecated InitializationTimeoutSeconds and update", func() {
 		//		checkerClusterClient.SetMock(checkerClusterClient.NewSimpleMockClient().
