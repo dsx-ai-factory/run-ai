@@ -12,12 +12,17 @@ import (
 
 	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaictx"
 
-	"github.com/dsx-ai-factory/run-ai/runai-common-packages/runaihttp"
-
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/internal/generated/pkg/api"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/database/dao"
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/services_utils"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/common/cluster-capabilities/checker"
 )
+
+// supportedInferenceMetricsVersion gates metric types whose recording rules shipped after
+// MinVersionInferenceMetricsThroughputLatency. The workload and pod enums share these values.
+var supportedInferenceMetricsVersion = map[string]int{
+	string(api.INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES): checker.MinVersionInferenceLatencyPercentiles,
+}
 
 func GetInferenceWorkloadMetrics(
 	ctx context.Context,
@@ -48,34 +53,22 @@ func GetInferenceWorkloadMetrics(
 		return NewErrorResponse(apiErr), nil
 	}
 
-	measurements := []api.MeasurementResponse{}
+	apiErr = validateMetricsClusterVersions(ctx, clusterId.String(), metricTypes, supportedInferenceMetricsVersion)
+	if apiErr != nil {
+		return NewErrorResponse(apiErr), nil
+	}
+
+	responseStruct := api.MetricsCompositeResponse{Measurements: []api.MeasurementResponse{}}
 	responseCode := http.StatusOK
 
 	for _, metricType := range metricTypes {
 		result := queryInferenceWorkloadMetricType(ctx, workloadId, clusterId, start, end, metricType, numberOfSamples)
-		if result == nil {
-			responseCode = http.StatusMultiStatus
-			measurements = append(measurements, api.MeasurementResponse{
-				Type: string(metricType),
-			})
-
-			continue
-		}
-
-		measurement := parseWorkloadMetricResultToMeasurement(ctx, string(metricType), *result)
-		measurements = append(measurements, measurement)
+		buildMetricsComposite(ctx, string(metricType), &responseStruct, &responseCode, result, false)
 	}
 
-	responseStruct := api.MetricsResponse{Measurements: measurements}
 	accept := runaictx.GetString(ctx, runaictx.CfAccept)
 	if accept != nil && *accept == CsvAccept {
-		var types []string
-		for _, metricType := range metricTypes {
-			types = append(types, string(metricType))
-		}
-		data := GetMetricsCsv(&responseStruct, types)
-		response := runaihttp.CsvFile{Data: data, FileName: "workload-metrics.csv"}
-		return api.Response(http.StatusOK, response), nil
+		return api.Response(http.StatusOK, buildCsvFile(metricTypes, responseStruct, "workload-metrics.csv")), nil
 	}
 
 	return api.Response(responseCode, responseStruct), nil
@@ -110,34 +103,22 @@ func GetInferenceWorkloadPodMetrics(
 		return NewErrorResponse(apiErr), nil
 	}
 
-	measurements := []api.MeasurementResponse{}
+	apiErr = validateMetricsClusterVersions(ctx, clusterId.String(), metricTypes, supportedInferenceMetricsVersion)
+	if apiErr != nil {
+		return NewErrorResponse(apiErr), nil
+	}
+
+	responseStruct := api.MetricsCompositeResponse{Measurements: []api.MeasurementResponse{}}
 	responseCode := http.StatusOK
 
 	for _, metricType := range metricTypes {
 		result := queryInferencePodMetricType(ctx, podId, clusterId, start, end, metricType, numberOfSamples)
-		if result == nil {
-			responseCode = http.StatusMultiStatus
-			measurements = append(measurements, api.MeasurementResponse{
-				Type: string(metricType),
-			})
-
-			continue
-		}
-
-		measurement := parsePodMetricResultToMeasurements(ctx, string(metricType), *result)
-		measurements = append(measurements, measurement...)
+		buildMetricsComposite(ctx, string(metricType), &responseStruct, &responseCode, result, true)
 	}
 
-	responseStruct := api.MetricsResponse{Measurements: measurements}
 	accept := runaictx.GetString(ctx, runaictx.CfAccept)
 	if accept != nil && *accept == CsvAccept {
-		var types []string
-		for _, metricType := range metricTypes {
-			types = append(types, string(metricType))
-		}
-		data := GetMetricsCsv(&responseStruct, types)
-		response := runaihttp.CsvFile{Data: data, FileName: "pods-metrics.csv"}
-		return api.Response(http.StatusOK, response), nil
+		return api.Response(http.StatusOK, buildCsvFile(metricTypes, responseStruct, "pods-metrics.csv")), nil
 	}
 	return api.Response(responseCode, responseStruct), nil
 }

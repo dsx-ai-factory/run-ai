@@ -119,6 +119,22 @@ var _ = Describe("Cluster capabilities checker", func() {
 			Expect(isCapable).To(BeTrue())
 		})
 
+		It("enforces the inference latency percentiles capability version boundary", func() {
+			Expect(MinVersionForSupporting(MinVersionInferenceLatencyPercentiles)).To(Equal("3.2.0"))
+
+			checker, err := NewClusterCapabilitiesCheckerForVersion("3.1.99")
+			Expect(err).NotTo(HaveOccurred())
+			isCapable, err := checker.ValidateClusterCapability(context.Background(), MinVersionInferenceLatencyPercentiles)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(isCapable).To(BeFalse())
+
+			checker, err = NewClusterCapabilitiesCheckerForVersion("3.2.0")
+			Expect(err).NotTo(HaveOccurred())
+			isCapable, err = checker.ValidateClusterCapability(context.Background(), MinVersionInferenceLatencyPercentiles)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(isCapable).To(BeTrue())
+		})
+
 		It("enforces the DistributedInference standalone auth proxy capability version boundary", func() {
 			Expect(MinVersionForSupporting(MinVersionDistributedInferenceStandaloneAuthProxy)).To(Equal("3.1.0"))
 

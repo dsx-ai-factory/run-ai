@@ -18,19 +18,21 @@ import (
 	"fmt"
 )
 
-// InferenceWorkloadMetricType Specify which data to request.
+// InferenceWorkloadMetricType Specify which data to request.  - `THROUGHPUT` - Requests per second. - `LATENCY` - Average request latency in milliseconds. - `LATENCY_PERCENTILES` - Approximate p50, p95 and p99 request latency in milliseconds over a 5-minute window, returned in `histogram`. Requires cluster version 3.2 or later.
 type InferenceWorkloadMetricType string
 
 // List of InferenceWorkloadMetricType
 const (
-	INFERENCEWORKLOADMETRICTYPE_THROUGHPUT InferenceWorkloadMetricType = "THROUGHPUT"
-	INFERENCEWORKLOADMETRICTYPE_LATENCY    InferenceWorkloadMetricType = "LATENCY"
+	INFERENCEWORKLOADMETRICTYPE_THROUGHPUT          InferenceWorkloadMetricType = "THROUGHPUT"
+	INFERENCEWORKLOADMETRICTYPE_LATENCY             InferenceWorkloadMetricType = "LATENCY"
+	INFERENCEWORKLOADMETRICTYPE_LATENCY_PERCENTILES InferenceWorkloadMetricType = "LATENCY_PERCENTILES"
 )
 
 // All allowed values of InferenceWorkloadMetricType enum
 var AllowedInferenceWorkloadMetricTypeEnumValues = []InferenceWorkloadMetricType{
 	"THROUGHPUT",
 	"LATENCY",
+	"LATENCY_PERCENTILES",
 }
 
 func (v *InferenceWorkloadMetricType) UnmarshalJSON(src []byte) error {

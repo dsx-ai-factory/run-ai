@@ -82,6 +82,8 @@ var genericMetrics = []string{
 	"kn_serving_invocation_duration_seconds_sum",
 	"runai_inference_throughput_per_pod",
 	"runai_inference_latency_per_pod",
+	// Recorded from kn_serving_invocation_duration_seconds_bucket, whose raw series are not exported.
+	"runai_inference_latency_bucket_per_pod",
 	"kube_node_labels",
 }
 
