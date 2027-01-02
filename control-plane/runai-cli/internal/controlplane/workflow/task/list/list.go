@@ -125,8 +125,17 @@ func fetchTasks(instance *config.Instance, workloads *client.BackendWorkloadServ
 			return nil, nil, err
 		}
 
-		for i := range page.Workloads {
-			workload := page.Workloads[i]
+		// The record past pageSize only marks that another page exists.
+		// Leave it unconsumed so the inclusive continuation filter
+		// returns it first on the next page or call, instead of
+		// repeating a task this call already printed when --max-items
+		// lands exactly on the page boundary.
+		items := page.Workloads
+		if len(items) > pageSize {
+			items = items[:pageSize]
+		}
+		for i := range items {
+			workload := items[i]
 			if seen[workload.Id] {
 				continue
 			}

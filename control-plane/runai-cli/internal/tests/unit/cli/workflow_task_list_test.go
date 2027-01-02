@@ -252,6 +252,38 @@ func TestWorkflowTaskList(t *testing.T) {
 		))
 	})
 
+	t.Run("max items past a full page does not repeat the boundary task", func(t *testing.T) {
+		g := gomega.NewWithT(t)
+		many := make([]openapi.Workload, 0, 102)
+		for i := range 102 {
+			name := fmt.Sprintf("task-%03d", i)
+			many = append(many, task(name, "train-v1", "training", name, 1,
+				openapi.PHASE_RUNNING, "", time.Duration(102-i)*time.Minute))
+		}
+
+		output, err, _ := run(t, many, "--max-items", "101", "--json")
+		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
+		var firstPage struct {
+			Workloads []map[string]interface{} `json:"workloads"`
+			NextToken string                   `json:"nextToken"`
+		}
+		g.Expect(json.Unmarshal([]byte(output), &firstPage)).To(gomega.Succeed())
+		g.Expect(firstPage.Workloads).To(gomega.HaveLen(101))
+		g.Expect(firstPage.Workloads[100]).To(gomega.HaveKeyWithValue("task", "task-100"))
+		g.Expect(firstPage.NextToken).NotTo(gomega.BeEmpty())
+
+		output, err, _ = run(t, many, "--next-token", firstPage.NextToken, "--json")
+		g.Expect(err).NotTo(gomega.HaveOccurred(), "%s", output)
+		var secondPage struct {
+			Workloads []map[string]interface{} `json:"workloads"`
+			NextToken string                   `json:"nextToken"`
+		}
+		g.Expect(json.Unmarshal([]byte(output), &secondPage)).To(gomega.Succeed())
+		g.Expect(secondPage.Workloads).To(gomega.HaveLen(1))
+		g.Expect(secondPage.Workloads[0]).To(gomega.HaveKeyWithValue("task", "task-101"))
+		g.Expect(secondPage.NextToken).To(gomega.BeEmpty())
+	})
+
 	t.Run("empty list is an array and skips the pods lookup", func(t *testing.T) {
 		g := gomega.NewWithT(t)
 		output, err, log := run(t, []openapi.Workload{}, "--json")
