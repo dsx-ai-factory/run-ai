@@ -72,6 +72,11 @@ type SupersetSpec struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty"`
+	RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//ServingPort *SupersetServingPort `json:"servingPort,omitempty"`
 	ServingPort *SupersetServingPort `json:"servingPort,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -351,6 +356,11 @@ func AssertSupersetSpecRequired(obj SupersetSpec) error {
 			return err
 		}
 	}
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyRequired(*obj.RolloutStrategy); err != nil {
+			return err
+		}
+	}
 	if obj.ServingPort != nil {
 		if err := AssertSupersetServingPortRequired(*obj.ServingPort); err != nil {
 			return err
@@ -538,6 +548,16 @@ func AssertSupersetSpecConstraints(obj SupersetSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyConstraints(*obj.RolloutStrategy); err != nil {
+			return err
+		}
+	}
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

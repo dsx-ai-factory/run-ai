@@ -12,6 +12,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/control-plane/workloads-and-policies/composer"
 	workloadsApi "github.com/dsx-ai-factory/run-ai/control-plane/workloads/pkg/client/generated"
 	"github.com/dsx-ai-factory/run-ai/runai-application-packages/convutils"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
 	lwsv1 "sigs.k8s.io/lws/api/leaderworkerset/v1"
 )
 
@@ -41,6 +42,52 @@ func (dinfComposer *DistributedInferenceToLWSComposer) composeStartupPolicy(
 			return workloadsApi.NewError(http.StatusBadRequest, fmt.Sprintf("invalid startup policy: %s", policy))
 		}
 		return startupPolicyToLWS(convutils.Ref(string(policy)), target, nil)
+	}
+}
+
+// rollingUpdateInfo is the validated, fully defaulted form of the rollout
+// strategy that rollingUpdateConfigurationToLWS writes into the LWS.
+type rollingUpdateInfo struct {
+	maxUnavailable int32
+	maxSurge       int32
+}
+
+// LWS defaults, applied by its webhook only when rollingUpdateConfiguration is
+// absent. Once we set the struct, a field we leave out would be read as 0, so
+// we fill in the missing one ourselves.
+const (
+	lwsDefaultMaxUnavailable = int32(1)
+	lwsDefaultMaxSurge       = int32(0)
+)
+
+func (dinfComposer *DistributedInferenceToLWSComposer) composeRolloutStrategy(
+	src *workloadsApi.DistributedInferenceRolloutStrategy,
+	replicas *int32,
+	target **lwsv1.RollingUpdateConfiguration,
+) func() *workloadsApi.Error {
+	return func() *workloadsApi.Error {
+		// Unset keeps the LWS exactly as before, so its webhook defaults apply.
+		if src == nil || (src.MaxUnavailable.Get() == nil && src.MaxSurge.Get() == nil) {
+			return nil
+		}
+		info := rollingUpdateInfo{
+			maxUnavailable: convutils.Deref(src.MaxUnavailable.Get(), lwsDefaultMaxUnavailable),
+			maxSurge:       convutils.Deref(src.MaxSurge.Get(), lwsDefaultMaxSurge),
+		}
+		if info.maxUnavailable < 0 || info.maxSurge < 0 {
+			return workloadsApi.NewError(http.StatusBadRequest,
+				"rolloutStrategy: maxUnavailable and maxSurge must not be negative")
+		}
+		// With zero replicas there is nothing to roll; LWS skips this check too, and enforcing it
+		// would block scaling a workload down to zero. There is deliberately no upper bound against
+		// replicas: LWS has none, and one would block scaling down a workload whose stored strategy
+		// exceeds the new replica count.
+		replicaCount := convutils.Deref(replicas, int32(constants.DefaultDistributedInferenceReplicas))
+		if replicaCount > 0 && info.maxUnavailable+info.maxSurge == 0 {
+			return workloadsApi.NewError(http.StatusBadRequest,
+				"rolloutStrategy: maxUnavailable and maxSurge cannot both be 0")
+		}
+		return rollingUpdateConfigurationToLWS(&info, target, nil)
 	}
 }
 

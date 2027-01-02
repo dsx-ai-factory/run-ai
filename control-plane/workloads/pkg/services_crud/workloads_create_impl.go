@@ -182,6 +182,8 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 	}
 
 	sentRoutingSettings := sentLoadAwareRoutingSettings(params.Spec)
+	// A template is user-chosen input too, so its rollout settings must not slip past the native rejection.
+	rolloutStrategySent := sentRolloutStrategy(params.Spec) || sentRolloutStrategy(templateSpec)
 
 	// Mutate the workload (apply template + assets + policy defaults)
 	mutatedSpec, mutateErr := MutateWorkload(params.Spec, effectivePolicy.DefaultsV2, masterSameAsWorker, templateSpec, assetsSpec)
@@ -192,6 +194,7 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		if routingErr := normalizeLoadAwareRouting(mutatedSpec, sentRoutingSettings); routingErr != nil {
 			return routingErr
 		}
+		fillRolloutStrategyDefaultsInSpec(mutatedSpec, effectivePolicy.DefaultsV2)
 	}
 
 	// Even though the prepare for mutation is primarily needed for mutation function, we also need to call it before validateSpecAgainstPolicy.
@@ -444,6 +447,9 @@ func createWorkload(ctx context.Context, backendClient clients.TenantSettingsCli
 		// must fail instead of being dropped.
 		if dinfLoadAwareRoutingRequested(wc.distributedInferenceSpec) {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingUnavailableMessage)
+		}
+		if wc.distributedInferenceSpec != nil && rolloutStrategySent {
+			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, rolloutStrategyUnavailableMessage)
 		}
 		var nativeErr *workloadsApi.SubmissionErrorV2
 		workloadRequirements, nativeErr = composeNative(ctx, wc)

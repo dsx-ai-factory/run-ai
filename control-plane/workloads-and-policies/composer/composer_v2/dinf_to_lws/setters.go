@@ -199,6 +199,21 @@ func restartPolicyToLWS(src *string, target any, _ any) *workloadsApi.Error {
 	return nil
 }
 
+func rollingUpdateConfigurationToLWS(src *rollingUpdateInfo, target any, _ any) *workloadsApi.Error {
+	config, ok := target.(**lwsv1.RollingUpdateConfiguration)
+	if !ok {
+		return workloadsApi.NewError(http.StatusInternalServerError,
+			fmt.Sprintf("rollingUpdateConfigurationToLWS: target type %T is not **v1.RollingUpdateConfiguration", target))
+	}
+	if src != nil {
+		*config = &lwsv1.RollingUpdateConfiguration{
+			MaxUnavailable: intstr.FromInt32(src.maxUnavailable),
+			MaxSurge:       intstr.FromInt32(src.maxSurge),
+		}
+	}
+	return nil
+}
+
 func rolloutStrategyToLWS(src *string, target any, _ any) *workloadsApi.Error {
 	strategy, ok := target.(*lwsv1.RolloutStrategyType)
 	if !ok {

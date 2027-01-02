@@ -31,10 +31,20 @@ type UpdateSpecSpec struct {
 	//Replicas *int32 `json:"replicas,omitempty"`
 	Replicas *int32 `json:"replicas,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty"`
+	RolloutStrategy *DistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 }
 
 // AssertUpdateSpecSpecRequired checks if the required fields are not zero-ed
 func AssertUpdateSpecSpecRequired(obj UpdateSpecSpec) error {
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyRequired(*obj.RolloutStrategy); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -51,5 +61,15 @@ func AssertUpdateSpecSpecConstraints(obj UpdateSpecSpec) error {
 	//////////////////////// RUNAI START (2.1) //////////////////////////
 
 	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.RolloutStrategy != nil {
+		if err := AssertDistributedInferenceRolloutStrategyConstraints(*obj.RolloutStrategy); err != nil {
+			return err
+		}
+	}
 	return nil
 }

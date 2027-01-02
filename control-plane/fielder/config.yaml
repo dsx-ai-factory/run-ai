@@ -2645,6 +2645,17 @@ fields:
           - NimServiceDefaults
           - NimServiceRules
 
+  rolloutStrategy:
+    name: rolloutStrategy
+    variants:
+      - spec: distributed_inferences/DistributedInferenceRolloutStrategy.yaml
+        defaults: distributed_inferences/DistributedInferenceRolloutStrategy.yaml
+        rules: distributed_inferences/DistributedInferenceRolloutStrategyRules.yaml
+        targets:
+          - DinfCommonSpec
+          - DinfCommonDefaults
+          - DinfCommonRules
+
   name:
     name: name
     variants:

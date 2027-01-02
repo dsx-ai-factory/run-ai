@@ -28,6 +28,7 @@ type DistributedInferenceRulesV2 struct {
 	Preemptibility   NullablePreemptibilityRules                                      `json:"preemptibility,omitempty"`
 	PriorityClass    NullableStringRules                                              `json:"priorityClass,omitempty"`
 	RestartPolicy    NullableDistributedInferenceRestartPolicyRules                   `json:"restartPolicy,omitempty"`
+	RolloutStrategy  NullableDistributedInferenceRolloutStrategyRules                 `json:"rolloutStrategy,omitempty"`
 	ServingPort      NullableDistributedInferenceServingPortRules                     `json:"servingPort,omitempty"`
 	StartupPolicy    NullableDistributedInferenceStartupPolicyFieldRulesStartupPolicy `json:"startupPolicy,omitempty"`
 	Workers          NullableIntegerRules                                             `json:"workers,omitempty"`
@@ -311,6 +312,49 @@ func (o *DistributedInferenceRulesV2) SetRestartPolicyNil() {
 // UnsetRestartPolicy ensures that no value is present for RestartPolicy, not even an explicit nil
 func (o *DistributedInferenceRulesV2) UnsetRestartPolicy() {
 	o.RestartPolicy.Unset()
+}
+
+// GetRolloutStrategy returns the RolloutStrategy field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceRulesV2) GetRolloutStrategy() DistributedInferenceRolloutStrategyRules {
+	if o == nil || IsNil(o.RolloutStrategy.Get()) {
+		var ret DistributedInferenceRolloutStrategyRules
+		return ret
+	}
+	return *o.RolloutStrategy.Get()
+}
+
+// GetRolloutStrategyOk returns a tuple with the RolloutStrategy field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceRulesV2) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategyRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RolloutStrategy.Get(), o.RolloutStrategy.IsSet()
+}
+
+// HasRolloutStrategy returns a boolean if a field has been set.
+func (o *DistributedInferenceRulesV2) HasRolloutStrategy() bool {
+	if o != nil && o.RolloutStrategy.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRolloutStrategy gets a reference to the given NullableDistributedInferenceRolloutStrategyRules and assigns it to the RolloutStrategy field.
+func (o *DistributedInferenceRulesV2) SetRolloutStrategy(v DistributedInferenceRolloutStrategyRules) {
+	o.RolloutStrategy.Set(&v)
+}
+
+// SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+func (o *DistributedInferenceRulesV2) SetRolloutStrategyNil() {
+	o.RolloutStrategy.Set(nil)
+}
+
+// UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
+func (o *DistributedInferenceRulesV2) UnsetRolloutStrategy() {
+	o.RolloutStrategy.Unset()
 }
 
 // GetServingPort returns the ServingPort field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -598,6 +642,9 @@ func (o DistributedInferenceRulesV2) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RestartPolicy.IsSet() {
 		toSerialize["restartPolicy"] = o.RestartPolicy.Get()
+	}
+	if o.RolloutStrategy.IsSet() {
+		toSerialize["rolloutStrategy"] = o.RolloutStrategy.Get()
 	}
 	if o.ServingPort.IsSet() {
 		toSerialize["servingPort"] = o.ServingPort.Get()

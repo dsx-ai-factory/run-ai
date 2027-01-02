@@ -23,7 +23,8 @@ var _ MappedNullable = &UpdateSpecSpec{}
 // UpdateSpecSpec struct for UpdateSpecSpec
 type UpdateSpecSpec struct {
 	// Specifies the number of leader-worker sets to deploy. Each replica represents a group consisting of one leader pod and multiple worker pods. For example, setting replicas to 3 will create 3 independent groups, each with its own leader and corresponding set of workers.
-	Replicas NullableInt32 `json:"replicas,omitempty"`
+	Replicas        NullableInt32                               `json:"replicas,omitempty"`
+	RolloutStrategy NullableDistributedInferenceRolloutStrategy `json:"rolloutStrategy,omitempty"`
 }
 
 // NewUpdateSpecSpec instantiates a new UpdateSpecSpec object
@@ -86,6 +87,49 @@ func (o *UpdateSpecSpec) UnsetReplicas() {
 	o.Replicas.Unset()
 }
 
+// GetRolloutStrategy returns the RolloutStrategy field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *UpdateSpecSpec) GetRolloutStrategy() DistributedInferenceRolloutStrategy {
+	if o == nil || IsNil(o.RolloutStrategy.Get()) {
+		var ret DistributedInferenceRolloutStrategy
+		return ret
+	}
+	return *o.RolloutStrategy.Get()
+}
+
+// GetRolloutStrategyOk returns a tuple with the RolloutStrategy field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *UpdateSpecSpec) GetRolloutStrategyOk() (*DistributedInferenceRolloutStrategy, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RolloutStrategy.Get(), o.RolloutStrategy.IsSet()
+}
+
+// HasRolloutStrategy returns a boolean if a field has been set.
+func (o *UpdateSpecSpec) HasRolloutStrategy() bool {
+	if o != nil && o.RolloutStrategy.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRolloutStrategy gets a reference to the given NullableDistributedInferenceRolloutStrategy and assigns it to the RolloutStrategy field.
+func (o *UpdateSpecSpec) SetRolloutStrategy(v DistributedInferenceRolloutStrategy) {
+	o.RolloutStrategy.Set(&v)
+}
+
+// SetRolloutStrategyNil sets the value for RolloutStrategy to be an explicit nil
+func (o *UpdateSpecSpec) SetRolloutStrategyNil() {
+	o.RolloutStrategy.Set(nil)
+}
+
+// UnsetRolloutStrategy ensures that no value is present for RolloutStrategy, not even an explicit nil
+func (o *UpdateSpecSpec) UnsetRolloutStrategy() {
+	o.RolloutStrategy.Unset()
+}
+
 func (o UpdateSpecSpec) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -98,6 +142,9 @@ func (o UpdateSpecSpec) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	if o.Replicas.IsSet() {
 		toSerialize["replicas"] = o.Replicas.Get()
+	}
+	if o.RolloutStrategy.IsSet() {
+		toSerialize["rolloutStrategy"] = o.RolloutStrategy.Get()
 	}
 	return toSerialize, nil
 }
