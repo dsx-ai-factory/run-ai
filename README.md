@@ -115,7 +115,7 @@ To build and run NVIDIA Run:ai locally for development, see [Usage](#usage).
 
 ### Distribution Channels
 
-Released NVIDIA Run:ai container images are published to the NVIDIA NGC container registry under `nvcr.io/nvidia/runai-oss`, and the Helm charts to `https://helm.ngc.nvidia.com/nvidia/runai-oss`: these are the locations the installer and Helm charts pull from by default. Source releases and their notes are on the [GitHub Releases page](https://github.com/dsx-ai-factory/run-ai/releases); see [Release Process](RELEASE.md) for how releases are cut and versioned.
+Released NVIDIA Run:ai container images are published to the NVIDIA NGC container registry under `nvcr.io/nvidia/runai-oss`, and the Helm charts to `https://helm.ngc.nvidia.com/nvidia/runai-oss`: these are the locations the installer and Helm charts pull from by default. Those released images and Helm charts are covered by the Apache License, Version 2.0, the same license as the source code in this repository; see [License](#license). Source releases and their notes are on the [GitHub Releases page](https://github.com/dsx-ai-factory/run-ai/releases); see [Release Process](RELEASE.md) for how releases are cut and versioned.
 
 ## Contributing
 
@@ -145,9 +145,9 @@ Release cadence, branch naming, and who cuts a release are documented in [Releas
 
 ## License
 
-Licensed under the Apache License, Version 2.0; see [`LICENSE`](LICENSE). Third-party attributions are listed in [`NOTICE`](NOTICE) and in the per-component `NOTICE` files.
+Licensed under the Apache License, Version 2.0; see [`LICENSE`](LICENSE). This covers the source code in this repository and the released `runai-oss` container images and Helm charts published on NGC (`nvcr.io/nvidia/runai-oss` and `https://helm.ngc.nvidia.com/nvidia/runai-oss`). Third-party attributions are listed in [`NOTICE`](NOTICE) and in the per-component `NOTICE` files.
 
-**Trademark notice:** Apache 2.0 applies to the software code in this repository. It does not grant permission to use NVIDIA or Run:ai trademarks, logos, product names, fonts, artwork, or other brand assets. Please see [Trademarks](TRADEMARKS.md) for details.
+**Trademark notice:** Apache 2.0 applies to the software described above. It does not grant permission to use NVIDIA or Run:ai trademarks, logos, product names, fonts, artwork, or other brand assets. Please see [Trademarks](TRADEMARKS.md) for details.
 
 ### Nested and Third-Party Licenses
 
