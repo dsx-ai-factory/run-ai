@@ -773,6 +773,77 @@ func TestGetGpusFromResourceRequest_Zero(t *testing.T) {
 	assert.Equal(t, float64(0), gpus)
 }
 
+// TestExtractGPUIndexFromFallbackAnnotations verifies fallback lookup for CDI
+// and Run:ai visible-devices container annotations, including init containers,
+// named-container isolation, and unnamed-container fallback scanning.
+func TestExtractGPUIndexFromFallbackAnnotations(t *testing.T) {
+	tests := []struct {
+		name           string
+		containers     []v1.Container
+		initContainers []v1.Container
+		annotations    map[string]string
+		expected       string
+	}{
+		{
+			name:       "CDI container annotation strips prefix",
+			containers: []v1.Container{{Name: "runner"}},
+			annotations: map[string]string{
+				"nvidia.cdi.k8s.io/container.runner": "k8s.device-plugin.nvidia.com/gpu=GPU-e7be50b5-06a7-2924-4f04-854c45c50685",
+			},
+			expected: "GPU-e7be50b5-06a7-2924-4f04-854c45c50685",
+		},
+		{
+			name:       "run.ai gpu-visible-devices annotation",
+			containers: []v1.Container{{Name: "worker"}},
+			annotations: map[string]string{
+				"run.ai/gpu-visible-devices-worker": "GPU-def456,GPU-abc123",
+			},
+			expected: "GPU-abc123,GPU-def456",
+		},
+		{
+			name:           "init container CDI annotation",
+			containers:     []v1.Container{{Name: "main"}},
+			initContainers: []v1.Container{{Name: "gpu-init"}},
+			annotations: map[string]string{
+				"nvidia.cdi.k8s.io/container.gpu-init": "k8s.device-plugin.nvidia.com/gpu=GPU-11111111",
+			},
+			expected: "GPU-11111111",
+		},
+		{
+			name:       "named container ignores annotation for different container",
+			containers: []v1.Container{{Name: "main"}},
+			annotations: map[string]string{
+				"nvidia.cdi.k8s.io/container.other": "k8s.device-plugin.nvidia.com/gpu=GPU-e7be50b5-06a7-2924-4f04-854c45c50685",
+				"run.ai/gpu-visible-devices-other":  "GPU-abc123",
+			},
+			expected: "",
+		},
+		{
+			name:       "unnamed container falls back to annotation prefix scan",
+			containers: []v1.Container{{Name: ""}},
+			annotations: map[string]string{
+				"nvidia.cdi.k8s.io/container.app": "k8s.device-plugin.nvidia.com/gpu=GPU-e7be50b5-06a7-2924-4f04-854c45c50685",
+			},
+			expected: "GPU-e7be50b5-06a7-2924-4f04-854c45c50685",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := createPod()
+			pod.Status.Phase = v1.PodRunning
+			pod.Annotations = tt.annotations
+			pod.Spec.Containers = tt.containers
+			pod.Spec.InitContainers = tt.initContainers
+
+			exporter := NewPodExporter(context.TODO(), createFakeClient([]client.Object{}), pod, nil)
+			gpuIndex, err := exporter.GetGpuIndex()
+			assert.NoError(t, err)
+			assert.Equal(t, tt.expected, gpuIndex)
+		})
+	}
+}
+
 func createFakeClient(objects []client.Object) client.Client {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(v1.AddToScheme(scheme))
