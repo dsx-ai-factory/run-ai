@@ -103,12 +103,15 @@ NVIDIA NIM metrics provide workload-level observability, including key runtime a
 
 vLLM metrics provide workload-level observability for large language model (LLM) inference workloads served with the vLLM inference engine, including request concurrency, token throughput, latency, and GPU KV-cache utilization. NVIDIA Run:ai detects a vLLM workload automatically from the container image name, or you can set it explicitly with the `run.ai/vllm-workload` label. The vLLM token usage metrics return one value for a requested period and are available through the API only. Refer to [vLLM token usage metrics via API](../../rest-api/api-guides/vllm-token-usage-metrics-via-api.md) for more details.
 
+`VLLM_REQUEST_FAILURE_RATE` is the percent of finished requests whose finish reason is `error` or `abort`. It is available through the API only.
+
 | Metric name in API | Applicable API endpoint | Metric name in UI per grid | Applicable UI grid |
 | --- | --- | --- | --- |
 | <code>VLLM_NUM_REQUESTS_RUNNING</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Request concurrency by status | Workloads |
 | <code>VLLM_NUM_REQUESTS_WAITING</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Request concurrency by status | Workloads |
 | <code>VLLM_REQUEST_SUCCESS</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Request count by status | Workloads |
 | <code>VLLM_REQUEST_SUCCESS_RATE</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Request success rate | Workloads |
+| <code>VLLM_REQUEST_FAILURE_RATE</code> | <ul><li>Pods</li><li>Workloads</li></ul> | | |
 | <code>VLLM_KV_CACHE_USAGE_PERC</code> | <ul><li>Pods</li><li>Workloads</li></ul> | GPU KV cache utilization | Workloads |
 | <code>VLLM_PROMPT_TOKENS_PER_SECOND</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Token throughput | Workloads |
 | <code>VLLM_GENERATION_TOKENS_PER_SECOND</code> | <ul><li>Pods</li><li>Workloads</li></ul> | Token throughput | Workloads |

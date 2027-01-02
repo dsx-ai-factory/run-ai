@@ -58,6 +58,7 @@ var (
 		string(api.WORKLOADMETRICTYPE_VLLM_NUM_REQUESTS_WAITING):                     runaimetrics.VLLMNumRequestsWaiting,
 		string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS):                          runaimetrics.VLLMRequestSuccess,
 		string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE):                     runaimetrics.VLLMRequestSuccessRate,
+		string(api.WORKLOADMETRICTYPE_VLLM_REQUEST_FAILURE_RATE):                     runaimetrics.VLLMRequestFailureRate,
 		string(api.WORKLOADMETRICTYPE_VLLM_KV_CACHE_USAGE_PERC):                      runaimetrics.VLLMKVCacheUsagePerc,
 		string(api.WORKLOADMETRICTYPE_VLLM_PROMPT_TOKENS_PER_SECOND):                 runaimetrics.VLLMPromptTokensPerSecond,
 		string(api.WORKLOADMETRICTYPE_VLLM_GENERATION_TOKENS_PER_SECOND):             runaimetrics.VLLMGenerationTokensPerSecond,

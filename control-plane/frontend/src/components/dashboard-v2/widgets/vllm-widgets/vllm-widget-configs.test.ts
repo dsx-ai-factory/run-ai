@@ -40,6 +40,9 @@ const vllmTokenUsageMetrics: string[] = [
   WorkloadMetricType.VllmGenerationTokensPerRequestPercentiles,
 ];
 
+// The request failure rate is API-only for now (#7549) and has no widget yet.
+const vllmApiOnlyMetrics: string[] = [WorkloadMetricType.VllmRequestFailureRate, PodMetricType.VllmRequestFailureRate];
+
 describe("vLLM widget configs", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,9 +52,12 @@ describe("vLLM widget configs", () => {
 
   it("uses every planned workload and pod vLLM metric enum", () => {
     const expectedWorkloadMetrics = Object.values(WorkloadMetricType).filter(
-      (metric) => metric.startsWith("VLLM_") && !vllmTokenUsageMetrics.includes(metric),
+      (metric) =>
+        metric.startsWith("VLLM_") && !vllmTokenUsageMetrics.includes(metric) && !vllmApiOnlyMetrics.includes(metric),
     );
-    const expectedPodMetrics = Object.values(PodMetricType).filter((metric) => metric.startsWith("VLLM_"));
+    const expectedPodMetrics = Object.values(PodMetricType).filter(
+      (metric) => metric.startsWith("VLLM_") && !vllmApiOnlyMetrics.includes(metric),
+    );
 
     expect(new Set(allWorkloadMetrics)).toEqual(new Set(expectedWorkloadMetrics));
     expect(new Set(allPodMetrics)).toEqual(new Set(expectedPodMetrics));

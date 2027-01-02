@@ -18,7 +18,7 @@ import (
 	"fmt"
 )
 
-// PodMetricType Specify which data to request.
+// PodMetricType Specify which data to request.  `VLLM_REQUEST_SUCCESS_RATE` and `VLLM_REQUEST_FAILURE_RATE` are the percent of finished vLLM requests by finish reason. The success rate counts `stop` and `length`. The failure rate counts both `error` and `abort`. Both require cluster version 3.0 or later.
 type PodMetricType string
 
 // List of PodMetricType
@@ -56,6 +56,7 @@ const (
 	PODMETRICTYPE_VLLM_NUM_REQUESTS_WAITING                     PodMetricType = "VLLM_NUM_REQUESTS_WAITING"
 	PODMETRICTYPE_VLLM_REQUEST_SUCCESS                          PodMetricType = "VLLM_REQUEST_SUCCESS"
 	PODMETRICTYPE_VLLM_REQUEST_SUCCESS_RATE                     PodMetricType = "VLLM_REQUEST_SUCCESS_RATE"
+	PODMETRICTYPE_VLLM_REQUEST_FAILURE_RATE                     PodMetricType = "VLLM_REQUEST_FAILURE_RATE"
 	PODMETRICTYPE_VLLM_KV_CACHE_USAGE_PERC                      PodMetricType = "VLLM_KV_CACHE_USAGE_PERC"
 	PODMETRICTYPE_VLLM_PROMPT_TOKENS_PER_SECOND                 PodMetricType = "VLLM_PROMPT_TOKENS_PER_SECOND"
 	PODMETRICTYPE_VLLM_GENERATION_TOKENS_PER_SECOND             PodMetricType = "VLLM_GENERATION_TOKENS_PER_SECOND"
@@ -106,6 +107,7 @@ var AllowedPodMetricTypeEnumValues = []PodMetricType{
 	"VLLM_NUM_REQUESTS_WAITING",
 	"VLLM_REQUEST_SUCCESS",
 	"VLLM_REQUEST_SUCCESS_RATE",
+	"VLLM_REQUEST_FAILURE_RATE",
 	"VLLM_KV_CACHE_USAGE_PERC",
 	"VLLM_PROMPT_TOKENS_PER_SECOND",
 	"VLLM_GENERATION_TOKENS_PER_SECOND",
