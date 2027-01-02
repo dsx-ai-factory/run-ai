@@ -65,16 +65,17 @@ const (
 // eppPrefixCacheAffinity is the InferenceEndpoint
 // spec.epp.scheduling.prefixCacheAffinity: the filter that keeps a request on the
 // replicas that hold its prompt beginning. Both fields are always written, also
-// maxTTFTPenaltyMs with the filter off, where it has no effect: the CRD fills in
-// a missing field, and the cluster waits until the InferenceEndpoint it reads
-// back equals the spec it was sent.
+// maxTTFTPenaltyMs with the filter off, where it has no effect, so that the
+// InferenceEndpoint states the whole setting and does not depend on what the
+// controller uses for a missing field.
 type eppPrefixCacheAffinity struct {
 	Enabled          bool  `json:"enabled"`
 	MaxTTFTPenaltyMs int32 `json:"maxTTFTPenaltyMs"`
 }
 
-// crdDefaultMaxTTFTPenaltyMs is the maxTTFTPenaltyMs the InferenceEndpoint CRD
-// fills in when it is missing. It is the value the routing benchmark measured.
+// crdDefaultMaxTTFTPenaltyMs is the maxTTFTPenaltyMs the inference endpoint
+// controller uses when the InferenceEndpoint leaves it out. It is the value the
+// routing benchmark measured.
 const crdDefaultMaxTTFTPenaltyMs = 5000
 
 // profilePrefixCacheAffinity are the filter settings of the profiles. Users see

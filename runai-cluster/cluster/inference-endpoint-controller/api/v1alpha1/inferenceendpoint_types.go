@@ -143,20 +143,20 @@ type ServiceReference struct {
 const DefaultMaxTTFTPenaltyMs = 5000
 
 // PrefixCacheAffinitySpec tunes the llm-d-router filter that keeps a request on
-// the pods that already hold its prompt prefix.
+// the pods that already hold its prompt prefix. The controller resolves omitted
+// fields. The schema sets no defaults, so that the stored spec stays equal to the
+// spec a client sent, which is what clients compare to know it was applied.
 type PrefixCacheAffinitySpec struct {
 	// enabled turns the filter on. When it is off the picker chooses by load
-	// alone. Defaults to true.
+	// alone. Omitted means true.
 	// +optional
-	// +kubebuilder:default=true
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// maxTTFTPenaltyMs is how many milliseconds later the first token may come
 	// from the best pod that holds the prefix than from the best pod without it.
 	// Above it the picker stops preferring the prefix for that request. It has no
-	// effect when the filter is off. Defaults to 5000.
+	// effect when the filter is off. Omitted means 5000.
 	// +optional
-	// +kubebuilder:default=5000
 	// +kubebuilder:validation:Minimum=1
 	MaxTTFTPenaltyMs *int32 `json:"maxTTFTPenaltyMs,omitempty"`
 }

@@ -76,14 +76,26 @@ func llmDRouterConfig(filter bool, penaltyMs int, engine string) map[string]any 
 	}
 }
 
+// nestedObjects reads the list of objects at fields. It fails the spec when the
+// rendered value has another type, so the spec reports the type and not a panic.
+func nestedObjects(obj *unstructured.Unstructured, fields ...string) []map[string]any {
+	ExpectWithOffset(1, obj).NotTo(BeNil())
+	items, _, err := unstructured.NestedSlice(obj.Object, fields...)
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+	objects := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		object, ok := item.(map[string]any)
+		ExpectWithOffset(1, ok).To(BeTrue(), "%v holds an item that is not an object", fields)
+		objects = append(objects, object)
+	}
+	return objects
+}
+
 // roleAPIGroups lists the API groups the EPP's non-service-account Role grants.
 func roleAPIGroups(role *unstructured.Unstructured) []string {
-	ExpectWithOffset(1, role).NotTo(BeNil())
-	rules, _, err := unstructured.NestedSlice(role.Object, "rules")
-	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	var groups []string
-	for _, rule := range rules {
-		ruleGroups, _, err := unstructured.NestedStringSlice(rule.(map[string]any), "apiGroups")
+	for _, rule := range nestedObjects(role, "rules") {
+		ruleGroups, _, err := unstructured.NestedStringSlice(rule, "apiGroups")
 		ExpectWithOffset(1, err).NotTo(HaveOccurred())
 		groups = append(groups, ruleGroups...)
 	}
@@ -153,21 +165,23 @@ var _ = Describe("Render for the llm-d-router picker", func() {
 		protect(&in)
 		protected := byKey(must(render.Render(in)))
 
-		containers, _, _ := unstructured.NestedSlice(protected[eppDeploymentKey].Object, "spec", "template", "spec", "containers")
+		containers := nestedObjects(protected[eppDeploymentKey], "spec", "template", "spec", "containers")
 		Expect(containers).To(HaveLen(2))
-		Expect(containers[0].(map[string]any)["image"]).To(Equal(llama3Input().EppImage))
-		Expect(containers[1].(map[string]any)[keyName]).To(Equal("envoy"))
-		Expect(containers[1].(map[string]any)["image"]).To(Equal(envoyImage))
+		Expect(containers[0]["image"]).To(Equal(llama3Input().EppImage))
+		Expect(containers[1][keyName]).To(Equal("envoy"))
+		Expect(containers[1]["image"]).To(Equal(envoyImage))
 
-		data, _, _ := unstructured.NestedStringMap(protected[eppConfigMapKey].Object, "data")
+		data, _, err := unstructured.NestedStringMap(protected[eppConfigMapKey].Object, "data")
+		Expect(err).NotTo(HaveOccurred())
 		Expect(data).To(HaveLen(2))
 		Expect(data["envoy.yaml"]).To(ContainSubstring("port_value: 9002"), "ext_proc to the picker on localhost")
 		Expect(eppConfig(protected[eppConfigMapKey])).To(Equal(eppConfig(rendered[eppConfigMapKey])), "protection does not change the picker configuration")
 
-		ports, _, _ := unstructured.NestedSlice(protected["Service/llama3-epp"].Object, "spec", "ports")
+		ports := nestedObjects(protected["Service/llama3-epp"], "spec", "ports")
 		Expect(ports).To(ContainElement(map[string]any{keyName: "http-envoy", "protocol": "TCP", "port": int64(render.EnvoyPort)}))
-		rules, _, _ := unstructured.NestedSlice(protected["HTTPRoute/llama3-route"].Object, "spec", "rules")
-		Expect(rules[0].(map[string]any)["backendRefs"]).To(Equal([]any{map[string]any{keyName: authProxyService, "port": int64(80)}}))
+		rules := nestedObjects(protected["HTTPRoute/llama3-route"], "spec", "rules")
+		Expect(rules).NotTo(BeEmpty())
+		Expect(rules[0]["backendRefs"]).To(Equal([]any{map[string]any{keyName: authProxyService, "port": int64(80)}}))
 	})
 
 	DescribeTable("rejects a penalty the picker would not read as a wait",

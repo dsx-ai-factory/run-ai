@@ -110,14 +110,25 @@ var _ = Describe("InferenceEndpoint CRD validation", func() {
 		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
 	})
 
-	It("fills the prefix-cache affinity defaults: filter on, the measured penalty", func() {
-		ie := validEndpoint()
-		ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{}}
-		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
-		affinity := ie.Spec.Epp.Scheduling.PrefixCacheAffinity
-		Expect(affinity.Enabled).To(HaveValue(BeTrue()))
-		Expect(affinity.MaxTTFTPenaltyMs).To(HaveValue(BeEquivalentTo(DefaultMaxTTFTPenaltyMs)), "the schema default and the constant agree")
-	})
+	// A client that waits until the stored spec equals the spec it sent never
+	// finishes when the schema adds a field the client left out.
+	DescribeTable("stores a partial prefix-cache affinity block as it was sent",
+		func(sent PrefixCacheAffinitySpec) {
+			ie := validEndpoint()
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: sent.DeepCopy()}
+			Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+			stored := &InferenceEndpoint{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ie), stored)).To(Succeed())
+			Expect(stored.Spec.Epp.Scheduling).NotTo(BeNil())
+			Expect(stored.Spec.Epp.Scheduling.PrefixCacheAffinity).To(HaveValue(Equal(sent)))
+		},
+		Entry("empty block", PrefixCacheAffinitySpec{}),
+		Entry("only enabled", PrefixCacheAffinitySpec{Enabled: new(bool)}),
+		Entry("only the penalty", func() PrefixCacheAffinitySpec {
+			penalty := int32(18000)
+			return PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}
+		}()),
+	)
 
 	DescribeTable("accepts a prefix-cache affinity setting",
 		func(enabled bool, maxTTFTPenaltyMs int32) {

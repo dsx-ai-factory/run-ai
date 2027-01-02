@@ -478,7 +478,7 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 				Expect(config).To(MatchRegexp(`- type: prefix-cache-affinity-filter\n\s+parameters:\n\s+maxTTFTPenaltyMs: ` + penalty + `\n`))
 				Expect(config).To(ContainSubstring("- pluginRef: prefix-cache-affinity-filter\n"))
 			},
-			Entry("an empty block gets the schema defaults: filter on, the measured penalty",
+			Entry("an empty block gets the controller defaults: filter on, the measured penalty",
 				&inferencev1alpha1.PrefixCacheAffinitySpec{}, true, "5000"),
 			Entry("the llm-d penalty",
 				&inferencev1alpha1.PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: int32Ptr(18000)}, true, "18000"),
