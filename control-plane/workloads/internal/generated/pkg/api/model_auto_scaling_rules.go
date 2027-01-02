@@ -72,6 +72,11 @@ type AutoScalingRules struct {
 	ScaleDownDelaySeconds *IntegerRules `json:"scaleDownDelaySeconds,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//ScaleWindowSeconds *IntegerRules `json:"scaleWindowSeconds,omitempty"`
+	ScaleWindowSeconds *IntegerRules `json:"scaleWindowSeconds,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Deprecated
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//InitializationTimeoutSeconds *IntegerRules `json:"initializationTimeoutSeconds,omitempty"`
@@ -128,6 +133,11 @@ func AssertAutoScalingRulesRequired(obj AutoScalingRules) error {
 	}
 	if obj.ScaleDownDelaySeconds != nil {
 		if err := AssertIntegerRulesRequired(*obj.ScaleDownDelaySeconds); err != nil {
+			return err
+		}
+	}
+	if obj.ScaleWindowSeconds != nil {
+		if err := AssertIntegerRulesRequired(*obj.ScaleWindowSeconds); err != nil {
 			return err
 		}
 	}
@@ -238,6 +248,16 @@ func AssertAutoScalingRulesConstraints(obj AutoScalingRules) error {
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.ScaleDownDelaySeconds != nil {
 		if err := AssertIntegerRulesConstraints(*obj.ScaleDownDelaySeconds); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.ScaleWindowSeconds != nil {
+		if err := AssertIntegerRulesConstraints(*obj.ScaleWindowSeconds); err != nil {
 			return err
 		}
 	}

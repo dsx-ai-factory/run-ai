@@ -141,6 +141,9 @@ func autoScalingToKnative(src *workloadsApi.AutoScaling, target any, _ any) *wor
 	if v := src.ScaleToZeroRetentionSeconds.Get(); v != nil {
 		ann[annotationScaleToZeroRetention] = strconv.FormatInt(int64(*v), 10) + "s"
 	}
+	if v := src.ScaleWindowSeconds.Get(); v != nil {
+		ann[annotationAutoscalingWindow] = strconv.FormatInt(int64(*v), 10) + "s"
+	}
 
 	return nil
 }

@@ -1,0 +1,8 @@
+defaults:
+  autoscaling:
+    scaleWindowSeconds: 300
+rules:
+  autoscaling:
+    scaleWindowSeconds:
+      min: 60
+      max: 600

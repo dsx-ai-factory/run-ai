@@ -38,6 +38,8 @@ type AutoScalingCommonFields struct {
 	ScaleToZeroRetentionSeconds NullableInt32 `json:"scaleToZeroRetentionSeconds,omitempty"`
 	// The minimum amount of time (in seconds) that a replica will remain active after a scale-down decision
 	ScaleDownDelaySeconds NullableInt32 `json:"scaleDownDelaySeconds,omitempty"`
+	// The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window.
+	ScaleWindowSeconds NullableInt32 `json:"scaleWindowSeconds,omitempty"`
 	// Use `servingConfiguration.initializationTimeoutSeconds` instead.  If this field is set, it will be ignored and the value under `servingConfiguration` will be used. The maximum amount of time (in seconds) to wait for the container to become ready.
 	// Deprecated
 	InitializationTimeoutSeconds NullableInt32 `json:"initializationTimeoutSeconds,omitempty"`
@@ -404,6 +406,49 @@ func (o *AutoScalingCommonFields) UnsetScaleDownDelaySeconds() {
 	o.ScaleDownDelaySeconds.Unset()
 }
 
+// GetScaleWindowSeconds returns the ScaleWindowSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *AutoScalingCommonFields) GetScaleWindowSeconds() int32 {
+	if o == nil || IsNil(o.ScaleWindowSeconds.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.ScaleWindowSeconds.Get()
+}
+
+// GetScaleWindowSecondsOk returns a tuple with the ScaleWindowSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *AutoScalingCommonFields) GetScaleWindowSecondsOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ScaleWindowSeconds.Get(), o.ScaleWindowSeconds.IsSet()
+}
+
+// HasScaleWindowSeconds returns a boolean if a field has been set.
+func (o *AutoScalingCommonFields) HasScaleWindowSeconds() bool {
+	if o != nil && o.ScaleWindowSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetScaleWindowSeconds gets a reference to the given NullableInt32 and assigns it to the ScaleWindowSeconds field.
+func (o *AutoScalingCommonFields) SetScaleWindowSeconds(v int32) {
+	o.ScaleWindowSeconds.Set(&v)
+}
+
+// SetScaleWindowSecondsNil sets the value for ScaleWindowSeconds to be an explicit nil
+func (o *AutoScalingCommonFields) SetScaleWindowSecondsNil() {
+	o.ScaleWindowSeconds.Set(nil)
+}
+
+// UnsetScaleWindowSeconds ensures that no value is present for ScaleWindowSeconds, not even an explicit nil
+func (o *AutoScalingCommonFields) UnsetScaleWindowSeconds() {
+	o.ScaleWindowSeconds.Unset()
+}
+
 // GetInitializationTimeoutSeconds returns the InitializationTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
 // Deprecated
 func (o *AutoScalingCommonFields) GetInitializationTimeoutSeconds() int32 {
@@ -483,6 +528,9 @@ func (o AutoScalingCommonFields) ToMap() (map[string]interface{}, error) {
 	}
 	if o.ScaleDownDelaySeconds.IsSet() {
 		toSerialize["scaleDownDelaySeconds"] = o.ScaleDownDelaySeconds.Get()
+	}
+	if o.ScaleWindowSeconds.IsSet() {
+		toSerialize["scaleWindowSeconds"] = o.ScaleWindowSeconds.Get()
 	}
 	if o.InitializationTimeoutSeconds.IsSet() {
 		toSerialize["initializationTimeoutSeconds"] = o.InitializationTimeoutSeconds.Get()

@@ -12,6 +12,7 @@ Name | Type | Description | Notes
 **ConcurrencyHardLimit** | Pointer to **NullableInt32** | The maximum number of requests allowed to flow to a single replica at any time. 0 means no limit | [optional] 
 **ScaleToZeroRetentionSeconds** | Pointer to **NullableInt32** | The minimum amount of time (in seconds) that the last replica will remain active after a scale-to-zero decision. Defaults to 0. Available only if minReplicas is set to 0 | [optional] 
 **ScaleDownDelaySeconds** | Pointer to **NullableInt32** | The minimum amount of time (in seconds) that a replica will remain active after a scale-down decision | [optional] 
+**ScaleWindowSeconds** | Pointer to **NullableInt32** | The time window (in seconds) the autoscaler uses before it scales. Must be between 6 and 3600. When omitted, the autoscaler defaults of the cluster apply. With the throughput and concurrency metrics (Knative KPA), this is the window over which the metric is averaged. With the latency and custom metrics (Kubernetes HPA), this sets the HPA scale-up and scale-down stabilization window. | [optional] 
 **InitializationTimeoutSeconds** | Pointer to **NullableInt32** | Use &#x60;servingConfiguration.initializationTimeoutSeconds&#x60; instead.  If this field is set, it will be ignored and the value under &#x60;servingConfiguration&#x60; will be used. The maximum amount of time (in seconds) to wait for the container to become ready. | [optional] 
 
 ## Methods
@@ -313,6 +314,41 @@ HasScaleDownDelaySeconds returns a boolean if a field has been set.
 `func (o *AutoScalingCommonFields) UnsetScaleDownDelaySeconds()`
 
 UnsetScaleDownDelaySeconds ensures that no value is present for ScaleDownDelaySeconds, not even an explicit nil
+### GetScaleWindowSeconds
+
+`func (o *AutoScalingCommonFields) GetScaleWindowSeconds() int32`
+
+GetScaleWindowSeconds returns the ScaleWindowSeconds field if non-nil, zero value otherwise.
+
+### GetScaleWindowSecondsOk
+
+`func (o *AutoScalingCommonFields) GetScaleWindowSecondsOk() (*int32, bool)`
+
+GetScaleWindowSecondsOk returns a tuple with the ScaleWindowSeconds field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetScaleWindowSeconds
+
+`func (o *AutoScalingCommonFields) SetScaleWindowSeconds(v int32)`
+
+SetScaleWindowSeconds sets ScaleWindowSeconds field to given value.
+
+### HasScaleWindowSeconds
+
+`func (o *AutoScalingCommonFields) HasScaleWindowSeconds() bool`
+
+HasScaleWindowSeconds returns a boolean if a field has been set.
+
+### SetScaleWindowSecondsNil
+
+`func (o *AutoScalingCommonFields) SetScaleWindowSecondsNil(b bool)`
+
+ SetScaleWindowSecondsNil sets the value for ScaleWindowSeconds to be an explicit nil
+
+### UnsetScaleWindowSeconds
+`func (o *AutoScalingCommonFields) UnsetScaleWindowSeconds()`
+
+UnsetScaleWindowSeconds ensures that no value is present for ScaleWindowSeconds, not even an explicit nil
 ### GetInitializationTimeoutSeconds
 
 `func (o *AutoScalingCommonFields) GetInitializationTimeoutSeconds() int32`

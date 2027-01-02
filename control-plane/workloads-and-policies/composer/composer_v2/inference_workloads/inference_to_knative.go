@@ -32,6 +32,7 @@ const (
 	annotationAutoscalingMin       = "autoscaling.knative.dev/min-scale"
 	annotationAutoscalingMax       = "autoscaling.knative.dev/max-scale"
 	annotationScaleToZeroRetention = "autoscaling.knative.dev/scale-to-zero-pod-retention-period"
+	annotationAutoscalingWindow    = "autoscaling.knative.dev/window"
 	annotationProgressDeadline     = "serving.knative.dev/progress-deadline"
 	annotationClusterLocal         = "networking.knative.dev/visibility"
 	clusterLocalValue              = "cluster-local"

@@ -611,6 +611,7 @@ function convertAutoScaleUIToFlat(autoScaleData: IAutoScaleData): AutoScaling {
     scaleToZeroRetentionSeconds: autoScaleData.scaleToZeroRetentionSeconds || undefined,
     metric: autoScaleData.thresholdMetric || undefined,
     metricThreshold: autoScaleData.thresholdValue || undefined,
+    ...(isNumber(autoScaleData.scaleWindowSeconds) ? { scaleWindowSeconds: autoScaleData.scaleWindowSeconds } : {}),
   };
 }
 
@@ -621,6 +622,7 @@ function convertAutoScaleFlatToUI(autoScaleData: AutoScaling): IAutoScaleData {
     scaleToZeroRetentionSeconds: autoScaleData.scaleToZeroRetentionSeconds || undefined,
     thresholdMetric: autoScaleData.metric || undefined,
     thresholdValue: autoScaleData.metricThreshold || undefined,
+    ...(isNumber(autoScaleData.scaleWindowSeconds) ? { scaleWindowSeconds: autoScaleData.scaleWindowSeconds } : {}),
   };
 }
 
@@ -1362,6 +1364,11 @@ function getAutoScalingData(autoscaling?: AutoScaling, policy?: UnifiedPolicyInf
         policy?.rules?.autoscaling,
       );
     }
+  }
+
+  // The form has no control for the window, so keep the one the workload already has.
+  if (isNumber(autoscaling?.scaleWindowSeconds)) {
+    retAutoscaling.scaleWindowSeconds = autoscaling?.scaleWindowSeconds;
   }
 
   return retAutoscaling;

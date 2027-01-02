@@ -336,6 +336,7 @@ docs/S3ListResponse.md
 docs/S3UpdateRequest.md
 docs/ScaleDownDelayField.md
 docs/ScaleToZeroRetentionField.md
+docs/ScaleWindowField.md
 docs/Scope.md
 docs/ScopeType.md
 docs/SeccompProfileType.md
@@ -687,6 +688,7 @@ model_s3_list_response.go
 model_s3_update_request.go
 model_scale_down_delay_field.go
 model_scale_to_zero_retention_field.go
+model_scale_window_field.go
 model_scope.go
 model_scope_type.go
 model_seccomp_profile_type.go

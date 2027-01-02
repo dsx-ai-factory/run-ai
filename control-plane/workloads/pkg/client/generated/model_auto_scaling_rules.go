@@ -32,6 +32,7 @@ type AutoScalingRules struct {
 	ConcurrencyHardLimit        NullableIntegerRules           `json:"concurrencyHardLimit,omitempty"`
 	ScaleToZeroRetentionSeconds NullableIntegerRules           `json:"scaleToZeroRetentionSeconds,omitempty"`
 	ScaleDownDelaySeconds       NullableIntegerRules           `json:"scaleDownDelaySeconds,omitempty"`
+	ScaleWindowSeconds          NullableIntegerRules           `json:"scaleWindowSeconds,omitempty"`
 	// Deprecated
 	InitializationTimeoutSeconds NullableIntegerRules `json:"initializationTimeoutSeconds,omitempty"`
 }
@@ -483,6 +484,49 @@ func (o *AutoScalingRules) UnsetScaleDownDelaySeconds() {
 	o.ScaleDownDelaySeconds.Unset()
 }
 
+// GetScaleWindowSeconds returns the ScaleWindowSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *AutoScalingRules) GetScaleWindowSeconds() IntegerRules {
+	if o == nil || IsNil(o.ScaleWindowSeconds.Get()) {
+		var ret IntegerRules
+		return ret
+	}
+	return *o.ScaleWindowSeconds.Get()
+}
+
+// GetScaleWindowSecondsOk returns a tuple with the ScaleWindowSeconds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *AutoScalingRules) GetScaleWindowSecondsOk() (*IntegerRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ScaleWindowSeconds.Get(), o.ScaleWindowSeconds.IsSet()
+}
+
+// HasScaleWindowSeconds returns a boolean if a field has been set.
+func (o *AutoScalingRules) HasScaleWindowSeconds() bool {
+	if o != nil && o.ScaleWindowSeconds.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetScaleWindowSeconds gets a reference to the given NullableIntegerRules and assigns it to the ScaleWindowSeconds field.
+func (o *AutoScalingRules) SetScaleWindowSeconds(v IntegerRules) {
+	o.ScaleWindowSeconds.Set(&v)
+}
+
+// SetScaleWindowSecondsNil sets the value for ScaleWindowSeconds to be an explicit nil
+func (o *AutoScalingRules) SetScaleWindowSecondsNil() {
+	o.ScaleWindowSeconds.Set(nil)
+}
+
+// UnsetScaleWindowSeconds ensures that no value is present for ScaleWindowSeconds, not even an explicit nil
+func (o *AutoScalingRules) UnsetScaleWindowSeconds() {
+	o.ScaleWindowSeconds.Unset()
+}
+
 // GetInitializationTimeoutSeconds returns the InitializationTimeoutSeconds field value if set, zero value otherwise (both if not set or set to explicit null).
 // Deprecated
 func (o *AutoScalingRules) GetInitializationTimeoutSeconds() IntegerRules {
@@ -568,6 +612,9 @@ func (o AutoScalingRules) ToMap() (map[string]interface{}, error) {
 	}
 	if o.ScaleDownDelaySeconds.IsSet() {
 		toSerialize["scaleDownDelaySeconds"] = o.ScaleDownDelaySeconds.Get()
+	}
+	if o.ScaleWindowSeconds.IsSet() {
+		toSerialize["scaleWindowSeconds"] = o.ScaleWindowSeconds.Get()
 	}
 	if o.InitializationTimeoutSeconds.IsSet() {
 		toSerialize["initializationTimeoutSeconds"] = o.InitializationTimeoutSeconds.Get()
