@@ -10610,6 +10610,11 @@ components:
       type: boolean
       example: false
       nullable: true
+    HostUsers:
+      description: Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+      type: boolean
+      example: false
+      nullable: true
     Privileged:
       description: Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.
       type: boolean
@@ -11447,6 +11452,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -11659,6 +11666,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         privileged:
@@ -12391,6 +12400,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -12583,6 +12594,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             privileged:
               allOf:
                 - $ref: '#/components/schemas/Privileged'
@@ -12823,6 +12836,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -13003,6 +13018,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -14050,6 +14067,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             privileged:
               allOf:
                 - $ref: '#/components/schemas/Privileged'
@@ -14583,6 +14602,8 @@ components:
               $ref: '#/components/schemas/HostIpc'
             hostNetwork:
               $ref: '#/components/schemas/HostNetwork'
+            hostUsers:
+              $ref: '#/components/schemas/HostUsers'
             privileged:
               allOf:
                 - $ref: '#/components/schemas/Privileged'
@@ -14819,6 +14840,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -15093,6 +15116,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -15303,6 +15328,8 @@ components:
                   $ref: '#/components/schemas/HostIpc'
                 hostNetwork:
                   $ref: '#/components/schemas/HostNetwork'
+                hostUsers:
+                  $ref: '#/components/schemas/HostUsers'
                 privileged:
                   allOf:
                     - $ref: '#/components/schemas/Privileged'
@@ -15897,6 +15924,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         privileged:
@@ -16085,6 +16114,8 @@ components:
           $ref: '#/components/schemas/Capabilities'
         hostIpc:
           $ref: '#/components/schemas/HostIpc'
+        hostUsers:
+          $ref: '#/components/schemas/HostUsers'
         hostNetwork:
           $ref: '#/components/schemas/HostNetwork'
         privileged:
@@ -17081,6 +17112,8 @@ components:
               $ref: '#/components/schemas/BooleanRules'
             hostNetwork:
               $ref: '#/components/schemas/BooleanRules'
+            hostUsers:
+              $ref: '#/components/schemas/BooleanRules'
             privileged:
               allOf:
                 - $ref: '#/components/schemas/BooleanRules'
@@ -17513,6 +17546,8 @@ components:
         capabilities:
           $ref: '#/components/schemas/ArrayRules'
         hostIpc:
+          $ref: '#/components/schemas/BooleanRules'
+        hostUsers:
           $ref: '#/components/schemas/BooleanRules'
         hostNetwork:
           $ref: '#/components/schemas/BooleanRules'

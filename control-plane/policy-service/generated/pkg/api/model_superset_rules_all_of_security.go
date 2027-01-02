@@ -38,6 +38,11 @@ type SupersetRulesAllOfSecurity struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//HostUsers *BooleanRules `json:"hostUsers,omitempty"`
+	HostUsers *BooleanRules `json:"hostUsers,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//HostNetwork *BooleanRules `json:"hostNetwork,omitempty"`
 	HostNetwork *BooleanRules `json:"hostNetwork,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -97,6 +102,11 @@ func AssertSupersetRulesAllOfSecurityRequired(obj SupersetRulesAllOfSecurity) er
 	}
 	if obj.HostIpc != nil {
 		if err := AssertBooleanRulesRequired(*obj.HostIpc); err != nil {
+			return err
+		}
+	}
+	if obj.HostUsers != nil {
+		if err := AssertBooleanRulesRequired(*obj.HostUsers); err != nil {
 			return err
 		}
 	}
@@ -177,6 +187,16 @@ func AssertSupersetRulesAllOfSecurityConstraints(obj SupersetRulesAllOfSecurity)
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.HostIpc != nil {
 		if err := AssertBooleanRulesConstraints(*obj.HostIpc); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.HostUsers != nil {
+		if err := AssertBooleanRulesConstraints(*obj.HostUsers); err != nil {
 			return err
 		}
 	}

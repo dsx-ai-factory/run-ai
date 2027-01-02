@@ -44,6 +44,8 @@ properties:
         $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
       hostNetwork:
         $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
+      hostUsers:
+        $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml
       privileged:
         allOf:
         - $ref: ../../../../../infra/openapi/docs/schemas/policy_rules/BooleanRules.yaml

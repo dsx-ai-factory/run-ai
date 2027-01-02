@@ -960,6 +960,7 @@ func (dkc *DistributedToKubeflowComposer) processSecurityFields(_ context.Contex
 
 		runner.Batch(
 			dkc.fc.CopyBoolean(src.HostIpc.Get(), &podSpec.HostIPC, composer.BoolToBool, nil),
+			dkc.fc.CopyBoolean(src.HostUsers.Get(), &podSpec.HostUsers, composer.BoolToBool, nil),
 			dkc.fc.CopyBoolean(src.HostNetwork.Get(), &podSpec.HostNetwork, composer.BoolToBool, nil),
 			dkc.fc.ComposeDnsPolicy(src.HostNetwork.Get(), &podSpec.DNSPolicy, composer.StringToString, nil),
 			dkc.fc.CopyBoolean(src.Privileged.Get(), &container.SecurityContext.Privileged, composer.BoolToBool, nil),

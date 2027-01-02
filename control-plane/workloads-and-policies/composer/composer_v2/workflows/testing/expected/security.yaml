@@ -103,7 +103,7 @@ Workflow:
         - name: runai-dont-reschedule
           valueFrom:
             path: /runai/dont-reschedule
-      podSpecPatch: '{"hostIPC":true,"hostNetwork":true,"dnsPolicy":"ClusterFirstWithHostNet","terminationGracePeriodSeconds":30}'
+      podSpecPatch: '{"hostIPC":true,"hostUsers":false,"hostNetwork":true,"dnsPolicy":"ClusterFirstWithHostNet","terminationGracePeriodSeconds":30}'
       securityContext:
         fsGroup: 2000
         supplementalGroups:

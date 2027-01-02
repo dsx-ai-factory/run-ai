@@ -5,6 +5,8 @@ properties:
     $ref: ./Capabilities.yaml
   hostIpc:
     $ref: ./HostIpc.yaml
+  hostUsers:
+    $ref: ./HostUsers.yaml
   hostNetwork:
     $ref: ./HostNetwork.yaml
   privileged:

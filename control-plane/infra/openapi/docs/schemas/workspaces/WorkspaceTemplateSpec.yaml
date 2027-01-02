@@ -98,6 +98,8 @@ allOf:
           $ref: ../workloads_spec/security/HostIpc.yaml
         hostNetwork:
           $ref: ../workloads_spec/security/HostNetwork.yaml
+        hostUsers:
+          $ref: ../workloads_spec/security/HostUsers.yaml
         privileged:
           allOf:
           - $ref: ../workloads_spec/security/Privileged.yaml

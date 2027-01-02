@@ -25,6 +25,7 @@ type SupersetRulesAllOfSecurity struct {
 	AllowPrivilegeEscalation NullableBooleanRules            `json:"allowPrivilegeEscalation,omitempty"`
 	Capabilities             NullableArrayRules              `json:"capabilities,omitempty"`
 	HostIpc                  NullableBooleanRules            `json:"hostIpc,omitempty"`
+	HostUsers                NullableBooleanRules            `json:"hostUsers,omitempty"`
 	HostNetwork              NullableBooleanRules            `json:"hostNetwork,omitempty"`
 	Privileged               NullableBooleanRules            `json:"privileged,omitempty"`
 	ReadOnlyRootFilesystem   NullableBooleanRules            `json:"readOnlyRootFilesystem,omitempty"`
@@ -180,6 +181,49 @@ func (o *SupersetRulesAllOfSecurity) SetHostIpcNil() {
 // UnsetHostIpc ensures that no value is present for HostIpc, not even an explicit nil
 func (o *SupersetRulesAllOfSecurity) UnsetHostIpc() {
 	o.HostIpc.Unset()
+}
+
+// GetHostUsers returns the HostUsers field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetRulesAllOfSecurity) GetHostUsers() BooleanRules {
+	if o == nil || IsNil(o.HostUsers.Get()) {
+		var ret BooleanRules
+		return ret
+	}
+	return *o.HostUsers.Get()
+}
+
+// GetHostUsersOk returns a tuple with the HostUsers field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetRulesAllOfSecurity) GetHostUsersOk() (*BooleanRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.HostUsers.Get(), o.HostUsers.IsSet()
+}
+
+// HasHostUsers returns a boolean if a field has been set.
+func (o *SupersetRulesAllOfSecurity) HasHostUsers() bool {
+	if o != nil && o.HostUsers.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetHostUsers gets a reference to the given NullableBooleanRules and assigns it to the HostUsers field.
+func (o *SupersetRulesAllOfSecurity) SetHostUsers(v BooleanRules) {
+	o.HostUsers.Set(&v)
+}
+
+// SetHostUsersNil sets the value for HostUsers to be an explicit nil
+func (o *SupersetRulesAllOfSecurity) SetHostUsersNil() {
+	o.HostUsers.Set(nil)
+}
+
+// UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
+func (o *SupersetRulesAllOfSecurity) UnsetHostUsers() {
+	o.HostUsers.Unset()
 }
 
 // GetHostNetwork returns the HostNetwork field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -587,6 +631,9 @@ func (o SupersetRulesAllOfSecurity) ToMap() (map[string]interface{}, error) {
 	}
 	if o.HostIpc.IsSet() {
 		toSerialize["hostIpc"] = o.HostIpc.Get()
+	}
+	if o.HostUsers.IsSet() {
+		toSerialize["hostUsers"] = o.HostUsers.Get()
 	}
 	if o.HostNetwork.IsSet() {
 		toSerialize["hostNetwork"] = o.HostNetwork.Get()

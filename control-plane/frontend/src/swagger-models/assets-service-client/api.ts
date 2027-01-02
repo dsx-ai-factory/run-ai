@@ -4180,6 +4180,12 @@ export interface DistributedInferenceLeaderWorkerSpecSecurity {
      */
     'hostIpc'?: boolean | null;
     /**
+     * Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+     * @type {boolean}
+     * @memberof DistributedInferenceLeaderWorkerSpecSecurity
+     */
+    'hostUsers'?: boolean | null;
+    /**
      * Whether to enable host networking. Default to false.
      * @type {boolean}
      * @memberof DistributedInferenceLeaderWorkerSpecSecurity
@@ -11230,6 +11236,12 @@ export interface SupersetSpecAllOfSecurity {
      * @memberof SupersetSpecAllOfSecurity
      */
     'hostNetwork'?: boolean | null;
+    /**
+     * Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+     * @type {boolean}
+     * @memberof SupersetSpecAllOfSecurity
+     */
+    'hostUsers'?: boolean | null;
     /**
      * 
      * @type {boolean}

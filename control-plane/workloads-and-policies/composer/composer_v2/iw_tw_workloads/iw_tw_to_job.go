@@ -343,6 +343,7 @@ func (itc *InterTrainToJobComposer) processSecurityFields(_ context.Context, src
 
 		runner.Batch(
 			itc.fc.CopyBoolean(src.HostIpc.Get(), &podSpec.HostIPC, composer.BoolToBool, nil),
+			itc.fc.CopyBoolean(src.HostUsers.Get(), &podSpec.HostUsers, composer.BoolToBool, nil),
 			itc.fc.CopyBoolean(src.HostNetwork.Get(), &podSpec.HostNetwork, composer.BoolToBool, nil),
 			itc.fc.ComposeDnsPolicy(src.HostNetwork.Get(), &podSpec.DNSPolicy, composer.StringToString, nil),
 			itc.fc.CopyBoolean(src.Privileged.Get(), &container.SecurityContext.Privileged, composer.BoolToBool, nil),

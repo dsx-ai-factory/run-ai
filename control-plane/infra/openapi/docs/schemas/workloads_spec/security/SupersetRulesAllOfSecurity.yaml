@@ -7,6 +7,8 @@ properties:
     $ref: ../../policy_rules/ArrayRules.yaml
   hostIpc:
     $ref: ../../policy_rules/BooleanRules.yaml
+  hostUsers:
+    $ref: ../../policy_rules/BooleanRules.yaml
   hostNetwork:
     $ref: ../../policy_rules/BooleanRules.yaml
   privileged:

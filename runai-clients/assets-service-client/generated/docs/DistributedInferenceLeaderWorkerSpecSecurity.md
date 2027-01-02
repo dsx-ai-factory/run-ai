@@ -6,6 +6,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Capabilities** | Pointer to [**[]Capability**](Capability.md) | Add POSIX capabilities to running containers. Defaults to the default set of capabilities granted by the container runtime. | [optional] 
 **HostIpc** | Pointer to **NullableBool** | Whether to enable host IPC. Defaults to false. | [optional] 
+**HostUsers** | Pointer to **NullableBool** | Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true). | [optional] 
 **HostNetwork** | Pointer to **NullableBool** | Whether to enable host networking. Default to false. | [optional] 
 **Privileged** | Pointer to **NullableBool** | Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host. | [optional] 
 **ReadOnlyRootFilesystem** | Pointer to **NullableBool** | If true, mounts the container&#39;s root filesystem as read-only. | [optional] 
@@ -105,6 +106,41 @@ HasHostIpc returns a boolean if a field has been set.
 `func (o *DistributedInferenceLeaderWorkerSpecSecurity) UnsetHostIpc()`
 
 UnsetHostIpc ensures that no value is present for HostIpc, not even an explicit nil
+### GetHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) GetHostUsers() bool`
+
+GetHostUsers returns the HostUsers field if non-nil, zero value otherwise.
+
+### GetHostUsersOk
+
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) GetHostUsersOk() (*bool, bool)`
+
+GetHostUsersOk returns a tuple with the HostUsers field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) SetHostUsers(v bool)`
+
+SetHostUsers sets HostUsers field to given value.
+
+### HasHostUsers
+
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) HasHostUsers() bool`
+
+HasHostUsers returns a boolean if a field has been set.
+
+### SetHostUsersNil
+
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) SetHostUsersNil(b bool)`
+
+ SetHostUsersNil sets the value for HostUsers to be an explicit nil
+
+### UnsetHostUsers
+`func (o *DistributedInferenceLeaderWorkerSpecSecurity) UnsetHostUsers()`
+
+UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
 ### GetHostNetwork
 
 `func (o *DistributedInferenceLeaderWorkerSpecSecurity) GetHostNetwork() bool`

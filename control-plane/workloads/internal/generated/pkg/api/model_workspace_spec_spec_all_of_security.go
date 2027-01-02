@@ -46,6 +46,12 @@ type WorkspaceSpecSpecAllOfSecurity struct {
 	HostNetwork *bool `json:"hostNetwork,omitempty" gorm:""`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
+	// Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//HostUsers *bool `json:"hostUsers,omitempty"`
+	HostUsers *bool `json:"hostUsers,omitempty" gorm:""`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
 	// Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Privileged *bool `json:"privileged,omitempty"`
@@ -100,6 +106,11 @@ func AssertWorkspaceSpecSpecAllOfSecurityRequired(obj WorkspaceSpecSpecAllOfSecu
 
 // AssertWorkspaceSpecSpecAllOfSecurityConstraints checks if the values respects the defined constraints
 func AssertWorkspaceSpecSpecAllOfSecurityConstraints(obj WorkspaceSpecSpecAllOfSecurity) error {
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (18.2) //////////////////////////
 	//////////////////////// RUNAI END //////////////////////////
 	//////////////////////// RUNAI START (2.1) //////////////////////////

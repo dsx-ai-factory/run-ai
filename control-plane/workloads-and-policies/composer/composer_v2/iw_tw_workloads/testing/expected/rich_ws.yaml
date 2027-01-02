@@ -73,6 +73,7 @@ BatchJobTarget:
           dnsPolicy: ClusterFirstWithHostNet
           hostIPC: true
           hostNetwork: true
+          hostUsers: false
           priorityClassName: build
           restartPolicy: Never
           schedulerName: runai-scheduler

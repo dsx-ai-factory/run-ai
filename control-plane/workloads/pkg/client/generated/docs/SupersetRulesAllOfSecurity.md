@@ -7,6 +7,7 @@ Name | Type | Description | Notes
 **AllowPrivilegeEscalation** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Capabilities** | Pointer to [**NullableArrayRules**](ArrayRules.md) |  | [optional] 
 **HostIpc** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
+**HostUsers** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **HostNetwork** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **Privileged** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
 **ReadOnlyRootFilesystem** | Pointer to [**NullableBooleanRules**](BooleanRules.md) |  | [optional] 
@@ -141,6 +142,41 @@ HasHostIpc returns a boolean if a field has been set.
 `func (o *SupersetRulesAllOfSecurity) UnsetHostIpc()`
 
 UnsetHostIpc ensures that no value is present for HostIpc, not even an explicit nil
+### GetHostUsers
+
+`func (o *SupersetRulesAllOfSecurity) GetHostUsers() BooleanRules`
+
+GetHostUsers returns the HostUsers field if non-nil, zero value otherwise.
+
+### GetHostUsersOk
+
+`func (o *SupersetRulesAllOfSecurity) GetHostUsersOk() (*BooleanRules, bool)`
+
+GetHostUsersOk returns a tuple with the HostUsers field if it's non-nil, zero value otherwise
+and a boolean to check if the value has been set.
+
+### SetHostUsers
+
+`func (o *SupersetRulesAllOfSecurity) SetHostUsers(v BooleanRules)`
+
+SetHostUsers sets HostUsers field to given value.
+
+### HasHostUsers
+
+`func (o *SupersetRulesAllOfSecurity) HasHostUsers() bool`
+
+HasHostUsers returns a boolean if a field has been set.
+
+### SetHostUsersNil
+
+`func (o *SupersetRulesAllOfSecurity) SetHostUsersNil(b bool)`
+
+ SetHostUsersNil sets the value for HostUsers to be an explicit nil
+
+### UnsetHostUsers
+`func (o *SupersetRulesAllOfSecurity) UnsetHostUsers()`
+
+UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
 ### GetHostNetwork
 
 `func (o *SupersetRulesAllOfSecurity) GetHostNetwork() BooleanRules`

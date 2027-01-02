@@ -30,6 +30,8 @@ type SupersetSpecAllOfSecurity struct {
 	HostIpc NullableBool `json:"hostIpc,omitempty"`
 	// Whether to enable host networking. Default to false.
 	HostNetwork NullableBool `json:"hostNetwork,omitempty"`
+	// Whether the pod uses the user namespace of the host. Set to false to run the pod in a new user namespace, where root in a container is not root on the host. When not set, the Kubernetes default applies (true).
+	HostUsers NullableBool `json:"hostUsers,omitempty"`
 	// Allow the container running the workload to operate in privileged mode, granting it elevated access to the host system. When enabled, the container receives all Linux capabilities, unrestricted access to host devices, and is exempt from security constraints. This effectively removes many of the isolation boundaries between the container and the host.
 	Privileged NullableBool `json:"privileged,omitempty"`
 	// If true, mounts the container's root filesystem as read-only.
@@ -223,6 +225,49 @@ func (o *SupersetSpecAllOfSecurity) SetHostNetworkNil() {
 // UnsetHostNetwork ensures that no value is present for HostNetwork, not even an explicit nil
 func (o *SupersetSpecAllOfSecurity) UnsetHostNetwork() {
 	o.HostNetwork.Unset()
+}
+
+// GetHostUsers returns the HostUsers field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SupersetSpecAllOfSecurity) GetHostUsers() bool {
+	if o == nil || IsNil(o.HostUsers.Get()) {
+		var ret bool
+		return ret
+	}
+	return *o.HostUsers.Get()
+}
+
+// GetHostUsersOk returns a tuple with the HostUsers field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SupersetSpecAllOfSecurity) GetHostUsersOk() (*bool, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.HostUsers.Get(), o.HostUsers.IsSet()
+}
+
+// HasHostUsers returns a boolean if a field has been set.
+func (o *SupersetSpecAllOfSecurity) HasHostUsers() bool {
+	if o != nil && o.HostUsers.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetHostUsers gets a reference to the given NullableBool and assigns it to the HostUsers field.
+func (o *SupersetSpecAllOfSecurity) SetHostUsers(v bool) {
+	o.HostUsers.Set(&v)
+}
+
+// SetHostUsersNil sets the value for HostUsers to be an explicit nil
+func (o *SupersetSpecAllOfSecurity) SetHostUsersNil() {
+	o.HostUsers.Set(nil)
+}
+
+// UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
+func (o *SupersetSpecAllOfSecurity) UnsetHostUsers() {
+	o.HostUsers.Unset()
 }
 
 // GetPrivileged returns the Privileged field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -590,6 +635,9 @@ func (o SupersetSpecAllOfSecurity) ToMap() (map[string]interface{}, error) {
 	}
 	if o.HostNetwork.IsSet() {
 		toSerialize["hostNetwork"] = o.HostNetwork.Get()
+	}
+	if o.HostUsers.IsSet() {
+		toSerialize["hostUsers"] = o.HostUsers.Get()
 	}
 	if o.Privileged.IsSet() {
 		toSerialize["privileged"] = o.Privileged.Get()

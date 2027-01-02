@@ -38,6 +38,11 @@ type DistributedInferenceLeaderWorkerRulesV2Security struct {
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
 
 	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
+	//HostUsers *BooleanRules `json:"hostUsers,omitempty"`
+	HostUsers *BooleanRules `json:"hostUsers,omitempty" gorm:"serializer:json; type:jsonb;"`
+	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
+
+	//////////////////////////////////// RUNAI START (19) ///////////////////////////////////////////
 	//Privileged *BooleanRules `json:"privileged,omitempty"`
 	Privileged *BooleanRules `json:"privileged,omitempty" gorm:"serializer:json; type:jsonb;"`
 	//////////////////////////////////// RUNAI END ///////////////////////////////////////////
@@ -92,6 +97,11 @@ func AssertDistributedInferenceLeaderWorkerRulesV2SecurityRequired(obj Distribut
 	}
 	if obj.HostNetwork != nil {
 		if err := AssertBooleanRulesRequired(*obj.HostNetwork); err != nil {
+			return err
+		}
+	}
+	if obj.HostUsers != nil {
+		if err := AssertBooleanRulesRequired(*obj.HostUsers); err != nil {
 			return err
 		}
 	}
@@ -167,6 +177,16 @@ func AssertDistributedInferenceLeaderWorkerRulesV2SecurityConstraints(obj Distri
 	//////////////////////// RUNAI END //////////////////////////
 	if obj.HostNetwork != nil {
 		if err := AssertBooleanRulesConstraints(*obj.HostNetwork); err != nil {
+			return err
+		}
+	}
+	//////////////////////// RUNAI START (18.2) //////////////////////////
+	//////////////////////// RUNAI END //////////////////////////
+	//////////////////////// RUNAI START (2.1) //////////////////////////
+
+	//////////////////////// RUNAI END //////////////////////////
+	if obj.HostUsers != nil {
+		if err := AssertBooleanRulesConstraints(*obj.HostUsers); err != nil {
 			return err
 		}
 	}

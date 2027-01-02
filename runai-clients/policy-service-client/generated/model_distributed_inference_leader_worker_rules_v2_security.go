@@ -25,6 +25,7 @@ type DistributedInferenceLeaderWorkerRulesV2Security struct {
 	Capabilities           NullableArrayRules              `json:"capabilities,omitempty"`
 	HostIpc                NullableBooleanRules            `json:"hostIpc,omitempty"`
 	HostNetwork            NullableBooleanRules            `json:"hostNetwork,omitempty"`
+	HostUsers              NullableBooleanRules            `json:"hostUsers,omitempty"`
 	Privileged             NullableBooleanRules            `json:"privileged,omitempty"`
 	ReadOnlyRootFilesystem NullableBooleanRules            `json:"readOnlyRootFilesystem,omitempty"`
 	RunAsGid               NullableIntegerRulesOptional    `json:"runAsGid,omitempty"`
@@ -179,6 +180,49 @@ func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetHostNetworkNil() {
 // UnsetHostNetwork ensures that no value is present for HostNetwork, not even an explicit nil
 func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetHostNetwork() {
 	o.HostNetwork.Unset()
+}
+
+// GetHostUsers returns the HostUsers field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetHostUsers() BooleanRules {
+	if o == nil || IsNil(o.HostUsers.Get()) {
+		var ret BooleanRules
+		return ret
+	}
+	return *o.HostUsers.Get()
+}
+
+// GetHostUsersOk returns a tuple with the HostUsers field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) GetHostUsersOk() (*BooleanRules, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.HostUsers.Get(), o.HostUsers.IsSet()
+}
+
+// HasHostUsers returns a boolean if a field has been set.
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) HasHostUsers() bool {
+	if o != nil && o.HostUsers.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetHostUsers gets a reference to the given NullableBooleanRules and assigns it to the HostUsers field.
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetHostUsers(v BooleanRules) {
+	o.HostUsers.Set(&v)
+}
+
+// SetHostUsersNil sets the value for HostUsers to be an explicit nil
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) SetHostUsersNil() {
+	o.HostUsers.Set(nil)
+}
+
+// UnsetHostUsers ensures that no value is present for HostUsers, not even an explicit nil
+func (o *DistributedInferenceLeaderWorkerRulesV2Security) UnsetHostUsers() {
+	o.HostUsers.Unset()
 }
 
 // GetPrivileged returns the Privileged field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -543,6 +587,9 @@ func (o DistributedInferenceLeaderWorkerRulesV2Security) ToMap() (map[string]int
 	}
 	if o.HostNetwork.IsSet() {
 		toSerialize["hostNetwork"] = o.HostNetwork.Get()
+	}
+	if o.HostUsers.IsSet() {
+		toSerialize["hostUsers"] = o.HostUsers.Get()
 	}
 	if o.Privileged.IsSet() {
 		toSerialize["privileged"] = o.Privileged.Get()

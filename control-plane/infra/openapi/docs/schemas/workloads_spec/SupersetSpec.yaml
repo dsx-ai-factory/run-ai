@@ -120,6 +120,8 @@ allOf:
           $ref: ./security/HostIpc.yaml
         hostNetwork:
           $ref: ./security/HostNetwork.yaml
+        hostUsers:
+          $ref: ./security/HostUsers.yaml
         privileged:
           allOf:
           - $ref: ./security/Privileged.yaml
