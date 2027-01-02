@@ -8,9 +8,9 @@ package pod_mutators
 import (
 	"context"
 	"fmt"
-	"log"
 	"strconv"
 
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -39,7 +39,7 @@ func (pm *PodMutator) mutatePodResources(pod *v1.Pod, req *v1beta1.AdmissionRequ
 
 	configMap, err := pm.client.GetRunaiConfigMap()
 	if err != nil || len(configMap.Data) == 0 {
-		log.Printf("Failed to get default-limit-range config map")
+		log.Error().Msg("Failed to get default-limit-range config map")
 		//lint:ignore nilerr this error should not fail the mutator
 		return nil
 	}
@@ -88,14 +88,14 @@ func setRequestResourceLimitFactor(requirements *v1.ResourceRequirements, config
 	}
 
 	if !request.IsZero() || limit.IsZero() || !found {
-		log.Printf("No need to set %v request, request: %v, limit: %v", resourceName, request.Value(),
+		log.Info().Msgf("No need to set %v request, request: %v, limit: %v", resourceName, request.Value(),
 			limit.Value())
 		return
 	}
 
 	limitFactor, err := strconv.ParseFloat(limitFactorStr, 64)
 	if err != nil {
-		log.Printf("error while getting %v request factor %v", resourceName, err)
+		log.Error().Msgf("error while getting %v request factor %v", resourceName, err)
 		return
 	}
 
@@ -110,7 +110,7 @@ func setRequestResourceLimitFactor(requirements *v1.ResourceRequirements, config
 		valueAsString = fmt.Sprintf("%d", valueToSet)
 	}
 
-	log.Printf("Setting request %v of: %v", resourceName, valueAsString)
+	log.Info().Msgf("Setting request %v of: %v", resourceName, valueAsString)
 	addResourceTypeToRequirements(requirements, resourceName, Requests, valueAsString)
 }
 
@@ -142,13 +142,13 @@ func setResource(requirements *v1.ResourceRequirements, configMap *v1.ConfigMap,
 	}
 
 	if !resourceQuantity.IsZero() || !found {
-		log.Printf("No need to set %s, resource type: %v", resourceName, resourceToSet)
+		log.Info().Msgf("No need to set %s, resource type: %v", resourceName, resourceToSet)
 		return
 	}
 
 	newResourceQuantity, err := resource.ParseQuantity(resourceFactor)
 	if err != nil {
-		log.Printf("error while getting %s quantity %v", resourceName, err)
+		log.Error().Msgf("error while getting %s quantity %v", resourceName, err)
 		return
 	}
 
@@ -162,10 +162,10 @@ func setResource(requirements *v1.ResourceRequirements, configMap *v1.ConfigMap,
 		valueToSet = int64(float64(newResourceQuantity.Value()) * requestedGpus)
 		valueAsString = fmt.Sprintf("%d", valueToSet)
 	default:
-		log.Printf("unknown resource type: %s", resourceName)
+		log.Error().Msgf("unknown resource type: %s", resourceName)
 	}
 
-	log.Printf("Setting %s of: %v, resource type: %v, ", resourceName, valueAsString, resourceToSet)
+	log.Info().Msgf("Setting %s of: %v, resource type: %v, ", resourceName, valueAsString, resourceToSet)
 	addResourceTypeToRequirements(requirements, resourceName, resourceToSet, valueAsString)
 }
 
@@ -173,7 +173,7 @@ func addResourceTypeToRequirements(requirements *v1.ResourceRequirements, resour
 	resourceToSet resourceType, value string) {
 	quantity, err := resource.ParseQuantity(value)
 	if err != nil {
-		log.Printf("Failed to parse quantity: %v", value)
+		log.Error().Msgf("Failed to parse quantity: %v", value)
 		return
 	}
 

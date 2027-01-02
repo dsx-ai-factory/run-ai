@@ -6,11 +6,11 @@
 package utils
 
 import (
-	"log"
 	"strconv"
 	"strings"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/constants"
+	"github.com/rs/zerolog/log"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -22,7 +22,7 @@ func GetEnvVarFromAnyContainer(containers []v1.Container, varName string) (bool,
 	for _, container := range containers {
 		for _, envVar := range container.Env {
 			if envVar.Name == varName {
-				log.Printf("Environment variable '%s' found with value '%s'", envVar.Name, envVar.Value)
+				log.Info().Msgf("Environment variable '%s' found with value '%s'", envVar.Name, envVar.Value)
 				return true, envVar.Value
 			}
 		}
@@ -64,7 +64,7 @@ func GetRequestedGpus(limits v1.ResourceList, podMeta *metav1.ObjectMeta) float6
 		return fractionalGPU
 	}
 
-	log.Printf("job requires no GPUs")
+	log.Info().Msg("job requires no GPUs")
 	return 0
 }
 

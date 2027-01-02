@@ -6,8 +6,7 @@
 package pod_mutators
 
 import (
-	"log"
-
+	"github.com/rs/zerolog/log"
 	"k8s.io/api/admission/v1beta1"
 	v1 "k8s.io/api/core/v1"
 
@@ -43,7 +42,7 @@ func (pm *PodMutator) MutatePod(pod *v1.Pod, request *v1beta1.AdmissionRequest) 
 	}
 
 	if !pod_identifier.ShouldMutatePod(pod, namespace, pm.params.ScheduleWorkflowPods) {
-		log.Printf("Pod should not be mutated: %v/%v - do nothing", pod.Namespace, pod.Name)
+		log.Info().Msgf("Pod should not be mutated: %v/%v - do nothing", pod.Namespace, pod.Name)
 		return nil
 	}
 

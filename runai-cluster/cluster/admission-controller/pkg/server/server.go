@@ -18,6 +18,7 @@ import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/admission-controller/pkg/handlers"
 
 	"github.com/dyson/certman"
+	"github.com/rs/zerolog"
 )
 
 const (
@@ -65,9 +66,30 @@ func NewServer() *Server {
 	flag.BoolVar(&server.overProvisioningRoute,
 		"overprovisioning-route", false,
 		"Specifies if route capability of over provisioning is enabled")
+	var logLevel int
+	flag.IntVar(&logLevel,
+		"log-level", 0, "Log level to use, -1 is Debug, 0 is Info and so forth")
 	flag.Parse()
+	initLogging(logLevel)
 
 	return &server
+}
+
+// initLogging takes the level on the scale used in RunaiConfig
+// (-1=debug, 0=info, 1=warning, 2=error), which is zerolog's shifted by one.
+func initLogging(logLevel int) {
+	switch {
+	case logLevel < 0:
+		zerolog.SetGlobalLevel(zerolog.DebugLevel)
+	case logLevel == 0:
+		zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	case logLevel == 1:
+		zerolog.SetGlobalLevel(zerolog.WarnLevel)
+	case logLevel == 2:
+		zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	default:
+		zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	}
 }
 
 func initCertWatcher() (*certman.CertMan, error) {
