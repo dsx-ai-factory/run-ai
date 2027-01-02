@@ -238,9 +238,12 @@ After the workload is created, it is added to the [Workloads](workloads.md) tabl
 
 ## Accessing Workload Endpoints
 
-NVIDIA Run:ai automatically discovers and displays network endpoints for workloads that include Kubernetes networking resources. For more information, see [Kubernetes Services, Load Balancing, and Networking](https://kubernetes.io/docs/concepts/services-networking/).
+NVIDIA Run:ai automatically discovers and displays network endpoints for workloads that are exposed through Kubernetes networking resources. You can expose a workload in one of the following ways:
 
-For example, this Ingress routes traffic to a Dynamo frontend Service named `secure-llm-frontend`:
+* **Through the API** - Set a networking configuration on the workload. NVIDIA Run:ai publishes the Service through the route object you supply, and can restrict who can call the endpoint. You can set it when you submit the workload, or add it later to a workload that is already running by using the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API. For the request structure and examples, see [Exposing a Workload Endpoint with Authorization](../tutorials/inference-tutorials/workload-endpoint-authorization.md).
+* **By creating an Ingress yourself** - Apply a Kubernetes Ingress that points to the workload's Service, for example with `kubectl apply`. NVIDIA Run:ai discovers it and shows the URL in the **Connections** column. NVIDIA Run:ai authorization does not apply to this endpoint, so anyone who can reach the URL can call it. For an example, see [Exposing the Frontend](../tutorials/inference-tutorials/aggregated-dynamo.md#exposing-the-frontend). For more information about Kubernetes networking, see [Kubernetes Services, Load Balancing, and Networking](https://kubernetes.io/docs/concepts/services-networking/).
+
+For example, this Ingress routes traffic to a Dynamo frontend Service named `secure-llm-frontend`. For the full workload setup, including both ways to expose the Dynamo frontend, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -266,10 +269,6 @@ spec:
                   number: 8000
 ```
 
-For the full workload setup, refer to the [aggregated Dynamo tutorial](../tutorials/inference-tutorials/aggregated-dynamo.md).
-
-To restrict who can call a workload endpoint, see [Exposing a Workload Endpoint with Authorization](../tutorials/inference-tutorials/workload-endpoint-authorization.md).
-
 Once the workload is running, the **Connections** column shows the endpoint URL directly if there is one, or the number of endpoints if there are multiple. See [Connections associated with the workload](workloads.md#connections-associated-with-the-workload) for more details.
 
 **Using an endpoint:**
@@ -290,7 +289,7 @@ To view the available actions, see the [CLI v2 reference](../reference/cli/runai
 
 ## Using API
 
-To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference. To update a workload, use the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API.
+To view the available actions, see the [Workloads V2](api:main-api:POST/api/v2/workloads) API reference. To update a workload, including adding a networking configuration to a running workload, use the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API.
 
 ## Troubleshooting
 

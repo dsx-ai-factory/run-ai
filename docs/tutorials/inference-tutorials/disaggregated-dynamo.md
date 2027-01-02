@@ -752,6 +752,59 @@ Follow the below steps. For more details, see [CLI reference](../../reference/cl
 
 ### Exposing the Frontend
 
+Expose the frontend through the API or with `kubectl`. Both options work regardless of how you submitted the workload.
+
+<Tabs>
+
+<Tab title="API">
+
+Update the workload with a networking configuration. NVIDIA Run:ai publishes the frontend Service through the route object you supply and, when you add authorization, restricts who can call it. This example uses a Kubernetes Ingress. For the other route types (Gateway API HTTPRoute and OpenShift Route) and the access levels (any signed-in user, listed users, or groups), refer to [Exposing a Workload Endpoint with Authorization](workload-endpoint-authorization.md).
+
+1. Get the workload ID from the `metadata.id` field of the [Get Workloads](api:main-api:GET/api/v1/workloads) API response, or from the workload details in the UI.
+2. Send an update request with the [Update workload spec](api:main-api:PUT/api/v2/workloads/{WorkloadV2Id}) API (`PUT /api/v2/workloads/<WORKLOAD-ID>`) and the access token from [Step 2](disaggregated-dynamo.md#step-2-creating-a-user-access-key). The request body must contain the same `manifest` that you submitted in [Step 4](disaggregated-dynamo.md#step-4-creating-the-workload), together with the following `metadata.configuration.networking` configuration. Update the following fields:
+   * `<INGRESS-CLASS>` - The ingress controller class name configured in your cluster (for example, `haproxy`). Contact your administrator to obtain the correct value.
+   * `<DEPLOYMENT-PREFIX>` - A unique prefix for the deployment endpoint (for example, `llama3-disagg`).
+   * `<INFERENCE-DOMAIN>` - The suffix including the cluster [FQDN](../../installation-and-configuration/system-requirements/networking-setup.md#fqdn-and-dns). Combined with the prefix, this forms the full hostname for the workload endpoint (for example, `inference.mycorp.com` if your DNS wildcard covers `*.inference.mycorp.com`). You can retrieve the cluster domain via the [Get Clusters Minimal](api:main-api:GET/api/v1/clusters/minimal) API - use the `domain` field in the response.
+   * `ref` - The frontend Service that Dynamo creates automatically for this workload (`llama3-70b-disagg-mn-frontend`), so NVIDIA Run:ai does not create a new one. Keep the value in the example.
+   * `authorizationType` - The example uses `authenticatedUsers`, which allows any signed-in NVIDIA Run:ai user to call the endpoint. To restrict access to listed users or groups, refer to [Exposing a Workload Endpoint with Authorization](workload-endpoint-authorization.md).
+
+```json
+"metadata": {
+  "configuration": {
+    "networking": [{
+      "services": [{
+        "ref": { "name": "llama3-70b-disagg-mn-frontend", "port": 8000 },
+        "authorization": { "authorizationType": "authenticatedUsers" }
+      }],
+      "externalAccess": {
+        "ingress": {
+          "apiVersion": "networking.k8s.io/v1",
+          "kind": "Ingress",
+          "metadata": { "name": "llama3-70b-disagg-mn-ingress" },
+          "spec": {
+            "ingressClassName": "<INGRESS-CLASS>",
+            "rules": [{
+              "host": "<DEPLOYMENT-PREFIX>.<INFERENCE-DOMAIN>",
+              "http": {
+                "paths": [{
+                  "path": "/",
+                  "pathType": "Prefix",
+                  "backend": { "service": { "name": "llama3-70b-disagg-mn-frontend", "port": { "number": 8000 } } }
+                }]
+              }
+            }]
+          }
+        }
+      }
+    }]
+  }
+}
+```
+
+</Tab>
+
+<Tab title="kubectl">
+
 To expose the frontend in Dynamo v1beta1, create a separate Ingress. Update the following fields:
 
 * `<INGRESS-CLASS>` - The ingress controller class name configured in your cluster (for example, `haproxy`). Contact your administrator to obtain the correct value.
@@ -790,6 +843,10 @@ Apply it in the workload namespace. The TLS Secret must exist in that namespace,
 ```bash
 kubectl apply --namespace <project-namespace> -f ingress.yaml
 ```
+
+</Tab>
+
+</Tabs>
 
 ## Step 5: Verifying the Workload Status
 
@@ -830,8 +887,6 @@ curl <serving-endpoint-url>/v1/chat/completions \
 
 **Note**
 
-Configuring access to the inference endpoint is not supported for Dynamo-based deployments. As a result, the inference serving endpoint created in this tutorial is not protected.
-
-Access control for inference endpoints (such as restricting access to authenticated users, service accounts, or groups) is planned for a future release.
+The inference serving endpoint is not protected when you expose the frontend with `kubectl`, because the separate Ingress bypasses authorization. To restrict access to authenticated users, listed users, or groups, expose the frontend through the API with an `authorization` object, as described in [Exposing the Frontend](disaggregated-dynamo.md#exposing-the-frontend). For more details, refer to [Exposing a Workload Endpoint with Authorization](workload-endpoint-authorization.md).
 
 </Note>
