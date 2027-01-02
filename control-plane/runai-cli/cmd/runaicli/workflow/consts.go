@@ -19,12 +19,25 @@ const (
 runai workflow list -A --status Completed --json
 runai workflow list --max-items 10
 runai workflow list --columns name,submittedby,createdat,duration,priority`
-	listAllFlagUsage          = "Show workflows across accessible projects in the configured cluster. Mutually exclusive with --project."
-	listNextTokenFlag         = "next-token"
-	listStatusFlag            = "status"
-	listStatusFlagUsage       = "Filter by workflow status"
-	failedToListWorkflows     = "failed to list workflows"
-	defaultWorkflowColumnsSet = "Default workflow columns set to: %s\n"
+	listAllFlagUsage           = "Show workflows across accessible projects in the configured cluster. Mutually exclusive with --project."
+	listNextTokenFlag          = "next-token"
+	listStatusFlag             = "status"
+	listStatusFlagUsage        = "Filter by workflow status"
+	failedToListWorkflows      = "failed to list workflows"
+	defaultWorkflowColumnsSet  = "Default workflow columns set to: %s\n"
+	taskShortMsg               = "Workflow task management"
+	taskListShortMsg           = "List workflow tasks."
+	taskListExample            = "runai workflow task list --workflow train-v1 -p my-project"
+	taskListWorkflowFlag       = "workflow"
+	taskListWorkflowFlagUsage  = "Filter by parent workflow name."
+	taskListStatusFlagUsage    = "Filter by task workload status."
+	taskListMaxItemsFlag       = "max-items"
+	taskListMaxItemsFlagUsage  = "Maximum total results to return. Defaults to all results."
+	taskListNextTokenFlagUsage = "Continue listing from a token returned by a previous request."
+	taskListColumnsFlagUsage   = "Specify which columns to display (comma-separated list)."
+	taskListJsonFlagUsage      = "Output as JSON."
+	taskListYamlFlagUsage      = "Output as YAML."
+	failedToListWorkflowTasks  = "failed to list workflow tasks"
 )
 
 const (
