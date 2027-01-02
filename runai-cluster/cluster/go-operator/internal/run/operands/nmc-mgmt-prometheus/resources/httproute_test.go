@@ -6,23 +6,24 @@
 package resources
 
 import (
+	"testing"
+
 	prom_common "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/common/prometheus"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-var _ = Describe("NMC Prometheus HTTPRoute", func() {
-
+func TestNMCPrometheusHTTPRoute(t *testing.T) {
 	var runaiConfig *runv1.RunaiConfig
 
-	BeforeEach(func() {
+	beforeEach := func(t *testing.T) {
 		runaiConfig = &runv1.RunaiConfig{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-config",
@@ -35,36 +36,40 @@ var _ = Describe("NMC Prometheus HTTPRoute", func() {
 				},
 			},
 		}
-	})
+	}
 
-	Context("Enabled", func() {
-		It("should be disabled when gatewayAPI is nil", func() {
+	t.Run("Enabled", func(t *testing.T) {
+		t.Run("should be disabled when gatewayAPI is nil", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = nil
 			r := NewHTTPRouteResource("nmc-mgmt-prometheus", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeFalse())
+			assert.False(t, r.Enabled())
 		})
 
-		It("should be disabled when gatewayAPI.enabled is false", func() {
+		t.Run("should be disabled when gatewayAPI.enabled is false", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled: ptr.To(false),
 			}
 			r := NewHTTPRouteResource("nmc-mgmt-prometheus", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeFalse())
+			assert.False(t, r.Enabled())
 		})
 
-		It("should be enabled when gatewayAPI.enabled is true", func() {
+		t.Run("should be enabled when gatewayAPI.enabled is true", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gw",
 				Namespace: "gw-ns",
 			}
 			r := NewHTTPRouteResource("nmc-mgmt-prometheus", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeTrue())
+			assert.True(t, r.Enabled())
 		})
 	})
 
-	Context("initNmcHTTPRoute", func() {
-		It("should create HTTPRoute with prometheus domain and root path", func() {
+	t.Run("initNmcHTTPRoute", func(t *testing.T) {
+		t.Run("should create HTTPRoute with prometheus domain and root path", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -73,18 +78,19 @@ var _ = Describe("NMC Prometheus HTTPRoute", func() {
 			route := &gwv1.HTTPRoute{}
 			initNmcHTTPRoute(runaiConfig, route)
 
-			Expect(route.Name).To(Equal(nmcHTTPRouteName))
-			Expect(route.Spec.Hostnames).To(HaveLen(1))
-			Expect(string(route.Spec.Hostnames[0])).To(Equal(prom_common.MgmtPrometheusDomain))
-			Expect(route.Spec.ParentRefs).To(HaveLen(1))
-			Expect(string(route.Spec.ParentRefs[0].Name)).To(Equal("test-gateway"))
+			assert.Equal(t, nmcHTTPRouteName, route.Name)
+			require.Len(t, route.Spec.Hostnames, 1)
+			assert.Equal(t, prom_common.MgmtPrometheusDomain, string(route.Spec.Hostnames[0]))
+			require.Len(t, route.Spec.ParentRefs, 1)
+			assert.Equal(t, "test-gateway", string(route.Spec.ParentRefs[0].Name))
 
-			Expect(route.Spec.Rules).To(HaveLen(1))
-			Expect(route.Spec.Rules[0].Matches).To(HaveLen(1))
-			Expect(*route.Spec.Rules[0].Matches[0].Path.Value).To(Equal("/"))
+			require.Len(t, route.Spec.Rules, 1)
+			require.Len(t, route.Spec.Rules[0].Matches, 1)
+			assert.Equal(t, "/", *route.Spec.Rules[0].Matches[0].Path.Value)
 		})
 
-		It("should route to prometheus backend on port 9090", func() {
+		t.Run("should route to prometheus backend on port 9090", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -94,12 +100,13 @@ var _ = Describe("NMC Prometheus HTTPRoute", func() {
 			initNmcHTTPRoute(runaiConfig, route)
 
 			backendRefs := route.Spec.Rules[0].BackendRefs
-			Expect(backendRefs).To(HaveLen(1))
-			Expect(string(backendRefs[0].Name)).To(Equal(prom_common.MgmtPrometheusServiceName))
-			Expect(int(*backendRefs[0].Port)).To(Equal(9090))
+			require.Len(t, backendRefs, 1)
+			assert.Equal(t, prom_common.MgmtPrometheusServiceName, string(backendRefs[0].Name))
+			assert.Equal(t, 9090, int(*backendRefs[0].Port))
 		})
 
-		It("should include security header filter", func() {
+		t.Run("should include security header filter", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -108,11 +115,12 @@ var _ = Describe("NMC Prometheus HTTPRoute", func() {
 			route := &gwv1.HTTPRoute{}
 			initNmcHTTPRoute(runaiConfig, route)
 
-			Expect(route.Spec.Rules[0].Filters).To(HaveLen(1))
-			Expect(route.Spec.Rules[0].Filters[0].Type).To(Equal(gwv1.HTTPRouteFilterResponseHeaderModifier))
+			require.Len(t, route.Spec.Rules[0].Filters, 1)
+			assert.Equal(t, gwv1.HTTPRouteFilterResponseHeaderModifier, route.Spec.Rules[0].Filters[0].Type)
 		})
 
-		It("should use per-operand gateway override when set", func() {
+		t.Run("should use per-operand gateway override when set", func(t *testing.T) {
+			beforeEach(t)
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "global-gateway",
@@ -125,10 +133,10 @@ var _ = Describe("NMC Prometheus HTTPRoute", func() {
 			route := &gwv1.HTTPRoute{}
 			initNmcHTTPRoute(runaiConfig, route)
 
-			Expect(route.Spec.ParentRefs).To(HaveLen(1))
-			Expect(string(route.Spec.ParentRefs[0].Name)).To(Equal("override-gateway"))
-			Expect(route.Spec.ParentRefs[0].Namespace).NotTo(BeNil())
-			Expect(string(*route.Spec.ParentRefs[0].Namespace)).To(Equal("override-ns"))
+			require.Len(t, route.Spec.ParentRefs, 1)
+			assert.Equal(t, "override-gateway", string(route.Spec.ParentRefs[0].Name))
+			require.NotNil(t, route.Spec.ParentRefs[0].Namespace)
+			assert.Equal(t, "override-ns", string(*route.Spec.ParentRefs[0].Namespace))
 		})
 	})
-})
+}

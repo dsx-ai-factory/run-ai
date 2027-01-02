@@ -7,16 +7,17 @@ package utils
 
 import (
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	vpav1 "k8s.io/autoscaler/vertical-pod-autoscaler/pkg/apis/autoscaling.k8s.io/v1"
 	"k8s.io/utils/ptr"
+	"testing"
 )
 
-var _ = Describe("BuildVPA", func() {
+func TestBuildVPA(t *testing.T) {
 	var (
 		name      = "test-vpa"
 		namespace = "test-namespace"
@@ -27,64 +28,64 @@ var _ = Describe("BuildVPA", func() {
 		}
 	)
 
-	Context("when VPA should not be created", func() {
-		It("should return nil when vpaSpec is nil", func() {
+	t.Run("when VPA should not be created", func(t *testing.T) {
+		t.Run("should return nil when vpaSpec is nil", func(t *testing.T) {
 			result := BuildVPA(name, namespace, targetRef, nil)
-			Expect(result).To(BeNil())
+			assert.Nil(t, result)
 		})
 
-		It("should return nil when vpaSpec.Enabled is nil", func() {
+		t.Run("should return nil when vpaSpec.Enabled is nil", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
-			Expect(result).To(BeNil())
+			assert.Nil(t, result)
 		})
 
-		It("should return nil when vpaSpec.Enabled is false", func() {
+		t.Run("should return nil when vpaSpec.Enabled is false", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(false),
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
-			Expect(result).To(BeNil())
+			assert.Nil(t, result)
 		})
 	})
 
-	Context("when VPA should be created", func() {
-		It("should return a VPA with correct name and namespace", func() {
+	t.Run("when VPA should be created", func(t *testing.T) {
+		t.Run("should return a VPA with correct name and namespace", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(true),
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Name).To(Equal(name))
-			Expect(result.Namespace).To(Equal(namespace))
+			assert.NotNil(t, result)
+			assert.Equal(t, name, result.Name)
+			assert.Equal(t, namespace, result.Namespace)
 		})
 
-		It("should set the correct targetRef", func() {
+		t.Run("should set the correct targetRef", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(true),
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.TargetRef).NotTo(BeNil())
-			Expect(result.Spec.TargetRef.Kind).To(Equal("Deployment"))
-			Expect(result.Spec.TargetRef.Name).To(Equal("test-deployment"))
-			Expect(result.Spec.TargetRef.APIVersion).To(Equal("apps/v1"))
+			assert.NotNil(t, result)
+			assert.NotNil(t, result.Spec.TargetRef)
+			assert.Equal(t, "Deployment", result.Spec.TargetRef.Kind)
+			assert.Equal(t, "test-deployment", result.Spec.TargetRef.Name)
+			assert.Equal(t, "apps/v1", result.Spec.TargetRef.APIVersion)
 		})
 
-		It("should use default UpdatePolicy when UpdatePolicy is nil", func() {
+		t.Run("should use default UpdatePolicy when UpdatePolicy is nil", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(true),
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.UpdatePolicy).NotTo(BeNil())
-			Expect(*result.Spec.UpdatePolicy.UpdateMode).To(Equal(vpav1.UpdateModeInPlaceOrRecreate))
+			assert.NotNil(t, result)
+			assert.NotNil(t, result.Spec.UpdatePolicy)
+			assert.Equal(t, vpav1.UpdateModeInPlaceOrRecreate, *result.Spec.UpdatePolicy.UpdateMode)
 		})
 
-		It("should use default UpdateMode when UpdatePolicy has nil UpdateMode", func() {
+		t.Run("should use default UpdateMode when UpdatePolicy has nil UpdateMode", func(t *testing.T) {
 			minReplicas := int32(2)
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(true),
@@ -94,13 +95,13 @@ var _ = Describe("BuildVPA", func() {
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.UpdatePolicy).NotTo(BeNil())
-			Expect(*result.Spec.UpdatePolicy.UpdateMode).To(Equal(vpav1.UpdateModeInPlaceOrRecreate))
-			Expect(*result.Spec.UpdatePolicy.MinReplicas).To(Equal(int32(2)))
+			assert.NotNil(t, result)
+			assert.NotNil(t, result.Spec.UpdatePolicy)
+			assert.Equal(t, vpav1.UpdateModeInPlaceOrRecreate, *result.Spec.UpdatePolicy.UpdateMode)
+			assert.Equal(t, int32(2), *result.Spec.UpdatePolicy.MinReplicas)
 		})
 
-		It("should set UpdatePolicy when provided", func() {
+		t.Run("should set UpdatePolicy when provided", func(t *testing.T) {
 			updateMode := vpav1.UpdateMode("Auto")
 			minReplicas := int32(3)
 			vpaSpec := &global.VPASpec{
@@ -112,23 +113,23 @@ var _ = Describe("BuildVPA", func() {
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.UpdatePolicy).NotTo(BeNil())
-			Expect(*result.Spec.UpdatePolicy.UpdateMode).To(Equal(vpav1.UpdateMode("Auto")))
-			Expect(*result.Spec.UpdatePolicy.MinReplicas).To(Equal(int32(3)))
+			assert.NotNil(t, result)
+			assert.NotNil(t, result.Spec.UpdatePolicy)
+			assert.Equal(t, vpav1.UpdateMode("Auto"), *result.Spec.UpdatePolicy.UpdateMode)
+			assert.Equal(t, int32(3), *result.Spec.UpdatePolicy.MinReplicas)
 		})
 
-		It("should not set ResourcePolicy when it is nil", func() {
+		t.Run("should not set ResourcePolicy when it is nil", func(t *testing.T) {
 			vpaSpec := &global.VPASpec{
 				Enabled: ptr.To(true),
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.ResourcePolicy).To(BeNil())
+			assert.NotNil(t, result)
+			assert.Nil(t, result.Spec.ResourcePolicy)
 		})
 
-		It("should set ResourcePolicy when provided", func() {
+		t.Run("should set ResourcePolicy when provided", func(t *testing.T) {
 			containerPolicy := vpav1.ContainerResourcePolicy{
 				ContainerName: "test-container",
 				MinAllowed: v1.ResourceList{
@@ -148,15 +149,15 @@ var _ = Describe("BuildVPA", func() {
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Spec.ResourcePolicy).NotTo(BeNil())
-			Expect(result.Spec.ResourcePolicy.ContainerPolicies).To(HaveLen(1))
-			Expect(result.Spec.ResourcePolicy.ContainerPolicies[0].ContainerName).To(Equal("test-container"))
-			Expect(result.Spec.ResourcePolicy.ContainerPolicies[0].MinAllowed.Cpu().String()).To(Equal("100m"))
-			Expect(result.Spec.ResourcePolicy.ContainerPolicies[0].MaxAllowed.Memory().String()).To(Equal("4Gi"))
+			assert.NotNil(t, result)
+			assert.NotNil(t, result.Spec.ResourcePolicy)
+			require.Len(t, result.Spec.ResourcePolicy.ContainerPolicies, 1)
+			assert.Equal(t, "test-container", result.Spec.ResourcePolicy.ContainerPolicies[0].ContainerName)
+			assert.Equal(t, "100m", result.Spec.ResourcePolicy.ContainerPolicies[0].MinAllowed.Cpu().String())
+			assert.Equal(t, "4Gi", result.Spec.ResourcePolicy.ContainerPolicies[0].MaxAllowed.Memory().String())
 		})
 
-		It("should set all fields when fully configured", func() {
+		t.Run("should set all fields when fully configured", func(t *testing.T) {
 			updateMode := vpav1.UpdateModeInPlaceOrRecreate
 			minReplicas := int32(2)
 			containerPolicy := vpav1.ContainerResourcePolicy{
@@ -177,14 +178,14 @@ var _ = Describe("BuildVPA", func() {
 			}
 			result := BuildVPA(name, namespace, targetRef, vpaSpec)
 
-			Expect(result).NotTo(BeNil())
-			Expect(result.Name).To(Equal(name))
-			Expect(result.Namespace).To(Equal(namespace))
-			Expect(result.Spec.TargetRef.Name).To(Equal("test-deployment"))
-			Expect(*result.Spec.UpdatePolicy.UpdateMode).To(Equal(vpav1.UpdateModeInPlaceOrRecreate))
-			Expect(*result.Spec.UpdatePolicy.UpdateMode).To(Equal(vpav1.UpdateMode("InPlaceOrRecreate")))
-			Expect(*result.Spec.UpdatePolicy.MinReplicas).To(Equal(int32(2)))
-			Expect(result.Spec.ResourcePolicy.ContainerPolicies[0].ContainerName).To(Equal("main"))
+			assert.NotNil(t, result)
+			assert.Equal(t, name, result.Name)
+			assert.Equal(t, namespace, result.Namespace)
+			assert.Equal(t, "test-deployment", result.Spec.TargetRef.Name)
+			assert.Equal(t, vpav1.UpdateModeInPlaceOrRecreate, *result.Spec.UpdatePolicy.UpdateMode)
+			assert.Equal(t, vpav1.UpdateMode("InPlaceOrRecreate"), *result.Spec.UpdatePolicy.UpdateMode)
+			assert.Equal(t, int32(2), *result.Spec.UpdatePolicy.MinReplicas)
+			assert.Equal(t, "main", result.Spec.ResourcePolicy.ContainerPolicies[0].ContainerName)
 		})
 	})
-})
+}

@@ -7,39 +7,33 @@ package resources
 
 import (
 	"context"
+	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	runv1_internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	osv1 "github.com/openshift/api/route/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("researcher-service routes", func() {
-	var (
-		kubeClient client.Client
-	)
-
-	BeforeEach(func() {
-		kubeClient = fake.NewClientBuilder().Build()
-	})
-
-	Context("cluster api route", func() {
-		It("should create researcher route when running in openshift", func() {
+func TestResearcherServiceRoutes(t *testing.T) {
+	t.Run("cluster api route", func(t *testing.T) {
+		t.Run("should create researcher route when running in openshift", func(t *testing.T) {
+			kubeClient := fake.NewClientBuilder().Build()
 			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Internal.Global.Platform.KubernetesFlavor = runv1_internal.KubernetesFlavorOpenShift
 
 			route := &osv1.Route{}
 			err := initClusterApiRoute(context.Background(), kubeClient, route, runaiConfig)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(route).NotTo(BeNil())
+			require.NoError(t, err)
+			assert.NotNil(t, route)
 		})
 
-		It("should propagate tls secret to researcher route", func() {
+		t.Run("should propagate tls secret to researcher route", func(t *testing.T) {
+			kubeClient := fake.NewClientBuilder().Build()
 			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Internal.Global.Platform.KubernetesFlavor = runv1_internal.KubernetesFlavorOpenShift
 			runaiConfig.Spec.ClusterApi.Route.TlsSecret = "tls-secret"
@@ -54,14 +48,14 @@ var _ = Describe("researcher-service routes", func() {
 					"tls.key": []byte("tls-key"),
 				},
 			})
-			Expect(err).NotTo(HaveOccurred())
+			require.NoError(t, err)
 
 			route := &osv1.Route{}
 			err = initClusterApiRoute(context.Background(), kubeClient, route, runaiConfig)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(route.Spec.TLS).NotTo(BeNil())
-			Expect(route.Spec.TLS.Certificate).To(Equal("tls-cert"))
-			Expect(route.Spec.TLS.Key).To(Equal("tls-key"))
+			require.NoError(t, err)
+			require.NotNil(t, route.Spec.TLS)
+			assert.Equal(t, "tls-cert", route.Spec.TLS.Certificate)
+			assert.Equal(t, "tls-key", route.Spec.TLS.Key)
 		})
 	})
-})
+}

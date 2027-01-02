@@ -7,11 +7,12 @@ package resources
 
 import (
 	"context"
+	"testing"
 
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -19,9 +20,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Init CA deployment", func() {
-	It("enables leader election without legacy controller flags", func() {
-		Expect(handleDeploymentArgs()).To(Equal([]string{"--leader-elect"}))
+func TestInitCADeployment(t *testing.T) {
+	t.Run("enables leader election without legacy controller flags", func(t *testing.T) {
+		assert.Equal(t, []string{"--leader-elect"}, handleDeploymentArgs())
 	})
 
 	securityTests := []struct {
@@ -41,11 +42,10 @@ var _ = Describe("Init CA deployment", func() {
 	}
 
 	for _, tt := range securityTests {
-		tt := tt
-		It("hardens the init-ca container on "+tt.name, func() {
+		t.Run("hardens the init-ca container on "+tt.name, func(t *testing.T) {
 			scheme := runtime.NewScheme()
-			Expect(appsv1.AddToScheme(scheme)).To(Succeed())
-			Expect(runv1.AddToScheme(scheme)).To(Succeed())
+			require.NoError(t, appsv1.AddToScheme(scheme))
+			require.NoError(t, runv1.AddToScheme(scheme))
 			reader := fake.NewClientBuilder().WithScheme(scheme).Build()
 			runaiConfig := &runv1.RunaiConfig{}
 			runaiConfig.SetDefaultsWhereNeeded()
@@ -53,10 +53,10 @@ var _ = Describe("Init CA deployment", func() {
 
 			resource, err := DeploymentForRunaiConfig(context.Background(), reader, runaiConfig)
 
-			Expect(err).NotTo(HaveOccurred())
+			require.NoError(t, err)
 			deployment := resource.(*appsv1.Deployment)
-			Expect(deployment.Spec.Template.Spec.AutomountServiceAccountToken).To(Equal(ptr.To(true)))
-			Expect(deployment.Spec.Template.Spec.Containers[0].SecurityContext).To(Equal(&corev1.SecurityContext{
+			assert.Equal(t, ptr.To(true), deployment.Spec.Template.Spec.AutomountServiceAccountToken)
+			assert.Equal(t, &corev1.SecurityContext{
 				AllowPrivilegeEscalation: ptr.To(false),
 				Capabilities: &corev1.Capabilities{
 					Drop: []corev1.Capability{"ALL"},
@@ -67,7 +67,7 @@ var _ = Describe("Init CA deployment", func() {
 				SeccompProfile: &corev1.SeccompProfile{
 					Type: corev1.SeccompProfileTypeRuntimeDefault,
 				},
-			}))
+			}, deployment.Spec.Template.Spec.Containers[0].SecurityContext)
 		})
 	}
-})
+}

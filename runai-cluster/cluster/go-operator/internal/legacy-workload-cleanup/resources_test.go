@@ -7,10 +7,11 @@ package legacycleanup
 
 import (
 	"context"
+	"testing"
 	"time"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -21,27 +22,27 @@ import (
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 )
 
-var _ = Describe("Legacy controller resources", func() {
-	It("waits while a legacy controller pod still exists", func() {
+func TestLegacyControllerResources(t *testing.T) {
+	t.Run("waits while a legacy controller pod still exists", func(t *testing.T) {
 		pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
 			Namespace: "runai",
 			Name:      "workload-controller-old",
 			Labels:    map[string]string{"app": "workload-controller"},
 		}}
-		k8sClient := runnerClient(pod)
+		k8sClient := runnerClient(t, pod)
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-		DeferCleanup(cancel)
+		t.Cleanup(cancel)
 
-		Expect(waitForLegacyControllerPods(ctx, k8sClient, time.Millisecond)).To(MatchError(context.DeadlineExceeded))
+		require.ErrorIs(t, waitForLegacyControllerPods(ctx, k8sClient, time.Millisecond), context.DeadlineExceeded)
 	})
 
-	It("completes when no legacy controller pods remain", func() {
-		k8sClient := runnerClient()
+	t.Run("completes when no legacy controller pods remain", func(t *testing.T) {
+		k8sClient := runnerClient(t)
 
-		Expect(waitForLegacyControllerPods(context.Background(), k8sClient, time.Millisecond)).To(Succeed())
+		require.NoError(t, waitForLegacyControllerPods(context.Background(), k8sClient, time.Millisecond))
 	})
 
-	It("deletes only allowlisted legacy resources and supports retries", func() {
+	t.Run("deletes only allowlisted legacy resources and supports retries", func(t *testing.T) {
 		serviceGVR := schema.GroupVersionResource{Version: "v1", Resource: "services"}
 		roleBindingGVR := schema.GroupVersionResource{
 			Group: "rbac.authorization.k8s.io", Version: "v1", Resource: "rolebindings",
@@ -55,20 +56,20 @@ var _ = Describe("Legacy controller resources", func() {
 			unrelated,
 		)
 
-		Expect(deleteRemainingLegacyResources(context.Background(), dynamicClient)).To(Succeed())
-		Expect(deleteRemainingLegacyResources(context.Background(), dynamicClient)).To(Succeed())
+		require.NoError(t, deleteRemainingLegacyResources(context.Background(), dynamicClient))
+		require.NoError(t, deleteRemainingLegacyResources(context.Background(), dynamicClient))
 
 		_, err := dynamicClient.Resource(serviceGVR).Namespace("runai").Get(
 			context.Background(), "workload-controller", metav1.GetOptions{},
 		)
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		assert.True(t, apierrors.IsNotFound(err))
 		_, err = dynamicClient.Resource(serviceGVR).Namespace("runai").Get(
 			context.Background(), "workload-controller-copy", metav1.GetOptions{},
 		)
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 	})
 
-	It("preserves a same-named RoleBinding with a different identity", func() {
+	t.Run("preserves a same-named RoleBinding with a different identity", func(t *testing.T) {
 		roleBindingGVR := schema.GroupVersionResource{
 			Group: "rbac.authorization.k8s.io", Version: "v1", Resource: "rolebindings",
 		}
@@ -79,14 +80,14 @@ var _ = Describe("Legacy controller resources", func() {
 			lookalike,
 		)
 
-		Expect(deleteProjectLegacyRoleBindings(context.Background(), dynamicClient)).To(Succeed())
+		require.NoError(t, deleteProjectLegacyRoleBindings(context.Background(), dynamicClient))
 		_, err := dynamicClient.Resource(roleBindingGVR).Namespace("team-a").Get(
 			context.Background(), "workload-controller-rw", metav1.GetOptions{},
 		)
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 	})
 
-	It("deletes a RoleBinding only when its full legacy identity matches", func() {
+	t.Run("deletes a RoleBinding only when its full legacy identity matches", func(t *testing.T) {
 		roleBindingGVR := schema.GroupVersionResource{
 			Group: "rbac.authorization.k8s.io", Version: "v1", Resource: "rolebindings",
 		}
@@ -97,14 +98,14 @@ var _ = Describe("Legacy controller resources", func() {
 			legacy,
 		)
 
-		Expect(deleteProjectLegacyRoleBindings(context.Background(), dynamicClient)).To(Succeed())
+		require.NoError(t, deleteProjectLegacyRoleBindings(context.Background(), dynamicClient))
 		_, err := dynamicClient.Resource(roleBindingGVR).Namespace("team-a").Get(
 			context.Background(), "workload-controller-rw", metav1.GetOptions{},
 		)
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		assert.True(t, apierrors.IsNotFound(err))
 	})
 
-	It("does not detect a same-named RoleBinding with a different identity", func() {
+	t.Run("does not detect a same-named RoleBinding with a different identity", func(t *testing.T) {
 		lookalike := &rbacv1.RoleBinding{
 			ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "workload-controller-rw"},
 			RoleRef: rbacv1.RoleRef{
@@ -119,11 +120,11 @@ var _ = Describe("Legacy controller resources", func() {
 			}},
 		}
 
-		present, err := LegacyControllerResourcesPresent(context.Background(), runnerClient(lookalike))
-		Expect(err).NotTo(HaveOccurred())
-		Expect(present).To(BeFalse())
+		present, err := LegacyControllerResourcesPresent(context.Background(), runnerClient(t, lookalike))
+		require.NoError(t, err)
+		assert.False(t, present)
 	})
-})
+}
 
 func legacyRoleBinding(namespace, name, roleName, subjectName string) *unstructured.Unstructured {
 	return &unstructured.Unstructured{Object: map[string]any{

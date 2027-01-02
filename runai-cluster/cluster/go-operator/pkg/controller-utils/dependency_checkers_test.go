@@ -6,16 +6,17 @@
 package controller_utils
 
 import (
+	"context"
 	"fmt"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"net/http"
 	"regexp"
-	"strings"
+	"testing"
 
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/consts"
 	"github.com/jarcoal/httpmock"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	ocpconf "github.com/openshift/api/config/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
@@ -24,17 +25,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("DependencyCheckers", func() {
+func TestDependencyCheckers(t *testing.T) {
 	var (
 		k8s rclient.Client
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		k8s = fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
-	})
+	}
 
-	Context("Prometheus operator", func() {
-		When("prometheus operator exists", func() {
+	t.Run("Prometheus operator", func(t *testing.T) {
+		t.Run("prometheus operator exists", func(t *testing.T) {
 			possibleOperatorLocations := []struct {
 				deploymentName      string
 				deploymentNamespace string
@@ -50,34 +51,36 @@ var _ = Describe("DependencyCheckers", func() {
 			}
 
 			for _, location := range possibleOperatorLocations {
-				It(fmt.Sprintf("should return its namespace(%s) correctly", location.deploymentNamespace), func() {
-					Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+				t.Run(fmt.Sprintf("should return its namespace(%s) correctly", location.deploymentNamespace), func(t *testing.T) {
+					beforeEach1(t)
+					require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 						ObjectMeta: metav1.ObjectMeta{
 							Name: location.deploymentNamespace,
 						},
-					})).To(Succeed())
+					}))
 
-					Expect(k8s.Create(apiAccessContext, &appsv1.Deployment{
+					require.NoError(t, k8s.Create(context.Background(), &appsv1.Deployment{
 						ObjectMeta: metav1.ObjectMeta{
 							Name:      location.deploymentName,
 							Namespace: location.deploymentNamespace,
 						},
-					})).To(Succeed())
+					}))
 
-					ns, err := GetPrometheusOperatorNamespace(apiAccessContext, k8s)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(ns).To(Equal(location.deploymentNamespace))
+					ns, err := GetPrometheusOperatorNamespace(context.Background(), k8s)
+					require.NoError(t, err)
+					assert.Equal(t, location.deploymentNamespace, ns)
 				})
 			}
 		})
 
-		It("should fail if prometheus operator is not found", func() {
-			_, err := GetPrometheusOperatorNamespace(apiAccessContext, k8s)
-			Expect(err).To(HaveOccurred())
+		t.Run("should fail if prometheus operator is not found", func(t *testing.T) {
+			beforeEach1(t)
+			_, err := GetPrometheusOperatorNamespace(context.Background(), k8s)
+			require.Error(t, err)
 		})
 
-		Context("OCP", func() {
-			BeforeEach(func() {
+		t.Run("OCP", func(t *testing.T) {
+			beforeEach2 := func(t *testing.T) {
 				k8s = fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).WithObjects(
 					&ocpconf.ClusterVersion{
 						ObjectMeta: metav1.ObjectMeta{
@@ -95,45 +98,49 @@ var _ = Describe("DependencyCheckers", func() {
 							Namespace: consts.OpenshiftMonitoringNamespace,
 						},
 					}).Build()
+			}
 
+			t.Run("should return the openshift-monitoring namespace when a single operator is installed", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach2(t)
+				ns, err := GetPrometheusOperatorNamespace(context.Background(), k8s)
+				require.NoError(t, err)
+				assert.Equal(t, consts.OpenshiftMonitoringNamespace, ns)
 			})
 
-			It("should return the openshift-monitoring namespace when a single operator is installed", func() {
-				ns, err := GetPrometheusOperatorNamespace(apiAccessContext, k8s)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(ns).To(Equal(consts.OpenshiftMonitoringNamespace))
-			})
-
-			It("should return the openshift-monitoring namespace when multiple operators are installed", func() {
-				Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+			t.Run("should return the openshift-monitoring namespace when multiple operators are installed", func(t *testing.T) {
+				beforeEach1(t)
+				beforeEach2(t)
+				require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 					ObjectMeta: metav1.ObjectMeta{
 						Name: "openshift-user-workload-monitoring",
 					},
-				})).To(Succeed())
+				}))
 
-				Expect(k8s.Create(apiAccessContext, &appsv1.Deployment{
+				require.NoError(t, k8s.Create(context.Background(), &appsv1.Deployment{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      consts.PrometheusOperatorDeploymentName,
 						Namespace: "openshift-user-workload-monitoring",
 					},
-				})).To(Succeed())
+				}))
 
-				ns, err := GetPrometheusOperatorNamespace(apiAccessContext, k8s)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(ns).To(Equal(consts.OpenshiftMonitoringNamespace))
+				ns, err := GetPrometheusOperatorNamespace(context.Background(), k8s)
+				require.NoError(t, err)
+				assert.Equal(t, consts.OpenshiftMonitoringNamespace, ns)
 			})
 		})
 	})
 
-	Context("DCGM exporter", func() {
-		It("should return dcgm-exporter's service if it exists", func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+	t.Run("DCGM exporter", func(t *testing.T) {
+		t.Run("should return dcgm-exporter's service if it exists", func(t *testing.T) {
+			beforeEach1(t)
+			require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: consts.GPUOperatorNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			Expect(k8s.Create(apiAccessContext, &v1.Service{
+			require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      consts.DCGMExporterServiceName,
 					Namespace: consts.GPUOperatorNamespace,
@@ -141,20 +148,22 @@ var _ = Describe("DependencyCheckers", func() {
 						"app": "nvidia-dcgm-exporter",
 					},
 				},
-			})).To(Succeed())
+			}))
 
-			svc, err := GetDCGMExporterService(apiAccessContext, k8s)
-			Expect(svc.Name).To(Not(BeNil()))
-			Expect(err).ToNot(HaveOccurred())
+			svc, err := GetDCGMExporterService(context.Background(), k8s)
+			assert.NotNil(t, svc.Name)
+			require.NoError(t, err)
 		})
 
-		It("should fail if dcgm-exporter's service is not found", func() {
-			_, err := GetDCGMExporterService(apiAccessContext, k8s)
-			Expect(err).To(HaveOccurred())
+		t.Run("should fail if dcgm-exporter's service is not found", func(t *testing.T) {
+			beforeEach1(t)
+			_, err := GetDCGMExporterService(context.Background(), k8s)
+			require.Error(t, err)
 		})
 
-		It("should find the GPUCluster (DRA) mode exporter service", func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Service{
+		t.Run("should find the GPUCluster (DRA) mode exporter service", func(t *testing.T) {
+			beforeEach1(t)
+			require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "nvidia-dcgm-exporter-dra",
 					Namespace: consts.GPUOperatorNamespace,
@@ -163,15 +172,16 @@ var _ = Describe("DependencyCheckers", func() {
 						"app.kubernetes.io/component": "nvidia-dcgm-exporter",
 					},
 				},
-			})).To(Succeed())
+			}))
 
-			svc, err := GetDCGMExporterService(apiAccessContext, k8s)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(svc.Name).To(Equal("nvidia-dcgm-exporter-dra"))
+			svc, err := GetDCGMExporterService(context.Background(), k8s)
+			require.NoError(t, err)
+			assert.Equal(t, "nvidia-dcgm-exporter-dra", svc.Name)
 		})
 
-		It("should not count a service matching several label selectors twice", func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Service{
+		t.Run("should not count a service matching several label selectors twice", func(t *testing.T) {
+			beforeEach1(t)
+			require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      consts.DCGMExporterServiceName,
 					Namespace: consts.GPUOperatorNamespace,
@@ -180,66 +190,78 @@ var _ = Describe("DependencyCheckers", func() {
 						"app.kubernetes.io/name": "nvidia-dcgm-exporter",
 					},
 				},
-			})).To(Succeed())
+			}))
 
-			svc, err := GetDCGMExporterService(apiAccessContext, k8s)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(svc.Name).To(Equal(consts.DCGMExporterServiceName))
+			svc, err := GetDCGMExporterService(context.Background(), k8s)
+			require.NoError(t, err)
+			assert.Equal(t, consts.DCGMExporterServiceName, svc.Name)
 		})
 
-		It("should fail when two distinct exporter services exist", func() {
+		t.Run("should fail when two distinct exporter services exist", func(t *testing.T) {
+			beforeEach1(t)
 			for _, name := range []string{"nvidia-dcgm-exporter", "nvidia-dcgm-exporter-dra"} {
-				Expect(k8s.Create(apiAccessContext, &v1.Service{
+				require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      name,
 						Namespace: consts.GPUOperatorNamespace,
 						Labels:    map[string]string{"app": name},
 					},
-				})).To(Succeed())
+				}))
 			}
 
-			_, err := GetDCGMExporterService(apiAccessContext, k8s)
-			Expect(err).To(MatchError(ContainSubstring("more than one dcgm-exporter service")))
+			_, err := GetDCGMExporterService(context.Background(), k8s)
+			require.ErrorContains(t, err, "more than one dcgm-exporter service")
 		})
 
-		It("should return an explicit error for a service without ports", func() {
+		t.Run("should return an explicit error for a service without ports", func(t *testing.T) {
+			beforeEach1(t)
 			_, err := DCGMExporterPort(&v1.Service{
 				ObjectMeta: metav1.ObjectMeta{Name: "nvidia-dcgm-exporter", Namespace: consts.GPUOperatorNamespace},
 			})
-			Expect(err).To(MatchError(ContainSubstring("has no ports")))
+			require.ErrorContains(t, err, "has no ports")
 		})
 	})
 
-	Context("DCGM exporter status check", func() {
-		BeforeEach(func() {
+	t.Run("DCGM exporter status check", func(t *testing.T) {
+		beforeEach3 := func(t *testing.T) {
 			httpmock.Activate()
-		})
+			t.Cleanup(httpmock.DeactivateAndReset)
+		}
 
-		DescribeTable("should reach the exporter service with a bracketed host when needed",
-			func(clusterIP, expectedURL string) {
-				httpmock.RegisterResponder("GET", expectedURL, httpmock.NewStringResponder(200, "DCGM_FI_DEV_GPU_UTIL 1"))
+		bracketedHostCases := []struct {
+			name        string
+			clusterIP   string
+			expectedURL string
+		}{
+			{name: "IPv4", clusterIP: "100.0.0.127", expectedURL: "http://100.0.0.127:9400/metrics"},
+			{name: "IPv6", clusterIP: "fd00:10:96::5", expectedURL: "http://[fd00:10:96::5]:9400/metrics"},
+		}
+		for _, tc := range bracketedHostCases {
+			t.Run("should reach the exporter service with a bracketed host when needed/"+tc.name, func(t *testing.T) {
+				beforeEach3(t)
+				httpmock.RegisterResponder("GET", tc.expectedURL, httpmock.NewStringResponder(200, "DCGM_FI_DEV_GPU_UTIL 1"))
 				svc := &v1.Service{Spec: v1.ServiceSpec{
-					ClusterIP: clusterIP,
+					ClusterIP: tc.clusterIP,
 					Ports:     []v1.ServicePort{{Port: 9400}},
 				}}
 
 				body, err := getMetricsFromExporterService(svc)
 
-				Expect(err).ToNot(HaveOccurred())
-				Expect(body).To(ContainSubstring("DCGM_FI_DEV_GPU_UTIL"))
-			},
-			Entry("IPv4", "100.0.0.127", "http://100.0.0.127:9400/metrics"),
-			Entry("IPv6", "fd00:10:96::5", "http://[fd00:10:96::5]:9400/metrics"),
-		)
+				require.NoError(t, err)
+				assert.Contains(t, body, "DCGM_FI_DEV_GPU_UTIL")
+			})
+		}
 
-		It("should return dcgm-exporter's service exist and no missing metrics", func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+		t.Run("should return dcgm-exporter's service exist and no missing metrics", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach3(t)
+			require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: consts.GPUOperatorNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			Expect(k8s.Create(apiAccessContext, &v1.Service{
+			require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      consts.DCGMExporterServiceName,
 					Namespace: consts.GPUOperatorNamespace,
@@ -253,9 +275,10 @@ var _ = Describe("DependencyCheckers", func() {
 						{Port: 12345},
 					},
 				},
-			})).To(Succeed())
+			}))
 
-			svc, err := GetDCGMExporterService(apiAccessContext, k8s)
+			svc, err := GetDCGMExporterService(context.Background(), k8s)
+			require.NoError(t, err)
 			httpmock.RegisterResponder("GET", "http://100.0.0.127:12345/metrics", func(request *http.Request) (*http.Response, error) {
 				resp, err := httpmock.NewJsonResponse(200, map[string]interface{}{
 					"DCGM_FI_DEV_FB_USED": 1, "DCGM_FI_DEV_FB_FREE": 1, "DCGM_FI_DEV_GPU_UTIL": 1,
@@ -264,18 +287,20 @@ var _ = Describe("DependencyCheckers", func() {
 			})
 
 			err, missingMetrics := VerifyNvidiaStackExistsInRightState(svc)
-			Expect(err == nil)
-			Expect(missingMetrics == "")
+			assert.NoError(t, err)
+			assert.Empty(t, missingMetrics)
 		})
 
-		It("should return dcgm-exporter's service exist and there missing metric", func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+		t.Run("should return dcgm-exporter's service exist and there missing metric", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach3(t)
+			require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: consts.GPUOperatorNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			Expect(k8s.Create(apiAccessContext, &v1.Service{
+			require.NoError(t, k8s.Create(context.Background(), &v1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      consts.DCGMExporterServiceName,
 					Namespace: consts.GPUOperatorNamespace,
@@ -289,9 +314,9 @@ var _ = Describe("DependencyCheckers", func() {
 						{Port: 12345},
 					},
 				},
-			})).To(Succeed())
+			}))
 
-			Expect(k8s.Create(apiAccessContext, &v1.Pod{
+			require.NoError(t, k8s.Create(context.Background(), &v1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "dcgm-exporter-sdchjk123",
 					Namespace: consts.GPUOperatorNamespace,
@@ -299,7 +324,7 @@ var _ = Describe("DependencyCheckers", func() {
 						"app": "nvidia-dcgm-exporter",
 					},
 				},
-			})).To(Succeed())
+			}))
 
 			httpmock.RegisterResponder("GET", "http://100.0.0.127:12345/metrics", func(request *http.Request) (*http.Response, error) {
 				resp, err := httpmock.NewJsonResponse(200, map[string]interface{}{
@@ -308,14 +333,15 @@ var _ = Describe("DependencyCheckers", func() {
 				return resp, err
 			})
 
-			svc, err := GetDCGMExporterService(apiAccessContext, k8s)
+			svc, err := GetDCGMExporterService(context.Background(), k8s)
+			require.NoError(t, err)
 			err, missingMetrics := VerifyNvidiaStackExistsInRightState(svc)
-			Expect(err == nil)
-			Expect(strings.Contains(missingMetrics, "DCGM_FI_DEV_GPU_UTIL") == true)
+			assert.NoError(t, err)
+			assert.Contains(t, missingMetrics, "DCGM_FI_DEV_GPU_UTIL")
 		})
 	})
 
-	Context("GetComponentNamespace", func() {
+	t.Run("GetComponentNamespace", func(t *testing.T) {
 		const (
 			gatewayNamespace = "kourier-system"
 			gatewayName      = "3scale-kourier-gateway"
@@ -323,60 +349,68 @@ var _ = Describe("DependencyCheckers", func() {
 
 		var componentRegex = regexp.MustCompile("kourier.*gateway")
 
-		BeforeEach(func() {
-			Expect(k8s.Create(apiAccessContext, &v1.Namespace{
+		beforeEach4 := func(t *testing.T) {
+			require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: gatewayNamespace,
 				},
-			})).To(Succeed())
-		})
+			}))
+		}
 
-		It("should return the namespace when the gateway is a Deployment", func() {
-			Expect(k8s.Create(apiAccessContext, &appsv1.Deployment{
+		t.Run("should return the namespace when the gateway is a Deployment", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
+			require.NoError(t, k8s.Create(context.Background(), &appsv1.Deployment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      gatewayName,
 					Namespace: gatewayNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			ns, err := GetComponentNamespace(apiAccessContext, k8s, componentRegex, "kourier gateway", "")
-			Expect(err).ToNot(HaveOccurred())
-			Expect(ns).To(Equal(gatewayNamespace))
+			ns, err := GetComponentNamespace(context.Background(), k8s, componentRegex, "kourier gateway", "")
+			require.NoError(t, err)
+			assert.Equal(t, gatewayNamespace, ns)
 		})
 
-		It("should return the namespace when the gateway is a DaemonSet", func() {
-			Expect(k8s.Create(apiAccessContext, &appsv1.DaemonSet{
+		t.Run("should return the namespace when the gateway is a DaemonSet", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
+			require.NoError(t, k8s.Create(context.Background(), &appsv1.DaemonSet{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      gatewayName,
 					Namespace: gatewayNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			ns, err := GetComponentNamespace(apiAccessContext, k8s, componentRegex, "kourier gateway", "")
-			Expect(err).ToNot(HaveOccurred())
-			Expect(ns).To(Equal(gatewayNamespace))
+			ns, err := GetComponentNamespace(context.Background(), k8s, componentRegex, "kourier gateway", "")
+			require.NoError(t, err)
+			assert.Equal(t, gatewayNamespace, ns)
 		})
 
-		It("should honor the expected namespace when the gateway is a DaemonSet", func() {
-			Expect(k8s.Create(apiAccessContext, &appsv1.DaemonSet{
+		t.Run("should honor the expected namespace when the gateway is a DaemonSet", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
+			require.NoError(t, k8s.Create(context.Background(), &appsv1.DaemonSet{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      gatewayName,
 					Namespace: gatewayNamespace,
 				},
-			})).To(Succeed())
+			}))
 
-			ns, err := GetComponentNamespace(apiAccessContext, k8s, componentRegex, "kourier gateway", gatewayNamespace)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(ns).To(Equal(gatewayNamespace))
+			ns, err := GetComponentNamespace(context.Background(), k8s, componentRegex, "kourier gateway", gatewayNamespace)
+			require.NoError(t, err)
+			assert.Equal(t, gatewayNamespace, ns)
 
-			_, err = GetComponentNamespace(apiAccessContext, k8s, componentRegex, "kourier gateway", "other-namespace")
-			Expect(err).To(HaveOccurred())
+			_, err = GetComponentNamespace(context.Background(), k8s, componentRegex, "kourier gateway", "other-namespace")
+			require.Error(t, err)
 		})
 
-		It("should fail when neither a Deployment nor a DaemonSet matches", func() {
-			_, err := GetComponentNamespace(apiAccessContext, k8s, componentRegex, "kourier gateway", "")
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("not found in the cluster"))
+		t.Run("should fail when neither a Deployment nor a DaemonSet matches", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
+			_, err := GetComponentNamespace(context.Background(), k8s, componentRegex, "kourier gateway", "")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "not found in the cluster")
 		})
 	})
-})
+}

@@ -6,33 +6,35 @@
 package legacycleanup
 
 import (
+	"testing"
+
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("Legacy workload cleanup safety", func() {
-	It("removes only the exact allowlisted finalizer", func() {
+func TestLegacyWorkloadCleanupSafety(t *testing.T) {
+	t.Run("removes only the exact allowlisted finalizer", func(t *testing.T) {
 		remaining, changed := withoutFinalizer(
 			[]string{"foreign.example/finalizer", legacyWorkloadFinalizer, "run.ai.workload/finalizer-extra"},
 			legacyWorkloadFinalizer,
 		)
-		Expect(changed).To(BeTrue())
-		Expect(remaining).To(Equal([]string{"foreign.example/finalizer", "run.ai.workload/finalizer-extra"}))
+		assert.True(t, changed)
+		assert.Equal(t, []string{"foreign.example/finalizer", "run.ai.workload/finalizer-extra"}, remaining)
 	})
 
-	It("is idempotent when the allowlisted finalizer is absent", func() {
+	t.Run("is idempotent when the allowlisted finalizer is absent", func(t *testing.T) {
 		finalizers := []string{"foreign.example/finalizer"}
 		remaining, changed := withoutFinalizer(finalizers, legacyWorkloadFinalizer)
-		Expect(changed).To(BeFalse())
-		Expect(remaining).To(Equal(finalizers))
+		assert.False(t, changed)
+		assert.Equal(t, finalizers, remaining)
 	})
 
-	It("allows only the four ownership webhook configurations with their exact service and operations", func() {
+	t.Run("allows only the four ownership webhook configurations with their exact service and operations", func(t *testing.T) {
 		webhook := admissionv1.ValidatingWebhookConfiguration{
 			ObjectMeta: metav1.ObjectMeta{Name: workloadOwnershipValidationWebhook},
 			Webhooks: []admissionv1.ValidatingWebhook{{
@@ -46,27 +48,32 @@ var _ = Describe("Legacy workload cleanup safety", func() {
 				}},
 			}},
 		}
-		Expect(validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{webhook})).To(Succeed())
+		require.NoError(t, validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{webhook}))
 	})
 
-	DescribeTable("rejects overbroad rules in an approved ownership webhook",
-		func(mutate func(*admissionv1.Rule)) {
-			webhook := validWorkloadOwnershipValidator()
-			mutate(&webhook.Webhooks[0].Rules[0].Rule)
-			Expect(validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{*webhook})).To(
-				MatchError(ContainSubstring("not an exact ownership handoff rule")))
-		},
-		Entry("wildcard resource", func(rule *admissionv1.Rule) { rule.Resources = []string{"*"} }),
-		Entry("RunaiJob", func(rule *admissionv1.Rule) { rule.Resources = []string{"runaijobs"} }),
-		Entry("policy CRD", func(rule *admissionv1.Rule) { rule.Resources = []string{"trainingpolicies"} }),
-		Entry("wrong API version", func(rule *admissionv1.Rule) { rule.APIVersions = []string{"v1alpha1"} }),
-		Entry("extra API group", func(rule *admissionv1.Rule) { rule.APIGroups = []string{"run.ai", "apps"} }),
-		Entry("workload subresource", func(rule *admissionv1.Rule) {
+	overbroadCases := []struct {
+		name   string
+		mutate func(*admissionv1.Rule)
+	}{
+		{"wildcard resource", func(rule *admissionv1.Rule) { rule.Resources = []string{"*"} }},
+		{"RunaiJob", func(rule *admissionv1.Rule) { rule.Resources = []string{"runaijobs"} }},
+		{"policy CRD", func(rule *admissionv1.Rule) { rule.Resources = []string{"trainingpolicies"} }},
+		{"wrong API version", func(rule *admissionv1.Rule) { rule.APIVersions = []string{"v1alpha1"} }},
+		{"extra API group", func(rule *admissionv1.Rule) { rule.APIGroups = []string{"run.ai", "apps"} }},
+		{"workload subresource", func(rule *admissionv1.Rule) {
 			rule.Resources = []string{"trainingworkloads/status"}
-		}),
-	)
+		}},
+	}
+	for _, tc := range overbroadCases {
+		t.Run("rejects overbroad rules in an approved ownership webhook: "+tc.name, func(t *testing.T) {
+			webhook := validWorkloadOwnershipValidator()
+			tc.mutate(&webhook.Webhooks[0].Rules[0].Rule)
+			require.ErrorContains(t, validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{*webhook}),
+				"not an exact ownership handoff rule")
+		})
+	}
 
-	It("rejects a retired workload rule on an unapproved webhook", func() {
+	t.Run("rejects a retired workload rule on an unapproved webhook", func(t *testing.T) {
 		webhook := admissionv1.ValidatingWebhookConfiguration{
 			ObjectMeta: metav1.ObjectMeta{Name: "legacy-workload-validation"},
 			Webhooks: []admissionv1.ValidatingWebhook{{
@@ -77,17 +84,16 @@ var _ = Describe("Legacy workload cleanup safety", func() {
 				}},
 			}},
 		}
-		Expect(validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{webhook})).To(
-			MatchError(ContainSubstring("legacy-workload-validation")))
+		require.ErrorContains(t, validateValidatingWebhooks([]admissionv1.ValidatingWebhookConfiguration{webhook}), "legacy-workload-validation")
 	})
 
-	It("recognizes retired workload subresources in webhook rules", func() {
-		Expect(targetsRetiredResource(admissionv1.Rule{
+	t.Run("recognizes retired workload subresources in webhook rules", func(t *testing.T) {
+		assert.True(t, targetsRetiredResource(admissionv1.Rule{
 			APIGroups: []string{"run.ai"}, Resources: []string{"trainingworkloads/status"},
-		})).To(BeTrue())
+		}))
 	})
 
-	It("allows an update-only ownership mutator targeting AnyWorkload", func() {
+	t.Run("allows an update-only ownership mutator targeting AnyWorkload", func(t *testing.T) {
 		webhook := admissionv1.MutatingWebhookConfiguration{
 			ObjectMeta: metav1.ObjectMeta{Name: workloadOwnershipMutationWebhook},
 			Webhooks: []admissionv1.MutatingWebhook{{
@@ -101,10 +107,10 @@ var _ = Describe("Legacy workload cleanup safety", func() {
 				}},
 			}},
 		}
-		Expect(validateMutatingWebhooks([]admissionv1.MutatingWebhookConfiguration{webhook})).To(Succeed())
+		require.NoError(t, validateMutatingWebhooks([]admissionv1.MutatingWebhookConfiguration{webhook}))
 	})
 
-	It("rejects create on a retained ownership mutator", func() {
+	t.Run("rejects create on a retained ownership mutator", func(t *testing.T) {
 		webhook := admissionv1.MutatingWebhookConfiguration{
 			ObjectMeta: metav1.ObjectMeta{Name: workloadOwnershipMutationWebhook},
 			Webhooks: []admissionv1.MutatingWebhook{{
@@ -117,24 +123,22 @@ var _ = Describe("Legacy workload cleanup safety", func() {
 				}},
 			}},
 		}
-		Expect(validateMutatingWebhooks([]admissionv1.MutatingWebhookConfiguration{webhook})).To(
-			MatchError(ContainSubstring("operations")))
+		require.ErrorContains(t, validateMutatingWebhooks([]admissionv1.MutatingWebhookConfiguration{webhook}), "operations")
 	})
 
-	It("rejects duplicate operations that omit a required ownership operation", func() {
-		Expect(sameOperations(
+	t.Run("rejects duplicate operations that omit a required ownership operation", func(t *testing.T) {
+		assert.False(t, sameOperations(
 			[]admissionv1.OperationType{admissionv1.Update, admissionv1.Update},
 			[]admissionv1.OperationType{admissionv1.Update, admissionv1.Delete},
-		)).To(BeFalse())
+		))
 	})
 
-	It("requires both workload ownership handoff webhooks when workload APIs are served", func() {
+	t.Run("requires both workload ownership handoff webhooks when workload APIs are served", func(t *testing.T) {
 		served := []resourceDescriptor{legacyWorkloadResources[0]}
-		Expect(validateOwnershipHandoff(served, nil, nil)).To(
-			MatchError(ContainSubstring(workloadOwnershipValidationWebhook)))
+		require.ErrorContains(t, validateOwnershipHandoff(served, nil, nil), workloadOwnershipValidationWebhook)
 	})
 
-	It("does not require inference ownership handoff when inference APIs are absent", func() {
+	t.Run("does not require inference ownership handoff when inference APIs are absent", func(t *testing.T) {
 		served := []resourceDescriptor{legacyWorkloadResources[0]}
 		validating := []admissionv1.ValidatingWebhookConfiguration{{
 			ObjectMeta: metav1.ObjectMeta{Name: workloadOwnershipValidationWebhook},
@@ -164,28 +168,28 @@ var _ = Describe("Legacy workload cleanup safety", func() {
 				}},
 			}},
 		}}
-		Expect(validateOwnershipHandoff(served, validating, mutating)).To(Succeed())
+		require.NoError(t, validateOwnershipHandoff(served, validating, mutating))
 	})
 
-	It("requires ownership handoff coverage for every served workload resource", func() {
+	t.Run("requires ownership handoff coverage for every served workload resource", func(t *testing.T) {
 		served := []resourceDescriptor{legacyWorkloadResources[0], legacyWorkloadResources[1]}
-		Expect(validateOwnershipHandoff(served,
+		require.ErrorContains(t, validateOwnershipHandoff(served,
 			[]admissionv1.ValidatingWebhookConfiguration{*validWorkloadOwnershipValidator()},
 			[]admissionv1.MutatingWebhookConfiguration{*validWorkloadOwnershipMutator()},
-		)).To(MatchError(ContainSubstring("interactiveworkloads")))
+		), "interactiveworkloads")
 	})
 
-	It("requires ownership handoff coverage for the exact served API version", func() {
+	t.Run("requires ownership handoff coverage for the exact served API version", func(t *testing.T) {
 		validator := validWorkloadOwnershipValidator()
 		validator.Webhooks[0].Rules[0].APIVersions = []string{"v1alpha1"}
 		mutator := validWorkloadOwnershipMutator()
 		mutator.Webhooks[0].Rules[0].APIVersions = []string{"v1alpha1"}
-		Expect(validateOwnershipHandoff([]resourceDescriptor{legacyWorkloadResources[0]},
+		require.ErrorContains(t, validateOwnershipHandoff([]resourceDescriptor{legacyWorkloadResources[0]},
 			[]admissionv1.ValidatingWebhookConfiguration{*validator},
 			[]admissionv1.MutatingWebhookConfiguration{*mutator},
-		)).To(MatchError(ContainSubstring("v2alpha1")))
+		), "v2alpha1")
 	})
-})
+}
 
 func newObject(apiVersion, kind, namespace, name string, uid types.UID) *unstructured.Unstructured {
 	object := &unstructured.Unstructured{}

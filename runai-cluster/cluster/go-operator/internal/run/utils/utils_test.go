@@ -9,11 +9,12 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"testing"
 
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	rclient "sigs.k8s.io/controller-runtime/pkg/client"
@@ -35,162 +36,154 @@ func (r reversedNamespaceReader) List(ctx context.Context, list rclient.ObjectLi
 	return nil
 }
 
-var _ = Describe("Resource Utility Functions", func() {
-	Context("ResourceStructType()", func() {
-		It("should return a struct pointer's type name", func() {
-			pod := &v1.Pod{}
+func TestResourceStructType(t *testing.T) {
+	t.Run("should return a struct pointer's type name", func(t *testing.T) {
+		pod := &v1.Pod{}
 
-			structName := ResourceStructType(pod)
+		structName := ResourceStructType(pod)
 
-			Expect(structName).To(Equal("Pod"))
-		})
-
-		It("should return a struct's nil pointer type name", func() {
-			pod := (*v1.Pod)(nil)
-
-			structName := ResourceStructType(pod)
-
-			Expect(structName).To(Equal("Pod"))
-		})
+		assert.Equal(t, "Pod", structName)
 	})
 
-	Context("ListProjectsNamespacesNames()", func() {
-		var (
-			k8s         rclient.Client
-			runaiConfig *runv1.RunaiConfig
-		)
+	t.Run("should return a struct's nil pointer type name", func(t *testing.T) {
+		pod := (*v1.Pod)(nil)
 
-		BeforeEach(func() {
-			k8s = fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
-			runaiConfig = &runv1.RunaiConfig{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "runai",
-					Namespace: "runai",
+		structName := ResourceStructType(pod)
+
+		assert.Equal(t, "Pod", structName)
+	})
+}
+
+func newProjectNamespacesClient() rclient.Client {
+	return fake.NewClientBuilder().WithScheme(scheme_init.Scheme()).Build()
+}
+
+func TestListProjectsNamespacesNames(t *testing.T) {
+	t.Run("should return a list of runai project namespaces", func(t *testing.T) {
+		k8s := newProjectNamespacesClient()
+		require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "test-runai",
+				Labels: map[string]string{
+					"runai/queue": "test",
 				},
-			}
-			runaiConfig.SetDefaultsWhereNeeded()
-		})
+			},
+		}))
+		ns, err := ListProjectsNamespacesNames(context.Background(), k8s)
+		require.NoError(t, err)
+		assert.Contains(t, ns, "test-runai")
+	})
 
-		It("should return a list of runai project namespaces", func() {
-			Expect(k8s.Create(context.Background(), &v1.Namespace{
+	t.Run("should return names sorted regardless of the order the reader lists them in", func(t *testing.T) {
+		k8s := newProjectNamespacesClient()
+		for _, name := range []string{"b-project", "c-project", "a-project"} {
+			require.NoError(t, k8s.Create(context.Background(), &v1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-runai",
-					Labels: map[string]string{
-						"runai/queue": "test",
-					},
+					Name:   name,
+					Labels: map[string]string{"runai/queue": name},
 				},
 			}))
-			ns, err := ListProjectsNamespacesNames(context.Background(), k8s)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(ns).To(ContainElement("test-runai"))
-		})
+		}
 
-		It("should return names sorted regardless of the order the reader lists them in", func() {
-			for _, name := range []string{"b-project", "c-project", "a-project"} {
-				Expect(k8s.Create(context.Background(), &v1.Namespace{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:   name,
-						Labels: map[string]string{"runai/queue": name},
-					},
-				})).To(Succeed())
-			}
-
-			for _, reader := range []rclient.Reader{k8s, reversedNamespaceReader{Reader: k8s}} {
-				ns, err := ListProjectsNamespacesNames(context.Background(), reader)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(ns).To(Equal([]string{"a-project", "b-project", "c-project"}))
-			}
-		})
-
-		It("should return an empty slice when no project namespaces exist", func() {
-			ns, err := ListProjectsNamespacesNames(context.Background(), k8s)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(ns).To(BeEmpty())
-		})
+		for _, reader := range []rclient.Reader{k8s, reversedNamespaceReader{Reader: k8s}} {
+			ns, err := ListProjectsNamespacesNames(context.Background(), reader)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"a-project", "b-project", "c-project"}, ns)
+		}
 	})
 
-	Context("Test utils", func() {
-		var runaiConfig *runv1.RunaiConfig
+	t.Run("should return an empty slice when no project namespaces exist", func(t *testing.T) {
+		k8s := newProjectNamespacesClient()
+		ns, err := ListProjectsNamespacesNames(context.Background(), k8s)
+		require.NoError(t, err)
+		assert.Empty(t, ns)
+	})
+}
 
-		BeforeEach(func() {
-			runaiConfig = GetDefaultRunaiConfig()
-			runaiConfig.Spec.Global.HTTPProxy.Enabled = true
-			runaiConfig.Spec.Global.HTTPProxy.TLSCertSecret = &v1.SecretKeySelector{
-				LocalObjectReference: v1.LocalObjectReference{Name: "awesome-tls-secret"},
-				Key:                  "tls.crt",
-			}
-		})
+func newHTTPProxyRunaiConfig() *runv1.RunaiConfig {
+	runaiConfig := GetDefaultRunaiConfig()
+	runaiConfig.Spec.Global.HTTPProxy.Enabled = true
+	runaiConfig.Spec.Global.HTTPProxy.TLSCertSecret = &v1.SecretKeySelector{
+		LocalObjectReference: v1.LocalObjectReference{Name: "awesome-tls-secret"},
+		Key:                  "tls.crt",
+	}
+	return runaiConfig
+}
 
-		It("volumeMountsForHTTPProxy", func() {
-			volumeMount := VolumeMountsForHTTPProxy(runaiConfig)
-			Expect(volumeMount[0].Name).To(BeEquivalentTo(runaiConfig.Spec.Global.HTTPProxy.ConfigMapName))
-		})
-
-		It("volumesForHTTPProxy", func() {
-			volume := VolumesForHTTPProxy(runaiConfig)
-			Expect(volume[0].Name).To(BeEquivalentTo(runaiConfig.Spec.Global.HTTPProxy.ConfigMapName))
-		})
+func TestUtils(t *testing.T) {
+	t.Run("volumeMountsForHTTPProxy", func(t *testing.T) {
+		runaiConfig := newHTTPProxyRunaiConfig()
+		volumeMount := VolumeMountsForHTTPProxy(runaiConfig)
+		require.NotEmpty(t, volumeMount)
+		assert.EqualValues(t, runaiConfig.Spec.Global.HTTPProxy.ConfigMapName, volumeMount[0].Name)
 	})
 
-	Context("MapToArgFormat", func() {
-		It("should join a map to multi-valued arg format", func() {
-			m := map[string]string{
-				"foo": "bar",
-				"bar": "baz",
-				"baz": "foo",
-			}
+	t.Run("volumesForHTTPProxy", func(t *testing.T) {
+		runaiConfig := newHTTPProxyRunaiConfig()
+		volume := VolumesForHTTPProxy(runaiConfig)
+		require.NotEmpty(t, volume)
+		assert.EqualValues(t, runaiConfig.Spec.Global.HTTPProxy.ConfigMapName, volume[0].Name)
+	})
+}
 
-			arg := MapToArgFormat(m)
-			splitArgs := strings.Split(arg, ",")
+func TestMapToArgFormat(t *testing.T) {
+	t.Run("should join a map to multi-valued arg format", func(t *testing.T) {
+		m := map[string]string{
+			"foo": "bar",
+			"bar": "baz",
+			"baz": "foo",
+		}
 
-			Expect(len(splitArgs)).To(BeEquivalentTo(len(m)))
-			Expect(splitArgs).To(ContainElement("foo=bar"))
-			Expect(splitArgs).To(ContainElement("bar=baz"))
-			Expect(splitArgs).To(ContainElement("baz=foo"))
-		})
+		arg := MapToArgFormat(m)
+		splitArgs := strings.Split(arg, ",")
+
+		assert.Len(t, splitArgs, len(m))
+		assert.Contains(t, splitArgs, "foo=bar")
+		assert.Contains(t, splitArgs, "bar=baz")
+		assert.Contains(t, splitArgs, "baz=foo")
+	})
+}
+
+func TestGetImageTag(t *testing.T) {
+	t.Run("should return tag for simple image:tag reference", func(t *testing.T) {
+		tag, err := GetImageTag("kubeflow/training-operator:v1-3f15cb8")
+		require.NoError(t, err)
+		assert.Equal(t, "v1-3f15cb8", tag)
 	})
 
-	Context("GetImageTag", func() {
-		It("should return tag for simple image:tag reference", func() {
-			tag, err := GetImageTag("kubeflow/training-operator:v1-3f15cb8")
-			Expect(err).ToNot(HaveOccurred())
-			Expect(tag).To(Equal("v1-3f15cb8"))
-		})
-
-		It("should return tag when image has registry with port (host:port/path/image:tag)", func() {
-			image := "test-registry:8281/kubeflow/training-v1/training-operator:v1-3f15cb8"
-			tag, err := GetImageTag(image)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(tag).To(Equal("v1-3f15cb8"))
-		})
-
-		It("should return tag when tag contains colons", func() {
-			tag, err := GetImageTag("repo/image:tag:with:colons")
-			Expect(err).ToNot(HaveOccurred())
-			Expect(tag).To(Equal("colons"))
-		})
-
-		It("should return error when image has registry with port but no tag", func() {
-			_, err := GetImageTag("myregistry:5000/myimage")
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("cannot determine image"))
-		})
-
-		It("should return error when image has no tag", func() {
-			_, err := GetImageTag("kubeflow/training-operator")
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("cannot determine image"))
-		})
-
-		It("should return error when image has no tag but colon", func() {
-			_, err := GetImageTag("kubeflow/training-operator:")
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("cannot determine image"))
-		})
-
-		It("should return error for empty image string", func() {
-			_, err := GetImageTag("")
-			Expect(err).To(HaveOccurred())
-		})
+	t.Run("should return tag when image has registry with port (host:port/path/image:tag)", func(t *testing.T) {
+		image := "test-registry:8281/kubeflow/training-v1/training-operator:v1-3f15cb8"
+		tag, err := GetImageTag(image)
+		require.NoError(t, err)
+		assert.Equal(t, "v1-3f15cb8", tag)
 	})
-})
+
+	t.Run("should return tag when tag contains colons", func(t *testing.T) {
+		tag, err := GetImageTag("repo/image:tag:with:colons")
+		require.NoError(t, err)
+		assert.Equal(t, "colons", tag)
+	})
+
+	t.Run("should return error when image has registry with port but no tag", func(t *testing.T) {
+		_, err := GetImageTag("myregistry:5000/myimage")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cannot determine image")
+	})
+
+	t.Run("should return error when image has no tag", func(t *testing.T) {
+		_, err := GetImageTag("kubeflow/training-operator")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cannot determine image")
+	})
+
+	t.Run("should return error when image has no tag but colon", func(t *testing.T) {
+		_, err := GetImageTag("kubeflow/training-operator:")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cannot determine image")
+	})
+
+	t.Run("should return error for empty image string", func(t *testing.T) {
+		_, err := GetImageTag("")
+		require.Error(t, err)
+	})
+}

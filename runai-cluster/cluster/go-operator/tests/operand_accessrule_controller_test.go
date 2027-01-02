@@ -6,97 +6,102 @@
 package tests
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/utils/ptr"
 
 	accessrule_controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/accessrule-controller"
 	accessrule_controller_resources "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/accessrule-controller/resources"
-	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-
-	appsv1 "k8s.io/api/apps/v1"
 )
 
-var _ = Describe("Access Rule Controller Operand", func() {
-	var (
-		operand = accessrule_controller.Operand()
-	)
+// newAccessRuleFixture enables the access rule controller for the test and disables it afterwards.
+func newAccessRuleFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := newFixture(t)
 
-	BeforeEach(func() {
-		runaiConfig.Spec.AccessRuleController.Enabled = ptr.To[bool](true)
-		EventuallyUpdateResource(k8s, runaiConfig)
-		PollForTrueCondition(k8s, runaiv1.ConditionTypeDeployed, runaiConfig)
+	// Registered after newFixture's cleanup so it runs first (AfterEach before config deletion).
+	t.Cleanup(func() {
+		f.runaiConfig.Spec.AccessRuleController.Enabled = ptr.To[bool](false)
+		EventuallyUpdateResource(t, f.k8s, f.runaiConfig)
+		PollForTrueCondition(t, f.k8s, runaiv1.ConditionTypeDeployed, f.runaiConfig)
 	})
 
-	AfterEach(func() {
-		runaiConfig.Spec.AccessRuleController.Enabled = ptr.To[bool](false)
-		EventuallyUpdateResource(k8s, runaiConfig)
-		PollForTrueCondition(k8s, runaiv1.ConditionTypeDeployed, runaiConfig)
-	})
+	f.runaiConfig.Spec.AccessRuleController.Enabled = ptr.To[bool](true)
+	EventuallyUpdateResource(t, f.k8s, f.runaiConfig)
+	PollForTrueCondition(t, f.k8s, runaiv1.ConditionTypeDeployed, f.runaiConfig)
 
-	Context("Resources", func() {
-		It("should have resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			resources, err := operand.ResourcesForRunaiConfig(apiCtx,
-				hybridClient, runaiConfig)
-			ExpectNoErr(err)
-			Expect(resources).NotTo(BeEmpty())
+	return f
+}
+
+func TestAccessRuleControllerOperand(t *testing.T) {
+	operand := accessrule_controller.Operand()
+
+	t.Run("Resources", func(t *testing.T) {
+		t.Run("should have resources", func(t *testing.T) {
+			f := newAccessRuleFixture(t)
+			resources, err := operand.ResourcesForRunaiConfig(f.apiCtx, f.hybridClient(), f.runaiConfig)
+			require.NoError(t, err)
+			assert.NotEmpty(t, resources)
 		})
 
-		It("should create desired resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			resources, err := operand.ResourcesForRunaiConfig(apiCtx,
-				hybridClient, runaiConfig)
-			ExpectNoErr(err)
+		t.Run("should create desired resources", func(t *testing.T) {
+			f := newAccessRuleFixture(t)
+			resources, err := operand.ResourcesForRunaiConfig(f.apiCtx, f.hybridClient(), f.runaiConfig)
+			require.NoError(t, err)
 
 			for _, resource := range resources {
-				ExpectGetResource(k8s, resource.Object)
+				ExpectGetResource(t, f.k8s, resource.Object)
 			}
 		})
 
-		It("should re-create deleted resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			resources, err := operand.ResourcesForRunaiConfig(apiCtx,
-				hybridClient, runaiConfig)
-			ExpectNoErr(err)
+		t.Run("should re-create deleted resources", func(t *testing.T) {
+			f := newAccessRuleFixture(t)
+			resources, err := operand.ResourcesForRunaiConfig(f.apiCtx, f.hybridClient(), f.runaiConfig)
+			require.NoError(t, err)
 
 			for _, resource := range resources {
-				DeleteAndPollUntilDeleted(k8s, resource.Object)
+				DeleteAndPollUntilDeleted(t, f.k8s, resource.Object)
 			}
 
-			EventuallyWithTimeout(func() bool {
+			EventuallyWithTimeout(t, func() bool {
 				reCreated := true
 				for _, resource := range resources {
-					if !ResourceExists(k8s, resource.Object) {
+					if !ResourceExists(f.k8s, resource.Object) {
 						reCreated = false
 					}
 				}
 
 				return reCreated
-			}).Should(BeTrue())
+			})
 		})
 
-		Context("Deployment", func() {
-			It("should reconcile a modified deployment", func() {
-				hybridClient := kc.New(k8s, k8s, nil)
-				deployment, err := accessrule_controller_resources.DeploymentForRunaiConfig(apiCtx, hybridClient, runaiConfig)
-				ExpectNoErr(err)
+		t.Run("Deployment", func(t *testing.T) {
+			t.Run("should reconcile a modified deployment", func(t *testing.T) {
+				f := newAccessRuleFixture(t)
+				deployment, err := accessrule_controller_resources.DeploymentForRunaiConfig(f.apiCtx, f.hybridClient(), f.runaiConfig)
+				require.NoError(t, err)
 
 				badServiceAccountName := "bad-service-account-name"
 
 				deployment.(*appsv1.Deployment).Spec.
 					Template.Spec.ServiceAccountName = badServiceAccountName
 
-				EventuallyUpdateResource(k8s, deployment)
+				EventuallyUpdateResource(t, f.k8s, deployment)
 
-				EventuallyWithTimeout(func() bool {
-					ExpectGetResource(k8s, deployment)
+				// The operator is expected to revert the change.
+				EventuallyWithTimeout(t, func() bool {
+					if GetResourceE(f.k8s, deployment) != nil {
+						return false
+					}
 					return deployment.(*appsv1.Deployment).Spec.
-						Template.Spec.ServiceAccountName == badServiceAccountName
-				}).Should(BeFalse())
+						Template.Spec.ServiceAccountName != badServiceAccountName
+				})
 			})
 		})
 	})
-})
+}

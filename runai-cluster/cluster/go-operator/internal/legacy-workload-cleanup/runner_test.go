@@ -7,11 +7,12 @@ package legacycleanup
 
 import (
 	"context"
+	"testing"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	globalconfig "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -26,82 +27,81 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Legacy workload cleanup transaction", func() {
-	It("deletes legacy deployments without source annotations or controller flags", func() {
+func TestLegacyWorkloadCleanupTransaction(t *testing.T) {
+	t.Run("deletes legacy deployments without source annotations or controller flags", func(t *testing.T) {
 		deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 			Namespace: runaiv1.DefaultNamespace,
 			Name:      "workload-controller",
 		}}
-		k8sClient := runnerClient(deployment)
+		k8sClient := runnerClient(t, deployment)
 
-		Expect(testRunner(k8sClient, allowAllReviewer{}).Run(context.Background())).To(Succeed())
+		require.NoError(t, testRunner(k8sClient, allowAllReviewer{}).Run(context.Background()))
 		err := k8sClient.Get(context.Background(), client.ObjectKey{
 			Namespace: runaiv1.DefaultNamespace,
 			Name:      "workload-controller",
 		}, &appsv1.Deployment{})
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		assert.True(t, apierrors.IsNotFound(err))
 	})
 
-	It("checks every permission before deleting a deployment", func() {
+	t.Run("checks every permission before deleting a deployment", func(t *testing.T) {
 		deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 			Namespace: runaiv1.DefaultNamespace,
 			Name:      "workload-controller",
 		}}
-		k8sClient := runnerClient(deployment)
+		k8sClient := runnerClient(t, deployment)
 
-		Expect(testRunner(k8sClient, denyAllReviewer{}).Run(context.Background())).To(MatchError(ContainSubstring("permission denied")))
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{
+		require.ErrorContains(t, testRunner(k8sClient, denyAllReviewer{}).Run(context.Background()), "permission denied")
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{
 			Namespace: runaiv1.DefaultNamespace, Name: "workload-controller",
-		}, &appsv1.Deployment{})).To(Succeed())
+		}, &appsv1.Deployment{}))
 	})
 
-	It("does not repeat the Operator readiness gate inside the cleanup Job", func() {
-		k8sClient := runnerClient()
+	t.Run("does not repeat the Operator readiness gate inside the cleanup Job", func(t *testing.T) {
+		k8sClient := runnerClient(t)
 
-		Expect(testRunner(k8sClient, allowAllReviewer{}).Run(context.Background())).To(Succeed())
+		require.NoError(t, testRunner(k8sClient, allowAllReviewer{}).Run(context.Background()))
 	})
 
-	It("removes known legacy webhook configurations before validating the remaining webhook state", func() {
+	t.Run("removes known legacy webhook configurations before validating the remaining webhook state", func(t *testing.T) {
 		validating := legacyRetiredWebhookValidator("runai-distributed-inference-workload-validation")
 		mutating := legacyRetiredWebhookMutator("runai-distributed-inference-workload-mutation")
-		k8sClient := runnerClient(validating, mutating)
+		k8sClient := runnerClient(t, validating, mutating)
 
-		Expect(testRunner(k8sClient, allowAllReviewer{}).Run(context.Background())).To(Succeed())
+		require.NoError(t, testRunner(k8sClient, allowAllReviewer{}).Run(context.Background()))
 		err := k8sClient.Get(context.Background(), client.ObjectKey{Name: validating.Name},
 			&admissionv1.ValidatingWebhookConfiguration{})
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		assert.True(t, apierrors.IsNotFound(err))
 		err = k8sClient.Get(context.Background(), client.ObjectKey{Name: mutating.Name},
 			&admissionv1.MutatingWebhookConfiguration{})
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		assert.True(t, apierrors.IsNotFound(err))
 	})
 
-	It("strips retired resources from the current pod-controller mutation webhook before validating", func() {
+	t.Run("strips retired resources from the current pod-controller mutation webhook before validating", func(t *testing.T) {
 		webhook := currentPodControllerMutatorWithRetiredResource()
-		k8sClient := runnerClient(webhook)
+		k8sClient := runnerClient(t, webhook)
 
-		Expect(testRunner(k8sClient, allowAllReviewer{}).Run(context.Background())).To(Succeed())
+		require.NoError(t, testRunner(k8sClient, allowAllReviewer{}).Run(context.Background()))
 		stored := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored)).To(Succeed())
-		Expect(stored.Webhooks).To(HaveLen(1))
-		Expect(stored.Webhooks[0].Rules).To(HaveLen(1))
-		Expect(stored.Webhooks[0].Rules[0].Resources).To(Equal([]string{"statefulsets", "jobs", "deployments"}))
-		Expect(stored.Webhooks[0].ClientConfig.Service.Name).To(Equal("runai-admission-controller"))
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored))
+		require.Len(t, stored.Webhooks, 1)
+		require.Len(t, stored.Webhooks[0].Rules, 1)
+		assert.Equal(t, []string{"statefulsets", "jobs", "deployments"}, stored.Webhooks[0].Rules[0].Resources)
+		assert.Equal(t, "runai-admission-controller", stored.Webhooks[0].ClientConfig.Service.Name)
 	})
 
-	It("still rejects an unknown webhook configuration that targets a retired API", func() {
-		k8sClient := runnerClient(legacyRetiredWebhookValidator("custom-retired-workload-validation"))
+	t.Run("still rejects an unknown webhook configuration that targets a retired API", func(t *testing.T) {
+		k8sClient := runnerClient(t, legacyRetiredWebhookValidator("custom-retired-workload-validation"))
 
-		Expect(testRunner(k8sClient, allowAllReviewer{}).Run(context.Background())).To(
-			MatchError(ContainSubstring("custom-retired-workload-validation still targets a retired API")))
+		require.ErrorContains(t, testRunner(k8sClient, allowAllReviewer{}).Run(context.Background()), "custom-retired-workload-validation still targets a retired API")
 	})
 
-	It("succeeds when retried after workload preparation already removed the finalizer", func() {
-		k8sClient := runnerClient(
+	t.Run("succeeds when retried after workload preparation already removed the finalizer", func(t *testing.T) {
+		k8sClient := runnerClient(t,
 			validWorkloadOwnershipValidator(), validWorkloadOwnershipMutator())
 		config := &runaiv1.RunaiConfig{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Namespace: "runai", Name: "runai"}, config)).To(Succeed())
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: "runai", Name: "runai"}, config))
 		config.Spec.Global = &globalconfig.Global{EnableWorkloadOwnershipProtection: ptr.To(true)}
-		Expect(k8sClient.Update(context.Background(), config)).To(Succeed())
+		require.NoError(t, k8sClient.Update(context.Background(), config))
 		workload := newObject("run.ai/v2alpha1", "TrainingWorkload", "project-a", "training", "training-uid")
 		workload.SetFinalizers([]string{"foreign.example/finalizer"})
 		listKinds := map[schema.GroupVersionResource]string{
@@ -115,15 +115,14 @@ var _ = Describe("Legacy workload cleanup transaction", func() {
 			{Group: "rbac.authorization.k8s.io", Version: "v1", Resource: "rolebindings"}: "RoleBindingList",
 		}
 		dynamicClient := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), listKinds,
-			servedCRD(legacyWorkloadResources[0].CRDName, legacyWorkloadResources[0].GVR.Version, true), workload)
+			servedCRD(t, legacyWorkloadResources[0].CRDName, legacyWorkloadResources[0].GVR.Version, true), workload)
 		runner := testRunner(k8sClient, allowAllReviewer{})
 		runner.WorkloadDynamic = dynamicClient
 
-		Expect(runner.Run(context.Background())).To(Succeed())
-		Expect(runner.Run(context.Background())).To(Succeed())
+		require.NoError(t, runner.Run(context.Background()))
+		require.NoError(t, runner.Run(context.Background()))
 	})
-
-})
+}
 
 type allowAllReviewer struct{}
 
@@ -151,13 +150,14 @@ func testRunner(k8sClient client.Client, reviewer permissionReviewer) *Runner {
 	}
 }
 
-func runnerClient(objects ...client.Object) client.Client {
+func runnerClient(t *testing.T, objects ...client.Object) client.Client {
+	t.Helper()
 	scheme := runtime.NewScheme()
-	Expect(corev1.AddToScheme(scheme)).To(Succeed())
-	Expect(admissionv1.AddToScheme(scheme)).To(Succeed())
-	Expect(appsv1.AddToScheme(scheme)).To(Succeed())
-	Expect(rbacv1.AddToScheme(scheme)).To(Succeed())
-	Expect(runaiv1.AddToScheme(scheme)).To(Succeed())
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, admissionv1.AddToScheme(scheme))
+	require.NoError(t, appsv1.AddToScheme(scheme))
+	require.NoError(t, rbacv1.AddToScheme(scheme))
+	require.NoError(t, runaiv1.AddToScheme(scheme))
 
 	config := &runaiv1.RunaiConfig{ObjectMeta: metav1.ObjectMeta{
 		Namespace: runaiv1.DefaultNamespace, Name: runaiv1.DefaultName,

@@ -6,14 +6,15 @@
 package resources
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"testing"
+
 	"github.com/openshift/cluster-monitoring-operator/pkg/manifests"
+	"github.com/stretchr/testify/assert"
 )
 
-var _ = Describe("Utility functions", func() {
-	Context("verify itemExist function for remoteWrite", func() {
-		It("should return true if the item exists in the list", func() {
+func TestUtilityFunctions(t *testing.T) {
+	t.Run("verify itemExist function for remoteWrite", func(t *testing.T) {
+		t.Run("should return true if the item exists in the list", func(t *testing.T) {
 			remoteWrites := []manifests.RemoteWriteSpec{
 				{
 					URL:  "http://localhost:9090",
@@ -29,10 +30,10 @@ var _ = Describe("Utility functions", func() {
 				Name: "test1",
 			}
 			exist, index := findRemoteWrite(remoteWrites, remoteWrite)
-			Expect(exist).To(BeTrue())
-			Expect(index).To(Equal(0))
+			assert.True(t, exist)
+			assert.Equal(t, 0, index)
 		})
-		It("should return false if the item does not exist in the list", func() {
+		t.Run("should return false if the item does not exist in the list", func(t *testing.T) {
 			remoteWrites := []manifests.RemoteWriteSpec{
 				{
 					URL:  "http://localhost:9090",
@@ -48,8 +49,8 @@ var _ = Describe("Utility functions", func() {
 				Name: "test3",
 			}
 			exist, index := findRemoteWrite(remoteWrites, remoteWrite)
-			Expect(exist).To(BeFalse())
-			Expect(index).To(Equal(-1))
+			assert.False(t, exist)
+			assert.Equal(t, -1, index)
 		})
 	})
-})
+}

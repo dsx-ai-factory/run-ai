@@ -8,13 +8,14 @@ package controller_utils
 import (
 	scheme_init "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/common/scheme-init"
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"testing"
 )
 
 var (
@@ -25,21 +26,23 @@ var (
 	}
 	runaiGV = schema.GroupVersion{Group: runaiv1.Group, Version: runaiv1.Version}
 )
-var _ = Describe("SetControllerReference", func() {
+
+func TestSetControllerReference(t *testing.T) {
 	var (
 		testScheme *runtime.Scheme
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		testScheme = scheme_init.Scheme()
 		// Add necessary types to the scheme
 		testScheme.AddKnownTypes(runaiGV, &runaiv1.RunaiConfig{})
 		testScheme.AddKnownTypes(schema.GroupVersion{Group: "", Version: "v1"},
 			&corev1.ConfigMap{}, &corev1.Secret{}, &corev1.Service{})
-	})
+	}
 
-	Context("when owner is cluster-scoped", func() {
-		It("should set controller reference using controllerutil.SetControllerReference", func() {
+	t.Run("when owner is cluster-scoped", func(t *testing.T) {
+		t.Run("should set controller reference using controllerutil.SetControllerReference", func(t *testing.T) {
+			beforeEach1(t)
 			// Create a cluster-scoped owner (no namespace)
 			owner := &corev1.Node{
 				ObjectMeta: metav1.ObjectMeta{
@@ -70,18 +73,19 @@ var _ = Describe("SetControllerReference", func() {
 			err := SetControllerReference(owner, resource, testScheme)
 
 			// Verify it succeeded and set owner reference correctly
-			Expect(err).NotTo(HaveOccurred())
-			Expect(resource.GetOwnerReferences()).To(HaveLen(1))
+			require.NoError(t, err)
+			require.Len(t, resource.GetOwnerReferences(), 1)
 			ownerRef := resource.GetOwnerReferences()[0]
-			Expect(ownerRef.Name).To(Equal("test-node"))
-			Expect(ownerRef.Kind).To(Equal("Node"))
-			Expect(ownerRef.UID).To(Equal(types.UID("test-uid")))
-			Expect(*ownerRef.Controller).To(BeTrue())
+			assert.Equal(t, "test-node", ownerRef.Name)
+			assert.Equal(t, "Node", ownerRef.Kind)
+			assert.Equal(t, types.UID("test-uid"), ownerRef.UID)
+			assert.True(t, *ownerRef.Controller)
 		})
 	})
 
-	Context("when owner and resource are in the same namespace", func() {
-		It("should set controller reference using controllerutil.SetControllerReference", func() {
+	t.Run("when owner and resource are in the same namespace", func(t *testing.T) {
+		t.Run("should set controller reference using controllerutil.SetControllerReference", func(t *testing.T) {
+			beforeEach1(t)
 			// Create a namespaced owner
 			owner := &runaiv1.RunaiConfig{
 				ObjectMeta: metav1.ObjectMeta{
@@ -109,18 +113,19 @@ var _ = Describe("SetControllerReference", func() {
 			err := SetControllerReference(owner, resource, testScheme)
 
 			// Verify it succeeded and set owner reference correctly
-			Expect(err).NotTo(HaveOccurred())
-			Expect(resource.GetOwnerReferences()).To(HaveLen(1))
+			require.NoError(t, err)
+			require.Len(t, resource.GetOwnerReferences(), 1)
 			ownerRef := resource.GetOwnerReferences()[0]
-			Expect(ownerRef.Name).To(Equal("test-runaiconfig"))
-			Expect(ownerRef.Kind).To(Equal("RunaiConfig"))
-			Expect(ownerRef.UID).To(Equal(types.UID("test-uid")))
-			Expect(*ownerRef.Controller).To(BeTrue())
+			assert.Equal(t, "test-runaiconfig", ownerRef.Name)
+			assert.Equal(t, "RunaiConfig", ownerRef.Kind)
+			assert.Equal(t, types.UID("test-uid"), ownerRef.UID)
+			assert.True(t, *ownerRef.Controller)
 		})
 	})
 
-	Context("when owner is namespaced and resource is in a different namespace", func() {
-		It("should set owner annotations instead of controller reference", func() {
+	t.Run("when owner is namespaced and resource is in a different namespace", func(t *testing.T) {
+		t.Run("should set owner annotations instead of controller reference", func(t *testing.T) {
+			beforeEach1(t)
 			// Create a namespaced owner
 			owner := &runaiv1.RunaiConfig{
 				ObjectMeta: metav1.ObjectMeta{
@@ -148,18 +153,19 @@ var _ = Describe("SetControllerReference", func() {
 			err := SetControllerReference(owner, resource, testScheme)
 
 			// Verify it succeeded and set annotations instead of owner references
-			Expect(err).NotTo(HaveOccurred())
-			Expect(resource.GetOwnerReferences()).To(BeEmpty())
+			require.NoError(t, err)
+			assert.Empty(t, resource.GetOwnerReferences())
 
 			annotations := resource.GetAnnotations()
-			Expect(annotations).NotTo(BeNil())
-			Expect(annotations[runaiv1.NamespacedNameAnnotation]).To(Equal("owner-namespace/test-runaiconfig"))
-			Expect(annotations[runaiv1.TypeAnnotation]).To(Equal("RunaiConfig.run.ai"))
+			assert.NotNil(t, annotations)
+			assert.Equal(t, "owner-namespace/test-runaiconfig", annotations[runaiv1.NamespacedNameAnnotation])
+			assert.Equal(t, "RunaiConfig.run.ai", annotations[runaiv1.TypeAnnotation])
 		})
 	})
 
-	Context("when owner is namespaced and resource is cluster-scoped", func() {
-		It("should set owner annotations instead of controller reference", func() {
+	t.Run("when owner is namespaced and resource is cluster-scoped", func(t *testing.T) {
+		t.Run("should set owner annotations instead of controller reference", func(t *testing.T) {
+			beforeEach1(t)
 			// Create a namespaced owner
 			owner := &runaiv1.RunaiConfig{
 				ObjectMeta: metav1.ObjectMeta{
@@ -186,18 +192,19 @@ var _ = Describe("SetControllerReference", func() {
 			err := SetControllerReference(owner, resource, testScheme)
 
 			// Verify it succeeded and set annotations instead of owner references
-			Expect(err).NotTo(HaveOccurred())
-			Expect(resource.GetOwnerReferences()).To(BeEmpty())
+			require.NoError(t, err)
+			assert.Empty(t, resource.GetOwnerReferences())
 
 			annotations := resource.GetAnnotations()
-			Expect(annotations).NotTo(BeNil())
-			Expect(annotations[runaiv1.NamespacedNameAnnotation]).To(Equal("owner-namespace/test-runaiconfig"))
-			Expect(annotations[runaiv1.TypeAnnotation]).To(Equal("RunaiConfig.run.ai"))
+			assert.NotNil(t, annotations)
+			assert.Equal(t, "owner-namespace/test-runaiconfig", annotations[runaiv1.NamespacedNameAnnotation])
+			assert.Equal(t, "RunaiConfig.run.ai", annotations[runaiv1.TypeAnnotation])
 		})
 	})
 
-	Context("when SetOwnerAnnotations fails", func() {
-		It("should return the error from SetOwnerAnnotations", func() {
+	t.Run("when SetOwnerAnnotations fails", func(t *testing.T) {
+		t.Run("should return the error from SetOwnerAnnotations", func(t *testing.T) {
+			beforeEach1(t)
 			// Create an owner without name to cause SetOwnerAnnotations to fail
 			owner := &runaiv1.RunaiConfig{
 				ObjectMeta: metav1.ObjectMeta{
@@ -224,13 +231,14 @@ var _ = Describe("SetControllerReference", func() {
 			err := SetControllerReference(owner, resource, testScheme)
 
 			// Should return error from SetOwnerAnnotations
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("does not have a name"))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "does not have a name")
 		})
 	})
-	_ = Describe("IsOwnedByMe", func() {
-		Context("when object has controller owner reference matching the criteria", func() {
-			It("should return true", func() {
+	t.Run("IsOwnedByMe", func(t *testing.T) {
+		t.Run("when object has controller owner reference matching the criteria", func(t *testing.T) {
+			t.Run("should return true", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
@@ -249,12 +257,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeTrue())
+				assert.True(t, result)
 			})
 		})
 
-		Context("when object has multiple owner references with matching controller", func() {
-			It("should return true when one matches", func() {
+		t.Run("when object has multiple owner references with matching controller", func(t *testing.T) {
+			t.Run("should return true when one matches", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				notController := false
 				obj := &corev1.ConfigMap{
@@ -281,12 +290,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeTrue())
+				assert.True(t, result)
 			})
 		})
 
-		Context("when object has owner reference but controller is false", func() {
-			It("should return false", func() {
+		t.Run("when object has owner reference but controller is false", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				controller := false
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
@@ -305,12 +315,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has owner reference but controller is nil", func() {
-			It("should return false", func() {
+		t.Run("when object has owner reference but controller is nil", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "test-configmap",
@@ -328,12 +339,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has owner reference with wrong APIVersion", func() {
-			It("should return false", func() {
+		t.Run("when object has owner reference with wrong APIVersion", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
@@ -352,12 +364,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has owner reference with wrong Kind", func() {
-			It("should return false", func() {
+		t.Run("when object has owner reference with wrong Kind", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
@@ -376,12 +389,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has no owner references", func() {
-			It("should return false", func() {
+		t.Run("when object has no owner references", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:            "test-configmap",
@@ -391,12 +405,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has nil owner references", func() {
-			It("should return false", func() {
+		t.Run("when object has nil owner references", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				obj := &corev1.ConfigMap{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:            "test-configmap",
@@ -406,19 +421,21 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object is nil", func() {
-			It("should return false", func() {
+		t.Run("when object is nil", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				result := IsOwnedByMe(nil, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when object has only non-controller owner references", func() {
-			It("should return false", func() {
+		t.Run("when object has only non-controller owner references", func(t *testing.T) {
+			t.Run("should return false", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				notController := false
 				obj := &corev1.ConfigMap{
@@ -445,12 +462,13 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeFalse())
+				assert.False(t, result)
 			})
 		})
 
-		Context("when checking for different resource types", func() {
-			It("should work with Services", func() {
+		t.Run("when checking for different resource types", func(t *testing.T) {
+			t.Run("should work with Services", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				obj := &corev1.Service{
 					ObjectMeta: metav1.ObjectMeta{
@@ -469,10 +487,11 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "apps/v1", "Deployment")
-				Expect(result).To(BeTrue())
+				assert.True(t, result)
 			})
 
-			It("should work with Secrets", func() {
+			t.Run("should work with Secrets", func(t *testing.T) {
+				beforeEach1(t)
 				controller := true
 				obj := &corev1.Secret{
 					ObjectMeta: metav1.ObjectMeta{
@@ -491,8 +510,8 @@ var _ = Describe("SetControllerReference", func() {
 				}
 
 				result := IsOwnedByMe(obj, "run.ai/v1", "RunaiConfig")
-				Expect(result).To(BeTrue())
+				assert.True(t, result)
 			})
 		})
 	})
-})
+}

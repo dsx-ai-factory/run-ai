@@ -7,77 +7,77 @@ package legacycleanup
 
 import (
 	"context"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ = Describe("Current webhook configurations", func() {
-	It("removes retired resources from the pod-controller mutation rules and keeps the rest", func() {
+func TestCurrentWebhookConfigurations(t *testing.T) {
+	t.Run("removes retired resources from the pod-controller mutation rules and keeps the rest", func(t *testing.T) {
 		webhook := currentPodControllerMutatorWithRetiredResource()
-		k8sClient := runnerClient(webhook)
+		k8sClient := runnerClient(t, webhook)
 
-		Expect(stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient)).To(Succeed())
+		require.NoError(t, stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient))
 
 		stored := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored)).To(Succeed())
-		Expect(stored.Webhooks[0].Rules).To(HaveLen(1))
-		Expect(stored.Webhooks[0].Rules[0].Resources).To(Equal([]string{"statefulsets", "jobs", "deployments"}))
-		Expect(stored.Webhooks[0].Rules[0].APIGroups).To(Equal([]string{"*"}))
-		Expect(stored.Webhooks[0].Rules[0].Operations).To(Equal(
-			[]admissionv1.OperationType{admissionv1.Create, admissionv1.Update}))
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored))
+		require.Len(t, stored.Webhooks[0].Rules, 1)
+		assert.Equal(t, []string{"statefulsets", "jobs", "deployments"}, stored.Webhooks[0].Rules[0].Resources)
+		assert.Equal(t, []string{"*"}, stored.Webhooks[0].Rules[0].APIGroups)
+		assert.Equal(t, []admissionv1.OperationType{admissionv1.Create, admissionv1.Update}, stored.Webhooks[0].Rules[0].Operations)
 	})
 
-	It("drops a rule that only targeted retired resources", func() {
+	t.Run("drops a rule that only targeted retired resources", func(t *testing.T) {
 		webhook := currentPodControllerMutatorWithRetiredResource()
 		webhook.Webhooks[0].Rules = append(webhook.Webhooks[0].Rules, admissionv1.RuleWithOperations{
 			Operations: []admissionv1.OperationType{admissionv1.Create},
 			Rule:       admissionv1.Rule{APIGroups: []string{"run.ai"}, APIVersions: []string{"v1"}, Resources: []string{"runaijobs"}},
 		})
-		k8sClient := runnerClient(webhook)
+		k8sClient := runnerClient(t, webhook)
 
-		Expect(stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient)).To(Succeed())
+		require.NoError(t, stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient))
 
 		stored := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored)).To(Succeed())
-		Expect(stored.Webhooks[0].Rules).To(HaveLen(1))
-		Expect(stored.Webhooks[0].Rules[0].Resources).To(Equal([]string{"statefulsets", "jobs", "deployments"}))
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, stored))
+		require.Len(t, stored.Webhooks[0].Rules, 1)
+		assert.Equal(t, []string{"statefulsets", "jobs", "deployments"}, stored.Webhooks[0].Rules[0].Resources)
 	})
 
-	It("does not update a pod-controller mutation webhook that is already clean", func() {
+	t.Run("does not update a pod-controller mutation webhook that is already clean", func(t *testing.T) {
 		webhook := currentPodControllerMutatorWithRetiredResource()
 		webhook.Webhooks[0].Rules[0].Resources = []string{"statefulsets", "jobs", "deployments"}
-		k8sClient := runnerClient(webhook)
+		k8sClient := runnerClient(t, webhook)
 		before := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, before)).To(Succeed())
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, before))
 
-		Expect(stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient)).To(Succeed())
+		require.NoError(t, stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient))
 
 		after := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, after)).To(Succeed())
-		Expect(after.ResourceVersion).To(Equal(before.ResourceVersion))
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: webhook.Name}, after))
+		assert.Equal(t, before.ResourceVersion, after.ResourceVersion)
 	})
 
-	It("succeeds when the pod-controller mutation webhook does not exist", func() {
-		Expect(stripRetiredResourcesFromCurrentWebhooks(context.Background(), runnerClient())).To(Succeed())
+	t.Run("succeeds when the pod-controller mutation webhook does not exist", func(t *testing.T) {
+		require.NoError(t, stripRetiredResourcesFromCurrentWebhooks(context.Background(), runnerClient(t)))
 	})
 
-	It("leaves webhook configurations outside the current allowlist untouched", func() {
+	t.Run("leaves webhook configurations outside the current allowlist untouched", func(t *testing.T) {
 		unknown := legacyRetiredWebhookMutator("custom-retired-workload-mutation")
-		k8sClient := runnerClient(unknown)
+		k8sClient := runnerClient(t, unknown)
 
-		Expect(stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient)).To(Succeed())
+		require.NoError(t, stripRetiredResourcesFromCurrentWebhooks(context.Background(), k8sClient))
 
 		stored := &admissionv1.MutatingWebhookConfiguration{}
-		Expect(k8sClient.Get(context.Background(), client.ObjectKey{Name: unknown.Name}, stored)).To(Succeed())
-		Expect(stored.Webhooks[0].Rules[0].Resources).To(Equal([]string{"distributedinferenceworkloads"}))
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Name: unknown.Name}, stored))
+		assert.Equal(t, []string{"distributedinferenceworkloads"}, stored.Webhooks[0].Rules[0].Resources)
 	})
 
-	It("lists only the pod-controller mutation webhook as a current webhook", func() {
-		Expect(currentWebhookConfigurations).To(HaveLen(1))
-		Expect(currentWebhookConfigurations[0].kind).To(Equal("MutatingWebhookConfiguration"))
-		Expect(currentWebhookConfigurations[0].names).To(Equal([]string{"runai-pod-controller-mutation"}))
+	t.Run("lists only the pod-controller mutation webhook as a current webhook", func(t *testing.T) {
+		require.Len(t, currentWebhookConfigurations, 1)
+		assert.Equal(t, "MutatingWebhookConfiguration", currentWebhookConfigurations[0].kind)
+		assert.Equal(t, []string{"runai-pod-controller-mutation"}, currentWebhookConfigurations[0].names)
 	})
-})
+}

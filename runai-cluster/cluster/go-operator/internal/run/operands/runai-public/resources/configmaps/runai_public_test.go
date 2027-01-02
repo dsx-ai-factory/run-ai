@@ -14,8 +14,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -33,17 +31,14 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	fakeclientset "k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 )
 
-func TestLWSStatus(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "LWS Status Suite")
-}
-
-var _ = Describe("getLWSStatus", func() {
+func TestGetLWSStatus(t *testing.T) {
 	var (
 		ctx         context.Context
 		kbClient    client.Client
@@ -51,12 +46,12 @@ var _ = Describe("getLWSStatus", func() {
 		runaiConfig *runv1.RunaiConfig
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		ctx = context.Background()
 		scheme = runtime.NewScheme()
-		Expect(appsv1.AddToScheme(scheme)).To(Succeed())
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		Expect(runv1.AddToScheme(scheme)).To(Succeed())
+		require.NoError(t, appsv1.AddToScheme(scheme))
+		require.NoError(t, corev1.AddToScheme(scheme))
+		require.NoError(t, runv1.AddToScheme(scheme))
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).Build()
 
 		// Create a default RunaiConfig with default LWS namespace
@@ -67,32 +62,35 @@ var _ = Describe("getLWSStatus", func() {
 			},
 		}
 		runaiConfig.SetDefaultsWhereNeeded()
-	})
+	}
 
-	Context("when LWS CRD is not installed", func() {
-		It("should return unavailable status", func() {
+	t.Run("when LWS CRD is not installed", func(t *testing.T) {
+		t.Run("should return unavailable status", func(t *testing.T) {
+			beforeEach1(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeFalse())
+			assert.False(t, *status.Available)
 			// The function checks deployment first, so we get deployment error, not CRD error
-			Expect(status.Reason).To(ContainSubstring("Failed to find LeaderWorkerSet operator deployment"))
+			assert.Contains(t, status.Reason, "Failed to find LeaderWorkerSet operator deployment")
 		})
 	})
 
-	Context("when LWS operator namespace is not found", func() {
-		BeforeEach(func() {
+	t.Run("when LWS operator namespace is not found", func(t *testing.T) {
+		beforeEach2 := func(t *testing.T) {
 			// Create a mock client that returns error when trying to find the namespace
 			kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects().Build()
-		})
+		}
 
-		It("should return unavailable status", func() {
+		t.Run("should return unavailable status", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach2(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeFalse())
-			Expect(status.Reason).To(ContainSubstring("Failed to find LeaderWorkerSet operator deployment"))
+			assert.False(t, *status.Available)
+			assert.Contains(t, status.Reason, "Failed to find LeaderWorkerSet operator deployment")
 		})
 	})
 
-	Context("when LWS operator deployment is not found", func() {
-		BeforeEach(func() {
+	t.Run("when LWS operator deployment is not found", func(t *testing.T) {
+		beforeEach3 := func(t *testing.T) {
 			// Create a mock client with namespace but no deployment
 			namespace := &corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
@@ -100,17 +98,19 @@ var _ = Describe("getLWSStatus", func() {
 				},
 			}
 			kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(namespace).Build()
-		})
+		}
 
-		It("should return unavailable status", func() {
+		t.Run("should return unavailable status", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach3(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeFalse())
-			Expect(status.Reason).To(ContainSubstring("Failed to find LeaderWorkerSet operator deployment"))
+			assert.False(t, *status.Available)
+			assert.Contains(t, status.Reason, "Failed to find LeaderWorkerSet operator deployment")
 		})
 	})
 
-	Context("when LWS operator has no available replicas", func() {
-		BeforeEach(func() {
+	t.Run("when LWS operator has no available replicas", func(t *testing.T) {
+		beforeEach4 := func(t *testing.T) {
 			// Create a mock client with namespace and deployment but no available replicas
 			namespace := &corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
@@ -127,17 +127,19 @@ var _ = Describe("getLWSStatus", func() {
 				},
 			}
 			kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(namespace, deployment).Build()
-		})
+		}
 
-		It("should return unavailable status", func() {
+		t.Run("should return unavailable status", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeFalse())
-			Expect(status.Reason).To(Equal("LeaderWorkerSet operator has no available replicas"))
+			assert.False(t, *status.Available)
+			assert.Equal(t, "LeaderWorkerSet operator has no available replicas", status.Reason)
 		})
 	})
 
-	Context("when LWS is properly installed", func() {
-		BeforeEach(func() {
+	t.Run("when LWS is properly installed", func(t *testing.T) {
+		beforeEach5 := func(t *testing.T) {
 			// Create a mock client with namespace and deployment with available replicas
 			namespace := &corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
@@ -154,17 +156,19 @@ var _ = Describe("getLWSStatus", func() {
 				},
 			}
 			kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(namespace, deployment).Build()
-		})
+		}
 
-		It("should return available status", func() {
+		t.Run("should return available status", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach5(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeTrue())
-			Expect(status.Reason).To(BeEmpty())
+			assert.True(t, *status.Available)
+			assert.Empty(t, status.Reason)
 		})
 	})
 
-	Context("when LWS is installed in a custom namespace", func() {
-		BeforeEach(func() {
+	t.Run("when LWS is installed in a custom namespace", func(t *testing.T) {
+		beforeEach6 := func(t *testing.T) {
 			// Override the runaiConfig to use a custom LWS namespace
 			customNamespace := "custom-lws-ns"
 			runaiConfig.Spec.LWS.Namespace = ptr.To(customNamespace)
@@ -185,17 +189,19 @@ var _ = Describe("getLWSStatus", func() {
 				},
 			}
 			kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(namespace, deployment).Build()
-		})
+		}
 
-		It("should return available status from custom namespace", func() {
+		t.Run("should return available status from custom namespace", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach6(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
-			Expect(*status.Available).To(BeTrue())
-			Expect(status.Reason).To(BeEmpty())
+			assert.True(t, *status.Available)
+			assert.Empty(t, status.Reason)
 		})
 	})
 
-	Context("when service account lacks permissions to create LWS resources", func() {
-		BeforeEach(func() {
+	t.Run("when service account lacks permissions to create LWS resources", func(t *testing.T) {
+		beforeEach7 := func(t *testing.T) {
 			// Create a mock client that returns a forbidden error when trying to create a resource
 			// and returns the correct namespace when looking it up
 			namespace := &corev1.Namespace{
@@ -218,17 +224,19 @@ var _ = Describe("getLWSStatus", func() {
 					}
 				},
 			}
-		})
+		}
 
-		It("should continue checking operator deployment when CRD exists but no permissions", func() {
+		t.Run("should continue checking operator deployment when CRD exists but no permissions", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach7(t)
 			status := getLWSStatus(ctx, kbClient, runaiConfig)
 			// Since we're mocking a forbidden error for CRD check and have the namespace but no operator deployment,
 			// we should get an error about not finding the operator deployment
-			Expect(*status.Available).To(BeFalse())
-			Expect(status.Reason).To(ContainSubstring("Failed to find LeaderWorkerSet operator deployment"))
+			assert.False(t, *status.Available)
+			assert.Contains(t, status.Reason, "Failed to find LeaderWorkerSet operator deployment")
 		})
 	})
-})
+}
 
 // mockClient is a custom client that allows mocking the Create method
 type mockClient struct {
@@ -240,7 +248,7 @@ func (m *mockClient) Create(ctx context.Context, obj client.Object, opts ...clie
 	return m.createFunc(ctx, obj, opts...)
 }
 
-var _ = Describe("getGatewayAPIStatus", func() {
+func TestGetGatewayAPIStatus(t *testing.T) {
 	var (
 		ctx             context.Context
 		kbClient        kc.HybridClient
@@ -249,12 +257,12 @@ var _ = Describe("getGatewayAPIStatus", func() {
 		discoveryClient *fakediscovery.FakeDiscovery
 	)
 
-	BeforeEach(func() {
+	beforeEach1 := func(t *testing.T) {
 		ctx = context.Background()
 		scheme = runtime.NewScheme()
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		Expect(runv1.AddToScheme(scheme)).To(Succeed())
-		Expect(gwv1.Install(scheme)).To(Succeed())
+		require.NoError(t, corev1.AddToScheme(scheme))
+		require.NoError(t, runv1.AddToScheme(scheme))
+		require.NoError(t, gwv1.Install(scheme))
 
 		fakeClientSet := fakeclientset.NewSimpleClientset()
 		discoveryClient = &fakediscovery.FakeDiscovery{Fake: &fakeClientSet.Fake}
@@ -266,19 +274,20 @@ var _ = Describe("getGatewayAPIStatus", func() {
 			},
 		}
 		runaiConfig.SetDefaultsWhereNeeded()
-	})
+	}
 
-	Context("when gatewayAPI is disabled", func() {
-		It("should return nil", func() {
+	t.Run("when gatewayAPI is disabled", func(t *testing.T) {
+		t.Run("should return nil", func(t *testing.T) {
+			beforeEach1(t)
 			fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 			kbClient = kcfake.New(fakeClient, fakeClient, discoveryClient)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).To(BeNil())
+			assert.Nil(t, result)
 		})
 	})
 
-	Context("when gatewayAPI is enabled but HTTPRoute CRD not installed", func() {
-		BeforeEach(func() {
+	t.Run("when gatewayAPI is enabled but HTTPRoute CRD not installed", func(t *testing.T) {
+		beforeEach2 := func(t *testing.T) {
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gateway",
@@ -294,25 +303,27 @@ var _ = Describe("getGatewayAPIStatus", func() {
 					{Kind: "Gateway"},
 				},
 			}}
-		})
+		}
 
-		It("should return unavailable with CRD reason", func() {
+		t.Run("should return unavailable with CRD reason", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach2(t)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).NotTo(BeNil())
-			Expect(*result.Available).To(BeFalse())
+			require.NotNil(t, result)
+			assert.False(t, *result.Available)
 
 			crdStatus := result.Components["httproute-crd"]
-			Expect(*crdStatus.Available).To(BeFalse())
-			Expect(crdStatus.Reason).To(ContainSubstring("Gateway API CRDs not installed"))
+			assert.False(t, *crdStatus.Available)
+			assert.Contains(t, crdStatus.Reason, "Gateway API CRDs not installed")
 
 			gwStatus := result.Components["gateway"]
-			Expect(*gwStatus.Available).To(BeFalse())
-			Expect(gwStatus.Reason).To(ContainSubstring("Gateway API CRDs not installed"))
+			assert.False(t, *gwStatus.Available)
+			assert.Contains(t, gwStatus.Reason, "Gateway API CRDs not installed")
 		})
 	})
 
-	Context("when CRD is installed but Gateway resource not found", func() {
-		BeforeEach(func() {
+	t.Run("when CRD is installed but Gateway resource not found", func(t *testing.T) {
+		beforeEach3 := func(t *testing.T) {
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gateway",
@@ -328,24 +339,26 @@ var _ = Describe("getGatewayAPIStatus", func() {
 					{Kind: "HTTPRoute"},
 				},
 			}}
-		})
+		}
 
-		It("should return CRD available but gateway unavailable", func() {
+		t.Run("should return CRD available but gateway unavailable", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach3(t)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).NotTo(BeNil())
-			Expect(*result.Available).To(BeFalse())
+			require.NotNil(t, result)
+			assert.False(t, *result.Available)
 
 			crdStatus := result.Components["httproute-crd"]
-			Expect(*crdStatus.Available).To(BeTrue())
+			assert.True(t, *crdStatus.Available)
 
 			gwStatus := result.Components["gateway"]
-			Expect(*gwStatus.Available).To(BeFalse())
-			Expect(gwStatus.Reason).To(ContainSubstring("Gateway gateway-system/my-gateway not found"))
+			assert.False(t, *gwStatus.Available)
+			assert.Contains(t, gwStatus.Reason, "Gateway gateway-system/my-gateway not found")
 		})
 	})
 
-	Context("when CRD is installed and Gateway resource exists", func() {
-		BeforeEach(func() {
+	t.Run("when CRD is installed and Gateway resource exists", func(t *testing.T) {
+		beforeEach4 := func(t *testing.T) {
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gateway",
@@ -368,23 +381,25 @@ var _ = Describe("getGatewayAPIStatus", func() {
 					{Kind: "HTTPRoute"},
 				},
 			}}
-		})
+		}
 
-		It("should return fully available", func() {
+		t.Run("should return fully available", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach4(t)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).NotTo(BeNil())
-			Expect(*result.Available).To(BeTrue())
+			require.NotNil(t, result)
+			assert.True(t, *result.Available)
 
 			crdStatus := result.Components["httproute-crd"]
-			Expect(*crdStatus.Available).To(BeTrue())
+			assert.True(t, *crdStatus.Available)
 
 			gwStatus := result.Components["gateway"]
-			Expect(*gwStatus.Available).To(BeTrue())
+			assert.True(t, *gwStatus.Available)
 		})
 	})
 
-	Context("when discovery returns an error", func() {
-		BeforeEach(func() {
+	t.Run("when discovery returns an error", func(t *testing.T) {
+		beforeEach5 := func(t *testing.T) {
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gateway",
@@ -397,21 +412,23 @@ var _ = Describe("getGatewayAPIStatus", func() {
 			discoveryClient.PrependReactor("*", "*", func(action k8stesting.Action) (bool, runtime.Object, error) {
 				return true, nil, fmt.Errorf("discovery unavailable")
 			})
-		})
+		}
 
-		It("should return unavailable with CRD check failure reason", func() {
+		t.Run("should return unavailable with CRD check failure reason", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach5(t)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).NotTo(BeNil())
-			Expect(*result.Available).To(BeFalse())
+			require.NotNil(t, result)
+			assert.False(t, *result.Available)
 
 			crdStatus := result.Components["httproute-crd"]
-			Expect(*crdStatus.Available).To(BeFalse())
-			Expect(crdStatus.Reason).To(ContainSubstring("Gateway API CRD check failed"))
+			assert.False(t, *crdStatus.Available)
+			assert.Contains(t, crdStatus.Reason, "Gateway API CRD check failed")
 		})
 	})
 
-	Context("when Gateway Get returns a non-NotFound error", func() {
-		BeforeEach(func() {
+	t.Run("when Gateway Get returns a non-NotFound error", func(t *testing.T) {
+		beforeEach6 := func(t *testing.T) {
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gateway",
@@ -435,51 +452,67 @@ var _ = Describe("getGatewayAPIStatus", func() {
 					{Kind: "HTTPRoute"},
 				},
 			}}
-		})
+		}
 
-		It("should return unavailable with error details", func() {
+		t.Run("should return unavailable with error details", func(t *testing.T) {
+			beforeEach1(t)
+			beforeEach6(t)
 			result := getGatewayAPIStatus(ctx, kbClient, runaiConfig, discoveryClient)
-			Expect(result).NotTo(BeNil())
-			Expect(*result.Available).To(BeFalse())
+			require.NotNil(t, result)
+			assert.False(t, *result.Available)
 
 			crdStatus := result.Components["httproute-crd"]
-			Expect(*crdStatus.Available).To(BeTrue())
+			assert.True(t, *crdStatus.Available)
 
 			gwStatus := result.Components["gateway"]
-			Expect(*gwStatus.Available).To(BeFalse())
-			Expect(gwStatus.Reason).To(ContainSubstring("failed to get Gateway"))
-			Expect(gwStatus.Reason).To(ContainSubstring("forbidden"))
+			assert.False(t, *gwStatus.Available)
+			assert.Contains(t, gwStatus.Reason, "failed to get Gateway")
+			assert.Contains(t, gwStatus.Reason, "forbidden")
 		})
 	})
-})
+}
 
-var _ = Describe("getCRDStatus", func() {
-	DescribeTable("reports Argo Workflows by its Workflow CRD",
-		func(resources []*metav1.APIResourceList, discoveryErr error, expectedAvailable bool, expectedReason string) {
-			discoveryClient := &fakediscovery.FakeDiscovery{Fake: &fakeclientset.NewSimpleClientset().Fake}
-			discoveryClient.Resources = resources
-			if discoveryErr != nil {
-				discoveryClient.PrependReactor("*", "*", func(k8stesting.Action) (bool, runtime.Object, error) {
-					return true, nil, discoveryErr
-				})
-			}
-
-			status := getCRDStatus(discoveryClient, "Workflow", "argoproj.io/v1alpha1")
-			Expect(*status.Available).To(Equal(expectedAvailable))
-			Expect(status.Reason).To(ContainSubstring(expectedReason))
-		},
-		Entry("installed",
+func TestGetCRDStatus(t *testing.T) {
+	cases := []struct {
+		name              string
+		resources         []*metav1.APIResourceList
+		discoveryErr      error
+		expectedAvailable bool
+		expectedReason    string
+	}{
+		{
+			"installed",
 			[]*metav1.APIResourceList{{GroupVersion: "argoproj.io/v1alpha1", APIResources: []metav1.APIResource{{Kind: "Workflow"}}}},
 			nil, true, "",
-		),
-		Entry("not installed", nil, nil, false, ""),
-		Entry("the group without the Workflow kind",
+		},
+		{"not installed", nil, nil, false, ""},
+		{
+			"the group without the Workflow kind",
 			[]*metav1.APIResourceList{{GroupVersion: "argoproj.io/v1alpha1", APIResources: []metav1.APIResource{{Kind: "CronWorkflow"}}}},
 			nil, false, "",
-		),
-		Entry("discovery fails", nil, fmt.Errorf("discovery unavailable"), false, "CRD check failed"),
-	)
-})
+		},
+		{"discovery fails", nil, fmt.Errorf("discovery unavailable"), false, "CRD check failed"},
+	}
+
+	t.Run("reports Argo Workflows by its Workflow CRD", func(t *testing.T) {
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				discoveryClient := &fakediscovery.FakeDiscovery{Fake: &fakeclientset.NewSimpleClientset().Fake}
+				discoveryClient.Resources = tc.resources
+				if tc.discoveryErr != nil {
+					discoveryClient.PrependReactor("*", "*", func(k8stesting.Action) (bool, runtime.Object, error) {
+						return true, nil, tc.discoveryErr
+					})
+				}
+
+				status := getCRDStatus(discoveryClient, "Workflow", "argoproj.io/v1alpha1")
+				require.NotNil(t, status.Available)
+				assert.Equal(t, tc.expectedAvailable, *status.Available)
+				assert.Contains(t, status.Reason, tc.expectedReason)
+			})
+		}
+	})
+}
 
 var gpuFractioningConfigGVK = schema.GroupVersionKind{
 	Group:   "gpu-fractioning.kai.scheduler",
@@ -501,84 +534,89 @@ func newDCGMExporterService() *corev1.Service {
 	}
 }
 
-func newGpuFractioningConfigWithReadyCondition(status, message string) *unstructured.Unstructured {
+func newGpuFractioningConfigWithReadyCondition(t *testing.T, status, message string) *unstructured.Unstructured {
+	t.Helper()
 	obj := &unstructured.Unstructured{}
 	obj.SetGroupVersionKind(gpuFractioningConfigGVK)
 	obj.SetName("default")
-	Expect(unstructured.SetNestedSlice(obj.Object, []interface{}{
+	require.NoError(t, unstructured.SetNestedSlice(obj.Object, []interface{}{
 		map[string]interface{}{
 			"type":    "Ready",
 			"status":  status,
 			"message": message,
 		},
-	}, "status", "conditions")).To(Succeed())
+	}, "status", "conditions"))
 	return obj
 }
 
-var _ = Describe("getGpuStackStatus", func() {
+func TestGetGpuStackStatus(t *testing.T) {
 	var (
 		ctx      context.Context
 		kbClient client.Client
 		scheme   *runtime.Scheme
 	)
 
-	BeforeEach(func() {
+	beforeEach := func(t *testing.T) {
 		ctx = context.Background()
 		scheme = runtime.NewScheme()
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
+		require.NoError(t, corev1.AddToScheme(scheme))
 		scheme.AddKnownTypeWithName(gpuFractioningConfigGVK, &unstructured.Unstructured{})
 		scheme.AddKnownTypeWithName(
 			gpuFractioningConfigGVK.GroupVersion().WithKind(gpuFractioningConfigGVK.Kind+"List"),
 			&unstructured.UnstructuredList{},
 		)
-	})
+	}
 
-	It("reports available when both the nvidia stack and gpu-fractioning readiness pass", func() {
+	t.Run("reports available when both the nvidia stack and gpu-fractioning readiness pass", func(t *testing.T) {
+		beforeEach(t)
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 			newDCGMExporterService(),
-			newGpuFractioningConfigWithReadyCondition("True", "all components are healthy"),
+			newGpuFractioningConfigWithReadyCondition(t, "True", "all components are healthy"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
-		Expect(*status.Available).To(BeTrue())
-		Expect(status.Reason).To(BeEmpty())
+		assert.True(t, *status.Available)
+		assert.Empty(t, status.Reason)
 	})
 
-	It("keeps the stack available and reports the gpu-fractioning component unavailable when only gpu-fractioning readiness fails", func() {
+	t.Run("keeps the stack available and reports the gpu-fractioning component unavailable when only gpu-fractioning readiness fails", func(t *testing.T) {
+		beforeEach(t)
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 			newDCGMExporterService(),
-			newGpuFractioningConfigWithReadyCondition("False", "NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"),
+			newGpuFractioningConfigWithReadyCondition(t, "False", "NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
-		Expect(*status.Available).To(BeTrue())
-		Expect(status.Reason).To(BeEmpty())
+		assert.True(t, *status.Available)
+		assert.Empty(t, status.Reason)
 
 		fractioning := status.Components["gpu-fractioning"]
-		Expect(*fractioning.Available).To(BeFalse())
-		Expect(fractioning.Reason).To(Equal("NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1"))
+		assert.False(t, *fractioning.Available)
+		assert.Equal(t, "NVIDIA GPU Operator version v25.3.0 is below minimum supported version v26.7.1", fractioning.Reason)
 	})
 
-	It("reports the nvidia reason when both sub-checks fail", func() {
+	t.Run("reports the nvidia reason when both sub-checks fail", func(t *testing.T) {
+		beforeEach(t)
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
-			newGpuFractioningConfigWithReadyCondition("False", "gpu-fractioning failure reason"),
+			newGpuFractioningConfigWithReadyCondition(t, "False", "gpu-fractioning failure reason"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
-		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(ContainSubstring("dcgm-exporter service not found"))
+		assert.False(t, *status.Available)
+		assert.Contains(t, status.Reason, "dcgm-exporter service not found")
 
 		nvidiaStatus := status.Components["nvidia"]
-		Expect(*nvidiaStatus.Available).To(BeFalse())
+		assert.False(t, *nvidiaStatus.Available)
 	})
 
-	It("reports unavailable with the nvidia reason when only the nvidia stack check fails", func() {
+	t.Run("reports unavailable with the nvidia reason when only the nvidia stack check fails", func(t *testing.T) {
+		beforeEach(t)
 		kbClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(
-			newGpuFractioningConfigWithReadyCondition("True", "all components are healthy"),
+			newGpuFractioningConfigWithReadyCondition(t, "True", "all components are healthy"),
 		).Build()
 
 		status := getGpuStackStatus(ctx, kbClient)
-		Expect(*status.Available).To(BeFalse())
-		Expect(status.Reason).To(ContainSubstring("dcgm-exporter service not found"))
+		assert.False(t, *status.Available)
+		assert.Contains(t, status.Reason, "dcgm-exporter service not found")
 	})
-})
+}

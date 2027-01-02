@@ -7,9 +7,9 @@ package legacycleanup
 
 import (
 	"context"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -17,57 +17,57 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-var _ = Describe("Cluster safety checks", func() {
-	It("does not require workloads-auth for legacy controller cleanup", func() {
-		k8sClient := safetyClient()
-		Expect(validateLegacyWebhookState(context.Background(), k8sClient, nil, false)).To(Succeed())
+func TestClusterSafetyChecks(t *testing.T) {
+	t.Run("does not require workloads-auth for legacy controller cleanup", func(t *testing.T) {
+		k8sClient := safetyClient(t)
+		require.NoError(t, validateLegacyWebhookState(context.Background(), k8sClient, nil, false))
 	})
 
-	It("does not require ownership handoff webhooks when ownership protection is disabled", func() {
-		k8sClient := safetyClient()
-		Expect(validateLegacyWebhookState(
+	t.Run("does not require ownership handoff webhooks when ownership protection is disabled", func(t *testing.T) {
+		k8sClient := safetyClient(t)
+		require.NoError(t, validateLegacyWebhookState(
 			context.Background(), k8sClient, []resourceDescriptor{legacyWorkloadResources[0]}, false,
-		)).To(Succeed())
+		))
 	})
 
-	It("rejects a stale ownership webhook when ownership protection is disabled", func() {
-		k8sClient := safetyClient(validWorkloadOwnershipValidator())
-		Expect(validateLegacyWebhookState(
+	t.Run("rejects a stale ownership webhook when ownership protection is disabled", func(t *testing.T) {
+		k8sClient := safetyClient(t, validWorkloadOwnershipValidator())
+		require.ErrorContains(t, validateLegacyWebhookState(
 			context.Background(), k8sClient, []resourceDescriptor{legacyWorkloadResources[0]}, false,
-		)).To(MatchError(ContainSubstring("ownership protection is disabled")))
+		), "ownership protection is disabled")
 	})
 
-	It("requires ownership handoff webhooks when ownership protection is enabled", func() {
-		k8sClient := safetyClient()
-		Expect(validateLegacyWebhookState(
+	t.Run("requires ownership handoff webhooks when ownership protection is enabled", func(t *testing.T) {
+		k8sClient := safetyClient(t)
+		require.ErrorContains(t, validateLegacyWebhookState(
 			context.Background(), k8sClient, []resourceDescriptor{legacyWorkloadResources[0]}, true,
-		)).To(MatchError(ContainSubstring(workloadOwnershipValidationWebhook)))
+		), workloadOwnershipValidationWebhook)
 	})
 
-	It("accepts exact ownership handoff webhooks when ownership protection is enabled", func() {
-		k8sClient := safetyClient(
+	t.Run("accepts exact ownership handoff webhooks when ownership protection is enabled", func(t *testing.T) {
+		k8sClient := safetyClient(t,
 			validWorkloadOwnershipValidator(), validWorkloadOwnershipMutator(),
 		)
-		Expect(validateLegacyWebhookState(
+		require.NoError(t, validateLegacyWebhookState(
 			context.Background(), k8sClient, []resourceDescriptor{legacyWorkloadResources[0]}, true,
-		)).To(Succeed())
+		))
 	})
 
-	It("rejects a live retired webhook rule", func() {
+	t.Run("rejects a live retired webhook rule", func(t *testing.T) {
 		configuration := &admissionv1.MutatingWebhookConfiguration{
 			ObjectMeta: metav1.ObjectMeta{Name: "legacy-workload-mutation"},
 			Webhooks: []admissionv1.MutatingWebhook{{Rules: []admissionv1.RuleWithOperations{{
 				Rule: admissionv1.Rule{APIGroups: []string{"run.ai"}, Resources: []string{"distributedworkloads"}},
 			}}}},
 		}
-		k8sClient := safetyClient(configuration)
-		Expect(validateLegacyWebhookState(context.Background(), k8sClient, nil, false)).To(
-			MatchError(ContainSubstring("legacy-workload-mutation")))
+		k8sClient := safetyClient(t, configuration)
+		require.ErrorContains(t, validateLegacyWebhookState(context.Background(), k8sClient, nil, false), "legacy-workload-mutation")
 	})
-})
+}
 
-func safetyClient(objects ...client.Object) client.Client {
+func safetyClient(t *testing.T, objects ...client.Object) client.Client {
+	t.Helper()
 	scheme := runtime.NewScheme()
-	Expect(admissionv1.AddToScheme(scheme)).To(Succeed())
+	require.NoError(t, admissionv1.AddToScheme(scheme))
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 }

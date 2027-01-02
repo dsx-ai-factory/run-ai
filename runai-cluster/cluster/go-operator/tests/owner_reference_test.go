@@ -6,18 +6,15 @@
 package tests
 
 import (
-	"fmt"
+	"testing"
 
-	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
-
-	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
-	. "github.com/onsi/ginkgo/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	ccontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/controllers/run"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
 	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
-	. "github.com/onsi/gomega"
+	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 )
 
 const (
@@ -31,86 +28,77 @@ const (
 	TypeAnnotation = "operator-sdk/primary-resource-type"
 )
 
-var _ = Describe("Owner Reference", func() {
-	var (
-		hybridClient kc.HybridClient
-	)
-	BeforeEach(func() {
-		hybridClient = kc.New(k8s, k8s, nil)
-	})
-	It("cluster-scoped resources should have owner annotations", func() {
-		runaiConfig := GetTestingRunaiConfig(k8s)
-		WaitForDeployedCondition(k8s, runaiConfig)
-		managedOperands := ccontroller.NewManagedOperands(apiCtx, hybridClient, hybridClient, runaiConfig)
-		resources, err := ccontroller.ResourcesForOperands(apiCtx,
+func TestOwnerReference(t *testing.T) {
+	t.Run("cluster-scoped resources should have owner annotations", func(t *testing.T) {
+		f := newFixture(t)
+		hybridClient := f.hybridClient()
+		runaiConfig := GetTestingRunaiConfig(t, f.k8s)
+		WaitForDeployedCondition(t, f.k8s, runaiConfig)
+		managedOperands := ccontroller.NewManagedOperands(f.apiCtx, hybridClient, hybridClient, runaiConfig)
+		resources, err := ccontroller.ResourcesForOperands(f.apiCtx,
 			managedOperands.GetRemoteClusterEnabled())
-		ExpectNoErr(err)
+		require.NoError(t, err)
 
-		enabledResources := resources.CreateOrUpdate
-
-		for _, resource := range enabledResources {
-			obj, err := resource.Object(apiCtx)
-			ExpectNoErr(err)
-			EventuallyWithTimeout(func() bool {
-				return k8s.Get(apiCtx, utils.NamespacedNameFor(obj), obj) == nil
-			}).Should(BeTrue())
+		for _, resource := range resources.CreateOrUpdate {
+			obj, err := resource.Object(f.apiCtx)
+			require.NoError(t, err)
+			EventuallyWithTimeout(t, func() bool {
+				return f.k8s.Get(f.apiCtx, utils.NamespacedNameFor(obj), obj) == nil
+			})
 
 			if obj.GetNamespace() == "" {
-				By(fmt.Sprintf("checking owner annotations for cluster-scoped resource: %s",
-					utils.ResourceUniqueID(obj)))
+				t.Logf("checking owner annotations for cluster-scoped resource: %s", utils.ResourceUniqueID(obj))
 
-				Expect(obj.GetAnnotations()).NotTo(BeEmpty())
-				Expect(obj.GetAnnotations()[runv1.NamespacedNameAnnotation]).NotTo(BeEmpty())
-				Expect(obj.GetAnnotations()[runv1.TypeAnnotation]).NotTo(BeEmpty())
+				require.NotEmpty(t, obj.GetAnnotations())
+				assert.NotEmpty(t, obj.GetAnnotations()[runv1.NamespacedNameAnnotation])
+				assert.NotEmpty(t, obj.GetAnnotations()[runv1.TypeAnnotation])
 			}
 		}
 	})
 
-	It("resources in RunaiConfig's namespace should have owner reference", func() {
-		managedOperands := ccontroller.NewManagedOperands(apiCtx, hybridClient, hybridClient, runaiConfig)
-		resources, err := ccontroller.ResourcesForOperands(apiCtx,
+	t.Run("resources in RunaiConfig's namespace should have owner reference", func(t *testing.T) {
+		f := newFixture(t)
+		hybridClient := f.hybridClient()
+		managedOperands := ccontroller.NewManagedOperands(f.apiCtx, hybridClient, hybridClient, f.runaiConfig)
+		resources, err := ccontroller.ResourcesForOperands(f.apiCtx,
 			managedOperands.GetRemoteClusterEnabled())
-		ExpectNoErr(err)
+		require.NoError(t, err)
 
-		enabledResources := resources.CreateOrUpdate
+		for _, resource := range resources.CreateOrUpdate {
+			obj, err := resource.Object(f.apiCtx)
+			require.NoError(t, err)
+			ExpectGetResource(t, f.k8s, obj)
 
-		for _, resource := range enabledResources {
-			obj, err := resource.Object(apiCtx)
-			ExpectNoErr(err)
-			ExpectGetResource(k8s, obj)
+			if obj.GetNamespace() == f.runaiConfig.GetNamespace() {
+				t.Logf("checking owner annotations for namespaced resource: %s", utils.ResourceUniqueID(obj))
 
-			if obj.GetNamespace() == runaiConfig.GetNamespace() {
-				By(fmt.Sprintf("checking owner annotations for namespaced resource: %s",
-					utils.ResourceUniqueID(obj)))
-
-				Expect(obj.GetOwnerReferences()).NotTo(BeEmpty())
-				Expect(obj.GetOwnerReferences()[0].UID).To(Equal(runaiConfig.GetUID()))
+				require.NotEmpty(t, obj.GetOwnerReferences())
+				assert.Equal(t, f.runaiConfig.GetUID(), obj.GetOwnerReferences()[0].UID)
 			}
 		}
 	})
 
-	It("resources in a different namespace than RunaiConfig should have owner annotations", func() {
-		managedOperands := ccontroller.NewManagedOperands(apiCtx, hybridClient, hybridClient, runaiConfig)
-		resources, err := ccontroller.ResourcesForOperands(apiCtx,
+	t.Run("resources in a different namespace than RunaiConfig should have owner annotations", func(t *testing.T) {
+		f := newFixture(t)
+		hybridClient := f.hybridClient()
+		managedOperands := ccontroller.NewManagedOperands(f.apiCtx, hybridClient, hybridClient, f.runaiConfig)
+		resources, err := ccontroller.ResourcesForOperands(f.apiCtx,
 			managedOperands.GetRemoteClusterEnabled())
-		ExpectNoErr(err)
+		require.NoError(t, err)
 
-		enabledResources := resources.CreateOrUpdate
+		for _, resource := range resources.CreateOrUpdate {
+			obj, err := resource.Object(f.apiCtx)
+			require.NoError(t, err)
+			ExpectGetResource(t, f.k8s, obj)
 
-		for _, resource := range enabledResources {
-			obj, err := resource.Object(apiCtx)
-			ExpectNoErr(err)
-			ExpectGetResource(k8s, obj)
-
-			if obj.GetNamespace() != runaiConfig.GetNamespace() &&
+			if obj.GetNamespace() != f.runaiConfig.GetNamespace() &&
 				obj.GetNamespace() != "" {
-				By(fmt.Sprintf("checking owner annotations for namespaced resource: %s",
-					utils.ResourceUniqueID(obj)))
+				t.Logf("checking owner annotations for namespaced resource: %s", utils.ResourceUniqueID(obj))
 
-				Expect(obj.GetAnnotations()).NotTo(BeEmpty())
-				Expect(obj.GetAnnotations()[NamespacedNameAnnotation]).NotTo(BeEmpty())
-				Expect(obj.GetAnnotations()[TypeAnnotation]).NotTo(BeEmpty())
+				require.NotEmpty(t, obj.GetAnnotations())
+				assert.NotEmpty(t, obj.GetAnnotations()[NamespacedNameAnnotation])
+				assert.NotEmpty(t, obj.GetAnnotations()[TypeAnnotation])
 			}
 		}
 	})
-})
+}

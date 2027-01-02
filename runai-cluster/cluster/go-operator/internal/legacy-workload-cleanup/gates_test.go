@@ -6,48 +6,55 @@
 package legacycleanup
 
 import (
+	"testing"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("Legacy workload cleanup gates", func() {
-	It("accepts one reconciled and available RunaiConfig readiness marker", func() {
+func TestLegacyWorkloadCleanupGates(t *testing.T) {
+	t.Run("accepts one reconciled and available RunaiConfig readiness marker", func(t *testing.T) {
 		config := readyRunaiConfig(7)
-		Expect(validateReadinessMarker(config)).To(Succeed())
+		require.NoError(t, validateReadinessMarker(config))
 	})
 
-	DescribeTable("rejects a stale or unhealthy readiness marker",
-		func(mutate func(*runaiv1.RunaiConfig), errorSubstring string) {
-			config := readyRunaiConfig(7)
-			mutate(config)
-			Expect(validateReadinessMarker(config)).To(MatchError(ContainSubstring(errorSubstring)))
-		},
-		Entry("stale observed generation", func(config *runaiv1.RunaiConfig) {
+	cases := []struct {
+		name           string
+		mutate         func(*runaiv1.RunaiConfig)
+		errorSubstring string
+	}{
+		{"stale observed generation", func(config *runaiv1.RunaiConfig) {
 			config.Status.ObservedGeneration = 6
-		}, "observed generation"),
-		Entry("stale reconciled condition generation", func(config *runaiv1.RunaiConfig) {
+		}, "observed generation"},
+		{"stale reconciled condition generation", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions[0].ObservedGeneration = 6
-		}, "Reconciled condition observed generation"),
-		Entry("stale available condition generation", func(config *runaiv1.RunaiConfig) {
+		}, "Reconciled condition observed generation"},
+		{"stale available condition generation", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions[1].ObservedGeneration = 6
-		}, "Available condition observed generation"),
-		Entry("missing reconciled condition", func(config *runaiv1.RunaiConfig) {
+		}, "Available condition observed generation"},
+		{"missing reconciled condition", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions = config.Status.Conditions[1:]
-		}, "Reconciled"),
-		Entry("failed reconciled condition", func(config *runaiv1.RunaiConfig) {
+		}, "Reconciled"},
+		{"failed reconciled condition", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions[0].Status = metav1.ConditionFalse
-		}, "Reconciled"),
-		Entry("missing available condition", func(config *runaiv1.RunaiConfig) {
+		}, "Reconciled"},
+		{"missing available condition", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions = config.Status.Conditions[:1]
-		}, "Available"),
-		Entry("failed available condition", func(config *runaiv1.RunaiConfig) {
+		}, "Available"},
+		{"failed available condition", func(config *runaiv1.RunaiConfig) {
 			config.Status.Conditions[1].Status = metav1.ConditionFalse
-		}, "Available"),
-	)
-})
+		}, "Available"},
+	}
+	for _, tc := range cases {
+		t.Run("rejects a stale or unhealthy readiness marker: "+tc.name, func(t *testing.T) {
+			config := readyRunaiConfig(7)
+			tc.mutate(config)
+			require.ErrorContains(t, validateReadinessMarker(config), tc.errorSubstring)
+		})
+	}
+}
 
 func readyRunaiConfig(generation int64) *runaiv1.RunaiConfig {
 	return &runaiv1.RunaiConfig{

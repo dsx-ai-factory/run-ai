@@ -9,15 +9,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/inference-endpoint-controller/resources"
 	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	runv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	runv1internal "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-internal"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	monitorv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -38,135 +39,159 @@ func (c discoveryClient) NewDiscoveryClient() (discovery.DiscoveryInterface, err
 	return c.discovery, nil
 }
 
-func TestInferenceEndpoint(t *testing.T) {
-	RegisterFailHandler(Fail)
-	RunSpecs(t, "Inference endpoint operand")
+func newInferenceEndpointFixture(t *testing.T) (*runv1.RunaiConfig, discoveryClient) {
+	t.Helper()
+	config := &runv1.RunaiConfig{ObjectMeta: metav1.ObjectMeta{Namespace: "runai"}}
+	config.SetDefaultsWhereNeeded()
+	scheme := runtime.NewScheme()
+	require.NoError(t, appsv1.AddToScheme(scheme))
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, monitorv1.AddToScheme(scheme))
+	client := fake.NewClientBuilder().WithScheme(scheme).Build()
+	reader := discoveryClient{HybridClient: kc.New(client, client, nil), discovery: &discoveryfake.FakeDiscovery{Fake: &clienttesting.Fake{}}}
+	return config, reader
 }
 
-var _ = Describe("Inference endpoint operand", func() {
-	var config *runv1.RunaiConfig
-	var reader discoveryClient
-	BeforeEach(func() {
-		config = &runv1.RunaiConfig{ObjectMeta: metav1.ObjectMeta{Namespace: "runai"}}
-		config.SetDefaultsWhereNeeded()
-		scheme := runtime.NewScheme()
-		Expect(appsv1.AddToScheme(scheme)).To(Succeed())
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		Expect(monitorv1.AddToScheme(scheme)).To(Succeed())
-		client := fake.NewClientBuilder().WithScheme(scheme).Build()
-		reader = discoveryClient{HybridClient: kc.New(client, client, nil), discovery: &discoveryfake.FakeDiscovery{Fake: &clienttesting.Fake{}}}
-	})
-
-	It("reports missing API prerequisites without returning a discovery error", func() {
+func TestInferenceEndpointOperand(t *testing.T) {
+	t.Run("reports missing API prerequisites without returning a discovery error", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		status, err := Operand(reader, config).Status(context.Background())
-		Expect(err).NotTo(HaveOccurred())
-		Expect(status.Ready).To(BeFalse())
-		Expect(status.Reasons).To(ContainElement(ContainSubstring("InferenceEndpoint")))
+		require.NoError(t, err)
+		assert.False(t, status.Ready)
+		assert.Condition(t, func() bool {
+			for _, r := range status.Reasons {
+				if strings.Contains(r, "InferenceEndpoint") {
+					return true
+				}
+			}
+			return false
+		})
 	})
 
-	It("renders an HA controller deployment using configured image and probes", func() {
+	t.Run("renders an HA controller deployment using configured image and probes", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		settings := config.Spec.InferenceEndpointController
 		settings.Image.Registry = ptr.To("mirror.example")
 		settings.Image.Tag = ptr.To("test")
 		settings.Replicas = ptr.To[int32](3)
 		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		deployment := object.(*appsv1.Deployment)
-		Expect(*deployment.Spec.Replicas).To(Equal(int32(3)))
-		Expect(deployment.Namespace).To(Equal("runai"))
-		Expect(deployment.Spec.Template.Spec.ServiceAccountName).To(Equal(Name))
+		assert.Equal(t, int32(3), *deployment.Spec.Replicas)
+		assert.Equal(t, "runai", deployment.Namespace)
+		assert.Equal(t, Name, deployment.Spec.Template.Spec.ServiceAccountName)
 		container := deployment.Spec.Template.Spec.Containers[0]
-		Expect(container.Image).To(Equal("mirror.example/inference-endpoint-controller:test"))
-		Expect(container.Args).To(ContainElement("--leader-elect"))
-		Expect(container.Args).To(ContainElement("--metrics-scrape-namespace=runai"), "SDK default reaches the controller")
-		Expect(container.ReadinessProbe.HTTPGet.Path).To(Equal("/readyz"))
-		Expect(container.LivenessProbe.HTTPGet.Path).To(Equal("/healthz"))
-		Expect(container.Resources).To(Equal(corev1.ResourceRequirements(*settings.Resources)))
+		assert.Equal(t, "mirror.example/inference-endpoint-controller:test", container.Image)
+		assert.Contains(t, container.Args, "--leader-elect")
+		assert.Contains(t, container.Args, "--metrics-scrape-namespace=runai", "SDK default reaches the controller")
+		assert.Equal(t, "/readyz", container.ReadinessProbe.HTTPGet.Path)
+		assert.Equal(t, "/healthz", container.LivenessProbe.HTTPGet.Path)
+		assert.Equal(t, corev1.ResourceRequirements(*settings.Resources), container.Resources)
 	})
 
-	It("passes a configured metrics scrape namespace to the controller", func() {
+	t.Run("passes a configured metrics scrape namespace to the controller", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		config.Spec.InferenceEndpointController.MetricsScrapeNamespace = ptr.To("observability")
 		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
-		Expect(object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Args).To(ContainElement("--metrics-scrape-namespace=observability"))
+		require.NoError(t, err)
+		assert.Contains(t, object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].Args, "--metrics-scrape-namespace=observability")
 	})
 
-	DescribeTable("hardens the controller without assigning an OpenShift UID", func(openShift bool) {
-		if openShift {
-			config.Spec.Internal.Global.Platform.KubernetesFlavor = runv1internal.KubernetesFlavorOpenShift
+	t.Run("hardens the controller without assigning an OpenShift UID", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			openShift bool
+		}{{"Kubernetes", false}, {"OpenShift", true}} {
+			t.Run(tc.name, func(t *testing.T) {
+				config, reader := newInferenceEndpointFixture(t)
+				if tc.openShift {
+					config.Spec.Internal.Global.Platform.KubernetesFlavor = runv1internal.KubernetesFlavorOpenShift
+				}
+				object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
+				require.NoError(t, err)
+				pod := object.(*appsv1.Deployment).Spec.Template.Spec
+				assert.Equal(t, ptr.To(true), pod.AutomountServiceAccountToken)
+				security := pod.Containers[0].SecurityContext
+				require.NotNil(t, security)
+				assert.Equal(t, ptr.To(true), security.RunAsNonRoot)
+				assert.Equal(t, ptr.To(true), security.ReadOnlyRootFilesystem)
+				assert.Equal(t, ptr.To(false), security.AllowPrivilegeEscalation)
+				assert.Contains(t, security.Capabilities.Drop, corev1.Capability("ALL"))
+				assert.Equal(t, corev1.SeccompProfileTypeRuntimeDefault, security.SeccompProfile.Type)
+				if tc.openShift {
+					assert.Nil(t, security.RunAsUser)
+				}
+			})
 		}
-		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
-		pod := object.(*appsv1.Deployment).Spec.Template.Spec
-		Expect(pod.AutomountServiceAccountToken).To(Equal(ptr.To(true)))
-		security := pod.Containers[0].SecurityContext
-		Expect(security).NotTo(BeNil())
-		Expect(security.RunAsNonRoot).To(Equal(ptr.To(true)))
-		Expect(security.ReadOnlyRootFilesystem).To(Equal(ptr.To(true)))
-		Expect(security.AllowPrivilegeEscalation).To(Equal(ptr.To(false)))
-		Expect(security.Capabilities.Drop).To(ContainElement(corev1.Capability("ALL")))
-		Expect(security.SeccompProfile.Type).To(Equal(corev1.SeccompProfileTypeRuntimeDefault))
-		if openShift {
-			Expect(security.RunAsUser).To(BeNil())
-		}
-	}, Entry("Kubernetes", false), Entry("OpenShift", true))
+	})
 
-	It("preserves explicit global security settings without modifying them", func() {
+	t.Run("preserves explicit global security settings without modifying them", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		global := config.Spec.Global.SecurityContext
 		global.RunAsUser = ptr.To[int64](12345)
 		global.ReadOnlyRootFilesystem = ptr.To(false)
 		global.Capabilities.Add = []corev1.Capability{"NET_BIND_SERVICE"}
 		before := *global
 		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		security := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].SecurityContext
-		Expect(security.RunAsUser).To(Equal(ptr.To[int64](12345)))
-		Expect(security.ReadOnlyRootFilesystem).To(Equal(ptr.To(false)))
-		Expect(security.Capabilities.Add).To(Equal([]corev1.Capability{"NET_BIND_SERVICE"}))
-		Expect(*global).To(Equal(before))
+		assert.Equal(t, ptr.To[int64](12345), security.RunAsUser)
+		assert.Equal(t, ptr.To(false), security.ReadOnlyRootFilesystem)
+		assert.Equal(t, []corev1.Capability{"NET_BIND_SERVICE"}, security.Capabilities.Add)
+		assert.Equal(t, before, *global)
 	})
 
-	It("drops ALL capabilities next to a drop list set by the administrator", func() {
+	t.Run("drops ALL capabilities next to a drop list set by the administrator", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		config.Spec.Global.SecurityContext.Capabilities.Drop = []corev1.Capability{"NET_RAW"}
 		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		security := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0].SecurityContext
-		Expect(security.Capabilities.Drop).To(ConsistOf(corev1.Capability("NET_RAW"), corev1.Capability("ALL")))
-		Expect(config.Spec.Global.SecurityContext.Capabilities.Drop).To(Equal([]corev1.Capability{"NET_RAW"}))
+		assert.ElementsMatch(t, []corev1.Capability{"NET_RAW", "ALL"}, security.Capabilities.Drop)
+		assert.Equal(t, []corev1.Capability{"NET_RAW"}, config.Spec.Global.SecurityContext.Capabilities.Drop)
 	})
 
-	DescribeTable("keeps the health probe listener off the metrics port", func(metricsPort, healthPort int32) {
-		config.Spec.InferenceEndpointController.Metrics.Port = metricsPort
-		object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
-		container := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0]
-		Expect(container.Args).To(ContainElement(fmt.Sprintf("--metrics-bind-address=:%d", metricsPort)))
-		Expect(container.Args).To(ContainElement(fmt.Sprintf("--health-probe-bind-address=:%d", healthPort)))
-		Expect(container.LivenessProbe.HTTPGet.Port.IntValue()).To(Equal(int(healthPort)))
-		Expect(container.ReadinessProbe.HTTPGet.Port.IntValue()).To(Equal(int(healthPort)))
-	},
-		Entry("metrics on another port", int32(8080), int32(8081)),
-		Entry("metrics on the default health probe port", int32(8081), int32(8082)),
-	)
+	t.Run("keeps the health probe listener off the metrics port", func(t *testing.T) {
+		for _, tc := range []struct {
+			name                    string
+			metricsPort, healthPort int32
+		}{
+			{"metrics on another port", 8080, 8081},
+			{"metrics on the default health probe port", 8081, 8082},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				config, reader := newInferenceEndpointFixture(t)
+				config.Spec.InferenceEndpointController.Metrics.Port = tc.metricsPort
+				object, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
+				require.NoError(t, err)
+				container := object.(*appsv1.Deployment).Spec.Template.Spec.Containers[0]
+				assert.Contains(t, container.Args, fmt.Sprintf("--metrics-bind-address=:%d", tc.metricsPort))
+				assert.Contains(t, container.Args, fmt.Sprintf("--health-probe-bind-address=:%d", tc.healthPort))
+				assert.Equal(t, int(tc.healthPort), container.LivenessProbe.HTTPGet.Port.IntValue())
+				assert.Equal(t, int(tc.healthPort), container.ReadinessProbe.HTTPGet.Port.IntValue())
+			})
+		}
+	})
 
-	It("connects the metrics monitor to the controller without sending a service account token", func() {
+	t.Run("connects the metrics monitor to the controller without sending a service account token", func(t *testing.T) {
+		config, reader := newInferenceEndpointFixture(t)
 		deploymentObject, err := resources.NewDeploymentResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		serviceObject, err := resources.NewServiceResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		monitorObject, err := resources.NewServiceMonitorResource(Name, reader, config).Object(context.Background())
-		Expect(err).NotTo(HaveOccurred())
+		require.NoError(t, err)
 		deployment := deploymentObject.(*appsv1.Deployment)
 		service := serviceObject.(*corev1.Service)
 		monitor := monitorObject.(*monitorv1.ServiceMonitor)
-		Expect(service.Spec.Selector).To(Equal(deployment.Spec.Selector.MatchLabels))
-		Expect(monitor.Spec.Selector.MatchLabels).To(Equal(service.Labels))
-		Expect(monitor.Spec.Endpoints).To(HaveLen(1))
-		Expect(monitor.Spec.Endpoints[0].Port).To(Equal(service.Spec.Ports[0].Name))
+		assert.Equal(t, deployment.Spec.Selector.MatchLabels, service.Spec.Selector)
+		assert.Equal(t, service.Labels, monitor.Spec.Selector.MatchLabels)
+		require.Len(t, monitor.Spec.Endpoints, 1)
+		assert.Equal(t, service.Spec.Ports[0].Name, monitor.Spec.Endpoints[0].Port)
 		endpointJSON, err := json.Marshal(monitor.Spec.Endpoints[0])
-		Expect(err).NotTo(HaveOccurred())
-		Expect(string(endpointJSON)).NotTo(ContainSubstring("bearerTokenFile"))
-		Expect(monitor.Spec.Endpoints[0].Authorization).To(BeNil())
-		Expect(deployment.Spec.Template.Spec.Containers[0].Args).To(ContainElement("--metrics-secure=false"))
+		require.NoError(t, err)
+		assert.NotContains(t, string(endpointJSON), "bearerTokenFile")
+		assert.Nil(t, monitor.Spec.Endpoints[0].Authorization)
+		assert.Contains(t, deployment.Spec.Template.Spec.Containers[0].Args, "--metrics-secure=false")
 	})
-})
+}

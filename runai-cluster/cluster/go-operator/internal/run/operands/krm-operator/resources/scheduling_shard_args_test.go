@@ -6,69 +6,73 @@
 package resources
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"testing"
+
 	"k8s.io/utils/ptr"
 
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/kai/schedulingshardargs"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
 	runai_scheduler "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/runai-scheduler"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-var _ = Describe("buildShardArgs", func() {
-	Context("when both inputs are nil", func() {
-		It("returns an empty map", func() {
-			Expect(buildShardArgs(nil, nil)).To(BeEmpty())
+func TestBuildShardArgs(t *testing.T) {
+	t.Run("when both inputs are nil", func(t *testing.T) {
+		t.Run("returns an empty map", func(t *testing.T) {
+			assert.Empty(t, buildShardArgs(nil, nil))
 		})
 	})
 
-	Context("node affinity", func() {
-		It("translates RestrictScheduling into restrict-node-scheduling", func() {
+	t.Run("node affinity", func(t *testing.T) {
+		t.Run("translates RestrictScheduling into restrict-node-scheduling", func(t *testing.T) {
 			args := buildShardArgs(nil, &global.NodeAffinity{RestrictScheduling: true})
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.RestrictNodeScheduling, "true"))
+			assert.Equal(t, "true", args[schedulingshardargs.RestrictNodeScheduling])
+			assert.Contains(t, args, schedulingshardargs.RestrictNodeScheduling)
 		})
 
-		It("records restrict-node-scheduling=false explicitly", func() {
+		t.Run("records restrict-node-scheduling=false explicitly", func(t *testing.T) {
 			args := buildShardArgs(nil, &global.NodeAffinity{RestrictScheduling: false})
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.RestrictNodeScheduling, "false"))
+			assert.Contains(t, args, schedulingshardargs.RestrictNodeScheduling)
+			assert.Equal(t, "false", args[schedulingshardargs.RestrictNodeScheduling])
 		})
 
-		It("does not translate NFDGPULabel (it has no scheduler arg)", func() {
+		t.Run("does not translate NFDGPULabel (it has no scheduler arg)", func(t *testing.T) {
 			args := buildShardArgs(nil, &global.NodeAffinity{NFDGPULabel: "nvidia.com/gpu.present"})
-			Expect(args).To(HaveLen(1))
-			Expect(args).To(HaveKey(schedulingshardargs.RestrictNodeScheduling))
+			assert.Len(t, args, 1)
+			assert.Contains(t, args, schedulingshardargs.RestrictNodeScheduling)
 		})
 	})
 
-	Context("RunAIScheduler top-level fields", func() {
-		It("translates the SchedulingShard-facing booleans", func() {
+	t.Run("RunAIScheduler top-level fields", func(t *testing.T) {
+		t.Run("translates the SchedulingShard-facing booleans", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{
 				DetailedFitErrors:     ptr.To(true),
 				AdvancedCSIScheduling: ptr.To(false),
 				Profiling:             &runai_scheduler.Profiling{Enabled: true},
 			}
 			args := buildShardArgs(config, nil)
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.DetailedFitErrors, "true"))
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.ScheduleCSIStorage, "false"))
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.EnableProfiler, "true"))
+			assertHasArg(t, args, schedulingshardargs.DetailedFitErrors, "true")
+			assertHasArg(t, args, schedulingshardargs.ScheduleCSIStorage, "false")
+			assertHasArg(t, args, schedulingshardargs.EnableProfiler, "true")
 		})
 
-		It("omits unset fields", func() {
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{}, nil)).To(BeEmpty())
+		t.Run("omits unset fields", func(t *testing.T) {
+			assert.Empty(t, buildShardArgs(&runai_scheduler.RunAIScheduler{}, nil))
 		})
 
-		It("does not translate scheduler-deployment fields (resources, vpa, ...)", func() {
+		t.Run("does not translate scheduler-deployment fields (resources, vpa, ...)", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{
 				Enabled:              ptr.To(true),
 				GOGC:                 ptr.To(200),
 				InferencePreemptible: ptr.To(true),
 			}
-			Expect(buildShardArgs(config, nil)).To(BeEmpty())
+			assert.Empty(t, buildShardArgs(config, nil))
 		})
 	})
 
-	Context("RunAIScheduler.Args", func() {
-		It("translates every arg into its KAI key", func() {
+	t.Run("RunAIScheduler.Args", func(t *testing.T) {
+		t.Run("translates every arg into its KAI key", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{
 				Args: &runai_scheduler.Args{
 					Verbosity:                        ptr.To(6),
@@ -85,7 +89,7 @@ var _ = Describe("buildShardArgs", func() {
 				},
 			}
 
-			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{
+			assert.Equal(t, map[string]string{
 				schedulingshardargs.Verbosity:                   "6",
 				schedulingshardargs.SchedulerName:               "kai-scheduler",
 				schedulingshardargs.SchedulePeriod:              "1s",
@@ -97,36 +101,36 @@ var _ = Describe("buildShardArgs", func() {
 				schedulingshardargs.AllowConsolidatingReclaim:   "true",
 				schedulingshardargs.DefaultStalenessGracePeriod: "60s",
 				schedulingshardargs.NumOfStatusRecordingWorkers: "5",
-			}))
+			}, buildShardArgs(config, nil))
 		})
 
-		It("omits args that are unset", func() {
+		t.Run("omits args that are unset", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{Verbosity: ptr.To(6)}}
 			args := buildShardArgs(config, nil)
-			Expect(args).To(HaveLen(1))
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.Verbosity, "6"))
+			assert.Len(t, args, 1)
+			assertHasArg(t, args, schedulingshardargs.Verbosity, "6")
 		})
 	})
 
-	Context("RunAIScheduler.Args.ExtraArgs", func() {
-		It("forwards extra args", func() {
+	t.Run("RunAIScheduler.Args.ExtraArgs", func(t *testing.T) {
+		t.Run("forwards extra args", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
 				ExtraArgs: map[string]string{"update-pod-eviction-condition": "true"},
 			}}
-			Expect(buildShardArgs(config, nil)).To(Equal(map[string]string{"update-pod-eviction-condition": "true"}))
+			assert.Equal(t, map[string]string{"update-pod-eviction-condition": "true"}, buildShardArgs(config, nil))
 		})
 
-		It("lets a typed field win over the same key in extra args", func() {
+		t.Run("lets a typed field win over the same key in extra args", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{
 				Verbosity: ptr.To(5),
 				ExtraArgs: map[string]string{schedulingshardargs.Verbosity: "9", "other": "x"},
 			}}
 			args := buildShardArgs(config, nil)
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.Verbosity, "5"))
-			Expect(args).To(HaveKeyWithValue("other", "x"))
+			assertHasArg(t, args, schedulingshardargs.Verbosity, "5")
+			assertHasArg(t, args, "other", "x")
 		})
 
-		It("lets node affinity and top-level fields win over extra args", func() {
+		t.Run("lets node affinity and top-level fields win over extra args", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{
 				DetailedFitErrors: ptr.To(true),
 				Args: &runai_scheduler.Args{ExtraArgs: map[string]string{
@@ -135,33 +139,41 @@ var _ = Describe("buildShardArgs", func() {
 				}},
 			}
 			args := buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true})
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.RestrictNodeScheduling, "true"))
-			Expect(args).To(HaveKeyWithValue(schedulingshardargs.DetailedFitErrors, "true"))
+			assertHasArg(t, args, schedulingshardargs.RestrictNodeScheduling, "true")
+			assertHasArg(t, args, schedulingshardargs.DetailedFitErrors, "true")
 		})
 
-		It("skips empty keys", func() {
+		t.Run("skips empty keys", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{"": "x"}}}
-			Expect(buildShardArgs(config, nil)).To(BeEmpty())
+			assert.Empty(t, buildShardArgs(config, nil))
 		})
 
-		It("is a no-op when nil or empty", func() {
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{}}, nil)).To(BeEmpty())
-			Expect(buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{}}}, nil)).To(BeEmpty())
+		t.Run("is a no-op when nil or empty", func(t *testing.T) {
+			assert.Empty(t, buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{}}, nil))
+			assert.Empty(t, buildShardArgs(&runai_scheduler.RunAIScheduler{Args: &runai_scheduler.Args{ExtraArgs: map[string]string{}}}, nil))
 		})
 	})
 
-	Context("full conversion", func() {
-		It("combines the node-affinity policy with the scheduler config", func() {
+	t.Run("full conversion", func(t *testing.T) {
+		t.Run("combines the node-affinity policy with the scheduler config", func(t *testing.T) {
 			config := &runai_scheduler.RunAIScheduler{
 				DetailedFitErrors: ptr.To(true),
 				Args:              &runai_scheduler.Args{Verbosity: ptr.To(6)},
 			}
 
-			Expect(buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true})).To(Equal(map[string]string{
+			assert.Equal(t, map[string]string{
 				schedulingshardargs.RestrictNodeScheduling: "true",
 				schedulingshardargs.DetailedFitErrors:      "true",
 				schedulingshardargs.Verbosity:              "6",
-			}))
+			}, buildShardArgs(config, &global.NodeAffinity{RestrictScheduling: true}))
 		})
 	})
-})
+}
+
+// assertHasArg asserts args holds key with the given value.
+func assertHasArg(t *testing.T, args map[string]string, key, value string) {
+	t.Helper()
+	got, ok := args[key]
+	require.True(t, ok, "expected key %q in %v", key, args)
+	assert.Equal(t, value, got)
+}

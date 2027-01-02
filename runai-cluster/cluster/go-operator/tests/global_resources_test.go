@@ -9,25 +9,23 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
-
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
-
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	ccontroller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/controllers/run"
 	controller "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/controllers/run"
-	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
 	outils "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/operands/utils"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/util"
-	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
 )
 
-var _ = Describe("Global Sub-Resources", func() {
-	Context("Resources", func() {
-		It("should populate global sub-resources to relevant operands objects", func() {
+func TestGlobalSubResources(t *testing.T) {
+	t.Run("Resources", func(t *testing.T) {
+		t.Run("should populate global sub-resources to relevant operands objects", func(t *testing.T) {
+			f := newFixture(t)
+
 			// Prepare
 			// Maps a global resource name to it's test case
 			cases := map[string]struct {
@@ -50,7 +48,7 @@ var _ = Describe("Global Sub-Resources", func() {
 						&appsv1.DaemonSet{},
 					},
 					expectedSubResources: []interface{}{
-						outils.GlobalSecurityContext(runaiConfig),
+						outils.GlobalSecurityContext(f.runaiConfig),
 					},
 				},
 				"volumes": {
@@ -60,7 +58,7 @@ var _ = Describe("Global Sub-Resources", func() {
 						&appsv1.StatefulSet{},
 						&appsv1.DaemonSet{},
 					},
-					expectedSubResources: util.SliceToInterface(outils.GlobalVolumes(runaiConfig)),
+					expectedSubResources: util.SliceToInterface(outils.GlobalVolumes(f.runaiConfig)),
 				},
 				"volume-mounts": {
 					excludedOperands: util.SliceToMap([]string{}),
@@ -69,29 +67,29 @@ var _ = Describe("Global Sub-Resources", func() {
 						&appsv1.StatefulSet{},
 						&appsv1.DaemonSet{},
 					},
-					expectedSubResources: util.SliceToInterface(outils.GlobalVolumes(runaiConfig)),
+					expectedSubResources: util.SliceToInterface(outils.GlobalVolumes(f.runaiConfig)),
 				},
 			}
 
 			// Act
-			hybridClient := kc.New(k8s, k8s, nil)
-			managedOperands := ccontroller.NewManagedOperands(apiCtx, hybridClient, hybridClient, runaiConfig)
-			resources, err := controller.ResourcesForOperands(apiCtx,
+			hybridClient := f.hybridClient()
+			managedOperands := controller.NewManagedOperands(f.apiCtx, hybridClient, hybridClient, f.runaiConfig)
+			resources, err := controller.ResourcesForOperands(f.apiCtx,
 				managedOperands.GetRemoteClusterEnabled())
 
 			// Assert
-			ExpectNoErr(err)
-			Expect(resources.CreateOrUpdate).NotTo(BeEmpty())
+			require.NoError(t, err)
+			require.NotEmpty(t, resources.CreateOrUpdate)
 
 			// For each case, check that the relevant objects are populated with the expected resources
-			for _, c := range cases {
+			for name, c := range cases {
 				for _, resource := range resources.CreateOrUpdate {
 					if _, ok := c.excludedOperands[resource.OperandName()]; ok {
 						continue
 					}
 
 					object, err := resource.Object(context.Background())
-					ExpectNoErr(err)
+					require.NoError(t, err)
 
 					if !isRelevantObject(object, c.relevantObjects) {
 						continue
@@ -99,18 +97,17 @@ var _ = Describe("Global Sub-Resources", func() {
 
 					for _, expectedSubResource := range c.expectedSubResources {
 						expectedSubResourceJson, err := json.Marshal(expectedSubResource)
-						ExpectNoErr(err)
+						require.NoError(t, err)
 						objectJson, err := json.Marshal(object)
-						ExpectNoErr(err)
+						require.NoError(t, err)
 
-						Expect(objectJson).To(ContainSubstring(string(expectedSubResourceJson)))
+						assert.Contains(t, string(objectJson), string(expectedSubResourceJson), name)
 					}
 				}
 			}
-
 		})
 	})
-})
+}
 
 func isRelevantObject(object client.Object, relevantObjects []client.Object) bool {
 	for _, relevantObject := range relevantObjects {

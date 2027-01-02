@@ -6,101 +6,107 @@
 package tests
 
 import (
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/agent"
-	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/agent/resources"
-	kc "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client"
-	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/agent"
+	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/operands/agent/resources"
+	. "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/tests/utils"
 )
 
-var _ = Describe("Agent Operand", func() {
-	Context("Resources", func() {
-		It("should have resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			op := agent.Operand(hybridClient, runaiConfig)
-			Expect(op.Resources()).NotTo(BeEmpty())
+func TestAgentOperand(t *testing.T) {
+	t.Run("Resources", func(t *testing.T) {
+		t.Run("should have resources", func(t *testing.T) {
+			f := newFixture(t)
+			op := agent.Operand(f.hybridClient(), f.runaiConfig)
+			assert.NotEmpty(t, op.Resources())
 		})
 
-		It("should create desired resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			op := agent.Operand(hybridClient, runaiConfig)
+		t.Run("should create desired resources", func(t *testing.T) {
+			f := newFixture(t)
+			op := agent.Operand(f.hybridClient(), f.runaiConfig)
 			for _, res := range op.Resources() {
-				obj, err := res.Object(apiCtx)
-				ExpectNoErr(err)
+				obj, err := res.Object(f.apiCtx)
+				require.NoError(t, err)
 				if obj != nil {
-					ExpectGetResource(k8s, obj)
+					ExpectGetResource(t, f.k8s, obj)
 				}
 			}
 		})
 
-		It("should re-create deleted resources", func() {
-			hybridClient := kc.New(k8s, k8s, nil)
-			op := agent.Operand(hybridClient, runaiConfig)
+		t.Run("should re-create deleted resources", func(t *testing.T) {
+			f := newFixture(t)
+			op := agent.Operand(f.hybridClient(), f.runaiConfig)
 			for _, res := range op.Resources() {
-				obj, err := res.Object(apiCtx)
-				ExpectNoErr(err)
+				obj, err := res.Object(f.apiCtx)
+				require.NoError(t, err)
 				if obj != nil && res.Enabled() {
-					DeleteAndPollUntilDeleted(k8s, obj)
+					DeleteAndPollUntilDeleted(t, f.k8s, obj)
 				}
 			}
 
-			EventuallyWithTimeout(func() bool {
+			EventuallyWithTimeout(t, func() bool {
 				reCreated := true
 				for _, res := range op.Resources() {
-					obj, _ := res.Object(apiCtx)
+					obj, _ := res.Object(f.apiCtx)
 					if obj != nil && res.Enabled() {
-						if !ResourceExists(k8s, obj) {
+						if !ResourceExists(f.k8s, obj) {
 							reCreated = false
 						}
 					}
 				}
 				return reCreated
-			}).Should(BeTrue())
+			})
 		})
 
-		Context("Deployment", func() {
-			It("should reconcile a modified deployment", func() {
-				hybridClient := kc.New(k8s, k8s, nil)
-				deployRes := resources.NewDeploymentResource("agent", hybridClient, runaiConfig)
-				deployment, err := deployRes.Object(apiCtx)
-				ExpectNoErr(err)
+		t.Run("Deployment", func(t *testing.T) {
+			t.Run("should reconcile a modified deployment", func(t *testing.T) {
+				f := newFixture(t)
+				deployRes := resources.NewDeploymentResource("agent", f.hybridClient(), f.runaiConfig)
+				deployment, err := deployRes.Object(f.apiCtx)
+				require.NoError(t, err)
 
 				changedScheduler := "run.ai/test"
 				deployment.(*appsv1.Deployment).Spec.
 					Template.Spec.SchedulerName = changedScheduler
 
-				EventuallyUpdateResource(k8s, deployment)
+				EventuallyUpdateResource(t, f.k8s, deployment)
 
-				EventuallyWithTimeout(func() bool {
-					ExpectGetResource(k8s, deployment)
+				// The operator is expected to revert the change.
+				EventuallyWithTimeout(t, func() bool {
+					if GetResourceE(f.k8s, deployment) != nil {
+						return false
+					}
 					return deployment.(*appsv1.Deployment).Spec.
-						Template.Spec.SchedulerName == changedScheduler
-				}).Should(BeFalse())
+						Template.Spec.SchedulerName != changedScheduler
+				})
 			})
 		})
 
-		Context("ServiceMonitor", func() {
-			It("should reconcile a modified servicemonitor", func() {
-				hybridClient := kc.New(k8s, k8s, nil)
-				smRes := resources.NewServiceMonitorResource("agent", hybridClient, runaiConfig)
-				svcMonitor, err := smRes.Object(apiCtx)
-				ExpectNoErr(err)
+		t.Run("ServiceMonitor", func(t *testing.T) {
+			t.Run("should reconcile a modified servicemonitor", func(t *testing.T) {
+				f := newFixture(t)
+				smRes := resources.NewServiceMonitorResource("agent", f.hybridClient(), f.runaiConfig)
+				svcMonitor, err := smRes.Object(f.apiCtx)
+				require.NoError(t, err)
 
 				changedJobLabel := "run.ai/test"
 				svcMonitor.(*monitoringv1.ServiceMonitor).Spec.JobLabel = changedJobLabel
 
-				EventuallyUpdateResource(k8s, svcMonitor)
+				EventuallyUpdateResource(t, f.k8s, svcMonitor)
 
-				EventuallyWithTimeout(func() string {
-					ExpectGetResource(k8s, svcMonitor)
-					return svcMonitor.(*monitoringv1.ServiceMonitor).Spec.JobLabel
-				}).Should(Equal(changedJobLabel))
+				EventuallyWithTimeout(t, func() bool {
+					if GetResourceE(f.k8s, svcMonitor) != nil {
+						return false
+					}
+					return svcMonitor.(*monitoringv1.ServiceMonitor).Spec.JobLabel == changedJobLabel
+				})
 			})
 		})
 	})
-})
+}

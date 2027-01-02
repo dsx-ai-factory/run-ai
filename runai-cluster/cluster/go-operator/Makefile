@@ -141,7 +141,7 @@ test-unit: test-go ## Run unit tests only
 .PHONY: test-envtest
 test-envtest: manifests generate envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path --arch amd64)" \
-		$(GINKGO_COMMAND) run -v -r --skip-package=./tests --ldflags=${LDFLAGS} -cover --output-dir ./testbin/ ./...
+		go test -v -ldflags="${LDFLAGS}" -coverprofile=./testbin/coverprofile.out $$(go list ./... | grep -v '/tests')
 	egrep -v 'tests/|apis/' < ./testbin/coverprofile.out > cover.out
 
 .PHONY: lint

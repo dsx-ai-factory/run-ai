@@ -6,34 +6,30 @@
 package resources
 
 import (
+	"testing"
+
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/internal/run/utils"
-	runaiv1 "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/common"
 	"github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/sdk/apis/run/v1/global"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
 const testClusterURL = "https://cluster.example.com"
 
-var _ = Describe("ClusterApi HTTPRoute", func() {
-
-	var runaiConfig *runaiv1.RunaiConfig
-
-	BeforeEach(func() {
-		runaiConfig = utils.GetDefaultRunaiConfig()
-	})
-
-	Context("Enabled", func() {
-		It("should be disabled when gatewayAPI is nil", func() {
+func TestClusterApiHTTPRoute(t *testing.T) {
+	t.Run("Enabled", func(t *testing.T) {
+		t.Run("should be disabled when gatewayAPI is nil", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = nil
 			r := NewHTTPRouteResource("cluster-api", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeFalse())
+			assert.False(t, r.Enabled())
 		})
 
-		It("should be disabled when gatewayAPI.name is empty", func() {
+		t.Run("should be disabled when gatewayAPI.name is empty", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "",
@@ -41,10 +37,11 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			r := NewHTTPRouteResource("cluster-api", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeFalse())
+			assert.False(t, r.Enabled())
 		})
 
-		It("should be enabled when gatewayAPI.enabled is true and clusterURL is set", func() {
+		t.Run("should be enabled when gatewayAPI.enabled is true and clusterURL is set", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "my-gw",
@@ -52,12 +49,13 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			r := NewHTTPRouteResource("cluster-api", nil, runaiConfig)
-			Expect(r.Enabled()).To(BeTrue())
+			assert.True(t, r.Enabled())
 		})
 	})
 
-	Context("initClusterApiHTTPRoute", func() {
-		It("should create HTTPRoute with /cluster-api path", func() {
+	t.Run("initClusterApiHTTPRoute", func(t *testing.T) {
+		t.Run("should create HTTPRoute with /cluster-api path", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -65,20 +63,21 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			route := &gwv1.HTTPRoute{}
-			Expect(initClusterApiHTTPRoute(runaiConfig, route)).To(Succeed())
+			require.NoError(t, initClusterApiHTTPRoute(runaiConfig, route))
 
-			Expect(route.Name).To(Equal(clusterApiHTTPRouteName))
-			Expect(route.Spec.Hostnames).To(HaveLen(1))
-			Expect(string(route.Spec.Hostnames[0])).To(Equal("cluster.example.com"))
-			Expect(route.Spec.ParentRefs).To(HaveLen(1))
-			Expect(string(route.Spec.ParentRefs[0].Name)).To(Equal("test-gateway"))
+			assert.Equal(t, clusterApiHTTPRouteName, route.Name)
+			require.Len(t, route.Spec.Hostnames, 1)
+			assert.Equal(t, "cluster.example.com", string(route.Spec.Hostnames[0]))
+			require.Len(t, route.Spec.ParentRefs, 1)
+			assert.Equal(t, "test-gateway", string(route.Spec.ParentRefs[0].Name))
 
-			Expect(route.Spec.Rules).To(HaveLen(1))
-			Expect(route.Spec.Rules[0].Matches).To(HaveLen(1))
-			Expect(*route.Spec.Rules[0].Matches[0].Path.Value).To(Equal("/cluster-api"))
+			require.Len(t, route.Spec.Rules, 1)
+			require.Len(t, route.Spec.Rules[0].Matches, 1)
+			assert.Equal(t, "/cluster-api", *route.Spec.Rules[0].Matches[0].Path.Value)
 		})
 
-		It("should route to cluster-api backend on correct port", func() {
+		t.Run("should route to cluster-api backend on correct port", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -86,15 +85,16 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			route := &gwv1.HTTPRoute{}
-			Expect(initClusterApiHTTPRoute(runaiConfig, route)).To(Succeed())
+			require.NoError(t, initClusterApiHTTPRoute(runaiConfig, route))
 
 			backendRefs := route.Spec.Rules[0].BackendRefs
-			Expect(backendRefs).To(HaveLen(1))
-			Expect(string(backendRefs[0].Name)).To(Equal(name))
-			Expect(int(*backendRefs[0].Port)).To(Equal(int(serviceInPort)))
+			require.Len(t, backendRefs, 1)
+			assert.Equal(t, name, string(backendRefs[0].Name))
+			assert.Equal(t, int(serviceInPort), int(*backendRefs[0].Port))
 		})
 
-		It("should include security header filter", func() {
+		t.Run("should include security header filter", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "test-gateway",
@@ -102,13 +102,14 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			route := &gwv1.HTTPRoute{}
-			Expect(initClusterApiHTTPRoute(runaiConfig, route)).To(Succeed())
+			require.NoError(t, initClusterApiHTTPRoute(runaiConfig, route))
 
-			Expect(route.Spec.Rules[0].Filters).To(HaveLen(1))
-			Expect(route.Spec.Rules[0].Filters[0].Type).To(Equal(gwv1.HTTPRouteFilterResponseHeaderModifier))
+			require.Len(t, route.Spec.Rules[0].Filters, 1)
+			assert.Equal(t, gwv1.HTTPRouteFilterResponseHeaderModifier, route.Spec.Rules[0].Filters[0].Type)
 		})
 
-		It("should use per-operand gateway override when set", func() {
+		t.Run("should use per-operand gateway override when set", func(t *testing.T) {
+			runaiConfig := utils.GetDefaultRunaiConfig()
 			runaiConfig.Spec.Global.GatewayAPI = &global.GatewayAPI{
 				Enabled:   ptr.To(true),
 				Name:      "global-gateway",
@@ -120,12 +121,12 @@ var _ = Describe("ClusterApi HTTPRoute", func() {
 			}
 			runaiConfig.Spec.Internal.Global.ClusterURL = testClusterURL
 			route := &gwv1.HTTPRoute{}
-			Expect(initClusterApiHTTPRoute(runaiConfig, route)).To(Succeed())
+			require.NoError(t, initClusterApiHTTPRoute(runaiConfig, route))
 
-			Expect(route.Spec.ParentRefs).To(HaveLen(1))
-			Expect(string(route.Spec.ParentRefs[0].Name)).To(Equal("override-gateway"))
-			Expect(route.Spec.ParentRefs[0].Namespace).NotTo(BeNil())
-			Expect(string(*route.Spec.ParentRefs[0].Namespace)).To(Equal("override-ns"))
+			require.Len(t, route.Spec.ParentRefs, 1)
+			assert.Equal(t, "override-gateway", string(route.Spec.ParentRefs[0].Name))
+			require.NotNil(t, route.Spec.ParentRefs[0].Namespace)
+			assert.Equal(t, "override-ns", string(*route.Spec.ParentRefs[0].Namespace))
 		})
 	})
-})
+}

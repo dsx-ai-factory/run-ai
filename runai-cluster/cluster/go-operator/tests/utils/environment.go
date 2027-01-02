@@ -10,14 +10,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"testing"
+	"time"
 
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"
 
 	appsv1 "k8s.io/api/apps/v1"
-
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -31,13 +32,14 @@ import (
 	kcfake "github.com/dsx-ai-factory/run-ai/runai-cluster/cluster/go-operator/pkg/kube-client/fake"
 )
 
-func EnvironmentSetup(suite string) (*envtest.Environment, kc.HybridClient, context.Context) {
-	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true),
+func EnvironmentSetup(t *testing.T, suite string) (*envtest.Environment, kc.HybridClient, context.Context) {
+	t.Helper()
+	logf.SetLogger(zap.New(zap.WriteTo(os.Stderr), zap.UseDevMode(true),
 		func(o *zap.Options) {
 			o.TimeEncoder = zapcore.ISO8601TimeEncoder
 		}))
 
-	By(fmt.Sprintf("bootstrapping test environment for [%s]", suite))
+	t.Logf("bootstrapping test environment for [%s]", suite)
 	testEnv := &envtest.Environment{
 		CRDDirectoryPaths:       findCRDsPaths(),
 		ErrorIfCRDPathMissing:   true,
@@ -48,16 +50,16 @@ func EnvironmentSetup(suite string) (*envtest.Environment, kc.HybridClient, cont
 	}
 
 	cfg, err := testEnv.Start()
-	ExpectWithOffset(1, err).NotTo(HaveOccurred())
-	ExpectWithOffset(1, cfg).NotTo(BeNil())
+	require.NoError(t, err)
+	require.NotNil(t, cfg)
 
 	k8sClient, err := client.New(cfg, client.Options{Scheme: scheme_init.Scheme()})
-	ExpectWithOffset(1, err).NotTo(HaveOccurred())
-	ExpectWithOffset(1, k8sClient).NotTo(BeNil())
+	require.NoError(t, err)
+	require.NotNil(t, k8sClient)
 
 	hybridClient := kcfake.New(k8sClient, k8sClient, nil)
 
-	By("creating testing namespaces")
+	t.Log("creating testing namespaces")
 	runaiNamespace := &v1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: TestingNamespace,
@@ -67,40 +69,72 @@ func EnvironmentSetup(suite string) (*envtest.Environment, kc.HybridClient, cont
 		},
 	}
 
-	ExpectCreateResource(k8sClient, runaiNamespace)
+	ExpectCreateResource(t, k8sClient, runaiNamespace)
 
-	By("waiting for dcgm-exporter to be ready")
-	EventuallyWithTimeout(func() bool {
+	t.Log("waiting for dcgm-exporter to be ready")
+	EventuallyWithTimeout(t, func() bool {
 		ds := &appsv1.DaemonSet{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "nvidia-dcgm-exporter",
 				Namespace: consts.GPUOperatorNamespace,
 			},
 		}
-		ExpectGetResource(k8sClient, ds)
+		if err := GetResourceE(k8sClient, ds); err != nil {
+			return false
+		}
 
 		return ds.Status.CurrentNumberScheduled == ds.Status.DesiredNumberScheduled
-	}).Should(BeTrue())
+	})
 
 	return testEnv, hybridClient, context.Background()
 }
 
-func EnvironmentTeardown(testEnv *envtest.Environment, suite string) {
-	By(fmt.Sprintf("tearing down the test environment for [%s]", suite))
+// EnvironmentTeardown deletes the testing namespace and stops the envtest control plane. It takes no
+// *testing.T so it can be used from TestMain, after all tests have finished.
+func EnvironmentTeardown(testEnv *envtest.Environment, suite string) error {
+	fmt.Fprintf(os.Stderr, "tearing down the test environment for [%s]\n", suite)
 	k8sClient, err := client.New(testEnv.Config, client.Options{Scheme: scheme_init.Scheme()})
-	ExpectWithOffset(1, err).NotTo(HaveOccurred())
-	ExpectWithOffset(1, k8sClient).NotTo(BeNil())
+	if err != nil {
+		return fmt.Errorf("creating client for teardown: %w", err)
+	}
 
-	By("deleting testing namespaces")
+	fmt.Fprintln(os.Stderr, "deleting testing namespaces")
 	testingNamespace := &v1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: TestingNamespace,
 		},
 	}
 
-	DeleteAndPollUntilDeleted(k8sClient, testingNamespace, 20*TimeoutUnit)
+	if err := deleteAndWait(k8sClient, testingNamespace, false, 20*TimeoutUnit); err != nil {
+		return err
+	}
 
-	Expect(testEnv.Stop()).To(Succeed())
+	return testEnv.Stop()
+}
+
+// deleteAndWait deletes the resource and waits until it is gone. It does not depend on *testing.T.
+func deleteAndWait(k8sClient client.Client, resource client.Object, immediately bool, timeout time.Duration) error {
+	deleteOptions := &client.DeleteOptions{}
+	var gracePeriodSeconds int64 = 0
+	if immediately {
+		deleteOptions.GracePeriodSeconds = &gracePeriodSeconds
+	}
+
+	if err := k8sClient.Delete(globalAPIContext, resource, deleteOptions); err != nil && !errors.IsNotFound(err) {
+		return err
+	}
+
+	deadline := time.Now().Add(timeout)
+	for {
+		err := k8sClient.Get(globalAPIContext, NamespacedNameFor(resource), resource)
+		if errors.IsNotFound(err) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("timed out after %s waiting for %s to be deleted", timeout, resource.GetName())
+		}
+		time.Sleep(PollingUnit)
+	}
 }
 
 func findCRDsPaths() []string {
