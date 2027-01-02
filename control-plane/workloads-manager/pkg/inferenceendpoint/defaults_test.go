@@ -38,7 +38,7 @@ var _ = Describe("Administrator inference endpoint defaults", func() {
 	It("resolves the administrator Gateway and the approved EPP profile", func() {
 		defaults, err := ResolveDefaults(status)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "gie-v1.5"}))
+		Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "llm-d-router-v1.1"}))
 	})
 
 	It("leaves clusters that do not advertise the new contract unchanged", func() {
@@ -85,14 +85,14 @@ var _ = Describe("Administrator inference endpoint defaults", func() {
 			(*status.Operands)["inference-endpoint-controller"] = clustersapi.ClusterReportedStatusOperandsValue{Ready: false}
 			defaults, err := ResolveDefaultsForUpdate(status)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "gie-v1.5"}))
+			Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "llm-d-router-v1.1"}))
 		})
 
 		It("accepts a cluster that does not report the integration version during a component rollout", func() {
 			status.Config.Get().InferenceEndpointSchemaVersion.Unset()
 			defaults, err := ResolveDefaultsForUpdate(status)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: EPPProfileGIEv15}))
+			Expect(defaults).To(Equal(&Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: EPPProfileLLMDRouterV11}))
 		})
 
 		It("still rejects a cluster that reports no version and no Gateway", func() {

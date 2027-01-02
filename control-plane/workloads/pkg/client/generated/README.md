@@ -559,7 +559,6 @@ Class | Method | HTTP request | Description
  - [LoadAwareRoutingProfileOptionsOptionsInner](docs/LoadAwareRoutingProfileOptionsOptionsInner.md)
  - [LoadAwareRoutingProfileRules](docs/LoadAwareRoutingProfileRules.md)
  - [LoadAwareRoutingRules](docs/LoadAwareRoutingRules.md)
- - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [ManifestSnapshotRequest](docs/ManifestSnapshotRequest.md)
  - [ManifestSnapshotResponse](docs/ManifestSnapshotResponse.md)
  - [MasterSpec](docs/MasterSpec.md)

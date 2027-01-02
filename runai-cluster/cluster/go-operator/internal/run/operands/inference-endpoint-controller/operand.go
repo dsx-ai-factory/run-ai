@@ -49,8 +49,6 @@ func (o *operand) Status(ctx context.Context) (operands.Status, error) {
 		{"inference.platform.run.ai/v1alpha1", "InferenceEndpoint"},
 		{"gateway.networking.k8s.io/v1", "HTTPRoute"},
 		{"inference.networking.k8s.io/v1", "InferencePool"},
-		{"inference.networking.x-k8s.io/v1alpha2", "InferenceModelRewrite"},
-		{"inference.networking.x-k8s.io/v1alpha2", "InferenceObjective"},
 	} {
 		list, err := discoveryClient.ServerResourcesForGroupVersion(required.groupVersion)
 		if err != nil && !kerrors.IsNotFound(err) {

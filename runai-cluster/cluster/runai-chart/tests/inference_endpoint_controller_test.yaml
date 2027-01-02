@@ -37,7 +37,7 @@ tests:
       - contains:
           path: rules
           content:
-            apiGroups: [inference.networking.x-k8s.io]
+            apiGroups: [llm-d.ai]
             resources: [inferencemodelrewrites, inferenceobjectives]
             verbs: [get, list, watch]
       - equal:

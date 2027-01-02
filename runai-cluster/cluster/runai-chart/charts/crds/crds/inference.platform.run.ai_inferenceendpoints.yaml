@@ -73,41 +73,31 @@ spec:
                     description: profile selects a versioned configuration, image,
                       startup flags and ports.
                     enum:
-                    - gie-v1.5
+                    - llm-d-router-v1.1
                     type: string
                   scheduling:
                     description: scheduling tunes pod selection.
                     properties:
-                      scorers:
-                        description: scorers and their weights. Defaults to queue
-                          30, kvCache 20, prefixCache 10.
-                        items:
-                          description: ScorerSpec is one scoring signal and how much
-                            it counts.
-                          properties:
-                            type:
-                              description: type of the scorer.
-                              enum:
-                              - queue
-                              - kvCache
-                              - prefixCache
-                              type: string
-                            weight:
-                              description: |-
-                                weight of this scorer relative to the others. 0 keeps the scorer loaded
-                                but ignores its opinion.
-                              format: int32
-                              maximum: 100
-                              minimum: 0
-                              type: integer
-                          required:
-                          - type
-                          - weight
-                          type: object
-                        type: array
-                        x-kubernetes-list-map-keys:
-                        - type
-                        x-kubernetes-list-type: map
+                      prefixCacheAffinity:
+                        description: |-
+                          prefixCacheAffinity tunes the prefix-cache affinity filter. Omitted means
+                          the filter is on with maxTTFTPenaltyMs 5000.
+                        properties:
+                          enabled:
+                            description: |-
+                              enabled turns the filter on. When it is off the picker chooses by load
+                              alone. Omitted means true.
+                            type: boolean
+                          maxTTFTPenaltyMs:
+                            description: |-
+                              maxTTFTPenaltyMs is how many milliseconds later the first token may come
+                              from the best pod that holds the prefix than from the best pod without it.
+                              Above it the picker stops preferring the prefix for that request. It has no
+                              effect when the filter is off. Omitted means 5000.
+                            format: int32
+                            minimum: 1
+                            type: integer
+                        type: object
                     type: object
                 required:
                 - profile

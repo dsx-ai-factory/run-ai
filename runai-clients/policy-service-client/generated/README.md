@@ -386,7 +386,6 @@ Class | Method | HTTP request | Description
  - [LoadAwareRoutingProfileOptionsOptionsInner](docs/LoadAwareRoutingProfileOptionsOptionsInner.md)
  - [LoadAwareRoutingProfileRules](docs/LoadAwareRoutingProfileRules.md)
  - [LoadAwareRoutingRules](docs/LoadAwareRoutingRules.md)
- - [LoadAwareRoutingWeights](docs/LoadAwareRoutingWeights.md)
  - [Mapping](docs/Mapping.md)
  - [MappingCreUpdRequest](docs/MappingCreUpdRequest.md)
  - [MappingDeleteSpecSelectorsReq](docs/MappingDeleteSpecSelectorsReq.md)

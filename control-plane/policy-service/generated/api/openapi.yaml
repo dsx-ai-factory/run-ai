@@ -10131,45 +10131,15 @@ components:
         How load-aware routing picks a replica for each request. Requires enabled to be true.
 
         Possible values:
-        - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default)
-        - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse.
-        - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat.
-        - `custom`: Set the weights yourself. For experts with measured traffic.
+        - `balanced`: Keeps requests that share a prompt beginning on the replicas that already hold it, and picks the least loaded of them; moves a request away when the wait there gets too long. Good default for chat and assistants. (Default)
+        - `leastLoaded`: Sends each request to the least loaded replica and ignores cached prompts. For traffic with little prompt reuse.
+        - `cacheAffinity`: Like balanced, but stays with the replica that holds the prompt beginning for longer before moving away. For long system prompts, RAG and multi-turn chat.
       enum:
       - balanced
       - leastLoaded
       - cacheAffinity
-      - custom
       nullable: true
       type: string
-    LoadAwareRoutingWeights:
-      description: "The relative weight of each routing signal, used only with the\
-        \ custom profile. Only the ratios matter; 0 turns a signal off. At least one\
-        \ weight must be above 0."
-      nullable: true
-      properties:
-        queue:
-          description: Prefer replicas with fewer queued requests.
-          format: int32
-          maximum: 100
-          minimum: 0
-          nullable: true
-          type: integer
-        kvCache:
-          description: Prefer replicas with more free KV cache.
-          format: int32
-          maximum: 100
-          minimum: 0
-          nullable: true
-          type: integer
-        prefixCache:
-          description: Prefer replicas that already hold the beginning of the prompt.
-          format: int32
-          maximum: 100
-          minimum: 0
-          nullable: true
-          type: integer
-      type: object
     LoadAwareRoutingModelServer:
       description: |
         The engine that serves the model, so that load-aware routing reads its metrics. Requires enabled to be true.
@@ -10197,8 +10167,6 @@ components:
           type: boolean
         profile:
           $ref: '#/components/schemas/LoadAwareRoutingProfile'
-        weights:
-          $ref: '#/components/schemas/LoadAwareRoutingWeights'
         modelServer:
           $ref: '#/components/schemas/LoadAwareRoutingModelServer'
       type: object

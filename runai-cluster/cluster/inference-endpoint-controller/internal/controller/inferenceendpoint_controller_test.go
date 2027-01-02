@@ -113,7 +113,7 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 					GatewayRef: inferencev1alpha1.GatewayReference{Name: gatewayName},
 					Hostnames:  []string{"llama3.test"},
 				},
-				Epp: inferencev1alpha1.EppSpec{Profile: inferencev1alpha1.EppProfileGIEV15},
+				Epp: inferencev1alpha1.EppSpec{Profile: inferencev1alpha1.EppProfileLLMDRouterV11},
 			},
 		}
 		Expect(k8sClient.Create(ctx, endpoint)).To(Succeed())
@@ -242,6 +242,25 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(endpoint.Status.ObservedGeneration).To(Equal(endpoint.Generation))
 	})
 
+	It("reports Ready=False ApplyFailed and applies nothing when the spec cannot be rendered", func() {
+		// The CRD schema accepts a dotted name, but the EPP Service name must be a DNS label.
+		dotted := endpoint.DeepCopy()
+		dotted.ObjectMeta = metav1.ObjectMeta{Name: "llama3.1", Namespace: ns}
+		Expect(k8sClient.Create(ctx, dotted)).To(Succeed())
+		key := types.NamespacedName{Name: dotted.Name, Namespace: ns}
+		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: key})
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(k8sClient.Get(ctx, key, dotted)).To(Succeed())
+		ready := meta.FindStatusCondition(dotted.Status.Conditions, inferencev1alpha1.ConditionReady)
+		Expect(ready).NotTo(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+		Expect(ready.Reason).To(Equal(inferencev1alpha1.ReasonApplyFailed))
+		Expect(ready.Message).To(ContainSubstring("must not contain dots"))
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: dotted.Name + "-epp", Namespace: ns}, &corev1.ConfigMap{})).
+			To(MatchError(errors.IsNotFound, "IsNotFound"), "nothing is applied for a rejected spec")
+	})
+
 	It("recreates a child that was deleted", func() {
 		_, err := reconciler.Reconcile(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
@@ -272,7 +291,7 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		_, err = reconciler.Reconcile(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(k8sClient.Get(ctx, key, dep)).To(Succeed())
-		Expect(dep.Spec.Template.Spec.Containers[0].Image).To(Equal(inferencev1alpha1.EppImageGIEV15))
+		Expect(dep.Spec.Template.Spec.Containers[0].Image).To(Equal(inferencev1alpha1.EppImageLLMDRouterV11))
 	})
 
 	It("puts the auth proxy in front of the EPP's Envoy when the endpoint is protected", func() {
@@ -317,32 +336,6 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(render.EnvoyPort).To(Equal(inferencev1alpha1.EnvoyPort), "the API and the renderer agree on the Envoy port")
 	})
 
-	It("writes scorer weights into the EPP ConfigMap and rolls the Deployment", func() {
-		_, err := reconciler.Reconcile(ctx, request)
-		Expect(err).NotTo(HaveOccurred())
-		dep := &appsv1.Deployment{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
-		hashBefore := dep.Spec.Template.Annotations[render.ConfigHashAnnotation]
-		Expect(hashBefore).NotTo(BeEmpty())
-
-		By("changing the weights on the endpoint")
-		Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
-		endpoint.Spec.Epp.Scheduling = &inferencev1alpha1.SchedulingSpec{Scorers: []inferencev1alpha1.ScorerSpec{
-			{Type: inferencev1alpha1.ScorerPrefixCache, Weight: 100},
-		}}
-		Expect(k8sClient.Update(ctx, endpoint)).To(Succeed())
-		_, err = reconciler.Reconcile(ctx, request)
-		Expect(err).NotTo(HaveOccurred())
-
-		cm := &corev1.ConfigMap{}
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, cm)).To(Succeed())
-		Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(`pluginRef: "?prefix-cache-scorer"?\n\s+weight: 100\n`))
-		Expect(cm.Data["default-plugins.yaml"]).NotTo(ContainSubstring("queue-scorer"))
-
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
-		Expect(dep.Spec.Template.Annotations[render.ConfigHashAnnotation]).NotTo(Equal(hashBefore), "pod template must change so the EPP restarts")
-	})
-
 	DescribeTable("reads the metrics of the model server",
 		func(modelServer inferencev1alpha1.ModelServer, extractor string) {
 			Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
@@ -355,8 +348,8 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, cm)).To(Succeed())
 			Expect(cm.Data["default-plugins.yaml"]).To(MatchRegexp(extractor))
 		},
-		Entry("omitted reads vLLM metrics, the GIE default", inferencev1alpha1.ModelServer(""), `type: "?core-metrics-extractor"?\n\s*schedulingProfiles:`),
-		Entry("vllm reads vLLM metrics, the GIE default", inferencev1alpha1.ModelServerVLLM, `type: "?core-metrics-extractor"?\n\s*schedulingProfiles:`),
+		Entry("omitted reads vLLM metrics, the picker default", inferencev1alpha1.ModelServer(""), `type: "?core-metrics-extractor"?\n\s*- type: "?utilization-detector"?\n`),
+		Entry("vllm reads vLLM metrics, the picker default", inferencev1alpha1.ModelServerVLLM, `type: "?core-metrics-extractor"?\n\s*- type: "?utilization-detector"?\n`),
 		Entry("sglang reads SGLang metrics", inferencev1alpha1.ModelServerSGLang, `type: "?core-metrics-extractor"?\n\s+parameters:\n\s+defaultEngine: "?sglang"?\n`),
 	)
 
@@ -366,7 +359,7 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(k8sClient.Update(ctx, endpoint)).To(MatchError(ContainSubstring("spec.epp.modelServer")))
 	})
 
-	It("waits for the updated EPP Deployment before reporting new scorer settings Ready", func() {
+	It("waits for the updated EPP Deployment before reporting new scheduling settings Ready", func() {
 		_, err := reconciler.Reconcile(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
 		acceptRoute(ctx, ns, routeName)
@@ -376,10 +369,10 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
 		Expect(meta.IsStatusConditionTrue(endpoint.Status.Conditions, inferencev1alpha1.ConditionReady)).To(BeTrue())
 
-		By("changing scorers while the previous EPP replica is still available")
-		endpoint.Spec.Epp.Scheduling = &inferencev1alpha1.SchedulingSpec{Scorers: []inferencev1alpha1.ScorerSpec{
-			{Type: inferencev1alpha1.ScorerPrefixCache, Weight: 100},
-		}}
+		By("changing the penalty while the previous EPP replica is still available")
+		endpoint.Spec.Epp.Scheduling = &inferencev1alpha1.SchedulingSpec{
+			PrefixCacheAffinity: &inferencev1alpha1.PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: int32Ptr(18000)},
+		}
 		Expect(k8sClient.Update(ctx, endpoint)).To(Succeed())
 		_, err = reconciler.Reconcile(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
@@ -417,6 +410,98 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(endpoint.Status.ObservedGeneration).To(Equal(endpoint.Generation))
 	})
 
+	Context("picker configuration", func() {
+		// schedule sets the scheduling settings of the endpoint and reconciles it.
+		schedule := func(scheduling *inferencev1alpha1.SchedulingSpec) {
+			Expect(k8sClient.Get(ctx, request.NamespacedName, endpoint)).To(Succeed())
+			endpoint.Spec.Epp.Scheduling = scheduling
+			Expect(k8sClient.Update(ctx, endpoint)).To(Succeed())
+			_, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		eppConfig := func() string {
+			cm := &corev1.ConfigMap{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, cm)).To(Succeed())
+			return cm.Data["default-plugins.yaml"]
+		}
+
+		It("runs the llm-d-router picker with filter-then-load and its permissions", func() {
+			_, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+
+			dep := &appsv1.Deployment{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
+			Expect(dep.Spec.Template.Spec.Containers[0].Image).To(Equal(inferencev1alpha1.EppImageLLMDRouterV11))
+
+			config := eppConfig()
+			Expect(config).To(ContainSubstring("apiVersion: llm-d.ai/v1\n"))
+			Expect(config).To(MatchRegexp(`- type: prefix-cache-affinity-filter\n\s+parameters:\n\s+maxTTFTPenaltyMs: 5000\n`))
+			Expect(config).To(MatchRegexp(`- pluginRef: prefix-cache-affinity-filter\n\s+- pluginRef: token-load-scorer\n\s+weight: 1\n\s+- pluginRef: utilization-detector`))
+
+			role := &rbacv1.Role{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName + "-non-sa", Namespace: ns}, role)).To(Succeed())
+			Expect(role.Rules).To(ConsistOf(
+				HaveField("APIGroups", []string{"llm-d.ai"}),
+				HaveField("APIGroups", []string{"inference.networking.k8s.io"}),
+			))
+		})
+
+		It("rolls the Deployment when the prefix-cache affinity setting changes", func() {
+			_, err := reconciler.Reconcile(ctx, request)
+			Expect(err).NotTo(HaveOccurred())
+			dep := &appsv1.Deployment{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
+			hashBefore := dep.Spec.Template.Annotations[render.ConfigHashAnnotation]
+			Expect(hashBefore).NotTo(BeEmpty())
+
+			schedule(&inferencev1alpha1.SchedulingSpec{
+				PrefixCacheAffinity: &inferencev1alpha1.PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: int32Ptr(18000)},
+			})
+
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: eppName, Namespace: ns}, dep)).To(Succeed())
+			Expect(dep.Spec.Template.Annotations[render.ConfigHashAnnotation]).NotTo(Equal(hashBefore), "pod template must change so the EPP restarts")
+		})
+
+		DescribeTable("writes the prefix-cache affinity setting into the EPP ConfigMap",
+			func(affinity *inferencev1alpha1.PrefixCacheAffinitySpec, wantFilter bool, penalty string) {
+				schedule(&inferencev1alpha1.SchedulingSpec{PrefixCacheAffinity: affinity})
+
+				config := eppConfig()
+				Expect(config).To(ContainSubstring("- type: inflight-load-producer\n"))
+				Expect(config).To(MatchRegexp(`- pluginRef: token-load-scorer\n\s+weight: 1\n`))
+				if !wantFilter {
+					Expect(config).NotTo(ContainSubstring("prefix-cache-affinity-filter"))
+					Expect(config).NotTo(ContainSubstring("approx-prefix-cache-producer"))
+					return
+				}
+				Expect(config).To(ContainSubstring("- type: approx-prefix-cache-producer\n"))
+				Expect(config).To(MatchRegexp(`- type: prefix-cache-affinity-filter\n\s+parameters:\n\s+maxTTFTPenaltyMs: ` + penalty + `\n`))
+				Expect(config).To(ContainSubstring("- pluginRef: prefix-cache-affinity-filter\n"))
+			},
+			Entry("an empty block gets the controller defaults: filter on, the measured penalty",
+				&inferencev1alpha1.PrefixCacheAffinitySpec{}, true, "5000"),
+			Entry("the llm-d penalty",
+				&inferencev1alpha1.PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: int32Ptr(18000)}, true, "18000"),
+			Entry("filter off leaves the load score alone",
+				&inferencev1alpha1.PrefixCacheAffinitySpec{Enabled: boolPtr(false)}, false, ""),
+		)
+	})
+
+	It("resolves the EPP profile to the image it pins", func() {
+		got, err := eppImageFor(inferencev1alpha1.EppSpec{Profile: inferencev1alpha1.EppProfileLLMDRouterV11})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(Equal("ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0"))
+	})
+
+	It("rejects an EPP profile that pins no image", func() {
+		_, err := eppImageFor(inferencev1alpha1.EppSpec{Profile: "llm-d-v0.10"})
+		Expect(err).To(MatchError(`unsupported epp.profile "llm-d-v0.10"`))
+	})
+
+	It("agrees with the API and the renderer on the default prefix-cache affinity penalty", func() {
+		Expect(render.DefaultMaxTTFTPenaltyMs).To(BeEquivalentTo(inferencev1alpha1.DefaultMaxTTFTPenaltyMs))
+	})
+
 	It("does nothing when the endpoint no longer exists", func() {
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{
 			NamespacedName: types.NamespacedName{Name: "never-created", Namespace: ns},
@@ -424,6 +509,10 @@ var _ = Describe("InferenceEndpoint Controller", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 })
+
+func int32Ptr(v int32) *int32 { return &v }
+
+func boolPtr(v bool) *bool { return &v }
 
 // acceptRoute writes the parent status a Gateway controller would write:
 // Accepted=True and ResolvedRefs=True for our parentRef.

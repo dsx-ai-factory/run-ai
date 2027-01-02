@@ -18,7 +18,7 @@ import (
 	"fmt"
 )
 
-// LoadAwareRoutingProfile How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic.
+// LoadAwareRoutingProfile How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Keeps requests that share a prompt beginning on the replicas that already hold it, and picks the least loaded of them; moves a request away when the wait there gets too long. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least loaded replica and ignores cached prompts. For traffic with little prompt reuse. - `cacheAffinity`: Like balanced, but stays with the replica that holds the prompt beginning for longer before moving away. For long system prompts, RAG and multi-turn chat.
 type LoadAwareRoutingProfile string
 
 // List of LoadAwareRoutingProfile
@@ -26,7 +26,6 @@ const (
 	LOADAWAREROUTINGPROFILE_BALANCED       LoadAwareRoutingProfile = "balanced"
 	LOADAWAREROUTINGPROFILE_LEAST_LOADED   LoadAwareRoutingProfile = "leastLoaded"
 	LOADAWAREROUTINGPROFILE_CACHE_AFFINITY LoadAwareRoutingProfile = "cacheAffinity"
-	LOADAWAREROUTINGPROFILE_CUSTOM         LoadAwareRoutingProfile = "custom"
 )
 
 // All allowed values of LoadAwareRoutingProfile enum
@@ -34,7 +33,6 @@ var AllowedLoadAwareRoutingProfileEnumValues = []LoadAwareRoutingProfile{
 	"balanced",
 	"leastLoaded",
 	"cacheAffinity",
-	"custom",
 }
 
 func (v *LoadAwareRoutingProfile) UnmarshalJSON(src []byte) error {

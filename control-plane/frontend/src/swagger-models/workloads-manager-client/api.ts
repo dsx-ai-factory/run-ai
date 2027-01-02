@@ -725,12 +725,6 @@ export interface LoadAwareRouting {
     'profile'?: LoadAwareRoutingProfile | null;
     /**
      * 
-     * @type {LoadAwareRoutingWeights}
-     * @memberof LoadAwareRouting
-     */
-    'weights'?: LoadAwareRoutingWeights | null;
-    /**
-     * 
      * @type {LoadAwareRoutingModelServer}
      * @memberof LoadAwareRouting
      */
@@ -751,7 +745,7 @@ export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[key
 
 
 /**
- * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Keeps requests that share a prompt beginning on the replicas that already hold it, and picks the least loaded of them; moves a request away when the wait there gets too long. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least loaded replica and ignores cached prompts. For traffic with little prompt reuse. - `cacheAffinity`: Like balanced, but stays with the replica that holds the prompt beginning for longer before moving away. For long system prompts, RAG and multi-turn chat. 
  * @export
  * @enum {string}
  */
@@ -759,38 +753,12 @@ export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[key
 export const LoadAwareRoutingProfile = {
     Balanced: 'balanced',
     LeastLoaded: 'leastLoaded',
-    CacheAffinity: 'cacheAffinity',
-    Custom: 'custom'
+    CacheAffinity: 'cacheAffinity'
 } as const;
 
 export type LoadAwareRoutingProfile = typeof LoadAwareRoutingProfile[keyof typeof LoadAwareRoutingProfile];
 
 
-/**
- * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
- * @export
- * @interface LoadAwareRoutingWeights
- */
-export interface LoadAwareRoutingWeights {
-    /**
-     * Prefer replicas with fewer queued requests.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'queue'?: number | null;
-    /**
-     * Prefer replicas with more free KV cache.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'kvCache'?: number | null;
-    /**
-     * Prefer replicas that already hold the beginning of the prompt.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'prefixCache'?: number | null;
-}
 /**
  * MNNVL (Multi-Node NVLink) mode: - Required: The workload is configured to use MNNVL acceleration. The workload type and at least one project’s node pool must support MNNVL, or the request fails. When set, the workload is scheduled only on compatible nodes, and may remain pending until sufficient MNNVL-capable capacity is available. - None: The workload will not use MNNVL acceleration, even if MNNVL-capable nodes are available. 
  * @export
@@ -2162,7 +2130,7 @@ export interface WorkloadConfigurationSnapshot {
      */
     'workloadManifest': { [key: string]: any; };
     /**
-     *
+     * 
      * @type {WorkloadV2Configuration}
      * @memberof WorkloadConfigurationSnapshot
      */
@@ -2188,39 +2156,39 @@ export interface WorkloadRunStateRequest {
  */
 export interface WorkloadUpdateInfo {
     /**
-     *
+     * 
      * @type {WorkloadUpdateStatus}
      * @memberof WorkloadUpdateInfo
      */
     'updateStatus': WorkloadUpdateStatus;
     /**
-     *
+     * 
      * @type {WorkloadConfigurationSnapshot}
      * @memberof WorkloadUpdateInfo
      */
     'acceptedManifest': WorkloadConfigurationSnapshot | null;
 }
 /**
- *
+ * 
  * @export
  * @interface WorkloadUpdateInfoAllOf
  */
 export interface WorkloadUpdateInfoAllOf {
     /**
-     *
+     * 
      * @type {WorkloadUpdateStatus}
      * @memberof WorkloadUpdateInfoAllOf
      */
     'updateStatus': WorkloadUpdateStatus;
 }
 /**
- *
+ * 
  * @export
  * @interface WorkloadUpdateInfoAllOf1
  */
 export interface WorkloadUpdateInfoAllOf1 {
     /**
-     *
+     * 
      * @type {WorkloadConfigurationSnapshot}
      * @memberof WorkloadUpdateInfoAllOf1
      */
@@ -2270,19 +2238,19 @@ export interface WorkloadUpdateReport {
     'message'?: string;
 }
 /**
- *
+ * 
  * @export
  * @interface WorkloadUpdateReportEntry
  */
 export interface WorkloadUpdateReportEntry {
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateReportEntry
      */
     'workloadId': string;
     /**
-     *
+     * 
      * @type {WorkloadUpdateReport}
      * @memberof WorkloadUpdateReportEntry
      */
@@ -2333,19 +2301,19 @@ export interface WorkloadUpdateStatus {
      */
     'updateCount': number;
     /**
-     *
+     * 
      * @type {WorkloadUpdateState}
      * @memberof WorkloadUpdateStatus
      */
     'state': WorkloadUpdateState;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateStatus
      */
     'reason'?: string;
     /**
-     *
+     * 
      * @type {string}
      * @memberof WorkloadUpdateStatus
      */
@@ -2482,7 +2450,7 @@ export interface WorkloadV2GetResponse {
      */
     'syncInfo'?: WorkloadV2SyncInfo;
     /**
-     *
+     * 
      * @type {WorkloadUpdateInfo}
      * @memberof WorkloadV2GetResponse
      */
@@ -2805,25 +2773,25 @@ export interface WorkloadV2MetadataResponse {
     'configuration'?: WorkloadV2Configuration;
 }
 /**
- * Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values.
+ * Specifies the features configuration to apply to a workload update. When this object is supplied, public workload updates preserve omitted networking. Other configuration fields replace their stored values. 
  * @export
  * @interface WorkloadV2MetadataUpdateConfiguration
  */
 export interface WorkloadV2MetadataUpdateConfiguration {
     /**
-     *
+     * 
      * @type {MnnvlMode}
      * @memberof WorkloadV2MetadataUpdateConfiguration
      */
     'mnnvl'?: MnnvlMode | null;
     /**
-     * Networking endpoint configurations for the workload (external access, services with auth). Requires cluster version 3.0.0 or later.
+     * Networking endpoint configurations for the workload (external access, services with auth). Requires cluster version 3.0.0 or later. 
      * @type {Array<NetworkingEndpoint>}
      * @memberof WorkloadV2MetadataUpdateConfiguration
      */
     'networking'?: Array<NetworkingEndpoint> | null;
     /**
-     *
+     * 
      * @type {WorkloadV2UpdateConfigurationUserCredentials}
      * @memberof WorkloadV2MetadataUpdateConfiguration
      */
@@ -2835,13 +2803,13 @@ export interface WorkloadV2MetadataUpdateConfiguration {
      */
     'pvcs'?: Array<WorkloadV2UpdateConfigurationPvc> | null;
     /**
-     *
+     * 
      * @type {WorkloadV2UpdateConfigurationPvcsConfig}
      * @memberof WorkloadV2MetadataUpdateConfiguration
      */
     'pvcsConfig'?: WorkloadV2UpdateConfigurationPvcsConfig | null;
     /**
-     *
+     * 
      * @type {WorkloadV2ConfigurationInferenceRouting}
      * @memberof WorkloadV2MetadataUpdateConfiguration
      */
@@ -4337,7 +4305,7 @@ export const WorkloadsV2ApiAxiosParamCreator = function (configuration?: Configu
          * Processes all reports and returns 503 if any report could not be saved.
          * @summary Report WorkloadRunner update results for a cluster.
          * @param {string} clusterId The id of the cluster
-         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -4597,7 +4565,7 @@ export const WorkloadsV2ApiFp = function(configuration?: Configuration) {
          * Processes all reports and returns 503 if any report could not be saved.
          * @summary Report WorkloadRunner update results for a cluster.
          * @param {string} clusterId The id of the cluster
-         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -4720,7 +4688,7 @@ export const WorkloadsV2ApiFactory = function (configuration?: Configuration, ba
          * Processes all reports and returns 503 if any report could not be saved.
          * @summary Report WorkloadRunner update results for a cluster.
          * @param {string} clusterId The id of the cluster
-         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+         * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -4851,7 +4819,7 @@ export class WorkloadsV2Api extends BaseAPI {
      * Processes all reports and returns 503 if any report could not be saved.
      * @summary Report WorkloadRunner update results for a cluster.
      * @param {string} clusterId The id of the cluster
-     * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry
+     * @param {Array<WorkloadUpdateReportEntry>} workloadUpdateReportEntry 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof WorkloadsV2Api

@@ -6,7 +6,6 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **Enabled** | Pointer to **NullableBool** | Turns load-aware routing on. | [optional] [default to false]
 **Profile** | Pointer to [**NullableLoadAwareRoutingProfile**](LoadAwareRoutingProfile.md) |  | [optional] 
-**Weights** | Pointer to [**NullableLoadAwareRoutingWeights**](LoadAwareRoutingWeights.md) |  | [optional] 
 **ModelServer** | Pointer to [**NullableLoadAwareRoutingModelServer**](LoadAwareRoutingModelServer.md) |  | [optional] 
 
 ## Methods
@@ -98,41 +97,6 @@ HasProfile returns a boolean if a field has been set.
 `func (o *LoadAwareRouting) UnsetProfile()`
 
 UnsetProfile ensures that no value is present for Profile, not even an explicit nil
-### GetWeights
-
-`func (o *LoadAwareRouting) GetWeights() LoadAwareRoutingWeights`
-
-GetWeights returns the Weights field if non-nil, zero value otherwise.
-
-### GetWeightsOk
-
-`func (o *LoadAwareRouting) GetWeightsOk() (*LoadAwareRoutingWeights, bool)`
-
-GetWeightsOk returns a tuple with the Weights field if it's non-nil, zero value otherwise
-and a boolean to check if the value has been set.
-
-### SetWeights
-
-`func (o *LoadAwareRouting) SetWeights(v LoadAwareRoutingWeights)`
-
-SetWeights sets Weights field to given value.
-
-### HasWeights
-
-`func (o *LoadAwareRouting) HasWeights() bool`
-
-HasWeights returns a boolean if a field has been set.
-
-### SetWeightsNil
-
-`func (o *LoadAwareRouting) SetWeightsNil(b bool)`
-
- SetWeightsNil sets the value for Weights to be an explicit nil
-
-### UnsetWeights
-`func (o *LoadAwareRouting) UnsetWeights()`
-
-UnsetWeights ensures that no value is present for Weights, not even an explicit nil
 ### GetModelServer
 
 `func (o *LoadAwareRouting) GetModelServer() LoadAwareRoutingModelServer`

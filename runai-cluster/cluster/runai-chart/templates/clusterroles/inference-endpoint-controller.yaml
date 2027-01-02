@@ -48,15 +48,6 @@ rules:
   - list
   - watch
 - apiGroups:
-  - inference.networking.x-k8s.io
-  resources:
-  - inferencemodelrewrites
-  - inferenceobjectives
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
   - inference.platform.run.ai
   resources:
   - inferenceendpoints
@@ -82,6 +73,15 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - llm-d.ai
+  resources:
+  - inferencemodelrewrites
+  - inferenceobjectives
+  verbs:
+  - get
+  - list
+  - watch
 - apiGroups:
   - networking.k8s.io
   resources:

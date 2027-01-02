@@ -6894,12 +6894,6 @@ export interface LoadAwareRouting {
     'profile'?: LoadAwareRoutingProfile | null;
     /**
      * 
-     * @type {LoadAwareRoutingWeights}
-     * @memberof LoadAwareRouting
-     */
-    'weights'?: LoadAwareRoutingWeights | null;
-    /**
-     * 
      * @type {LoadAwareRoutingModelServer}
      * @memberof LoadAwareRouting
      */
@@ -6920,7 +6914,7 @@ export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[key
 
 
 /**
- * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+ * How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Keeps requests that share a prompt beginning on the replicas that already hold it, and picks the least loaded of them; moves a request away when the wait there gets too long. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least loaded replica and ignores cached prompts. For traffic with little prompt reuse. - `cacheAffinity`: Like balanced, but stays with the replica that holds the prompt beginning for longer before moving away. For long system prompts, RAG and multi-turn chat. 
  * @export
  * @enum {string}
  */
@@ -6928,38 +6922,12 @@ export type LoadAwareRoutingModelServer = typeof LoadAwareRoutingModelServer[key
 export const LoadAwareRoutingProfile = {
     Balanced: 'balanced',
     LeastLoaded: 'leastLoaded',
-    CacheAffinity: 'cacheAffinity',
-    Custom: 'custom'
+    CacheAffinity: 'cacheAffinity'
 } as const;
 
 export type LoadAwareRoutingProfile = typeof LoadAwareRoutingProfile[keyof typeof LoadAwareRoutingProfile];
 
 
-/**
- * The relative weight of each routing signal, used only with the custom profile. Only the ratios matter; 0 turns a signal off. At least one weight must be above 0.
- * @export
- * @interface LoadAwareRoutingWeights
- */
-export interface LoadAwareRoutingWeights {
-    /**
-     * Prefer replicas with fewer queued requests.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'queue'?: number | null;
-    /**
-     * Prefer replicas with more free KV cache.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'kvCache'?: number | null;
-    /**
-     * Prefer replicas that already hold the beginning of the prompt.
-     * @type {number}
-     * @memberof LoadAwareRoutingWeights
-     */
-    'prefixCache'?: number | null;
-}
 /**
  * 
  * @export

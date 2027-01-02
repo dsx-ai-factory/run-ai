@@ -25,7 +25,7 @@ var _ = Describe("NIM service endpoint intent", func() {
 	BeforeEach(func() {
 		// The NIM API references the operator Service, named after the workload, on the serving port.
 		endpoint = api.NetworkingEndpoint{Services: &[]api.NetworkingService{{Ref: &api.ServiceRef{Name: workloadName, Port: 8000}}}}
-		defaults = &Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "gie-v1.5"}
+		defaults = &Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "llm-d-router-v1.1"}
 		route = gatewayv1.HTTPRoute{
 			TypeMeta: metav1.TypeMeta{APIVersion: gatewayv1.GroupVersion.String(), Kind: "HTTPRoute"},
 			Spec: gatewayv1.HTTPRouteSpec{
@@ -57,7 +57,7 @@ var _ = Describe("NIM service endpoint intent", func() {
 		Expect(err).NotTo(HaveOccurred())
 		raw, err := json.Marshal(intent)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+		Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 	})
 
 	It("returns the same inference block for a protected endpoint", func() {
@@ -67,7 +67,7 @@ var _ = Describe("NIM service endpoint intent", func() {
 		Expect(err).NotTo(HaveOccurred())
 		raw, err := json.Marshal(intent)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+		Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 	})
 
 	DescribeTable("rejects an endpoint that the InferenceEndpoint cannot serve", func(mutate func(), message string) {

@@ -28,7 +28,7 @@ var _ = Describe("InferenceEndpoint routing condition reporting", func() {
 				Name: "runner", Namespace: "project", Generation: 2,
 				Annotations: map[string]string{endpoints.Annotation: `{"schemaVersion":"v1","endpoints":[{
                     "services":[{"create":{"metadata":{"name":"model"},"spec":{"selector":{"app":"model"},"ports":[{"port":8000}]}}}],
-                    "externalAccess":{"httpRoute":{"spec":{"hostnames":["model.example.com"]}},"inference":{"epp":{"profile":"gie-v1.5"}}}
+                    "externalAccess":{"httpRoute":{"spec":{"hostnames":["model.example.com"]}},"inference":{"epp":{"profile":"llm-d-router-v1.1"}}}
                 }]}`},
 			},
 			Status: dromos.WorkloadRunnerStatus{Plugins: map[string]*dromos.PluginStatus{

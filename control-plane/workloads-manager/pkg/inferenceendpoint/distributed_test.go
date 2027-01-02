@@ -46,7 +46,7 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 			Selector: &map[string]string{lwsv1.SetNameLabelKey: lws.Name, lwsv1.WorkerIndexLabelKey: "0"},
 			Ports:    []api.ServicePort{{Port: 80, TargetPort: ptr.To(int32(8000)), Protocol: ptr.To(api.SERVICEPROTOCOL_TCP)}},
 		}}}}
-		defaults = &Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "gie-v1.5"}
+		defaults = &Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "llm-d-router-v1.1"}
 		route = gatewayv1.HTTPRoute{
 			TypeMeta: metav1.TypeMeta{APIVersion: gatewayv1.GroupVersion.String(), Kind: "HTTPRoute"},
 			Spec: gatewayv1.HTTPRouteSpec{
@@ -80,7 +80,7 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		raw, err := json.Marshal(intent)
 		Expect(err).NotTo(HaveOccurred())
 		// Selector, port, Gateway and hostnames are derived on the cluster.
-		Expect(string(raw)).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+		Expect(string(raw)).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 	})
 
 	composeNativeOnPort := func(authorizationType *workloadsapi.DistributedInferenceServingPortAccessAuthorizationTypeEnum, servingPort int32) (*lwsv1.LeaderWorkerSet, api.NetworkingEndpoint) {
@@ -144,7 +144,7 @@ var _ = Describe("Distributed inference endpoint intent", func() {
 		Expect(err).NotTo(HaveOccurred())
 		raw, err := json.Marshal(intent)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+		Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 	})
 
 	It("accepts a protected model that listens on the default oauth2-proxy port", func() {

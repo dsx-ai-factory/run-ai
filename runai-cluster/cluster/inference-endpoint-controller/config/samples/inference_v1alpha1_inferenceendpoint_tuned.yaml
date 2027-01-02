@@ -1,7 +1,7 @@
-# The llama3 endpoint with the scorer weights set.
+# The llama3 endpoint with the prefix-cache affinity filter set.
 #
-#   epp.scheduling.scorers  → EPP ConfigMap; a change rolls the EPP Deployment (config-hash annotation),
-#                              because the EPP reads its configuration once at startup.
+#   epp.scheduling.prefixCacheAffinity  → EPP ConfigMap; a change rolls the EPP Deployment (config-hash annotation),
+#                                          because the EPP reads its configuration once at startup.
 apiVersion: inference.platform.run.ai/v1alpha1
 kind: InferenceEndpoint
 metadata:
@@ -19,10 +19,8 @@ spec:
     hostnames:
     - llama3.test
   epp:
-    profile: gie-v1.5           # pins the Track A image, configuration, ports and startup flags
+    profile: llm-d-router-v1.1    # pins the llm-d-router v1.1.0 image, configuration, ports and startup flags
     scheduling:
-      scorers:                    # omit the whole block for the defaults: queue 30, kvCache 20, prefixCache 10
-      - type: queue
-        weight: 50
-      - type: prefixCache
-        weight: 50
+      prefixCacheAffinity:        # omit the whole block for the defaults: enabled true, maxTTFTPenaltyMs 5000
+        enabled: true             # false: the picker chooses by load alone
+        maxTTFTPenaltyMs: 18000   # minimum 1. How many ms later, by the picker's estimate, the first token may come from the best Pod with the prefix than from the best Pod without it. Above it the prefix is given up.

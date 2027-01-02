@@ -430,7 +430,7 @@ type WorkloadConfiguration struct {
 	Pvcs                        []api.WorkloadV2UpdateConfigurationPvc       `json:"pvcs,omitempty"`
 	PvcsConfig                  *api.WorkloadV2UpdateConfigurationPvcsConfig `json:"pvcsConfig,omitempty"`
 	// LoadAwareRouting is the routing selection resolved at creation. Updates are
-	// compared with it, not with the weights a fixed profile resolves to today.
+	// compared with it, not with the settings the profile resolves to today.
 	LoadAwareRouting *api.LoadAwareRouting `json:"loadAwareRouting,omitempty"`
 }
 

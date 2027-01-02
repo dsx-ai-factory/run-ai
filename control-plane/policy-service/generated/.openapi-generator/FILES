@@ -240,7 +240,6 @@ pkg/api/model_load_aware_routing_profile_options.go
 pkg/api/model_load_aware_routing_profile_options_options_inner.go
 pkg/api/model_load_aware_routing_profile_rules.go
 pkg/api/model_load_aware_routing_rules.go
-pkg/api/model_load_aware_routing_weights.go
 pkg/api/model_mapping.go
 pkg/api/model_mapping_cre_upd_request.go
 pkg/api/model_mapping_delete_spec_selectors_req.go

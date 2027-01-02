@@ -95,7 +95,7 @@ var _ = Describe("inference routing", func() {
 		ConvertedFromNativeLabel:    TrueAsString,
 		constants.LabelWorkloadKind: composer.DistributedInference,
 	}
-	defaults := &inferenceendpoint.Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "gie-v1.5"}
+	defaults := &inferenceendpoint.Defaults{GatewayName: "inference", GatewayNamespace: "gateways", EPPProfile: "llm-d-router-v1.1"}
 
 	DescribeTable("opts in only through the spec fields",
 		func(routing *api.WorkloadV2ConfigurationInferenceRouting, expected bool) {
@@ -121,22 +121,9 @@ var _ = Describe("inference routing", func() {
 		Entry("enabled false without settings", &api.LoadAwareRouting{Enabled: ptr.To(false)}, ""),
 		Entry("enabled true with modelServer", &api.LoadAwareRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}, ""),
 		Entry("enabled true with a fixed profile", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)}, ""),
-		Entry("custom with one weight above 0", &api.LoadAwareRouting{
-			Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(0)), PrefixCache: ptr.To(int32(4))},
-		}, ""),
 		Entry("enabled false with modelServer", &api.LoadAwareRouting{Enabled: ptr.To(false), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}, loadAwareRoutingRequiresEnabledMessage),
 		Entry("enabled missing with modelServer", &api.LoadAwareRouting{ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_VLLM)}, loadAwareRoutingRequiresEnabledMessage),
 		Entry("enabled false with profile", &api.LoadAwareRouting{Enabled: ptr.To(false), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}, loadAwareRoutingRequiresEnabledMessage),
-		Entry("enabled false with weights", &api.LoadAwareRouting{Enabled: ptr.To(false), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(1))}}, loadAwareRoutingRequiresEnabledMessage),
-		Entry("weights with the default profile", &api.LoadAwareRouting{Enabled: ptr.To(true), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(1))}}, loadAwareRoutingWeightsNeedCustomMessage),
-		Entry("weights with a fixed profile", &api.LoadAwareRouting{
-			Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(1))},
-		}, loadAwareRoutingWeightsNeedCustomMessage),
-		Entry("custom without weights", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM)}, loadAwareRoutingCustomNeedsWeightsMessage),
-		Entry("custom with all weights 0", &api.LoadAwareRouting{
-			Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM),
-			Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(0)), KvCache: ptr.To(int32(0)), PrefixCache: ptr.To(int32(0))},
-		}, loadAwareRoutingCustomNeedsWeightsMessage),
 	)
 
 	DescribeTable("keeps the routing settings the workload was created with",
@@ -155,31 +142,31 @@ var _ = Describe("inference routing", func() {
 		},
 		Entry("off stays off", nil, &api.LoadAwareRouting{Enabled: ptr.To(false)}, false),
 		Entry("off cannot be turned on", nil, &api.LoadAwareRouting{Enabled: ptr.To(true)}, true),
-		Entry("on cannot be turned off", map[string]interface{}{"profile": "gie-v1.5"}, &api.LoadAwareRouting{Enabled: ptr.To(false)}, true),
-		Entry("vllm stays vllm when the engine is omitted", map[string]interface{}{"profile": "gie-v1.5"}, &api.LoadAwareRouting{Enabled: ptr.To(true)}, false),
-		Entry("sglang stays sglang", map[string]interface{}{"profile": "gie-v1.5", "modelServer": "sglang"},
+		Entry("on cannot be turned off", map[string]interface{}{"profile": "llm-d-router-v1.1"}, &api.LoadAwareRouting{Enabled: ptr.To(false)}, true),
+		Entry("vllm stays vllm when the engine is omitted", map[string]interface{}{"profile": "llm-d-router-v1.1"}, &api.LoadAwareRouting{Enabled: ptr.To(true)}, false),
+		Entry("sglang stays sglang", map[string]interface{}{"profile": "llm-d-router-v1.1", "modelServer": "sglang"},
 			&api.LoadAwareRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}, false),
-		Entry("vllm cannot change to sglang", map[string]interface{}{"profile": "gie-v1.5"},
+		Entry("vllm cannot change to sglang", map[string]interface{}{"profile": "llm-d-router-v1.1"},
 			&api.LoadAwareRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}, true),
-		Entry("sglang cannot change to the vllm default", map[string]interface{}{"profile": "gie-v1.5", "modelServer": "sglang"},
+		Entry("sglang cannot change to the vllm default", map[string]interface{}{"profile": "llm-d-router-v1.1", "modelServer": "sglang"},
 			&api.LoadAwareRouting{Enabled: ptr.To(true)}, true),
-		Entry("an endpoint without scorers keeps the balanced profile", map[string]interface{}{"profile": "gie-v1.5"},
+		Entry("an endpoint without filter settings keeps the balanced profile", map[string]interface{}{"profile": "llm-d-router-v1.1"},
 			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}, false),
-		Entry("the stored profile cannot change", storedEpp(`[{"type":"queue","weight":2},{"type":"kvCache","weight":1},{"type":"prefixCache","weight":5}]`),
+		Entry("the stored profile cannot change", storedEpp(`{"enabled":true,"maxTTFTPenaltyMs":18000}`),
 			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)}, true),
-		Entry("the stored profile stays", storedEpp(`[{"type":"queue","weight":2},{"type":"kvCache","weight":1},{"type":"prefixCache","weight":5}]`),
+		Entry("the stored profile stays", storedEpp(`{"enabled":true,"maxTTFTPenaltyMs":18000}`),
 			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)}, false),
-		Entry("custom weights stay", storedEpp(`[{"type":"queue","weight":3},{"type":"kvCache","weight":2},{"type":"prefixCache","weight":4}]`),
-			customRouting(3, 2, 4), false),
-		Entry("custom weights cannot change", storedEpp(`[{"type":"queue","weight":3},{"type":"kvCache","weight":2},{"type":"prefixCache","weight":4}]`),
-			customRouting(3, 2, 5), true),
+		Entry("the stored filter stays off", storedEpp(`{"enabled":false,"maxTTFTPenaltyMs":5000}`),
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)}, false),
+		Entry("the stored filter cannot be turned on", storedEpp(`{"enabled":false,"maxTTFTPenaltyMs":5000}`),
+			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}, true),
 	)
 
 	Context("with the routing selection stored at creation", func() {
-		// A workload created with balanced when balanced resolved to other weights
+		// A workload created with balanced when balanced resolved to other settings
 		// than the profile table holds today.
 		createdEpp := func() map[string]interface{} {
-			return storedEpp(`[{"type":"queue","weight":2},{"type":"kvCache","weight":2},{"type":"prefixCache","weight":3}]`)
+			return storedEpp(`{"enabled":true,"maxTTFTPenaltyMs":7000}`)
 		}
 		created := func() *models.WorkloadConfiguration {
 			return &models.WorkloadConfiguration{
@@ -190,7 +177,7 @@ var _ = Describe("inference routing", func() {
 			}
 		}
 
-		DescribeTable("compares the selection, not the weights the profile resolves to today",
+		DescribeTable("compares the selection, not the settings the profile resolves to today",
 			func(requested *api.LoadAwareRouting, rejected bool) {
 				err := validateInferenceRoutingUnchanged(created(), &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: requested})
 				if !rejected {
@@ -204,19 +191,16 @@ var _ = Describe("inference routing", func() {
 			Entry("the profile omitted, which is balanced", &api.LoadAwareRouting{Enabled: ptr.To(true)}, false),
 			Entry("another profile", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)}, true),
 			Entry("another engine", &api.LoadAwareRouting{Enabled: ptr.To(true), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)}, true),
-			Entry("custom weights equal to the stored scorers", customRouting(2, 2, 3), true),
 		)
 
 		It("rejects an invalid update block before it compares it", func() {
-			existing := created()
-			existing.LoadAwareRouting = customRouting(3, 2, 4)
-			requested := &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM)}
-			err := validateInferenceRoutingUnchanged(existing, &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: requested})
+			requested := &api.LoadAwareRouting{Enabled: ptr.To(false), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}
+			err := validateInferenceRoutingUnchanged(created(), &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: requested})
 			Expect(err).NotTo(BeNil())
-			Expect(err.Message).To(Equal(loadAwareRoutingCustomNeedsWeightsMessage))
+			Expect(err.Message).To(Equal(loadAwareRoutingRequiresEnabledMessage))
 		})
 
-		It("keeps the creation-time scorers and selection when an update rebuilds the endpoint", func() {
+		It("keeps the creation-time filter settings and selection when an update rebuilds the endpoint", func() {
 			manifest, updated := composeDistributedInferenceForTest(nil)
 			routing := &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: &api.LoadAwareRouting{Enabled: ptr.To(true)}}
 			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, routing, manifest, updated, "model")).To(BeNil())
@@ -226,7 +210,7 @@ var _ = Describe("inference routing", func() {
 
 			raw, err := json.Marshal((*updated.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":2},{"type":"kvCache","weight":2},{"type":"prefixCache","weight":3}]}}}`))
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":7000}}}}`))
 			Expect(updated.LoadAwareRouting).To(Equal(existing.LoadAwareRouting))
 		})
 	})
@@ -260,23 +244,11 @@ var _ = Describe("inference routing", func() {
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"profile": "cacheAffinity"}},
 			map[string]interface{}{}),
 		Entry("policy defaults are dropped when the request turns routing off", &api.LoadAwareRouting{Enabled: ptr.To(false)},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "profile": "cacheAffinity", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}},
+			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "profile": "cacheAffinity", "modelServer": "vllm"}},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false}}),
 		Entry("policy defaults apply when the request turns routing on", &api.LoadAwareRouting{Enabled: ptr.To(true)},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "cacheAffinity"}},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "cacheAffinity", "modelServer": "vllm"}}),
-		Entry("policy weights are dropped for a profile other than custom",
-			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "weights": map[string]interface{}{"queue": 1}}},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "leastLoaded", "modelServer": "vllm"}}),
-		Entry("policy weights stay for the custom profile",
-			&api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM)},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "weights": map[string]interface{}{"queue": 1}}},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "custom", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}}),
-		Entry("request weights stay for a profile other than custom, so they are rejected later",
-			&api.LoadAwareRouting{Enabled: ptr.To(true), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(1))}},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "weights": map[string]interface{}{"queue": 1}}},
-			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true, "profile": "balanced", "modelServer": "vllm", "weights": map[string]interface{}{"queue": 1}}}),
 	)
 
 	DescribeTable("rejects request settings sent without routing turned on",
@@ -290,37 +262,22 @@ var _ = Describe("inference routing", func() {
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"profile": "leastLoaded"}}),
 		Entry("engine with routing off", &api.LoadAwareRouting{Enabled: ptr.To(false), ModelServer: ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG)},
 			map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": false, "modelServer": "sglang"}}),
-		Entry("empty weights that the merge removed", &api.LoadAwareRouting{Weights: &api.LoadAwareRoutingWeights{}},
-			map[string]interface{}{}),
 	)
 
-	It("rejects request empty weights that the merge removed when routing is on with a fixed profile", func() {
-		request := &api.LoadAwareRouting{Enabled: ptr.To(true), Weights: &api.LoadAwareRoutingWeights{}}
-		merged := map[string]interface{}{"loadAwareRouting": map[string]interface{}{"enabled": true}}
-		err := normalizeLoadAwareRouting(merged, sentLoadAwareRoutingSettings(request))
-		Expect(err).NotTo(BeNil())
-		Expect(err.Code).To(BeEquivalentTo(http.StatusBadRequest))
-		Expect(err.Message).To(ContainSubstring(loadAwareRoutingWeightsNeedCustomMessage))
-	})
-
-	DescribeTable("writes the profile's scorers onto the InferenceEndpoint",
-		func(loadAwareRouting *api.LoadAwareRouting, scorers string) {
+	DescribeTable("writes the profile's filter settings onto the InferenceEndpoint",
+		func(loadAwareRouting *api.LoadAwareRouting, prefixCacheAffinity string) {
 			manifest, configuration := composeDistributedInferenceForTest(nil)
 			routing := &api.WorkloadV2ConfigurationInferenceRouting{LoadAwareRouting: loadAwareRouting}
 			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, routing, manifest, configuration, "model")).To(BeNil())
 			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":` + scorers + `}}}`))
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":` + prefixCacheAffinity + `}}}`))
 		},
-		Entry("omitted is balanced", &api.LoadAwareRouting{Enabled: ptr.To(true)}, `[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]`),
-		Entry("balanced", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}, `[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]`),
-		Entry("leastLoaded", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)},
-			`[{"type":"queue","weight":3},{"type":"kvCache","weight":2},{"type":"prefixCache","weight":0}]`),
+		Entry("omitted is balanced", &api.LoadAwareRouting{Enabled: ptr.To(true)}, `{"enabled":true,"maxTTFTPenaltyMs":5000}`),
+		Entry("balanced", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_BALANCED)}, `{"enabled":true,"maxTTFTPenaltyMs":5000}`),
+		Entry("leastLoaded", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_LEAST_LOADED)}, `{"enabled":false,"maxTTFTPenaltyMs":5000}`),
 		Entry("cacheAffinity", &api.LoadAwareRouting{Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)},
-			`[{"type":"queue","weight":2},{"type":"kvCache","weight":1},{"type":"prefixCache","weight":5}]`),
-		Entry("custom, with an omitted weight as 0", &api.LoadAwareRouting{
-			Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM), Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(int32(3)), PrefixCache: ptr.To(int32(4))},
-		}, `[{"type":"queue","weight":3},{"type":"kvCache","weight":0},{"type":"prefixCache","weight":4}]`),
+			`{"enabled":true,"maxTTFTPenaltyMs":18000}`),
 	)
 
 	It("accepts inferenceRouting only from the trusted internal caller", func() {
@@ -455,7 +412,7 @@ var _ = Describe("inference routing", func() {
 			Expect(access.HttpRoute).NotTo(BeNil())
 			raw, err := json.Marshal(access.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 		})
 
 		DescribeTable("names the engine on the InferenceEndpoint only when it is not the vllm default",
@@ -467,9 +424,9 @@ var _ = Describe("inference routing", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(raw).To(MatchJSON(expected))
 			},
-			Entry("omitted", nil, `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`),
-			Entry("vllm", ptr.To(api.LOADAWAREROUTINGMODELSERVER_VLLM), `{"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`),
-			Entry("sglang", ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG), `{"epp":{"profile":"gie-v1.5","modelServer":"sglang","scheduling":{"scorers":[{"type":"queue","weight":30},{"type":"kvCache","weight":20},{"type":"prefixCache","weight":10}]}}}`),
+			Entry("omitted", nil, `{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":5000}}}}`),
+			Entry("vllm", ptr.To(api.LOADAWAREROUTINGMODELSERVER_VLLM), `{"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":5000}}}}`),
+			Entry("sglang", ptr.To(api.LOADAWAREROUTINGMODELSERVER_SGLANG), `{"epp":{"profile":"llm-d-router-v1.1","modelServer":"sglang","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":5000}}}}`),
 		)
 
 		It("sets the inference block on a composed protected serving port", func() {
@@ -480,7 +437,7 @@ var _ = Describe("inference routing", func() {
 			Expect(applyInferenceRouting(inferenceRoutingDistributedInference, defaults, nil, manifest, configuration, "model")).To(BeNil())
 			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 		})
 
 		It("rejects a serving port that the primary leader container does not declare", func() {
@@ -524,7 +481,7 @@ var _ = Describe("inference routing", func() {
 
 			raw, err := json.Marshal((*configuration.Networking)[0].ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(raw).To(MatchJSON(`{"epp":{"profile":"gie-v1.5"}}`))
+			Expect(raw).To(MatchJSON(`{"epp":{"profile":"llm-d-router-v1.1"}}`))
 		})
 
 		It("rejects the composed path-based NIM endpoint", func() {
@@ -545,15 +502,8 @@ var _ = Describe("inference routing", func() {
 })
 
 // storedEpp is an InferenceEndpoint spec.epp as read back from the database.
-func storedEpp(scorers string) map[string]interface{} {
+func storedEpp(prefixCacheAffinity string) map[string]interface{} {
 	var epp map[string]interface{}
-	Expect(json.Unmarshal([]byte(`{"profile":"gie-v1.5","scheduling":{"scorers":`+scorers+`}}`), &epp)).To(Succeed())
+	Expect(json.Unmarshal([]byte(`{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":`+prefixCacheAffinity+`}}`), &epp)).To(Succeed())
 	return epp
-}
-
-func customRouting(queue, kvCache, prefixCache int32) *api.LoadAwareRouting {
-	return &api.LoadAwareRouting{
-		Enabled: ptr.To(true), Profile: ptr.To(api.LOADAWAREROUTINGPROFILE_CUSTOM),
-		Weights: &api.LoadAwareRoutingWeights{Queue: ptr.To(queue), KvCache: ptr.To(kvCache), PrefixCache: ptr.To(prefixCache)},
-	}
 }

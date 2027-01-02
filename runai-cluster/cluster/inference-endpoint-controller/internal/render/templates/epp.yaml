@@ -17,30 +17,7 @@ metadata:
   name: {{ printf "%s-epp" .Name | toJSON }}
   namespace: {{ .Namespace | toJSON }}
 data:
-  default-plugins.yaml: |
-    apiVersion: inference.networking.x-k8s.io/v1alpha1
-    kind: EndpointPickerConfig
-    plugins:
-{{- range .Scorers }}
-    - type: {{ .Plugin | toJSON }}
-{{- end }}
-    - type: metrics-data-source
-      parameters:
-        scheme: "http"
-        path: "/metrics"
-        insecureSkipVerify: true
-    - type: core-metrics-extractor
-{{- if .MetricsEngine }}
-      parameters:
-        defaultEngine: {{ .MetricsEngine | toJSON }}
-{{- end }}
-    schedulingProfiles:
-    - name: default
-      plugins:
-{{- range .Scorers }}
-      - pluginRef: {{ .Plugin | toJSON }}
-        weight: {{ .Weight }}
-{{- end }}
+{{- template "epp-config-llm-d-router" . }}
 {{- if .AuthProxy }}
   envoy.yaml: {{ envoyConfig | toJSON }}
 {{- end }}
@@ -51,7 +28,9 @@ metadata:
   name: {{ printf "%s-epp-non-sa" .Name | toJSON }}
   namespace: {{ .Namespace | toJSON }}
 rules:
-- apiGroups: ["inference.networking.x-k8s.io"]
+# The llm-d-router picker reads these two kinds in its own group, and only on a
+# cluster that has their CRDs. There its watch of them needs this rule.
+- apiGroups: ["llm-d.ai"]
   resources: ["inferenceobjectives", "inferencemodelrewrites"]
   verbs: ["get", "watch", "list"]
 - apiGroups: ["inference.networking.k8s.io"]

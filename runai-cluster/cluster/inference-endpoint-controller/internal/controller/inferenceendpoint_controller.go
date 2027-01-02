@@ -60,16 +60,10 @@ var (
 	routeGVK = schema.GroupVersionKind{Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"}
 )
 
-// scorerPlugins maps the CRD's scorer names to GIE plugin types.
-var scorerPlugins = map[inferencev1alpha1.ScorerType]string{
-	inferencev1alpha1.ScorerQueue:       "queue-scorer",
-	inferencev1alpha1.ScorerKVCache:     "kv-cache-utilization-scorer",
-	inferencev1alpha1.ScorerPrefixCache: "prefix-cache-scorer",
-}
-
-// metricsEngines maps the CRD's model servers to GIE core-metrics-extractor
-// engine names. vllm is the GIE default, so it renders no engine and keeps the
-// EPP config of endpoints that omit modelServer unchanged.
+// metricsEngines maps the CRD's model servers to the picker's
+// core-metrics-extractor engine names. vllm is the picker's default, so it
+// renders no engine and keeps the EPP config of endpoints that omit modelServer
+// unchanged.
 var metricsEngines = map[inferencev1alpha1.ModelServer]string{
 	inferencev1alpha1.ModelServerSGLang: "sglang",
 }
@@ -101,7 +95,7 @@ type InferenceEndpointReconciler struct {
 // Permissions the generated Roles grant to the EPP, which watches these kinds
 // although this controller renders none of them. Kubernetes only lets the
 // controller create those Roles if it holds the same permissions itself.
-// +kubebuilder:rbac:groups=inference.networking.x-k8s.io,resources=inferenceobjectives;inferencemodelrewrites,verbs=get;list;watch
+// +kubebuilder:rbac:groups=llm-d.ai,resources=inferenceobjectives;inferencemodelrewrites,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 
 // Reconcile renders the child objects for one InferenceEndpoint, applies them
@@ -124,7 +118,9 @@ func (r *InferenceEndpointReconciler) Reconcile(ctx context.Context, req ctrl.Re
 
 	children, err := r.renderChildren(endpoint)
 	if err != nil {
-		// The CRD schema should have rejected this spec; nothing will change until the user edits it.
+		// Either the object bypassed the CRD schema, or it has a name the renderer
+		// cannot use, which the schema does not check. Nothing will change until
+		// the user edits it.
 		return ctrl.Result{}, r.setNotReady(ctx, endpoint, inferencev1alpha1.ReasonApplyFailed, err.Error())
 	}
 
@@ -202,7 +198,7 @@ func (r *InferenceEndpointReconciler) renderChildren(endpoint *inferencev1alpha1
 }
 
 // inputFor projects the spec onto the flat template input. API concepts such as
-// scorer types and EPP profiles are translated here so render stays API-agnostic.
+// EPP profiles and model servers are translated here so render stays API-agnostic.
 func inputFor(endpoint *inferencev1alpha1.InferenceEndpoint) (render.Input, error) {
 	image, err := eppImageFor(endpoint.Spec.Epp)
 	if err != nil {
@@ -229,8 +225,16 @@ func inputFor(endpoint *inferencev1alpha1.InferenceEndpoint) (render.Input, erro
 		in.EnvoyImage = inferencev1alpha1.EnvoyImageGIEV15
 	}
 	if endpoint.Spec.Epp.Scheduling != nil {
-		for _, s := range endpoint.Spec.Epp.Scheduling.Scorers {
-			in.Scorers = append(in.Scorers, render.Scorer{Plugin: scorerPlugins[s.Type], Weight: s.Weight})
+		if affinity := endpoint.Spec.Epp.Scheduling.PrefixCacheAffinity; affinity != nil {
+			// The CRD schema fills both fields; the fallbacks keep the controller
+			// correct for objects that bypass it.
+			in.PrefixCacheAffinity = &render.PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: inferencev1alpha1.DefaultMaxTTFTPenaltyMs}
+			if affinity.Enabled != nil {
+				in.PrefixCacheAffinity.Enabled = *affinity.Enabled
+			}
+			if affinity.MaxTTFTPenaltyMs != nil {
+				in.PrefixCacheAffinity.MaxTTFTPenaltyMs = *affinity.MaxTTFTPenaltyMs
+			}
 		}
 	}
 	return in, nil
@@ -240,10 +244,10 @@ func inputFor(endpoint *inferencev1alpha1.InferenceEndpoint) (render.Input, erro
 // enforces the same rule at admission; this keeps the controller correct for
 // objects that bypass it.
 func eppImageFor(epp inferencev1alpha1.EppSpec) (string, error) {
-	if epp.Profile != inferencev1alpha1.EppProfileGIEV15 {
+	if epp.Profile != inferencev1alpha1.EppProfileLLMDRouterV11 {
 		return "", fmt.Errorf("unsupported epp.profile %q", epp.Profile)
 	}
-	return inferencev1alpha1.EppImageGIEV15, nil
+	return inferencev1alpha1.EppImageLLMDRouterV11, nil
 }
 
 // setNotReady records a terminal-looking failure on the Ready condition.

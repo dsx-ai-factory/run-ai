@@ -585,7 +585,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(endpoint.ExternalAccess.Route).To(BeNil())
 			inference, err := json.Marshal(endpoint.ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "llm-d-router-v1.1", "scheduling": {"prefixCacheAffinity": {"enabled": true, "maxTTFTPenaltyMs": 5000}}}}`))
 		})
 
 		It("keeps the networking of a public NIM that did not opt in", func() {
@@ -614,7 +614,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(*service.Authorization.AuthorizationType).To(Equal(api.AUTHORIZATIONTYPE_AUTHENTICATED_USERS))
 			inference, err := json.Marshal(endpoint.ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "llm-d-router-v1.1", "scheduling": {"prefixCacheAffinity": {"enabled": true, "maxTTFTPenaltyMs": 5000}}}}`))
 		})
 
 		It("names the sglang engine on the inference endpoint and returns it on GET", func() {
@@ -625,7 +625,7 @@ var _ = Describe("NimServicesImpl", func() {
 
 			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "modelServer": "sglang", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}}`))
+			Expect(inference).To(MatchJSON(`{"epp": {"profile": "llm-d-router-v1.1", "modelServer": "sglang", "scheduling": {"prefixCacheAffinity": {"enabled": true, "maxTTFTPenaltyMs": 5000}}}}`))
 
 			stored, getErr := nimServicesImpl.GetNimService(setContext(randoms.TenantIdStr, adminUser, []string{}), id)
 			Expect(getErr).To(BeNil())
@@ -645,25 +645,20 @@ var _ = Describe("NimServicesImpl", func() {
 			}))
 		})
 
-		It("writes custom weights onto the inference endpoint", func() {
-			setRoutingCluster(convutils.Ref(false))
-			spec := routedSpec()
-			spec.LoadAwareRouting.Profile = convutils.Ref(api.LOADAWAREROUTINGPROFILE_CUSTOM)
-			spec.LoadAwareRouting.Weights = &api.LoadAwareRoutingWeights{Queue: convutils.Ref(int32(3)), KvCache: convutils.Ref(int32(2)), PrefixCache: convutils.Ref(int32(4))}
-			id, _ := createNimServiceForTest(router, randoms, createRequest("nim-custom", spec))
+		DescribeTable("writes the profile's filter settings onto the inference endpoint",
+			func(name string, profile api.LoadAwareRoutingProfile, prefixCacheAffinity string) {
+				setRoutingCluster(convutils.Ref(false))
+				spec := routedSpec()
+				spec.LoadAwareRouting.Profile = convutils.Ref(profile)
+				id, _ := createNimServiceForTest(router, randoms, createRequest(name, spec))
 
-			inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(inference).To(MatchJSON(`{"epp": {"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 3}, {"type": "kvCache", "weight": 2}, {"type": "prefixCache", "weight": 4}]}}}`))
-		})
-
-		It("rejects weights with a fixed profile", func() {
-			setRoutingCluster(convutils.Ref(false))
-			spec := routedSpec()
-			spec.LoadAwareRouting.Weights = &api.LoadAwareRoutingWeights{Queue: convutils.Ref(int32(3))}
-			err := failToCreateNimServiceForTest(router, randoms, createRequest("nim-weights-balanced", spec), http.StatusBadRequest)
-			Expect(err.Message).To(Equal(loadAwareRoutingWeightsNeedCustomMessage))
-		})
+				inference, err := json.Marshal(servingEndpoint(id).ExternalAccess.Inference)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(inference).To(MatchJSON(`{"epp": {"profile": "llm-d-router-v1.1", "scheduling": {"prefixCacheAffinity": ` + prefixCacheAffinity + `}}}`))
+			},
+			Entry("cacheAffinity", "nim-cache-affinity", api.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY, `{"enabled": true, "maxTTFTPenaltyMs": 18000}`),
+			Entry("leastLoaded", "nim-least-loaded", api.LOADAWAREROUTINGPROFILE_LEAST_LOADED, `{"enabled": false, "maxTTFTPenaltyMs": 5000}`),
+		)
 
 		It("rejects modelServer when routing is not enabled", func() {
 			setRoutingCluster(convutils.Ref(false))
@@ -735,7 +730,7 @@ var _ = Describe("NimServicesImpl", func() {
 			Expect(endpoint.ExternalAccess.Inference).NotTo(BeNil())
 			epp, err := json.Marshal(endpoint.ExternalAccess.Inference.Epp)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(epp).To(MatchJSON(`{"profile": "gie-v1.5", "scheduling": {"scorers": [{"type": "queue", "weight": 30}, {"type": "kvCache", "weight": 20}, {"type": "prefixCache", "weight": 10}]}}`))
+			Expect(epp).To(MatchJSON(`{"profile": "llm-d-router-v1.1", "scheduling": {"prefixCacheAffinity": {"enabled": true, "maxTTFTPenaltyMs": 5000}}}`))
 		})
 
 		It("returns the resolved routing on GET after an update that repeats only the opt-in", func() {

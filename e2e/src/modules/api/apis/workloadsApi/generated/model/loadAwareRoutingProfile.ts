@@ -13,11 +13,10 @@
 import { RequestFile } from './models';
 
 /**
-* How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Balances replica load and reuse of cached prompts. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least busy replica. For traffic with little prompt reuse. - `cacheAffinity`: Keeps requests that share a prompt beginning on the same replica, unless it is overloaded. For long system prompts, RAG and multi-turn chat. - `custom`: Set the weights yourself. For experts with measured traffic. 
+* How load-aware routing picks a replica for each request. Requires enabled to be true.  Possible values: - `balanced`: Keeps requests that share a prompt beginning on the replicas that already hold it, and picks the least loaded of them; moves a request away when the wait there gets too long. Good default for chat and assistants. (Default) - `leastLoaded`: Sends each request to the least loaded replica and ignores cached prompts. For traffic with little prompt reuse. - `cacheAffinity`: Like balanced, but stays with the replica that holds the prompt beginning for longer before moving away. For long system prompts, RAG and multi-turn chat. 
 */
 export enum LoadAwareRoutingProfile {
     Balanced = <any> 'balanced',
     LeastLoaded = <any> 'leastLoaded',
-    CacheAffinity = <any> 'cacheAffinity',
-    Custom = <any> 'custom'
+    CacheAffinity = <any> 'cacheAffinity'
 }

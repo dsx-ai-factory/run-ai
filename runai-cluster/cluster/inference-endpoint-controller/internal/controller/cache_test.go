@@ -96,7 +96,7 @@ var _ = Describe("Manager cache restricted to the rendered children", Ordered, f
 					GatewayRef: inferencev1alpha1.GatewayReference{Name: gatewayName},
 					Hostnames:  []string{"llama3.test"},
 				},
-				Epp: inferencev1alpha1.EppSpec{Profile: inferencev1alpha1.EppProfileGIEV15},
+				Epp: inferencev1alpha1.EppSpec{Profile: inferencev1alpha1.EppProfileLLMDRouterV11},
 			},
 		}
 		Expect(k8sClient.Create(ctx, endpoint)).To(Succeed())

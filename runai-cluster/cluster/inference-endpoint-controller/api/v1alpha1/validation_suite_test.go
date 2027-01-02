@@ -84,7 +84,7 @@ func validEndpoint() *InferenceEndpoint {
 				GatewayRef: GatewayReference{Name: "runai-gateway"},
 				Hostnames:  []string{"llama.example.com"},
 			},
-			Epp: EppSpec{Profile: EppProfileGIEV15},
+			Epp: EppSpec{Profile: EppProfileLLMDRouterV11},
 		},
 	}
 }
@@ -110,15 +110,38 @@ var _ = Describe("InferenceEndpoint CRD validation", func() {
 		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
 	})
 
-	It("accepts scheduling scorers", func() {
-		ie := validEndpoint()
-		ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{
-			{Type: ScorerQueue, Weight: 30},
-			{Type: ScorerKVCache, Weight: 20},
-			{Type: ScorerPrefixCache, Weight: 0},
-		}}
-		Expect(k8sClient.Create(ctx, ie)).To(Succeed())
-	})
+	// A client that waits until the stored spec equals the spec it sent never
+	// finishes when the schema adds a field the client left out.
+	DescribeTable("stores a partial prefix-cache affinity block as it was sent",
+		func(sent PrefixCacheAffinitySpec) {
+			ie := validEndpoint()
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: sent.DeepCopy()}
+			Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+			stored := &InferenceEndpoint{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ie), stored)).To(Succeed())
+			Expect(stored.Spec.Epp.Scheduling).NotTo(BeNil())
+			Expect(stored.Spec.Epp.Scheduling.PrefixCacheAffinity).To(HaveValue(Equal(sent)))
+		},
+		Entry("empty block", PrefixCacheAffinitySpec{}),
+		Entry("only enabled", PrefixCacheAffinitySpec{Enabled: new(bool)}),
+		Entry("only the penalty", func() PrefixCacheAffinitySpec {
+			penalty := int32(18000)
+			return PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}
+		}()),
+	)
+
+	DescribeTable("accepts a prefix-cache affinity setting",
+		func(enabled bool, maxTTFTPenaltyMs int32) {
+			ie := validEndpoint()
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{
+				Enabled: &enabled, MaxTTFTPenaltyMs: &maxTTFTPenaltyMs,
+			}}
+			Expect(k8sClient.Create(ctx, ie)).To(Succeed())
+		},
+		Entry("the llm-d penalty", true, int32(18000)),
+		Entry("the smallest penalty", true, int32(1)),
+		Entry("filter off", false, int32(DefaultMaxTTFTPenaltyMs)),
+	)
 
 	It("accepts every sample in config/samples", func() {
 		files, err := filepath.Glob(filepath.Join("..", "..", "config", "samples", "inference_v1alpha1_inferenceendpoint*.yaml"))
@@ -180,16 +203,13 @@ var _ = Describe("InferenceEndpoint CRD validation", func() {
 		}),
 		Entry("no EPP profile", func(ie *InferenceEndpoint) { ie.Spec.Epp.Profile = "" }),
 		Entry("unsupported EPP profile", func(ie *InferenceEndpoint) { ie.Spec.Epp.Profile = "llm-d-v0.10" }),
-		Entry("unknown scorer type", func(ie *InferenceEndpoint) {
-			ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{{Type: "random", Weight: 1}}}
+		Entry("prefix-cache affinity penalty 0", func(ie *InferenceEndpoint) {
+			penalty := int32(0)
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}}
 		}),
-		Entry("scorer weight above 100", func(ie *InferenceEndpoint) {
-			ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{{Type: ScorerQueue, Weight: 101}}}
-		}),
-		Entry("duplicate scorer type", func(ie *InferenceEndpoint) {
-			ie.Spec.Epp.Scheduling = &SchedulingSpec{Scorers: []ScorerSpec{
-				{Type: ScorerQueue, Weight: 1}, {Type: ScorerQueue, Weight: 2},
-			}}
+		Entry("negative prefix-cache affinity penalty", func(ie *InferenceEndpoint) {
+			penalty := int32(-1)
+			ie.Spec.Epp.Scheduling = &SchedulingSpec{PrefixCacheAffinity: &PrefixCacheAffinitySpec{MaxTTFTPenaltyMs: &penalty}}
 		}),
 	)
 })

@@ -86,21 +86,21 @@ func DNSLabel(value string) string {
 	return label
 }
 
-// Scorer is one GIE scoring plugin and its weight in the default profile.
-type Scorer struct {
-	// Plugin is the GIE plugin type, for example "queue-scorer".
-	Plugin string
-	// Weight is the relative weight, 0 to 100.
-	Weight int32
-}
+// DefaultMaxTTFTPenaltyMs is the MaxTTFTPenaltyMs rendered when the input sets
+// no PrefixCacheAffinity. It is the measured value; the llm-d default is 18000.
+const DefaultMaxTTFTPenaltyMs = 5000
 
-// DefaultScorers are the Track A weights: queue 30, KV cache 20, prefix cache 10.
-func DefaultScorers() []Scorer {
-	return []Scorer{
-		{Plugin: "queue-scorer", Weight: 30},
-		{Plugin: "kv-cache-utilization-scorer", Weight: 20},
-		{Plugin: "prefix-cache-scorer", Weight: 10},
-	}
+// PrefixCacheAffinity is the setting of the llm-d-router picker's
+// prefix-cache-affinity filter, the "filter" of filter-then-load.
+type PrefixCacheAffinity struct {
+	// Enabled renders the filter and the prefix producer it reads. Without them
+	// the picker chooses by load alone.
+	Enabled bool
+	// MaxTTFTPenaltyMs is how many milliseconds later the first token may come
+	// from the best pod that holds the prompt prefix than from the best pod
+	// without it, before the picker stops preferring the prefix. Read only when
+	// Enabled.
+	MaxTTFTPenaltyMs int32
 }
 
 // Input is everything the templates need. It is a flat projection of the
@@ -128,10 +128,11 @@ type Input struct {
 	// EppImage is the endpoint-picker container image. The controller resolves
 	// epp.profile to its pinned image before rendering.
 	EppImage string
-	// Scorers and their weights. Empty means DefaultScorers.
-	Scorers []Scorer
-	// MetricsEngine is the GIE engine whose metric names the EPP reads, for
-	// example "sglang". Empty means the GIE default, vllm.
+	// PrefixCacheAffinity tunes the filter. Nil means the filter is on with
+	// DefaultMaxTTFTPenaltyMs.
+	PrefixCacheAffinity *PrefixCacheAffinity
+	// MetricsEngine is the engine whose metric names the EPP reads, for example
+	// "sglang". Empty means the picker's default, vllm.
 	MetricsEngine string
 	// AuthProxy, when set, makes the endpoint protected: the route sends every
 	// request to the auth proxy Service, and the EPP Pod gets an Envoy container
@@ -205,19 +206,15 @@ func (in *Input) validate() error {
 	if msgs := validation.IsDNS1123Label(in.MetricsNamespace); len(msgs) > 0 {
 		errs = append(errs, fmt.Errorf("metrics namespace %q is not a DNS label: %s", in.MetricsNamespace, strings.Join(msgs, "; ")))
 	}
-	for i, s := range in.Scorers {
-		if s.Plugin == "" {
-			errs = append(errs, fmt.Errorf("epp.scheduling.scorers[%d] has no plugin", i))
-		}
-		if s.Weight < 0 || s.Weight > 100 {
-			errs = append(errs, fmt.Errorf("epp.scheduling.scorers[%d] weight %d is outside 0-100", i, s.Weight))
-		}
+	if in.PrefixCacheAffinity == nil {
+		in.PrefixCacheAffinity = &PrefixCacheAffinity{Enabled: true, MaxTTFTPenaltyMs: DefaultMaxTTFTPenaltyMs}
+	}
+	// 0 is not a small penalty: the picker reads it as "never leave the prefix".
+	if affinity := in.PrefixCacheAffinity; affinity.Enabled && affinity.MaxTTFTPenaltyMs < 1 {
+		errs = append(errs, fmt.Errorf("epp.scheduling.prefixCacheAffinity.maxTTFTPenaltyMs %d is below 1", affinity.MaxTTFTPenaltyMs))
 	}
 	if in.GatewayNamespace == "" {
 		in.GatewayNamespace = in.Namespace
-	}
-	if len(in.Scorers) == 0 {
-		in.Scorers = DefaultScorers()
 	}
 	return errors.Join(errs...)
 }

@@ -16,7 +16,7 @@ import (
 )
 
 const inferenceBlock = `{
-"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30}]}}}`
+"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":18000}}}}`
 
 func inferenceAnnotation(block string) string {
 	return `{"schemaVersion":"v1","endpoints":[{"services":[{"create":{"metadata":{"name":"model"},"spec":{"selector":{"app":"model"},"ports":[{"port":8000}]}}}],` +
@@ -91,7 +91,7 @@ func TestEndpointsWithoutInferenceReportNone(t *testing.T) {
 
 func TestInferenceBlockRejectsUnknownKeys(t *testing.T) {
 	obj := &metav1.ObjectMeta{Annotations: map[string]string{
-		Annotation: inferenceAnnotation(`{"epp":{"profile":"gie-v1.5"},"workload":{"port":1}}`),
+		Annotation: inferenceAnnotation(`{"epp":{"profile":"llm-d-router-v1.1"},"workload":{"port":1}}`),
 	}}
 	if _, err := Get(obj); err == nil || !strings.Contains(err.Error(), "workload") {
 		t.Fatalf("expected unknown key to be rejected, got %v", err)
@@ -104,7 +104,7 @@ func TestInferenceBlockValidation(t *testing.T) {
 		"null epp":    `{"epp":null}`,
 		"empty epp":   `{"epp":{}}`,
 		"array epp":   `{"epp":[]}`,
-		"nested null": `{"epp":{"profile":"gie-v1.5","scheduling":null}}`,
+		"nested null": `{"epp":{"profile":"llm-d-router-v1.1","scheduling":null}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			var cfg InferenceConfig
@@ -141,7 +141,7 @@ func TestBuildInferenceEndpointDerivesSpec(t *testing.T) {
 	jsonEqual(t, `{
 "workload":{"selector":{"matchLabels":{"app":"model"}},"port":8000},
 "routing":{"gatewayRef":{"name":"gateway","namespace":"infra"},"hostnames":["model.example.test"]},
-"epp":{"profile":"gie-v1.5","scheduling":{"scorers":[{"type":"queue","weight":30}]}}}`, endpoint.Object["spec"])
+"epp":{"profile":"llm-d-router-v1.1","scheduling":{"prefixCacheAffinity":{"enabled":true,"maxTTFTPenaltyMs":18000}}}}`, endpoint.Object["spec"])
 	port, found, err := unstructured.NestedInt64(endpoint.Object, "spec", "workload", "port")
 	if err != nil || !found || port != 8000 {
 		t.Fatalf("numeric fields are not int64: %d %v", port, err)
@@ -157,7 +157,7 @@ func TestBuildInferenceEndpointOmitsUnsetOptionalFields(t *testing.T) {
 	runner := &metav1.ObjectMeta{Namespace: "project", UID: "uid"}
 	target := testTarget()
 	target.GatewayNamespace = ""
-	endpoint, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"gie-v1.5"}`)}, target)
+	endpoint, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"llm-d-router-v1.1"}`)}, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestBuildInferenceEndpointPutsTheAuthProxyInFront(t *testing.T) {
 	runner := &metav1.ObjectMeta{Namespace: "project", UID: "uid"}
 	target := testTarget()
 	target.AuthProxy = &InferenceAuthProxy{ServiceName: "model-auth-proxy", ServicePort: 80, PodLabels: map[string]string{"app": "model-auth-proxy"}}
-	endpoint, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"gie-v1.5"}`)}, target)
+	endpoint, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"llm-d-router-v1.1"}`)}, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestBuildInferenceEndpointPutsTheAuthProxyInFront(t *testing.T) {
 		endpoint.Object["spec"].(map[string]any)["routing"].(map[string]any)["authProxy"])
 
 	target.AuthProxy.PodLabels = nil
-	if _, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"gie-v1.5"}`)}, target); err == nil {
+	if _, err := BuildInferenceEndpoint(runner, &InferenceConfig{Epp: json.RawMessage(`{"profile":"llm-d-router-v1.1"}`)}, target); err == nil {
 		t.Fatal("accepted an auth proxy without Pod labels")
 	}
 }
@@ -194,7 +194,7 @@ func TestInferenceEndpointUpstreamURLIsTheEPPEnvoyPort(t *testing.T) {
 }
 
 func TestBuildInferenceEndpointRejectsIncompleteInput(t *testing.T) {
-	cfg := &InferenceConfig{Epp: json.RawMessage(`{"profile":"gie-v1.5"}`)}
+	cfg := &InferenceConfig{Epp: json.RawMessage(`{"profile":"llm-d-router-v1.1"}`)}
 	for _, runner := range []*metav1.ObjectMeta{{Namespace: "project"}, {UID: "uid"}, {Namespace: "project", UID: "INVALID/UID"}} {
 		if _, err := BuildInferenceEndpoint(runner, cfg, testTarget()); err == nil {
 			t.Fatal("accepted invalid identity")

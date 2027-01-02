@@ -7,7 +7,7 @@
 #
 #   1. GOLDEN DIFF  apply the llama3 CR → the 10 children equal test/testdata/golden/03,04,05 applied by hand
 #   2. DRIFT        delete the EPP Deployment → the controller recreates it
-#   3. WEIGHTS      change epp.scheduling.scorers → ConfigMap + config hash change, EPP rolls, new pod loads the config
+#   3. FILTER       change epp.scheduling.prefixCacheAffinity → ConfigMap + config hash change, EPP rolls, new pod loads the config
 #   4. CLEANUP      delete the CR → the children vanish, Gateway / pods / CRDs stay
 #
 # The traffic test is test/acceptance/08-smoke-test.sh, run it after step 1 with the same KUBECONFIG.
@@ -205,11 +205,11 @@ else
 fi
 wait_ready && ok "InferenceEndpoint $EP Ready=True again" || bad "InferenceEndpoint $EP not Ready after drift"
 
-step 3 "WEIGHTS · change scorer weights on the CR, expect the EPP to roll with the new config"
+step 3 "FILTER · change the prefix-cache affinity penalty on the CR, expect the EPP to roll with the new config"
 hash_before=$(kubectl get deployment "${EP}-epp" -n "$NS" -o jsonpath='{.spec.template.metadata.annotations.inference\.platform\.run\.ai/config-hash}')
 pod_before=$(newest_epp_pod)
 [[ -n "$hash_before" ]] && ok "pod template carries a config hash (${hash_before:0:12}…)" || bad "no config-hash annotation on the EPP Deployment"
-kubectl patch inferenceendpoint "$EP" -n "$NS" --type merge -p '{"spec":{"epp":{"scheduling":{"scorers":[{"type":"prefixCache","weight":100}]}}}}' >/dev/null && ok "patched CR: scorers = prefixCache 100"
+kubectl patch inferenceendpoint "$EP" -n "$NS" --type merge -p '{"spec":{"epp":{"scheduling":{"prefixCacheAffinity":{"maxTTFTPenaltyMs":18000}}}}}' >/dev/null && ok "patched CR: prefixCacheAffinity.maxTTFTPenaltyMs = 18000"
 deadline=$((SECONDS + 60)); hash_after="$hash_before"
 while (( SECONDS < deadline )) && [[ "$hash_after" == "$hash_before" ]]; do
   sleep 2; hash_after=$(kubectl get deployment "${EP}-epp" -n "$NS" -o jsonpath='{.spec.template.metadata.annotations.inference\.platform\.run\.ai/config-hash}')
@@ -219,27 +219,21 @@ config=$(kubectl get configmap "${EP}-epp" -n "$NS" -o jsonpath='{.data.default-
 python3 -c '
 import sys, yaml
 config = yaml.safe_load(sys.stdin)
-profile = next(p for p in config["schedulingProfiles"] if p["name"] == "default")
-sys.exit(0 if {"pluginRef": "prefix-cache-scorer", "weight": 100} in profile["plugins"] else 1)
-' <<<"$config" && ok "ConfigMap now lists prefix-cache-scorer with weight 100" || bad "ConfigMap not updated"
-python3 -c '
-import sys, yaml
-config = yaml.safe_load(sys.stdin)
-present = any(p["type"] == "queue-scorer" for p in config["plugins"]) or any(
-    p["pluginRef"] == "queue-scorer" for profile in config["schedulingProfiles"] for p in profile["plugins"])
-sys.exit(1 if present else 0)
-' <<<"$config" && ok "ConfigMap no longer lists queue-scorer" || bad "ConfigMap still lists queue-scorer or could not be parsed"
+filters = [p for p in config["plugins"] if p["type"] == "prefix-cache-affinity-filter"]
+sys.exit(0 if [p.get("parameters") for p in filters] == [{"maxTTFTPenaltyMs": 18000}] else 1)
+' <<<"$config" && ok "ConfigMap now sets prefix-cache-affinity-filter maxTTFTPenaltyMs 18000" || bad "ConfigMap not updated"
 kubectl rollout status deployment "${EP}-epp" -n "$NS" --timeout=180s >/dev/null 2>&1 && ok "EPP Deployment rolled out" || bad "EPP rollout did not finish within 180s"
 pod_after=$(newest_epp_pod)
 [[ -n "$pod_after" && "$pod_after" != "$pod_before" ]] && ok "new EPP pod ${pod_after#pod/}" || bad "EPP pod did not change ($pod_before → $pod_after)"
 effective=$(kubectl logs -n "$NS" "$pod_after" 2>/dev/null | grep -m1 'Effective raw configuration' || true)
-if grep -q 'prefix-cache-scorer' <<<"$effective" && ! grep -q 'queue-scorer' <<<"$effective"; then
-  ok "new EPP pod loaded a config with prefix-cache-scorer and without queue-scorer"
+# The picker logs JSON, so the quote after the parameter name may be escaped.
+if grep -Eq 'maxTTFTPenaltyMs\\?":18000' <<<"$effective"; then
+  ok "new EPP pod loaded a config with maxTTFTPenaltyMs 18000"
 else
   bad "new EPP pod's effective config is not the new one: ${effective:0:160}"
 fi
-wait_ready && ok "InferenceEndpoint $EP Ready=True with the new weights" || bad "InferenceEndpoint $EP not Ready after the weight change"
-kubectl patch inferenceendpoint "$EP" -n "$NS" --type merge -p '{"spec":{"epp":{"scheduling":null}}}' >/dev/null && ok "restored default weights (30/20/10)"
+wait_ready && ok "InferenceEndpoint $EP Ready=True with the new penalty" || bad "InferenceEndpoint $EP not Ready after the penalty change"
+kubectl patch inferenceendpoint "$EP" -n "$NS" --type merge -p '{"spec":{"epp":{"scheduling":null}}}' >/dev/null && ok "restored the default penalty (5000)"
 # wait for the controller to write the default hash back before asking about the rollout, otherwise
 # rollout status answers for the previous, already finished rollout
 deadline=$((SECONDS + 60)); hash_restored=""

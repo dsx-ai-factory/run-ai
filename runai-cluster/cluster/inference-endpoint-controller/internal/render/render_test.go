@@ -40,17 +40,14 @@ const (
 	// namespaceNameLabel is the label the API server sets on every Namespace.
 	namespaceNameLabel = "kubernetes.io/metadata.name"
 
-	pluginQueue   = "queue-scorer"
-	pluginKVCache = "kv-cache-utilization-scorer"
-	pluginPrefix  = "prefix-cache-scorer"
-	keyPluginRef  = "pluginRef"
-	keyType       = "type"
-	keyName       = "name"
-	keyWeight     = "weight"
+	keyPluginRef = "pluginRef"
+	keyType      = "type"
+	keyName      = "name"
+	keyWeight    = "weight"
 )
 
 // llama3Input is the Track A endpoint, the same values as config/samples.
-// Scorers are left empty so the defaults (30/20/10) are exercised.
+// PrefixCacheAffinity is left empty so the default (filter on, 5000 ms) is exercised.
 func llama3Input() render.Input {
 	return render.Input{
 		Name:             llama3Name,
@@ -61,7 +58,7 @@ func llama3Input() render.Input {
 		GatewayNamespace: llama3Ns,
 		MetricsNamespace: metricsNs,
 		Hostnames:        []string{"llama3.test"},
-		EppImage:         "registry.k8s.io/gateway-api-inference-extension/epp:v1.5.0",
+		EppImage:         "ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0",
 	}
 }
 
@@ -155,44 +152,6 @@ var _ = Describe("Render", func() {
 		Entry("only separators", "///", ""),
 		Entry("truncated to 63 without a trailing dash", strings.Repeat("a", 62)+"-bcd", strings.Repeat("a", 62)),
 	)
-
-	Context("scorer weights", func() {
-		It("writes the scorers and weights into the EPP config and changes the hash", func() {
-			in := llama3Input()
-			in.Scorers = []render.Scorer{
-				{Plugin: pluginQueue, Weight: 0},
-				{Plugin: pluginPrefix, Weight: 100},
-			}
-			objs, err := render.Render(in)
-			Expect(err).NotTo(HaveOccurred())
-			rendered := byKey(objs)
-
-			cfg := eppConfig(rendered["ConfigMap/llama3-epp"])
-			plugins := cfg["plugins"].([]any)
-			Expect(plugins[0]).To(Equal(map[string]any{keyType: pluginQueue}))
-			Expect(plugins[1]).To(Equal(map[string]any{keyType: pluginPrefix}))
-			Expect(plugins).To(HaveLen(4), "2 scorers + metrics-data-source + core-metrics-extractor")
-
-			profile := cfg["schedulingProfiles"].([]any)[0].(map[string]any)
-			Expect(profile["plugins"]).To(Equal([]any{
-				map[string]any{keyPluginRef: pluginQueue, keyWeight: float64(0)},
-				map[string]any{keyPluginRef: pluginPrefix, keyWeight: float64(100)},
-			}))
-
-			defaultHash := configHash(byKey(must(render.Render(llama3Input())))["Deployment/llama3-epp"])
-			Expect(configHash(rendered["Deployment/llama3-epp"])).NotTo(Equal(defaultHash), "a weight change must roll the Deployment")
-		})
-
-		It("uses queue 30, kvCache 20, prefixCache 10 when no scorers are given", func() {
-			cfg := eppConfig(byKey(must(render.Render(llama3Input())))["ConfigMap/llama3-epp"])
-			profile := cfg["schedulingProfiles"].([]any)[0].(map[string]any)
-			Expect(profile["plugins"]).To(Equal([]any{
-				map[string]any{keyPluginRef: pluginQueue, keyWeight: float64(30)},
-				map[string]any{keyPluginRef: pluginKVCache, keyWeight: float64(20)},
-				map[string]any{keyPluginRef: pluginPrefix, keyWeight: float64(10)},
-			}))
-		})
-	})
 
 	Context("metrics engine", func() {
 		It("sets the core-metrics-extractor default engine and changes the hash", func() {
@@ -366,7 +325,6 @@ var _ = Describe("Render", func() {
 		Entry("no metrics namespace", func(in *render.Input) { in.MetricsNamespace = "" }),
 		Entry("metrics namespace that is not a DNS label", func(in *render.Input) { in.MetricsNamespace = "Monitoring_1" }),
 		Entry("zero port", func(in *render.Input) { in.Port = 0 }),
-		Entry("scorer without plugin", func(in *render.Input) { in.Scorers = []render.Scorer{{Plugin: "", Weight: 1}} }),
 		Entry("auth proxy without a Service name", func(in *render.Input) { protect(in); in.AuthProxy.ServiceName = "" }),
 		Entry("auth proxy Service name that is not a DNS label", func(in *render.Input) {
 			protect(in)

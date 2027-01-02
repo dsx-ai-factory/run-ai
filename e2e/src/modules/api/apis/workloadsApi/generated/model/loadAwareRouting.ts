@@ -13,7 +13,6 @@
 import { RequestFile } from './models';
 import { LoadAwareRoutingModelServer } from './loadAwareRoutingModelServer';
 import { LoadAwareRoutingProfile } from './loadAwareRoutingProfile';
-import { LoadAwareRoutingWeights } from './loadAwareRoutingWeights';
 
 /**
 * Load-aware routing for the serving endpoint: the endpoint picker sends each request to a replica chosen by its load and cache state. The settings can be set only when the workload is created. Requires cluster version 3.1.0 or later, with the inference endpoint controller enabled and an administrator-enabled Gateway on the cluster.
@@ -24,7 +23,6 @@ export class LoadAwareRouting {
     */
     'enabled'?: boolean | null = false;
     'profile'?: LoadAwareRoutingProfile | null;
-    'weights'?: LoadAwareRoutingWeights | null;
     'modelServer'?: LoadAwareRoutingModelServer | null;
 
     static discriminator: string | undefined = undefined;
@@ -39,11 +37,6 @@ export class LoadAwareRouting {
             "name": "profile",
             "baseName": "profile",
             "type": "LoadAwareRoutingProfile"
-        },
-        {
-            "name": "weights",
-            "baseName": "weights",
-            "type": "LoadAwareRoutingWeights"
         },
         {
             "name": "modelServer",

@@ -23,9 +23,8 @@ import (
 )
 
 const (
-	loadAwareRoutingUnavailableMessage       = "load-aware routing is not available on this cluster"
-	loadAwareRoutingRequiresEnabledMessage   = "profile, weights and modelServer require loadAwareRouting.enabled: true"
-	loadAwareRoutingWeightsNeedCustomMessage = "weights can only be used with profile: custom"
+	loadAwareRoutingUnavailableMessage     = "load-aware routing is not available on this cluster"
+	loadAwareRoutingRequiresEnabledMessage = "profile and modelServer require loadAwareRouting.enabled: true"
 )
 
 // AnyWorkloadSubmitterDinf handles submission decisions for Distributed Inference workloads (LeaderWorkerSet).
@@ -254,7 +253,7 @@ func dinfLoadAwareRoutingRequested(spec *workloadsApi.DistributedInferenceSpecSp
 }
 
 // loadAwareRoutingSettings are the keys that only apply while routing is enabled.
-var loadAwareRoutingSettings = []string{"profile", "weights", "modelServer"}
+var loadAwareRoutingSettings = []string{"profile", "modelServer"}
 
 // sentLoadAwareRoutingSettings returns the routing settings that the request
 // itself sets, before the template and the policy defaults are merged in.
@@ -313,15 +312,6 @@ func normalizeLoadAwareRouting(spec map[string]interface{}, sent map[string]bool
 	if block["modelServer"] == nil {
 		block["modelServer"] = string(workloadsApi.LOADAWAREROUTINGMODELSERVER_VLLM)
 	}
-	if block["profile"] != string(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM) {
-		if sent["weights"] && block["weights"] == nil {
-			// The merge drops an empty weights map, so the later check would not see it.
-			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingWeightsNeedCustomMessage)
-		}
-		if !sent["weights"] {
-			delete(block, "weights")
-		}
-	}
 	return nil
 }
 
@@ -336,7 +326,7 @@ func resolveDinfLoadAwareRouting(spec *workloadsApi.SupersetSpec) *workloadsApi.
 		return nil
 	}
 	if !convutils.Deref(loadAwareRouting.Enabled.Get(), false) {
-		if loadAwareRouting.Profile.Get() != nil || loadAwareRouting.Weights.Get() != nil || loadAwareRouting.ModelServer.Get() != nil {
+		if loadAwareRouting.Profile.Get() != nil || loadAwareRouting.ModelServer.Get() != nil {
 			return workloadsApi.NewSubmissionErrorV2(http.StatusBadRequest, loadAwareRoutingRequiresEnabledMessage)
 		}
 		return nil

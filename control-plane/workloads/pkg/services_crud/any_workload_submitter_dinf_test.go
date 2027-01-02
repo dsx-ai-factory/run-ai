@@ -216,17 +216,13 @@ func TestDinfInferenceRouting(t *testing.T) {
 			want: `{"loadAwareRouting":{"enabled":true,"modelServer":"sglang"}}`,
 		},
 		{
-			name: "enabled true with custom weights",
+			name: "enabled true with a profile",
 			mutate: func(spec *workloadsApi.DistributedInferenceSpecSpec) {
 				routing := loadAwareRoutingForTest(true, nil)
-				routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_CUSTOM)
-				weights := workloadsApi.LoadAwareRoutingWeights{}
-				weights.SetQueue(3)
-				weights.SetPrefixCache(4)
-				routing.SetWeights(weights)
+				routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_CACHE_AFFINITY)
 				spec.SetLoadAwareRouting(routing)
 			},
-			want: `{"loadAwareRouting":{"enabled":true,"profile":"custom","weights":{"queue":3,"prefixCache":4}}}`,
+			want: `{"loadAwareRouting":{"enabled":true,"profile":"cacheAffinity"}}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -281,9 +277,9 @@ func TestNormalizeLoadAwareRouting(t *testing.T) {
 		},
 		{
 			name:    "routing on with set values",
-			request: block{"loadAwareRouting": block{"enabled": true, "profile": "custom", "modelServer": "sglang"}},
-			merged:  block{"loadAwareRouting": block{"enabled": true, "profile": "custom", "modelServer": "sglang"}},
-			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "custom", "modelServer": "sglang"}},
+			request: block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}},
+			merged:  block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}},
+			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded", "modelServer": "sglang"}},
 		},
 		{
 			name:    "policy profile default without a request block is dropped",
@@ -294,7 +290,7 @@ func TestNormalizeLoadAwareRouting(t *testing.T) {
 		{
 			name:    "policy defaults are dropped when the request turns routing off",
 			request: block{"loadAwareRouting": block{"enabled": false}},
-			merged:  block{"loadAwareRouting": block{"enabled": false, "profile": "cacheAffinity", "modelServer": "vllm", "weights": block{"queue": 1}}},
+			merged:  block{"loadAwareRouting": block{"enabled": false, "profile": "cacheAffinity", "modelServer": "vllm"}},
 			want:    block{"loadAwareRouting": block{"enabled": false}},
 		},
 		{
@@ -304,40 +300,10 @@ func TestNormalizeLoadAwareRouting(t *testing.T) {
 			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "cacheAffinity", "modelServer": "vllm"}},
 		},
 		{
-			name:    "policy weights are dropped for a profile other than custom",
-			request: block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded"}},
-			merged:  block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded", "weights": block{"queue": 1}}},
-			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "leastLoaded", "modelServer": "vllm"}},
-		},
-		{
-			name:    "policy weights stay for the custom profile",
-			request: block{"loadAwareRouting": block{"enabled": true, "profile": "custom"}},
-			merged:  block{"loadAwareRouting": block{"enabled": true, "profile": "custom", "weights": block{"queue": 1}}},
-			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "custom", "modelServer": "vllm", "weights": block{"queue": 1}}},
-		},
-		{
-			name:    "request weights stay for a profile other than custom, so they are rejected later",
-			request: block{"loadAwareRouting": block{"enabled": true, "weights": block{"queue": 1}}},
-			merged:  block{"loadAwareRouting": block{"enabled": true, "weights": block{"queue": 1}}},
-			want:    block{"loadAwareRouting": block{"enabled": true, "profile": "balanced", "modelServer": "vllm", "weights": block{"queue": 1}}},
-		},
-		{
 			name:    "request profile without routing on",
 			request: block{"loadAwareRouting": block{"profile": "leastLoaded"}},
 			merged:  block{"loadAwareRouting": block{"profile": "leastLoaded"}},
 			wantErr: loadAwareRoutingRequiresEnabledMessage,
-		},
-		{
-			name:    "request empty weights that the merge removed, without routing on",
-			request: block{"loadAwareRouting": block{"weights": block{}}},
-			merged:  block{},
-			wantErr: loadAwareRoutingRequiresEnabledMessage,
-		},
-		{
-			name:    "request empty weights that the merge removed, with routing on",
-			request: block{"loadAwareRouting": block{"enabled": true, "weights": block{}}},
-			merged:  block{"loadAwareRouting": block{"enabled": true}},
-			wantErr: loadAwareRoutingWeightsNeedCustomMessage,
 		},
 		{
 			name:    "request engine with routing off",
@@ -381,13 +347,6 @@ func TestResolveDinfLoadAwareRouting(t *testing.T) {
 		{name: "enabled false with profile", routing: func() *workloadsApi.LoadAwareRouting {
 			routing := loadAwareRoutingForTest(false, nil)
 			routing.SetProfile(workloadsApi.LOADAWAREROUTINGPROFILE_BALANCED)
-			return &routing
-		}(), wantErr: loadAwareRoutingRequiresEnabledMessage},
-		{name: "enabled false with weights", routing: func() *workloadsApi.LoadAwareRouting {
-			routing := loadAwareRoutingForTest(false, nil)
-			weights := workloadsApi.LoadAwareRoutingWeights{}
-			weights.SetQueue(1)
-			routing.SetWeights(weights)
 			return &routing
 		}(), wantErr: loadAwareRoutingRequiresEnabledMessage},
 		{name: "enabled false with modelServer", routing: convutils.Ref(loadAwareRoutingForTest(false, &vllm)), wantErr: loadAwareRoutingRequiresEnabledMessage},
