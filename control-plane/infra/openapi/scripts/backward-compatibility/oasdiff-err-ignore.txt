@@ -15,3 +15,17 @@ in API PUT /api/v1/workloads/settings/{key} removed the enum value 'enableTempla
 # The asset submission editor and its selector have been retired.
 in API GET /api/v1/workloads/settings/{key} removed the enum value 'enableHybridSubmission' from the 'path' request parameter 'key'
 in API PUT /api/v1/workloads/settings/{key} removed the enum value 'enableHybridSubmission' from the 'path' request parameter 'key'
+
+# loadAwareRouting has not been released in any version. Its custom profile is
+# removed together with the weights it selected; the three named profiles stay.
+in API POST /api/v1/workloads/distributed-inferences removed the enum value 'custom' of the request property 'spec/loadAwareRouting/profile'
+in API PATCH /api/v2/policy/distributed-inferences removed the enum value 'custom' of the request property 'policy/defaults/loadAwareRouting/profile'
+in API PATCH /api/v2/policy/distributed-inferences removed the enum value 'custom' of the request property 'policy/rules/loadAwareRouting/profile/options/items/value'
+in API PUT /api/v2/policy/distributed-inferences removed the enum value 'custom' of the request property 'policy/defaults/loadAwareRouting/profile'
+in API PUT /api/v2/policy/distributed-inferences removed the enum value 'custom' of the request property 'policy/rules/loadAwareRouting/profile/options/items/value'
+in API PATCH /api/v2/policy/nim-services removed the enum value 'custom' of the request property 'policy/defaults/loadAwareRouting/profile'
+in API PATCH /api/v2/policy/nim-services removed the enum value 'custom' of the request property 'policy/rules/loadAwareRouting/profile/options/items/value'
+in API PUT /api/v2/policy/nim-services removed the enum value 'custom' of the request property 'policy/defaults/loadAwareRouting/profile'
+in API PUT /api/v2/policy/nim-services removed the enum value 'custom' of the request property 'policy/rules/loadAwareRouting/profile/options/items/value'
+in API POST /api/v2/workloads/nim-services removed the enum value 'custom' of the request property 'spec/loadAwareRouting/profile'
+in API PATCH /api/v2/workloads/nim-services/{WorkloadV2Id} removed the enum value 'custom' of the request property 'spec/loadAwareRouting/profile'
