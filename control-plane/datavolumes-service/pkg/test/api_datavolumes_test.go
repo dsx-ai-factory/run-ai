@@ -2592,6 +2592,52 @@ var _ = Describe("Datavolumes API tests", Ordered, func() {
 				Expect(sharedScopes).To(HaveLen(1))
 				Expect(sharedScopes[0].ScopeId).To(BeEquivalentTo(request.DepartmentId))
 			})
+			It("create internal datavolume with conflict: cluster scope datavolumes that point to same pvc", func() {
+				request := api.InternalDatavolumeCreationFields{
+					Name:          "dv",
+					Scope:         "cluster",
+					ClusterId:     clusterId4,
+					OriginPvcName: "pvc-1",
+				}
+				res, err := datavolumesApiService.InternalCreateDatavolume(ctx, request)
+				Expect(err).To(BeNil())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				dataVolumeIds = append(dataVolumeIds, res.Body.(*models.Datavolume).ID.String())
+
+				// different name, so only the cluster+pvc constraint can be violated
+				request.Name = "dv-2"
+				res, err = datavolumesApiService.InternalCreateDatavolume(ctx, request)
+				Expect(err).To(BeNil())
+				if dv, ok := res.Body.(*models.Datavolume); ok {
+					dataVolumeIds = append(dataVolumeIds, dv.ID.String())
+				}
+				Expect(res.Code).To(Equal(http.StatusConflict))
+				apiErr := res.Body.(api.Error)
+				Expect(apiErr.Message).To(Equal("Failed to create and share datavolume: cluster scope datavolume with the same cluster and pvc name already exists"))
+			})
+			It("create internal datavolume with conflict: department scope datavolumes that point to same pvc", func() {
+				request := api.InternalDatavolumeCreationFields{
+					Name:          "dv",
+					Scope:         "department",
+					DepartmentId:  "8",
+					OriginPvcName: "pvc-1",
+				}
+				res, err := datavolumesApiService.InternalCreateDatavolume(ctx, request)
+				Expect(err).To(BeNil())
+				Expect(res.Code).To(Equal(http.StatusOK))
+				dataVolumeIds = append(dataVolumeIds, res.Body.(*models.Datavolume).ID.String())
+
+				// different name, so only the department+pvc constraint can be violated
+				request.Name = "dv-2"
+				res, err = datavolumesApiService.InternalCreateDatavolume(ctx, request)
+				Expect(err).To(BeNil())
+				if dv, ok := res.Body.(*models.Datavolume); ok {
+					dataVolumeIds = append(dataVolumeIds, dv.ID.String())
+				}
+				Expect(res.Code).To(Equal(http.StatusConflict))
+				apiErr := res.Body.(api.Error)
+				Expect(apiErr.Message).To(Equal("Failed to create and share datavolume: department scope datavolume with the same department and pvc name already exists"))
+			})
 			It("create internal datavolume - invalid cluster", func() {
 				request := api.InternalDatavolumeCreationFields{
 					Name:          "dv",
