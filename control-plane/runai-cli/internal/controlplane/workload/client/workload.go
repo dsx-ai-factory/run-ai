@@ -116,6 +116,21 @@ func ToSlimResponse(workloadList *openapi.GetWorkloads200Response) *openapi.GetW
 	return slimList
 }
 
+// ListPods lists workload pods matching the filters, for example
+// workloadId==<id>||<id> for the pods of several workloads at once.
+func (bsc *BackendWorkloadServiceClient) ListPods(ctx context.Context, offset, limit int32, filters []string, deleted bool) (*openapi.ListPods200Response, error) {
+	request := bsc.apiClient.PodsAPI.ListPods(ctx)
+	request = request.Offset(offset)
+	request = request.Limit(limit)
+	request = request.Deleted(deleted)
+	if len(filters) != 0 {
+		request = request.FilterBy(filters)
+	}
+
+	pods, response, err := request.Execute() //nolint:bodyclose // handle in handler
+	return httputils.HandleResponse(pods, response, err)
+}
+
 func (bsc *BackendWorkloadServiceClient) GetWorkload(ctx context.Context, id string) (*openapi.WorkloadDetailed, error) {
 	request := bsc.apiClient.WorkloadsAPI.GetWorkload(ctx, id)
 
