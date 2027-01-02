@@ -23,4 +23,4 @@ spec:
     scheduling:
       prefixCacheAffinity:        # omit the whole block for the defaults: enabled true, maxTTFTPenaltyMs 5000
         enabled: true             # false: the picker chooses by load alone
-        maxTTFTPenaltyMs: 18000   # minimum 1. Above this wait for the first token the prefix is given up.
+        maxTTFTPenaltyMs: 18000   # minimum 1. How many ms later, by the picker's estimate, the first token may come from the best Pod with the prefix than from the best Pod without it. Above it the prefix is given up.
