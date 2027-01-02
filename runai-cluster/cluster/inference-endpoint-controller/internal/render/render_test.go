@@ -43,10 +43,13 @@ const (
 	pluginQueue   = "queue-scorer"
 	pluginKVCache = "kv-cache-utilization-scorer"
 	pluginPrefix  = "prefix-cache-scorer"
-	keyPluginRef  = "pluginRef"
-	keyType       = "type"
-	keyName       = "name"
-	keyWeight     = "weight"
+	// pluginFilter is always rendered: it keeps replicas with stale metrics, a
+	// full queue or a full KV cache out of the scorers' candidates.
+	pluginFilter = "utilization-detector"
+	keyPluginRef = "pluginRef"
+	keyType      = "type"
+	keyName      = "name"
+	keyWeight    = "weight"
 )
 
 // llama3Input is the Track A endpoint, the same values as config/samples.
@@ -171,10 +174,11 @@ var _ = Describe("Render", func() {
 			plugins := cfg["plugins"].([]any)
 			Expect(plugins[0]).To(Equal(map[string]any{keyType: pluginQueue}))
 			Expect(plugins[1]).To(Equal(map[string]any{keyType: pluginPrefix}))
-			Expect(plugins).To(HaveLen(4), "2 scorers + metrics-data-source + core-metrics-extractor")
+			Expect(plugins).To(HaveLen(5), "2 scorers + utilization-detector + metrics-data-source + core-metrics-extractor")
 
 			profile := cfg["schedulingProfiles"].([]any)[0].(map[string]any)
 			Expect(profile["plugins"]).To(Equal([]any{
+				map[string]any{keyPluginRef: pluginFilter},
 				map[string]any{keyPluginRef: pluginQueue, keyWeight: float64(0)},
 				map[string]any{keyPluginRef: pluginPrefix, keyWeight: float64(100)},
 			}))
@@ -187,11 +191,43 @@ var _ = Describe("Render", func() {
 			cfg := eppConfig(byKey(must(render.Render(llama3Input())))["ConfigMap/llama3-epp"])
 			profile := cfg["schedulingProfiles"].([]any)[0].(map[string]any)
 			Expect(profile["plugins"]).To(Equal([]any{
+				map[string]any{keyPluginRef: pluginFilter},
 				map[string]any{keyPluginRef: pluginQueue, keyWeight: float64(30)},
 				map[string]any{keyPluginRef: pluginKVCache, keyWeight: float64(20)},
 				map[string]any{keyPluginRef: pluginPrefix, keyWeight: float64(10)},
 			}))
 		})
+	})
+
+	Context("utilization-detector filter", func() {
+		DescribeTable("is declared once without parameters and referenced by the default profile without a weight",
+			func(mutate func(*render.Input)) {
+				in := llama3Input()
+				mutate(&in)
+				cfg := eppConfig(byKey(must(render.Render(in)))["ConfigMap/llama3-epp"])
+
+				// No name and no parameters: the name defaults to the type, which is the
+				// name the EPP looks up for its saturation detector, and the thresholds
+				// stay the GIE defaults.
+				var declared []any
+				for _, plugin := range cfg["plugins"].([]any) {
+					if plugin.(map[string]any)[keyType] == pluginFilter {
+						declared = append(declared, plugin)
+					}
+				}
+				Expect(declared).To(Equal([]any{map[string]any{keyType: pluginFilter}}))
+
+				profiles := cfg["schedulingProfiles"].([]any)
+				Expect(profiles).To(HaveLen(1))
+				Expect(profiles[0].(map[string]any)["plugins"]).To(ContainElement(map[string]any{keyPluginRef: pluginFilter}))
+			},
+			Entry("default scorers", func(*render.Input) {}),
+			Entry("one custom scorer", func(in *render.Input) {
+				in.Scorers = []render.Scorer{{Plugin: pluginPrefix, Weight: 100}}
+			}),
+			Entry("sglang metrics engine", func(in *render.Input) { in.MetricsEngine = "sglang" }),
+			Entry("protected endpoint", protect),
+		)
 	})
 
 	Context("metrics engine", func() {

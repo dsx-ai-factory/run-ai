@@ -24,6 +24,15 @@ data:
 {{- range .Scorers }}
     - type: {{ .Plugin | toJSON }}
 {{- end }}
+{{- /*
+  Scorers only rank replicas, so a replica whose metrics stopped arriving keeps its last numbers
+  and keeps being picked. The utilization-detector filter leaves a replica out while its metrics
+  are stale, its queue is at the limit or its KV cache is nearly full (GIE defaults, no
+  parameters: 200ms, 5 waiting requests, 80%), and falls back to all replicas when none passes.
+  Its name defaults to its type, so it is also the instance the EPP takes as its default
+  saturation detector instead of creating a second one.
+*/}}
+    - type: utilization-detector
     - type: metrics-data-source
       parameters:
         scheme: "http"
@@ -37,6 +46,7 @@ data:
     schedulingProfiles:
     - name: default
       plugins:
+      - pluginRef: utilization-detector
 {{- range .Scorers }}
       - pluginRef: {{ .Plugin | toJSON }}
         weight: {{ .Weight }}
