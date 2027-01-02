@@ -150,6 +150,44 @@ var _ = Describe("RI Migrations testing", func() {
 		})
 	})
 
+	Context("Internal RI registration", func() {
+		It("registers KServe LLMInferenceService v1alpha1 and v1alpha2 like InferenceService", func() {
+			var isvc, llmisvc *source.KartaConfiguration
+			llmisvcKartas := map[string]*models.Karta{}
+			for _, cfg := range getKartasToMigrate() {
+				for i := range cfg.Kartas {
+					gvk := cfg.Kartas[i].GroupVersionKind()
+					if gvk == nil || gvk.Group != "serving.kserve.io" {
+						continue
+					}
+					switch gvk.Kind {
+					case "InferenceService":
+						isvc = &cfg
+					case "LLMInferenceService":
+						llmisvc = &cfg
+						llmisvcKartas[gvk.Version] = &cfg.Kartas[i]
+					}
+				}
+			}
+			Expect(llmisvc).NotTo(BeNil(), "expected LLMInferenceService in embedded RIs")
+			Expect(llmisvcKartas).To(HaveKey("v1alpha1"))
+			Expect(llmisvcKartas).To(HaveKey("v1alpha2"))
+			Expect(isvc).NotTo(BeNil())
+			Expect(llmisvc.Category).To(Equal(isvc.Category))
+			Expect(llmisvc.Priority).To(Equal(isvc.Priority))
+			Expect(llmisvc.Preemptibility).To(Equal(isvc.Preemptibility))
+
+			gk, err := validateGvks(llmisvc.Kartas)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(gk).To(HaveValue(Equal(schema.GroupKind{Group: "serving.kserve.io", Kind: "LLMInferenceService"})))
+
+			for version, k := range llmisvcKartas {
+				converted := kartav1alpha1.Karta(*k)
+				Expect(kartav1alpha1.NewKartaValidator(&converted).Validate()).To(Succeed(), "version %s", version)
+			}
+		})
+	})
+
 	Context("validateGvks", func() {
 		It("returns error for empty list", func() {
 			_, err := validateGvks([]models.Karta{})
@@ -438,6 +476,31 @@ var _ = Describe("RI Migrations testing", func() {
 			Expect(row.Priority).To(HaveValue(Equal("low")))
 			Expect(row.Preemptibility).To(Equal(string(openapi.WORKLOADTYPEPREEMPTIBILITY_PREEMPTIBLE)))
 			Expect(row.Kartas).To(Equal(int64(1)))
+		})
+
+		It("registers LLMInferenceService with the InferenceService scheduling defaults", func() {
+			Expect(InitInternalKartas(context.Background())).To(Succeed())
+
+			row := struct {
+				Category       *string
+				Priority       *string
+				Preemptibility string
+				Kartas         int64
+			}{}
+			err := runaidb.DB().Raw(`SELECT c.name, p.name, cfg.preemptibility,
+					(SELECT COUNT(1) FROM workload_type_kartas k WHERE k.workload_type_id = wt.id AND k.version IN (?, ?))
+				FROM external_workloads_type_config cfg
+				JOIN workload_types wt ON wt.id = cfg.workload_type_id
+				LEFT JOIN workloads_categories c ON c.id = cfg.category_id
+				LEFT JOIN priorities p ON p.id = cfg.priority_id
+				WHERE wt.name = ? AND wt."group" = ? AND cfg.scope_type = ?`,
+				"v1alpha1", "v1alpha2", "LLMInferenceService", "serving.kserve.io", dao.SystemScopeType).
+				Row().Scan(&row.Category, &row.Priority, &row.Preemptibility, &row.Kartas)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(row.Category).To(HaveValue(Equal("Deploy")))
+			Expect(row.Priority).To(HaveValue(Equal("very-high")))
+			Expect(row.Preemptibility).To(Equal(string(openapi.WORKLOADTYPEPREEMPTIBILITY_NON_PREEMPTIBLE)))
+			Expect(row.Kartas).To(Equal(int64(2)))
 		})
 
 		It("upgrades an existing built-in Deployment availability mapping once", func() {
